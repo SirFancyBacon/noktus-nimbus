@@ -194,6 +194,12 @@
     },
     {
       "fileMatch": [
+        "**/mod_report.json"
+      ],
+      "url": "https://raw.githubusercontent.com/SirFancyBacon/noktus-nimbus/main/tools/datapacks/schema/mod_report.schema.json"
+    },
+    {
+      "fileMatch": [
         "**/lang/*.json"
       ],
       "url": "https://raw.githubusercontent.com/SirFancyBacon/noktus-nimbus/main/tools/datapacks/schema/lang.schema.json"

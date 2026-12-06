@@ -251,11 +251,42 @@ def file_named_for(path, document, errors, what):
         errors.append(("$.id", f"a {what} file must be named for its ID: {ident.replace(':', '.')}.json, not {path.name}"))
 
 
-def duplicates(rows, key, where, errors, what):
+def place(value, ids):
+    """A dungeon's or town's number by its ID, bare name or number (world::Dungeon, world::Town), or None."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value if 0 <= value < len(ids) else None
+    if isinstance(value, str):
+        for index, ident in enumerate(ids):
+            if value in (ident, ident.removeprefix("vanilla:")):
+                return index
+    return None
+
+
+def dungeon_number(value):
+    return place(value, VANILLA["dungeons"])
+
+
+def town_number(value):
+    return place(value, VANILLA["towns"])
+
+
+ITEM_NUMBERS = {ident: int(number) for number, ident in VANILLA["items"].items()}
+
+
+def row_item(row):
+    """An item table row's item number, by its id or item_no (item::RowsByItem), or None."""
+    if isinstance(row.get("id"), str) and row["id"] in ITEM_NUMBERS:
+        return ITEM_NUMBERS[row["id"]]
+    return row.get("item_no") if isinstance(row.get("item_no"), int) else None
+
+
+def duplicates(rows, key, where, errors, what, normalize=None):
     seen = {}
     for index, row in enumerate(rows):
         if isinstance(row, dict) and key in row:
-            value = json.dumps(row[key], sort_keys=True)
+            value = json.dumps(normalize(row[key]) if normalize else row[key], sort_keys=True)
             if value in seen:
                 errors.append((f"{where}[{index}].{key}", f"{what} {row[key]} is listed twice (first at [{seen[value]}])"))
             else:
@@ -360,7 +391,7 @@ def walk_quest(document):
 
 def check_weapon_row(row, where, errors):
     """What item::CheckWeapons sets back as compiled, and reports."""
-    number = str(row.get("item_no"))
+    number = str(row_item(row))
     holes = VANILLA["weapon_holes"].get(number)
     if holes and isinstance(row.get("hole"), list) and len(row["hole"]) == len(holes):
         if [1 if hole else 0 for hole in row["hole"]] != holes:
@@ -414,12 +445,13 @@ def check_enemy_floors(kind, document, errors):
     rows = document.get("dungeons")
     if not isinstance(rows, list):
         return
-    duplicates(rows, "dungeon", "$.dungeons", errors, "dungeon")
+    duplicates(rows, "dungeon", "$.dungeons", errors, "dungeon", dungeon_number)
     counts = VANILLA["enemy_floors"]
     for index, row in enumerate(rows):
-        if not isinstance(row, dict) or not isinstance(row.get("dungeon"), int) or not 0 <= row["dungeon"] < len(counts):
+        number = dungeon_number(row.get("dungeon")) if isinstance(row, dict) else None
+        if number is None or number >= len(counts):
             continue
-        count = counts[row["dungeon"]]
+        count = counts[number]
         for side in ("floors", "back_floors"):
             value = row.get(side)
             if kind == "enemy_floors" and isinstance(value, list) and len(value) != count:
@@ -428,6 +460,15 @@ def check_enemy_floors(kind, document, errors):
                 for key in value:
                     if key.isdigit() and not 1 <= int(key) <= count:
                         errors.append((f"$.dungeons[{index}].{side}.{key}", f"floor {key} is not one from 1 to {count} (Reader::PatchSide); the whole patch is left out"))
+
+
+def list_entries(change, where):
+    """The entries of a list a patch gives, as a list or an edit ({"add", "remove"}), each with where it is."""
+    if isinstance(change, list):
+        return [(f"{where}[{i}]", value) for i, value in enumerate(change)]
+    if isinstance(change, dict):
+        return [(f"{where}.{key}[{i}]", value) for key in ("add", "remove") for i, value in enumerate(change.get(key) or []) if isinstance(change.get(key), list)]
+    return []
 
 
 def check_document(path, kind, document):
@@ -439,16 +480,25 @@ def check_document(path, kind, document):
         table = kind.removesuffix("_patch")
         rows = document.get(TABLE_ROWS[table])
         if isinstance(rows, list):
-            duplicates(rows, "item_no", f"$.{TABLE_ROWS[table]}", errors, "item_no")
+            seen = {}
             for index, row in enumerate(rows):
                 if not isinstance(row, dict):
                     continue
-                compiled = VANILLA["fixed"].get(table, {}).get(str(row.get("item_no")))
+                number = row_item(row)
+                where = f"$.{TABLE_ROWS[table]}[{index}]"
+                if isinstance(row.get("id"), str) and isinstance(row.get("item_no"), int) and number != row["item_no"]:
+                    errors.append((f"{where}.item_no", f"{row['id']} is item {number}, not {row['item_no']} (item::RowsByItem refuses the document)"))
+                if number is not None:
+                    if number in seen:
+                        errors.append((where, f"item {number} is listed twice (first at [{seen[number]}])"))
+                    else:
+                        seen[number] = index
+                compiled = VANILLA["fixed"].get(table, {}).get(str(number))
                 for name in FIXED.get(table, ()):
                     if compiled and name in row and row[name] != compiled[name]:
-                        errors.append((f"$.{TABLE_ROWS[table]}[{index}].{name}", f"{name} cannot change: item {row['item_no']} keeps {compiled[name]} (item::PutFields)"))
+                        errors.append((f"{where}.{name}", f"{name} cannot change: item {number} keeps {compiled[name]} (item::PutFields)"))
                 if table == "weapons":
-                    check_weapon_row(row, f"$.{TABLE_ROWS[table]}[{index}]", errors)
+                    check_weapon_row(row, where, errors)
     elif kind == "item":
         file_named_for(path, document, errors, "custom item")
     elif kind == "weapon":
@@ -462,7 +512,7 @@ def check_document(path, kind, document):
     elif kind == "dungeon_keys":
         rows = document.get("dungeons")
         if isinstance(rows, list):
-            duplicates(rows, "dungeon", "$.dungeons", errors, "dungeon")
+            duplicates(rows, "dungeon", "$.dungeons", errors, "dungeon", dungeon_number)
             seen = {}
             for index, row in enumerate(rows):
                 for field in ("locked_door", "floor_exit", "back_floor"):
@@ -475,7 +525,7 @@ def check_document(path, kind, document):
     elif kind in ("dungeon_loot", "dungeon_loot_patch"):
         rows = document.get("dungeons")
         if isinstance(rows, list):
-            duplicates(rows, "dungeon", "$.dungeons", errors, "dungeon")
+            duplicates(rows, "dungeon", "$.dungeons", errors, "dungeon", dungeon_number)
             for index, row in enumerate(rows):
                 for field in ("chests", "back_floor_chests"):
                     if isinstance(row, dict) and isinstance(row.get(field), list):
@@ -525,7 +575,7 @@ def check_document(path, kind, document):
     elif kind == "georama_parts":
         rows = document.get("towns")
         if isinstance(rows, list):
-            duplicates(rows, "town", "$.towns", errors, "town")
+            duplicates(rows, "town", "$.towns", errors, "town", town_number)
             for index, row in enumerate(rows):
                 if isinstance(row, dict):
                     duplicates(row.get("parts", []) if isinstance(row.get("parts"), list) else [], "part", f"$.towns[{index}].parts", errors, "part")
@@ -535,7 +585,7 @@ def check_document(path, kind, document):
     elif kind == "georama_atla":
         rows = document.get("dungeons")
         if isinstance(rows, list):
-            duplicates(rows, "dungeon", "$.dungeons", errors, "dungeon")
+            duplicates(rows, "dungeon", "$.dungeons", errors, "dungeon", dungeon_number)
     elif kind == "bank":
         for index, vag in enumerate(document.get("vags", []) if isinstance(document.get("vags"), list) else []):
             if isinstance(vag, dict) and isinstance(vag.get("loop_start"), int) and isinstance(vag.get("loop_end"), int) and vag["loop_start"] >= vag["loop_end"]:
@@ -668,16 +718,21 @@ def cross_checks(path, kind, document, world):
             for value in (row.get("turned_down") or {}) if isinstance(row.get("turned_down"), dict) else []:
                 item(value, f"$.dungeons[{index}].turned_down[{json.dumps(value)}]")
             for field in ("chests", "back_floor_chests"):
-                for c, chest in enumerate(row.get(field, []) if isinstance(row.get(field), list) else []):
+                chests = row.get(field)
+                for c, chest in enumerate(chests if isinstance(chests, list) else []):
                     for i, value in enumerate(chest.get("items", []) if isinstance(chest, dict) and isinstance(chest.get("items"), list) else []):
                         item(value, f"$.dungeons[{index}].{field}[{c}].items[{i}]")
+                # A patch's lists by floor, each a list or an edit (Reader::PatchChests).
+                for key, change in (chests.items() if isinstance(chests, dict) else []):
+                    for at, value in list_entries(change, f"$.dungeons[{index}].{field}.{key}"):
+                        item(value, at)
             for field in ("clown", "back_floor_clown"):
                 clown = row.get(field)
                 for half in ("lower", "upper"):
                     offers = clown.get(half) if isinstance(clown, dict) else None
                     for o, offer in enumerate(offers if isinstance(offers, list) else []):
-                        for i, value in enumerate(offer if isinstance(offer, list) else []):
-                            item(value, f"$.dungeons[{index}].{field}.{half}[{o}][{i}]")
+                        for at, value in list_entries(offer, f"$.dungeons[{index}].{field}.{half}[{o}]"):
+                            item(value, at)
     elif kind in ("fish", "fish_species"):
         rows = document.get("fish") if kind == "fish" else [document]
         for index, row in enumerate(rows if isinstance(rows, list) else []):

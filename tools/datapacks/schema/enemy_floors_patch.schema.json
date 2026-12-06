@@ -2,14 +2,14 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/SirFancyBacon/noktus-nimbus/main/tools/datapacks/schema/enemy_floors_patch.schema.json",
   "title": "Noktus enemy_floors_patch",
-  "description": "gameplay/enemies/floors.patch.json: changes some floors' monsters. Each pack's patch applies over floors.json, the lowest priority's first, whole or not at all (enemies::LoadFloors). docs/ENEMIES.md.",
+  "description": "gameplay/enemies/floors.patch.json: changes some floors' monsters. Each pack's patch applies over floors.json, the lowest priority's first, whole or not at all (enemies::LoadFloors); replacing a floor's list another pack changed is said, a conflict in the mod report. docs/ENEMIES.md.",
   "type": "object",
   "properties": {
     "schema_version": {
       "$ref": "#/$defs/schema_version_2"
     },
     "kind": {
-      "description": "Must be enemy_floors_patch (native_config::CheckKind).",
+      "description": "Must be enemy_floors_patch (native_config::Read, ReadEach).",
       "const": "enemy_floors_patch"
     },
     "dungeons": {
@@ -18,29 +18,80 @@
         "type": "object",
         "properties": {
           "dungeon": {
-            "description": "0 to 6; each once.",
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 6
+            "$ref": "#/$defs/dungeon"
           },
           "floors": {
-            "description": "Floor numbers from 1 to the dungeon's count, each to the list that replaces its own (Reader::PatchSide).",
+            "description": "Floor numbers from 1 to the dungeon's count, each to its list, replaced, or added to and taken from (a species already there isn't added again); at most nine after (Reader::PatchSide).",
             "type": "object",
             "propertyNames": {
               "pattern": "^[1-9][0-9]*$"
             },
             "additionalProperties": {
-              "$ref": "#/$defs/floor_species"
+              "description": "The floor's species. Given as a list, it replaces the one before; as an object, \"remove\" takes away every copy of each entry it names, then \"add\" puts its entries at the end, so packs adding to one list all keep theirs (docs/DOCUMENTS.md, \"Patches\").",
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/species_id"
+                  },
+                  "maxItems": 9
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "add": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/species_id"
+                      }
+                    },
+                    "remove": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/species_id"
+                      }
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              ]
             }
           },
           "back_floors": {
-            "description": "Floor numbers from 1 to the dungeon's count, each to the list that replaces its own (Reader::PatchSide).",
+            "description": "Floor numbers from 1 to the dungeon's count, each to its list, replaced, or added to and taken from (a species already there isn't added again); at most nine after (Reader::PatchSide).",
             "type": "object",
             "propertyNames": {
               "pattern": "^[1-9][0-9]*$"
             },
             "additionalProperties": {
-              "$ref": "#/$defs/floor_species"
+              "description": "The floor's species. Given as a list, it replaces the one before; as an object, \"remove\" takes away every copy of each entry it names, then \"add\" puts its entries at the end, so packs adding to one list all keep theirs (docs/DOCUMENTS.md, \"Patches\").",
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/species_id"
+                  },
+                  "maxItems": 9
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "add": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/species_id"
+                      }
+                    },
+                    "remove": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/species_id"
+                      }
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              ]
             }
           }
         },
@@ -58,16 +109,42 @@
   ],
   "additionalProperties": false,
   "$defs": {
-    "floor_species": {
-      "description": "The species a floor lays out, at most nine (the kinds a floor loads). A story floor's script places monsters by their place in the list, so keep its length and order there.",
-      "type": "array",
-      "maxItems": 9,
-      "items": {
-        "$ref": "#/$defs/species_id"
-      }
+    "dungeon": {
+      "description": "A dungeon by its ID (world::Dungeon); the bare name or number earlier documents gave still reads.",
+      "anyOf": [
+        {
+          "enum": [
+            "vanilla:divine_beast_cave",
+            "vanilla:wise_owl_forest",
+            "vanilla:shipwreck",
+            "vanilla:sun_and_moon_temple",
+            "vanilla:moon_sea",
+            "vanilla:gallery_of_time",
+            "vanilla:demon_shaft"
+          ]
+        },
+        {
+          "description": "The dungeon's bare name, as earlier documents gave it.",
+          "enum": [
+            "divine_beast_cave",
+            "wise_owl_forest",
+            "shipwreck",
+            "sun_and_moon_temple",
+            "moon_sea",
+            "gallery_of_time",
+            "demon_shaft"
+          ]
+        },
+        {
+          "description": "The dungeon's number, as earlier documents gave it.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 6
+        }
+      ]
     },
     "schema_version_2": {
-      "description": "Every gameplay document's version. native_config::CheckKind (port/src/platform/native_config.cpp) refuses any other, and the next document is tried.",
+      "description": "The kind's schema version, 2 for every kind today (native_config::Kind, port/src/platform/native_config.hpp). A document of an older version is brought up to it as it is read; one of a later version is refused, saying so, and the next document is tried (docs/DOCUMENTS.md, \"Versions\").",
       "const": 2
     },
     "species_id": {

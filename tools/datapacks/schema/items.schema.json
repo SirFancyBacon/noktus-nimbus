@@ -9,7 +9,7 @@
       "$ref": "#/$defs/schema_version_2"
     },
     "kind": {
-      "description": "Must be items (native_config::CheckKind).",
+      "description": "Must be items (native_config::Read, ReadEach).",
       "const": "items"
     },
     "items": {
@@ -18,8 +18,137 @@
       "items": {
         "type": "object",
         "properties": {
+          "id": {
+            "description": "The item's ID, one this table holds; or name it by item_no, or both when they agree (item::RowsByItem refuses others and one listed twice).",
+            "enum": [
+              "vanilla:anti_freeze_amulet",
+              "vanilla:anticurseamulet",
+              "vanilla:antigoo_amulet",
+              "vanilla:antidote_amulet",
+              "vanilla:fluffy_doughnut",
+              "vanilla:fish_candy",
+              "vanilla:grass_cake",
+              "vanilla:witch_parfait",
+              "vanilla:scorpion_jerky",
+              "vanilla:carrot_cookie",
+              "vanilla:dummy",
+              "vanilla:item_143",
+              "vanilla:item_144",
+              "vanilla:regular_water",
+              "vanilla:tasty_water",
+              "vanilla:premium_water",
+              "vanilla:bread",
+              "vanilla:premium_chicken",
+              "vanilla:stamina_drink",
+              "vanilla:antidote_drink",
+              "vanilla:holy_water",
+              "vanilla:soap",
+              "vanilla:mighty_healing",
+              "vanilla:cheese",
+              "vanilla:unused_156",
+              "vanilla:item_157",
+              "vanilla:item_158",
+              "vanilla:bomb",
+              "vanilla:stone",
+              "vanilla:fire_gem",
+              "vanilla:ice_gem",
+              "vanilla:thunder_gem",
+              "vanilla:wind_gem",
+              "vanilla:holy_gem",
+              "vanilla:throbbing_cherry",
+              "vanilla:gooey_peach",
+              "vanilla:bomb_nuts",
+              "vanilla:poisonous_apple",
+              "vanilla:mellow_banana",
+              "vanilla:medusa_powder",
+              "vanilla:hardening_powder",
+              "vanilla:warp_powder",
+              "vanilla:stand_in_powder",
+              "vanilla:escape_powder",
+              "vanilla:revival_powder",
+              "vanilla:repair_powder",
+              "vanilla:powerup_powder",
+              "vanilla:pocket",
+              "vanilla:fruit_of_eden",
+              "vanilla:treasure_key",
+              "vanilla:gourd",
+              "vanilla:auto_repair_powder",
+              "vanilla:item_184",
+              "vanilla:fishing_rod",
+              "vanilla:carrot",
+              "vanilla:potato_cake",
+              "vanilla:minon",
+              "vanilla:battan",
+              "vanilla:petite_fish",
+              "vanilla:saving_book",
+              "vanilla:gold_bullion",
+              "vanilla:evy",
+              "vanilla:item_194",
+              "vanilla:dran_s_crest",
+              "vanilla:shiny_stone",
+              "vanilla:mimi",
+              "vanilla:red_berry",
+              "vanilla:prickly",
+              "vanilla:candy",
+              "vanilla:hook",
+              "vanilla:king_s_slate",
+              "vanilla:gun_powder",
+              "vanilla:clock_hands",
+              "vanilla:pointy_chestnut",
+              "vanilla:black_knight_crest",
+              "vanilla:horned_key",
+              "vanilla:moon_grass_seed",
+              "vanilla:music_box_key",
+              "vanilla:sun_signet",
+              "vanilla:moon_signet",
+              "vanilla:admission_ticket",
+              "vanilla:sun_sword",
+              "vanilla:item_214",
+              "vanilla:item_215",
+              "vanilla:bone_key",
+              "vanilla:moustache_key",
+              "vanilla:shipcabin_key",
+              "vanilla:stone_key",
+              "vanilla:handle",
+              "vanilla:pitchdark_key",
+              "vanilla:silver_key",
+              "vanilla:item_223",
+              "vanilla:tram_oil",
+              "vanilla:sun_dew",
+              "vanilla:flapping_fish",
+              "vanilla:rotten_fish",
+              "vanilla:secret_path_key",
+              "vanilla:bravery_launch",
+              "vanilla:flapping_duster",
+              "vanilla:crystal_eyeball",
+              "vanilla:item_232",
+              "vanilla:map",
+              "vanilla:magical_crystal",
+              "vanilla:dran_s_feather",
+              "vanilla:cave_key",
+              "vanilla:changing_potion",
+              "vanilla:worldmap",
+              "vanilla:bone_pendant",
+              "vanilla:odd_tone_flute",
+              "vanilla:magical_lamp",
+              "vanilla:moon_orb",
+              "vanilla:shell_ring",
+              "vanilla:search_warrant",
+              "vanilla:ice_block",
+              "vanilla:small_ice",
+              "vanilla:tiny_ice",
+              "vanilla:flame_key",
+              "vanilla:hunter_s_earring",
+              "vanilla:ointment_leaf",
+              "vanilla:foundation",
+              "vanilla:clay_doll",
+              "vanilla:manual",
+              "vanilla:sun_sphere",
+              "vanilla:almighty_pass"
+            ]
+          },
           "item_no": {
-            "description": "The item, one this table holds (124 rows; item::RowsByItem refuses others and one listed twice).",
+            "description": "The item's number, one this table holds (124 rows); or name it by id, or both when they agree.",
             "enum": [
               132,
               133,
@@ -197,7 +326,6 @@
           }
         },
         "required": [
-          "item_no",
           "sort_key",
           "unk_02",
           "use_flags",
@@ -206,6 +334,18 @@
           "vol_range",
           "unk_0E",
           "stack_kind"
+        ],
+        "anyOf": [
+          {
+            "required": [
+              "id"
+            ]
+          },
+          {
+            "required": [
+              "item_no"
+            ]
+          }
         ],
         "additionalProperties": false
       },
@@ -221,7 +361,7 @@
   "additionalProperties": false,
   "$defs": {
     "schema_version_2": {
-      "description": "Every gameplay document's version. native_config::CheckKind (port/src/platform/native_config.cpp) refuses any other, and the next document is tried.",
+      "description": "The kind's schema version, 2 for every kind today (native_config::Kind, port/src/platform/native_config.hpp). A document of an older version is brought up to it as it is read; one of a later version is refused, saying so, and the next document is tried (docs/DOCUMENTS.md, \"Versions\").",
       "const": 2
     }
   }

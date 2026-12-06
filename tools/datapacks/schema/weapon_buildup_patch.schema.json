@@ -9,7 +9,7 @@
       "$ref": "#/$defs/schema_version_2"
     },
     "kind": {
-      "description": "Must be weapon_buildup_patch (native_config::CheckKind).",
+      "description": "Must be weapon_buildup_patch (native_config::Read, ReadEach).",
       "const": "weapon_buildup_patch"
     },
     "links": {
@@ -182,7 +182,7 @@
       "additionalProperties": false
     },
     "schema_version_2": {
-      "description": "Every gameplay document's version. native_config::CheckKind (port/src/platform/native_config.cpp) refuses any other, and the next document is tried.",
+      "description": "The kind's schema version, 2 for every kind today (native_config::Kind, port/src/platform/native_config.hpp). A document of an older version is brought up to it as it is read; one of a later version is refused, saying so, and the next document is tried (docs/DOCUMENTS.md, \"Versions\").",
       "const": 2
     },
     "weapon_id": {

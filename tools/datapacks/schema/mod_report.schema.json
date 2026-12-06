@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/SirFancyBacon/noktus-nimbus/main/tools/datapacks/schema/mod_report.schema.json",
+  "title": "Noktus mod report",
+  "description": "<save>/mod_report.json: what the game found in the packs as it last started (platform/mod_report.cpp; docs/DOCUMENTS.md, \"What is reported\"), written by the game for the launcher and tools. Not a pack's file.",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "kind": {
+      "const": "mod_report"
+    },
+    "order": {
+      "description": "The packs switched on and found, by folder, in datapacks.json's order (the later winning), loaded or not.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "entries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "description": "problem (something a pack holds that couldn't be used, or was left out), refused (a pack not loaded) or conflict (two packs set one thing, the later winning).",
+            "enum": [
+              "problem",
+              "refused",
+              "conflict"
+            ]
+          },
+          "source": {
+            "description": "The file or pack it is about, as the log names it; for a conflict, the winner's.",
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "part": {
+            "description": "A conflict's: what both set, as \"vanilla:bread vol\" or a file's path in the packs.",
+            "type": "string"
+          },
+          "values": {
+            "description": "A conflict's: each pack's, the earlier first, the winner last; value null for a file or an addition to a list.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "source": {
+                  "type": "string"
+                },
+                "value": {}
+              },
+              "required": [
+                "source",
+                "value"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "kind",
+          "source",
+          "message"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "kind",
+    "order",
+    "entries"
+  ],
+  "additionalProperties": false
+}

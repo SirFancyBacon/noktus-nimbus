@@ -9,7 +9,7 @@
       "$ref": "#/$defs/schema_version_2"
     },
     "kind": {
-      "description": "Must be georama_parts (native_config::CheckKind).",
+      "description": "Must be georama_parts (native_config::Read, ReadEach).",
       "const": "georama_parts"
     },
     "towns": {
@@ -18,15 +18,8 @@
         "type": "object",
         "properties": {
           "town": {
-            "description": "Each once.",
-            "enum": [
-              "norune",
-              "matataki",
-              "queens",
-              "muska_lacka",
-              "yellow_drops",
-              "dark_heaven_castle"
-            ]
+            "$ref": "#/$defs/georama_town",
+            "description": "Each once."
           },
           "parts": {
             "type": "array",
@@ -176,8 +169,40 @@
   ],
   "additionalProperties": false,
   "$defs": {
+    "georama_town": {
+      "description": "A town by its ID (world::Town, georama/tables.cpp); the bare name or number earlier documents gave still reads.",
+      "anyOf": [
+        {
+          "enum": [
+            "vanilla:norune",
+            "vanilla:matataki",
+            "vanilla:queens",
+            "vanilla:muska_lacka",
+            "vanilla:yellow_drops",
+            "vanilla:dark_heaven_castle"
+          ]
+        },
+        {
+          "description": "The town's bare name, as earlier documents gave it.",
+          "enum": [
+            "norune",
+            "matataki",
+            "queens",
+            "muska_lacka",
+            "yellow_drops",
+            "dark_heaven_castle"
+          ]
+        },
+        {
+          "description": "The town's number, as earlier documents gave it.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5
+        }
+      ]
+    },
     "schema_version_2": {
-      "description": "Every gameplay document's version. native_config::CheckKind (port/src/platform/native_config.cpp) refuses any other, and the next document is tried.",
+      "description": "The kind's schema version, 2 for every kind today (native_config::Kind, port/src/platform/native_config.hpp). A document of an older version is brought up to it as it is read; one of a later version is refused, saying so, and the next document is tried (docs/DOCUMENTS.md, \"Versions\").",
       "const": 2
     }
   }

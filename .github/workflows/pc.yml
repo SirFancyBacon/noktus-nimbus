@@ -45,6 +45,15 @@ jobs:
           # ld.lld and llvm-readobj under their plain names.
           echo "/usr/lib/llvm-22/bin" >> "$GITHUB_PATH"
 
+      # The datapack schemas (tools/datapacks) are generated from the game's own documents and readers: stale ones, or a
+      # shipped document or example they refuse, fail here.
+      - name: Check the datapack schemas are current and pass the shipped documents
+        run: |
+          # The version the cases' expected messages were written with: jsonschema words some errors differently in others.
+          python3 -m venv /tmp/schemas && /tmp/schemas/bin/pip install --quiet jsonschema==4.26.0
+          python3 tools/datapacks/build_schemas.py --check
+          /tmp/schemas/bin/python tools/datapacks/validate.py --self-test --quiet
+
       # lavapipe takes seconds to start each renderer, and some of Kazarov's GfxGpu cases start several.
       - name: Configure
         run: |

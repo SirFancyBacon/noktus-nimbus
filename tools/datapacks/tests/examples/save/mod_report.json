@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "kind": "mod_report",
+  "order": ["qol", "bakery", "needy"],
+  "entries": [
+    { "kind": "refused", "source": "datapacks/needy", "message": "not loaded: it needs ovens, which isn't switched on" },
+    { "kind": "problem", "source": "datapacks/bakery/gameplay/items/items.patch.json", "message": "fields this version does not read: colour" },
+    { "kind": "conflict", "source": "datapacks/bakery/gameplay/items/items.patch.json",
+      "message": "vanilla:repair_powder vol: replaces what datapacks/qol/gameplay/items/items.patch.json set",
+      "part": "vanilla:repair_powder vol",
+      "values": [ { "source": "datapacks/qol/gameplay/items/items.patch.json", "value": 3 },
+                  { "source": "datapacks/bakery/gameplay/items/items.patch.json", "value": 5 } ] },
+    { "kind": "conflict", "source": "datapacks/bakery/icons/blade.png", "message": "icons/blade.png: used instead of datapacks/qol/icons/blade.png",
+      "part": "icons/blade.png",
+      "values": [ { "source": "datapacks/qol/icons/blade.png", "value": null }, { "source": "datapacks/bakery/icons/blade.png", "value": null } ] }
+  ]
+}

@@ -55,6 +55,13 @@ can't be read. The launcher's Mods page shows all of it under each pack, as the 
 the game says the same in its log (`datapacks: <pack>: ...`) as it starts. A manifest of version 1 (a name, version,
 author and description) still reads; a folder without one is a pack named after its folder.
 
+## Checking a pack
+
+`tools/datapacks` holds a JSON Schema for every kind above and the packs' own files, and a validator for what a schema
+can't check (IDs across files, build-up links, fixed fields): `python tools/datapacks/validate.py --check-ids <pack>`.
+Pointed at the schemas (its README), an editor completes and checks a pack's files as they are typed. The schemas are
+generated from the game's own documents and readers, and CI fails when they're stale or refuse a shipped document.
+
 ## Finding a document
 
 A gameplay document is a JSON object under `gameplay/` in a datapack or in the data, with a `kind` and a

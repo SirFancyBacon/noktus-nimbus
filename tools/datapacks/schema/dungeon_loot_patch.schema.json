@@ -2,14 +2,14 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/SirFancyBacon/noktus-nimbus/main/tools/datapacks/schema/dungeon_loot_patch.schema.json",
   "title": "Noktus dungeon_loot_patch",
-  "description": "gameplay/dungeon/loot.patch.json: changes some dungeons' loot. Each pack's patch applies over loot.json, the lowest priority's first; a row names a dungeon and the fields it replaces (dungeon::LoadLoot). One that cannot be used is left out whole.",
+  "description": "gameplay/dungeon/loot.patch.json: changes some dungeons' loot. Each pack's patch applies over loot.json, the lowest priority's first; a row names a dungeon and the fields it changes (dungeon::LoadLoot). One that cannot be used is left out whole; replacing what another pack changed is said, a conflict in the mod report.",
   "type": "object",
   "properties": {
     "schema_version": {
       "$ref": "#/$defs/schema_version_2"
     },
     "kind": {
-      "description": "Must be dungeon_loot_patch (native_config::CheckKind).",
+      "description": "Must be dungeon_loot_patch (native_config::Read, ReadEach).",
       "const": "dungeon_loot_patch"
     },
     "dungeons": {
@@ -18,25 +18,22 @@
         "type": "object",
         "properties": {
           "dungeon": {
-            "description": "0 to 6; each once.",
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 6
+            "$ref": "#/$defs/dungeon"
           },
           "turned_down": {
             "$ref": "#/$defs/turned_down"
           },
           "chests": {
-            "$ref": "#/$defs/chests"
+            "$ref": "#/$defs/patch_chests"
           },
           "back_floor_chests": {
-            "$ref": "#/$defs/chests"
+            "$ref": "#/$defs/patch_chests"
           },
           "clown": {
-            "$ref": "#/$defs/clown"
+            "$ref": "#/$defs/patch_clown"
           },
           "back_floor_clown": {
-            "$ref": "#/$defs/clown"
+            "$ref": "#/$defs/patch_clown"
           }
         },
         "required": [
@@ -92,22 +89,39 @@
         "additionalProperties": false
       }
     },
-    "clown": {
-      "description": "The clown's offers for each half of the dungeon.",
-      "type": "object",
-      "properties": {
-        "lower": {
-          "$ref": "#/$defs/offers"
+    "dungeon": {
+      "description": "A dungeon by its ID (world::Dungeon); the bare name or number earlier documents gave still reads.",
+      "anyOf": [
+        {
+          "enum": [
+            "vanilla:divine_beast_cave",
+            "vanilla:wise_owl_forest",
+            "vanilla:shipwreck",
+            "vanilla:sun_and_moon_temple",
+            "vanilla:moon_sea",
+            "vanilla:gallery_of_time",
+            "vanilla:demon_shaft"
+          ]
         },
-        "upper": {
-          "$ref": "#/$defs/offers"
+        {
+          "description": "The dungeon's bare name, as earlier documents gave it.",
+          "enum": [
+            "divine_beast_cave",
+            "wise_owl_forest",
+            "shipwreck",
+            "sun_and_moon_temple",
+            "moon_sea",
+            "gallery_of_time",
+            "demon_shaft"
+          ]
+        },
+        {
+          "description": "The dungeon's number, as earlier documents gave it.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 6
         }
-      },
-      "required": [
-        "lower",
-        "upper"
-      ],
-      "additionalProperties": false
+      ]
     },
     "item_id": {
       "description": "An item's ID: a vanilla one (listed) or a custom item's, namespace:name (item::ValidId). Whether an item has it is checked by validate.py --check-ids.",
@@ -423,22 +437,133 @@
       "pattern": "^[a-z0-9_]+:[a-z0-9_]+$",
       "patternErrorMessage": "Should be namespace:name, each part lower-case letters, digits and underscores (item::ValidId, port/src/item/framework.cpp)."
     },
-    "offers": {
-      "description": "The clown's two offers, each a list of 1 to 64 item IDs (Reader::Clown); IDs no item has are dropped before the count.",
-      "type": "array",
-      "minItems": 2,
-      "maxItems": 2,
-      "items": {
-        "type": "array",
-        "items": {
-          "$ref": "#/$defs/item_id"
+    "patch_chests": {
+      "description": "A patch's box lists: a list of them replaces them all (as a full document's); an object keyed \"lower\", \"upper\" or a floor's number changes only the lists it names, each replaced or added to and taken from. A floor without its own list draws from its half's, so one added to or taken from starts as a copy of its half's (the halves changed first); at most 4 lists, 128 items each (Reader::PatchChests).",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/chests"
         },
-        "minItems": 1,
-        "maxItems": 64
-      }
+        {
+          "type": "object",
+          "propertyNames": {
+            "description": "\"lower\", \"upper\" or a floor from 1 to 254 (Reader::ChestFloor).",
+            "pattern": "^(lower|upper|[1-9][0-9]?|1[0-9]{2}|2[0-4][0-9]|25[0-4])$",
+            "patternErrorMessage": "Should be \"lower\", \"upper\" or a floor from 1 to 254 (Reader::ChestFloor)."
+          },
+          "additionalProperties": {
+            "description": "The floor's list, at most 128 items. Given as a list, it replaces the one before; as an object, \"remove\" takes away every copy of each entry it names, then \"add\" puts its entries at the end, so packs adding to one list all keep theirs (docs/DOCUMENTS.md, \"Patches\").",
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/item_id"
+                },
+                "maxItems": 128
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "add": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/item_id"
+                    }
+                  },
+                  "remove": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/item_id"
+                    }
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "patch_clown": {
+      "description": "A patch's clown offers: only the halves it names, each its two offers, each replaced or added to and taken from, ending with 1 to 64 items (Reader::PatchClown).",
+      "type": "object",
+      "properties": {
+        "lower": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "description": "An offer's list. Given as a list, it replaces the one before; as an object, \"remove\" takes away every copy of each entry it names, then \"add\" puts its entries at the end, so packs adding to one list all keep theirs (docs/DOCUMENTS.md, \"Patches\").",
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/item_id"
+                },
+                "maxItems": 64,
+                "minItems": 1
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "add": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/item_id"
+                    }
+                  },
+                  "remove": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/item_id"
+                    }
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "upper": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "description": "An offer's list. Given as a list, it replaces the one before; as an object, \"remove\" takes away every copy of each entry it names, then \"add\" puts its entries at the end, so packs adding to one list all keep theirs (docs/DOCUMENTS.md, \"Patches\").",
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/item_id"
+                },
+                "maxItems": 64,
+                "minItems": 1
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "add": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/item_id"
+                    }
+                  },
+                  "remove": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/item_id"
+                    }
+                  }
+                },
+                "additionalProperties": false
+              }
+            ]
+          }
+        }
+      },
+      "additionalProperties": false
     },
     "schema_version_2": {
-      "description": "Every gameplay document's version. native_config::CheckKind (port/src/platform/native_config.cpp) refuses any other, and the next document is tried.",
+      "description": "The kind's schema version, 2 for every kind today (native_config::Kind, port/src/platform/native_config.hpp). A document of an older version is brought up to it as it is read; one of a later version is refused, saying so, and the next document is tried (docs/DOCUMENTS.md, \"Versions\").",
       "const": 2
     },
     "turned_down": {

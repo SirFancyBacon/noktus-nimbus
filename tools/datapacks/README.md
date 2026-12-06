@@ -5,7 +5,9 @@ the checks a schema can't make. Point an editor at the schemas and a pack's file
 as they're typed; run the validator before shipping a pack.
 
 Each field's description names the reader it was taken from. Written against `a3ff3eae` (2026-12-06), weapon framework
-step 6b included.
+step 6b included, and brought up to the modding contract's phase A (2026-12-06): a version per kind, lists patches add to
+and take from, dungeon and town IDs, item rows by `id`, the pack manifest's version 2 and the mod report
+(docs/DOCUMENTS.md).
 
 ## Files
 
@@ -119,9 +121,13 @@ validator too.
 
 ## Kinds
 
-Gameplay documents all need `"schema_version": 2` and their `kind` (`native_config::CheckKind`). A full document is read
-whole from the highest-priority pack that has a usable one, then the data, then the compiled table. A patch applies over
-it from every pack, lowest priority first.
+Gameplay documents all need their `kind` and its `schema_version`, 2 for every kind today (`native_config::Kind`; an
+older version is brought up to it as it is read, a later one refused). A full document is read whole from the
+highest-priority pack that has a usable one, then the data, then the compiled table. A patch applies over it from every
+pack, lowest priority first: a row changes only the fields it names, and a list may be added to and taken from
+(`{"add": [...], "remove": [...]}`) as well as replaced. Dungeons and towns are named by their IDs (`vanilla:shipwreck`,
+`vanilla:norune`), and an item table's row by its item's `id` or `item_no`; the bare names and numbers earlier documents
+gave still read (docs/DOCUMENTS.md).
 
 | Kind | File | Reader |
 | --- | --- | --- |
@@ -156,7 +162,8 @@ The packs' own files and the player's:
 | Schema | File | Reader |
 | --- | --- | --- |
 | `datapacks` | `datapacks/datapacks.json` beside the data, or the game's `assets/datapacks/datapacks.json` | `datapacks::ReadConfig` |
-| `modpack` | `<pack>/modpack.json` | none: the game doesn't read it |
+| `modpack` | `<pack>/modpack.json` | `noktus::packs::ReadManifest`, `CheckPacks` (`include/noktus/pack_manifest.hpp`), the game and the launcher alike |
+| `mod_report` | `<save>/mod_report.json`, which the game writes as it starts, for the launcher and tools | `platform/mod_report.cpp` (written, not read) |
 | `lang` | `lang/<language>.json` in a pack, beside the game or in the save folder | `LocalizeParse` (`port/src/localize/localize.cpp`) |
 | `lang_patches` | `lang/patches/*.json` beside the game or in the save folder | `LocalizeParsePatches` |
 | `config` | `<save>/config.json` | `ConfigParse`, `Apply` (`port/src/platform/config.cpp`) |
@@ -207,8 +214,8 @@ Shared pieces:
 - **Counters**: `fish_points` takes no `species` at all. The game also takes an empty string.
 - **Sound files**: an integer field must be an integer, though the game silently uses its default in its place; `kind`
   is required; `schema_version` must be 1, though the game doesn't read it.
-- **`modpack.json`** follows the two shipped ones, since the game doesn't read it: `schema_version` 1 and kind
-  `datapack`, a `name`, an optional `description` and an optional `version` in `major.minor.patch` form.
+- **`modpack.json`**: a pack's own `version` must be a semantic version (`1.2.0`, `1.2.0-rc.1`); the game reads one
+  that isn't as unversioned, saying so.
 
 ### Looser than the game
 
@@ -233,8 +240,8 @@ These are things a schema can't see. `validate.py` makes the checks marked (v).
 - **Sequences**: a channel event's `status` and `data` are checked only as integers.
 - **Message keys** in lang files: the key's form is checked, but not whether the message file exists.
 - **`config.json` bindings**: action names and key names are any string.
-- **Integers the readers don't range-check**, such as quest dungeons, floors, flags and Georama `kind`, are checked only
-  as 32-bit integers.
+- **Integers the readers don't range-check**, such as quest floors, flags and Georama `kind`, are checked only as 32-bit
+  integers.
 - **Clown offers**: the game drops unknown IDs before it counts the offer's 1 to 64 entries. The schema counts the IDs
   as given.
 - **VS Code** treats `1.0` as an integer, as JavaScript can't tell them apart.

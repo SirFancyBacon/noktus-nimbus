@@ -3,7 +3,7 @@
   "kind": "georama_parts",
   "towns": [
     {
-      "town": "norune",
+      "town": "vanilla:norune",
       "parts": [
         { "part": 0, "max": 1, "stackable": 0, "picture": 3, "name_message": 0, "kind": 1,
           "elements": [ { "id": 0, "models": ["example_house"] }, { "id": 1, "requires": 0, "models": ["example_roof"], "villager": 2 } ] },

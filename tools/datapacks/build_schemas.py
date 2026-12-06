@@ -26,10 +26,14 @@ PORT = HERE.parents[1] / "port"
 # Each schema's $id: where it is on the main branch, so an editor can fetch it without this checkout.
 BASE = "https://raw.githubusercontent.com/SirFancyBacon/noktus-nimbus/main/tools/datapacks/schema/"
 LANGUAGES = ["ja_jp", "en_us", "en_gb", "fr_fr", "de_de", "it_it", "es_es"]  # localize.cpp kLanguageFiles
-TOWNS = ["norune", "matataki", "queens", "muska_lacka", "yellow_drops"]  # quest/documents.cpp kTowns
 CHARACTERS = ["toan", "xiao", "goro", "ruby", "ungaga", "osmond"]  # quest/documents.cpp kCharacters
 GEORAMA_TOWNS = ["norune", "matataki", "queens", "muska_lacka", "yellow_drops", "dark_heaven_castle"]  # georama/tables.cpp
 GEORAMA_DUNGEONS = ["divine_beast_cave", "wise_owl_forest", "shipwreck", "sun_and_moon_temple", "moon_sea", "gallery_of_time"]
+# The IDs documents name dungeons and towns by (port/src/world/ids.cpp); the bare names and the numbers of earlier
+# documents still read (world::Dungeon, world::Town).
+DUNGEON_NAMES = GEORAMA_DUNGEONS + ["demon_shaft"]
+DUNGEON_IDS = ["vanilla:" + name for name in DUNGEON_NAMES]
+TOWN_IDS = ["vanilla:" + name for name in GEORAMA_TOWNS]
 ATLA_FLOORS = [15, 17, 18, 18, 15, 25]  # game/dungeonparts.cpp MaxFloorTbl, AtraFloorCount
 PLACES = ["vanilla:norune", "vanilla:matataki_1", "vanilla:matataki_2", "vanilla:queens", "vanilla:muska_lacka"]  # fishing/host.cpp PlacesDocument
 
@@ -94,7 +98,12 @@ def vanilla():
         "fish_kinds": len(fish),
         "prizes": len(read_json(gameplay / "fishing/prizes.json")["prizes"]),
         "monsters": monsters,
-        "enemy_floors": [len(row["floors"]) for row in sorted(floors, key=lambda row: row["dungeon"])],
+        # The IDs documents name dungeons and towns by, in the game's numbering (world/ids.cpp).
+        "dungeons": DUNGEON_IDS,
+        "towns": TOWN_IDS,
+        # Each dungeon's floor count, in the game's numbering, whichever way the document names it.
+        "enemy_floors": [next(len(row["floors"]) for row in floors if row["dungeon"] in (ident, ident.removeprefix("vanilla:"), number))
+                         for number, ident in enumerate(DUNGEON_IDS)],
     }
 
 
@@ -114,9 +123,37 @@ def integer(bits, signed, what=""):
 
 INT32 = integer(32, True)
 
+
+def place_ref(what, ids, description):
+    """A dungeon or town: its ID, or, as documents before the IDs had it, its bare name or its number (world::Dungeon, world::Town)."""
+    return {
+        "description": f"{description}; the bare name or number earlier documents gave still reads.",
+        "anyOf": [
+            {"enum": ids},
+            {"description": f"The {what}'s bare name, as earlier documents gave it.", "enum": [i[len("vanilla:"):] for i in ids]},
+            {"description": f"The {what}'s number, as earlier documents gave it.", "type": "integer", "minimum": 0, "maximum": len(ids) - 1},
+        ],
+    }
+
+
+def list_edit(items, description, most=None, least=None):
+    """A list a patch changes (native_config::EditList): a list replaces it; an object adds to and takes from it."""
+    whole = {"type": "array", "items": items}
+    if most is not None:
+        whole["maxItems"] = most
+    if least is not None:
+        whole["minItems"] = least
+    return {
+        "description": description + " Given as a list, it replaces the one before; as an object, \"remove\" takes away every copy of each entry it names, then \"add\" puts its entries at the end, so packs adding to one list all keep theirs (docs/DOCUMENTS.md, \"Patches\").",
+        "anyOf": [
+            whole,
+            {"type": "object", "properties": {"add": {"type": "array", "items": items}, "remove": {"type": "array", "items": items}}, "additionalProperties": False},
+        ],
+    }
+
 DEFS = {
     "schema_version_2": {
-        "description": "Every gameplay document's version. native_config::CheckKind (port/src/platform/native_config.cpp) refuses any other, and the next document is tried.",
+        "description": "The kind's schema version, 2 for every kind today (native_config::Kind, port/src/platform/native_config.hpp). A document of an older version is brought up to it as it is read; one of a later version is refused, saying so, and the next document is tried (docs/DOCUMENTS.md, \"Versions\").",
         "const": 2,
     },
     "namespaced_id": {
@@ -170,10 +207,10 @@ DEFS = {
         "description": "A glTF in the packs, .glb or .gltf, drawn on its base's model's frames (item::ParsePackModel, docs/ITEM_FRAMEWORK.md \"Custom models\"). A path no pack holds refuses the document.",
         "allOf": [{"$ref": "#/$defs/pack_path"}, {"pattern": "\\.([gG][lL][bB]|[gG][lL][tT][fF])$", "patternErrorMessage": "Should end in .glb or .gltf"}],
     },
-    "town": {
-        "description": "A town by name or number, 0 to 4 (quest/documents.cpp Named, kTowns).",
-        "anyOf": [{"enum": TOWNS}, {"type": "integer", "minimum": 0, "maximum": len(TOWNS) - 1}],
-    },
+    "town": place_ref("town", TOWN_IDS[:5], "A town with villagers by its ID (world::Town, quest/documents.cpp)"),
+    "georama_town": place_ref("town", TOWN_IDS, "A town by its ID (world::Town, georama/tables.cpp)"),
+    "dungeon": place_ref("dungeon", DUNGEON_IDS, "A dungeon by its ID (world::Dungeon)"),
+    "atla_dungeon": place_ref("dungeon", DUNGEON_IDS[:6], "A dungeon that hands out Atla, by its ID (world::Dungeon, georama/tables.cpp)"),
 }
 
 
@@ -227,7 +264,7 @@ def document(kind, title, description, body, defs=None, file_kind=None):
 def gameplay(kind, title, description, properties, required, defs=None, extra=None):
     body = {
         "type": "object",
-        "properties": {"schema_version": {"$ref": "#/$defs/schema_version_2"}, "kind": {"description": f"Must be {kind} (native_config::CheckKind).", "const": kind}, **properties},
+        "properties": {"schema_version": {"$ref": "#/$defs/schema_version_2"}, "kind": {"description": f"Must be {kind} (native_config::Read, ReadEach).", "const": kind}, **properties},
         "required": ["schema_version", "kind", *required],
         "additionalProperties": False,
     }
@@ -334,21 +371,30 @@ MODEL = {
 for kind, rows, fields, path, what in TABLES:
     numbers = V["tables"][kind]
     for patch in (False, True):
-        row_props = {"item_no": {"description": f"The item, one this table holds ({len(numbers)} rows; item::RowsByItem refuses others and one listed twice).", "enum": numbers}}
+        row_ids = [V["items"][str(n)] for n in numbers]
+        row_props = {
+            "id": {"description": "The item's ID, one this table holds; or name it by item_no, or both when they agree (item::RowsByItem refuses others and one listed twice).", "enum": row_ids},
+            "item_no": {"description": f"The item's number, one this table holds ({len(numbers)} rows); or name it by id, or both when they agree.", "enum": numbers},
+        }
         row_props.update(copy.deepcopy(fields))
-        row = {"type": "object", "properties": row_props, "required": ["item_no"] if patch else ["item_no", *fields], "additionalProperties": False}
+        row = {"type": "object", "properties": row_props, "required": [] if patch else [*fields], "anyOf": [{"required": ["id"]}, {"required": ["item_no"]}],
+               "additionalProperties": False}
         if kind == "item_common":
             row["properties"]["model"] = copy.deepcopy(MODEL)
             no_model = [n for n in numbers if n not in V["models"]]
+            no_model_ids = [V["items"][str(n)] for n in no_model]
+            model_ids = [V["items"][str(n)] for n in V["models"]]
             if patch:
-                row["allOf"] = [{"if": {"properties": {"item_no": {"enum": no_model}}}, "then": {"not": {"required": ["model"]}, "errorMessage": "This item has no model to name (item::ParsePatch)."}}]
+                row["allOf"] = [{"if": {"anyOf": [{"properties": {"item_no": {"enum": no_model}}, "required": ["item_no"]}, {"properties": {"id": {"enum": no_model_ids}}, "required": ["id"]}]},
+                                 "then": {"not": {"required": ["model"]}, "errorMessage": "This item has no model to name (item::ParsePatch)."}}]
             else:
-                row["allOf"] = [{"if": {"properties": {"item_no": {"enum": V["models"]}}}, "then": {"required": ["model"]}}]
+                row["allOf"] = [{"if": {"anyOf": [{"properties": {"item_no": {"enum": V["models"]}}, "required": ["item_no"]}, {"properties": {"id": {"enum": model_ids}}, "required": ["id"]}]},
+                                 "then": {"required": ["model"]}}]
         name = f"{kind}_patch" if patch else kind
         if patch:
             description = (
                 f"gameplay/items/{path.replace('.json', '.patch.json')}: changes some rows of {path} ({what}) Each active pack's patch applies over the table "
-                "as the full documents left it, the lowest priority's first, so a higher pack's field wins (item::ApplyPatches). A row names its item_no and "
+                "as the full documents left it, the lowest priority's first, so a higher pack's field wins (item::ApplyPatches); two packs setting one field otherwise is said, a conflict in the mod report. A row names its item (id or item_no) and "
                 "only the fields it changes. A field retail cannot hold, a fixed field, an item the table lacks or one listed twice refuses that pack's whole patch."
             )
             array = {"description": "The rows changed.", "type": "array", "items": row}
@@ -569,7 +615,7 @@ add(gameplay(
     {"dungeons": {"type": "array", "items": {
         "type": "object",
         "properties": {
-            "dungeon": {"description": "0 to 6, as selectMapNo numbers them.", "type": "integer", "minimum": 0, "maximum": 6},
+            "dungeon": {"$ref": "#/$defs/dungeon"},
             "locked_door": {"description": "Keys to the floors' locked room doors. Empty if left out.", "type": "array", "items": {"$ref": "#/$defs/item_id"}},
             "floor_exit": {"description": "Items that open the floors' exits. Empty if left out.", "type": "array", "items": {"$ref": "#/$defs/item_id"}},
             "back_floor": {"description": "Items that open the back floor's entrance. Empty if left out.", "type": "array", "items": {"$ref": "#/$defs/item_id"}},
@@ -632,6 +678,20 @@ LOOT_DEFS = {
         "required": ["lower", "upper"],
         "additionalProperties": False,
     },
+    "patch_chests": {
+        "description": "A patch's box lists: a list of them replaces them all (as a full document's); an object keyed \"lower\", \"upper\" or a floor's number changes only the lists it names, each replaced or added to and taken from. A floor without its own list draws from its half's, so one added to or taken from starts as a copy of its half's (the halves changed first); at most 4 lists, 128 items each (Reader::PatchChests).",
+        "anyOf": [
+            {"$ref": "#/$defs/chests"},
+            {"type": "object", "propertyNames": {"description": "\"lower\", \"upper\" or a floor from 1 to 254 (Reader::ChestFloor).", "pattern": "^(lower|upper|[1-9][0-9]?|1[0-9]{2}|2[0-4][0-9]|25[0-4])$"},
+             "additionalProperties": list_edit({"$ref": "#/$defs/item_id"}, "The floor's list, at most 128 items.", 128)},
+        ],
+    },
+    "patch_clown": {
+        "description": "A patch's clown offers: only the halves it names, each its two offers, each replaced or added to and taken from, ending with 1 to 64 items (Reader::PatchClown).",
+        "type": "object",
+        "properties": {half: {"type": "array", "minItems": 2, "maxItems": 2, "items": list_edit({"$ref": "#/$defs/item_id"}, "An offer's list.", 64, 1)} for half in ("lower", "upper")},
+        "additionalProperties": False,
+    },
     "turned_down": {
         "description": "Each item's chance out of 100 of being drawn and put back; an item left out is never turned down (Reader::TurnedDown). A full document replaces the dungeon's; a patch adds to and changes them.",
         "type": "object",
@@ -640,21 +700,23 @@ LOOT_DEFS = {
     },
 }
 for patch in (False, True):
+    chests = "#/$defs/patch_chests" if patch else "#/$defs/chests"
+    clown = "#/$defs/patch_clown" if patch else "#/$defs/clown"
     fields = {
-        "dungeon": {"description": "0 to 6; each once.", "type": "integer", "minimum": 0, "maximum": 6},
+        "dungeon": {"$ref": "#/$defs/dungeon"},
         "turned_down": {"$ref": "#/$defs/turned_down"},
-        "chests": {"$ref": "#/$defs/chests"},
-        "back_floor_chests": {"$ref": "#/$defs/chests"},
-        "clown": {"$ref": "#/$defs/clown"},
-        "back_floor_clown": {"$ref": "#/$defs/clown"},
+        "chests": {"$ref": chests},
+        "back_floor_chests": {"$ref": chests},
+        "clown": {"$ref": clown},
+        "back_floor_clown": {"$ref": clown},
     }
     row = {"type": "object", "properties": fields, "required": ["dungeon"] if patch else list(fields), "additionalProperties": False}
     name = "dungeon_loot_patch" if patch else "dungeon_loot"
     if patch:
-        description = "gameplay/dungeon/loot.patch.json: changes some dungeons' loot. Each pack's patch applies over loot.json, the lowest priority's first; a row names a dungeon and the fields it replaces (dungeon::LoadLoot). One that cannot be used is left out whole."
+        description = "gameplay/dungeon/loot.patch.json: changes some dungeons' loot. Each pack's patch applies over loot.json, the lowest priority's first; a row names a dungeon and the fields it changes (dungeon::LoadLoot). One that cannot be used is left out whole; replacing what another pack changed is said, a conflict in the mod report."
         dungeons = {"type": "array", "items": row}
     else:
-        description = "gameplay/dungeon/loot.json: what treasure boxes and the clown give in each dungeon (dungeon::LoadLoot). Every dungeon, 0 to 6, once, with every field."
+        description = "gameplay/dungeon/loot.json: what treasure boxes and the clown give in each dungeon (dungeon::LoadLoot). Every dungeon, vanilla:divine_beast_cave to vanilla:demon_shaft, once, with every field."
         dungeons = {"type": "array", "items": row, "minItems": 7, "maxItems": 7}
     add(gameplay(name, f"Noktus {name}", description, {"dungeons": dungeons}, ["dungeons"], LOOT_DEFS))
 
@@ -664,14 +726,15 @@ ENEMY_DEFS = {
     "species_id": {"description": "A monster table entry's ID (enemies/species.cpp), such as vanilla:cave_bat. The game reports an ID no species has and leaves it out of its list.", "type": "string", "enum": V["monsters"]},
     "floor_species": {"description": "The species a floor lays out, at most nine (the kinds a floor loads). A story floor's script places monsters by their place in the list, so keep its length and order there.", "type": "array", "maxItems": 9, "items": {"$ref": "#/$defs/species_id"}},
 }
-ENEMY_DUNGEON = {"description": "0 to 6; each once.", "type": "integer", "minimum": 0, "maximum": 6}
+ENEMY_DUNGEON = {"$ref": "#/$defs/dungeon"}
 _side = {"description": "Every floor of the dungeon, in order, each its list (Reader::Side): " + ", ".join(map(str, V["enemy_floors"])) + " floors by dungeon.", "type": "array", "items": {"$ref": "#/$defs/floor_species"}}
 _row = {"type": "object", "properties": {"dungeon": ENEMY_DUNGEON, "floors": _side, "back_floors": _side}, "required": ["dungeon", "floors", "back_floors"], "additionalProperties": False}
-add(gameplay("enemy_floors", "Noktus enemy_floors", "gameplay/enemies/floors.json: each dungeon's floor lists, front and back (enemies::LoadFloors). Every dungeon, 0 to 6, once. docs/ENEMIES.md.",
+add(gameplay("enemy_floors", "Noktus enemy_floors", "gameplay/enemies/floors.json: each dungeon's floor lists, front and back (enemies::LoadFloors). Every dungeon, vanilla:divine_beast_cave to vanilla:demon_shaft, once. docs/ENEMIES.md.",
              {"dungeons": {"type": "array", "items": _row, "minItems": 7, "maxItems": 7}}, ["dungeons"], ENEMY_DEFS))
-_patch_side = {"description": "Floor numbers from 1 to the dungeon's count, each to the list that replaces its own (Reader::PatchSide).", "type": "object", "propertyNames": {"pattern": "^[1-9][0-9]*$"}, "additionalProperties": {"$ref": "#/$defs/floor_species"}}
+_patch_side = {"description": "Floor numbers from 1 to the dungeon's count, each to its list, replaced, or added to and taken from (a species already there isn't added again); at most nine after (Reader::PatchSide).", "type": "object", "propertyNames": {"pattern": "^[1-9][0-9]*$"},
+               "additionalProperties": list_edit({"$ref": "#/$defs/species_id"}, "The floor's species.", 9)}
 _patch_row = {"type": "object", "properties": {"dungeon": ENEMY_DUNGEON, "floors": _patch_side, "back_floors": _patch_side}, "required": ["dungeon"], "additionalProperties": False}
-add(gameplay("enemy_floors_patch", "Noktus enemy_floors_patch", "gameplay/enemies/floors.patch.json: changes some floors' monsters. Each pack's patch applies over floors.json, the lowest priority's first, whole or not at all (enemies::LoadFloors). docs/ENEMIES.md.",
+add(gameplay("enemy_floors_patch", "Noktus enemy_floors_patch", "gameplay/enemies/floors.patch.json: changes some floors' monsters. Each pack's patch applies over floors.json, the lowest priority's first, whole or not at all (enemies::LoadFloors); replacing a floor's list another pack changed is said, a conflict in the mod report. docs/ENEMIES.md.",
              {"dungeons": {"type": "array", "items": _patch_row}}, ["dungeons"], ENEMY_DEFS))
 
 # ---- fishing (port/src/fishing/host.cpp, stages.cpp) ----
@@ -878,8 +941,8 @@ CONDITIONS = {
     "has_item": {"description": "The player carries the item (count, 1 if left out).", "anyOf": [{"$ref": "#/$defs/item_id"}, obj({"item": {"$ref": "#/$defs/item_id"}, "count": INT32}, ["item"])]},
     "has_item_with": {"description": "Items with the trait between them (count, 1 if left out).", "anyOf": [{"$ref": "#/$defs/trait"}, obj({"trait": {"$ref": "#/$defs/trait"}, "count": INT32}, ["trait"])]},
     "has_money": {**INT32, "description": "The player has this much money."},
-    "floor_reached": {**obj({"dungeon": INT32, "floor": {**INT32, "description": "0 if left out."}}, ["dungeon"]), "description": "The floor has been reached."},
-    "dungeon_started": {**INT32, "description": "The dungeon has been entered."},
+    "floor_reached": {**obj({"dungeon": {"$ref": "#/$defs/dungeon"}, "floor": {**INT32, "description": "0 if left out."}}, ["dungeon"]), "description": "The floor has been reached."},
+    "dungeon_started": {"$ref": "#/$defs/dungeon", "description": "The dungeon has been entered."},
     "game_flag": {**INT32, "description": "The game flag is set."},
     "game_number_at_least": obj({"slot": INT32, "value": INT32}, ["slot", "value"]),
     "map_flag": obj({"map": INT32, "flag": INT32}, ["map", "flag"]),
@@ -1030,7 +1093,7 @@ add(gameplay(
     "georama_parts", "Noktus Georama parts",
     "gameplay/georama/parts.json: each town's parts and element records (georama ParseParts). A town left out keeps its compiled tables; a part or element left out of a given town is empty.",
     {"towns": {"type": "array", "items": obj({
-        "town": {"description": "Each once.", "enum": GEORAMA_TOWNS},
+        "town": {"$ref": "#/$defs/georama_town", "description": "Each once."},
         "parts": {"type": "array", "items": obj({
             "part": {"description": "0 to 23; each once.", "type": "integer", "minimum": 0, "maximum": 23},
             "max": {"description": "Most copies the player can hold, 0 to 32767.", "type": "integer", "minimum": 0, "maximum": 32767},
@@ -1067,16 +1130,16 @@ atla_row = {
     "additionalProperties": False,
 }
 dungeon_cases = [{
-    "if": {"properties": {"dungeon": {"const": name}}, "required": ["dungeon"]},
+    "if": {"properties": {"dungeon": {"enum": [name, "vanilla:" + name, index]}}, "required": ["dungeon"]},
     "then": {"properties": {"atla": {"items": {"properties": {"floor": {"anyOf": [{"enum": ["first_half", "second_half"]}, {"type": "integer", "maximum": floors}]}}}}}},
-} for name, floors in zip(GEORAMA_DUNGEONS, ATLA_FLOORS)]
+} for index, (name, floors) in enumerate(zip(GEORAMA_DUNGEONS, ATLA_FLOORS))]
 add(gameplay(
     "georama_atla", "Noktus Georama Atla",
     "gameplay/georama/atla.json: which Atla each dungeon hands out (georama ParseAtla). A dungeon left out keeps its compiled list.",
     {"dungeons": {"type": "array", "items": {
         "type": "object",
         "properties": {
-            "dungeon": {"description": "Each once.", "enum": GEORAMA_DUNGEONS},
+            "dungeon": {"$ref": "#/$defs/atla_dungeon", "description": "Each once."},
             "atla": {"description": "At most 100, as the save holds.", "type": "array", "maxItems": 100, "items": atla_row},
         },
         "required": ["dungeon", "atla"],
@@ -1099,18 +1162,66 @@ add(document("datapacks", "Noktus datapack load order",
         "required": ["schema_version", "load_order"],
         "additionalProperties": False,
     }))
-add(document("modpack", "Noktus datapack description",
-    "<pack>/modpack.json: the pack's name, description and version. The game does not read it (nothing in port/src opens modpack.json); this schema follows the two packs the game ships.",
+VERSION = {"description": "A semantic version, as 1.2.0 or 1.2.0-rc.1 (noktus::packs::CompareVersions).", "type": "string", "pattern": "^[0-9]+(\\.[0-9]+)*([-+][0-9A-Za-z.+-]+)?$"}
+RANGE = {"description": "A version range: comparisons separated by spaces, each >=, >, <=, < or = before a version, all of which must hold; a version alone means that version or later; empty for any (noktus::packs::InRange).",
+         "type": "string", "pattern": "^ *$|^ *(>=|<=|>|<|=)?[0-9][0-9A-Za-z.+-]*( +(>=|<=|>|<|=)?[0-9][0-9A-Za-z.+-]*)* *$"}
+PACK_ID = {"description": "Lower-case letters, digits and underscores (noktus::packs::ValidPackId).", "type": "string", "pattern": "^[a-z0-9_]+$"}
+add(document("modpack", "Noktus datapack manifest",
+    "<pack>/modpack.json: who the pack is and what it needs (noktus::packs::ReadManifest, include/noktus/pack_manifest.hpp; docs/DOCUMENTS.md, \"Packs\"). The game and the launcher read it alike: a pack whose dependencies fail isn't loaded, nor one needing it; of two incompatible packs the earlier in the load order gives way; anything else wrong is said and the pack loads. Version 1 (name, version, author, description) still reads; a folder without one is a pack named after its folder.",
+    {
+        "type": "object",
+        "properties": {
+            "schema_version": {"description": "2; 1 still reads (without the fields from id on).", "enum": [1, 2]},
+            "kind": {"const": "datapack"},
+            "id": {**PACK_ID, "description": "The pack's ID: lower-case letters, digits and underscores; its folder's name when left out. Its items' IDs are best in the same namespace."},
+            "name": {"type": "string", "minLength": 1, "description": "Shown on the launcher's Mods page; the folder's name when left out."},
+            "description": {"type": "string"},
+            "version": VERSION,
+            "author": {"type": "string"},
+            "api": {"description": "The mod API it was made for; this version serves 1 (noktus::packs::kModApi). A later one is said, and the pack loads.", "type": "integer", "minimum": 1},
+            "game": {**RANGE, "description": "The game versions it was made for, a range: shown, and said when the game is outside it; the pack loads."},
+            "dependencies": {"description": "Packs it needs, may use (optional) or can't run with (incompatible). A required one that isn't on, isn't loaded, or is outside its range keeps the pack from loading; an unreadable required one too.",
+                             "type": "array", "items": {
+                "type": "object",
+                "properties": {
+                    "id": PACK_ID,
+                    "version": RANGE,
+                    "optional": {"description": "Used when it's on, and fine without it.", "type": "boolean", "default": False},
+                    "incompatible": {"description": "Can't run with it: of the two, the earlier in the load order isn't loaded.", "type": "boolean", "default": False},
+                },
+                "required": ["id"],
+                "not": {"properties": {"optional": {"const": True}, "incompatible": {"const": True}}, "required": ["optional", "incompatible"]},
+                "additionalProperties": False,
+            }},
+            "load_after": {"description": "Packs it goes after when they're on, without needing them; one before it is said, with where to move it.", "type": "array", "items": PACK_ID},
+            "settings": {"description": "Kept for the pack settings to come; read without a word, for now unused."},
+        },
+        "required": ["schema_version", "kind"],
+        "additionalProperties": False,
+    }))
+add(document("mod_report", "Noktus mod report",
+    "<save>/mod_report.json: what the game found in the packs as it last started (platform/mod_report.cpp; docs/DOCUMENTS.md, \"What is reported\"), written by the game for the launcher and tools. Not a pack's file.",
     {
         "type": "object",
         "properties": {
             "schema_version": {"const": 1},
-            "kind": {"const": "datapack"},
-            "name": {"type": "string", "minLength": 1},
-            "description": {"type": "string"},
-            "version": {"description": "major.minor.patch, as the shipped packs have it.", "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+([-+][0-9A-Za-z.-]+)?$"},
+            "kind": {"const": "mod_report"},
+            "order": {"description": "The packs switched on and found, by folder, in datapacks.json's order (the later winning), loaded or not.", "type": "array", "items": {"type": "string"}},
+            "entries": {"type": "array", "items": {
+                "type": "object",
+                "properties": {
+                    "kind": {"description": "problem (something a pack holds that couldn't be used, or was left out), refused (a pack not loaded) or conflict (two packs set one thing, the later winning).", "enum": ["problem", "refused", "conflict"]},
+                    "source": {"description": "The file or pack it is about, as the log names it; for a conflict, the winner's.", "type": "string"},
+                    "message": {"type": "string"},
+                    "part": {"description": "A conflict's: what both set, as \"vanilla:bread vol\" or a file's path in the packs.", "type": "string"},
+                    "values": {"description": "A conflict's: each pack's, the earlier first, the winner last; value null for a file or an addition to a list.", "type": "array", "items": {
+                        "type": "object", "properties": {"source": {"type": "string"}, "value": {}}, "required": ["source", "value"], "additionalProperties": False}},
+                },
+                "required": ["kind", "source", "message"],
+                "additionalProperties": False,
+            }},
         },
-        "required": ["schema_version", "kind", "name"],
+        "required": ["schema_version", "kind", "order", "entries"],
         "additionalProperties": False,
     }))
 
@@ -1443,6 +1554,7 @@ FILE_MATCH = {
     "georama_atla": [f"{G}georama/atla.json"],
     "datapacks": ["**/datapacks/datapacks.json"],
     "modpack": ["**/modpack.json"],
+    "mod_report": ["**/mod_report.json"],
     "lang": ["**/lang/*.json"],
     "lang_patches": ["**/lang/patches/*.json"],
     "config": ["**/save/config.json"],

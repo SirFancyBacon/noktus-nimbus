@@ -1,34 +1,120 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/SirFancyBacon/noktus-nimbus/main/tools/datapacks/schema/modpack.schema.json",
-  "title": "Noktus datapack description",
-  "description": "<pack>/modpack.json: the pack's name, description and version. The game does not read it (nothing in port/src opens modpack.json); this schema follows the two packs the game ships.",
+  "title": "Noktus datapack manifest",
+  "description": "<pack>/modpack.json: who the pack is and what it needs (noktus::packs::ReadManifest, include/noktus/pack_manifest.hpp; docs/DOCUMENTS.md, \"Packs\"). The game and the launcher read it alike: a pack whose dependencies fail isn't loaded, nor one needing it; of two incompatible packs the earlier in the load order gives way; anything else wrong is said and the pack loads. Version 1 (name, version, author, description) still reads; a folder without one is a pack named after its folder.",
   "type": "object",
   "properties": {
     "schema_version": {
-      "const": 1
+      "description": "2; 1 still reads (without the fields from id on).",
+      "enum": [
+        1,
+        2
+      ]
     },
     "kind": {
       "const": "datapack"
     },
+    "id": {
+      "description": "The pack's ID: lower-case letters, digits and underscores; its folder's name when left out. Its items' IDs are best in the same namespace.",
+      "type": "string",
+      "pattern": "^[a-z0-9_]+$",
+      "patternErrorMessage": "Should be the pack's ID: lower-case letters, digits and underscores; its folder's name when left out. Its items' IDs are best in the same namespace."
+    },
     "name": {
       "type": "string",
-      "minLength": 1
+      "minLength": 1,
+      "description": "Shown on the launcher's Mods page; the folder's name when left out."
     },
     "description": {
       "type": "string"
     },
     "version": {
-      "description": "major.minor.patch, as the shipped packs have it.",
+      "description": "A semantic version, as 1.2.0 or 1.2.0-rc.1 (noktus::packs::CompareVersions).",
       "type": "string",
-      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+([-+][0-9A-Za-z.-]+)?$",
-      "patternErrorMessage": "Should be major.minor.patch, as the shipped packs have it."
+      "pattern": "^[0-9]+(\\.[0-9]+)*([-+][0-9A-Za-z.+-]+)?$",
+      "patternErrorMessage": "Should be a semantic version, as 1.2.0 or 1.2.0-rc.1 (noktus::packs::CompareVersions)."
+    },
+    "author": {
+      "type": "string"
+    },
+    "api": {
+      "description": "The mod API it was made for; this version serves 1 (noktus::packs::kModApi). A later one is said, and the pack loads.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "game": {
+      "description": "The game versions it was made for, a range: shown, and said when the game is outside it; the pack loads.",
+      "type": "string",
+      "pattern": "^ *$|^ *(>=|<=|>|<|=)?[0-9][0-9A-Za-z.+-]*( +(>=|<=|>|<|=)?[0-9][0-9A-Za-z.+-]*)* *$",
+      "patternErrorMessage": "Should be the game versions it was made for, a range: shown, and said when the game is outside it; the pack loads."
+    },
+    "dependencies": {
+      "description": "Packs it needs, may use (optional) or can't run with (incompatible). A required one that isn't on, isn't loaded, or is outside its range keeps the pack from loading; an unreadable required one too.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "description": "Lower-case letters, digits and underscores (noktus::packs::ValidPackId).",
+            "type": "string",
+            "pattern": "^[a-z0-9_]+$",
+            "patternErrorMessage": "Should be lower-case letters, digits and underscores (noktus::packs::ValidPackId)."
+          },
+          "version": {
+            "description": "A version range: comparisons separated by spaces, each >=, >, <=, < or = before a version, all of which must hold; a version alone means that version or later; empty for any (noktus::packs::InRange).",
+            "type": "string",
+            "pattern": "^ *$|^ *(>=|<=|>|<|=)?[0-9][0-9A-Za-z.+-]*( +(>=|<=|>|<|=)?[0-9][0-9A-Za-z.+-]*)* *$",
+            "patternErrorMessage": "Should be a version range: comparisons separated by spaces, each >=, >, <=, < or = before a version, all of which must hold; a version alone means that version or later; empty for any (noktus::packs::InRange)."
+          },
+          "optional": {
+            "description": "Used when it's on, and fine without it.",
+            "type": "boolean",
+            "default": false
+          },
+          "incompatible": {
+            "description": "Can't run with it: of the two, the earlier in the load order isn't loaded.",
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "not": {
+          "properties": {
+            "optional": {
+              "const": true
+            },
+            "incompatible": {
+              "const": true
+            }
+          },
+          "required": [
+            "optional",
+            "incompatible"
+          ]
+        },
+        "additionalProperties": false
+      }
+    },
+    "load_after": {
+      "description": "Packs it goes after when they're on, without needing them; one before it is said, with where to move it.",
+      "type": "array",
+      "items": {
+        "description": "Lower-case letters, digits and underscores (noktus::packs::ValidPackId).",
+        "type": "string",
+        "pattern": "^[a-z0-9_]+$",
+        "patternErrorMessage": "Should be lower-case letters, digits and underscores (noktus::packs::ValidPackId)."
+      }
+    },
+    "settings": {
+      "description": "Kept for the pack settings to come; read without a word, for now unused."
     }
   },
   "required": [
     "schema_version",
-    "kind",
-    "name"
+    "kind"
   ],
   "additionalProperties": false
 }

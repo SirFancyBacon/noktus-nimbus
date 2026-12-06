@@ -9,7 +9,7 @@
       "$ref": "#/$defs/schema_version_2"
     },
     "kind": {
-      "description": "Must be weapons (native_config::CheckKind).",
+      "description": "Must be weapons (native_config::Read, ReadEach).",
       "const": "weapons"
     },
     "weapons": {
@@ -18,8 +18,133 @@
       "items": {
         "type": "object",
         "properties": {
+          "id": {
+            "description": "The item's ID, one this table holds; or name it by item_no, or both when they agree (item::RowsByItem refuses others and one listed twice).",
+            "enum": [
+              "vanilla:weapon_dagger_broken",
+              "vanilla:weapon_dagger",
+              "vanilla:weapon_baselard",
+              "vanilla:weapon_gladius",
+              "vanilla:weapon_wise_owl_sword",
+              "vanilla:weapon_crysknife",
+              "vanilla:weapon_antique_sword",
+              "vanilla:weapon_buster_sword",
+              "vanilla:weapon_kitchen_knife",
+              "vanilla:weapon_tsukikage",
+              "vanilla:weapon_sun_sword",
+              "vanilla:weapon_serpent_sword",
+              "vanilla:weapon_macho_sword",
+              "vanilla:weapon_shamshir",
+              "vanilla:weapon_heaven_s_cloud",
+              "vanilla:weapon_lamb_s_sword",
+              "vanilla:weapon_dark_cloud",
+              "vanilla:weapon_brave_ark",
+              "vanilla:weapon_big_bang",
+              "vanilla:weapon_atlamillia_sword",
+              "vanilla:weapon_weapon_no_277",
+              "vanilla:weapon_mardan_eins",
+              "vanilla:weapon_mardan_twei",
+              "vanilla:weapon_arise_mardan",
+              "vanilla:weapon_aga_s_sword",
+              "vanilla:weapon_evilcise",
+              "vanilla:weapon_small_sword",
+              "vanilla:weapon_sand_breaker",
+              "vanilla:weapon_drain_seeker",
+              "vanilla:weapon_chopper",
+              "vanilla:weapon_choora",
+              "vanilla:weapon_claymore",
+              "vanilla:weapon_maneater",
+              "vanilla:weapon_bone_rapier",
+              "vanilla:weapon_sax",
+              "vanilla:weapon_7branch_sword",
+              "vanilla:weapon_dusack",
+              "vanilla:weapon_cross_hinder",
+              "vanilla:weapon_7thheaven",
+              "vanilla:weapon_sword_of_zeus",
+              "vanilla:weapon_chronicle_sword",
+              "vanilla:weapon_chronicle2",
+              "vanilla:weapon_woodenslingshot_broken",
+              "vanilla:weapon_wooden_slingshot",
+              "vanilla:weapon_steel_slingshot",
+              "vanilla:weapon_bandit_slingshot",
+              "vanilla:weapon_steve",
+              "vanilla:weapon_bone_slingshot",
+              "vanilla:weapon_hardshooter",
+              "vanilla:weapon_double_impact",
+              "vanilla:weapon_dragon_s_y",
+              "vanilla:weapon_divinebeasttitle",
+              "vanilla:weapon_angel_shooter",
+              "vanilla:weapon_flamingo",
+              "vanilla:weapon_matador",
+              "vanilla:weapon_super_steve",
+              "vanilla:weapon_ange_gear",
+              "vanilla:weapon_mallet_broken",
+              "vanilla:weapon_mallet",
+              "vanilla:weapon_steel_hammer",
+              "vanilla:weapon_magical_hammer",
+              "vanilla:weapon_battle_ax",
+              "vanilla:weapon_turtle_shell",
+              "vanilla:weapon_big_bucks_hammer",
+              "vanilla:weapon_frozen_tuna",
+              "vanilla:weapon_gaia_hammer",
+              "vanilla:weapon_last_judgement",
+              "vanilla:weapon_tall_hammer",
+              "vanilla:weapon_satan_s_ax",
+              "vanilla:weapon_unused_326",
+              "vanilla:weapon_plate_hammer",
+              "vanilla:weapon_trial_hammer",
+              "vanilla:weapon_inferno",
+              "vanilla:item_330",
+              "vanilla:weapon_gold_ring_broken",
+              "vanilla:weapon_gold_ring",
+              "vanilla:weapon_bandit_s_ring",
+              "vanilla:weapon_crystal_ring",
+              "vanilla:weapon_platinum_ring",
+              "vanilla:weapon_goddess_ring",
+              "vanilla:weapon_fairy_s_ring",
+              "vanilla:weapon_destruction_ring",
+              "vanilla:weapon_satan_s_ring",
+              "vanilla:weapon_athena_s_armlet",
+              "vanilla:weapon_mobius_ring",
+              "vanilla:weapon_unused_342",
+              "vanilla:weapon_pocklekul",
+              "vanilla:weapon_thorn_armlet",
+              "vanilla:weapon_secret_armlet",
+              "vanilla:item_346",
+              "vanilla:weapon_fighting_stick_broken",
+              "vanilla:weapon_fighting_stick",
+              "vanilla:weapon_javelin",
+              "vanilla:weapon_halbert",
+              "vanilla:weapon_de_sanga",
+              "vanilla:weapon_scorpion",
+              "vanilla:weapon_partisan",
+              "vanilla:weapon_mirage",
+              "vanilla:weapon_terra_sword",
+              "vanilla:weapon_hercules_wrath",
+              "vanilla:weapon_babel_s_spear",
+              "vanilla:weapon_unused_358",
+              "vanilla:weapon_5_foot_nail",
+              "vanilla:weapon_cactus",
+              "vanilla:item_361",
+              "vanilla:item_362",
+              "vanilla:weapon_machine_gun_broken",
+              "vanilla:weapon_machine_gun",
+              "vanilla:weapon_jackal",
+              "vanilla:weapon_launcher",
+              "vanilla:weapon_launcherv2",
+              "vanilla:weapon_blessing_gun",
+              "vanilla:weapon_skunk",
+              "vanilla:weapon_g_crusher",
+              "vanilla:weapon_hexa_blaster",
+              "vanilla:weapon_star_breaker",
+              "vanilla:weapon_supernova",
+              "vanilla:weapon_snail",
+              "vanilla:weapon_swallow",
+              "vanilla:item_376"
+            ]
+          },
           "item_no": {
-            "description": "The item, one this table holds (120 rows; item::RowsByItem refuses others and one listed twice).",
+            "description": "The item's number, one this table holds (120 rows); or name it by id, or both when they agree.",
             "enum": [
               257,
               258,
@@ -292,7 +417,6 @@
           }
         },
         "required": [
-          "item_no",
           "durability",
           "attack",
           "endurance",
@@ -316,6 +440,18 @@
           "chain_pos",
           "unk_4A"
         ],
+        "anyOf": [
+          {
+            "required": [
+              "id"
+            ]
+          },
+          {
+            "required": [
+              "item_no"
+            ]
+          }
+        ],
         "additionalProperties": false
       },
       "minItems": 120,
@@ -330,7 +466,7 @@
   "additionalProperties": false,
   "$defs": {
     "schema_version_2": {
-      "description": "Every gameplay document's version. native_config::CheckKind (port/src/platform/native_config.cpp) refuses any other, and the next document is tried.",
+      "description": "The kind's schema version, 2 for every kind today (native_config::Kind, port/src/platform/native_config.hpp). A document of an older version is brought up to it as it is read; one of a later version is refused, saying so, and the next document is tried (docs/DOCUMENTS.md, \"Versions\").",
       "const": 2
     }
   }

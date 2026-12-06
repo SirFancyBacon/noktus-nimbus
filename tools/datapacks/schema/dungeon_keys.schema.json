@@ -9,7 +9,7 @@
       "$ref": "#/$defs/schema_version_2"
     },
     "kind": {
-      "description": "Must be dungeon_keys (native_config::CheckKind).",
+      "description": "Must be dungeon_keys (native_config::Read, ReadEach).",
       "const": "dungeon_keys"
     },
     "dungeons": {
@@ -18,10 +18,7 @@
         "type": "object",
         "properties": {
           "dungeon": {
-            "description": "0 to 6, as selectMapNo numbers them.",
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 6
+            "$ref": "#/$defs/dungeon"
           },
           "locked_door": {
             "description": "Keys to the floors' locked room doors. Empty if left out.",
@@ -59,6 +56,40 @@
   ],
   "additionalProperties": false,
   "$defs": {
+    "dungeon": {
+      "description": "A dungeon by its ID (world::Dungeon); the bare name or number earlier documents gave still reads.",
+      "anyOf": [
+        {
+          "enum": [
+            "vanilla:divine_beast_cave",
+            "vanilla:wise_owl_forest",
+            "vanilla:shipwreck",
+            "vanilla:sun_and_moon_temple",
+            "vanilla:moon_sea",
+            "vanilla:gallery_of_time",
+            "vanilla:demon_shaft"
+          ]
+        },
+        {
+          "description": "The dungeon's bare name, as earlier documents gave it.",
+          "enum": [
+            "divine_beast_cave",
+            "wise_owl_forest",
+            "shipwreck",
+            "sun_and_moon_temple",
+            "moon_sea",
+            "gallery_of_time",
+            "demon_shaft"
+          ]
+        },
+        {
+          "description": "The dungeon's number, as earlier documents gave it.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 6
+        }
+      ]
+    },
     "item_id": {
       "description": "An item's ID: a vanilla one (listed) or a custom item's, namespace:name (item::ValidId). Whether an item has it is checked by validate.py --check-ids.",
       "anyOf": [
@@ -374,7 +405,7 @@
       "patternErrorMessage": "Should be namespace:name, each part lower-case letters, digits and underscores (item::ValidId, port/src/item/framework.cpp)."
     },
     "schema_version_2": {
-      "description": "Every gameplay document's version. native_config::CheckKind (port/src/platform/native_config.cpp) refuses any other, and the next document is tried.",
+      "description": "The kind's schema version, 2 for every kind today (native_config::Kind, port/src/platform/native_config.hpp). A document of an older version is brought up to it as it is read; one of a later version is refused, saying so, and the next document is tried (docs/DOCUMENTS.md, \"Versions\").",
       "const": 2
     }
   }

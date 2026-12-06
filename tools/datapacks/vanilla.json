@@ -4735,6 +4735,23 @@
   "vanilla:black_knight",
   "vanilla:black_knight_mount"
  ],
+ "dungeons": [
+  "vanilla:divine_beast_cave",
+  "vanilla:wise_owl_forest",
+  "vanilla:shipwreck",
+  "vanilla:sun_and_moon_temple",
+  "vanilla:moon_sea",
+  "vanilla:gallery_of_time",
+  "vanilla:demon_shaft"
+ ],
+ "towns": [
+  "vanilla:norune",
+  "vanilla:matataki",
+  "vanilla:queens",
+  "vanilla:muska_lacka",
+  "vanilla:yellow_drops",
+  "vanilla:dark_heaven_castle"
+ ],
  "enemy_floors": [
   15,
   17,

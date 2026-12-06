@@ -27,6 +27,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 - Mods: where two packs change the same thing, the game says so, the later still winning: a file both hold, an item's field
   their patches set otherwise, a list one replaces after the other changed it, a build-up link. It's all written to
   `mod_report.json` in the save folder as the game starts (docs/DOCUMENTS.md, "What is reported").
+- Mods: JSON Schemas for every document a pack can hold, and a validator for what a schema can't check, in
+  `tools/datapacks` (by Jeffiest): an editor completes and checks a pack's files as they're typed.
 - Mods: a pack's `modpack.json` (version 2) gives its ID, the mod API and game versions it was made for, its dependencies
   (with version ranges, optional or incompatible) and the packs it loads after (docs/DOCUMENTS.md, "Packs"); version 1
   still reads.

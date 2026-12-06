@@ -9,7 +9,7 @@
       "$ref": "#/$defs/schema_version_2"
     },
     "kind": {
-      "description": "Must be bait (native_config::CheckKind).",
+      "description": "Must be bait (native_config::Read, ReadEach).",
       "const": "bait"
     },
     "bait": {
@@ -18,8 +18,26 @@
       "items": {
         "type": "object",
         "properties": {
+          "id": {
+            "description": "The item's ID, one this table holds; or name it by item_no, or both when they agree (item::RowsByItem refuses others and one listed twice).",
+            "enum": [
+              "vanilla:evy",
+              "vanilla:mimi",
+              "vanilla:prickly",
+              "vanilla:throbbing_cherry",
+              "vanilla:gooey_peach",
+              "vanilla:bomb_nuts",
+              "vanilla:poisonous_apple",
+              "vanilla:mellow_banana",
+              "vanilla:carrot",
+              "vanilla:potato_cake",
+              "vanilla:minon",
+              "vanilla:battan",
+              "vanilla:petite_fish"
+            ]
+          },
           "item_no": {
-            "description": "The item, one this table holds (13 rows; item::RowsByItem refuses others and one listed twice).",
+            "description": "The item's number, one this table holds (13 rows); or name it by id, or both when they agree.",
             "enum": [
               193,
               197,
@@ -42,8 +60,19 @@
           }
         },
         "required": [
-          "item_no",
           "radius"
+        ],
+        "anyOf": [
+          {
+            "required": [
+              "id"
+            ]
+          },
+          {
+            "required": [
+              "item_no"
+            ]
+          }
         ],
         "additionalProperties": false
       },
@@ -59,7 +88,7 @@
   "additionalProperties": false,
   "$defs": {
     "schema_version_2": {
-      "description": "Every gameplay document's version. native_config::CheckKind (port/src/platform/native_config.cpp) refuses any other, and the next document is tried.",
+      "description": "The kind's schema version, 2 for every kind today (native_config::Kind, port/src/platform/native_config.hpp). A document of an older version is brought up to it as it is read; one of a later version is refused, saying so, and the next document is tried (docs/DOCUMENTS.md, \"Versions\").",
       "const": 2
     }
   }

@@ -2,14 +2,14 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/SirFancyBacon/noktus-nimbus/main/tools/datapacks/schema/enemy_floors.schema.json",
   "title": "Noktus enemy_floors",
-  "description": "gameplay/enemies/floors.json: each dungeon's floor lists, front and back (enemies::LoadFloors). Every dungeon, 0 to 6, once. docs/ENEMIES.md.",
+  "description": "gameplay/enemies/floors.json: each dungeon's floor lists, front and back (enemies::LoadFloors). Every dungeon, vanilla:divine_beast_cave to vanilla:demon_shaft, once. docs/ENEMIES.md.",
   "type": "object",
   "properties": {
     "schema_version": {
       "$ref": "#/$defs/schema_version_2"
     },
     "kind": {
-      "description": "Must be enemy_floors (native_config::CheckKind).",
+      "description": "Must be enemy_floors (native_config::Read, ReadEach).",
       "const": "enemy_floors"
     },
     "dungeons": {
@@ -18,10 +18,7 @@
         "type": "object",
         "properties": {
           "dungeon": {
-            "description": "0 to 6; each once.",
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 6
+            "$ref": "#/$defs/dungeon"
           },
           "floors": {
             "description": "Every floor of the dungeon, in order, each its list (Reader::Side): 15, 17, 18, 18, 15, 26, 100 floors by dungeon.",
@@ -56,6 +53,40 @@
   ],
   "additionalProperties": false,
   "$defs": {
+    "dungeon": {
+      "description": "A dungeon by its ID (world::Dungeon); the bare name or number earlier documents gave still reads.",
+      "anyOf": [
+        {
+          "enum": [
+            "vanilla:divine_beast_cave",
+            "vanilla:wise_owl_forest",
+            "vanilla:shipwreck",
+            "vanilla:sun_and_moon_temple",
+            "vanilla:moon_sea",
+            "vanilla:gallery_of_time",
+            "vanilla:demon_shaft"
+          ]
+        },
+        {
+          "description": "The dungeon's bare name, as earlier documents gave it.",
+          "enum": [
+            "divine_beast_cave",
+            "wise_owl_forest",
+            "shipwreck",
+            "sun_and_moon_temple",
+            "moon_sea",
+            "gallery_of_time",
+            "demon_shaft"
+          ]
+        },
+        {
+          "description": "The dungeon's number, as earlier documents gave it.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 6
+        }
+      ]
+    },
     "floor_species": {
       "description": "The species a floor lays out, at most nine (the kinds a floor loads). A story floor's script places monsters by their place in the list, so keep its length and order there.",
       "type": "array",
@@ -65,7 +96,7 @@
       }
     },
     "schema_version_2": {
-      "description": "Every gameplay document's version. native_config::CheckKind (port/src/platform/native_config.cpp) refuses any other, and the next document is tried.",
+      "description": "The kind's schema version, 2 for every kind today (native_config::Kind, port/src/platform/native_config.hpp). A document of an older version is brought up to it as it is read; one of a later version is refused, saying so, and the next document is tried (docs/DOCUMENTS.md, \"Versions\").",
       "const": 2
     },
     "species_id": {

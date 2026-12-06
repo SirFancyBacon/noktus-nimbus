@@ -9,7 +9,7 @@
       "$ref": "#/$defs/schema_version_2"
     },
     "kind": {
-      "description": "Must be attachments (native_config::CheckKind).",
+      "description": "Must be attachments (native_config::Read, ReadEach).",
       "const": "attachments"
     },
     "attachments": {
@@ -18,8 +18,63 @@
       "items": {
         "type": "object",
         "properties": {
+          "id": {
+            "description": "The item's ID, one this table holds; or name it by item_no, or both when they agree (item::RowsByItem refuses others and one listed twice).",
+            "enum": [
+              "vanilla:attach_fire",
+              "vanilla:attach_ice",
+              "vanilla:attach_thunder",
+              "vanilla:attach_wind",
+              "vanilla:attach_holy",
+              "vanilla:item_86",
+              "vanilla:item_87",
+              "vanilla:item_88",
+              "vanilla:item_89",
+              "vanilla:attach_synthesis_sphere",
+              "vanilla:attach_attack",
+              "vanilla:attach_endurance",
+              "vanilla:attach_speed",
+              "vanilla:attach_magical_power",
+              "vanilla:attach_garnet",
+              "vanilla:attach_amethyst",
+              "vanilla:attach_aquamarine",
+              "vanilla:attach_diamond",
+              "vanilla:attach_emerald",
+              "vanilla:attach_pearl",
+              "vanilla:attach_ruby",
+              "vanilla:attach_peridot",
+              "vanilla:attach_sapphire",
+              "vanilla:attach_opal",
+              "vanilla:attach_topaz",
+              "vanilla:attach_turquoise",
+              "vanilla:attach_sun",
+              "vanilla:item_108",
+              "vanilla:item_109",
+              "vanilla:item_110",
+              "vanilla:attach_dinoslayer",
+              "vanilla:attach_undead_buster",
+              "vanilla:attach_sea_killer",
+              "vanilla:attach_stone_breaker",
+              "vanilla:attach_plant_buster",
+              "vanilla:attach_beast_buster",
+              "vanilla:attach_sky_hunter",
+              "vanilla:attach_metalbreaker",
+              "vanilla:attach_mimic_breaker",
+              "vanilla:attach_mage_slayer",
+              "vanilla:item_121",
+              "vanilla:item_122",
+              "vanilla:item_123",
+              "vanilla:item_124",
+              "vanilla:item_125",
+              "vanilla:item_126",
+              "vanilla:item_127",
+              "vanilla:item_128",
+              "vanilla:item_129",
+              "vanilla:item_130"
+            ]
+          },
           "item_no": {
-            "description": "The item, one this table holds (50 rows; item::RowsByItem refuses others and one listed twice).",
+            "description": "The item's number, one this table holds (50 rows); or name it by id, or both when they agree.",
             "enum": [
               81,
               82,
@@ -145,7 +200,6 @@
           }
         },
         "required": [
-          "item_no",
           "sphere_weapon_no",
           "sphere_flags",
           "sphere_level",
@@ -156,6 +210,18 @@
           "elem",
           "vs_monster",
           "unk_1F"
+        ],
+        "anyOf": [
+          {
+            "required": [
+              "id"
+            ]
+          },
+          {
+            "required": [
+              "item_no"
+            ]
+          }
         ],
         "additionalProperties": false
       },
@@ -171,7 +237,7 @@
   "additionalProperties": false,
   "$defs": {
     "schema_version_2": {
-      "description": "Every gameplay document's version. native_config::CheckKind (port/src/platform/native_config.cpp) refuses any other, and the next document is tried.",
+      "description": "The kind's schema version, 2 for every kind today (native_config::Kind, port/src/platform/native_config.hpp). A document of an older version is brought up to it as it is read; one of a later version is refused, saying so, and the next document is tried (docs/DOCUMENTS.md, \"Versions\").",
       "const": 2
     }
   }

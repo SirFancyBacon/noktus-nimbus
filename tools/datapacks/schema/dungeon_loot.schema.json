@@ -2,14 +2,14 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/SirFancyBacon/noktus-nimbus/main/tools/datapacks/schema/dungeon_loot.schema.json",
   "title": "Noktus dungeon_loot",
-  "description": "gameplay/dungeon/loot.json: what treasure boxes and the clown give in each dungeon (dungeon::LoadLoot). Every dungeon, 0 to 6, once, with every field.",
+  "description": "gameplay/dungeon/loot.json: what treasure boxes and the clown give in each dungeon (dungeon::LoadLoot). Every dungeon, vanilla:divine_beast_cave to vanilla:demon_shaft, once, with every field.",
   "type": "object",
   "properties": {
     "schema_version": {
       "$ref": "#/$defs/schema_version_2"
     },
     "kind": {
-      "description": "Must be dungeon_loot (native_config::CheckKind).",
+      "description": "Must be dungeon_loot (native_config::Read, ReadEach).",
       "const": "dungeon_loot"
     },
     "dungeons": {
@@ -18,10 +18,7 @@
         "type": "object",
         "properties": {
           "dungeon": {
-            "description": "0 to 6; each once.",
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 6
+            "$ref": "#/$defs/dungeon"
           },
           "turned_down": {
             "$ref": "#/$defs/turned_down"
@@ -115,6 +112,40 @@
         "upper"
       ],
       "additionalProperties": false
+    },
+    "dungeon": {
+      "description": "A dungeon by its ID (world::Dungeon); the bare name or number earlier documents gave still reads.",
+      "anyOf": [
+        {
+          "enum": [
+            "vanilla:divine_beast_cave",
+            "vanilla:wise_owl_forest",
+            "vanilla:shipwreck",
+            "vanilla:sun_and_moon_temple",
+            "vanilla:moon_sea",
+            "vanilla:gallery_of_time",
+            "vanilla:demon_shaft"
+          ]
+        },
+        {
+          "description": "The dungeon's bare name, as earlier documents gave it.",
+          "enum": [
+            "divine_beast_cave",
+            "wise_owl_forest",
+            "shipwreck",
+            "sun_and_moon_temple",
+            "moon_sea",
+            "gallery_of_time",
+            "demon_shaft"
+          ]
+        },
+        {
+          "description": "The dungeon's number, as earlier documents gave it.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 6
+        }
+      ]
     },
     "item_id": {
       "description": "An item's ID: a vanilla one (listed) or a custom item's, namespace:name (item::ValidId). Whether an item has it is checked by validate.py --check-ids.",
@@ -445,7 +476,7 @@
       }
     },
     "schema_version_2": {
-      "description": "Every gameplay document's version. native_config::CheckKind (port/src/platform/native_config.cpp) refuses any other, and the next document is tried.",
+      "description": "The kind's schema version, 2 for every kind today (native_config::Kind, port/src/platform/native_config.hpp). A document of an older version is brought up to it as it is read; one of a later version is refused, saying so, and the next document is tried (docs/DOCUMENTS.md, \"Versions\").",
       "const": 2
     },
     "turned_down": {
