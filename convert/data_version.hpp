@@ -16,9 +16,10 @@ namespace noktus::convert {
  * sidecars without what rebuilding the disc's bytes needed. 3 (2026-12-05, route C): the disc's model files replaced by handles naming them
  * (model_handles.hpp), the game reading every model from its converted documents; surface detail's maps with them. 4 (2026-12-06): every
  * motion played from its standard glTF (motions/, docs/STANDARD_MOTIONS.md), its records no longer in motion_records.bin nor its keys in the
- * model documents.
+ * model documents. 5 (2026-12-06): no clips in the bundles (export-model makes them, by each bundle's `.clips.json`), so data a build of
+ * layout 4 set up is made again, smaller.
  */
-constexpr int kDataVersion = 4;
+constexpr int kDataVersion = 5;
 
 /**
  * The syntax of the profiles' commands the game renders back into a configuration's text (route C, C6), marked on each profile and cloth

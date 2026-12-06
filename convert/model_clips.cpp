@@ -302,6 +302,7 @@ void PrepareMorphs(GltfBuilder &gltf, const Json &meshes, std::span<const MorphM
                 }
             }
             GltfBuilder::MorphPoses entry;
+            entry.motion = first[m]->alias;
             for (std::size_t key = 0; key < keys.size(); key++) {
                 std::vector<float> pose(moved.size() * 3, 0.0f);
                 bool               still = true;
@@ -572,6 +573,21 @@ std::optional<std::size_t> AnimationClip(GltfBuilder &gltf, const std::string &n
     }
     if (targets.empty()) {
         return std::nullopt;
+    }
+    if (!gltf.keep_clips) {
+        // A stand-in: what makes the clip again (export-model), the clip itself not written.
+        gltf.doc["animations"].push_back({{"name", name},
+                                          {"samplers", Json::array()},
+                                          {"channels", Json::array()},
+                                          {"extras",
+                                           {{"clip",
+                                             {{"motion", channels.front().alias},
+                                              {"start", start},
+                                              {"end", end},
+                                              {"node_offset", node_offset},
+                                              {"morphs", morphs},
+                                              {"group", gltf.clip_group}}}}}});
+        return gltf.doc["animations"].size() - 1;
     }
     gltf.doc["animations"].push_back({{"name", name}, {"samplers", std::move(samplers)}, {"channels", std::move(targets)}});
     return gltf.doc["animations"].size() - 1;

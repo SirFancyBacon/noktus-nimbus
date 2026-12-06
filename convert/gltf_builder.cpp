@@ -1,6 +1,7 @@
 #include "gltf_builder.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <array>
 #include <bit>
 #include <cmath>
@@ -106,7 +107,12 @@ void TransformStats::Add(const TransformStats &other) {
     }
 }
 
-GltfBuilder::GltfBuilder() {
+namespace {
+std::atomic<std::size_t> next_clip_group = 0;
+}
+
+GltfBuilder::GltfBuilder()
+    : clip_group(next_clip_group.fetch_add(1, std::memory_order_relaxed)) {
     doc = {{"asset", {{"version", "2.0"}, {"generator", kGenerator}}},
            {"scene", 0},
            {"scenes", Json::array({{{"nodes", Json::array()}}})},
@@ -140,6 +146,9 @@ std::size_t GltfBuilder::Accessor(std::span<const float> values, std::size_t wid
 }
 
 std::size_t GltfBuilder::AnimationAccessor(std::span<const float> values, std::size_t width, bool bounds) {
+    if (!keep_clips) {
+        return 0; // a stand-in's: nothing is written
+    }
     std::vector<std::uint32_t> bits(values.size());
     for (std::size_t i = 0; i < values.size(); i++) {
         bits[i] = std::bit_cast<std::uint32_t>(values[i]);
@@ -299,8 +308,90 @@ GltfDocument GltfBuilder::Finish() {
         doc.erase("scenes");
         doc.erase("scene");
     }
+    if (!keep_clips && doc.contains("animations")) {
+        doc["extras"]["clip_state"] = ClipState();
+    }
     out.doc = std::move(doc);
     return out;
+}
+
+Json GltfBuilder::ClipState() const {
+    Json helpers = Json::array();
+    for (const auto &[node, helper] : rotation_nodes) {
+        helpers.push_back({node, helper});
+    }
+    Json baked_nodes = Json::array();
+    for (const std::size_t node : baked) {
+        Json entry = {{"node", node}};
+        if (const auto found = authored.find(node); found != authored.end()) {
+            Json matrix = Json::array();
+            for (const float value : found->second) {
+                matrix.push_back(double(value));
+            }
+            entry["matrix"] = std::move(matrix);
+        }
+        baked_nodes.push_back(std::move(entry));
+    }
+    Json targets = Json::array();
+    for (const auto &[mesh, count] : morph_targets) {
+        targets.push_back({mesh, count});
+    }
+    Json poses = Json::array();
+    for (const auto &[key, entry] : morph_poses) {
+        Json list = Json::array();
+        for (const std::optional<std::size_t> &target : entry.targets) {
+            list.push_back(target ? Json(*target) : Json());
+        }
+        poses.push_back({{"mesh", key.first}, {"motion", entry.motion}, {"frames", entry.frames}, {"targets", std::move(list)}});
+    }
+    return {{"helpers", std::move(helpers)},
+            {"baked", std::move(baked_nodes)},
+            {"reset_rotation_scale", reset_rotation_scale},
+            {"morph_targets", std::move(targets)},
+            {"poses", std::move(poses)}};
+}
+
+void GltfBuilder::SetClipState(const Json &state, const std::map<std::string, const void *> &channels_by_motion) {
+    rotation_nodes.clear();
+    baked.clear();
+    authored.clear();
+    reset_rotation_scale.clear();
+    morph_targets.clear();
+    morph_poses.clear();
+    for (const Json &pair : state.value("helpers", Json::array())) {
+        rotation_nodes[pair.at(0).get<std::size_t>()] = pair.at(1).get<std::size_t>();
+    }
+    for (const Json &entry : state.value("baked", Json::array())) {
+        const std::size_t node = entry.at("node").get<std::size_t>();
+        baked.insert(node);
+        if (entry.contains("matrix")) {
+            Matrix matrix{};
+            for (std::size_t i = 0; i < 16; i++) {
+                matrix[i] = static_cast<float>(entry["matrix"].at(i).get<double>());
+            }
+            authored[node] = matrix;
+        }
+    }
+    for (const Json &node : state.value("reset_rotation_scale", Json::array())) {
+        reset_rotation_scale.insert(node.get<std::size_t>());
+    }
+    for (const Json &pair : state.value("morph_targets", Json::array())) {
+        morph_targets[pair.at(0).get<std::size_t>()] = pair.at(1).get<std::size_t>();
+    }
+    for (const Json &entry : state.value("poses", Json::array())) {
+        const std::string motion = entry.at("motion").get<std::string>();
+        const auto        channels = channels_by_motion.find(motion);
+        if (channels == channels_by_motion.end()) {
+            continue;
+        }
+        MorphPoses poses;
+        poses.motion = motion;
+        poses.frames = entry.at("frames").get<std::vector<std::uint64_t>>();
+        for (const Json &target : entry.at("targets")) {
+            poses.targets.push_back(target.is_null() ? std::nullopt : std::optional(target.get<std::size_t>()));
+        }
+        morph_poses[{entry.at("mesh").get<std::size_t>(), channels->second}] = std::move(poses);
+    }
 }
 
 GltfDocument EmptyGltf() {
@@ -390,6 +481,9 @@ std::map<std::string, std::size_t> MergeGltf(GltfDocument &target, const GltfDoc
                 for (Json &channel : value["channels"]) {
                     Shift(channel["target"]["node"], offsets["nodes"]);
                 }
+                if (value.contains("extras") && value["extras"].contains("clip")) {
+                    Shift(value["extras"]["clip"]["node_offset"], offsets["nodes"]);
+                }
             }
             if (!target.doc.contains(key) || !target.doc[key].is_array()) {
                 target.doc[key] = Json::array();
@@ -398,6 +492,37 @@ std::map<std::string, std::size_t> MergeGltf(GltfDocument &target, const GltfDoc
         }
     }
     target.buffers.insert(target.buffers.end(), source.buffers.begin(), source.buffers.end());
+    // Clip state, its nodes and meshes moved as theirs were.
+    if (source.doc.contains("extras") && source.doc["extras"].contains("clip_state")) {
+        const Json &from = source.doc["extras"]["clip_state"];
+        Json       &into = target.doc["extras"]["clip_state"];
+        for (const char *key : {"helpers", "baked", "reset_rotation_scale", "morph_targets", "poses"}) {
+            if (!into.contains(key)) {
+                into[key] = Json::array();
+            }
+        }
+        for (Json pair : from.value("helpers", Json::array())) {
+            Shift(pair[0], offsets["nodes"]);
+            Shift(pair[1], offsets["nodes"]);
+            into["helpers"].push_back(std::move(pair));
+        }
+        for (Json entry : from.value("baked", Json::array())) {
+            Shift(entry["node"], offsets["nodes"]);
+            into["baked"].push_back(std::move(entry));
+        }
+        for (Json node : from.value("reset_rotation_scale", Json::array())) {
+            Shift(node, offsets["nodes"]);
+            into["reset_rotation_scale"].push_back(std::move(node));
+        }
+        for (Json pair : from.value("morph_targets", Json::array())) {
+            Shift(pair[0], offsets["meshes"]);
+            into["morph_targets"].push_back(std::move(pair));
+        }
+        for (Json entry : from.value("poses", Json::array())) {
+            Shift(entry["mesh"], offsets["meshes"]);
+            into["poses"].push_back(std::move(entry));
+        }
+    }
     NameExtensions(target.doc);
     if (target.doc.contains("scenes") && target.doc["scenes"].is_array() && !target.doc["scenes"].empty()) {
         target.doc["scene"] = 0;

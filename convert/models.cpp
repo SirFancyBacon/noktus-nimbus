@@ -1541,6 +1541,7 @@ Analysis Stage::AnalyzeFile(const File &file, std::vector<std::tuple<std::string
             continue;
         }
         GltfBuilder                              gltf;
+        gltf.keep_clips = false;
         Json                                     frames = Json::array();
         std::vector<Matrix>                      locals;
         std::vector<std::int64_t>                parents;
@@ -1881,6 +1882,32 @@ Analysis Stage::AnalyzeFile(const File &file, std::vector<std::tuple<std::string
 
 // ---- Publishing ----
 
+// A bundle's clips as export-model makes them (convert/export_model.cpp), from its clips' stand-ins in their order and what they're made
+// with: none where it has no clips.
+std::optional<Json> ClipsDocument(const Json &doc) {
+    const auto animations = doc.find("animations");
+    if (animations == doc.end() || !animations->is_array() || animations->empty()) {
+        return std::nullopt;
+    }
+    // Each builder's clips, numbered from 0 in their order (convert/gltf_builder.hpp, clip_group).
+    std::map<std::size_t, std::size_t> groups;
+    Json                               clips = Json::array();
+    for (const Json &animation : *animations) {
+        if (!animation.contains("extras") || !animation["extras"].contains("clip")) {
+            Fail("a bundle holds a clip, which the model stage doesn't write");
+        }
+        Json clip = animation["extras"]["clip"];
+        clip["name"] = animation.value("name", "");
+        clip["group"] = groups.try_emplace(clip["group"].get<std::size_t>(), groups.size()).first->second;
+        clips.push_back(std::move(clip));
+    }
+    Json state = Json::object();
+    if (doc.contains("extras") && doc["extras"].contains("clip_state")) {
+        state = doc["extras"]["clip_state"];
+    }
+    return Json{{"schema_version", 1}, {"kind", "model_clips"}, {"clips", std::move(clips)}, {"state", std::move(state)}};
+}
+
 // A mesh's records (route C, C3) name buffer views of its own glTF: moved with it into a bundle.
 void ShiftRecords(Json &meshes, std::size_t views) {
     if (!meshes.is_array()) {
@@ -2048,6 +2075,9 @@ void Stage::PublishPair(const std::string &path, GltfDocument &gltf, Json &metad
         std::lock_guard guard(lock_);
         drawn_[path] = std::move(drawn);
     }
+    // The clips aren't the data's: export-model makes them from the motions, by what `<bundle>.clips.json` says (docs/STANDARD_MOTIONS.md).
+    std::optional<Json> clips = ClipsDocument(gltf.doc);
+    gltf.doc.erase("animations");
     gltf.doc.erase("extras");
     Prune(metadata);
     const std::string sidecar = WithExtension(path, "game.json");
@@ -2060,6 +2090,15 @@ void Stage::PublishPair(const std::string &path, GltfDocument &gltf, Json &metad
     Indexed(sidecar, metadata);
     files.push_back(path);
     files.push_back(sidecar);
+    const std::string clips_path = WithExtension(path, "clips.json");
+    if (clips) {
+        WriteJson(clips_path, *clips);
+        files.push_back(clips_path);
+    } else {
+        // An earlier run's, which motions placed here later would otherwise follow.
+        std::error_code error;
+        fs::remove(PathOf(data_, OnDisk(clips_path)), error);
+    }
 }
 
 Json Stage::EmbedTextureSet(GltfDocument &gltf, const TextureDocument &source) const {
@@ -2901,8 +2940,8 @@ std::vector<std::set<std::size_t>> PlaceExternals(const std::vector<Rig> &rigs, 
     return out;
 }
 
-// Places the motions of other packs that `list` names (motion, rig) into the character bundle at `path`: their clips, and their entries
-// among its animations.
+// Places the motions of other packs that `list` names (motion, rig) into the character bundle at `path`: their clips (in its `.clips.json`,
+// which export-model makes them by), and their entries among its animations.
 void Stage::PlaceInto(const std::string &path, const std::vector<std::pair<std::size_t, std::size_t>> &list) {
     const std::string sidecar_path = WithExtension(path, "game.json");
     GltfDocument      gltf{ReadJson(path), {}};
@@ -2914,9 +2953,11 @@ void Stage::PlaceInto(const std::string &path, const std::vector<std::pair<std::
         }
     }
     GltfBuilder temp;
+    temp.keep_clips = false;
     temp.doc["nodes"] = gltf.doc["nodes"];
-    std::map<std::string, std::string> prefixes;
-    std::map<std::size_t, Json>        entries;
+    std::map<std::string, std::string>                prefixes;
+    std::map<std::size_t, Json>                       entries;
+    std::set<std::pair<std::size_t, std::size_t>>     helpers; // every rig's, which its clips were made with
     for (const auto &[motion_index, rig_index] : list) {
         const ExternalMotion &motion = externals_[motion_index];
         const Rig            &rig = rigs_[rig_index];
@@ -2937,6 +2978,7 @@ void Stage::PlaceInto(const std::string &path, const std::vector<std::pair<std::
         temp.rotation_nodes.clear();
         for (const auto &[frame, helper] : rig.helpers) {
             temp.rotation_nodes[rig.node_offset + frame] = helper;
+            helpers.emplace(rig.node_offset + frame, helper);
         }
         if (!entries.contains(motion_index)) {
             Json actions = Json::array();
@@ -2967,39 +3009,49 @@ void Stage::PlaceInto(const std::string &path, const std::vector<std::pair<std::
     }
     stats_.Add(temp.stats);
     gltf.doc["nodes"] = temp.doc["nodes"];
-    const GltfDocument                 added = temp.Finish();
-    std::map<std::string, std::size_t> offsets;
-    for (const char *key : {"buffers", "bufferViews", "accessors", "animations"}) {
-        offsets[key] = gltf.doc.contains(key) && gltf.doc[key].is_array() ? gltf.doc[key].size() : 0;
-    }
-    for (const char *key : {"buffers", "bufferViews", "accessors", "animations"}) {
-        if (!added.doc.contains(key)) {
-            continue;
+    const GltfDocument added = temp.Finish();
+    // The clips' stand-ins after the bundle's own, and the helpers they were made with beside its own.
+    const std::string clips_path = WithExtension(path, "clips.json");
+    Json              clips_doc;
+    {
+        // The bundle's own clips' document, which PublishPair wrote, or none: placed clips are numbered after its.
+        std::error_code error;
+        const bool      exists = fs::exists(PathOf(data_, OnDisk(clips_path)), error);
+        if (error) {
+            Fail("{} can't be looked for: {}", clips_path, error.message());
         }
-        const std::string_view name = key;
-        for (Json value : added.doc[key]) {
-            if (name == "bufferViews") {
-                value["buffer"] = value["buffer"].get<std::size_t>() + offsets["buffers"];
-            } else if (name == "accessors" && value.contains("bufferView") && Unsigned(value["bufferView"])) {
-                value["bufferView"] = value["bufferView"].get<std::size_t>() + offsets["bufferViews"];
-            } else if (name == "animations") {
-                for (Json &sampler : value["samplers"]) {
-                    sampler["input"] = sampler["input"].get<std::size_t>() + offsets["accessors"];
-                    sampler["output"] = sampler["output"].get<std::size_t>() + offsets["accessors"];
-                }
-            }
-            if (!gltf.doc.contains(key)) {
-                gltf.doc[key] = Json::array();
-            }
-            gltf.doc[key].push_back(std::move(value));
+        clips_doc = exists ? ReadJson(clips_path)
+                           : Json{{"schema_version", 1}, {"kind", "model_clips"}, {"clips", Json::array()}, {"state", Json::object()}};
+    }
+    const std::size_t placed_from = clips_doc["clips"].size();
+    std::size_t       group = 0;
+    for (const Json &clip : clips_doc["clips"]) {
+        group = std::max(group, clip.value("group", std::size_t{0}) + 1);
+    }
+    if (const std::optional<Json> placed = ClipsDocument(added.doc)) {
+        for (Json clip : (*placed)["clips"]) {
+            clip["group"] = group; // one builder made them all
+            clips_doc["clips"].push_back(std::move(clip));
         }
     }
-    gltf.buffers.insert(gltf.buffers.end(), added.buffers.begin(), added.buffers.end());
+    Json &state = clips_doc["state"];
+    if (!state.contains("helpers")) {
+        state["helpers"] = Json::array();
+    }
+    std::set<std::pair<std::size_t, std::size_t>> known;
+    for (const Json &pair : state["helpers"]) {
+        known.emplace(pair.at(0).get<std::size_t>(), pair.at(1).get<std::size_t>());
+    }
+    for (const auto &[node, helper] : helpers) {
+        if (known.insert({node, helper}).second) {
+            state["helpers"].push_back({node, helper});
+        }
+    }
     for (auto &[index, entry] : entries) {
         for (Json &variant : entry["variants"]) {
             for (Json &clip : variant["animations"]) {
                 if (const auto at = Unsigned(clip)) {
-                    clip = *at + offsets["animations"];
+                    clip = *at + placed_from;
                 }
             }
         }
@@ -3018,6 +3070,12 @@ void Stage::PlaceInto(const std::string &path, const std::vector<std::pair<std::
     WriteJson(path, gltf.doc);
     WriteJson(sidecar_path, sidecar);
     Indexed(sidecar_path, sidecar);
+    if (!clips_doc["clips"].empty()) {
+        WriteJson(clips_path, clips_doc);
+        if (std::ranges::find(files_, clips_path) == files_.end()) {
+            files_.push_back(clips_path);
+        }
+    }
 }
 
 void Stage::PublishExternal() {

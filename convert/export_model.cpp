@@ -2,12 +2,15 @@
 
 #include <algorithm>
 #include <atomic>
+#include <bit>
 #include <chrono>
+#include <cmath>
 #include <cstring>
 #include <exception>
 #include <format>
 #include <functional>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <set>
@@ -23,7 +26,9 @@
 #include "gltf_builder.hpp"
 #include "index.hpp"
 #include "ktx2.hpp"
+#include "model_clips.hpp"
 #include "png.hpp"
+#include "standard_motion.hpp"
 
 namespace noktus::convert {
 
@@ -429,6 +434,84 @@ private:
     }
 };
 
+/** A motion's channels from its words (convert/standard_motion.hpp), as the model stage reads a motion file (model_records.cpp, ReadChannels):
+ *  a lane that isn't a number reads 0, and its key keeps its words. */
+std::vector<MotionChannel> ChannelsOf(const MotionWords &words, const std::string &alias) {
+    std::vector<MotionChannel> channels;
+    channels.reserve(words.channels.size());
+    std::size_t key = 0;
+    for (const std::array<std::uint32_t, 4> &row : words.channels) {
+        MotionChannel channel;
+        channel.alias = alias;
+        channel.frame = static_cast<std::int32_t>(row[0]);
+        channel.target = static_cast<std::int32_t>(row[1]);
+        channel.type = static_cast<std::int32_t>(row[2]);
+        channel.keys.resize(row[3]);
+        for (MotionKey &out : channel.keys) {
+            const std::array<std::uint32_t, 8> &in = words.keys.at(key++);
+            out.frame = in[0];
+            out.reserved = {in[1], in[2], in[3]};
+            bool numbers = true;
+            for (std::size_t lane = 0; lane < 4; lane++) {
+                const float value = std::bit_cast<float>(in[4 + lane]);
+                numbers = numbers && std::isfinite(value);
+                out.value[lane] = std::isfinite(value) ? value : 0.0f;
+            }
+            if (!numbers) {
+                out.words = std::array<std::uint32_t, 4>{in[4], in[5], in[6], in[7]};
+            }
+        }
+        channels.push_back(std::move(channel));
+    }
+    return channels;
+}
+
+/** `made`'s accessors, buffer views, animations and buffer added to the bundle's (`gltf`, its one buffer `bin`), their indices moved past its. */
+void AddClips(Json &gltf, Bytes &bin, GltfDocument made) {
+    const auto size = [&](const char *list) { return gltf.contains(list) && gltf[list].is_array() ? gltf[list].size() : std::size_t{0}; };
+    const std::size_t accessors = size("accessors");
+    const std::size_t views = size("bufferViews");
+    while (bin.size() % 4 != 0) {
+        bin.push_back(0);
+    }
+    const std::size_t at = bin.size();
+    if (!made.buffers.empty()) {
+        bin.insert(bin.end(), made.buffers[0].begin(), made.buffers[0].end());
+        made.buffers.clear();
+    }
+    const auto take = [&](const char *list) {
+        Json items = Json::array();
+        if (const auto found = made.doc.find(list); found != made.doc.end() && found->is_array()) {
+            items = std::move(*found);
+        }
+        return items;
+    };
+    for (Json &view : take("bufferViews")) {
+        view["buffer"] = 0;
+        view["byteOffset"] = view.value("byteOffset", std::size_t{0}) + at;
+        gltf["bufferViews"].push_back(std::move(view));
+    }
+    for (Json &accessor : take("accessors")) {
+        if (accessor.contains("bufferView")) {
+            accessor["bufferView"] = accessor["bufferView"].get<std::size_t>() + views;
+        }
+        gltf["accessors"].push_back(std::move(accessor));
+    }
+    for (Json &animation : take("animations")) {
+        for (Json &sampler : animation["samplers"]) {
+            sampler["input"] = sampler["input"].get<std::size_t>() + accessors;
+            sampler["output"] = sampler["output"].get<std::size_t>() + accessors;
+        }
+        gltf["animations"].push_back(std::move(animation));
+    }
+    if (!bin.empty()) {
+        if (!gltf.contains("buffers") || !gltf["buffers"].is_array() || gltf["buffers"].empty()) {
+            gltf["buffers"] = Json::array({Json::object()});
+        }
+        gltf["buffers"][0]["byteLength"] = bin.size();
+    }
+}
+
 /** What the game knows of a model that glTF can't say: each clip's source frames, and what the game does with each frame. */
 Json Companion(const std::string &bundle, const Json &sidecar, std::size_t scene, const std::vector<std::string> &scene_names, const Json &gltf,
                const Subset &subset) {
@@ -621,6 +704,82 @@ struct Exporting {
     std::mutex                                         lock;
     std::set<std::string>                              written; // folded, under lock
     std::exception_ptr                                 failure;
+    std::once_flag                                     index_once;
+    Json                                               index; // models.json, read once
+
+    // A motion's channels, read from its standard glTF (models.json's "motion"): for one bundle's clips, and let go with them, as most
+    // motions are one bundle's (keeping every one to the end took 0.6 GB more).
+    std::shared_ptr<const std::vector<MotionChannel>> Motion(const std::string &alias) {
+        std::call_once(index_once, [&] {
+            if (const DataFiles::File *file = Find("models.json")) {
+                index = Parse(source.Read(*file, kLargestDocument), file->name);
+            }
+        });
+        if (!index.is_object()) {
+            Fail("the data has no models.json, which names the motions its clips are made from");
+        }
+        const auto entry = index.find(alias);
+        if (entry == index.end() || !entry->is_object() || !entry->contains("motion") || !(*entry)["motion"].is_string()) {
+            Fail("its clips name a motion the data hasn't a file for: {}", alias);
+        }
+        const std::string      path = (*entry)["motion"].get<std::string>();
+        const DataFiles::File *file = Find(path);
+        if (file == nullptr) {
+            Fail("{}'s motion isn't in the data: {}", alias, path);
+        }
+        const Bytes bytes = source.Read(*file);
+        std::string why;
+        const std::optional<MotionWords> words = ReadMotionGlb(std::span(reinterpret_cast<const std::uint8_t *>(bytes.data()), bytes.size()), &why);
+        if (!words) {
+            Fail("{}: {}", path, why);
+        }
+        return std::make_shared<const std::vector<MotionChannel>>(ChannelsOf(*words, alias));
+    }
+
+    // The bundle's clips, made from its motions as the model stage made them (its `.clips.json`, docs/STANDARD_MOTIONS.md): a builder for
+    // each one the stage had, so each writes its runs of keys as that one did, the clips in the order the bundle's entries name them by.
+    void MakeClips(Json &gltf, Bytes &bin, const Json &clips) {
+        const Json &list = clips.at("clips");
+        std::map<std::string, std::shared_ptr<const std::vector<MotionChannel>>> channels;
+        std::map<std::string, const void *>                                      by_motion; // a motion's poses are known by its channels
+        for (const Json &clip : list) {
+            const std::string motion = clip.at("motion").get<std::string>();
+            if (!channels.contains(motion)) {
+                channels[motion] = Motion(motion);
+                by_motion[motion] = channels[motion]->data();
+            }
+        }
+        std::size_t made = 0;
+        for (std::size_t first = 0; first < list.size();) {
+            std::size_t last = first;
+            while (last < list.size() && list[last].value("group", std::size_t{0}) == list[first].value("group", std::size_t{0})) {
+                last++;
+            }
+            GltfBuilder builder;
+            builder.doc["nodes"] = gltf.value("nodes", Json::array());
+            builder.SetClipState(clips.value("state", Json::object()), by_motion);
+            // Motions placed from other packs were made with the helpers alone (models.cpp, PlaceInto).
+            if (!list[first].value("morphs", true)) {
+                builder.baked.clear();
+                builder.authored.clear();
+                builder.reset_rotation_scale.clear();
+                builder.morph_targets.clear();
+                builder.morph_poses.clear();
+            }
+            for (std::size_t c = first; c < last; c++) {
+                const Json                      &clip = list[c];
+                const std::optional<std::size_t> at =
+                    AnimationClip(builder, clip.value("name", ""), *channels.at(clip.at("motion").get<std::string>()), clip.at("start").get<std::uint64_t>(),
+                                  clip.at("end").get<std::uint64_t>(), clip.at("node_offset").get<std::size_t>(), clip.value("morphs", true));
+                if (!at || made + *at != c) {
+                    Fail("its clip {} ({}) can't be made again from its motion", c, clip.value("name", ""));
+                }
+            }
+            AddClips(gltf, bin, builder.Finish());
+            made += last - first;
+            first = last;
+        }
+    }
 
     const DataFiles::File *Find(std::string_view name) const {
         const auto found = by_name.find(FoldPath(name));
@@ -639,7 +798,7 @@ struct Exporting {
 
     void One(const Bundle &bundle) {
         const std::string &name = bundle.file->name;
-        const Json         gltf = Parse(source.Read(*bundle.file, kLargestDocument), name);
+        Json               gltf = Parse(source.Read(*bundle.file, kLargestDocument), name);
         if (!gltf.contains("scenes") || !gltf["scenes"].is_array() || gltf["scenes"].empty()) {
             return;
         }
@@ -660,6 +819,9 @@ struct Exporting {
         Json sidecar = Json::object();
         if (const DataFiles::File *file = Find(name.substr(0, name.size() - 5) + ".game.json")) {
             sidecar = Parse(source.Read(*file, kLargestDocument), file->name);
+        }
+        if (const DataFiles::File *file = Find(name.substr(0, name.size() - 5) + ".clips.json")) {
+            MakeClips(gltf, bin, Parse(source.Read(*file, kLargestDocument), file->name));
         }
         // Each picture once a bundle: its models share them.
         std::map<std::string, std::optional<convert::Bytes>> cache;

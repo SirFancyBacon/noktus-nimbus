@@ -3,7 +3,7 @@
 Every motion the game plays, as a standard glTF 2.0 animation the game plays word for word. Since data layout 4 (2026-12-06) it is
 the only form of a motion the game reads: each motion lives once, as a standard file, where the data used to hold it as
 `motion_records.bin`'s words (MODEL_FRAMEWORK.md section 5, C5), again as `retail_channels` and per-action slices in the model documents,
-and again as glTF clips cut per action (which remain, section 5).
+and again as glTF clips cut per action, which export-model now makes from the motion when a modder exports (layout 5, section 5).
 
 Nothing here changes what the game does: the game builds the same key lists, word for word, from the files as it did from the records
 (section 4 has what was measured, and how).
@@ -126,6 +126,13 @@ PAL disc, 2026-12-05, commit a7a0de9c with this change, set up by the launcher (
   nlohmann's parse was 2.5 ms of the 3.6 ms Norune's motions took. Norune's start (38 motion loads, 14 files read, the rest kept)
   takes 1.1 ms where its records took 0.6 ms; the first dungeon's (15 loads) 0.8 ms where they took 0.4 ms. That half a millisecond
   falls in the tick that loads the area (23 ms in Norune's). An area loaded again reads none of its motions while they're kept.
+- **The clips made at export** (the same disc, set up again, 2026-12-06). The data is 3.33 GB, 349 MB less again (about 1.05 GB under
+  the data before the motions' files); Toan's bundle is 130 KB of JSON and a 384 KB buffer where it was 8.5 MB and 8.1 MB, and eight
+  bundles holding nothing but clips (cameras, stair animations) have no buffer. The 1,453 `.clips.json` take 4.6 MB. Every one of the
+  7,410 models export-model writes from it, and its document beside it, is the same file, byte for byte, as from the data that held the
+  clips; the export takes 21 s where it took 17 s. The tour on it (393 stops): no findings, every picture the one before but those that
+  change from run to run. Norune's start reads its models' meshes in 3.9 ms where it took 5.0 ms (sdk-release, three runs each), the
+  characters' bundles no longer mostly clips.
 - **The tour** (393 stops, sdk-release, on that data): no findings, no motion refused or without records in any log; 379 pictures the
   same as the layout 3 reference tour's. The 14 others, run again with this build on slice 1's data and twice on this data, change as
   much between two runs on the same data as between the two (`d5_f004_back`, the most, is slice 1's picture exactly when run again):
@@ -138,10 +145,10 @@ PAL disc, 2026-12-05, commit a7a0de9c with this change, set up by the launcher (
 2. **The copies leave** (built 2026-12-06, data layout 4). The game plays every motion from its file, the switches gone;
    `motion_records.bin` keeps weights, bind poses and a motion without a file (one without channels: none on the PAL disc); the model documents keep no motion's keys: no `retail_channels`, no
    per-action slices of the channels clips don't hold, and a scene's document names its motions (`motions`, their sources, which
-   `models.json` indexes) in place of its channels. **Still to go: the bundles' per-action clips**, which only `export-model` reads. The
-   converter makes them as it settles each animated node (its helpers, its rebaked frames, its morph targets), so export-model making
-   them itself from the motions needs what the bundles don't keep (each node's matrix before the clips split it, each mesh's poses):
-   its own step, for the owner.
+   `models.json` indexes) in place of its channels. The bundles' per-action clips, which only `export-model` read, leave too (data
+   layout 5; the owner, 2026-12-06: made at export, as only modders use them): the model stage still makes each clip, settling the nodes and morph
+   targets as before, and writes in its place a stand-in in `<bundle>.clips.json` with what it was made with; `export-model` makes the
+   clips again from the motions' files (MODEL_FRAMEWORK.md section 4, "Exported for modders").
 3. **Weights and bind poses** (proposed, with the model work). They belong to the skins: glTF's own joints, weights and inverse bind
    matrices, read back as the game's words in the same way.
 

@@ -204,6 +204,7 @@ draw would make (`CVisualVu1::CreateVUdataFromMDT`), so a renderer can draw the 
 | a loose model, `dun/item/main_data/<name>.mds` | `<name>.gltf` and a minimal `.game.json` |
 | a cloth file | its typed commands in the character's sidecar (section 8) |
 | textures a model uses | named in the glTF as PNGs; the data holds them as KTX2, so those PNGs aren't there |
+| the clips its motions make | not in the data: `<bundle>.clips.json` says how export-model makes each from its motion (section 4, "Exported for modders") |
 
 **Exported for modders** (2026-12-01). The launcher's Mods page (For mod makers, Export models), or
 `noktus-convert export-model <data folder or data.zip> <new folder>`, writes each model as a `.glb` of
@@ -211,7 +212,12 @@ its own: a bundle's only scene as `<bundle>.glb`, each of
 several as `<bundle>/<scene>.glb` (`chara/c01d/c01d.glb`, the body; `chara/c01d/c01s.glb`, its shadow),
 so a body and its shadow model don't meet in Blender. Each holds its scene's nodes, meshes, skins,
 materials and clips alone, its pictures in it as PNG (the very texels of the data's KTX2), a clip
-placed for that scene (`walk@c01s`) named as its motion's. Beside it, `<same>.json` (kind
+placed for that scene (`walk@c01s`) named as its motion's. The clips aren't in the data (since layout 5): the model stage makes each
+as before, settling its nodes, and writes in their place, in `<bundle>.clips.json` (kind `model_clips`), each clip's name, motion,
+frames and node offset in the bundle's order, and what the stage made them with (shear helpers, frames baked again and their authored
+matrices, helpers whose scale resets, morph poses), each builder's clips a group; export-model reads each motion's standard glTF and
+makes them again, a builder a group, so they're the clips the data held, word for word. A motion file that's missing or can't be read
+stops the export, saying which, as a bundle's missing buffer does. Beside it, `<same>.json` (kind
 `model_export`) says what glTF can't: the model's source, its shadow model or the model it shadows,
 each clip's motion and the frames it takes there, and each frame's roles (`mesh`, `collision`,
 `joint`, `cloth`, `cloth_bound`). The frames stand at rest as the game's model files place them; a
@@ -219,7 +225,8 @@ skin whose bind pose differs (735 of 1,002 on the PAL disc, such as monsters bou
 shows posed accordingly, as the game would pose it there, and Blender's importer takes the bind pose
 for the bones' rest from the inverse binds (its Guess Original Bind Pose, on by default). Placing the
 frames at the bind pose instead would change every clip's frames it doesn't key. On the PAL disc 7,410
-models from 6,099 bundles, 2.6 GB, in 82 s (8 threads, at most 1.5 GB of memory).
+models from 6,099 bundles, 2.6 GB, in 82 s (8 threads, at most 1.5 GB of memory); 2026-12-06, the clips made from the motions, 21 s on the
+desktop, every file the same as when the data held the clips (17 s), at most 1.2 GB of memory as then.
 
 **Actions keep their frames.** Each `KEY` becomes one named glTF action, and the sidecar records its
 original start and end frame. The runtime places each action back at those frames, so retail code
@@ -315,8 +322,8 @@ weights and bind pose from its documents by name and no model format at all; wha
   each `models.json` entry says where its own lie (`records`: `offset`, and `channels` and `keys`, or `matrices`). A channel is its
   frame, target, type and key count; the keys follow every channel's, eight words each (Mot_Key), in order; a bind pose is its matrices'
   words. The game builds its key lists and bind matrices from them as from the file (the same allocations in the same order), or from
-  the file where the data has none; with the check on, each is compared with the file word for word first. The glTF's clips stay what's
-  drawn and exported: the records are what the game's logic plays, until animation is replaced after 1.0 (section 9). On the PAL disc,
+  the file where the data has none; with the check on, each is compared with the file word for word first. The clips are what's
+  exported: the records are what the game's logic plays, until animation is replaced after 1.0 (section 9). On the PAL disc,
   reconverted: all 5,232 sources' records are their files' words, none missing (363 MB, as the files).
 - **C6, configurations** (`port/src/data/profiles.hpp`): a character's configuration (`ReadInfo`, and texture animation, which reads
   the character's copy of it) and a cloth (`InitCloth`) are read from their profiles, the documents modders edit, rendered back into the
@@ -711,7 +718,7 @@ Open:
 - **Size.** Converted models take 1.9 GB before packing, against 650 MB on the disc, mostly from
   motion packs placed into every model they fit (as for Dark Cloud 2). Each could instead live once,
   for Dark Cloud's motions apply by frame index. STANDARD_MOTIONS.md does it: each motion once, as a standard glTF the game plays word
-  for word (data layout 4, 2026-12-06); the bundles' per-action clips, which only export-model reads, are its step still open.
+  for word (data layout 4, 2026-12-06), and export-model makes the clips from them rather than the data holding them (layout 5).
 - **Stripping by default.** The setup keeps the disc's files beside the glTF for now; Noktus's
   converter has no stripping step.
 

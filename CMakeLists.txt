@@ -142,7 +142,7 @@ add_library(noktus_convert STATIC convert/disc.cpp convert/disc_search.cpp conve
     convert/sound.cpp convert/sound_formats.cpp convert/sha256.cpp convert/ktx2.cpp convert/pictures.cpp convert/texture_names.cpp
     convert/textures.cpp convert/data_version.cpp convert/model_handles.cpp convert/models.cpp convert/model_records.cpp convert/model_scripts.cpp convert/model_math.cpp convert/model_motion.cpp
     convert/model_clips.cpp convert/gltf_builder.cpp convert/memory_card_icon.cpp convert/archive.cpp convert/png.cpp convert/surface_detail.cpp
-    convert/vertex_occlusion.cpp convert/standard_motion.cpp convert/data_files.cpp convert/export_png.cpp convert/export_model.cpp)
+    convert/vertex_occlusion.cpp convert/standard_motion.cpp convert/standard_motion_read.cpp convert/data_files.cpp convert/export_png.cpp convert/export_model.cpp)
 target_compile_features(noktus_convert PUBLIC cxx_std_23)
 # The model stage's arithmetic must round as the data's converter always did, which a fused multiply-add wouldn't.
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
@@ -168,7 +168,18 @@ endfunction()
 # The motions' English names (third_party/kazarov, under Kazarov's MIT licence), which the model stage names the clips by.
 noktus_embed(noktus_convert noktus::convert kMotionNamesTable ${CMAKE_CURRENT_SOURCE_DIR}/third_party/kazarov/motion_names.json)
 target_include_directories(noktus_convert SYSTEM PRIVATE third_party)
-target_link_libraries(noktus_convert PRIVATE ${NOKTUS_ZSTD})
+# simdjson reads the standard motions back (convert/standard_motion_read.cpp): the game's copy when it is built, otherwise the same release
+# fetched as the game's build fetches it (tools/kazarov/cmake/KazarovGltf.cmake).
+if(NOT TARGET simdjson::simdjson)
+    include(FetchContent)
+    set(SIMDJSON_DEVELOPER_MODE OFF CACHE BOOL "" FORCE)
+    FetchContent_Declare(simdjson
+        URL https://codeload.github.com/simdjson/simdjson/tar.gz/refs/tags/v4.6.11
+        URL_HASH SHA256=61d948fc24f0d793829ad658058e7597d064988a89b4607ea02e401a82df98ff
+        DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+    FetchContent_MakeAvailable(simdjson)
+endif()
+target_link_libraries(noktus_convert PRIVATE ${NOKTUS_ZSTD} simdjson::simdjson)
 add_executable(noktus_convert_tool convert/main.cpp)
 set_target_properties(noktus_convert_tool PROPERTIES OUTPUT_NAME noktus-convert)
 target_link_libraries(noktus_convert_tool PRIVATE noktus_convert)

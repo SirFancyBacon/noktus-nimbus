@@ -54,6 +54,15 @@ public:
     GltfBuilder();
 
     nlohmann::json doc;
+    /**
+     * Whether clips are written (export-model, which makes them for a modder). The model stage writes none (docs/STANDARD_MOTIONS.md): an
+     * AnimationClip still settles its nodes as it would, and leaves in "animations" a stand-in naming its motion and frames, which
+     * Finish, with what the clips are made with (ClipState), hands to the bundle's `.clips.json`.
+     */
+    bool keep_clips = true;
+    /** Which builder made a stand-in, unique in the process: a builder writes each distinct run of keys once and its clips' keys in one view,
+     *  so export-model makes a bundle's clips with a builder for each one the model stage had. */
+    std::size_t clip_group;
     /** The shear helper child of each node whose scale-then-rotate pose shears. */
     std::map<std::size_t, std::size_t> rotation_nodes;
     /** Helpers whose authored scale resets when the game's rotation keys replace the matrix. */
@@ -65,6 +74,7 @@ public:
     /** A morphed mesh's poses in one motion: the motion's key frames for the mesh's vertices, in order, and which target each is (none
      *  at rest). Between two, the mesh is the blend of the two. */
     struct MorphPoses {
+        std::string                             motion; /**< Its source, as models.json names it. */
         std::vector<std::uint64_t>              frames;
         std::vector<std::optional<std::size_t>> targets;
     };
@@ -86,8 +96,14 @@ public:
     /** A morph target of `count` vertices moving `indices` by `moves` (three floats each), every other vertex still. */
     std::size_t SparseMoves(std::size_t count, std::span<const std::uint32_t> indices, std::span<const float> moves);
 
-    /** The document and its one buffer; empty lists and a scene without nodes left out. */
+    /** The document and its one buffer; empty lists and a scene without nodes left out. Without clips kept, the document's extras hold
+     *  ClipState() as "clip_state". */
     GltfDocument Finish();
+    /** What a clip is made with besides its motion and the nodes: the helpers, the frames baked again and their authored matrices, the
+     *  helpers whose scale resets, each morphed mesh's target count and its poses by motion. */
+    nlohmann::json ClipState() const;
+    /** Sets what ClipState() says, for making the clips it was taken from (export-model): `poses` keyed by each motion's channels. */
+    void SetClipState(const nlohmann::json &state, const std::map<std::string, const void *> &channels_by_motion);
 
 private:
     void Align();
@@ -102,7 +118,8 @@ private:
 void NameExtensions(nlohmann::json &doc);
 /** A document of nothing but its "asset". */
 GltfDocument EmptyGltf();
-/** Appends `source`'s lists to `target`'s, its indices moved past `target`'s; returns where each list of `source` begins in `target`. */
+/** Appends `source`'s lists to `target`'s, its indices moved past `target`'s, and its clips' stand-ins and clip state, their nodes and
+ *  meshes moved the same way; returns where each list of `source` begins in `target`. */
 std::map<std::string, std::size_t> MergeGltf(GltfDocument &target, const GltfDocument &source);
 /** Merges a document's buffers into one, 4-byte aligned, pointed at as `<document>.bin`; none if it has no buffers. */
 std::optional<Bytes> Externalize(GltfDocument &document, const std::string &path);
