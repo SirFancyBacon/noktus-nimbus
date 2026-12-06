@@ -14,6 +14,7 @@
 
 #include "data/data_read.hpp"
 #include "platform/datapacks.hpp"
+#include "platform/mod_report.hpp"
 
 namespace dc::platform::native_config {
 
@@ -164,8 +165,61 @@ void NoteUnknown(std::string_view name) {
     }
 }
 
+void Changes::Set(std::string part, const Json &value) {
+    pending_.push_back({
+        .part = std::move(part), .change = {.source = std::string(Current()), .value = value, .edit = false},
+             .replaces = true
+    });
+}
+
+void Changes::Edit(std::string part) {
+    pending_.push_back({
+        .part = std::move(part), .change = {.source = std::string(Current()), .value = {}, .edit = true},
+             .replaces = false
+    });
+}
+
+void Changes::Commit() {
+    // Only the patch being read: what a patch refused before it noted is dropped.
+    const std::string_view source = Current();
+    for (Pending &pending : pending_) {
+        if (pending.change.source != source) {
+            continue;
+        }
+        if (pending.replaces) {
+            // The part itself, a part within it, or one around it (a whole list of lists another pack replaced).
+            for (const auto &[part, change] : changed_) {
+                const bool within = part.starts_with(pending.part + " ");
+                const bool around = pending.part.starts_with(part + " ");
+                // Another pack's (one pack's files are its own changes), and otherwise: a value it set differs, or a part
+                // within or around it.
+                const bool        same_value = !change.edit && change.value == pending.change.value;
+                const std::string earlier = datapacks::PackOf(change.source);
+                // A change to the data's own (no pack) is never a conflict: only one pack's against another's.
+                if ((part == pending.part || within || around) && !earlier.empty() && earlier != datapacks::PackOf(pending.change.source) &&
+                    (part != pending.part || !same_value)) {
+                    const std::string message = std::format("{}: replaces what {} set", pending.part, change.source);
+                    std::println(stderr, "config: {}: {}", pending.change.source, message);
+                    mod_report::AddConflict(pending.part, {.source = change.source, .value = change.edit ? std::string() : change.value.dump()},
+                                            {.source = pending.change.source, .value = pending.change.value.dump()}, message);
+                    break;
+                }
+            }
+            std::erase_if(changed_, [&pending](const auto &entry) { return entry.first.starts_with(pending.part + " "); });
+        }
+        changed_[pending.part] = std::move(pending.change);
+    }
+    pending_.clear();
+}
+
 void Report(std::string_view path, std::string_view message) {
     std::println(stderr, "config: {}: {}", path, message);
+    mod_report::Add(mod_report::Kind::Problem, path, message);
+}
+
+void ReportConflict(std::string_view path, std::string_view message) {
+    std::println(stderr, "config: {}: {}", path, message);
+    mod_report::Add(mod_report::Kind::Conflict, path, message);
 }
 
 const Json &At(const Json &object, const char *key) {

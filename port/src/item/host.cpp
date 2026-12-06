@@ -554,6 +554,8 @@ Patch ParsePatch(const Table &table, const Json &document) {
 void ApplyPatches(const Table &table) {
     std::string path(table.path);
     path.replace(path.size() - std::string_view(".json").size(), std::string_view::npos, ".patch.json");
+    // A later pack setting a field an earlier one set otherwise is a conflict, the later winning.
+    native_config::Changes changes;
     native_config::ReadEach(path, table.patch_kind, [&](const Json &document) {
         const Patch patch = ParsePatch(table, document);
         for (const auto &[item, bytes] : patch.rows) {
@@ -562,6 +564,16 @@ void ApplyPatches(const Table &table) {
         for (const auto &[index, model] : patch.models) {
             SetModel(index, model);
         }
+        for (const auto &[item, row] : RowsByItem(table, document)) {
+            for (const auto &[field, value] : row->items()) {
+                const bool read = (table.models && field == "model") ||
+                                  std::ranges::any_of(table.fields, [&field](const Field &known) { return field == known.name; });
+                if (read) {
+                    changes.Set(std::format("{} {}", VanillaItemId(item), field), value);
+                }
+            }
+        }
+        changes.Commit();
     });
 }
 

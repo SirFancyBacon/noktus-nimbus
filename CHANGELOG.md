@@ -13,6 +13,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 - The launcher's Mods page says what's wrong with the packs switched on, as you switch and order them: a pack that needs
   one that isn't on, or can't run with one that is, isn't loaded, and one that should come after another, or was made for
   a later version of the game, is pointed out. The game does and says the same as it starts.
+- The launcher's Mods page shows what the game found in the packs the last time it started: what couldn't be used, packs
+  it didn't load, and where two packs change the same thing (the later one wins).
 
 ### Changed
 
@@ -22,6 +24,9 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
   that add to the same list all keep theirs; box lists can be changed floor by floor (docs/DOCUMENTS.md).
 - Mods: documents name dungeons and towns by ID (`vanilla:shipwreck`, `vanilla:norune`) and item table rows by item ID
   (`vanilla:repair_powder`), as they name items and monsters; numbers and bare names still read.
+- Mods: where two packs change the same thing, the game says so, the later still winning: a file both hold, an item's field
+  their patches set otherwise, a list one replaces after the other changed it, a build-up link. It's all written to
+  `mod_report.json` in the save folder as the game starts (docs/DOCUMENTS.md, "What is reported").
 - Mods: a pack's `modpack.json` (version 2) gives its ID, the mod API and game versions it was made for, its dependencies
   (with version ranges, optional or incompatible) and the packs it loads after (docs/DOCUMENTS.md, "Packs"); version 1
   still reads.

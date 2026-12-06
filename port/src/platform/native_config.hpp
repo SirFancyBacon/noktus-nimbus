@@ -6,6 +6,7 @@
 #include <format>
 #include <functional>
 #include <initializer_list>
+#include <map>
 #include <optional>
 #include <set>
 #include <span>
@@ -118,9 +119,14 @@ void NoteUnknown(const Json &object, const std::function<bool(std::string_view)>
 void NoteUnknown(std::string_view name);
 
 /**
- * Prints one diagnostic about a gameplay document.
+ * Prints one diagnostic about a gameplay document, a problem in the mod report (platform/mod_report.hpp).
  */
 void Report(std::string_view path, std::string_view message);
+
+/**
+ * Prints that a pack's document changes what an earlier pack's set, the later winning: a conflict in the mod report.
+ */
+void ReportConflict(std::string_view path, std::string_view message);
 
 /**
  * A required member of an object; throws std::runtime_error when it is missing.
@@ -141,6 +147,49 @@ float Float(const Json &value);
  * A required member that is an array; throws std::runtime_error otherwise.
  */
 const Json &Array(const Json &object, const char *key);
+
+/**
+ * What the packs' patches of one kind have changed, part by part, so that a later pack replacing what an earlier one set
+ * is said: a conflict, the later winning (docs/DOCUMENTS.md, "What is reported"). A part is named as its report names it,
+ * the parts within it after a space ("vanilla:shipwreck chests", then "vanilla:shipwreck chests floor 3"). What a patch
+ * notes counts once the patch is used: Commit then; a patch refused notes nothing.
+ */
+class Changes {
+public:
+    /**
+     * The patch being read replaces part with value: a conflict if another pack's patch (another pack's file: one pack's
+     * files are its own) set it, or a part within or around it, otherwise.
+     */
+    void Set(std::string part, const Json &value);
+
+    /**
+     * The patch being read adds to or takes from part, building on what was there: no conflict, but a later replacement
+     * of it is one.
+     */
+    void Edit(std::string part);
+
+    /**
+     * The patch being read is used: says its conflicts and keeps what it changed. Call it while that patch is read (its
+     * parse function); what an earlier patch noted and was refused for is dropped.
+     */
+    void Commit();
+
+private:
+    struct Change {
+        std::string source;
+        Json        value; /**< What it was set to. */
+        bool        edit = false;
+    };
+
+    struct Pending {
+        std::string part;
+        Change      change;
+        bool        replaces = false;
+    };
+
+    std::map<std::string, Change> changed_;
+    std::vector<Pending>          pending_;
+};
 
 /**
  * Changes a list as a patch says (docs/DOCUMENTS.md, "Patches"): an array replaces it; an object takes away every copy of

@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
+#include <nlohmann/json.hpp>
 
+#include <algorithm>
 #include <cstdint>
 #include <filesystem>
 #include <format>
@@ -10,6 +12,7 @@
 #include <vector>
 
 #include "platform/datapacks.hpp"
+#include "platform/mod_report.hpp"
 #include "platform/native_config.hpp"
 #include "tests/platform_fixture.hpp"
 
@@ -270,6 +273,54 @@ TEST_F(Datapacks, UnreadFieldsAreReportedWithThePacksFile) {
     EXPECT_TRUE(said.contains("used/gameplay/items/prices.json: fields this version does not read: colour, size")) << said;
     EXPECT_FALSE(said.contains("refused/gameplay/items/prices.json: fields")) << said;
     EXPECT_TRUE(native_config::Current().empty());
+}
+
+// A file two packs hold, which the game reads from the later alone, is a conflict in the mod report; patches and strings,
+// which it reads from every pack, aren't. A pack not loaded for a dependency is reported as refused, and the report's order
+// is the packs switched on and found.
+TEST_F(Datapacks, TheModReportHoldsSharedFilesAndRefusedPacks) {
+    Write("first", "icons/blade.png", "a");
+    Write("first", "gameplay/items/items.patch.json", "{}");
+    Write("first", "lang/en_US.json", "{}");
+    Write("second", "icons/blade.png", "b");
+    Write("second", "gameplay/items/items.patch.json", "{}");
+    Write("second", "lang/en_US.json", "{}");
+    Write("needy", "modpack.json", R"({"schema_version": 2, "kind": "datapack", "dependencies": [{"id": "stoves"}]})");
+    Write("needy", "icons/blade.png", "c");
+    // A pack's own files at its root, and notes, which the game never reads.
+    for (const char *pack : {"first", "second"}) {
+        Write(pack, "README.md", pack);
+        Write(pack, "LICENSE", pack);
+        Write(pack, "icons/notes.txt", pack);
+    }
+    mod_report::Clear();
+    Config(R"({"schema_version":1,"load_order":["first","second","needy"]})");
+    std::vector<mod_report::Entry> conflicts;
+    std::vector<mod_report::Entry> refused;
+    for (const mod_report::Entry &entry : mod_report::Entries()) {
+        (entry.kind == mod_report::Kind::Conflict ? conflicts : refused).push_back(entry);
+    }
+    ASSERT_EQ(conflicts.size(), 1u);
+    EXPECT_EQ(conflicts[0].part, "icons/blade.png");
+    EXPECT_TRUE(conflicts[0].values[0].source.contains("first")) << conflicts[0].values[0].source;
+    EXPECT_TRUE(conflicts[0].values[1].source.contains("second")) << conflicts[0].values[1].source;
+    ASSERT_EQ(refused.size(), 1u);
+    EXPECT_EQ(refused[0].kind, mod_report::Kind::Refused);
+    EXPECT_TRUE(refused[0].message.contains("needs stoves"));
+    EXPECT_EQ(Texts("icons/blade.png"), (std::vector<std::string>{"b", "a"})) << "the refused pack's file isn't read";
+    // A file's pack, by its path as the log names it, with either slash: Windows displays a folder's path with backslashes.
+    const std::string blade = datapacks::Find("icons/blade.png").front().Display();
+    std::string       backslashed = blade;
+    std::ranges::replace(backslashed, '/', '\\');
+    EXPECT_FALSE(datapacks::PackOf(blade).empty());
+    EXPECT_EQ(datapacks::PackOf(backslashed), datapacks::PackOf(blade));
+    EXPECT_TRUE(datapacks::PackOf("gameplay/items/items.json").empty()) << "the data's own";
+    EXPECT_TRUE(datapacks::PackOf(blade.substr(0, blade.find("/icons")) + "2/icons/blade.png").empty()) << "a folder whose name runs on";
+    const fs::path file = directory / "report.json";
+    ASSERT_TRUE(mod_report::Write(file));
+    const nlohmann::json written = nlohmann::json::parse(std::ifstream(file));
+    EXPECT_EQ(written["order"], nlohmann::json({"first", "second", "needy"}));
+    EXPECT_EQ(written["entries"].size(), 2u);
 }
 
 // A part of a document parsed after it was read reports as that document; one left unfinished reports nothing.

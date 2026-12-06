@@ -579,6 +579,43 @@ void ModsPage(Launcher &launcher) {
         Open(launcher, launcher.places.packs);
     }
 
+    // What the game found the last time it started: problems, packs it didn't load, and where two packs set one thing.
+    if (const ModReport &report = list.report; report.found) {
+        std::vector<std::string> on;
+        for (const Pack &pack : list.packs) {
+            if (pack.on && !pack.missing) {
+                on.push_back(pack.folder);
+            }
+        }
+        std::size_t conflicts = 0;
+        for (const ReportEntry &entry : report.entries) {
+            conflicts += entry.kind == "conflict" ? 1 : 0;
+        }
+        const std::size_t problems = report.entries.size() - conflicts;
+        ImGui::Spacing();
+        const std::string heading = report.entries.empty()
+                                        ? std::string("The game's last start: nothing to report.")
+                                        : std::format("The game's last start: {} problem{}, {} conflict{}", problems, problems == 1 ? "" : "s", conflicts,
+                                                      conflicts == 1 ? "" : "s");
+        if (report.entries.empty()) {
+            ImGui::TextDisabled("%s", heading.c_str());
+        } else if (ImGui::TreeNode("report", "%s", heading.c_str())) {
+            for (const ReportEntry &entry : report.entries) {
+                if (entry.kind == "conflict") {
+                    ImGui::TextWrapped("%s: %s", entry.source.c_str(), entry.message.c_str());
+                } else {
+                    ImGui::PushStyleColor(ImGuiCol_Text, ProblemColour());
+                    ImGui::TextWrapped("%s: %s", entry.source.c_str(), entry.message.c_str());
+                    ImGui::PopStyleColor();
+                }
+            }
+            ImGui::TreePop();
+        }
+        if (report.order != on) {
+            ImGui::TextDisabled("The packs have changed since. The game checks them again when it starts.");
+        }
+    }
+
     // At the bottom and folded away: it's for making mods, not for using them.
     ImGui::Spacing();
     ImGui::Spacing();

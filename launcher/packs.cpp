@@ -69,7 +69,30 @@ fs::path Config(const Places &places) {
 } // namespace
 
 PackList ReadPacks(const Places &places) {
-    PackList                    list;
+    PackList list;
+    // The game's report from its last start, if it has one: a file of its own, read as it is, anything else in it ignored.
+    const auto text = [](const nlohmann::json &object, const char *key) {
+        const auto found = object.find(key);
+        return found != object.end() && found->is_string() ? found->get<std::string>() : std::string();
+    };
+    if (const nlohmann::json report = ReadJson(places.save / "mod_report.json");
+        report.is_object() && text(report, "kind") == "mod_report" && report.contains("schema_version") && report["schema_version"] == 1) {
+        list.report.found = true;
+        if (const auto order = report.find("order"); order != report.end() && order->is_array()) {
+            for (const nlohmann::json &folder : *order) {
+                if (folder.is_string()) {
+                    list.report.order.push_back(folder.get<std::string>());
+                }
+            }
+        }
+        if (const auto entries = report.find("entries"); entries != report.end() && entries->is_array()) {
+            for (const nlohmann::json &entry : *entries) {
+                if (entry.is_object()) {
+                    list.report.entries.push_back({.kind = text(entry, "kind"), .source = text(entry, "source"), .message = text(entry, "message")});
+                }
+            }
+        }
+    }
     std::map<std::string, Pack> found;
     Gather(places.packs, false, found);
     Gather(places.shipped_packs, true, found);

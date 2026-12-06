@@ -1,15 +1,16 @@
 // nlohmann/json before the game headers, whose one-letter macros it cannot stand.
-#include <nlohmann/json.hpp>
-
 #include "item/buildup.hpp"
 
+#include <nlohmann/json.hpp>
+
 #include <algorithm>
-#include <exception>
 #include <array>
 #include <cstddef>
+#include <exception>
 #include <format>
 #include <map>
 #include <optional>
+#include <print>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -21,6 +22,7 @@
 #include "item/framework.hpp"
 #include "item/host.hpp"
 #include "itemdata.hpp"
+#include "platform/datapacks.hpp"
 #include "platform/native_config.hpp"
 
 namespace dc::item {
@@ -261,9 +263,15 @@ void Apply(std::vector<Entry> &entries, const Stated &stated, std::string_view s
         // Stated as it already stands: nothing to tell, and the link stays the earlier pack's.
         return;
     }
-    if (before.source != source) {
-        // Once each time a pack changes another's link, so a player or modder sees whose stands.
-        native_config::Report(source, std::format("{}: {} what {} set", link, stated.remove ? "removes" : "changes", before.source));
+    // Once each time a pack changes another's link, so a player or modder sees whose stands: a conflict in the mod report when
+    // that other is a pack, a line in the log when the link is the game's own (its chart, or a document of its data).
+    if (const std::string earlier = platform::datapacks::PackOf(before.source); earlier != platform::datapacks::PackOf(source)) {
+        const std::string message = std::format("{}: {} what {} set", link, stated.remove ? "removes" : "changes", before.source);
+        if (earlier.empty()) {
+            std::println(stderr, "config: {}: {}", source, message);
+        } else {
+            native_config::ReportConflict(source, message);
+        }
     }
     found->source = std::string(source);
 }

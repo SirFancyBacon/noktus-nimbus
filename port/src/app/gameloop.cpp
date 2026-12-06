@@ -36,13 +36,13 @@
 #include "editground.hpp"
 #include "editloop.hpp"
 #include "editloop3.hpp"
+#include "enemies/floors.hpp"
 #include "fishing/host.hpp"
 #include "gamemode.hpp"
 #include "gamepad.hpp"
 #include "georama/tables.hpp"
 #include "item/framework.hpp"
 #include "item/host.hpp"
-#include "enemies/floors.hpp"
 #include "journal/bestiary.hpp"
 #include "journal/heard.hpp"
 #include "langset.hpp"
@@ -59,6 +59,7 @@
 #include "platform/config.hpp"
 #include "platform/datapacks.hpp"
 #include "platform/input.hpp"
+#include "platform/mod_report.hpp"
 #include "platform/paths.hpp"
 #include "qol/features.hpp"
 #include "quest/documents.hpp"
@@ -987,6 +988,7 @@ int RunGame([[maybe_unused]] int argc, [[maybe_unused]] char **argv) {
     InitCDFile();
     // Timed for the modding roadmap's rule that standardising the documents costs no start-up time.
     const auto documents_start = std::chrono::steady_clock::now();
+    platform::mod_report::Clear();
     // The items read their documents from the data as well as the packs, so they load once it is indexed.
     datapacks::Load(PathsDataRoot());
     // The packs' strings join the game's own.
@@ -1004,6 +1006,10 @@ int RunGame([[maybe_unused]] int argc, [[maybe_unused]] char **argv) {
     quest::LoadDocuments();
     std::println(stderr, "documents: packs, strings and gameplay documents loaded in {:.1f} ms",
                  std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - documents_start).count());
+    // For the launcher's Mods page: what the packs held that couldn't be used, and where two set the same thing.
+    if (!platform::mod_report::Write(PathsSaveRoot() / "mod_report.json")) {
+        std::println(stderr, "the mod report can't be written to the save folder");
+    }
     // With one language there is nothing to choose: the game starts in it, past the language
     // select, as retail NTSC does. With several the select offers retail's five.
     std::vector<s32> languages = SupportedLanguages();

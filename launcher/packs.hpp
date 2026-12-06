@@ -22,10 +22,25 @@ struct Pack {
     bool                    missing = false; /**< datapacks.json names it, but no folder holds it. */
 };
 
+/** One line of the game's mod report: a problem, a pack not loaded, or a conflict (two packs set one thing, the later winning). */
+struct ReportEntry {
+    std::string kind; /**< "problem", "refused" or "conflict". */
+    std::string source;
+    std::string message;
+};
+
+/** What the game found in the packs the last time it started (mod_report.json in the save folder). */
+struct ModReport {
+    bool                     found = false;
+    std::vector<std::string> order; /**< The packs it found switched on, by folder, in order, loaded or not. */
+    std::vector<ReportEntry> entries;
+};
+
 struct PackList {
     std::vector<Pack> packs;            /**< Those switched on first, in datapacks.json's order, then the rest by name. */
     std::string       problem;          /**< Why datapacks.json couldn't be read, if it couldn't: the game then loads none. */
     bool              defaults = false; /**< The player has no datapacks.json: these are the packs the game turns on by itself. */
+    ModReport         report;           /**< The game's, from its last start. */
 };
 
 /** Every pack there is, and which the game loads. */

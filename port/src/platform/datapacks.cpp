@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <format>
 #include <fstream>
 #include <iterator>
 #include <map>
@@ -15,9 +16,11 @@
 #include <system_error>
 #include <unordered_map>
 #include <utility>
+#include <vector>
 
 #include "app/version.hpp"
 #include "noktus/pack_manifest.hpp"
+#include "platform/mod_report.hpp"
 #include "platform/paths.hpp"
 
 namespace dc::platform::datapacks {
@@ -30,6 +33,7 @@ constexpr int kSchemaVersion = 1;
  * An enabled pack and the files it held when it loaded.
  */
 struct Pack {
+    std::string                                  root; /**< Its folder, as the log names it. */
     std::shared_ptr<const vfs::Mount>            mount;
     std::unordered_map<std::string, std::size_t> files; /**< Each file's entry, by its case-folded path. */
 };
@@ -42,8 +46,17 @@ struct Pack {
 std::vector<Pack> packs;
 std::atomic<std::uint64_t> generation = 0;
 
-void Diagnostic(const std::filesystem::path &path, std::string_view message) {
+void Diagnostic(const std::filesystem::path &path, std::string_view message, mod_report::Kind kind = mod_report::Kind::Problem) {
     std::println(stderr, "datapacks: {}: {}", PathsDisplay(path), message);
+    mod_report::Add(kind, PathsDisplay(path), message);
+}
+
+// Whether two packs holding a file is no conflict: one the game reads from every pack that has it, each adding to the last
+// (patches and strings), rather than from the highest-priority one alone; or one it never reads, a pack's own files at its
+// root (its manifest, a README, a licence, a preview) and notes anywhere.
+bool NoConflict(std::string_view folded) {
+    return folded.ends_with(".patch.json") || folded.starts_with("lang/") || !folded.contains('/') || folded.ends_with(".md") ||
+           folded.ends_with(".txt");
 }
 
 // A pack the player switched on, where it was found.
@@ -126,16 +139,60 @@ void Load(const std::filesystem::path &data_root, const std::filesystem::path &s
     const noktus::packs::Check check = noktus::packs::CheckPacks(manifests, app::ReleaseVersion());
     for (const noktus::packs::Finding &finding : check.findings) {
         const auto found = std::ranges::find(listed, finding.folder, &Listed::folder);
-        Diagnostic(found != listed.end() ? found->path : PathsFromUtf8(finding.folder), finding.message);
+        Diagnostic(found != listed.end() ? found->path : PathsFromUtf8(finding.folder), finding.message,
+                   finding.refused ? mod_report::Kind::Refused : mod_report::Kind::Problem);
     }
+    // Every pack listed and found, refused or not: what the player had on, which the launcher compares with its own list.
+    std::vector<std::string> order;
+    for (const Listed &entry : listed) {
+        order.push_back(entry.folder);
+    }
+    mod_report::SetOrder(std::move(order));
     std::erase_if(listed, [&check](const Listed &pack) { return check.refused.contains(pack.folder); });
+    // Each file a pack holds that a higher-priority pack holds too, which the game reads from that one alone: a conflict,
+    // the later pack winning. Listed by path, the winner's first.
+    std::unordered_map<std::string, std::vector<std::filesystem::path>> holders;
     for (Listed &entry : std::views::reverse(listed)) {
-        Pack pack{.mount = std::move(entry.mount), .files = {}};
-        for (std::size_t entry = 0; entry < pack.mount->Count(); entry++) {
-            pack.files.emplace(vfs::FoldKey(pack.mount->Name(entry)), entry);
+        Pack pack{.root = PathsDisplay(entry.path), .mount = std::move(entry.mount), .files = {}};
+        for (std::size_t file = 0; file < pack.mount->Count(); file++) {
+            std::string folded = vfs::FoldKey(pack.mount->Name(file));
+            if (!NoConflict(folded)) {
+                holders[folded].push_back(entry.path / PathsFromUtf8(std::string(pack.mount->Name(file))));
+            }
+            pack.files.emplace(std::move(folded), file);
         }
         packs.push_back(std::move(pack));
     }
+    std::vector<std::pair<std::string, std::vector<std::filesystem::path>>> shared;
+    for (auto &[folded, paths] : holders) {
+        if (paths.size() > 1) {
+            shared.emplace_back(folded, std::move(paths));
+        }
+    }
+    std::ranges::sort(shared);
+    for (const auto &[folded, paths] : shared) {
+        for (std::size_t loser = 1; loser < paths.size(); loser++) {
+            const std::string message = std::format("{}: used instead of {}", folded, PathsDisplay(paths[loser]));
+            std::println(stderr, "datapacks: {}: {}", PathsDisplay(paths.front()), message);
+            mod_report::AddConflict(folded, {.source = PathsDisplay(paths[loser]), .value = {}}, {.source = PathsDisplay(paths.front()), .value = {}},
+                                    message);
+        }
+    }
+}
+
+std::string PackOf(std::string_view file) {
+    // Compared with forward slashes: a pack file as the log names it (vfs::Ref::Display) has them on every system, a path
+    // the system displays has backslashes on Windows.
+    std::string normal(file);
+    std::ranges::replace(normal, '\\', '/');
+    for (const Pack &pack : packs) {
+        std::string root = pack.root;
+        std::ranges::replace(root, '\\', '/');
+        if (normal.size() > root.size() && normal.starts_with(root) && normal[root.size()] == '/') {
+            return pack.root;
+        }
+    }
+    return {};
 }
 
 void Clear() {

@@ -98,6 +98,34 @@ the data's path).
 - **Fields the game does not read** are named together in one line, and the rest of the document is used: a
   misspelt or renamed field is said rather than ignored without a word.
 - **An ID no loaded pack defines** is said and left out of its list, the rest kept.
+- **A conflict**, two packs setting one thing, is said; the later pack wins as always. That is a file two packs hold,
+  which the game reads from the later alone (not a patch or a `lang/` file, read from every pack, nor a file the game
+  never reads: one at a pack's root, as its manifest, README or licence, or a `.md` or `.txt` note); a field of an item
+  table two packs' patches set otherwise; a list, or a dungeon's chance, one pack's patch replaces after another pack's
+  changed it (adding to or taking from it builds on it instead); and a build-up link another pack set. A pack changing
+  the game's own data, or its own (one of its custom weapons' links, say), isn't a conflict.
+
+As the game starts it writes all of it (what it finds later in a run is in its log only), with the packs that weren't loaded ("Packs" above), to
+`mod_report.json` in the save folder, and the launcher's Mods page shows it from the last start:
+
+```json
+{
+  "schema_version": 1,
+  "kind": "mod_report",
+  "order": ["qol", "bakery"],
+  "entries": [
+    { "kind": "conflict", "source": ".../bakery/gameplay/items/items.patch.json",
+      "message": "vanilla:repair_powder vol: replaces what .../qol/gameplay/items/items.patch.json set",
+      "part": "vanilla:repair_powder vol",
+      "values": [ { "source": ".../qol/gameplay/items/items.patch.json", "value": 0 },
+                  { "source": ".../bakery/gameplay/items/items.patch.json", "value": 2 } ] }
+  ]
+}
+```
+
+`order` is the packs switched on and found, in their order; an entry's `kind` is `problem`, `refused` (a pack not
+loaded) or `conflict`, whose `values` are each pack's, the winner's last (`null` for a file, or for an addition to a
+list).
 
 ## Patches
 

@@ -13,6 +13,7 @@
 #include "enemies/species.hpp"
 #include "monstorunit.hpp"
 #include "platform/datapacks.hpp"
+#include "platform/mod_report.hpp"
 #include "platform/native_config.hpp"
 #include "tests/platform_fixture.hpp"
 
@@ -159,6 +160,31 @@ TEST_F(EnemyFloors, PacksAddingToOneFloorBothKeepTheirs) {
     EXPECT_EQ(Loaded(0, 0, false), (std::vector<int>{enemies::SpeciesEntry("vanilla:cave_bat"), enemies::SpeciesEntry("vanilla:skeleton_soldier"),
                                                      enemies::SpeciesEntry("vanilla:werewolf"), enemies::SpeciesEntry("vanilla:statue")}));
     EXPECT_EQ(Loaded(0, 1, false), Retail(0, 1, false));
+}
+
+// Replacing a floor's list another pack added to is a conflict; adding to one another pack replaced builds on it and
+// isn't. A refused patch notes nothing.
+TEST_F(EnemyFloors, ReplacingWhatAnotherPackChangedIsAConflict) {
+    Pack("adds", "enemies/floors.patch.json", Patch({
+                                                  {{"dungeon", 0}, {"floors", {{"1", {{"add", {"vanilla:werewolf"}}}}, {"2", {"vanilla:cave_bat"}}}}}
+    }));
+    Pack("bad", "enemies/floors.patch.json", Patch({
+                                                 {{"dungeon", 0}, {"floors", {{"3", {"vanilla:cave_bat"}}}}},
+                                                 {{"dungeon", 9}}
+    }));
+    Pack("replaces", "enemies/floors.patch.json",
+         Patch({
+             {{"dungeon", 0}, {"floors", {{"1", {"vanilla:statue"}}, {"2", {{"add", {"vanilla:dasher"}}}}, {"3", {"vanilla:dasher"}}}}}
+    }));
+    platform::mod_report::Clear();
+    Order(R"("adds","bad","replaces")");
+    std::vector<std::string> parts;
+    for (const platform::mod_report::Entry &entry : platform::mod_report::Entries()) {
+        if (entry.kind == platform::mod_report::Kind::Conflict) {
+            parts.push_back(entry.part);
+        }
+    }
+    EXPECT_EQ(parts, std::vector<std::string>{"vanilla:divine_beast_cave floors floor 1"});
 }
 
 // A whole list of more than nine is refused even when some of its species aren't loaded, as a full document's is; an

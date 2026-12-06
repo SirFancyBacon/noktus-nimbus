@@ -60,6 +60,12 @@ std::vector<std::string> Members(std::string_view directory);
  */
 bool HoldsAny(std::string_view extension);
 
+/**
+ * The pack a file came from, as the log names its folder; empty for a file of the data's own. file is as the log names it
+ * (vfs::Ref::Display): two files of one pack are its own changes, not two packs' conflict.
+ */
+std::string PackOf(std::string_view file);
+
 /** How many times the packs have been loaded or forgotten: what a reader keeps from them is stale once this has moved. */
 std::uint64_t Generation();
 

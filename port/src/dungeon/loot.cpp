@@ -133,7 +133,8 @@ Json Document(const std::array<DungeonLoot, kDungeons> &loot) {
 
 // Reads documents' item IDs, noting the ones no loaded item has; those are left out.
 struct Reader {
-    std::set<std::string> missing;
+    std::set<std::string>   missing;
+    native_config::Changes *changes = nullptr; /**< A patch's: which lists and chances it replaces or edits. */
 
     int Item(const Json &id) {
         if (!id.is_string() || !item::ValidId(id.get_ref<const std::string &>())) {
@@ -227,6 +228,7 @@ struct Reader {
     void PatchChests(const Json &lists, std::vector<ChestList> &out, int dungeon, std::string_view where, std::string_view name) {
         if (lists.is_array()) {
             out = Chests(lists, where);
+            changes->Set(std::string(where), lists);
             return;
         }
         if (!lists.is_object()) {
@@ -263,6 +265,7 @@ struct Reader {
             }
             const std::string at = std::format("{} floor {}", where, key);
             native_config::EditList<int>(found->items, *change, false, [this](const Json &id) { return Entry(id); }, at, std::format("{}.{}", name, key));
+            change->is_array() ? changes->Set(at, *change) : changes->Edit(at);
             if (found->items.size() > 128) {
                 throw std::runtime_error(std::format("{} holds more than 128 items", at));
             }
@@ -293,6 +296,7 @@ struct Reader {
                 const std::string at = std::format("{} {} {} offer {}", where, name, half, offer + 1);
                 native_config::EditList<int>((*lists)[offer], (*found)[offer], false, [this](const Json &id) { return Entry(id); }, at,
                                              std::format("{}.{}.{}", name, half, offer));
+                (*found)[offer].is_array() ? changes->Set(at, (*found)[offer]) : changes->Edit(at);
                 if ((*lists)[offer].empty() || (*lists)[offer].size() > 64) {
                     throw std::runtime_error(std::format("{} must hold from 1 to 64 items", at));
                 }
@@ -310,6 +314,9 @@ struct Reader {
             }
             if (const int item = Item(Json(id)); item >= 0) {
                 out[item] = chance.get<int>();
+                if (changes != nullptr) {
+                    changes->Set(std::format("{} turned_down {}", where, id), chance);
+                }
             }
         }
     }
@@ -401,8 +408,9 @@ void LoadLoot() {
     g_loot = loot ? std::move(*loot) : Compiled();
 
     // Every pack's patch over that, the lowest priority's first; one is applied whole or not at all.
+    native_config::Changes changes;
     native_config::ReadEach(kPatchPath, kPatchKind, [&](const Json &document) {
-        Reader     attempt;
+        Reader     attempt{.changes = &changes};
         auto       patched = g_loot;
         const auto rows = Reader::Rows(document);
         for (const auto &[dungeon, row] : rows) {
@@ -410,6 +418,7 @@ void LoadLoot() {
         }
         g_loot = std::move(patched);
         Report(attempt);
+        changes.Commit();
     });
 }
 

@@ -29,12 +29,13 @@
 #include "item/framework.hpp"
 #include "item/host.hpp"
 #include "itemdata.hpp"
-#include "menu_inventory.hpp"
 #include "mainselect.hpp"
 #include "menu_draw.hpp"
 #include "menu_dungeon.hpp"
+#include "menu_inventory.hpp"
 #include "menu_misc.hpp"
 #include "platform/datapacks.hpp"
+#include "platform/mod_report.hpp"
 #include "platform/paths.hpp"
 #include "save/extension.hpp"
 #include "save/save_slots.hpp"
@@ -280,6 +281,37 @@ TEST_F(ItemDocuments, PatchesFromSeveralPacksCombineAndTheLaterPackWins) {
 
     Order("");
     EXPECT_EQ(Tables(), compiled);
+}
+
+// Two packs setting one field of an item otherwise is a conflict, the later winning, in the log and the mod report with
+// both values; packs setting it alike, or different fields, aren't.
+TEST_F(ItemDocuments, PacksSettingOneFieldOtherwiseConflict) {
+    const auto patch = [](nlohmann::json rows) {
+        return nlohmann::json{
+            {"schema_version", 2              },
+            {"kind",           "items_patch"  },
+            {"items",          std::move(rows)}
+        };
+    };
+    Pack("small", "items.patch.json", patch({
+                                          {{"id", "vanilla:repair_powder"}, {"vol", 3}, {"stack_kind", 0}}
+    }));
+    Pack("large", "items.patch.json", patch({
+                                          {{"item_no", ITEM_REPAIR_POWDER}, {"vol", 5}, {"stack_kind", 0}}
+    }));
+    platform::mod_report::Clear();
+    Order(R"("small","large")");
+    EXPECT_EQ(GetItemData(ITEM_REPAIR_POWDER)->vol, 5);
+    std::vector<platform::mod_report::Entry> conflicts;
+    std::ranges::copy_if(platform::mod_report::Entries(), std::back_inserter(conflicts),
+                         [](const platform::mod_report::Entry &entry) { return entry.kind == platform::mod_report::Kind::Conflict; });
+    ASSERT_EQ(conflicts.size(), 1u);
+    EXPECT_EQ(conflicts[0].part, "vanilla:repair_powder vol");
+    ASSERT_EQ(conflicts[0].values.size(), 2u);
+    EXPECT_TRUE(conflicts[0].values[0].source.ends_with("small/gameplay/items/items.patch.json"));
+    EXPECT_EQ(conflicts[0].values[0].value, "3");
+    EXPECT_TRUE(conflicts[0].values[1].source.ends_with("large/gameplay/items/items.patch.json"));
+    EXPECT_EQ(conflicts[0].values[1].value, "5");
 }
 
 // A row may name its item by its ID instead of its number, or by both when they agree; a row whose two disagree refuses
@@ -619,8 +651,22 @@ TEST_F(ItemDocuments, ACustomWeaponBuildsFromAndIntoWhatItsDocumentNames) {
     // A patch may change a weapon's own links: it comes after them.
     Pack("blades", "buildup.patch.json",
          Links({{{"from", "blades:frost_dagger"}, {"into", "vanilla:weapon_crysknife"}, {"remove", true}}}));
+    const auto conflicts = [] {
+        return std::ranges::count(platform::mod_report::Entries(), platform::mod_report::Kind::Conflict, &platform::mod_report::Entry::kind);
+    };
+    platform::mod_report::Clear();
     Order(R"("blades")");
     EXPECT_TRUE(Targets(item::Find("blades:frost_dagger")->number).empty());
+    EXPECT_EQ(conflicts(), 0) << "a pack changing its own weapon's link isn't a conflict";
+    // Another pack changing it is.
+    std::filesystem::remove(directory / "datapacks/blades/gameplay/items/buildup.patch.json");
+    Pack("others", "buildup.patch.json", Links({
+                                             {{"from", "blades:frost_dagger"}, {"into", "vanilla:weapon_crysknife"}, {"remove", true}}
+    }));
+    platform::mod_report::Clear();
+    Order(R"("blades","others")");
+    EXPECT_EQ(conflicts(), 1);
+    std::filesystem::remove_all(directory / "datapacks/others");
 
     // A link that can't be read leaves out every link the document gives, as reported.
     weapon["builds_into"] = {{{"weapon", "vanilla:weapon_crysknife"}}, 7};

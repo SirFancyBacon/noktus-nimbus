@@ -96,7 +96,8 @@ Json Document(const std::array<DungeonFloors, kDungeons> &floors) {
 
 // Reads documents' species IDs, noting the ones no species has; those are left out.
 struct Reader {
-    std::set<std::string> missing;
+    std::set<std::string>   missing;
+    native_config::Changes *changes = nullptr; /**< A patch's: which lists it replaces or edits. */
 
     // A species' entry by its ID, or nothing for one no species has (noted).
     std::optional<int> Entry(const Json &id, std::string_view where) {
@@ -160,6 +161,8 @@ struct Reader {
                 throw std::runtime_error(std::format("{} holds more than {} species", at, kMostFloorSpecies));
             }
             native_config::EditList<int>(list, ids, true, [&](const Json &id) { return Entry(id, at); }, at, std::format("{}.{}", side, key));
+            const std::string part = std::format("{} {} floor {}", world::DungeonId(dungeon), side, floor);
+            ids.is_array() ? changes->Set(part, ids) : changes->Edit(part);
             if (list.size() > kMostFloorSpecies) {
                 throw std::runtime_error(std::format("{} holds more than {} species", at, kMostFloorSpecies));
             }
@@ -212,8 +215,9 @@ void LoadFloors() {
     g_floors = floors ? std::move(*floors) : Compiled();
 
     // Every pack's patch over that, the lowest priority's first; one is applied whole or not at all.
+    native_config::Changes changes;
     native_config::ReadEach(kPatchPath, kPatchKind, [&](const Json &document) {
-        Reader     attempt;
+        Reader     attempt{.changes = &changes};
         auto       patched = g_floors;
         const auto rows = Reader::Rows(document);
         for (const auto &[dungeon, row] : rows) {
@@ -227,6 +231,7 @@ void LoadFloors() {
         }
         g_floors = std::move(patched);
         Report(attempt);
+        changes.Commit();
     });
 }
 
