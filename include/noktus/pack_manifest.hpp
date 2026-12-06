@@ -153,7 +153,11 @@ inline std::optional<bool> InRange(std::string_view version, std::string_view ra
                 break;
             }
         }
-        if (!detail::Number(term.substr(0, term.find_first_of(".-+")))) {
+        // A version is letters, digits, dots, + and -; anything else (two comparisons run together, a tab) can't be read.
+        const bool version_only = std::ranges::all_of(term, [](char c) {
+            return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '.' || c == '+' || c == '-';
+        });
+        if (!version_only || !detail::Number(term.substr(0, term.find_first_of(".-+")))) {
             return std::nullopt;
         }
         const int order = CompareVersions(version, term);

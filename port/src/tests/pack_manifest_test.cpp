@@ -111,6 +111,8 @@ TEST(PackManifest, VersionsCompareAsSemanticVersions) {
     EXPECT_EQ(InRange("1.0.0", "=1.0.0"), true);
     EXPECT_EQ(InRange("1.0.0", ""), true);
     EXPECT_FALSE(InRange("1.0.0", ">=soon").has_value());
+    EXPECT_FALSE(InRange("1.5.0", ">=1.0.0<2.0.0").has_value()) << "two comparisons run together";
+    EXPECT_FALSE(InRange("1.5.0", ">=1.0.0\t<2.0.0").has_value()) << "a tab between them";
 }
 
 // A pack whose dependencies fail isn't loaded, and one needing it isn't either; anything else is said and the pack
