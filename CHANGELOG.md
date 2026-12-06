@@ -32,6 +32,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 - Mods: a pack's `modpack.json` (version 2) gives its ID, the mod API and game versions it was made for, its dependencies
   (with version ranges, optional or incompatible) and the packs it loads after (docs/DOCUMENTS.md, "Packs"); version 1
   still reads.
+- The game's data is about 0.7 GB smaller: each animation is kept once, as a standard glTF file (thanks to Jeffiest). After
+  updating, the launcher sets the game up from your disc again, once.
 
 ## 1.0.0-rc.4 (2026-12-06)
 

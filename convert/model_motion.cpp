@@ -229,46 +229,6 @@ Json Floats4(const std::array<float, 4> &values) {
     return Json::array({double(values[0]), double(values[1]), double(values[2]), double(values[3])});
 }
 
-// An auxiliary channel's lanes at a source frame, as the game's evaluator reads them: stepped for visibility (50, 51), otherwise linear,
-// in double precision rounded to single.
-Json SampleAuxiliary(std::span<const MotionKey> keys, std::int32_t kind, std::uint64_t frame) {
-    const std::size_t    upper = PartitionPoint(keys.size(), [&](std::size_t i) { return keys[i].frame <= frame; });
-    std::array<float, 4> result{};
-    if (upper == 0) {
-        result = keys[0].value;
-    } else if (upper == keys.size() || kind == 50 || kind == 51) {
-        result = keys[upper - 1].value;
-    } else {
-        const MotionKey &a = keys[upper - 1];
-        const MotionKey &b = keys[upper];
-        const double     t = (static_cast<double>(frame) - static_cast<double>(a.frame)) / (static_cast<double>(b.frame) - static_cast<double>(a.frame));
-        for (int i = 0; i < 4; i++) {
-            const double x = a.value[i];
-            const double y = b.value[i];
-            result[i] = static_cast<float>(x * (1. - t) + y * t);
-        }
-    }
-    return {{"frame", 0}, {"value", Floats4(result)}};
-}
-
-std::array<std::uint32_t, 7> DiscWords(const MotionKey &key) {
-    std::array<std::uint32_t, 7> words{key.reserved[0], key.reserved[1], key.reserved[2]};
-    for (int i = 0; i < 4; i++) {
-        words[3 + i] = key.words ? (*key.words)[i] : std::bit_cast<std::uint32_t>(key.value[i]);
-    }
-    return words;
-}
-
-// The words a rebuild writes for a key it reads from a clip: no reserved words; a rotation turned back to the game's w-first, conjugated
-// form; a translation or scale with a zero fourth lane.
-std::array<std::uint32_t, 7> ClipWords(std::span<const MotionKey> keys, bool rotation, std::uint64_t frame) {
-    const std::vector<float> value = SampleTransform(keys, rotation, static_cast<float>(frame));
-    const std::array<float, 4> lanes = rotation ? std::array<float, 4>{value[3], -value[0], -value[1], -value[2]}
-                                                : std::array<float, 4>{value[0], value[1], value[2], 0.0f};
-    return {0, 0, 0, std::bit_cast<std::uint32_t>(lanes[0]), std::bit_cast<std::uint32_t>(lanes[1]), std::bit_cast<std::uint32_t>(lanes[2]),
-            std::bit_cast<std::uint32_t>(lanes[3])};
-}
-
 } // namespace
 
 Json KeyJson(const MotionKey &key) {
@@ -286,32 +246,6 @@ Json ChannelJson(const MotionChannel &channel) {
     }
     return {{"alias", channel.alias}, {"frame", channel.frame},       {"target", channel.target},
             {"type", channel.type},   {"reserved_u32", channel.reserved}, {"keys", std::move(keys)}};
-}
-
-Json SliceAuxiliary(const MotionChannel &channel, std::uint64_t start, std::uint64_t end) {
-    Json sliced = ChannelJson(channel);
-    if (channel.keys.empty()) {
-        return sliced;
-    }
-    const auto has = [&](std::uint64_t frame) { return std::ranges::any_of(channel.keys, [&](const MotionKey &key) { return key.frame == frame; }); };
-    Json keys = Json::array();
-    if (!has(start)) {
-        keys.push_back(SampleAuxiliary(channel.keys, channel.type, start));
-    }
-    for (const MotionKey &key : channel.keys) {
-        if (key.frame >= start && key.frame <= end) {
-            Json local = KeyJson(key);
-            local["frame"] = key.frame - start;
-            keys.push_back(std::move(local));
-        }
-    }
-    if (end != start && !has(end)) {
-        Json last = SampleAuxiliary(channel.keys, channel.type, end);
-        last["frame"] = end - start;
-        keys.push_back(std::move(last));
-    }
-    sliced["keys"] = std::move(keys);
-    return sliced;
 }
 
 Json Ratio(double frame, std::uint64_t start, std::uint64_t end) {
@@ -332,68 +266,6 @@ std::uint64_t MotionExtent(std::span<const MotionChannel> channels) {
         }
     }
     return last;
-}
-
-std::vector<Json> RetailResidue(std::span<const MotionChannel> channels, std::span<const std::pair<std::uint64_t, std::uint64_t>> actions,
-                                const std::set<std::uint64_t> &rebaked) {
-    std::vector<Json> residue;
-    residue.reserve(channels.size());
-    for (const MotionChannel &channel : channels) {
-        Json kept = ChannelJson(channel);
-        // A channel no frame drives keeps its place, whole.
-        if (channel.frame < 0) {
-            kept["complete"] = true;
-            residue.push_back(std::move(kept));
-            continue;
-        }
-        const auto          frame = static_cast<std::uint64_t>(channel.frame);
-        const std::int32_t  kind = channel.type;
-        if (kind > 2 || (kind < 2 && rebaked.contains(frame))) {
-            kept["complete"] = true;
-            residue.push_back(std::move(kept));
-            continue;
-        }
-        const auto standard = [&](const MotionKey &key) {
-            return kind == 0 ? KeyValue(key, true) : std::vector<float>{key.value[0], key.value[1], key.value[2]};
-        };
-        // A clip keeps one key of a channel that doesn't change within its action, so such an action's inner keys are kept here.
-        std::vector<std::pair<std::uint64_t, std::uint64_t>> constant;
-        for (const auto &[start, end] : actions) {
-            std::vector<std::vector<float>> inside;
-            for (const MotionKey &key : channel.keys) {
-                if (key.frame > start && key.frame < end) {
-                    inside.push_back(standard(key));
-                }
-            }
-            bool same = true;
-            for (std::size_t i = 1; i < inside.size() && same; i++) {
-                same = inside[i - 1] == inside[i];
-            }
-            if (same) {
-                constant.emplace_back(start, end);
-            }
-        }
-        const auto within = [](std::uint64_t f, const std::pair<std::uint64_t, std::uint64_t> &span) { return span.first < f && f < span.second; };
-        Json       keys = Json::array();
-        for (const MotionKey &key : channel.keys) {
-            const std::uint64_t f = key.frame;
-            const bool in_action = std::ranges::any_of(actions, [&](const auto &span) { return within(f, span); });
-            const bool in_constant = std::ranges::any_of(constant, [&](const auto &span) { return within(f, span); });
-            if (!in_action || in_constant) {
-                keys.push_back(KeyJson(key));
-                continue;
-            }
-            const std::array<std::uint32_t, 7> disc = DiscWords(key);
-            if (ClipWords(channel.keys, kind == 0, f) != disc) {
-                Json exact = KeyJson(key);
-                exact["value_u32"] = std::array<std::uint32_t, 4>{disc[3], disc[4], disc[5], disc[6]};
-                keys.push_back(std::move(exact));
-            }
-        }
-        kept["keys"] = std::move(keys);
-        residue.push_back(std::move(kept));
-    }
-    return residue;
 }
 
 } // namespace noktus::convert

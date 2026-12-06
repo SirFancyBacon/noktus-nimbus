@@ -2,9 +2,10 @@
 
 /**
  * @file
- * Route C's motions (Chronicle roadmap/ROUTE_C_M4.md, C5): a motion's, weights' or bind pose's records as the converter published them in
- * motion_records.bin, for CreateAnimeDataEX to build the game's key lists and bind matrices from instead of the disc's file: each channel's
- * frame, target, type and key count, its keys' eight words each in order; a bind pose's matrices' words.
+ * Route C's motions (Chronicle roadmap/ROUTE_C_M4.md, C5): weights' and bind poses' records (and a motion's without a standard glTF, one
+ * without channels) as the converter published them in motion_records.bin, for CreateAnimeDataEX to build the game's key lists and bind
+ * matrices from instead of the disc's file: each channel's frame, target, type and key count, its keys' eight words each in order; a bind
+ * pose's matrices' words. A motion's are its standard glTF's since data layout 4 (data/standard_motions.hpp), in the same form.
  */
 
 #include <array>

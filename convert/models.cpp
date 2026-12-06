@@ -321,7 +321,6 @@ struct Rig {
     std::vector<std::string>           names;
     std::vector<Vector3>               translations;
     std::map<std::size_t, std::size_t> helpers;
-    std::set<std::uint64_t>            rebaked;
 };
 
 struct Artifact {
@@ -452,8 +451,7 @@ private:
     Json      EmbedTextureSet(GltfDocument &gltf, const TextureDocument &document) const;
     void      PublishExternal();
     void      BakeSurfaceDetail();
-    void      PlaceInto(const std::string &path, const std::vector<std::pair<std::size_t, std::size_t>> &list,
-                        const std::vector<std::set<std::uint64_t>> &rebaked);
+    void      PlaceInto(const std::string &path, const std::vector<std::pair<std::size_t, std::size_t>> &list);
     void      WriteIndex();
 
     // ---- Writing ----
@@ -672,11 +670,17 @@ void Stage::Indexed(const std::string &sidecar, const Json &metadata) {
         if (metadata.value("kind", "") == "model") {
             add_source(metadata, {{"bundle", bundle}, {"kind", "model"}});
         }
-        for (const char *key : {"motion_channels", "weights"}) {
-            if (metadata.contains(key) && metadata[key].is_array()) {
-                for (const Json &channel : metadata[key]) {
-                    add(channel, {{"bundle", bundle}, {"kind", key}});
+        // A scene's motions by their sources (PublishPair), indexed as the motion channels they were.
+        if (metadata.contains("motions") && metadata["motions"].is_array()) {
+            for (const Json &alias : metadata["motions"]) {
+                if (alias.is_string()) {
+                    entries.emplace_back(alias.get<std::string>(), Json{{"bundle", bundle}, {"kind", "motion_channels"}});
                 }
+            }
+        }
+        if (metadata.contains("weights") && metadata["weights"].is_array()) {
+            for (const Json &channel : metadata["weights"]) {
+                add(channel, {{"bundle", bundle}, {"kind", "weights"}});
             }
         }
         if (metadata.contains("bind_poses") && metadata["bind_poses"].is_array()) {
@@ -1877,48 +1881,6 @@ Analysis Stage::AnalyzeFile(const File &file, std::vector<std::tuple<std::string
 
 // ---- Publishing ----
 
-MotionChannel ChannelFromJson(const Json &json) {
-    MotionChannel channel;
-    channel.alias = json.value("alias", "");
-    channel.frame = json.at("frame").get<std::int32_t>();
-    channel.target = json.at("target").get<std::int32_t>();
-    channel.type = json.at("type").get<std::int32_t>();
-    for (std::size_t i = 0; i < 3; i++) {
-        channel.reserved[i] = json.at("reserved_u32")[i].get<std::uint32_t>();
-    }
-    for (const Json &key_json : json.at("keys")) {
-        MotionKey key;
-        key.frame = key_json.at("frame").get<std::uint32_t>();
-        for (std::size_t i = 0; i < 3; i++) {
-            key.reserved[i] = key_json.at("reserved_u32")[i].get<std::uint32_t>();
-        }
-        for (std::size_t i = 0; i < 4; i++) {
-            key.value[i] = static_cast<float>(key_json.at("value")[i].get<double>());
-        }
-        if (key_json.contains("value_u32")) {
-            std::array<std::uint32_t, 4> words{};
-            for (std::size_t i = 0; i < 4; i++) {
-                words[i] = key_json["value_u32"][i].get<std::uint32_t>();
-            }
-            key.words = words;
-        }
-        channel.keys.push_back(std::move(key));
-    }
-    return channel;
-}
-
-std::set<std::uint64_t> RebakedFrames(const Json &frames) {
-    std::set<std::uint64_t> rebaked;
-    if (frames.is_array()) {
-        for (std::size_t f = 0; f < frames.size(); f++) {
-            if (frames[f].value("rebaked", false)) {
-                rebaked.insert(f);
-            }
-        }
-    }
-    return rebaked;
-}
-
 // A mesh's records (route C, C3) name buffer views of its own glTF: moved with it into a bundle.
 void ShiftRecords(Json &meshes, std::size_t views) {
     if (!meshes.is_array()) {
@@ -2004,31 +1966,18 @@ void Stage::PublishPair(const std::string &path, GltfDocument &gltf, Json &metad
                 resource.erase("name");
             }
         }
-    } else if (gltf.doc.contains("animations") && gltf.doc["animations"].is_array() && !gltf.doc["animations"].empty()) {
-        // Each scene motion's clip covers it from frame 0 to its last key; the rest of it is kept here.
-        std::vector<MotionChannel> channels;
-        for (const Json &channel : metadata["motion_channels"]) {
-            channels.push_back(ChannelFromJson(channel));
-        }
+    } else if (metadata.contains("motion_channels")) {
+        // A scene's motions by their sources, which models.json indexes: their keys are their standard motions' (WriteIndex).
         std::set<std::string> aliases;
-        for (const MotionChannel &channel : channels) {
-            aliases.insert(channel.alias);
-        }
-        const std::set<std::uint64_t> rebaked = RebakedFrames(metadata["frames"]);
-        Json                          residue = Json::array();
-        for (const std::string &alias : aliases) {
-            std::vector<MotionChannel> own;
-            for (const MotionChannel &channel : channels) {
-                if (channel.alias == alias) {
-                    own.push_back(channel);
-                }
-            }
-            const std::pair<std::uint64_t, std::uint64_t> whole{0, MotionExtent(own)};
-            for (Json &kept : RetailResidue(own, std::span(&whole, 1), rebaked)) {
-                residue.push_back(std::move(kept));
+        for (const Json &channel : metadata["motion_channels"]) {
+            if (const auto alias = StringField(channel, "alias")) {
+                aliases.insert(*alias);
             }
         }
-        metadata["motion_channels"] = std::move(residue);
+        metadata.erase("motion_channels");
+        if (!aliases.empty()) {
+            metadata["motions"] = aliases;
+        }
     }
     const auto minimal = [](Json &model) {
         if (model.contains("frames") && model["frames"].is_array()) {
@@ -2415,7 +2364,7 @@ Published Stage::PublishNative(const Job &job) {
                     gltf.doc["scenes"][offsets.at("scenes")]["name"] = LeafStem(source);
                 }
                 references[{"model", source}] = id;
-                Rig rig{path, id, offsets.at("nodes"), {}, {}, {}, RebakedFrames(metadata["frames"])};
+                Rig rig{path, id, offsets.at("nodes"), {}, {}, {}};
                 const Json &frames = metadata["frames"];
                 for (std::size_t f = 0; f < frames.size(); f++) {
                     const Json &node = gltf.doc["nodes"][offsets.at("nodes") + f];
@@ -2513,17 +2462,7 @@ Published Stage::PublishNative(const Job &job) {
                 std::vector<std::tuple<std::string, std::uint64_t, std::uint64_t>> named;
                 for (const KeyAction &action : list) {
                     const std::string name = book.Action(resource.alias, action, LeafStem(resource.alias));
-                    Json              auxiliary = Json::array();
-                    for (const MotionChannel &channel : channels) {
-                        if (channel.type > 2) {
-                            auxiliary.push_back(SliceAuxiliary(channel, action.start, action.end));
-                        }
-                    }
-                    actions.push_back({{"name", name},
-                                       {"duration", action.end - action.start},
-                                       {"channels", std::move(auxiliary)},
-                                       {"start", action.start},
-                                       {"end", action.end}});
+                    actions.push_back({{"name", name}, {"duration", action.end - action.start}, {"start", action.start}, {"end", action.end}});
                     named.emplace_back(name, action.start, action.end);
                 }
                 Json variants = Json::array();
@@ -2535,28 +2474,11 @@ Published Stage::PublishNative(const Job &job) {
                 if (variants.empty() && transforms) {
                     // A motion of another pack's skeleton: placed into those models once every pack is known.
                     const std::string external = std::format("{}#{}", path, index);
-                    for (Json &action : actions) {
-                        action.erase("channels");
-                    }
                     value = {{"external", external}, {"actions", std::move(actions)}, {"targets", Json::array()}};
                     out.externals.push_back({external, sidecar, index, channels, std::move(named), resource.alias});
                 } else {
                     value = {{"actions", std::move(actions)}, {"variants", std::move(variants)}};
                 }
-                std::vector<std::pair<std::uint64_t, std::uint64_t>> spans;
-                for (const KeyAction &action : list) {
-                    spans.emplace_back(action.start, action.end);
-                }
-                std::set<std::uint64_t> rebaked;
-                if (value.contains("variants")) {
-                    for (const Json &variant : value["variants"]) {
-                        if (const auto model = Unsigned(variant["model"]); model && *model < native["models"].size()) {
-                            const std::set<std::uint64_t> frames = RebakedFrames(native["models"][*model]["frames"]);
-                            rebaked.insert(frames.begin(), frames.end());
-                        }
-                    }
-                }
-                value["retail_channels"] = RetailResidue(channels, spans, rebaked);
             } else if (kind == "bind_pose") {
                 value["matrices"] = BindPoseJson(resource.alias, ReadBindPose(resource))["matrices"];
             } else if (kind == "weights") {
@@ -2981,8 +2903,7 @@ std::vector<std::set<std::size_t>> PlaceExternals(const std::vector<Rig> &rigs, 
 
 // Places the motions of other packs that `list` names (motion, rig) into the character bundle at `path`: their clips, and their entries
 // among its animations.
-void Stage::PlaceInto(const std::string &path, const std::vector<std::pair<std::size_t, std::size_t>> &list,
-                      const std::vector<std::set<std::uint64_t>> &rebaked) {
+void Stage::PlaceInto(const std::string &path, const std::vector<std::pair<std::size_t, std::size_t>> &list) {
     const std::string sidecar_path = WithExtension(path, "game.json");
     GltfDocument      gltf{ReadJson(path), {}};
     Json              sidecar = ReadJson(sidecar_path);
@@ -3020,23 +2941,12 @@ void Stage::PlaceInto(const std::string &path, const std::vector<std::pair<std::
         if (!entries.contains(motion_index)) {
             Json actions = Json::array();
             for (const auto &[name, start, end] : motion.actions) {
-                Json auxiliary = Json::array();
-                for (const MotionChannel &channel : motion.channels) {
-                    if (channel.type > 2) {
-                        auxiliary.push_back(SliceAuxiliary(channel, start, end));
-                    }
-                }
-                actions.push_back({{"name", name}, {"duration", end - start}, {"channels", std::move(auxiliary)}, {"start", start}, {"end", end}});
+                actions.push_back({{"name", name}, {"duration", end - start}, {"start", start}, {"end", end}});
             }
             Json entry = {{"external", motion.key}, {"actions", std::move(actions)}, {"variants", Json::array()}};
-            // A motion of no bundle of its own is found, and rebuilt, where it was placed.
+            // A motion of no bundle of its own is found where it was placed.
             if (!motion.sidecar) {
-                std::vector<std::pair<std::uint64_t, std::uint64_t>> spans;
-                for (const auto &[name, start, end] : motion.actions) {
-                    spans.emplace_back(start, end);
-                }
                 entry["source"] = motion.source;
-                entry["retail_channels"] = RetailResidue(motion.channels, spans, rebaked[motion_index]);
             }
             entries.emplace(motion_index, std::move(entry));
         }
@@ -3114,10 +3024,8 @@ void Stage::PublishExternal() {
     const std::vector<std::set<std::size_t>>                       placed = PlaceExternals(rigs_, externals_, loads_, literals_);
     std::map<std::string, std::vector<std::pair<std::size_t, std::size_t>>> work;
     std::vector<std::set<std::string>>                             targets(externals_.size());
-    std::vector<std::set<std::uint64_t>>                           rebaked(externals_.size());
     for (std::size_t index = 0; index < placed.size(); index++) {
         for (const std::size_t rig : placed[index]) {
-            rebaked[index].insert(rigs_[rig].rebaked.begin(), rigs_[rig].rebaked.end());
             work[rigs_[rig].path].emplace_back(index, rig);
             targets[index].insert(rigs_[rig].path);
         }
@@ -3129,7 +3037,7 @@ void Stage::PublishExternal() {
     for (const auto &[path, list] : work) {
         advance();
         try {
-            PlaceInto(path, list, rebaked);
+            PlaceInto(path, list);
         } catch (...) {
             Fail("{}: {}", path, Why(std::current_exception()));
         }
@@ -3139,39 +3047,16 @@ void Stage::PublishExternal() {
         advance();
         const ExternalMotion &motion = externals_[index];
         if (!motion.sidecar) {
-            // A motion no model plays and no bundle holds keeps all its keys in a bundle of its own, beside a model of its name.
+            // A motion no model plays and no bundle holds is indexed in a bundle of its own, beside a model of its name (its keys are its
+            // standard motion's, WriteIndex).
             if (targets[index].empty()) {
-                Json channels = Json::array();
-                for (Json &channel : RetailResidue(motion.channels, {}, {})) {
-                    channel["complete"] = true;
-                    channel["alias"] = motion.source;
-                    channels.push_back(std::move(channel));
-                }
                 own_bundles.emplace_back(NativePath(motion.source, "motion.gltf"),
-                                         Json{{"schema_version", kSidecarVersion}, {"kind", "animation"}, {"source", motion.source}, {"motion_channels", std::move(channels)}});
+                                         Json{{"schema_version", kSidecarVersion}, {"kind", "animation"}, {"source", motion.source}, {"motions", Json::array({motion.source})}});
             }
             continue;
         }
-        Json document = ReadJson(*motion.sidecar);
-        Json residue = Json::array();
-        if (targets[index].empty()) {
-            // A motion no model plays has no clips, so it keeps every key.
-            for (Json &channel : RetailResidue(motion.channels, {}, {})) {
-                channel["complete"] = true;
-                residue.push_back(std::move(channel));
-            }
-        } else {
-            std::vector<std::pair<std::uint64_t, std::uint64_t>> spans;
-            for (const auto &[name, start, end] : motion.actions) {
-                spans.emplace_back(start, end);
-            }
-            for (Json &channel : RetailResidue(motion.channels, spans, rebaked[index])) {
-                residue.push_back(std::move(channel));
-            }
-        }
-        Prune(residue);
+        Json  document = ReadJson(*motion.sidecar);
         Json &resource = document["resources"]["animations"][motion.resource];
-        resource["retail_channels"] = std::move(residue);
         resource["targets"] = targets[index];
         WriteJson(*motion.sidecar, document);
         Indexed(*motion.sidecar, document);
@@ -3351,30 +3236,9 @@ void Stage::WriteIndex() {
             }
         }
     }
-    // Route C (C5): the motions', weights' and bind poses' records, one after another in motion_records.bin in their sources' order, each
-    // entry saying where its own lie (from the file's start). A header first: "MREC", its version, and how many words follow, so the game
-    // can refuse a file that isn't this one's.
-    Bytes motion_bytes(16, 0);
-    for (const auto &[alias, record] : motion_records_) {
-        if (!index.contains(alias)) {
-            continue;
-        }
-        Json place = record.second;
-        place["offset"] = motion_bytes.size();
-        const std::size_t at = motion_bytes.size();
-        motion_bytes.resize(at + record.first.size() * 4);
-        for (std::size_t i = 0; i < record.first.size(); i++) {
-            PutWord(motion_bytes, at + i * 4, record.first[i]);
-        }
-        index[alias]["records"] = std::move(place);
-    }
-    std::memcpy(motion_bytes.data(), "MREC", 4);
-    PutWord(motion_bytes, 4, 1);
-    PutWord(motion_bytes, 8, static_cast<std::uint32_t>((motion_bytes.size() - 16) / 4));
-    WriteWhole(data_ / "motion_records.bin", motion_bytes);
-    // Standard motions (docs/STANDARD_MOTIONS.md): each motion also as a .glb of its own, whole timeline, one file however many sources hold
-    // the same motion, its entry naming it (a motion without channels has none: the game plays its records, as it finds none); a file of
-    // the converter's naming an earlier run left that no motion names now is removed, and nothing else in the folder.
+    // Standard motions (docs/STANDARD_MOTIONS.md): each motion as a .glb of its own, whole timeline, one file however many sources hold the
+    // same motion, its entry naming it; a file of the converter's naming an earlier run left that no motion names now is removed, and nothing
+    // else in the folder.
     std::map<std::string, const std::vector<std::uint32_t> *> motion_files;
     for (const auto &[alias, record] : motion_records_) {
         const std::size_t channels = record.second.value("channels", std::size_t{0});
@@ -3399,6 +3263,27 @@ void Stage::WriteIndex() {
             }
         }
     }
+    // Route C (C5): the weights' and bind poses' records (and a motion's without channels, which has no file), one after another in
+    // motion_records.bin in their sources' order, each entry saying where its own lie (from the file's start). A header first: "MREC", its
+    // version, and how many words follow, so the game can refuse a file that isn't this one's.
+    Bytes motion_bytes(16, 0);
+    for (const auto &[alias, record] : motion_records_) {
+        if (!index.contains(alias) || index[alias].contains("motion")) {
+            continue;
+        }
+        Json place = record.second;
+        place["offset"] = motion_bytes.size();
+        const std::size_t at = motion_bytes.size();
+        motion_bytes.resize(at + record.first.size() * 4);
+        for (std::size_t i = 0; i < record.first.size(); i++) {
+            PutWord(motion_bytes, at + i * 4, record.first[i]);
+        }
+        index[alias]["records"] = std::move(place);
+    }
+    std::memcpy(motion_bytes.data(), "MREC", 4);
+    PutWord(motion_bytes, 4, 1);
+    PutWord(motion_bytes, 8, static_cast<std::uint32_t>((motion_bytes.size() - 16) / 4));
+    WriteWhole(data_ / "motion_records.bin", motion_bytes);
     // Route C (C6): each configuration and cloth outside a character, a document of its own beside it, indexed as a profile; named with
     // its extension, as a pack may hold a .cfg and a .clo of one stem.
     std::set<std::string> profile_paths;

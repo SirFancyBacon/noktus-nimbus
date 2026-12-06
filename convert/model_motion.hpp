@@ -88,19 +88,10 @@ LocalKeys SliceKeys(std::span<const MotionKey> keys, bool rotation, std::uint64_
 
 nlohmann::json KeyJson(const MotionKey &key);
 nlohmann::json ChannelJson(const MotionChannel &channel);
-/** A channel the clips don't hold (vertex, colour, visibility...) cut to an action, as its sidecar entry. */
-nlohmann::json SliceAuxiliary(const MotionChannel &channel, std::uint64_t start, std::uint64_t end);
 /** A sound's absolute frame as a share of its action. */
 nlohmann::json Ratio(double frame, std::uint64_t start, std::uint64_t end);
 
 /** The last key frame of any channel: the length of a motion without actions. */
 std::uint64_t MotionExtent(std::span<const MotionChannel> channels);
-
-/**
- * What a rebuild can't read back from a motion's clips, every channel listed in the motion's order: keys outside the actions and on their
- * ends, keys a clip gives back differently (with their words), and whole the channels clips don't hold as retail keys ("complete").
- */
-std::vector<nlohmann::json> RetailResidue(std::span<const MotionChannel> channels, std::span<const std::pair<std::uint64_t, std::uint64_t>> actions,
-                                          const std::set<std::uint64_t> &rebaked);
 
 } // namespace noktus::convert

@@ -311,7 +311,7 @@ weights and bind pose from its documents by name and no model format at all; wha
   the event configurations' `CRD` and `ADD_CRD`, and the floors' `atrcol.mds`. On the PAL disc that is one drawn mesh (s31's obj7); a
   tour logging every collision load (`DC_ROUTE_C_CHECK=1`) found all 59,927 from records, none from a file (2026-12-05).
 - **C5, motions** (`port/src/data/motion_records.hpp`): each motion's, weights' and bind pose's words as `CreateAnimeDataEX` copies
-  them, in one store at the data's root, `motion_records.bin` (a header first: "MREC", its version, its words), in their sources' order;
+  them (a motion's since data layout 4 in its standard glTF instead, STANDARD_MOTIONS.md), in one store at the data's root, `motion_records.bin` (a header first: "MREC", its version, its words), in their sources' order;
   each `models.json` entry says where its own lie (`records`: `offset`, and `channels` and `keys`, or `matrices`). A channel is its
   frame, target, type and key count; the keys follow every channel's, eight words each (Mot_Key), in order; a bind pose is its matrices'
   words. The game builds its key lists and bind matrices from them as from the file (the same allocations in the same order), or from
@@ -710,8 +710,8 @@ Open:
 
 - **Size.** Converted models take 1.9 GB before packing, against 650 MB on the disc, mostly from
   motion packs placed into every model they fit (as for Dark Cloud 2). Each could instead live once,
-  for Dark Cloud's motions apply by frame index. STANDARD_MOTIONS.md proposes it: each motion once, as a standard glTF the game plays word
-  for word (its first slice built behind `DC_GLTF_MOTIONS=1`, 2026-12-05).
+  for Dark Cloud's motions apply by frame index. STANDARD_MOTIONS.md does it: each motion once, as a standard glTF the game plays word
+  for word (data layout 4, 2026-12-06); the bundles' per-action clips, which only export-model reads, are its step still open.
 - **Stripping by default.** The setup keeps the disc's files beside the glTF for now; Noktus's
   converter has no stripping step.
 

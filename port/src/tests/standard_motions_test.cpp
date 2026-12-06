@@ -3,6 +3,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <bit>
 #include <cmath>
@@ -21,7 +22,12 @@
 #include <fastgltf/core.hpp>
 #include <nlohmann/json.hpp>
 
+#include "data/data_read.hpp"
+#include "data/model_index.hpp"
 #include "data/standard_motions.hpp"
+#include "data_fixture.hpp"
+#include "dataread.hpp"
+#include "platform/paths.hpp"
 #include "standard_motion.hpp"
 
 namespace {
@@ -291,8 +297,9 @@ TEST(StandardMotions, StandardReadersTakeThem) {
     EXPECT_EQ(channels, 0u);
 }
 
-// Every motion a setup converted, read by the game from its glTF, is its records in motion_records.bin, word for word, and a standard
-// reader takes every file.
+// Every motion a setup converted, read by the game from its glTF, is its records, word for word, and a standard reader takes every file. The
+// records are those of data set up before layout 4 (DC_MOTION_RECORDS, its folder; else the data's own, where it still has them), from the
+// same disc: since layout 4 a motion is its file alone.
 TEST(StandardMotions, EveryMotionInTheDataIsItsRecords) {
     const char *root = std::getenv("DC_MODEL_DATA");
     if (root == nullptr) {
@@ -302,17 +309,21 @@ TEST(StandardMotions, EveryMotionInTheDataIsItsRecords) {
     if (!std::filesystem::exists(base / "motions")) {
         GTEST_SKIP() << "DC_MODEL_DATA has no motions/: set it up again with this converter";
     }
+    const char                 *older = std::getenv("DC_MOTION_RECORDS");
+    const std::filesystem::path records_base = older != nullptr ? std::filesystem::path(older) : base;
     const Json                      index = Json::parse(ReadAll(base / "models.json"));
-    const std::vector<std::uint8_t> store = ReadAll(base / "motion_records.bin");
+    const Json                      records_index = older != nullptr ? Json::parse(ReadAll(records_base / "models.json")) : index;
+    const std::vector<std::uint8_t> store = ReadAll(records_base / "motion_records.bin");
     std::map<std::string, std::shared_ptr<const Records>> files;
     std::size_t                                           entries = 0;
-    for (const auto &[alias, entry] : index.items()) {
+    for (const auto &[alias, entry] : records_index.items()) {
         const std::string kind = entry.value("kind", "");
         if (!entry.contains("records") || entry["records"].contains("matrices") || (kind != "animations" && kind != "motion_channels")) {
             continue;
         }
-        ASSERT_TRUE(entry.contains("motion")) << alias << " has records but no glTF";
-        const std::string path = entry["motion"].get<std::string>();
+        ASSERT_TRUE(index.contains(alias)) << alias << " isn't in the data";
+        ASSERT_TRUE(index[alias].contains("motion")) << alias << " has records but no glTF";
+        const std::string path = index[alias]["motion"].get<std::string>();
         auto             &records = files[path];
         if (!records) {
             const std::vector<std::uint8_t> glb = ReadAll(base / path);
@@ -335,7 +346,14 @@ TEST(StandardMotions, EveryMotionInTheDataIsItsRecords) {
         EXPECT_EQ(records->keys, expected.keys) << alias;
         entries++;
     }
+    if (entries == 0 && older == nullptr) {
+        GTEST_SKIP() << "The data's motions have no records (layout 4): set DC_MOTION_RECORDS to data set up before it";
+    }
     EXPECT_GT(entries, 0u);
+    // Since layout 4, nothing of a motion's is in motion_records.bin.
+    for (const auto &[alias, entry] : index.items()) {
+        EXPECT_FALSE(entry.contains("motion") && entry.contains("records")) << alias << " is both a file and records";
+    }
     std::println("{} motions read from {} files, each its records", entries, files.size());
 }
 
@@ -386,6 +404,25 @@ TEST(StandardMotions, MalformedPartsAreRefused) {
     EXPECT_FALSE(Decode(WithDocument(glb, doc), &why)) << "a view not on a word";
 }
 
+// A key time no frame of the game's has (not a number, before the start, not after the last key's) isn't the converter's:
+// refused, so the records play.
+TEST(StandardMotions, KeyTimesNoFrameHasAreRefused) {
+    const auto  glb = Glb(Transforms());
+    const auto  third = std::bit_cast<std::array<std::uint8_t, 4>>(25.0f / 30.0f); // the rotation's third key's time
+    const auto  at = std::ranges::search(glb, third);
+    ASSERT_FALSE(at.empty()) << "the key's time is in the file";
+    ASSERT_TRUE(std::ranges::search(at.end(), glb.end(), third.begin(), third.end()).empty()) << "and only there, so it's the key changed";
+    const auto offset = at.begin() - glb.begin();
+    // The last three: before the start, not after the second key (10 / 30), and on the second key's frame though after it.
+    for (const float bad : {std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity(), -1.0f, 0.0f, 10.4f / 30.0f}) {
+        auto changed = glb;
+        std::ranges::copy(std::bit_cast<std::array<std::uint8_t, 4>>(bad), changed.begin() + offset);
+        std::string why;
+        EXPECT_FALSE(Decode(changed, &why)) << bad;
+        EXPECT_TRUE(why.contains("a time no frame of the game's has")) << why;
+    }
+}
+
 // A file cut short anywhere, or any byte of it changed, is refused or read, never read past (run under a sanitizer to be sure of it).
 TEST(StandardMotions, DamageAnywhereIsSafe) {
     const auto glb = Glb(Transforms());
@@ -406,3 +443,54 @@ TEST(StandardMotions, DamageAnywhereIsSafe) {
 }
 
 } // namespace
+
+namespace dc::test {
+
+using namespace dc::data;
+using namespace dc::game;
+using namespace datafix;
+
+// The game finds a motion's file by the loaded bytes' name, and keeps what it read: the same motion loaded again isn't read again, until the
+// data is set up anew. A file it can't read isn't played.
+TEST(StandardMotions, FoundByNameAndKept) {
+    const fs::path dir = TempDir("standard_motions_kept");
+    const Disc     disc = StandardDisc();
+    WriteBytes(dir / "disc.iso", MakeIso("DATA.DAT;1", disc.dat, "DATA.HD2;1", disc.hd2));
+    dcdata::Extract(dcdata::OpenArchive(dir / "disc.iso"), dir / "data", nullptr);
+    const Bytes                    walk = Pattern(64, 40);
+    const std::vector<std::uint8_t> glb = Glb(Transforms());
+    WriteBytes(dir / "data/walk.mot", walk);
+    WriteBytes(dir / "data/motions/0123456789abcdef-40.glb", Bytes(glb.begin(), glb.end()));
+    const nlohmann::json index = {{"walk.mot", {{"bundle", "walk.gltf"}, {"kind", "animations"}, {"motion", "motions/0123456789abcdef-40.glb"}}}};
+    const std::string    text = index.dump();
+    WriteBytes(dir / "data/models.json", Bytes(text.begin(), text.end()));
+    PathsSetDataRoot(dir / "data");
+    PathsSetSaveRoot(dir / "save");
+    DataReadReset();
+    InitCDFile();
+
+    std::vector<u_long128> buffer(walk.size() / 16 + 2048 / 16 + 1);
+    int                    size = 0;
+    std::string            name = "walk.mot";
+    ASSERT_EQ(LoadFile2(name.data(), reinterpret_cast<u_int *>(buffer.data()), &size, 0), 1);
+    const auto first = dc::data::standard_motions::Find(buffer.data());
+    ASSERT_TRUE(first);
+    ExpectSame(Transforms(), *first);
+
+    // The file damaged: the motion is still the one read.
+    WriteBytes(dir / "data/motions/0123456789abcdef-40.glb", Bytes(16, 0));
+    EXPECT_EQ(dc::data::standard_motions::Find(buffer.data()), first);
+
+    // Set up anew, it's read again, and refused.
+    DataReadReset();
+    InitCDFile();
+    ASSERT_EQ(LoadFile2(name.data(), reinterpret_cast<u_int *>(buffer.data()), &size, 0), 1);
+    testing::internal::CaptureStderr();
+    EXPECT_FALSE(dc::data::standard_motions::Find(buffer.data()));
+    EXPECT_TRUE(testing::internal::GetCapturedStderr().contains("motions/0123456789abcdef-40.glb (walk.mot): not a glTF binary; the motion isn't played"));
+
+    DataReadReset();
+    fs::remove_all(dir);
+}
+
+} // namespace dc::test
