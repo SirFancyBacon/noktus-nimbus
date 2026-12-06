@@ -506,6 +506,11 @@ void ReportPackPicture(const vfs::Ref &picture, std::string_view why) {
 
 } // namespace
 
+bool PortDecodePicture(std::span<const std::uint8_t> bytes, int &width, int &height, std::vector<std::uint8_t> &rgba, std::string &why) {
+    bool cache_hit = false;
+    return DecodePicture(bytes, width, height, rgba, cache_hit, why);
+}
+
 bool PortLegacyTexturePath() {
     // An image the game read from its data was read through DataRead, which indexed it first. Before that there are
     // only the program's own images (the texture tests' synthetic ones), which have no baked document, and listing the

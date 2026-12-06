@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -124,6 +125,11 @@ bool PortLoadBakedTexture(std::string_view document, std::string_view name, unsi
                           PortDecodedTexture &out, std::string &error,
                           std::optional<unsigned> entry_index = std::nullopt,
                           int                     source_bpp = -1);
+
+/**
+ * A picture's bytes as RGBA8, KTX2 or PNG by what they are (a pack's picture may be either). False, saying why, when they can't be read.
+ */
+bool PortDecodePicture(std::span<const std::uint8_t> bytes, int &width, int &height, std::vector<std::uint8_t> &rgba, std::string &why);
 
 /**
  * Brings a texture at higher detail down to the game's size, each texel the mean of the pixels it covers, its levels made again from the

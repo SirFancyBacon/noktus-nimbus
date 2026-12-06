@@ -29,7 +29,6 @@
 #include "gameutil.hpp"
 #include "item/host.hpp"
 #include "itemdata.hpp"
-#include "ktx2.hpp"
 #include "localize/localize.hpp"
 #include "mainitemmodel.hpp"
 #include "mainselect.hpp"
@@ -43,7 +42,6 @@
 #include "mglib.hpp"
 #include "platform/config.hpp"
 #include "platform/datapacks.hpp"
-#include "platform/png_image.hpp"
 #include "rect.hpp"
 #include "render/passes.hpp"
 #include "render/texture_registry.hpp"
@@ -968,20 +966,15 @@ CustomIcon &LoadCustomIcon(const std::string &path) {
         int                         height = 0;
         std::vector<std::uint8_t>   rgba;
         bool                        decoded = false;
+        // Decoded by the texture registry: KTX2's Zstandard is linked there, not into the game's code (dc_ps2).
+        std::string why;
         if (!files.empty() && vfs::Read(files.front(), bytes)) {
-            if (dcdata::ktx2::IsKtx2(bytes)) {
-                std::uint32_t ktx2_width = 0;
-                std::uint32_t ktx2_height = 0;
-                decoded = dcdata::ktx2::Decode(bytes, ktx2_width, ktx2_height, rgba, nullptr);
-                width = static_cast<int>(ktx2_width);
-                height = static_cast<int>(ktx2_height);
-            } else {
-                decoded = platform::PngDecodeRgba(bytes, width, height, rgba);
-            }
+            decoded = render::PortDecodePicture(bytes, width, height, rgba, why);
         }
         // A cell's size, or two, four or eight times its detail.
         if (!decoded || width != height || (width != 32 && width != 64 && width != 128 && width != 256)) {
-            std::println(stderr, "items: icon {} isn't a square PNG or KTX2 of 32, 64, 128 or 256 pixels the game can read", path);
+            std::println(stderr, "items: icon {} isn't a square PNG or KTX2 of 32, 64, 128 or 256 pixels the game can read{}{}", path,
+                         why.empty() ? "" : ": ", why);
             icon.failed = true;
             return icon;
         }
