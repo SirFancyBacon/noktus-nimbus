@@ -96,6 +96,7 @@ Updates never touch these.
   - **Enhanced Fishing**, off by default: Dark Cloud 2's fishing.
 - **Installing:** put a mod's folder in `datapacks/`. The launcher's **Mods folder** button opens it.
 - **Managing:** the launcher's **Mods** page turns each pack on or off and sets their order.
+- **Making mods:** [docs/MODDING.md](docs/MODDING.md).
 
 ## Licence
 
