@@ -28,7 +28,9 @@ except ImportError:
 HERE = Path(__file__).resolve().parent
 PORT = HERE.parents[1] / "port"
 # What the game ships that the self-test checks: the compiled tables' documents, the shipped packs and the languages.
-SHIPPED = [PORT / "gameplay", PORT / "datapacks", PORT / "lang"]
+SHIPPED = [PORT / "gameplay", PORT / "datapacks", PORT / "lang",
+           # The mod API's version 1 packs (port/src/tests/packs_v1): the schemas must go on taking them, as the game must.
+           PORT / "src/tests/packs_v1"]
 SCHEMAS = HERE / "schema"
 VANILLA = json.loads((HERE / "vanilla.json").read_text(encoding="utf-8"))
 LANGUAGES = {"ja_jp", "en_us", "en_gb", "fr_fr", "de_de", "it_it", "es_es"}

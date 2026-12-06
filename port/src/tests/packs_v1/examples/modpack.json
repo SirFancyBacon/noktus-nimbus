@@ -1,0 +1,11 @@
+{
+  "schema_version": 2,
+  "kind": "datapack",
+  "id": "chronicle",
+  "name": "Mod API 1: patches and custom documents",
+  "version": "1.0.0",
+  "api": 1,
+  "game": ">=1.0.0-0",
+  "dependencies": [{ "id": "v1_full", "version": ">=1.0.0" }, { "id": "enhanced_fishing", "optional": true }],
+  "load_after": ["qol"]
+}

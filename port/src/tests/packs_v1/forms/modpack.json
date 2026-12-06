@@ -1,0 +1,20 @@
+{
+  "schema_version": 2,
+  "kind": "datapack",
+  "id": "forms",
+  "name": "Mod API 1: pictures, models and more forms",
+  "version": "1.0.0",
+  "api": 1,
+  "dependencies": [
+    {
+      "id": "v1_full"
+    },
+    {
+      "id": "no_such_pack",
+      "incompatible": true
+    }
+  ],
+  "load_after": [
+    "legacy"
+  ]
+}

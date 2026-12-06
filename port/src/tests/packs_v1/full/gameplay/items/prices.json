@@ -1,0 +1,1782 @@
+{
+  "kind": "prices",
+  "prices": [
+    {
+      "buy_price": 300,
+      "id": "vanilla:attach_fire",
+      "item_no": 81,
+      "sell_price": 150
+    },
+    {
+      "buy_price": 300,
+      "id": "vanilla:attach_ice",
+      "item_no": 82,
+      "sell_price": 150
+    },
+    {
+      "buy_price": 300,
+      "id": "vanilla:attach_thunder",
+      "item_no": 83,
+      "sell_price": 150
+    },
+    {
+      "buy_price": 300,
+      "id": "vanilla:attach_wind",
+      "item_no": 84,
+      "sell_price": 150
+    },
+    {
+      "buy_price": 300,
+      "id": "vanilla:attach_holy",
+      "item_no": 85,
+      "sell_price": 150
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:item_86",
+      "item_no": 86,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:item_87",
+      "item_no": 87,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:item_88",
+      "item_no": 88,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:item_89",
+      "item_no": 89,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:attach_synthesis_sphere",
+      "item_no": 90,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 300,
+      "id": "vanilla:attach_attack",
+      "item_no": 91,
+      "sell_price": 150
+    },
+    {
+      "buy_price": 260,
+      "id": "vanilla:attach_endurance",
+      "item_no": 92,
+      "sell_price": 130
+    },
+    {
+      "buy_price": 260,
+      "id": "vanilla:attach_speed",
+      "item_no": 93,
+      "sell_price": 130
+    },
+    {
+      "buy_price": 300,
+      "id": "vanilla:attach_magical_power",
+      "item_no": 94,
+      "sell_price": 150
+    },
+    {
+      "buy_price": 3000,
+      "id": "vanilla:attach_garnet",
+      "item_no": 95,
+      "sell_price": 600
+    },
+    {
+      "buy_price": 3000,
+      "id": "vanilla:attach_amethyst",
+      "item_no": 96,
+      "sell_price": 600
+    },
+    {
+      "buy_price": 3000,
+      "id": "vanilla:attach_aquamarine",
+      "item_no": 97,
+      "sell_price": 600
+    },
+    {
+      "buy_price": 3000,
+      "id": "vanilla:attach_diamond",
+      "item_no": 98,
+      "sell_price": 600
+    },
+    {
+      "buy_price": 3000,
+      "id": "vanilla:attach_emerald",
+      "item_no": 99,
+      "sell_price": 600
+    },
+    {
+      "buy_price": 3000,
+      "id": "vanilla:attach_pearl",
+      "item_no": 100,
+      "sell_price": 600
+    },
+    {
+      "buy_price": 3000,
+      "id": "vanilla:attach_ruby",
+      "item_no": 101,
+      "sell_price": 600
+    },
+    {
+      "buy_price": 3000,
+      "id": "vanilla:attach_peridot",
+      "item_no": 102,
+      "sell_price": 600
+    },
+    {
+      "buy_price": 3000,
+      "id": "vanilla:attach_sapphire",
+      "item_no": 103,
+      "sell_price": 600
+    },
+    {
+      "buy_price": 3000,
+      "id": "vanilla:attach_opal",
+      "item_no": 104,
+      "sell_price": 600
+    },
+    {
+      "buy_price": 3000,
+      "id": "vanilla:attach_topaz",
+      "item_no": 105,
+      "sell_price": 600
+    },
+    {
+      "buy_price": 3000,
+      "id": "vanilla:attach_turquoise",
+      "item_no": 106,
+      "sell_price": 600
+    },
+    {
+      "buy_price": 5000,
+      "id": "vanilla:attach_sun",
+      "item_no": 107,
+      "sell_price": 1000
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:item_108",
+      "item_no": 108,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:item_109",
+      "item_no": 109,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:item_110",
+      "item_no": 110,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 300,
+      "id": "vanilla:attach_dinoslayer",
+      "item_no": 111,
+      "sell_price": 150
+    },
+    {
+      "buy_price": 300,
+      "id": "vanilla:attach_undead_buster",
+      "item_no": 112,
+      "sell_price": 150
+    },
+    {
+      "buy_price": 300,
+      "id": "vanilla:attach_sea_killer",
+      "item_no": 113,
+      "sell_price": 150
+    },
+    {
+      "buy_price": 300,
+      "id": "vanilla:attach_stone_breaker",
+      "item_no": 114,
+      "sell_price": 150
+    },
+    {
+      "buy_price": 300,
+      "id": "vanilla:attach_plant_buster",
+      "item_no": 115,
+      "sell_price": 150
+    },
+    {
+      "buy_price": 300,
+      "id": "vanilla:attach_beast_buster",
+      "item_no": 116,
+      "sell_price": 150
+    },
+    {
+      "buy_price": 300,
+      "id": "vanilla:attach_sky_hunter",
+      "item_no": 117,
+      "sell_price": 150
+    },
+    {
+      "buy_price": 300,
+      "id": "vanilla:attach_metalbreaker",
+      "item_no": 118,
+      "sell_price": 150
+    },
+    {
+      "buy_price": 300,
+      "id": "vanilla:attach_mimic_breaker",
+      "item_no": 119,
+      "sell_price": 150
+    },
+    {
+      "buy_price": 300,
+      "id": "vanilla:attach_mage_slayer",
+      "item_no": 120,
+      "sell_price": 150
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:item_121",
+      "item_no": 121,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:item_122",
+      "item_no": 122,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:item_123",
+      "item_no": 123,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:item_124",
+      "item_no": 124,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:item_125",
+      "item_no": 125,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:item_126",
+      "item_no": 126,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:item_127",
+      "item_no": 127,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:item_128",
+      "item_no": 128,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:item_129",
+      "item_no": 129,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:item_130",
+      "item_no": 130,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:item_131",
+      "item_no": 131,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 400,
+      "id": "vanilla:anti_freeze_amulet",
+      "item_no": 132,
+      "sell_price": 200
+    },
+    {
+      "buy_price": 440,
+      "id": "vanilla:anticurseamulet",
+      "item_no": 133,
+      "sell_price": 220
+    },
+    {
+      "buy_price": 380,
+      "id": "vanilla:antigoo_amulet",
+      "item_no": 134,
+      "sell_price": 190
+    },
+    {
+      "buy_price": 400,
+      "id": "vanilla:antidote_amulet",
+      "item_no": 135,
+      "sell_price": 200
+    },
+    {
+      "buy_price": 1000,
+      "id": "vanilla:fluffy_doughnut",
+      "item_no": 136,
+      "sell_price": 500
+    },
+    {
+      "buy_price": 1000,
+      "id": "vanilla:fish_candy",
+      "item_no": 137,
+      "sell_price": 500
+    },
+    {
+      "buy_price": 1000,
+      "id": "vanilla:grass_cake",
+      "item_no": 138,
+      "sell_price": 500
+    },
+    {
+      "buy_price": 1000,
+      "id": "vanilla:witch_parfait",
+      "item_no": 139,
+      "sell_price": 500
+    },
+    {
+      "buy_price": 1000,
+      "id": "vanilla:scorpion_jerky",
+      "item_no": 140,
+      "sell_price": 500
+    },
+    {
+      "buy_price": 1000,
+      "id": "vanilla:carrot_cookie",
+      "item_no": 141,
+      "sell_price": 500
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:dummy",
+      "item_no": 142,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:item_143",
+      "item_no": 143,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:item_144",
+      "item_no": 144,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 10,
+      "id": "vanilla:regular_water",
+      "item_no": 145,
+      "sell_price": 5
+    },
+    {
+      "buy_price": 30,
+      "id": "vanilla:tasty_water",
+      "item_no": 146,
+      "sell_price": 15
+    },
+    {
+      "buy_price": 60,
+      "id": "vanilla:premium_water",
+      "item_no": 147,
+      "sell_price": 30
+    },
+    {
+      "buy_price": 20,
+      "id": "vanilla:bread",
+      "item_no": 148,
+      "sell_price": 10
+    },
+    {
+      "buy_price": 130,
+      "id": "vanilla:premium_chicken",
+      "item_no": 149,
+      "sell_price": 65
+    },
+    {
+      "buy_price": 300,
+      "id": "vanilla:stamina_drink",
+      "item_no": 150,
+      "sell_price": 150
+    },
+    {
+      "buy_price": 80,
+      "id": "vanilla:antidote_drink",
+      "item_no": 151,
+      "sell_price": 40
+    },
+    {
+      "buy_price": 120,
+      "id": "vanilla:holy_water",
+      "item_no": 152,
+      "sell_price": 60
+    },
+    {
+      "buy_price": 100,
+      "id": "vanilla:soap",
+      "item_no": 153,
+      "sell_price": 50
+    },
+    {
+      "buy_price": 300,
+      "id": "vanilla:mighty_healing",
+      "item_no": 154,
+      "sell_price": 150
+    },
+    {
+      "buy_price": 60,
+      "id": "vanilla:cheese",
+      "item_no": 155,
+      "sell_price": 30
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:unused_156",
+      "item_no": 156,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:item_157",
+      "item_no": 157,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:item_158",
+      "item_no": 158,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 80,
+      "id": "vanilla:bomb",
+      "item_no": 159,
+      "sell_price": 40
+    },
+    {
+      "buy_price": 4,
+      "id": "vanilla:stone",
+      "item_no": 160,
+      "sell_price": 2
+    },
+    {
+      "buy_price": 100,
+      "id": "vanilla:fire_gem",
+      "item_no": 161,
+      "sell_price": 50
+    },
+    {
+      "buy_price": 100,
+      "id": "vanilla:ice_gem",
+      "item_no": 162,
+      "sell_price": 50
+    },
+    {
+      "buy_price": 100,
+      "id": "vanilla:thunder_gem",
+      "item_no": 163,
+      "sell_price": 50
+    },
+    {
+      "buy_price": 100,
+      "id": "vanilla:wind_gem",
+      "item_no": 164,
+      "sell_price": 50
+    },
+    {
+      "buy_price": 100,
+      "id": "vanilla:holy_gem",
+      "item_no": 165,
+      "sell_price": 50
+    },
+    {
+      "buy_price": 100,
+      "id": "vanilla:throbbing_cherry",
+      "item_no": 166,
+      "sell_price": 50
+    },
+    {
+      "buy_price": 80,
+      "id": "vanilla:gooey_peach",
+      "item_no": 167,
+      "sell_price": 40
+    },
+    {
+      "buy_price": 90,
+      "id": "vanilla:bomb_nuts",
+      "item_no": 168,
+      "sell_price": 45
+    },
+    {
+      "buy_price": 120,
+      "id": "vanilla:poisonous_apple",
+      "item_no": 169,
+      "sell_price": 60
+    },
+    {
+      "buy_price": 80,
+      "id": "vanilla:mellow_banana",
+      "item_no": 170,
+      "sell_price": 40
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:medusa_powder",
+      "item_no": 171,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 43,
+      "id": "vanilla:hardening_powder",
+      "item_no": 172,
+      "sell_price": 22
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:warp_powder",
+      "item_no": 173,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 50,
+      "id": "vanilla:stand_in_powder",
+      "item_no": 174,
+      "sell_price": 25
+    },
+    {
+      "buy_price": 20,
+      "id": "vanilla:escape_powder",
+      "item_no": 175,
+      "sell_price": 10
+    },
+    {
+      "buy_price": 100,
+      "id": "vanilla:revival_powder",
+      "item_no": 176,
+      "sell_price": 50
+    },
+    {
+      "buy_price": 20,
+      "id": "vanilla:repair_powder",
+      "item_no": 177,
+      "sell_price": 10
+    },
+    {
+      "buy_price": 1000,
+      "id": "vanilla:powerup_powder",
+      "item_no": 178,
+      "sell_price": 500
+    },
+    {
+      "buy_price": 100,
+      "id": "vanilla:pocket",
+      "item_no": 179,
+      "sell_price": 50
+    },
+    {
+      "buy_price": 800,
+      "id": "vanilla:fruit_of_eden",
+      "item_no": 180,
+      "sell_price": 400
+    },
+    {
+      "buy_price": 800,
+      "id": "vanilla:treasure_key",
+      "item_no": 181,
+      "sell_price": 400
+    },
+    {
+      "buy_price": 500,
+      "id": "vanilla:gourd",
+      "item_no": 182,
+      "sell_price": 250
+    },
+    {
+      "buy_price": 200,
+      "id": "vanilla:auto_repair_powder",
+      "item_no": 183,
+      "sell_price": 100
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:item_184",
+      "item_no": 184,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 500,
+      "id": "vanilla:fishing_rod",
+      "item_no": 185,
+      "sell_price": 250
+    },
+    {
+      "buy_price": 300,
+      "id": "vanilla:carrot",
+      "item_no": 186,
+      "sell_price": 150
+    },
+    {
+      "buy_price": 450,
+      "id": "vanilla:potato_cake",
+      "item_no": 187,
+      "sell_price": 225
+    },
+    {
+      "buy_price": 400,
+      "id": "vanilla:minon",
+      "item_no": 188,
+      "sell_price": 200
+    },
+    {
+      "buy_price": 420,
+      "id": "vanilla:battan",
+      "item_no": 189,
+      "sell_price": 210
+    },
+    {
+      "buy_price": 380,
+      "id": "vanilla:petite_fish",
+      "item_no": 190,
+      "sell_price": 190
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:saving_book",
+      "item_no": 191,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 1000,
+      "id": "vanilla:gold_bullion",
+      "item_no": 192,
+      "sell_price": 1000
+    },
+    {
+      "buy_price": 300,
+      "id": "vanilla:evy",
+      "item_no": 193,
+      "sell_price": 150
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:item_194",
+      "item_no": 194,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:dran_s_crest",
+      "item_no": 195,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:shiny_stone",
+      "item_no": 196,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 400,
+      "id": "vanilla:mimi",
+      "item_no": 197,
+      "sell_price": 200
+    },
+    {
+      "buy_price": 400,
+      "id": "vanilla:red_berry",
+      "item_no": 198,
+      "sell_price": 200
+    },
+    {
+      "buy_price": 400,
+      "id": "vanilla:prickly",
+      "item_no": 199,
+      "sell_price": 200
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:candy",
+      "item_no": 200,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:hook",
+      "item_no": 201,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:king_s_slate",
+      "item_no": 202,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:gun_powder",
+      "item_no": 203,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:clock_hands",
+      "item_no": 204,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:pointy_chestnut",
+      "item_no": 205,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:black_knight_crest",
+      "item_no": 206,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:horned_key",
+      "item_no": 207,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:moon_grass_seed",
+      "item_no": 208,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:music_box_key",
+      "item_no": 209,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:sun_signet",
+      "item_no": 210,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:moon_signet",
+      "item_no": 211,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:admission_ticket",
+      "item_no": 212,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:sun_sword",
+      "item_no": 213,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:item_214",
+      "item_no": 214,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:item_215",
+      "item_no": 215,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:bone_key",
+      "item_no": 216,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:moustache_key",
+      "item_no": 217,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:shipcabin_key",
+      "item_no": 218,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:stone_key",
+      "item_no": 219,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:handle",
+      "item_no": 220,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:pitchdark_key",
+      "item_no": 221,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:silver_key",
+      "item_no": 222,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:item_223",
+      "item_no": 223,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 300,
+      "id": "vanilla:tram_oil",
+      "item_no": 224,
+      "sell_price": 150
+    },
+    {
+      "buy_price": 300,
+      "id": "vanilla:sun_dew",
+      "item_no": 225,
+      "sell_price": 150
+    },
+    {
+      "buy_price": 180,
+      "id": "vanilla:flapping_fish",
+      "item_no": 226,
+      "sell_price": 90
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:rotten_fish",
+      "item_no": 227,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 500,
+      "id": "vanilla:secret_path_key",
+      "item_no": 228,
+      "sell_price": 250
+    },
+    {
+      "buy_price": 800,
+      "id": "vanilla:bravery_launch",
+      "item_no": 229,
+      "sell_price": 400
+    },
+    {
+      "buy_price": 800,
+      "id": "vanilla:flapping_duster",
+      "item_no": 230,
+      "sell_price": 400
+    },
+    {
+      "buy_price": 1000,
+      "id": "vanilla:crystal_eyeball",
+      "item_no": 231,
+      "sell_price": 500
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:item_232",
+      "item_no": 232,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:map",
+      "item_no": 233,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:magical_crystal",
+      "item_no": 234,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 50,
+      "id": "vanilla:dran_s_feather",
+      "item_no": 235,
+      "sell_price": 25
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:cave_key",
+      "item_no": 236,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:changing_potion",
+      "item_no": 237,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:worldmap",
+      "item_no": 238,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:bone_pendant",
+      "item_no": 239,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:odd_tone_flute",
+      "item_no": 240,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:magical_lamp",
+      "item_no": 241,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:moon_orb",
+      "item_no": 242,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:shell_ring",
+      "item_no": 243,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:search_warrant",
+      "item_no": 244,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 20,
+      "id": "vanilla:ice_block",
+      "item_no": 245,
+      "sell_price": 10
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:small_ice",
+      "item_no": 246,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:tiny_ice",
+      "item_no": 247,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:flame_key",
+      "item_no": 248,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:hunter_s_earring",
+      "item_no": 249,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:ointment_leaf",
+      "item_no": 250,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:foundation",
+      "item_no": 251,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:clay_doll",
+      "item_no": 252,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:manual",
+      "item_no": 253,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:sun_sphere",
+      "item_no": 254,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:almighty_pass",
+      "item_no": 255,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:item_256",
+      "item_no": 256,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:weapon_dagger_broken",
+      "item_no": 257,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:weapon_dagger",
+      "item_no": 258,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 300,
+      "id": "vanilla:weapon_baselard",
+      "item_no": 259,
+      "sell_price": 75
+    },
+    {
+      "buy_price": 500,
+      "id": "vanilla:weapon_gladius",
+      "item_no": 260,
+      "sell_price": 125
+    },
+    {
+      "buy_price": 2500,
+      "id": "vanilla:weapon_wise_owl_sword",
+      "item_no": 261,
+      "sell_price": 625
+    },
+    {
+      "buy_price": 700,
+      "id": "vanilla:weapon_crysknife",
+      "item_no": 262,
+      "sell_price": 175
+    },
+    {
+      "buy_price": 800,
+      "id": "vanilla:weapon_antique_sword",
+      "item_no": 263,
+      "sell_price": 200
+    },
+    {
+      "buy_price": 1000,
+      "id": "vanilla:weapon_buster_sword",
+      "item_no": 264,
+      "sell_price": 250
+    },
+    {
+      "buy_price": 400,
+      "id": "vanilla:weapon_kitchen_knife",
+      "item_no": 265,
+      "sell_price": 100
+    },
+    {
+      "buy_price": 2000,
+      "id": "vanilla:weapon_tsukikage",
+      "item_no": 266,
+      "sell_price": 500
+    },
+    {
+      "buy_price": 3000,
+      "id": "vanilla:weapon_sun_sword",
+      "item_no": 267,
+      "sell_price": 750
+    },
+    {
+      "buy_price": 2000,
+      "id": "vanilla:weapon_serpent_sword",
+      "item_no": 268,
+      "sell_price": 500
+    },
+    {
+      "buy_price": 2400,
+      "id": "vanilla:weapon_macho_sword",
+      "item_no": 269,
+      "sell_price": 600
+    },
+    {
+      "buy_price": 500,
+      "id": "vanilla:weapon_shamshir",
+      "item_no": 270,
+      "sell_price": 125
+    },
+    {
+      "buy_price": 3000,
+      "id": "vanilla:weapon_heaven_s_cloud",
+      "item_no": 271,
+      "sell_price": 750
+    },
+    {
+      "buy_price": 3000,
+      "id": "vanilla:weapon_lamb_s_sword",
+      "item_no": 272,
+      "sell_price": 750
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:weapon_dark_cloud",
+      "item_no": 273,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 3000,
+      "id": "vanilla:weapon_brave_ark",
+      "item_no": 274,
+      "sell_price": 750
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:weapon_big_bang",
+      "item_no": 275,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:weapon_atlamillia_sword",
+      "item_no": 276,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:weapon_weapon_no_277",
+      "item_no": 277,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:weapon_mardan_eins",
+      "item_no": 278,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:weapon_mardan_twei",
+      "item_no": 279,
+      "sell_price": 0
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:weapon_arise_mardan",
+      "item_no": 280,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:weapon_aga_s_sword",
+      "item_no": 281,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:weapon_evilcise",
+      "item_no": 282,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 800,
+      "id": "vanilla:weapon_small_sword",
+      "item_no": 283,
+      "sell_price": 200
+    },
+    {
+      "buy_price": 920,
+      "id": "vanilla:weapon_sand_breaker",
+      "item_no": 284,
+      "sell_price": 230
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:weapon_drain_seeker",
+      "item_no": 285,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 900,
+      "id": "vanilla:weapon_chopper",
+      "item_no": 286,
+      "sell_price": 225
+    },
+    {
+      "buy_price": 990,
+      "id": "vanilla:weapon_choora",
+      "item_no": 287,
+      "sell_price": 248
+    },
+    {
+      "buy_price": 2500,
+      "id": "vanilla:weapon_claymore",
+      "item_no": 288,
+      "sell_price": 625
+    },
+    {
+      "buy_price": 1500,
+      "id": "vanilla:weapon_maneater",
+      "item_no": 289,
+      "sell_price": 375
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:weapon_bone_rapier",
+      "item_no": 290,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 1000,
+      "id": "vanilla:weapon_sax",
+      "item_no": 291,
+      "sell_price": 250
+    },
+    {
+      "buy_price": 2000,
+      "id": "vanilla:weapon_7branch_sword",
+      "item_no": 292,
+      "sell_price": 500
+    },
+    {
+      "buy_price": 940,
+      "id": "vanilla:weapon_dusack",
+      "item_no": 293,
+      "sell_price": 235
+    },
+    {
+      "buy_price": 1500,
+      "id": "vanilla:weapon_cross_hinder",
+      "item_no": 294,
+      "sell_price": 375
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:weapon_7thheaven",
+      "item_no": 295,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:weapon_sword_of_zeus",
+      "item_no": 296,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:weapon_chronicle_sword",
+      "item_no": 297,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:weapon_chronicle2",
+      "item_no": 298,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:weapon_woodenslingshot_broken",
+      "item_no": 299,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:weapon_wooden_slingshot",
+      "item_no": 300,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 360,
+      "id": "vanilla:weapon_steel_slingshot",
+      "item_no": 301,
+      "sell_price": 90
+    },
+    {
+      "buy_price": 600,
+      "id": "vanilla:weapon_bandit_slingshot",
+      "item_no": 302,
+      "sell_price": 150
+    },
+    {
+      "buy_price": 1000,
+      "id": "vanilla:weapon_steve",
+      "item_no": 303,
+      "sell_price": 250
+    },
+    {
+      "buy_price": 400,
+      "id": "vanilla:weapon_bone_slingshot",
+      "item_no": 304,
+      "sell_price": 100
+    },
+    {
+      "buy_price": 900,
+      "id": "vanilla:weapon_hardshooter",
+      "item_no": 305,
+      "sell_price": 225
+    },
+    {
+      "buy_price": 1000,
+      "id": "vanilla:weapon_double_impact",
+      "item_no": 306,
+      "sell_price": 250
+    },
+    {
+      "buy_price": 1200,
+      "id": "vanilla:weapon_dragon_s_y",
+      "item_no": 307,
+      "sell_price": 300
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:weapon_divinebeasttitle",
+      "item_no": 308,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:weapon_angel_shooter",
+      "item_no": 309,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 500,
+      "id": "vanilla:weapon_flamingo",
+      "item_no": 310,
+      "sell_price": 125
+    },
+    {
+      "buy_price": 600,
+      "id": "vanilla:weapon_matador",
+      "item_no": 311,
+      "sell_price": 150
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:weapon_super_steve",
+      "item_no": 312,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 900,
+      "id": "vanilla:weapon_ange_gear",
+      "item_no": 313,
+      "sell_price": 225
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:weapon_mallet_broken",
+      "item_no": 314,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:weapon_mallet",
+      "item_no": 315,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 500,
+      "id": "vanilla:weapon_steel_hammer",
+      "item_no": 316,
+      "sell_price": 125
+    },
+    {
+      "buy_price": 700,
+      "id": "vanilla:weapon_magical_hammer",
+      "item_no": 317,
+      "sell_price": 175
+    },
+    {
+      "buy_price": 800,
+      "id": "vanilla:weapon_battle_ax",
+      "item_no": 318,
+      "sell_price": 200
+    },
+    {
+      "buy_price": 850,
+      "id": "vanilla:weapon_turtle_shell",
+      "item_no": 319,
+      "sell_price": 212
+    },
+    {
+      "buy_price": 1000,
+      "id": "vanilla:weapon_big_bucks_hammer",
+      "item_no": 320,
+      "sell_price": 250
+    },
+    {
+      "buy_price": 400,
+      "id": "vanilla:weapon_frozen_tuna",
+      "item_no": 321,
+      "sell_price": 100
+    },
+    {
+      "buy_price": 900,
+      "id": "vanilla:weapon_gaia_hammer",
+      "item_no": 322,
+      "sell_price": 225
+    },
+    {
+      "buy_price": 1500,
+      "id": "vanilla:weapon_last_judgement",
+      "item_no": 323,
+      "sell_price": 375
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:weapon_tall_hammer",
+      "item_no": 324,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:weapon_satan_s_ax",
+      "item_no": 325,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:weapon_unused_326",
+      "item_no": 326,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 850,
+      "id": "vanilla:weapon_plate_hammer",
+      "item_no": 327,
+      "sell_price": 212
+    },
+    {
+      "buy_price": 200,
+      "id": "vanilla:weapon_trial_hammer",
+      "item_no": 328,
+      "sell_price": 50
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:weapon_inferno",
+      "item_no": 329,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 1000,
+      "id": "vanilla:item_330",
+      "item_no": 330,
+      "sell_price": 250
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:weapon_gold_ring_broken",
+      "item_no": 331,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:weapon_gold_ring",
+      "item_no": 332,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 400,
+      "id": "vanilla:weapon_bandit_s_ring",
+      "item_no": 333,
+      "sell_price": 100
+    },
+    {
+      "buy_price": 700,
+      "id": "vanilla:weapon_crystal_ring",
+      "item_no": 334,
+      "sell_price": 175
+    },
+    {
+      "buy_price": 600,
+      "id": "vanilla:weapon_platinum_ring",
+      "item_no": 335,
+      "sell_price": 150
+    },
+    {
+      "buy_price": 720,
+      "id": "vanilla:weapon_goddess_ring",
+      "item_no": 336,
+      "sell_price": 180
+    },
+    {
+      "buy_price": 800,
+      "id": "vanilla:weapon_fairy_s_ring",
+      "item_no": 337,
+      "sell_price": 200
+    },
+    {
+      "buy_price": 1200,
+      "id": "vanilla:weapon_destruction_ring",
+      "item_no": 338,
+      "sell_price": 300
+    },
+    {
+      "buy_price": 1400,
+      "id": "vanilla:weapon_satan_s_ring",
+      "item_no": 339,
+      "sell_price": 350
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:weapon_athena_s_armlet",
+      "item_no": 340,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:weapon_mobius_ring",
+      "item_no": 341,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:weapon_unused_342",
+      "item_no": 342,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 400,
+      "id": "vanilla:weapon_pocklekul",
+      "item_no": 343,
+      "sell_price": 100
+    },
+    {
+      "buy_price": 300,
+      "id": "vanilla:weapon_thorn_armlet",
+      "item_no": 344,
+      "sell_price": 75
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:weapon_secret_armlet",
+      "item_no": 345,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 720,
+      "id": "vanilla:item_346",
+      "item_no": 346,
+      "sell_price": 180
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:weapon_fighting_stick_broken",
+      "item_no": 347,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:weapon_fighting_stick",
+      "item_no": 348,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 800,
+      "id": "vanilla:weapon_javelin",
+      "item_no": 349,
+      "sell_price": 200
+    },
+    {
+      "buy_price": 1000,
+      "id": "vanilla:weapon_halbert",
+      "item_no": 350,
+      "sell_price": 250
+    },
+    {
+      "buy_price": 1200,
+      "id": "vanilla:weapon_de_sanga",
+      "item_no": 351,
+      "sell_price": 300
+    },
+    {
+      "buy_price": 1500,
+      "id": "vanilla:weapon_scorpion",
+      "item_no": 352,
+      "sell_price": 375
+    },
+    {
+      "buy_price": 1700,
+      "id": "vanilla:weapon_partisan",
+      "item_no": 353,
+      "sell_price": 425
+    },
+    {
+      "buy_price": 2000,
+      "id": "vanilla:weapon_mirage",
+      "item_no": 354,
+      "sell_price": 500
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:weapon_terra_sword",
+      "item_no": 355,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:weapon_hercules_wrath",
+      "item_no": 356,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:weapon_babel_s_spear",
+      "item_no": 357,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:weapon_unused_358",
+      "item_no": 358,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 300,
+      "id": "vanilla:weapon_5_foot_nail",
+      "item_no": 359,
+      "sell_price": 75
+    },
+    {
+      "buy_price": 1800,
+      "id": "vanilla:weapon_cactus",
+      "item_no": 360,
+      "sell_price": 450
+    },
+    {
+      "buy_price": 800,
+      "id": "vanilla:item_361",
+      "item_no": 361,
+      "sell_price": 200
+    },
+    {
+      "buy_price": 1000,
+      "id": "vanilla:item_362",
+      "item_no": 362,
+      "sell_price": 250
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:weapon_machine_gun_broken",
+      "item_no": 363,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:weapon_machine_gun",
+      "item_no": 364,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 3000,
+      "id": "vanilla:weapon_jackal",
+      "item_no": 365,
+      "sell_price": 750
+    },
+    {
+      "buy_price": 3200,
+      "id": "vanilla:weapon_launcher",
+      "item_no": 366,
+      "sell_price": 800
+    },
+    {
+      "buy_price": 3300,
+      "id": "vanilla:weapon_launcherv2",
+      "item_no": 367,
+      "sell_price": 825
+    },
+    {
+      "buy_price": 3400,
+      "id": "vanilla:weapon_blessing_gun",
+      "item_no": 368,
+      "sell_price": 850
+    },
+    {
+      "buy_price": 4000,
+      "id": "vanilla:weapon_skunk",
+      "item_no": 369,
+      "sell_price": 1000
+    },
+    {
+      "buy_price": 5500,
+      "id": "vanilla:weapon_g_crusher",
+      "item_no": 370,
+      "sell_price": 1375
+    },
+    {
+      "buy_price": 6500,
+      "id": "vanilla:weapon_hexa_blaster",
+      "item_no": 371,
+      "sell_price": 1625
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:weapon_star_breaker",
+      "item_no": 372,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 2,
+      "id": "vanilla:weapon_supernova",
+      "item_no": 373,
+      "sell_price": 1
+    },
+    {
+      "buy_price": 1500,
+      "id": "vanilla:weapon_snail",
+      "item_no": 374,
+      "sell_price": 375
+    },
+    {
+      "buy_price": 3400,
+      "id": "vanilla:weapon_swallow",
+      "item_no": 375,
+      "sell_price": 850
+    },
+    {
+      "buy_price": 1000,
+      "id": "vanilla:item_376",
+      "item_no": 376,
+      "sell_price": 250
+    }
+  ],
+  "schema_version": 2
+}

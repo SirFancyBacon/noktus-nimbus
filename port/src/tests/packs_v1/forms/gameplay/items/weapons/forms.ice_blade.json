@@ -1,0 +1,49 @@
+{
+  "schema_version": 2,
+  "kind": "weapon",
+  "id": "forms:ice_blade",
+  "base": "vanilla:weapon_dagger",
+  "stats": {
+    "attack": 40,
+    "speed": 60
+  },
+  "max": {
+    "attack": 90,
+    "magic": 60
+  },
+  "holes": [
+    1,
+    1,
+    1,
+    1,
+    2
+  ],
+  "elements": {
+    "ice": 25
+  },
+  "families": {
+    "marine": 12
+  },
+  "exp": {
+    "base": 30,
+    "per_level": 2
+  },
+  "abilities": [
+    "durable"
+  ],
+  "traits": {
+    "needs_element": true,
+    "last_stand": false
+  },
+  "text": {
+    "en_gb": {
+      "name": "Ice Blade",
+      "description": "A test of a\npack's own model."
+    }
+  },
+  "icon": "icons/blade.png",
+  "model": {
+    "held": "models/blade.gltf",
+    "menu": "models/blade.gltf"
+  }
+}

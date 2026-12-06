@@ -1,0 +1,29 @@
+{
+  "schema_version": 2,
+  "kind": "georama_atla",
+  "dungeons": [
+    {
+      "dungeon": "divine_beast_cave",
+      "atla": [
+        {
+          "part": 0,
+          "floor": 1
+        },
+        {
+          "element": 1,
+          "floor": "first_half",
+          "count": 3
+        }
+      ]
+    },
+    {
+      "dungeon": 1,
+      "atla": [
+        {
+          "part": 4,
+          "floor": "second_half"
+        }
+      ]
+    }
+  ]
+}

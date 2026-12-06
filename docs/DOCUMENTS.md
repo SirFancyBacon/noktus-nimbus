@@ -75,7 +75,9 @@ document, so a later pack's change wins where two change the same thing.
 Every kind has a schema version of its own, 2 for each today (`platform/native_config.hpp`, `native_config::Kind`).
 When a kind's version is raised, its reader gains an upgrade from the version before, and a document of an older
 version is brought up to the current one as it is read, so a pack made for an earlier version keeps working. One
-made for a later version of the game is refused, saying so.
+made for a later version of the game is refused, saying so. The packs of the mod API's version 1 (`port/src/tests/packs_v1`: every kind,
+in every form version 1 promises) are frozen at 1.0, and every later build must load them with nothing refused or
+reported, and the schemas take them.
 
 ## IDs
 

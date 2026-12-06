@@ -1,0 +1,55 @@
+{
+  "schema_version": 2,
+  "kind": "quest",
+  "id": "forms:watcher",
+  "stages": [
+    "hidden",
+    "offered"
+  ],
+  "rules": [
+    {
+      "from": "hidden",
+      "when": {
+        "all": [
+          {
+            "dungeon_started": "vanilla:shipwreck"
+          },
+          {
+            "request_met": {
+              "town": "vanilla:matataki",
+              "request": 2
+            }
+          },
+          {
+            "floor_reached": {
+              "dungeon": "vanilla:moon_sea",
+              "floor": 2
+            }
+          }
+        ]
+      },
+      "to": "offered"
+    }
+  ],
+  "options": [
+    {
+      "npc": {
+        "town": "vanilla:queens",
+        "villager": 1
+      },
+      "when": {
+        "at_stage": "offered"
+      },
+      "label": "ask",
+      "steps": [
+        {
+          "say": "hello"
+        }
+      ]
+    }
+  ],
+  "text": {
+    "ask": "About the shipwreck...",
+    "hello": "So you've been inside."
+  }
+}

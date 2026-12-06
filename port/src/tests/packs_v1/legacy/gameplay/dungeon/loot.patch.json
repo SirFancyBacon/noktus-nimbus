@@ -1,0 +1,30 @@
+{
+  "schema_version": 2,
+  "kind": "dungeon_loot_patch",
+  "dungeons": [
+    {
+      "dungeon": 3,
+      "chests": [
+        {
+          "floor": "lower",
+          "items": [
+            "vanilla:bread",
+            "vanilla:cheese"
+          ]
+        },
+        {
+          "floor": "upper",
+          "items": [
+            "vanilla:cheese"
+          ]
+        }
+      ]
+    },
+    {
+      "dungeon": "moon_sea",
+      "turned_down": {
+        "vanilla:bread": 25
+      }
+    }
+  ]
+}

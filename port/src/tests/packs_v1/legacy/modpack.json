@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "kind": "datapack",
+  "name": "Mod API 1: earlier forms",
+  "description": "Dungeons and towns by number and bare name, item rows by one key, a version 1 manifest.",
+  "version": "0.9.0"
+}

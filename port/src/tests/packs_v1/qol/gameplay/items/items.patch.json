@@ -1,0 +1,7 @@
+{
+  "schema_version": 2,
+  "kind": "items_patch",
+  "items": [
+    { "id": "vanilla:repair_powder", "stack_kind": 0 }
+  ]
+}

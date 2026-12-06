@@ -1,0 +1,1506 @@
+{
+  "attachments": [
+    {
+      "attack": 0,
+      "elem": [
+        3,
+        0,
+        0,
+        0,
+        0
+      ],
+      "endurance": 0,
+      "id": "vanilla:attach_fire",
+      "magic": 0,
+      "speed": 0,
+      "sphere_flags": 0,
+      "sphere_level": 0,
+      "sphere_weapon_no": 0,
+      "unk_1F": 0,
+      "vs_monster": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "attack": 0,
+      "elem": [
+        0,
+        3,
+        0,
+        0,
+        0
+      ],
+      "endurance": 0,
+      "id": "vanilla:attach_ice",
+      "magic": 0,
+      "speed": 0,
+      "sphere_flags": 0,
+      "sphere_level": 0,
+      "sphere_weapon_no": 0,
+      "unk_1F": 0,
+      "vs_monster": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "attack": 0,
+      "elem": [
+        0,
+        0,
+        3,
+        0,
+        0
+      ],
+      "endurance": 0,
+      "id": "vanilla:attach_thunder",
+      "magic": 0,
+      "speed": 0,
+      "sphere_flags": 0,
+      "sphere_level": 0,
+      "sphere_weapon_no": 0,
+      "unk_1F": 0,
+      "vs_monster": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "attack": 0,
+      "elem": [
+        0,
+        0,
+        0,
+        3,
+        0
+      ],
+      "endurance": 0,
+      "id": "vanilla:attach_wind",
+      "magic": 0,
+      "speed": 0,
+      "sphere_flags": 0,
+      "sphere_level": 0,
+      "sphere_weapon_no": 0,
+      "unk_1F": 0,
+      "vs_monster": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "attack": 0,
+      "elem": [
+        0,
+        0,
+        0,
+        0,
+        3
+      ],
+      "endurance": 0,
+      "id": "vanilla:attach_holy",
+      "magic": 0,
+      "speed": 0,
+      "sphere_flags": 0,
+      "sphere_level": 0,
+      "sphere_weapon_no": 0,
+      "unk_1F": 0,
+      "vs_monster": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "attack": 0,
+      "elem": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "endurance": 0,
+      "id": "vanilla:item_86",
+      "magic": 0,
+      "speed": 0,
+      "sphere_flags": 0,
+      "sphere_level": 0,
+      "sphere_weapon_no": 0,
+      "unk_1F": 0,
+      "vs_monster": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "attack": 0,
+      "elem": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "endurance": 0,
+      "id": "vanilla:item_87",
+      "magic": 0,
+      "speed": 0,
+      "sphere_flags": 0,
+      "sphere_level": 0,
+      "sphere_weapon_no": 0,
+      "unk_1F": 0,
+      "vs_monster": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "attack": 0,
+      "elem": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "endurance": 0,
+      "id": "vanilla:item_88",
+      "magic": 0,
+      "speed": 0,
+      "sphere_flags": 0,
+      "sphere_level": 0,
+      "sphere_weapon_no": 0,
+      "unk_1F": 0,
+      "vs_monster": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "attack": 0,
+      "elem": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "endurance": 0,
+      "id": "vanilla:item_89",
+      "magic": 0,
+      "speed": 0,
+      "sphere_flags": 0,
+      "sphere_level": 0,
+      "sphere_weapon_no": 0,
+      "unk_1F": 0,
+      "vs_monster": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "attack": 0,
+      "elem": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "endurance": 0,
+      "id": "vanilla:attach_synthesis_sphere",
+      "magic": 0,
+      "speed": 0,
+      "sphere_flags": 0,
+      "sphere_level": 0,
+      "sphere_weapon_no": 0,
+      "unk_1F": 0,
+      "vs_monster": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "attack": 0,
+      "elem": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "endurance": 0,
+      "id": "vanilla:attach_attack",
+      "magic": 0,
+      "speed": 0,
+      "sphere_flags": 0,
+      "sphere_level": 0,
+      "sphere_weapon_no": 0,
+      "unk_1F": 0,
+      "vs_monster": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "attack": 0,
+      "elem": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "endurance": 0,
+      "id": "vanilla:attach_endurance",
+      "magic": 0,
+      "speed": 0,
+      "sphere_flags": 0,
+      "sphere_level": 0,
+      "sphere_weapon_no": 0,
+      "unk_1F": 0,
+      "vs_monster": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "attack": 0,
+      "elem": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "endurance": 0,
+      "id": "vanilla:attach_speed",
+      "magic": 0,
+      "speed": 0,
+      "sphere_flags": 0,
+      "sphere_level": 0,
+      "sphere_weapon_no": 0,
+      "unk_1F": 0,
+      "vs_monster": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "attack": 0,
+      "elem": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "endurance": 0,
+      "id": "vanilla:attach_magical_power",
+      "magic": 0,
+      "speed": 0,
+      "sphere_flags": 0,
+      "sphere_level": 0,
+      "sphere_weapon_no": 0,
+      "unk_1F": 0,
+      "vs_monster": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "attack": 5,
+      "elem": [
+        10,
+        0,
+        0,
+        0,
+        0
+      ],
+      "endurance": 0,
+      "id": "vanilla:attach_garnet",
+      "magic": 0,
+      "speed": 0,
+      "sphere_flags": 0,
+      "sphere_level": 0,
+      "sphere_weapon_no": 0,
+      "unk_1F": 0,
+      "vs_monster": [
+        0,
+        0,
+        0,
+        10,
+        0,
+        10,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "attack": 0,
+      "elem": [
+        0,
+        10,
+        0,
+        0,
+        0
+      ],
+      "endurance": 0,
+      "id": "vanilla:attach_amethyst",
+      "magic": 0,
+      "speed": 0,
+      "sphere_flags": 0,
+      "sphere_level": 0,
+      "sphere_weapon_no": 0,
+      "unk_1F": 0,
+      "vs_monster": [
+        10,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        10
+      ]
+    },
+    {
+      "attack": 0,
+      "elem": [
+        0,
+        10,
+        0,
+        0,
+        0
+      ],
+      "endurance": 0,
+      "id": "vanilla:attach_aquamarine",
+      "magic": 0,
+      "speed": 0,
+      "sphere_flags": 0,
+      "sphere_level": 0,
+      "sphere_weapon_no": 0,
+      "unk_1F": 0,
+      "vs_monster": [
+        0,
+        0,
+        10,
+        0,
+        0,
+        0,
+        10,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "attack": 0,
+      "elem": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "endurance": 0,
+      "id": "vanilla:attach_diamond",
+      "magic": 0,
+      "speed": 0,
+      "sphere_flags": 0,
+      "sphere_level": 0,
+      "sphere_weapon_no": 0,
+      "unk_1F": 0,
+      "vs_monster": [
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        10,
+        5,
+        5
+      ]
+    },
+    {
+      "attack": 0,
+      "elem": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "endurance": 0,
+      "id": "vanilla:attach_emerald",
+      "magic": 10,
+      "speed": 0,
+      "sphere_flags": 0,
+      "sphere_level": 0,
+      "sphere_weapon_no": 0,
+      "unk_1F": 0,
+      "vs_monster": [
+        10,
+        0,
+        0,
+        0,
+        10,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "attack": 0,
+      "elem": [
+        0,
+        0,
+        10,
+        0,
+        0
+      ],
+      "endurance": 10,
+      "id": "vanilla:attach_pearl",
+      "magic": 0,
+      "speed": 0,
+      "sphere_flags": 0,
+      "sphere_level": 0,
+      "sphere_weapon_no": 0,
+      "unk_1F": 0,
+      "vs_monster": [
+        0,
+        10,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "attack": 0,
+      "elem": [
+        10,
+        0,
+        0,
+        0,
+        0
+      ],
+      "endurance": 0,
+      "id": "vanilla:attach_ruby",
+      "magic": 0,
+      "speed": 10,
+      "sphere_flags": 0,
+      "sphere_level": 0,
+      "sphere_weapon_no": 0,
+      "unk_1F": 0,
+      "vs_monster": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        10,
+        0
+      ]
+    },
+    {
+      "attack": 5,
+      "elem": [
+        0,
+        0,
+        0,
+        0,
+        10
+      ],
+      "endurance": 0,
+      "id": "vanilla:attach_peridot",
+      "magic": 0,
+      "speed": 0,
+      "sphere_flags": 0,
+      "sphere_level": 0,
+      "sphere_weapon_no": 0,
+      "unk_1F": 0,
+      "vs_monster": [
+        0,
+        0,
+        0,
+        0,
+        10,
+        10,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "attack": 0,
+      "elem": [
+        0,
+        0,
+        0,
+        10,
+        0
+      ],
+      "endurance": 0,
+      "id": "vanilla:attach_sapphire",
+      "magic": 10,
+      "speed": 0,
+      "sphere_flags": 0,
+      "sphere_level": 0,
+      "sphere_weapon_no": 0,
+      "unk_1F": 0,
+      "vs_monster": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        10,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "attack": 0,
+      "elem": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "endurance": 10,
+      "id": "vanilla:attach_opal",
+      "magic": 0,
+      "speed": 0,
+      "sphere_flags": 0,
+      "sphere_level": 0,
+      "sphere_weapon_no": 0,
+      "unk_1F": 0,
+      "vs_monster": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        10,
+        0,
+        10
+      ]
+    },
+    {
+      "attack": 5,
+      "elem": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "endurance": 0,
+      "id": "vanilla:attach_topaz",
+      "magic": 0,
+      "speed": 10,
+      "sphere_flags": 0,
+      "sphere_level": 0,
+      "sphere_weapon_no": 0,
+      "unk_1F": 0,
+      "vs_monster": [
+        0,
+        10,
+        0,
+        0,
+        0,
+        0,
+        10,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "attack": 0,
+      "elem": [
+        0,
+        10,
+        0,
+        0,
+        0
+      ],
+      "endurance": 0,
+      "id": "vanilla:attach_turquoise",
+      "magic": 0,
+      "speed": 0,
+      "sphere_flags": 0,
+      "sphere_level": 0,
+      "sphere_weapon_no": 0,
+      "unk_1F": 0,
+      "vs_monster": [
+        0,
+        0,
+        0,
+        10,
+        0,
+        0,
+        0,
+        0,
+        10,
+        0
+      ]
+    },
+    {
+      "attack": 10,
+      "elem": [
+        10,
+        10,
+        10,
+        10,
+        10
+      ],
+      "endurance": 0,
+      "id": "vanilla:attach_sun",
+      "magic": 0,
+      "speed": 0,
+      "sphere_flags": 0,
+      "sphere_level": 0,
+      "sphere_weapon_no": 0,
+      "unk_1F": 0,
+      "vs_monster": [
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3
+      ]
+    },
+    {
+      "attack": 0,
+      "elem": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "endurance": 0,
+      "id": "vanilla:item_108",
+      "magic": 0,
+      "speed": 0,
+      "sphere_flags": 0,
+      "sphere_level": 0,
+      "sphere_weapon_no": 0,
+      "unk_1F": 0,
+      "vs_monster": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "attack": 0,
+      "elem": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "endurance": 0,
+      "id": "vanilla:item_109",
+      "magic": 0,
+      "speed": 0,
+      "sphere_flags": 0,
+      "sphere_level": 0,
+      "sphere_weapon_no": 0,
+      "unk_1F": 0,
+      "vs_monster": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "attack": 0,
+      "elem": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "endurance": 0,
+      "id": "vanilla:item_110",
+      "magic": 0,
+      "speed": 0,
+      "sphere_flags": 0,
+      "sphere_level": 0,
+      "sphere_weapon_no": 0,
+      "unk_1F": 0,
+      "vs_monster": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "attack": 0,
+      "elem": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "endurance": 0,
+      "id": "vanilla:attach_dinoslayer",
+      "magic": 0,
+      "speed": 0,
+      "sphere_flags": 0,
+      "sphere_level": 0,
+      "sphere_weapon_no": 0,
+      "unk_1F": 0,
+      "vs_monster": [
+        3,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "attack": 0,
+      "elem": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "endurance": 0,
+      "id": "vanilla:attach_undead_buster",
+      "magic": 0,
+      "speed": 0,
+      "sphere_flags": 0,
+      "sphere_level": 0,
+      "sphere_weapon_no": 0,
+      "unk_1F": 0,
+      "vs_monster": [
+        0,
+        3,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "attack": 0,
+      "elem": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "endurance": 0,
+      "id": "vanilla:attach_sea_killer",
+      "magic": 0,
+      "speed": 0,
+      "sphere_flags": 0,
+      "sphere_level": 0,
+      "sphere_weapon_no": 0,
+      "unk_1F": 0,
+      "vs_monster": [
+        0,
+        0,
+        3,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "attack": 0,
+      "elem": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "endurance": 0,
+      "id": "vanilla:attach_stone_breaker",
+      "magic": 0,
+      "speed": 0,
+      "sphere_flags": 0,
+      "sphere_level": 0,
+      "sphere_weapon_no": 0,
+      "unk_1F": 0,
+      "vs_monster": [
+        0,
+        0,
+        0,
+        3,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "attack": 0,
+      "elem": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "endurance": 0,
+      "id": "vanilla:attach_plant_buster",
+      "magic": 0,
+      "speed": 0,
+      "sphere_flags": 0,
+      "sphere_level": 0,
+      "sphere_weapon_no": 0,
+      "unk_1F": 0,
+      "vs_monster": [
+        0,
+        0,
+        0,
+        0,
+        3,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "attack": 0,
+      "elem": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "endurance": 0,
+      "id": "vanilla:attach_beast_buster",
+      "magic": 0,
+      "speed": 0,
+      "sphere_flags": 0,
+      "sphere_level": 0,
+      "sphere_weapon_no": 0,
+      "unk_1F": 0,
+      "vs_monster": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        3,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "attack": 0,
+      "elem": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "endurance": 0,
+      "id": "vanilla:attach_sky_hunter",
+      "magic": 0,
+      "speed": 0,
+      "sphere_flags": 0,
+      "sphere_level": 0,
+      "sphere_weapon_no": 0,
+      "unk_1F": 0,
+      "vs_monster": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        3,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "attack": 0,
+      "elem": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "endurance": 0,
+      "id": "vanilla:attach_metalbreaker",
+      "magic": 0,
+      "speed": 0,
+      "sphere_flags": 0,
+      "sphere_level": 0,
+      "sphere_weapon_no": 0,
+      "unk_1F": 0,
+      "vs_monster": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        3,
+        0,
+        0
+      ]
+    },
+    {
+      "attack": 0,
+      "elem": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "endurance": 0,
+      "id": "vanilla:attach_mimic_breaker",
+      "magic": 0,
+      "speed": 0,
+      "sphere_flags": 0,
+      "sphere_level": 0,
+      "sphere_weapon_no": 0,
+      "unk_1F": 0,
+      "vs_monster": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        3,
+        0
+      ]
+    },
+    {
+      "attack": 0,
+      "elem": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "endurance": 0,
+      "id": "vanilla:attach_mage_slayer",
+      "magic": 0,
+      "speed": 0,
+      "sphere_flags": 0,
+      "sphere_level": 0,
+      "sphere_weapon_no": 0,
+      "unk_1F": 0,
+      "vs_monster": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        3
+      ]
+    },
+    {
+      "attack": 0,
+      "elem": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "endurance": 0,
+      "id": "vanilla:item_121",
+      "magic": 0,
+      "speed": 0,
+      "sphere_flags": 0,
+      "sphere_level": 0,
+      "sphere_weapon_no": 0,
+      "unk_1F": 0,
+      "vs_monster": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "attack": 0,
+      "elem": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "endurance": 0,
+      "id": "vanilla:item_122",
+      "magic": 0,
+      "speed": 0,
+      "sphere_flags": 0,
+      "sphere_level": 0,
+      "sphere_weapon_no": 0,
+      "unk_1F": 0,
+      "vs_monster": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "attack": 0,
+      "elem": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "endurance": 0,
+      "id": "vanilla:item_123",
+      "magic": 0,
+      "speed": 0,
+      "sphere_flags": 0,
+      "sphere_level": 0,
+      "sphere_weapon_no": 0,
+      "unk_1F": 0,
+      "vs_monster": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "attack": 0,
+      "elem": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "endurance": 0,
+      "id": "vanilla:item_124",
+      "magic": 0,
+      "speed": 0,
+      "sphere_flags": 0,
+      "sphere_level": 0,
+      "sphere_weapon_no": 0,
+      "unk_1F": 0,
+      "vs_monster": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "attack": 0,
+      "elem": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "endurance": 0,
+      "id": "vanilla:item_125",
+      "magic": 0,
+      "speed": 0,
+      "sphere_flags": 0,
+      "sphere_level": 0,
+      "sphere_weapon_no": 0,
+      "unk_1F": 0,
+      "vs_monster": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "attack": 0,
+      "elem": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "endurance": 0,
+      "id": "vanilla:item_126",
+      "magic": 0,
+      "speed": 0,
+      "sphere_flags": 0,
+      "sphere_level": 0,
+      "sphere_weapon_no": 0,
+      "unk_1F": 0,
+      "vs_monster": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "attack": 0,
+      "elem": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "endurance": 0,
+      "id": "vanilla:item_127",
+      "magic": 0,
+      "speed": 0,
+      "sphere_flags": 0,
+      "sphere_level": 0,
+      "sphere_weapon_no": 0,
+      "unk_1F": 0,
+      "vs_monster": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "attack": 0,
+      "elem": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "endurance": 0,
+      "id": "vanilla:item_128",
+      "magic": 0,
+      "speed": 0,
+      "sphere_flags": 0,
+      "sphere_level": 0,
+      "sphere_weapon_no": 0,
+      "unk_1F": 0,
+      "vs_monster": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "attack": 0,
+      "elem": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "endurance": 0,
+      "id": "vanilla:item_129",
+      "magic": 0,
+      "speed": 0,
+      "sphere_flags": 0,
+      "sphere_level": 0,
+      "sphere_weapon_no": 0,
+      "unk_1F": 0,
+      "vs_monster": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "attack": 0,
+      "elem": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "endurance": 0,
+      "id": "vanilla:item_130",
+      "magic": 0,
+      "speed": 0,
+      "sphere_flags": 0,
+      "sphere_level": 0,
+      "sphere_weapon_no": 0,
+      "unk_1F": 0,
+      "vs_monster": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  ],
+  "kind": "attachments",
+  "schema_version": 2
+}

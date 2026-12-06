@@ -1,0 +1,26 @@
+{
+  "schema_version": 2,
+  "kind": "attachment",
+  "id": "forms:ice_gem",
+  "base": "vanilla:attach_ice",
+  "stats": {
+    "attack": 2
+  },
+  "elements": {
+    "ice": 6
+  },
+  "families": {
+    "marine": 4
+  },
+  "roll": "speed",
+  "abilities": [
+    "durable"
+  ],
+  "text": {
+    "en_gb": {
+      "name": "Ice Gem",
+      "description": "A test of a\npack's own model."
+    }
+  },
+  "model": "models/gem.gltf"
+}

@@ -1,0 +1,15 @@
+{
+  "schema_version": 2,
+  "kind": "enemy_floors_patch",
+  "dungeons": [
+    {
+      "dungeon": 2,
+      "floors": {
+        "1": [
+          "vanilla:cave_bat",
+          "vanilla:statue"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "schema_version": 2,
+  "kind": "dungeon_loot_patch",
+  "dungeons": [
+    {
+      "dungeon": "vanilla:wise_owl_forest",
+      "chests": {
+        "upper": {
+          "remove": [
+            "vanilla:cheese"
+          ]
+        }
+      },
+      "clown": {
+        "lower": [
+          [
+            "vanilla:bread"
+          ],
+          {
+            "add": [
+              "vanilla:cheese"
+            ]
+          }
+        ],
+        "upper": [
+          {
+            "remove": [
+              "vanilla:bread"
+            ],
+            "add": [
+              "vanilla:cheese"
+            ]
+          },
+          [
+            "vanilla:cheese"
+          ]
+        ]
+      }
+    }
+  ]
+}
