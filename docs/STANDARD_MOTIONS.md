@@ -59,17 +59,20 @@ translation are linear. The game reads the whole file back to the records it pla
 before, and refuses a file it can't place whole (a view past its buffer, a channel on another frame than its row's, counts that don't
 agree, a key count no buffer could hold): its records are played then, and the log says which file and why.
 
-The converter removes a file of its own naming (`motions/<16 hex digits>-<count>.glb`) that no motion names any more, and nothing else
-in the folder. The PAL disc has no folder of that name. Two different motions whose words hash alike stop the conversion rather than
+The converter removes a file of its own naming (`motions/<16 hex digits>-<count>.glb`) that no motion, weights file or bind pose names
+any more, and nothing else in the folder. The PAL disc has no folder of that name. Two different motions whose words hash alike stop the conversion rather than
 share a file.
 
 ## 3. Playing it
 
 `CreateAnimeDataEX` takes a motion's lists from `MotionRecordsOf`, which reads its glTF (`data/standard_motions.hpp`, `Find`): the
 file its `models.json` entry names, found by the loaded bytes' name as every model is (route C). A file that can't be read whole isn't
-played, and the log says which and why (`standard motions: <file> (<source>): <why>; the motion isn't played`); the setup never writes
-one. Weights and bind poses stay records in `motion_records.bin` (section 5, slice 3), as does a motion without channels, which has no
-file (none on the PAL disc).
+played, and the log says which and why (`standard motions: <file> (<source>): <why>; it isn't played`); the setup never writes one.
+Weights and bind poses come the same way since data layout 6 (section 5, slice 3): a weights file (`.wgt`) is lists of keys as a motion
+is, in the same form, and a bind pose (`.bbp`, each frame's matrix at rest) a MAT4 float accessor its `extras.dark_cloud_bind_pose`
+(version 1) names, read back word for word (`convert/standard_motion_read.cpp`, `ReadBindPoseGlb`). One with nothing in it (a motion or weights
+file without channels, a bind pose of no matrices) has no file, its entry marked `empty`, and the game makes it empty, as it reads the
+disc's (none on the PAL disc).
 
 **Kept.** The motions last read stay in memory, up to 32 MB of keys, the least recently asked for leaving first, so an area loaded
 again reads none of its motions again; a file that can't be read is kept as such, said once. They're forgotten when the data is set up
@@ -143,14 +146,15 @@ PAL disc, 2026-12-05, commit a7a0de9c with this change, set up by the launcher (
 1. **The files, beside the records** (built 2026-12-05). The converter writes `motions/*.glb` and names them in `models.json`; the game
    played them behind a switch and compared them with the records behind another.
 2. **The copies leave** (built 2026-12-06, data layout 4). The game plays every motion from its file, the switches gone;
-   `motion_records.bin` keeps weights, bind poses and a motion without a file (one without channels: none on the PAL disc); the model documents keep no motion's keys: no `retail_channels`, no
+   `motion_records.bin` keeps weights, bind poses and a motion without a file (one without channels: none on the PAL disc) until slice 3; the model documents keep no motion's keys: no `retail_channels`, no
    per-action slices of the channels clips don't hold, and a scene's document names its motions (`motions`, their sources, which
    `models.json` indexes) in place of its channels. The bundles' per-action clips, which only `export-model` read, leave too (data
    layout 5; the owner, 2026-12-06: made at export, as only modders use them): the model stage still makes each clip, settling the nodes and morph
    targets as before, and writes in its place a stand-in in `<bundle>.clips.json` with what it was made with; `export-model` makes the
    clips again from the motions' files (MODEL_FRAMEWORK.md section 4, "Exported for modders").
-3. **Weights and bind poses** (proposed, with the model work). They belong to the skins: glTF's own joints, weights and inverse bind
-   matrices, read back as the game's words in the same way.
+3. **Weights and bind poses** (built 2026-12-06, data layout 6). Each a standard file of its own in `motions/` (section 3), read back
+   word for word; `motion_records.bin` is gone. Skinning straight from the models' glTF skins (joints, weights, inverse binds) rather
+   than the game's walk of the weights' lists is the motion player's (roadmap, "Modern animation").
 
 ## 6. From packs
 

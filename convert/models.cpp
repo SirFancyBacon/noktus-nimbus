@@ -3294,22 +3294,36 @@ void Stage::WriteIndex() {
             }
         }
     }
-    // Standard motions (docs/STANDARD_MOTIONS.md): each motion as a .glb of its own, whole timeline, one file however many sources hold the
-    // same motion, its entry naming it; a file of the converter's naming an earlier run left that no motion names now is removed, and nothing
-    // else in the folder.
-    std::map<std::string, const std::vector<std::uint32_t> *> motion_files;
+    // Standard motions (docs/STANDARD_MOTIONS.md): each motion and each weights file as a .glb of its own, whole timeline, and each bind
+    // pose as one of its matrices, one file however many sources hold the same words, its entry naming it ("motion", or "pose" for a bind
+    // pose); a file of the converter's naming an earlier run left that nothing names now is removed, and nothing else in the folder.
+    std::map<std::string, std::pair<const std::vector<std::uint32_t> *, bool>> motion_files; // each file's words, and whether a bind pose's
     for (const auto &[alias, record] : motion_records_) {
+        if (!index.contains(alias)) {
+            continue;
+        }
+        const std::string extension = LowerAscii(AliasExtension(alias));
+        const bool        pose = record.second.contains("matrices");
         const std::size_t channels = record.second.value("channels", std::size_t{0});
-        if (!index.contains(alias) || LowerAscii(AliasExtension(alias)) != "mot" || channels == 0) {
+        if (!pose && extension != "mot" && extension != "wgt") {
+            continue;
+        }
+        if (pose && record.first.size() % 16 != 0) {
+            Fail("{}'s bind pose isn't whole matrices", alias);
+        }
+        // One with nothing in it (a bind pose of no matrices, a motion or weights of no channels) has no file: the game makes it empty, as
+        // it reads the disc's.
+        if (pose ? record.first.empty() : channels == 0) {
+            index[alias]["empty"] = true;
             continue;
         }
         const std::string path = MotionGlbPath(record.first);
-        if (const auto [placed, added] = motion_files.emplace(path, &record.first); added) {
-            WriteWhole(data_ / path, MotionGlb(record.first, channels));
-        } else if (*placed->second != record.first) {
+        if (const auto [placed, added] = motion_files.try_emplace(path, &record.first, pose); added) {
+            WriteWhole(data_ / path, pose ? BindPoseGlb(record.first) : MotionGlb(record.first, channels));
+        } else if (*placed->second.first != record.first || placed->second.second != pose) {
             Fail("two motions' words share the name {}", path);
         }
-        index[alias]["motion"] = path;
+        index[alias][pose ? "pose" : "motion"] = path;
     }
     {
         std::error_code error;
@@ -3320,28 +3334,10 @@ void Stage::WriteIndex() {
                 fs::remove(it->path(), removed);
             }
         }
+        // The records' store of layouts 3 to 5, which nothing reads now.
+        std::error_code removed;
+        fs::remove(data_ / "motion_records.bin", removed);
     }
-    // Route C (C5): the weights' and bind poses' records (and a motion's without channels, which has no file), one after another in
-    // motion_records.bin in their sources' order, each entry saying where its own lie (from the file's start). A header first: "MREC", its
-    // version, and how many words follow, so the game can refuse a file that isn't this one's.
-    Bytes motion_bytes(16, 0);
-    for (const auto &[alias, record] : motion_records_) {
-        if (!index.contains(alias) || index[alias].contains("motion")) {
-            continue;
-        }
-        Json place = record.second;
-        place["offset"] = motion_bytes.size();
-        const std::size_t at = motion_bytes.size();
-        motion_bytes.resize(at + record.first.size() * 4);
-        for (std::size_t i = 0; i < record.first.size(); i++) {
-            PutWord(motion_bytes, at + i * 4, record.first[i]);
-        }
-        index[alias]["records"] = std::move(place);
-    }
-    std::memcpy(motion_bytes.data(), "MREC", 4);
-    PutWord(motion_bytes, 4, 1);
-    PutWord(motion_bytes, 8, static_cast<std::uint32_t>((motion_bytes.size() - 16) / 4));
-    WriteWhole(data_ / "motion_records.bin", motion_bytes);
     // Route C (C6): each configuration and cloth outside a character, a document of its own beside it, indexed as a profile; named with
     // its extension, as a pack may hold a .cfg and a .clo of one stem.
     std::set<std::string> profile_paths;

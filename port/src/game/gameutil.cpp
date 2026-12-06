@@ -647,18 +647,13 @@ void SetMotionEX(CFrame *frame, tagMOTION_TYPE *motion, MOTION_INFO *info, MOTIO
 
 namespace {
 
-// Route C (C5, C8.2): a motion's, weights' or bind pose's records, found by its name; none (said once) where the data has none for it, which
-// a setup always makes. A motion's are its standard glTF's (docs/STANDARD_MOTIONS.md), weights' and bind poses' motion_records.bin's.
+// Route C (C5, C8.2): a motion's, weights' or bind pose's records, found by its name in its standard glTF (docs/STANDARD_MOTIONS.md);
+// none (said once) where the data has none for it, which a setup always makes.
 std::shared_ptr<const data::motion_records::Records> MotionRecordsOf(const MOTION_FILE_INFO &file, bool bind) {
     if (file.name == nullptr || file.data == nullptr) {
         return nullptr;
     }
-    if (!bind) {
-        if (auto standard = data::standard_motions::Find(file.data)) {
-            return standard;
-        }
-    }
-    auto records = data::motion_records::Find(file.data);
+    auto records = data::standard_motions::Find(file.data);
     if (!records || records->bind != bind) {
         static std::set<std::string> said;
         const std::string            name = data::model_index::AliasOf(file.data).value_or(file.name);

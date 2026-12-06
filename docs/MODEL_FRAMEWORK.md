@@ -317,14 +317,13 @@ weights and bind pose from its documents by name and no model format at all; wha
   and camera models), the floors' configurations (`PT_COLS`, `PT_CAM`, `DRANS_COLS`), each floor pack's `ibox_a.mds` and `iboxs_a.mds`,
   the event configurations' `CRD` and `ADD_CRD`, and the floors' `atrcol.mds`. On the PAL disc that is one drawn mesh (s31's obj7); a
   tour logging every collision load (`DC_ROUTE_C_CHECK=1`) found all 59,927 from records, none from a file (2026-12-05).
-- **C5, motions** (`port/src/data/motion_records.hpp`): each motion's, weights' and bind pose's words as `CreateAnimeDataEX` copies
-  them (a motion's since data layout 4 in its standard glTF instead, STANDARD_MOTIONS.md), in one store at the data's root, `motion_records.bin` (a header first: "MREC", its version, its words), in their sources' order;
-  each `models.json` entry says where its own lie (`records`: `offset`, and `channels` and `keys`, or `matrices`). A channel is its
+- **C5, motions** (`port/src/data/motion_records.hpp`, `port/src/data/standard_motions.hpp`): each motion's, weights' and bind pose's
+  words as `CreateAnimeDataEX` copies them, read from their standard glTF in `motions/` (STANDARD_MOTIONS.md: a motion's since data
+  layout 4, weights' and bind poses' since layout 6; before, one store at the data's root, `motion_records.bin`). Each `models.json`
+  entry names its file (`motion`, or `pose` for a bind pose; `empty` for one with nothing in it, which has no file). A channel is its
   frame, target, type and key count; the keys follow every channel's, eight words each (Mot_Key), in order; a bind pose is its matrices'
-  words. The game builds its key lists and bind matrices from them as from the file (the same allocations in the same order), or from
-  the file where the data has none; with the check on, each is compared with the file word for word first. The clips are what's
-  exported: the records are what the game's logic plays, until animation is replaced after 1.0 (section 9). On the PAL disc,
-  reconverted: all 5,232 sources' records are their files' words, none missing (363 MB, as the files).
+  words. The game builds its key lists and bind matrices from them as from the file (the same allocations in the same order). On the PAL
+  disc all 5,232 sources read back as their files' words, none missing.
 - **C6, configurations** (`port/src/data/profiles.hpp`): a character's configuration (`ReadInfo`, and texture animation, which reads
   the character's copy of it) and a cloth (`InitCloth`) are read from their profiles, the documents modders edit, rendered back into the
   script's own syntax for the game's own parser, so every quirk of that parser stays the game's (a comment blanked in place, a word

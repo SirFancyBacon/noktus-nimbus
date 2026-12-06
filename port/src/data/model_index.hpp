@@ -19,15 +19,6 @@
 
 namespace dc::data::model_index {
 
-/** Where a motion's, weights' or bind pose's records lie in motion_records.bin (route C, C5): channels' and keys' counts, or matrices'. */
-struct MotionPlace {
-    std::uint64_t offset = 0;
-    std::uint64_t channels = 0;
-    std::uint64_t keys = 0;
-    std::uint64_t matrices = 0;
-    bool          bind = false;
-};
-
 /** One of models.json's sources: its bundle, what it is there (model, animations, bind_poses, weights, motion_channels, cloths, children,
  * profile) and which, and its bytes' CRC-32 and size where the converter recorded them. */
 struct Entry {
@@ -37,9 +28,10 @@ struct Entry {
     std::optional<std::size_t>   index;
     std::optional<std::uint32_t> crc32;
     std::optional<std::uint64_t> size;
-    std::optional<MotionPlace>   records;
     std::string                  name; /**< A profile's name in its character's document (C6). */
-    std::string                  motion; /**< A motion's standard glTF in the data (docs/STANDARD_MOTIONS.md), if the converter wrote one. */
+    std::string                  motion; /**< A motion's or weights' standard glTF in the data (docs/STANDARD_MOTIONS.md). */
+    std::string                  pose;   /**< A bind pose's. */
+    bool                         empty = false; /**< A motion, weights or bind pose with nothing in it, which has no file. */
 };
 
 /** The name of the loaded bytes at `bytes`, as the converter names them; none where the data layer can't tell where they came from. */

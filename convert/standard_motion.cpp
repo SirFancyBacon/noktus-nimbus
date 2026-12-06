@@ -184,6 +184,20 @@ Bytes MotionGlb(std::span<const std::uint32_t> words, std::size_t channels) {
     return Glb(doc, writer.bin);
 }
 
+Bytes BindPoseGlb(std::span<const std::uint32_t> words) {
+    Bytes bin(words.size() * 4);
+    for (std::size_t i = 0; i < words.size(); i++) {
+        PutWord(bin, i * 4, words[i]);
+    }
+    const std::size_t count = words.size() / 16;
+    Json              doc = {{"asset", {{"version", "2.0"}, {"generator", kGenerator}}},
+                             {"buffers", Json::array({{{"byteLength", bin.size()}}})},
+                             {"bufferViews", Json::array({{{"buffer", 0}, {"byteLength", bin.size()}}})},
+                             {"accessors", Json::array({{{"bufferView", 0}, {"componentType", 5126}, {"count", count}, {"type", "MAT4"}}})},
+                             {"extras", {{"dark_cloud_bind_pose", {{"version", 1}, {"matrices", 0}}}}}};
+    return Glb(doc, bin);
+}
+
 bool IsMotionGlbPath(std::string_view path) {
     // "motions/", sixteen hex digits, "-", a count, ".glb".
     constexpr std::string_view folder = "motions/";

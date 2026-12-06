@@ -47,7 +47,9 @@ struct Kept {
     std::size_t                                        bytes = 0;
 
     static std::size_t Size(const Records *records) {
-        return records == nullptr ? 0 : records->channels.size() * sizeof(records->channels[0]) + records->keys.size() * sizeof(records->keys[0]);
+        return records == nullptr ? 0
+                                  : records->channels.size() * sizeof(records->channels[0]) + records->keys.size() * sizeof(records->keys[0]) +
+                                        records->matrices.size() * sizeof(records->matrices[0]);
     }
 
     // Under the lock: what's kept for `file`, if anything (none for a file that couldn't be read), as now most recently asked for.
@@ -88,23 +90,35 @@ Kept &Motions() {
     return kept;
 }
 
-// A motion's records from its file, or as kept.
+// A motion's or weights' records from its file, or a bind pose's matrices from its, or as kept.
 std::shared_ptr<const Records> Read(const model_index::Entry &entry) {
-    Kept &kept = Motions();
+    const bool         pose = entry.motion.empty();
+    const std::string &path = pose ? entry.pose : entry.motion;
+    Kept              &kept = Motions();
     {
         std::lock_guard guard(kept.lock);
-        if (auto held = kept.Take(entry.motion)) {
+        if (auto held = kept.Take(path)) {
             return std::move(*held);
         }
     }
     std::vector<std::uint8_t>      glb;
     std::string                    why = "the data has no such file";
-    std::shared_ptr<const Records> records = DataReadReadFile(entry.motion, glb) ? ReadOrSay(glb, &why) : nullptr;
+    std::shared_ptr<const Records> records;
+    if (DataReadReadFile(path, glb)) {
+        if (!pose) {
+            records = ReadOrSay(glb, &why);
+        } else if (std::optional<std::vector<std::uint32_t>> matrices = noktus::convert::ReadBindPoseGlb(glb, &why)) {
+            auto read = std::make_shared<Records>();
+            read->bind = true;
+            read->matrices = std::move(*matrices);
+            records = std::move(read);
+        }
+    }
     if (!records) {
-        std::println(stderr, "standard motions: {} ({}): {}; the motion isn't played", entry.motion, entry.alias, why);
+        std::println(stderr, "standard motions: {} ({}): {}; it isn't played", path, entry.alias, why);
     }
     std::lock_guard guard(kept.lock);
-    kept.Keep(entry.motion, records);
+    kept.Keep(path, records);
     return records;
 }
 
@@ -120,13 +134,19 @@ std::shared_ptr<const Records> Find(const void *bytes) {
         return nullptr;
     }
     const std::optional<model_index::Entry> entry = model_index::Find(*alias);
-    if (!entry || entry->motion.empty()) {
+    if (entry && entry->empty) {
+        // Nothing in it, as the disc's file has nothing: empty lists, or a bind pose of no matrices.
+        auto none = std::make_shared<Records>();
+        none->bind = entry->kind == "bind_poses";
+        return none;
+    }
+    if (!entry || (entry->motion.empty() && entry->pose.empty())) {
         return nullptr;
     }
     model_index::ByName(bytes, *entry);
     std::shared_ptr<const Records> records = Read(*entry);
     // As the packs' model files change it (data/pack_motions.hpp), where one does.
-    if (records) {
+    if (records && !records->bind) {
         if (auto changed = pack_motions::Apply(entry->alias, *records)) {
             return changed;
         }

@@ -25,7 +25,14 @@ namespace noktus::convert {
 /** The motion whose records are `words` (MotionRecords: `channels` rows of four words, then every key's eight words) as a .glb. */
 Bytes MotionGlb(std::span<const std::uint32_t> words, std::size_t channels);
 
-/** Where it lies in the data: "motions/<FNV-1a of its words>-<how many>.glb", so a motion the disc holds in several files is one file. */
+/**
+ * A bind pose (a .bbp: each frame's matrix at rest, sixteen words) as a .glb: the matrices a MAT4 float accessor that
+ * `extras.dark_cloud_bind_pose` (version 1) names, so a standard reader takes it and the game reads its words back exactly.
+ */
+Bytes BindPoseGlb(std::span<const std::uint32_t> words);
+
+/** Where it lies in the data: "motions/<FNV-1a of its words>-<how many>.glb", so a motion the disc holds in several files is one file. A
+ *  weights file and a bind pose are named the same way. */
 std::string MotionGlbPath(std::span<const std::uint32_t> words);
 
 /** Whether `path` is named as MotionGlbPath names a motion's file: the converter removes only those it no longer writes. */
@@ -43,5 +50,8 @@ struct MotionWords {
  * whole lists. Every index and range is checked, so a damaged or crafted file is refused, never read past.
  */
 std::optional<MotionWords> ReadMotionGlb(std::span<const std::uint8_t> glb, std::string *why = nullptr);
+
+/** A bind pose's words (sixteen a matrix) as BindPoseGlb wrote them; none, with the reason in `why`, where it isn't one or isn't whole. */
+std::optional<std::vector<std::uint32_t>> ReadBindPoseGlb(std::span<const std::uint8_t> glb, std::string *why = nullptr);
 
 } // namespace noktus::convert

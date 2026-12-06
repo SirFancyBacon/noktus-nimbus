@@ -326,6 +326,38 @@ MotionWords Read(Span file) {
 
 } // namespace
 
+std::optional<std::vector<std::uint32_t>> ReadBindPoseGlb(std::span<const std::uint8_t> file, std::string *why) {
+    try {
+        Glb glb;
+        ReadGlb(file, glb);
+        const std::optional<Element> pose = Member(Member(glb.doc, "extras"), "dark_cloud_bind_pose");
+        if (!pose || !pose->is_object() || Unsigned(Member(pose, "version")) != 1) {
+            throw Refused{"no dark_cloud_bind_pose this game reads in its extras"};
+        }
+        const std::optional<std::size_t> at = Unsigned(Member(pose, "matrices"));
+        if (!at || *at >= glb.accessors.size()) {
+            throw Refused{"its matrices aren't an accessor it has"};
+        }
+        const Element accessor = glb.accessors[*at];
+        const std::optional<std::size_t> count = Unsigned(Member(accessor, "count"));
+        if (Unsigned(Member(accessor, "componentType")) != 5126 || !IsText(Member(accessor, "type"), "MAT4") || !count || *count == 0 ||
+            Unsigned(Member(accessor, "byteOffset")).value_or(0) != 0 || Member(accessor, "sparse")) {
+            throw Refused{"its matrices aren't the floats they should be"};
+        }
+        const Span                 matrices = View(glb, Member(accessor, "bufferView"), 64, *count);
+        std::vector<std::uint32_t> words(matrices.size() / 4);
+        for (std::size_t i = 0; i < words.size(); i++) {
+            words[i] = WordAt(matrices, i * 4);
+        }
+        return words;
+    } catch (const Refused &refused) {
+        if (why != nullptr) {
+            *why = refused.what;
+        }
+    }
+    return std::nullopt;
+}
+
 std::optional<MotionWords> ReadMotionGlb(std::span<const std::uint8_t> glb, std::string *why) {
     try {
         return Read(glb);

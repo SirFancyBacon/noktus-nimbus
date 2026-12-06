@@ -17,9 +17,9 @@ namespace noktus::convert {
  * (model_handles.hpp), the game reading every model from its converted documents; surface detail's maps with them. 4 (2026-12-06): every
  * motion played from its standard glTF (motions/, docs/STANDARD_MOTIONS.md), its records no longer in motion_records.bin nor its keys in the
  * model documents. 5 (2026-12-06): no clips in the bundles (export-model makes them, by each bundle's `.clips.json`), so data a build of
- * layout 4 set up is made again, smaller.
+ * layout 4 set up is made again, smaller. 6 (2026-12-06): weights and bind poses as standard glTF too (motions/), motion_records.bin gone.
  */
-constexpr int kDataVersion = 5;
+constexpr int kDataVersion = 6;
 
 /**
  * The syntax of the profiles' commands the game renders back into a configuration's text (route C, C6), marked on each profile and cloth

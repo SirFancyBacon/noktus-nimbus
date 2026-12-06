@@ -16,6 +16,7 @@
 #include <limits>
 #include <map>
 #include <print>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -297,31 +298,72 @@ TEST(StandardMotions, StandardReadersTakeThem) {
     EXPECT_EQ(channels, 0u);
 }
 
-// Every motion a setup converted, read by the game from its glTF, is its records, word for word, and a standard reader takes every file. The
-// records are those of data set up before layout 4 (DC_MOTION_RECORDS, its folder; else the data's own, where it still has them), from the
-// same disc: since layout 4 a motion is its file alone.
+// Every motion, weights file and bind pose a setup converted, read by the game from its glTF, is its records, word for word, and a standard
+// reader takes every file. The records are those of data set up before layout 6 (DC_MOTION_RECORDS, its folder): since then each is its
+// file alone.
 TEST(StandardMotions, EveryMotionInTheDataIsItsRecords) {
     const char *root = std::getenv("DC_MODEL_DATA");
+    const char *older = std::getenv("DC_MOTION_RECORDS");
     if (root == nullptr) {
-        GTEST_SKIP() << "Set DC_MODEL_DATA to data the converter has set up";
+        GTEST_SKIP() << "Set DC_MODEL_DATA to data the converter has set up (and DC_MOTION_RECORDS to data set up before layout 6)";
     }
     const std::filesystem::path base(root);
-    if (!std::filesystem::exists(base / "motions")) {
-        GTEST_SKIP() << "DC_MODEL_DATA has no motions/: set it up again with this converter";
+    if (older == nullptr) {
+        // Without older data: every file the data names reads whole, and a standard reader takes it.
+        const Json  index = Json::parse(ReadAll(base / "models.json"));
+        std::size_t read = 0;
+        std::set<std::string> checked;
+        for (const auto &[alias, entry] : index.items()) {
+            for (const char *key : {"motion", "pose"}) {
+                if (!entry.contains(key) || !checked.insert(entry[key].get<std::string>()).second) {
+                    continue;
+                }
+                const std::vector<std::uint8_t> glb = ReadAll(base / entry[key].get<std::string>());
+                std::string                     why;
+                const bool                      whole = std::string_view(key) == "pose" ? noktus::convert::ReadBindPoseGlb(glb, &why).has_value()
+                                                                                         : Decode(glb, &why) != nullptr;
+                EXPECT_TRUE(whole) << entry[key] << ": " << why;
+                EXPECT_EQ(GltfProblem(glb), "") << entry[key];
+                read++;
+            }
+        }
+        EXPECT_GT(read, 0u);
+        std::println("{} files read whole (set DC_MOTION_RECORDS to compare them with older data's records)", read);
+        return;
     }
-    const char                 *older = std::getenv("DC_MOTION_RECORDS");
-    const std::filesystem::path records_base = older != nullptr ? std::filesystem::path(older) : base;
+    const std::filesystem::path records_base(older);
     const Json                      index = Json::parse(ReadAll(base / "models.json"));
-    const Json                      records_index = older != nullptr ? Json::parse(ReadAll(records_base / "models.json")) : index;
+    const Json                      records_index = Json::parse(ReadAll(records_base / "models.json"));
     const std::vector<std::uint8_t> store = ReadAll(records_base / "motion_records.bin");
     std::map<std::string, std::shared_ptr<const Records>> files;
-    std::size_t                                           entries = 0;
+    std::map<std::string, std::vector<std::uint32_t>>     poses;
+    std::size_t                                           motions = 0, bind_poses = 0;
     for (const auto &[alias, entry] : records_index.items()) {
-        const std::string kind = entry.value("kind", "");
-        if (!entry.contains("records") || entry["records"].contains("matrices") || (kind != "animations" && kind != "motion_channels")) {
+        if (!entry.contains("records")) {
             continue;
         }
         ASSERT_TRUE(index.contains(alias)) << alias << " isn't in the data";
+        const Json        &place = entry["records"];
+        const std::size_t  offset = place["offset"].get<std::size_t>();
+        if (place.contains("matrices")) {
+            ASSERT_TRUE(index[alias].contains("pose")) << alias << " is a bind pose without its glTF";
+            const std::string path = index[alias]["pose"].get<std::string>();
+            if (!poses.contains(path)) {
+                const std::vector<std::uint8_t> glb = ReadAll(base / path);
+                std::string                     why;
+                const auto                      read = noktus::convert::ReadBindPoseGlb(glb, &why);
+                ASSERT_TRUE(read) << path << ": " << why;
+                EXPECT_EQ(GltfProblem(glb), "") << path;
+                poses[path] = *read;
+            }
+            const std::size_t words = place["matrices"].get<std::size_t>() * 16;
+            ASSERT_LE(offset + words * 4, store.size()) << alias;
+            std::vector<std::uint32_t> expected(words);
+            std::memcpy(expected.data(), store.data() + offset, words * 4);
+            EXPECT_EQ(poses[path], expected) << alias;
+            bind_poses++;
+            continue;
+        }
         ASSERT_TRUE(index[alias].contains("motion")) << alias << " has records but no glTF";
         const std::string path = index[alias]["motion"].get<std::string>();
         auto             &records = files[path];
@@ -332,10 +374,8 @@ TEST(StandardMotions, EveryMotionInTheDataIsItsRecords) {
             ASSERT_TRUE(records) << path << ": " << why;
             EXPECT_EQ(GltfProblem(glb), "") << path;
         }
-        const Json         &place = entry["records"];
-        const std::size_t   offset = place["offset"].get<std::size_t>();
-        const std::size_t   rows = place["channels"].get<std::size_t>();
-        const std::size_t   keys = place["keys"].get<std::size_t>();
+        const std::size_t rows = place["channels"].get<std::size_t>();
+        const std::size_t keys = place["keys"].get<std::size_t>();
         ASSERT_LE(offset + (rows * 4 + keys * 8) * 4, store.size()) << alias;
         Records expected;
         expected.channels.resize(rows);
@@ -344,17 +384,39 @@ TEST(StandardMotions, EveryMotionInTheDataIsItsRecords) {
         std::memcpy(expected.keys.data(), store.data() + offset + rows * 16, keys * 32);
         EXPECT_EQ(records->channels, expected.channels) << alias;
         EXPECT_EQ(records->keys, expected.keys) << alias;
-        entries++;
+        motions++;
     }
-    if (entries == 0 && older == nullptr) {
-        GTEST_SKIP() << "The data's motions have no records (layout 4): set DC_MOTION_RECORDS to data set up before it";
+    EXPECT_GT(motions, 0u);
+    EXPECT_GT(bind_poses, 0u);
+    EXPECT_FALSE(std::filesystem::exists(base / "motion_records.bin")) << "since layout 6 the data has no records' store";
+    std::println("{} motions and weights read from {} files, {} bind poses from {}, each its records", motions, files.size(), bind_poses,
+                 poses.size());
+}
+
+// A bind pose's matrices come back word for word, and a file cut short or changed anywhere is refused or read, never read past.
+TEST(StandardMotions, BindPosesComeBackWordForWord) {
+    std::vector<std::uint32_t> words;
+    for (std::uint32_t i = 0; i < 3 * 16; i++) {
+        words.push_back(Word(static_cast<float>(i) * 0.5f - 3.0f));
     }
-    EXPECT_GT(entries, 0u);
-    // Since layout 4, nothing of a motion's is in motion_records.bin.
-    for (const auto &[alias, entry] : index.items()) {
-        EXPECT_FALSE(entry.contains("motion") && entry.contains("records")) << alias << " is both a file and records";
+    words[5] = 0x80000000u; // -0
+    const auto        glb = noktus::convert::BindPoseGlb(words);
+    const std::vector<std::uint8_t> file(glb.begin(), glb.end());
+    std::string       why;
+    const auto        read = noktus::convert::ReadBindPoseGlb(file, &why);
+    ASSERT_TRUE(read) << why;
+    EXPECT_EQ(*read, words);
+    EXPECT_EQ(GltfProblem(file), "");
+    for (std::size_t size = 0; size < file.size(); size++) {
+        EXPECT_FALSE(noktus::convert::ReadBindPoseGlb(std::span(file.data(), size))) << "cut to " << size;
     }
-    std::println("{} motions read from {} files, each its records", entries, files.size());
+    for (std::size_t at = 0; at < file.size(); at++) {
+        auto bad = file;
+        bad[at] ^= 0xFF;
+        if (const auto damaged = noktus::convert::ReadBindPoseGlb(bad)) {
+            EXPECT_EQ(damaged->size() % 16, 0u) << at;
+        }
+    }
 }
 
 TEST(StandardMotions, ChannelsThatWouldBeBadGltfKeepTheirWords) {
@@ -487,7 +549,7 @@ TEST(StandardMotions, FoundByNameAndKept) {
     ASSERT_EQ(LoadFile2(name.data(), reinterpret_cast<u_int *>(buffer.data()), &size, 0), 1);
     testing::internal::CaptureStderr();
     EXPECT_FALSE(dc::data::standard_motions::Find(buffer.data()));
-    EXPECT_TRUE(testing::internal::GetCapturedStderr().contains("motions/0123456789abcdef-40.glb (walk.mot): not a glTF binary; the motion isn't played"));
+    EXPECT_TRUE(testing::internal::GetCapturedStderr().contains("motions/0123456789abcdef-40.glb (walk.mot): not a glTF binary; it isn't played"));
 
     DataReadReset();
     fs::remove_all(dir);

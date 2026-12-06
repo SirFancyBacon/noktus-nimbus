@@ -26,6 +26,7 @@
 #include "data/model_scenes.hpp"
 #include "data/motion_records.hpp"
 #include "data/pack_models.hpp"
+#include "data/standard_motions.hpp"
 #include "model_handles.hpp"
 #include "data/profiles.hpp"
 #include "data_fixture.hpp"
@@ -571,7 +572,7 @@ TEST(ModelIndex, EverySourceIsNamedAsTheGameLoadsIt) {
             // Route C, C5: a motion's, weights' or bind pose's records are the file's words, as CreateAnimeDataEX reads them.
             if (const std::string kind = entry.value("kind", "");
                 kind == "animations" || kind == "motion_channels" || kind == "weights" || kind == "bind_poses") {
-                const auto records = motion_records::Find(start);
+                const auto records = standard_motions::Find(start);
                 if (!records) {
                     motions_without_records.push_back(alias);
                 } else if (const std::string differs = motion_records::Differ(*records, start, entry.value("size", std::size_t{0})); !differs.empty()) {

@@ -1,11 +1,7 @@
 #include "data/motion_records.hpp"
 
 #include <cstring>
-#include <mutex>
 #include <format>
-
-#include "data/data_read.hpp"
-#include "data/model_index.hpp"
 
 namespace dc::data::motion_records {
 
@@ -17,75 +13,7 @@ std::uint32_t WordAt(const void *bytes, std::size_t at) {
     return value;
 }
 
-constexpr std::uint64_t kHeader = 16;
-
-// The store's words after its header, if it's one this game reads ("MREC", version 1); none otherwise. Read once a data generation.
-std::uint64_t StoreWords() {
-    static std::mutex    lock;
-    static std::uint64_t generation = ~0ull;
-    static std::uint64_t words = 0;
-    std::lock_guard      guard(lock);
-    if (const std::uint64_t now = DataReadGeneration(); generation != now) {
-        generation = now;
-        words = 0;
-        std::array<std::uint8_t, kHeader> header{};
-        if (DataReadReadRange("motion_records.bin", 0, header) && std::memcmp(header.data(), "MREC", 4) == 0 && WordAt(header.data(), 4) == 1) {
-            words = WordAt(header.data(), 8);
-        }
-    }
-    return words;
-}
-
 } // namespace
-
-std::shared_ptr<const Records> Find(const void *bytes) {
-    const std::optional<std::string> alias = model_index::AliasOf(bytes);
-    if (!alias) {
-        return nullptr;
-    }
-    const std::optional<model_index::Entry> entry = model_index::Find(*alias);
-    // By its name (C8.2): the game reads no motion format.
-    if (!entry || !entry->records) {
-        return nullptr;
-    }
-    model_index::ByName(bytes, *entry);
-    const model_index::MotionPlace &place = *entry->records;
-    // Within the store, as its header says it runs, so an entry's words can't make the game reserve past it.
-    const std::uint64_t held = StoreWords();
-    if (place.channels > held || place.keys > held || place.matrices > held) {
-        return nullptr;
-    }
-    const std::uint64_t        words = place.bind ? place.matrices * 16 : place.channels * 4 + place.keys * 8;
-    if (place.offset < kHeader || (place.offset - kHeader) / 4 + words > held || place.offset % 4 != 0) {
-        return nullptr;
-    }
-    std::vector<std::uint8_t>  range(words * 4);
-    if (!range.empty() && !DataReadReadRange("motion_records.bin", place.offset, range)) {
-        return nullptr;
-    }
-    auto records = std::make_shared<Records>();
-    records->alias = entry->alias;
-    records->bind = place.bind;
-    if (place.bind) {
-        records->matrices.resize(words);
-        std::memcpy(records->matrices.data(), range.data(), range.size());
-        return records;
-    }
-    records->channels.resize(place.channels);
-    records->keys.resize(place.keys);
-    std::memcpy(records->channels.data(), range.data(), place.channels * 16);
-    if (place.keys > 0) {
-        std::memcpy(records->keys.data(), range.data() + place.channels * 16, place.keys * 32);
-    }
-    std::uint64_t counted = 0;
-    for (const std::array<std::uint32_t, 4> &channel : records->channels) {
-        counted += channel[3];
-    }
-    if (counted != place.keys || records->channels.empty()) {
-        return nullptr;
-    }
-    return records;
-}
 
 std::string Differ(const Records &records, const void *bytes, std::size_t size) {
     if (records.bind) {

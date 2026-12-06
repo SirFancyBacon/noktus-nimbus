@@ -73,17 +73,12 @@ void Fresh() {
             if (value.contains("motion") && value["motion"].is_string()) {
                 entry.motion = value["motion"].get<std::string>();
             }
+            if (value.contains("pose") && value["pose"].is_string()) {
+                entry.pose = value["pose"].get<std::string>();
+            }
+            entry.empty = value.value("empty", false) == true;
             if (value.contains("crc32") && value["crc32"].is_number_unsigned()) {
                 entry.crc32 = value["crc32"].get<std::uint32_t>();
-            }
-            if (value.contains("records") && value["records"].is_object() && value["records"].value("offset", nlohmann::json()).is_number_unsigned()) {
-                const nlohmann::json &records = value["records"];
-                const auto            count = [&](const char *key) { return records.contains(key) && records[key].is_number_unsigned() ? records[key].get<std::uint64_t>() : 0; };
-                entry.records = MotionPlace{.offset = records["offset"].get<std::uint64_t>(),
-                                            .channels = count("channels"),
-                                            .keys = count("keys"),
-                                            .matrices = count("matrices"),
-                                            .bind = records.contains("matrices")};
             }
             if (value.contains("size") && value["size"].is_number_unsigned()) {
                 entry.size = value["size"].get<std::uint64_t>();
