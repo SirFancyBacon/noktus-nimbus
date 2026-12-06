@@ -27,6 +27,7 @@
 #include "index.hpp"
 #include "ktx2.hpp"
 #include "model_clips.hpp"
+#include "pack_motion.hpp"
 #include "png.hpp"
 #include "standard_motion.hpp"
 
@@ -434,38 +435,6 @@ private:
     }
 };
 
-/** A motion's channels from its words (convert/standard_motion.hpp), as the model stage reads a motion file (model_records.cpp, ReadChannels):
- *  a lane that isn't a number reads 0, and its key keeps its words. */
-std::vector<MotionChannel> ChannelsOf(const MotionWords &words, const std::string &alias) {
-    std::vector<MotionChannel> channels;
-    channels.reserve(words.channels.size());
-    std::size_t key = 0;
-    for (const std::array<std::uint32_t, 4> &row : words.channels) {
-        MotionChannel channel;
-        channel.alias = alias;
-        channel.frame = static_cast<std::int32_t>(row[0]);
-        channel.target = static_cast<std::int32_t>(row[1]);
-        channel.type = static_cast<std::int32_t>(row[2]);
-        channel.keys.resize(row[3]);
-        for (MotionKey &out : channel.keys) {
-            const std::array<std::uint32_t, 8> &in = words.keys.at(key++);
-            out.frame = in[0];
-            out.reserved = {in[1], in[2], in[3]};
-            bool numbers = true;
-            for (std::size_t lane = 0; lane < 4; lane++) {
-                const float value = std::bit_cast<float>(in[4 + lane]);
-                numbers = numbers && std::isfinite(value);
-                out.value[lane] = std::isfinite(value) ? value : 0.0f;
-            }
-            if (!numbers) {
-                out.words = std::array<std::uint32_t, 4>{in[4], in[5], in[6], in[7]};
-            }
-        }
-        channels.push_back(std::move(channel));
-    }
-    return channels;
-}
-
 /** `made`'s accessors, buffer views, animations and buffer added to the bundle's (`gltf`, its one buffer `bin`), their indices moved past its. */
 void AddClips(Json &gltf, Bytes &bin, GltfDocument made) {
     const auto size = [&](const char *list) { return gltf.contains(list) && gltf[list].is_array() ? gltf[list].size() : std::size_t{0}; };
@@ -733,7 +702,7 @@ struct Exporting {
         if (!words) {
             Fail("{}: {}", path, why);
         }
-        return std::make_shared<const std::vector<MotionChannel>>(ChannelsOf(*words, alias));
+        return std::make_shared<const std::vector<MotionChannel>>(ChannelsOfWords(*words, alias));
     }
 
     // The bundle's clips, made from its motions as the model stage made them (its `.clips.json`, docs/STANDARD_MOTIONS.md): a builder for

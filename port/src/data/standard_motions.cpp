@@ -10,6 +10,7 @@
 
 #include "data/data_read.hpp"
 #include "data/model_index.hpp"
+#include "data/pack_motions.hpp"
 #include "standard_motion.hpp"
 
 namespace dc::data::standard_motions {
@@ -87,6 +88,26 @@ Kept &Motions() {
     return kept;
 }
 
+// A motion's records from its file, or as kept.
+std::shared_ptr<const Records> Read(const model_index::Entry &entry) {
+    Kept &kept = Motions();
+    {
+        std::lock_guard guard(kept.lock);
+        if (auto held = kept.Take(entry.motion)) {
+            return std::move(*held);
+        }
+    }
+    std::vector<std::uint8_t>      glb;
+    std::string                    why = "the data has no such file";
+    std::shared_ptr<const Records> records = DataReadReadFile(entry.motion, glb) ? ReadOrSay(glb, &why) : nullptr;
+    if (!records) {
+        std::println(stderr, "standard motions: {} ({}): {}; the motion isn't played", entry.motion, entry.alias, why);
+    }
+    std::lock_guard guard(kept.lock);
+    kept.Keep(entry.motion, records);
+    return records;
+}
+
 } // namespace
 
 std::shared_ptr<const Records> Decode(std::span<const std::uint8_t> glb, std::string *why) {
@@ -103,21 +124,13 @@ std::shared_ptr<const Records> Find(const void *bytes) {
         return nullptr;
     }
     model_index::ByName(bytes, *entry);
-    Kept &kept = Motions();
-    {
-        std::lock_guard guard(kept.lock);
-        if (auto held = kept.Take(entry->motion)) {
-            return std::move(*held);
+    std::shared_ptr<const Records> records = Read(*entry);
+    // As the packs' model files change it (data/pack_motions.hpp), where one does.
+    if (records) {
+        if (auto changed = pack_motions::Apply(entry->alias, *records)) {
+            return changed;
         }
     }
-    std::vector<std::uint8_t>      glb;
-    std::string                    why = "the data has no such file";
-    std::shared_ptr<const Records> records = DataReadReadFile(entry->motion, glb) ? ReadOrSay(glb, &why) : nullptr;
-    if (!records) {
-        std::println(stderr, "standard motions: {} ({}): {}; the motion isn't played", entry->motion, entry->alias, why);
-    }
-    std::lock_guard guard(kept.lock);
-    kept.Keep(entry->motion, records);
     return records;
 }
 

@@ -76,8 +76,8 @@ again reads none of its motions again; a file that can't be read is kept as such
 anew.
 
 A motion's file is trusted as the disc's files were: the reader refuses a file it can't place whole, but the frames and targets its
-rows name are the game's to index with (`AnimeDataInit`, `MotionProc`), unchecked against the model. A datapack's own motion would need
-them bounded first (section 5).
+rows name are the game's to index with (`AnimeDataInit`, `MotionProc`), unchecked against the model; a pack's changes are bounded by
+construction (section 6).
 
 ## 4. Measured
 
@@ -152,10 +152,49 @@ PAL disc, 2026-12-05, commit a7a0de9c with this change, set up by the launcher (
 3. **Weights and bind poses** (proposed, with the model work). They belong to the skins: glTF's own joints, weights and inverse bind
    matrices, read back as the game's words in the same way.
 
-## 6. To verify
+## 6. From packs
+
+A pack changes the game's animations as it changes a model (MODEL_FRAMEWORK.md section 6): export the model (the launcher's Mods page,
+Export models), change its actions in a tool such as Blender, and put the file in a pack at the path it was exported to
+(`chara/c01d/c01d.glb` for Toan). The model's clips are the game's motions cut by action, so the game takes each action of the file back
+into its motion (`convert/pack_motion.hpp`, `port/src/data/pack_motions.hpp`):
+
+- **What's an edit.** Each animation of the file named as one of the model's actions (as export-model names them: `walk`,
+  `c01dhashigo/climb_up_start`; names match exactly) is compared with the clip export-model makes from the game's motion, channel by
+  channel at every frame of the action, within 1e-4. A frame whose channels all agree keeps the game's keys word for word, so a file
+  exported and put back unchanged changes nothing. A frame two actions share (one's last, the next one's first) isn't an edit of either
+  on its own. A channel the file leaves out is the game's (not the node's own resting value in the file).
+- **What an edit becomes.** An edited frame gets a key at every frame of its action from the file's pose: its translation, and its basis
+  (the node's rotation and scale, times its shear helper's, `<frame>.rotation`) split into the game's scale after rotation. A pose the
+  game can't hold (glTF stretching along a turned axis, a helped frame's own node turned) is the nearest it can, and said. The game's
+  value is kept as a key a frame either side of the action, so the actions beside it play as before; a frame the motion didn't move gets
+  a list of its own, resting either side.
+- **What isn't.** Only frames' rotation, scale and translation: shape keys (morph weights), cameras, materials and visibility stay the
+  game's. A node that isn't one of the model's frames (by its whole name, else its name before its codes, ASCII case aside) is said and
+  left out: new bones and new actions come later. A frame higher than any the motion moves isn't given a list (a model the motion plays on
+  may not have it), nor the turn of a frame scaled at rest whose scale keys lean on its resting basis.
+- **Which models.** A pack's file stands for the model at its path and every model of the same bytes (a character's copies in the
+  dungeons' packs), as for drawing; its edits go into every motion those models' clips are of, so every other model that plays such a
+  motion (another character or a villager sharing it) moves as edited too. Where two files change one motion, each changes it in turn
+  (by the bundles' order, not the packs').
+- **When.** Read only while a pack holds a model. As the game starts, a thread of its own works out every such motion (Toan's 196 in
+  1.1 s on the desktop, 2026-12-06), so a load finds it ready; a load before it's done works its motion out itself (about 3 ms a motion,
+  and longer the first time, as it reads the packed models' bundles' clips, which the thread may be reading already). Pack files are read
+  apart from that, and let go once the thread is done. A file that can't be read whole (a chunk or an accessor past its bytes, a
+  `.gltf`'s buffer that isn't in its pack, over 256 MB with its buffers) changes nothing, and the log says so (`datapacks: <file>: ...`), as it says
+  each motion a file changes; a `.gltf`'s buffers are read much as drawing reads them (escaped names, `data:` URIs; never above the data's root). The thread is stopped
+  as the game exits.
+- **Tools.** A tool should keep the action's key times: Blender's glTF exporter samples at the scene's frame rate (24 by default), so set
+  it to 30, or turn sampling off, or an unedited action reads as edited (posed the same, its keys no longer the game's).
+- **Checked** (PAL disc, 2026-12-06): every one of the 2,107 models with clips export-model writes, read back as a pack's, leaves every
+  motion it plays word for word (6,744 motions, 28,999 clips; `PackMotion.EveryExportReadBackChangesNothing`, with `DC_MODEL_DATA` and
+  `DC_MODEL_EXPORT`). Toan's export in a pack changes nothing; with his `ctr` raised in `idle`, Norune shows him standing above the
+  ground and his other actions as before.
+
+## 7. To verify
 
 - **glTF validity.** fastgltf's validation passes on every file (section 4); the Khronos validator hasn't been run on them.
 - **Tools.** Whether Blender imports a motion's `.glb` usefully on its own (nodes without meshes) hasn't been tried.
 - **Datapacks.** A pack's own `.mot` (not the bytes converted) is read by name as before (`model_index::ByName` says so): the game plays
-  the converted motion. A pack replacing a motion by its glTF needs its frames and targets bounded against the model first, and a form
-  decided (section 3).
+  the converted motion; a pack changes motions through a model's file (section 6). Blender's round trip (its importer and exporter on an
+  exported model, node names and local transforms kept) hasn't been tried.

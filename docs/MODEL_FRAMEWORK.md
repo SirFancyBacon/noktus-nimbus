@@ -512,6 +512,8 @@ shadow models stay the game's; the pack's model is drawn on them.
   picture is the pack's own pixels, repeating beyond 0 to 1 as glTF's default sampler does. `KHR_texture_transform` isn't read.
 - **Cloth frames** (`cloth1` to `cloth3`, Toan's turban and poncho) are drawn by the cloth system: a pack's mesh on one is the cloth's
   shape where it's a grid of the cloth's size (section 8, "Packs' cloth"), and otherwise drawn on the frame beside the game's cloth.
+- **Animations.** The file's clips change the game's motions, action by action (STANDARD_MOTIONS.md section 6): an action put back
+  unchanged changes nothing.
 - **Not yet.** A frame is still culled by the game's model's bounds, and lit as its own first surface says. New bones and actions come
   later.
 - **Measured** on the PAL disc: Toan exported and put back unchanged draws as without the pack to the eye, the largest difference a few

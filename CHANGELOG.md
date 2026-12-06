@@ -15,6 +15,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
   a later version of the game, is pointed out. The game does and says the same as it starts.
 - The launcher's Mods page shows what the game found in the packs the last time it started: what couldn't be used, packs
   it didn't load, and where two packs change the same thing (the later one wins).
+- Mods can change animations: export a character, change its actions in Blender (a walk, an idle, a swing) and put the file in a mod
+  as for models; the game plays the changed actions and keeps the rest as they were. Only bones' turns, moves and scales for now.
 
 ### Changed
 

@@ -25,6 +25,7 @@
 #include "battlemenu/main_ring.hpp"
 #include "btsysscript.hpp"
 #include "data/data_read.hpp"
+#include "data/pack_motions.hpp"
 #include "dataread.hpp"
 #include "dataset.hpp"
 #include "dngstatusdata.hpp"
@@ -1004,6 +1005,8 @@ int RunGame([[maybe_unused]] int argc, [[maybe_unused]] char **argv) {
     qol::Load();
     // After the items and fishing: a quest document names items, and counts catches.
     quest::LoadDocuments();
+    // The packs' model files' changes to the motions, worked out while the game starts (docs/STANDARD_MOTIONS.md, "From packs").
+    data::pack_motions::Prepare();
     std::println(stderr, "documents: packs, strings and gameplay documents loaded in {:.1f} ms",
                  std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - documents_start).count());
     // For the launcher's Mods page: what the packs held that couldn't be used, and where two set the same thing.

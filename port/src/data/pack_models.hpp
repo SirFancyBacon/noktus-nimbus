@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "data/model_meshes.hpp"
+#include "platform/vfs.hpp"
 
 namespace dc::data::pack_models {
 
@@ -127,6 +128,16 @@ std::shared_ptr<const Model> Read(std::span<const std::uint8_t> file, std::strin
  * packs and the data stay as they are; null if none does, or it fails its checks (the log says which file and why, once).
  */
 std::shared_ptr<const Model> Find(const Identity &identity, std::span<const std::string> frames);
+
+/** A model a pack holds a file for: its bundle and scene, and the file (the highest-priority pack's at any path of its bytes, as Find reads). */
+struct Packed {
+    std::string bundle;
+    std::size_t scene = 0;
+    vfs::Ref    file;
+};
+
+/** Every model a pack holds a file for, whose motions the file's clips may change (data/pack_motions.hpp); none while no pack holds a model. */
+std::vector<Packed> PackedModels();
 
 /** Forgets what was read, for when the data or the packs change. */
 void Reset();

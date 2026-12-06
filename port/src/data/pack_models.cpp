@@ -490,6 +490,32 @@ std::shared_ptr<const Model> Find(const Identity &identity, std::span<const std:
     return FindUnlocked(identity, frames);
 }
 
+std::vector<Packed> PackedModels() {
+    const std::scoped_lock guard(lock);
+    Fresh();
+    std::vector<Packed> out;
+    if (!state.any) {
+        return out;
+    }
+    if (!state.indexed) {
+        ReadIndex();
+    }
+    // As FindUnlocked looks for each: the first model's path first, then the others of the same bytes.
+    for (const auto &[key, models] : state.models) {
+        std::vector<std::string> alternatives;
+        for (const Known &model : models) {
+            alternatives.push_back(model.path + ".glb");
+            alternatives.push_back(model.path + ".gltf");
+        }
+        if (const vfs::Ref file = platform::datapacks::FindFirst(alternatives)) {
+            for (const Known &model : models) {
+                out.push_back({model.bundle, model.scene, file});
+            }
+        }
+    }
+    return out;
+}
+
 Matrix Multiply(const Matrix &a, const Matrix &b) {
     return noktus::convert::Multiply(a, b);
 }
