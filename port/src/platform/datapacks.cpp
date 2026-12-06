@@ -2,6 +2,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <algorithm>
 #include <atomic>
 #include <fstream>
 #include <iterator>
@@ -15,6 +16,8 @@
 #include <unordered_map>
 #include <utility>
 
+#include "app/version.hpp"
+#include "noktus/pack_manifest.hpp"
 #include "platform/paths.hpp"
 
 namespace dc::platform::datapacks {
@@ -43,9 +46,15 @@ void Diagnostic(const std::filesystem::path &path, std::string_view message) {
     std::println(stderr, "datapacks: {}: {}", PathsDisplay(path), message);
 }
 
-std::vector<std::shared_ptr<const vfs::Mount>> ReadConfig(const std::filesystem::path &directory,
-                                                          const std::filesystem::path &shipped,
-                                                          const std::filesystem::path &config) {
+// A pack the player switched on, where it was found.
+struct Listed {
+    std::string                       folder;
+    std::filesystem::path             path;
+    std::shared_ptr<const vfs::Mount> mount;
+};
+
+std::vector<Listed> ReadConfig(const std::filesystem::path &directory, const std::filesystem::path &shipped,
+                               const std::filesystem::path &config) {
     std::ifstream stream(config, std::ios::binary);
     const auto    root = nlohmann::json::parse(stream, nullptr, false);
     const auto    version = root.is_object() ? root.find("schema_version") : root.end();
@@ -53,7 +62,7 @@ std::vector<std::shared_ptr<const vfs::Mount>> ReadConfig(const std::filesystem:
         !root.contains("load_order") || !root["load_order"].is_array()) {
         throw std::runtime_error("expected schema_version 1 and a load_order array");
     }
-    std::vector<std::shared_ptr<const vfs::Mount>> configured;
+    std::vector<Listed> configured;
     for (const auto &entry : root["load_order"]) {
         if (!entry.is_string()) {
             throw std::runtime_error("load_order entries must be pack names");
@@ -66,9 +75,9 @@ std::vector<std::shared_ptr<const vfs::Mount>> ReadConfig(const std::filesystem:
         // The player's own copy of a pack the game ships wins over the game's.
         std::error_code error;
         if (std::filesystem::is_directory(directory / name, error)) {
-            configured.push_back(vfs::OpenDirectory(directory / name, true));
+            configured.push_back({.folder = folder, .path = directory / name, .mount = vfs::OpenDirectory(directory / name, true)});
         } else if (!shipped.empty() && std::filesystem::is_directory(shipped / name, error)) {
-            configured.push_back(vfs::OpenDirectory(shipped / name, true));
+            configured.push_back({.folder = folder, .path = shipped / name, .mount = vfs::OpenDirectory(shipped / name, true)});
         } else {
             Diagnostic(directory / name, "pack is missing or not a folder; skipped");
         }
@@ -99,15 +108,29 @@ void Load(const std::filesystem::path &data_root, const std::filesystem::path &s
         }
         config = shipped / "datapacks.json";
     }
-    std::vector<std::shared_ptr<const vfs::Mount>> mounts;
+    std::vector<Listed> listed;
     try {
-        mounts = ReadConfig(directory, shipped, config);
+        listed = ReadConfig(directory, shipped, config);
     } catch (const std::exception &exception) {
         Diagnostic(config, std::string(exception.what()) + "; packs disabled");
         return;
     }
-    for (std::shared_ptr<const vfs::Mount> &mount : std::views::reverse(mounts)) {
-        Pack pack{.mount = std::move(mount), .files = {}};
+    // The packs checked together as the launcher checks them before starting: one whose dependencies fail (one needed and
+    // missing or too old, one it can't run with) isn't loaded; anything else wrong is said and the pack loads as ordered.
+    std::vector<noktus::packs::Manifest> manifests;
+    for (const Listed &pack : listed) {
+        std::ifstream manifest(pack.path / "modpack.json", std::ios::binary);
+        manifests.push_back(noktus::packs::ReadManifest(manifest ? nlohmann::json::parse(manifest, nullptr, false) : nlohmann::json(),
+                                                        pack.folder));
+    }
+    const noktus::packs::Check check = noktus::packs::CheckPacks(manifests, app::ReleaseVersion());
+    for (const noktus::packs::Finding &finding : check.findings) {
+        const auto found = std::ranges::find(listed, finding.folder, &Listed::folder);
+        Diagnostic(found != listed.end() ? found->path : PathsFromUtf8(finding.folder), finding.message);
+    }
+    std::erase_if(listed, [&check](const Listed &pack) { return check.refused.contains(pack.folder); });
+    for (Listed &entry : std::views::reverse(listed)) {
+        Pack pack{.mount = std::move(entry.mount), .files = {}};
         for (std::size_t entry = 0; entry < pack.mount->Count(); entry++) {
             pack.files.emplace(vfs::FoldKey(pack.mount->Name(entry)), entry);
         }

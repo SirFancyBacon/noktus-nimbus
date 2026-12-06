@@ -1,12 +1,14 @@
 #include "packs.hpp"
 
+#include <nlohmann/json.hpp>
+
 #include <algorithm>
 #include <fstream>
 #include <map>
 #include <string_view>
 #include <system_error>
 
-#include <nlohmann/json.hpp>
+#include "update.hpp"
 
 namespace noktus::launcher {
 
@@ -24,20 +26,12 @@ nlohmann::json ReadJson(const fs::path &path) {
     return nlohmann::json::parse(stream, nullptr, false);
 }
 
-std::string Text(const nlohmann::json &object, const char *key) {
-    const auto found = object.is_object() ? object.find(key) : object.end();
-    return found != object.end() && found->is_string() ? found->get<std::string>() : std::string();
-}
-
 void Describe(Pack &pack, const fs::path &folder) {
-    const nlohmann::json manifest = ReadJson(folder / "modpack.json");
-    pack.name = Text(manifest, "name");
-    pack.version = Text(manifest, "version");
-    pack.author = Text(manifest, "author");
-    pack.description = Text(manifest, "description");
-    if (pack.name.empty()) {
-        pack.name = pack.folder;
-    }
+    pack.manifest = noktus::packs::ReadManifest(ReadJson(folder / "modpack.json"), pack.folder);
+    pack.name = pack.manifest.name;
+    pack.version = pack.manifest.version;
+    pack.author = pack.manifest.author;
+    pack.description = pack.manifest.description;
 }
 
 // Each pack folder under one place, by folder name.
@@ -130,6 +124,16 @@ PackList ReadPacks(const Places &places) {
     std::ranges::sort(rest, [](const Pack &a, const Pack &b) { return a.name < b.name; });
     list.packs.insert(list.packs.end(), rest.begin(), rest.end());
     return list;
+}
+
+noktus::packs::Check CheckPacks(const std::vector<Pack> &packs) {
+    std::vector<noktus::packs::Manifest> on;
+    for (const Pack &pack : packs) {
+        if (pack.on && !pack.missing) {
+            on.push_back(pack.manifest);
+        }
+    }
+    return noktus::packs::CheckPacks(on, LauncherVersion());
 }
 
 bool WritePacks(const Places &places, const std::vector<Pack> &packs, std::string &error) {

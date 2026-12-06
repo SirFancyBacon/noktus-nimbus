@@ -8,6 +8,12 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ## Unreleased
 
+### Added
+
+- The launcher's Mods page says what's wrong with the packs switched on, as you switch and order them: a pack that needs
+  one that isn't on, or can't run with one that is, isn't loaded, and one that should come after another, or was made for
+  a later version of the game, is pointed out. The game does and says the same as it starts.
+
 ### Changed
 
 - Mods: a gameplay document's warnings now name the pack file they came from, Georama's and the fishing tables' unread fields are
@@ -16,6 +22,9 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
   that add to the same list all keep theirs; box lists can be changed floor by floor (docs/DOCUMENTS.md).
 - Mods: documents name dungeons and towns by ID (`vanilla:shipwreck`, `vanilla:norune`) and item table rows by item ID
   (`vanilla:repair_powder`), as they name items and monsters; numbers and bare names still read.
+- Mods: a pack's `modpack.json` (version 2) gives its ID, the mod API and game versions it was made for, its dependencies
+  (with version ranges, optional or incompatible) and the packs it loads after (docs/DOCUMENTS.md, "Packs"); version 1
+  still reads.
 
 ## 1.0.0-rc.4 (2026-12-06)
 

@@ -1,7 +1,9 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "kind": "datapack",
+  "id": "enhanced_fishing",
   "name": "Enhanced Fishing",
   "description": "Dark Cloud 2's bite and fight at every fishing spot, and Ruty's rods.",
-  "version": "0.1.0"
+  "version": "0.1.0",
+  "api": 1
 }

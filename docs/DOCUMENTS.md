@@ -4,6 +4,57 @@ The rules every gameplay document follows, whichever framework reads it: how a d
 version, what is reported, and how a pack's patch changes another's. Each framework's doc says what its documents
 hold. How packs are turned on and ordered is docs/ITEM_FRAMEWORK.md, "Datapacks".
 
+## Packs
+
+A pack is a folder in `datapacks/` (docs/ITEM_FRAMEWORK.md, "Datapacks"); its `modpack.json` says who it is and what
+it needs:
+
+```json
+{
+  "schema_version": 2,
+  "kind": "datapack",
+  "id": "bakery",
+  "name": "Bakery",
+  "version": "1.2.0",
+  "author": "Someone",
+  "description": "Bread in every dungeon.",
+  "api": 1,
+  "game": ">=1.0.0 <2.0.0",
+  "dependencies": [
+    { "id": "lures", "version": ">=0.2.0" },
+    { "id": "enhanced_fishing", "optional": true },
+    { "id": "no_bread", "incompatible": true }
+  ],
+  "load_after": ["qol"]
+}
+```
+
+- **`id`**: lower-case letters, digits and underscores; the folder's name when left out. Its items' IDs are best in the
+  same namespace (`bakery:rye_loaf`).
+- **`api`**: the mod API the pack was made for. This version serves 1 (`noktus::packs::kModApi`,
+  `include/noktus/pack_manifest.hpp`); a pack made for a later one is said to be, and loads all the same.
+- **`game`**: the game versions it was made for, shown to the player and said when the game is outside them; it
+  loads all the same, as `api` is what decides what a pack can rely on.
+- **`dependencies`**: packs it needs, each with a version range (`version`, left out for any). `optional` marks one it
+  uses when it's on and is fine without; `incompatible` one it can't run with. **`load_after`**: packs it goes after
+  when they're on, without needing them.
+- **`settings`**: kept for the pack settings to come; read without a word, for now unused.
+
+A range is comparisons separated by spaces (`>=`, `>`, `<=`, `<`, `=`, then a version), all of which must hold; a
+version alone means that version or later. Versions compare as semantic versions: `0.10.0` is after `0.9.0`, and a
+pre-release such as `1.2.0-rc.1` comes before `1.2.0`, so `"game": ">=1.0.0-0"` takes the release candidates of
+1.0.0 too where `">=1.0.0"` doesn't. A required dependency whose ID or range can't be read can't be met, and the pack
+isn't loaded; an optional or incompatible one that can't be read is left out, said.
+
+**A pack whose dependencies fail isn't loaded**: one it needs isn't on (or isn't loaded itself), or is outside the
+range it asks. A pack that needs it then isn't loaded either. Of two packs that can't run together, both otherwise
+loading, the earlier in the load order isn't loaded: the later wins, as it does everywhere. **The rest is said**, and
+the pack loads in the order the player chose: a pack it needs, uses or goes after that comes after it (with where to
+move it), an optional one outside its range, a later mod API or game, two packs with one ID, and what in a manifest
+can't be read. The launcher's Mods page shows all of it under each pack, as the player switches and orders them, and
+the game says the same in its log (`datapacks: <pack>: ...`) as it starts. A manifest of version 1 (a name, version,
+author and description) still reads; a folder without one is a pack named after its folder.
+
 ## Finding a document
 
 A gameplay document is a JSON object under `gameplay/` in a datapack or in the data, with a `kind` and a

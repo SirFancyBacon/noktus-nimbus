@@ -484,7 +484,10 @@ void ModsPage(Launcher &launcher) {
     if (list.packs.empty()) {
         ImGui::Spacing();
         ImGui::TextDisabled("No packs yet. A pack is a folder in the Mods folder.");
-    } else if (ImGui::BeginTable("packs", 5, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_SizingStretchProp)) {
+    }
+    // As the game will check them as it starts: the packs on, together, in this order.
+    const noktus::packs::Check check = CheckPacks(list.packs);
+    if (!list.packs.empty() && ImGui::BeginTable("packs", 5, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_SizingStretchProp)) {
         ImGui::TableSetupColumn("On", ImGuiTableColumnFlags_WidthFixed);
         ImGui::TableSetupColumn("Pack", ImGuiTableColumnFlags_WidthStretch, 3.0f);
         ImGui::TableSetupColumn("Version", ImGuiTableColumnFlags_WidthStretch, 1.0f);
@@ -498,7 +501,12 @@ void ModsPage(Launcher &launcher) {
             ImGui::TableNextColumn();
             launcher.packs_changed |= ImGui::Checkbox("##on", &pack.on);
             ImGui::TableNextColumn();
-            ImGui::TextUnformatted(pack.name.c_str());
+            // A pack the game won't load, for a dependency that fails, greyed as the game leaves it out.
+            if (pack.on && check.refused.contains(pack.folder)) {
+                ImGui::TextDisabled("%s", pack.name.c_str());
+            } else {
+                ImGui::TextUnformatted(pack.name.c_str());
+            }
             if (pack.missing) {
                 ImGui::SameLine();
                 ImGui::TextColored(ProblemColour(), "(missing)");
@@ -508,6 +516,15 @@ void ModsPage(Launcher &launcher) {
             }
             if (!pack.description.empty() && ImGui::IsItemHovered()) {
                 ImGui::SetTooltip("%s", pack.description.c_str());
+            }
+            if (pack.on) {
+                for (const noktus::packs::Finding &finding : check.findings) {
+                    if (finding.folder == pack.folder) {
+                        ImGui::PushStyleColor(ImGuiCol_Text, ProblemColour());
+                        ImGui::TextWrapped("%s", finding.message.c_str());
+                        ImGui::PopStyleColor();
+                    }
+                }
             }
             ImGui::TableNextColumn();
             ImGui::TextUnformatted(pack.version.c_str());

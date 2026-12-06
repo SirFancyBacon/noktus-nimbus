@@ -186,7 +186,7 @@ if(NOKTUS_LAUNCHER)
     set_target_properties(noktus_launcher PROPERTIES OUTPUT_NAME noktus-launcher)
     target_compile_features(noktus_launcher PRIVATE cxx_std_23)
     target_include_directories(noktus_launcher SYSTEM PRIVATE third_party)
-    target_link_libraries(noktus_launcher PRIVATE noktus_convert noktus_imgui SDL3::SDL3)
+    target_link_libraries(noktus_launcher PRIVATE noktus noktus_convert noktus_imgui SDL3::SDL3)
     # Its typeface (third_party/source-sans, under the SIL Open Font License).
     noktus_embed(noktus_launcher noktus::launcher kSourceSansRegular ${CMAKE_CURRENT_SOURCE_DIR}/third_party/source-sans/SourceSans3-Regular.ttf)
     noktus_embed(noktus_launcher noktus::launcher kSourceSansSemibold ${CMAKE_CURRENT_SOURCE_DIR}/third_party/source-sans/SourceSans3-Semibold.ttf)
