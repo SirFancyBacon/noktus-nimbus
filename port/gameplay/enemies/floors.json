@@ -55,7 +55,7 @@
         ],
         []
       ],
-      "dungeon": 0,
+      "dungeon": "vanilla:divine_beast_cave",
       "floors": [
         [
           "vanilla:cave_bat",
@@ -215,7 +215,7 @@
         ],
         []
       ],
-      "dungeon": 1,
+      "dungeon": "vanilla:wise_owl_forest",
       "floors": [
         [
           "vanilla:cannibal_plant",
@@ -392,7 +392,7 @@
         ],
         []
       ],
-      "dungeon": 2,
+      "dungeon": "vanilla:shipwreck",
       "floors": [
         [
           "vanilla:corcea",
@@ -567,7 +567,7 @@
         ],
         []
       ],
-      "dungeon": 3,
+      "dungeon": "vanilla:sun_and_moon_temple",
       "floors": [
         [
           "vanilla:mummy",
@@ -722,7 +722,7 @@
         ],
         []
       ],
-      "dungeon": 4,
+      "dungeon": "vanilla:moon_sea",
       "floors": [
         [
           "vanilla:hell_pockle",
@@ -921,7 +921,7 @@
         [],
         []
       ],
-      "dungeon": 5,
+      "dungeon": "vanilla:gallery_of_time",
       "floors": [
         [
           "vanilla:evil_bat",
@@ -1685,7 +1685,7 @@
         ],
         []
       ],
-      "dungeon": 6,
+      "dungeon": "vanilla:demon_shaft",
       "floors": [
         [
           "vanilla:mummy_enhanced",

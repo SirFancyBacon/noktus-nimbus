@@ -11,9 +11,10 @@ writes both documents as compiled, a starting point for a pack.
 | `gameplay/georama/parts.json` | `georama_parts` | each town's parts and elements | `EditPartsData`, `EditElementData` |
 | `gameplay/georama/atla.json` | `georama_atla` | each dungeon's Atla | `AtraAppearData` |
 
-Towns are `norune`, `matataki`, `queens`, `muska_lacka`, `yellow_drops` and `dark_heaven_castle`;
-their dungeons, in the same order, `divine_beast_cave`, `wise_owl_forest`, `shipwreck`,
-`sun_and_moon_temple`, `moon_sea` and `gallery_of_time`.
+Towns are named by their IDs (docs/DOCUMENTS.md, "IDs"), `vanilla:norune`, `vanilla:matataki`, `vanilla:queens`,
+`vanilla:muska_lacka`, `vanilla:yellow_drops` and `vanilla:dark_heaven_castle`; their dungeons, in the same order,
+`vanilla:divine_beast_cave`, `vanilla:wise_owl_forest`, `vanilla:shipwreck`, `vanilla:sun_and_moon_temple`,
+`vanilla:moon_sea` and `vanilla:gallery_of_time`. The bare names and the numbers documents gave before still read.
 
 ## Parts
 
@@ -23,7 +24,7 @@ their dungeons, in the same order, `divine_beast_cave`, `wise_owl_forest`, `ship
   "kind": "georama_parts",
   "towns": [
     {
-      "town": "norune",
+      "town": "vanilla:norune",
       "parts": [
         { "part": 14, "max": 25, "stackable": 10, "picture": 13, "name_message": 14, "kind": 0, "elements": [] },
         { "part": 1, "max": 1, "stackable": 0, "picture": 1, "name_message": 1, "kind": 1, "elements": [
@@ -56,7 +57,7 @@ A town's `elements` are its element records by number (0 to 99): each one's `pic
   "kind": "georama_atla",
   "dungeons": [
     {
-      "dungeon": "divine_beast_cave",
+      "dungeon": "vanilla:divine_beast_cave",
       "atla": [
         { "part": 14, "floor": "first_half", "count": 2 },
         { "element": 0, "floor": 1, "count": 1 }

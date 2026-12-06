@@ -23,9 +23,11 @@
 #include <system_error>
 #include <tuple>
 #include <type_traits>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
+#include "battlemenu.hpp"
 #include "btitem.hpp"
 #include "data/data_read.hpp"
 #include "dngstatusdata.hpp"
@@ -33,7 +35,6 @@
 #include "item/buildup.hpp"
 #include "item/dungeon_keys.hpp"
 #include "item/framework.hpp"
-#include "battlemenu.hpp"
 #include "itemdata.hpp"
 #include "localize/localize.hpp"
 #include "menu_misc.hpp"
@@ -349,7 +350,8 @@ Json Document(const Table &table) {
     Json rows = Json::array();
     for (const Row &item : table.items) {
         Json row = {
-            {"item_no", item.item}
+            {"item_no", item.item               },
+            {"id",      VanillaItemId(item.item)}
         };
         const unsigned char *bytes = table.CompiledRow(item);
         for (const Field &field : table.fields) {
@@ -385,11 +387,33 @@ struct Parsed {
     std::vector<std::optional<std::string>> models;
 };
 
-// A document's rows by item, each one this table holds and listed once.
+// A document's rows by item, each one this table holds and listed once. A row names its item by its ID ("vanilla:bread"), by
+// its item_no, or by both when they agree.
 std::map<int, const Json *> RowsByItem(const Table &table, const Json &document) {
-    std::map<int, const Json *> by_item;
+    std::map<int, const Json *>          by_item;
+    std::unordered_map<std::string, int> by_id;
+    for (const Row &known : table.items) {
+        by_id.emplace(VanillaItemId(known.item), known.item);
+    }
     for (const Json &row : native_config::Array(document, table.rows)) {
-        const int item = native_config::Int(row, "item_no");
+        int item = 0;
+        if (const auto id = row.find("id"); id != row.end()) {
+            if (!id->is_string()) {
+                throw std::runtime_error(std::format("an id {} is not an item ID", id->dump()));
+            }
+            const auto found = by_id.find(id->get<std::string>());
+            if (found == by_id.end()) {
+                throw std::runtime_error(std::format("{} is not one this table holds", id->get<std::string>()));
+            }
+            item = found->second;
+            if (row.contains("item_no") && native_config::Int(row, "item_no") != item) {
+                throw std::runtime_error(std::format("{} is item {}, not {}", found->first, item, native_config::Int(row, "item_no")));
+            }
+        } else if (row.contains("item_no")) {
+            item = native_config::Int(row, "item_no");
+        } else {
+            throw std::runtime_error("a row names no item: it needs its id or item_no");
+        }
         if (std::ranges::none_of(table.items, [item](const Row &known) { return known.item == item; })) {
             throw std::runtime_error(std::format("item {} is not one this table holds", item));
         }
@@ -425,7 +449,7 @@ void PutFields(const Table &table, const Row &item, const Json &row, unsigned ch
         }
     }
     for (const auto &[key, value] : row.items()) {
-        const bool known = key == "item_no" || (table.models && key == "model") ||
+        const bool known = key == "item_no" || key == "id" || (table.models && key == "model") ||
                            std::ranges::any_of(table.fields, [&key](const Field &field) { return key == field.name; });
         if (!known) {
             native_config::NoteUnknown(key);

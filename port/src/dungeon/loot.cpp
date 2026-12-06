@@ -21,6 +21,7 @@
 #include "item/host.hpp"
 #include "platform/native_config.hpp"
 #include "platform/paths.hpp"
+#include "world/ids.hpp"
 
 namespace dc::dungeon {
 
@@ -115,7 +116,7 @@ Json Document(const std::array<DungeonLoot, kDungeons> &loot) {
             turned_down[def != nullptr ? def->id : item::VanillaItemId(item)] = chance;
         }
         dungeons.push_back({
-            {"dungeon",           dungeon                  },
+            {"dungeon",           world::DungeonId(dungeon)},
             {"turned_down",       std::move(turned_down)   },
             {"chests",            ChestsJson(one.chests[0])},
             {"back_floor_chests", ChestsJson(one.chests[1])},
@@ -315,8 +316,8 @@ struct Reader {
 
     // A dungeon's row: every field for a full document, those it names for a patch.
     void Row(const Json &row, DungeonLoot &loot, bool every) {
-        const int         dungeon = native_config::Int(row, "dungeon");
-        const std::string where = std::format("dungeon {}", dungeon);
+        const int         dungeon = world::Dungeon(native_config::At(row, "dungeon"), "dungeon");
+        const std::string where(world::DungeonId(dungeon));
         const auto        field = [&](const char *name) -> const Json        *{
             if (const auto found = row.find(name); found != row.end()) {
                 return &*found;
@@ -363,10 +364,7 @@ struct Reader {
     static std::map<int, const Json *> Rows(const Json &document) {
         std::map<int, const Json *> rows;
         for (const Json &row : native_config::Array(document, "dungeons")) {
-            const int dungeon = native_config::Int(row, "dungeon");
-            if (dungeon < 0 || dungeon >= kDungeons) {
-                throw std::runtime_error(std::format("dungeon {} is not one from 0 to {}", dungeon, kDungeons - 1));
-            }
+            const int dungeon = world::Dungeon(native_config::At(row, "dungeon"), "dungeon");
             if (!rows.emplace(dungeon, &row).second) {
                 throw std::runtime_error(std::format("dungeon {} is listed twice", dungeon));
             }

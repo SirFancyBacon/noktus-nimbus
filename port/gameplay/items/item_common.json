@@ -3,6 +3,7 @@
   "records": [
     {
       "icon_index": 120,
+      "id": "vanilla:attach_fire",
       "index": 0,
       "item_no": 81,
       "kind": 0,
@@ -12,6 +13,7 @@
     },
     {
       "icon_index": 121,
+      "id": "vanilla:attach_ice",
       "index": 1,
       "item_no": 82,
       "kind": 0,
@@ -21,6 +23,7 @@
     },
     {
       "icon_index": 122,
+      "id": "vanilla:attach_thunder",
       "index": 2,
       "item_no": 83,
       "kind": 0,
@@ -30,6 +33,7 @@
     },
     {
       "icon_index": 123,
+      "id": "vanilla:attach_wind",
       "index": 3,
       "item_no": 84,
       "kind": 0,
@@ -39,6 +43,7 @@
     },
     {
       "icon_index": 124,
+      "id": "vanilla:attach_holy",
       "index": 4,
       "item_no": 85,
       "kind": 0,
@@ -48,6 +53,7 @@
     },
     {
       "icon_index": 125,
+      "id": "vanilla:item_86",
       "index": 5,
       "item_no": 86,
       "kind": 0,
@@ -57,6 +63,7 @@
     },
     {
       "icon_index": 126,
+      "id": "vanilla:item_87",
       "index": 6,
       "item_no": 87,
       "kind": 0,
@@ -66,6 +73,7 @@
     },
     {
       "icon_index": 127,
+      "id": "vanilla:item_88",
       "index": 7,
       "item_no": 88,
       "kind": 0,
@@ -75,6 +83,7 @@
     },
     {
       "icon_index": 128,
+      "id": "vanilla:item_89",
       "index": 8,
       "item_no": 89,
       "kind": 0,
@@ -84,6 +93,7 @@
     },
     {
       "icon_index": 129,
+      "id": "vanilla:attach_synthesis_sphere",
       "index": 9,
       "item_no": 90,
       "kind": 0,
@@ -93,6 +103,7 @@
     },
     {
       "icon_index": 130,
+      "id": "vanilla:attach_attack",
       "index": 10,
       "item_no": 91,
       "kind": 0,
@@ -102,6 +113,7 @@
     },
     {
       "icon_index": 131,
+      "id": "vanilla:attach_endurance",
       "index": 11,
       "item_no": 92,
       "kind": 0,
@@ -111,6 +123,7 @@
     },
     {
       "icon_index": 132,
+      "id": "vanilla:attach_speed",
       "index": 12,
       "item_no": 93,
       "kind": 0,
@@ -120,6 +133,7 @@
     },
     {
       "icon_index": 133,
+      "id": "vanilla:attach_magical_power",
       "index": 13,
       "item_no": 94,
       "kind": 0,
@@ -129,6 +143,7 @@
     },
     {
       "icon_index": 134,
+      "id": "vanilla:attach_garnet",
       "index": 14,
       "item_no": 95,
       "kind": 0,
@@ -138,6 +153,7 @@
     },
     {
       "icon_index": 135,
+      "id": "vanilla:attach_amethyst",
       "index": 15,
       "item_no": 96,
       "kind": 0,
@@ -147,6 +163,7 @@
     },
     {
       "icon_index": 136,
+      "id": "vanilla:attach_aquamarine",
       "index": 16,
       "item_no": 97,
       "kind": 0,
@@ -156,6 +173,7 @@
     },
     {
       "icon_index": 137,
+      "id": "vanilla:attach_diamond",
       "index": 17,
       "item_no": 98,
       "kind": 0,
@@ -165,6 +183,7 @@
     },
     {
       "icon_index": 138,
+      "id": "vanilla:attach_emerald",
       "index": 18,
       "item_no": 99,
       "kind": 0,
@@ -174,6 +193,7 @@
     },
     {
       "icon_index": 139,
+      "id": "vanilla:attach_pearl",
       "index": 19,
       "item_no": 100,
       "kind": 0,
@@ -183,6 +203,7 @@
     },
     {
       "icon_index": 140,
+      "id": "vanilla:attach_ruby",
       "index": 20,
       "item_no": 101,
       "kind": 0,
@@ -192,6 +213,7 @@
     },
     {
       "icon_index": 141,
+      "id": "vanilla:attach_peridot",
       "index": 21,
       "item_no": 102,
       "kind": 0,
@@ -201,6 +223,7 @@
     },
     {
       "icon_index": 142,
+      "id": "vanilla:attach_sapphire",
       "index": 22,
       "item_no": 103,
       "kind": 0,
@@ -210,6 +233,7 @@
     },
     {
       "icon_index": 143,
+      "id": "vanilla:attach_opal",
       "index": 23,
       "item_no": 104,
       "kind": 0,
@@ -219,6 +243,7 @@
     },
     {
       "icon_index": 144,
+      "id": "vanilla:attach_topaz",
       "index": 24,
       "item_no": 105,
       "kind": 0,
@@ -228,6 +253,7 @@
     },
     {
       "icon_index": 145,
+      "id": "vanilla:attach_turquoise",
       "index": 25,
       "item_no": 106,
       "kind": 0,
@@ -237,6 +263,7 @@
     },
     {
       "icon_index": 146,
+      "id": "vanilla:attach_sun",
       "index": 26,
       "item_no": 107,
       "kind": 0,
@@ -246,6 +273,7 @@
     },
     {
       "icon_index": 147,
+      "id": "vanilla:item_108",
       "index": 27,
       "item_no": 108,
       "kind": 0,
@@ -255,6 +283,7 @@
     },
     {
       "icon_index": 148,
+      "id": "vanilla:item_109",
       "index": 28,
       "item_no": 109,
       "kind": 0,
@@ -264,6 +293,7 @@
     },
     {
       "icon_index": 149,
+      "id": "vanilla:item_110",
       "index": 29,
       "item_no": 110,
       "kind": 0,
@@ -273,6 +303,7 @@
     },
     {
       "icon_index": 150,
+      "id": "vanilla:attach_dinoslayer",
       "index": 30,
       "item_no": 111,
       "kind": 0,
@@ -282,6 +313,7 @@
     },
     {
       "icon_index": 151,
+      "id": "vanilla:attach_undead_buster",
       "index": 31,
       "item_no": 112,
       "kind": 0,
@@ -291,6 +323,7 @@
     },
     {
       "icon_index": 152,
+      "id": "vanilla:attach_sea_killer",
       "index": 32,
       "item_no": 113,
       "kind": 0,
@@ -300,6 +333,7 @@
     },
     {
       "icon_index": 153,
+      "id": "vanilla:attach_stone_breaker",
       "index": 33,
       "item_no": 114,
       "kind": 0,
@@ -309,6 +343,7 @@
     },
     {
       "icon_index": 154,
+      "id": "vanilla:attach_plant_buster",
       "index": 34,
       "item_no": 115,
       "kind": 0,
@@ -318,6 +353,7 @@
     },
     {
       "icon_index": 155,
+      "id": "vanilla:attach_beast_buster",
       "index": 35,
       "item_no": 116,
       "kind": 0,
@@ -327,6 +363,7 @@
     },
     {
       "icon_index": 156,
+      "id": "vanilla:attach_sky_hunter",
       "index": 36,
       "item_no": 117,
       "kind": 0,
@@ -336,6 +373,7 @@
     },
     {
       "icon_index": 157,
+      "id": "vanilla:attach_metalbreaker",
       "index": 37,
       "item_no": 118,
       "kind": 0,
@@ -345,6 +383,7 @@
     },
     {
       "icon_index": 158,
+      "id": "vanilla:attach_mimic_breaker",
       "index": 38,
       "item_no": 119,
       "kind": 0,
@@ -354,6 +393,7 @@
     },
     {
       "icon_index": 159,
+      "id": "vanilla:attach_mage_slayer",
       "index": 39,
       "item_no": 120,
       "kind": 0,
@@ -363,6 +403,7 @@
     },
     {
       "icon_index": 160,
+      "id": "vanilla:item_121",
       "index": 40,
       "item_no": 121,
       "kind": 0,
@@ -372,6 +413,7 @@
     },
     {
       "icon_index": 161,
+      "id": "vanilla:item_122",
       "index": 41,
       "item_no": 122,
       "kind": 0,
@@ -381,6 +423,7 @@
     },
     {
       "icon_index": 162,
+      "id": "vanilla:item_123",
       "index": 42,
       "item_no": 123,
       "kind": 0,
@@ -390,6 +433,7 @@
     },
     {
       "icon_index": 163,
+      "id": "vanilla:item_124",
       "index": 43,
       "item_no": 124,
       "kind": 0,
@@ -399,6 +443,7 @@
     },
     {
       "icon_index": 164,
+      "id": "vanilla:item_125",
       "index": 44,
       "item_no": 125,
       "kind": 0,
@@ -408,6 +453,7 @@
     },
     {
       "icon_index": 165,
+      "id": "vanilla:item_126",
       "index": 45,
       "item_no": 126,
       "kind": 0,
@@ -417,6 +463,7 @@
     },
     {
       "icon_index": 166,
+      "id": "vanilla:item_127",
       "index": 46,
       "item_no": 127,
       "kind": 0,
@@ -426,6 +473,7 @@
     },
     {
       "icon_index": 167,
+      "id": "vanilla:item_128",
       "index": 47,
       "item_no": 128,
       "kind": 0,
@@ -435,6 +483,7 @@
     },
     {
       "icon_index": 0,
+      "id": "vanilla:item_129",
       "index": 48,
       "item_no": 129,
       "kind": 0,
@@ -444,6 +493,7 @@
     },
     {
       "icon_index": 1,
+      "id": "vanilla:item_130",
       "index": 49,
       "item_no": 130,
       "kind": 0,
@@ -453,6 +503,7 @@
     },
     {
       "icon_index": 2,
+      "id": "vanilla:item_131",
       "index": 50,
       "item_no": 131,
       "kind": 0,
@@ -462,6 +513,7 @@
     },
     {
       "icon_index": 3,
+      "id": "vanilla:anti_freeze_amulet",
       "index": 51,
       "item_no": 132,
       "kind": 1,
@@ -471,6 +523,7 @@
     },
     {
       "icon_index": 4,
+      "id": "vanilla:anticurseamulet",
       "index": 52,
       "item_no": 133,
       "kind": 1,
@@ -480,6 +533,7 @@
     },
     {
       "icon_index": 5,
+      "id": "vanilla:antigoo_amulet",
       "index": 53,
       "item_no": 134,
       "kind": 1,
@@ -489,6 +543,7 @@
     },
     {
       "icon_index": 6,
+      "id": "vanilla:antidote_amulet",
       "index": 54,
       "item_no": 135,
       "kind": 1,
@@ -498,6 +553,7 @@
     },
     {
       "icon_index": 7,
+      "id": "vanilla:fluffy_doughnut",
       "index": 55,
       "item_no": 136,
       "kind": 1,
@@ -507,6 +563,7 @@
     },
     {
       "icon_index": 8,
+      "id": "vanilla:fish_candy",
       "index": 56,
       "item_no": 137,
       "kind": 1,
@@ -516,6 +573,7 @@
     },
     {
       "icon_index": 9,
+      "id": "vanilla:grass_cake",
       "index": 57,
       "item_no": 138,
       "kind": 1,
@@ -525,6 +583,7 @@
     },
     {
       "icon_index": 10,
+      "id": "vanilla:witch_parfait",
       "index": 58,
       "item_no": 139,
       "kind": 1,
@@ -534,6 +593,7 @@
     },
     {
       "icon_index": 11,
+      "id": "vanilla:scorpion_jerky",
       "index": 59,
       "item_no": 140,
       "kind": 1,
@@ -543,6 +603,7 @@
     },
     {
       "icon_index": 12,
+      "id": "vanilla:carrot_cookie",
       "index": 60,
       "item_no": 141,
       "kind": 1,
@@ -552,6 +613,7 @@
     },
     {
       "icon_index": 13,
+      "id": "vanilla:dummy",
       "index": 61,
       "item_no": 142,
       "kind": 1,
@@ -561,6 +623,7 @@
     },
     {
       "icon_index": 14,
+      "id": "vanilla:item_143",
       "index": 62,
       "item_no": 143,
       "kind": 1,
@@ -570,6 +633,7 @@
     },
     {
       "icon_index": 15,
+      "id": "vanilla:item_144",
       "index": 63,
       "item_no": 144,
       "kind": 1,
@@ -579,6 +643,7 @@
     },
     {
       "icon_index": 16,
+      "id": "vanilla:regular_water",
       "index": 64,
       "item_no": 145,
       "kind": 1,
@@ -588,6 +653,7 @@
     },
     {
       "icon_index": 17,
+      "id": "vanilla:tasty_water",
       "index": 65,
       "item_no": 146,
       "kind": 1,
@@ -597,6 +663,7 @@
     },
     {
       "icon_index": 18,
+      "id": "vanilla:premium_water",
       "index": 66,
       "item_no": 147,
       "kind": 1,
@@ -606,6 +673,7 @@
     },
     {
       "icon_index": 19,
+      "id": "vanilla:bread",
       "index": 67,
       "item_no": 148,
       "kind": 1,
@@ -615,6 +683,7 @@
     },
     {
       "icon_index": 20,
+      "id": "vanilla:premium_chicken",
       "index": 68,
       "item_no": 149,
       "kind": 1,
@@ -624,6 +693,7 @@
     },
     {
       "icon_index": 21,
+      "id": "vanilla:stamina_drink",
       "index": 69,
       "item_no": 150,
       "kind": 1,
@@ -633,6 +703,7 @@
     },
     {
       "icon_index": 22,
+      "id": "vanilla:antidote_drink",
       "index": 70,
       "item_no": 151,
       "kind": 1,
@@ -642,6 +713,7 @@
     },
     {
       "icon_index": 23,
+      "id": "vanilla:holy_water",
       "index": 71,
       "item_no": 152,
       "kind": 1,
@@ -651,6 +723,7 @@
     },
     {
       "icon_index": 24,
+      "id": "vanilla:soap",
       "index": 72,
       "item_no": 153,
       "kind": 1,
@@ -660,6 +733,7 @@
     },
     {
       "icon_index": 25,
+      "id": "vanilla:mighty_healing",
       "index": 73,
       "item_no": 154,
       "kind": 1,
@@ -669,6 +743,7 @@
     },
     {
       "icon_index": 26,
+      "id": "vanilla:cheese",
       "index": 74,
       "item_no": 155,
       "kind": 1,
@@ -678,6 +753,7 @@
     },
     {
       "icon_index": 27,
+      "id": "vanilla:unused_156",
       "index": 75,
       "item_no": 156,
       "kind": 1,
@@ -687,6 +763,7 @@
     },
     {
       "icon_index": 28,
+      "id": "vanilla:item_157",
       "index": 76,
       "item_no": 157,
       "kind": 1,
@@ -696,6 +773,7 @@
     },
     {
       "icon_index": 29,
+      "id": "vanilla:item_158",
       "index": 77,
       "item_no": 158,
       "kind": 1,
@@ -705,6 +783,7 @@
     },
     {
       "icon_index": 30,
+      "id": "vanilla:bomb",
       "index": 78,
       "item_no": 159,
       "kind": 1,
@@ -714,6 +793,7 @@
     },
     {
       "icon_index": 31,
+      "id": "vanilla:stone",
       "index": 79,
       "item_no": 160,
       "kind": 1,
@@ -723,6 +803,7 @@
     },
     {
       "icon_index": 32,
+      "id": "vanilla:fire_gem",
       "index": 80,
       "item_no": 161,
       "kind": 1,
@@ -732,6 +813,7 @@
     },
     {
       "icon_index": 33,
+      "id": "vanilla:ice_gem",
       "index": 81,
       "item_no": 162,
       "kind": 1,
@@ -741,6 +823,7 @@
     },
     {
       "icon_index": 34,
+      "id": "vanilla:thunder_gem",
       "index": 82,
       "item_no": 163,
       "kind": 1,
@@ -750,6 +833,7 @@
     },
     {
       "icon_index": 35,
+      "id": "vanilla:wind_gem",
       "index": 83,
       "item_no": 164,
       "kind": 1,
@@ -759,6 +843,7 @@
     },
     {
       "icon_index": 36,
+      "id": "vanilla:holy_gem",
       "index": 84,
       "item_no": 165,
       "kind": 1,
@@ -768,6 +853,7 @@
     },
     {
       "icon_index": 37,
+      "id": "vanilla:throbbing_cherry",
       "index": 85,
       "item_no": 166,
       "kind": 1,
@@ -777,6 +863,7 @@
     },
     {
       "icon_index": 38,
+      "id": "vanilla:gooey_peach",
       "index": 86,
       "item_no": 167,
       "kind": 1,
@@ -786,6 +873,7 @@
     },
     {
       "icon_index": 39,
+      "id": "vanilla:bomb_nuts",
       "index": 87,
       "item_no": 168,
       "kind": 1,
@@ -795,6 +883,7 @@
     },
     {
       "icon_index": 40,
+      "id": "vanilla:poisonous_apple",
       "index": 88,
       "item_no": 169,
       "kind": 1,
@@ -804,6 +893,7 @@
     },
     {
       "icon_index": 41,
+      "id": "vanilla:mellow_banana",
       "index": 89,
       "item_no": 170,
       "kind": 1,
@@ -813,6 +903,7 @@
     },
     {
       "icon_index": 42,
+      "id": "vanilla:medusa_powder",
       "index": 90,
       "item_no": 171,
       "kind": 1,
@@ -822,6 +913,7 @@
     },
     {
       "icon_index": 43,
+      "id": "vanilla:hardening_powder",
       "index": 91,
       "item_no": 172,
       "kind": 1,
@@ -831,6 +923,7 @@
     },
     {
       "icon_index": 44,
+      "id": "vanilla:warp_powder",
       "index": 92,
       "item_no": 173,
       "kind": 1,
@@ -840,6 +933,7 @@
     },
     {
       "icon_index": 45,
+      "id": "vanilla:stand_in_powder",
       "index": 93,
       "item_no": 174,
       "kind": 1,
@@ -849,6 +943,7 @@
     },
     {
       "icon_index": 46,
+      "id": "vanilla:escape_powder",
       "index": 94,
       "item_no": 175,
       "kind": 1,
@@ -858,6 +953,7 @@
     },
     {
       "icon_index": 47,
+      "id": "vanilla:revival_powder",
       "index": 95,
       "item_no": 176,
       "kind": 1,
@@ -867,6 +963,7 @@
     },
     {
       "icon_index": 48,
+      "id": "vanilla:repair_powder",
       "index": 96,
       "item_no": 177,
       "kind": 1,
@@ -876,6 +973,7 @@
     },
     {
       "icon_index": 49,
+      "id": "vanilla:powerup_powder",
       "index": 97,
       "item_no": 178,
       "kind": 1,
@@ -885,6 +983,7 @@
     },
     {
       "icon_index": 50,
+      "id": "vanilla:pocket",
       "index": 98,
       "item_no": 179,
       "kind": 1,
@@ -894,6 +993,7 @@
     },
     {
       "icon_index": 51,
+      "id": "vanilla:fruit_of_eden",
       "index": 99,
       "item_no": 180,
       "kind": 1,
@@ -903,6 +1003,7 @@
     },
     {
       "icon_index": 52,
+      "id": "vanilla:treasure_key",
       "index": 100,
       "item_no": 181,
       "kind": 1,
@@ -912,6 +1013,7 @@
     },
     {
       "icon_index": 53,
+      "id": "vanilla:gourd",
       "index": 101,
       "item_no": 182,
       "kind": 1,
@@ -921,6 +1023,7 @@
     },
     {
       "icon_index": 54,
+      "id": "vanilla:auto_repair_powder",
       "index": 102,
       "item_no": 183,
       "kind": 1,
@@ -930,6 +1033,7 @@
     },
     {
       "icon_index": 55,
+      "id": "vanilla:item_184",
       "index": 103,
       "item_no": 184,
       "kind": 1,
@@ -939,6 +1043,7 @@
     },
     {
       "icon_index": 56,
+      "id": "vanilla:fishing_rod",
       "index": 104,
       "item_no": 185,
       "kind": 1,
@@ -948,6 +1053,7 @@
     },
     {
       "icon_index": 57,
+      "id": "vanilla:carrot",
       "index": 105,
       "item_no": 186,
       "kind": 1,
@@ -957,6 +1063,7 @@
     },
     {
       "icon_index": 58,
+      "id": "vanilla:potato_cake",
       "index": 106,
       "item_no": 187,
       "kind": 1,
@@ -966,6 +1073,7 @@
     },
     {
       "icon_index": 59,
+      "id": "vanilla:minon",
       "index": 107,
       "item_no": 188,
       "kind": 1,
@@ -975,6 +1083,7 @@
     },
     {
       "icon_index": 60,
+      "id": "vanilla:battan",
       "index": 108,
       "item_no": 189,
       "kind": 1,
@@ -984,6 +1093,7 @@
     },
     {
       "icon_index": 61,
+      "id": "vanilla:petite_fish",
       "index": 109,
       "item_no": 190,
       "kind": 1,
@@ -993,6 +1103,7 @@
     },
     {
       "icon_index": 62,
+      "id": "vanilla:saving_book",
       "index": 110,
       "item_no": 191,
       "kind": 1,
@@ -1002,6 +1113,7 @@
     },
     {
       "icon_index": 63,
+      "id": "vanilla:gold_bullion",
       "index": 111,
       "item_no": 192,
       "kind": 1,
@@ -1011,6 +1123,7 @@
     },
     {
       "icon_index": 64,
+      "id": "vanilla:evy",
       "index": 112,
       "item_no": 193,
       "kind": 1,
@@ -1020,6 +1133,7 @@
     },
     {
       "icon_index": 65,
+      "id": "vanilla:item_194",
       "index": 113,
       "item_no": 194,
       "kind": 1,
@@ -1029,6 +1143,7 @@
     },
     {
       "icon_index": 66,
+      "id": "vanilla:dran_s_crest",
       "index": 114,
       "item_no": 195,
       "kind": 1,
@@ -1038,6 +1153,7 @@
     },
     {
       "icon_index": 67,
+      "id": "vanilla:shiny_stone",
       "index": 115,
       "item_no": 196,
       "kind": 1,
@@ -1047,6 +1163,7 @@
     },
     {
       "icon_index": 68,
+      "id": "vanilla:mimi",
       "index": 116,
       "item_no": 197,
       "kind": 1,
@@ -1056,6 +1173,7 @@
     },
     {
       "icon_index": 69,
+      "id": "vanilla:red_berry",
       "index": 117,
       "item_no": 198,
       "kind": 1,
@@ -1065,6 +1183,7 @@
     },
     {
       "icon_index": 70,
+      "id": "vanilla:prickly",
       "index": 118,
       "item_no": 199,
       "kind": 1,
@@ -1074,6 +1193,7 @@
     },
     {
       "icon_index": 71,
+      "id": "vanilla:candy",
       "index": 119,
       "item_no": 200,
       "kind": 1,
@@ -1083,6 +1203,7 @@
     },
     {
       "icon_index": 72,
+      "id": "vanilla:hook",
       "index": 120,
       "item_no": 201,
       "kind": 1,
@@ -1092,6 +1213,7 @@
     },
     {
       "icon_index": 73,
+      "id": "vanilla:king_s_slate",
       "index": 121,
       "item_no": 202,
       "kind": 1,
@@ -1101,6 +1223,7 @@
     },
     {
       "icon_index": 74,
+      "id": "vanilla:gun_powder",
       "index": 122,
       "item_no": 203,
       "kind": 1,
@@ -1110,6 +1233,7 @@
     },
     {
       "icon_index": 75,
+      "id": "vanilla:clock_hands",
       "index": 123,
       "item_no": 204,
       "kind": 1,
@@ -1119,6 +1243,7 @@
     },
     {
       "icon_index": 76,
+      "id": "vanilla:pointy_chestnut",
       "index": 124,
       "item_no": 205,
       "kind": 1,
@@ -1128,6 +1253,7 @@
     },
     {
       "icon_index": 77,
+      "id": "vanilla:black_knight_crest",
       "index": 125,
       "item_no": 206,
       "kind": 1,
@@ -1137,6 +1263,7 @@
     },
     {
       "icon_index": 78,
+      "id": "vanilla:horned_key",
       "index": 126,
       "item_no": 207,
       "kind": 1,
@@ -1146,6 +1273,7 @@
     },
     {
       "icon_index": 79,
+      "id": "vanilla:moon_grass_seed",
       "index": 127,
       "item_no": 208,
       "kind": 1,
@@ -1155,6 +1283,7 @@
     },
     {
       "icon_index": 80,
+      "id": "vanilla:music_box_key",
       "index": 128,
       "item_no": 209,
       "kind": 1,
@@ -1164,6 +1293,7 @@
     },
     {
       "icon_index": 81,
+      "id": "vanilla:sun_signet",
       "index": 129,
       "item_no": 210,
       "kind": 1,
@@ -1173,6 +1303,7 @@
     },
     {
       "icon_index": 82,
+      "id": "vanilla:moon_signet",
       "index": 130,
       "item_no": 211,
       "kind": 1,
@@ -1182,6 +1313,7 @@
     },
     {
       "icon_index": 83,
+      "id": "vanilla:admission_ticket",
       "index": 131,
       "item_no": 212,
       "kind": 1,
@@ -1191,6 +1323,7 @@
     },
     {
       "icon_index": 84,
+      "id": "vanilla:sun_sword",
       "index": 132,
       "item_no": 213,
       "kind": 1,
@@ -1200,6 +1333,7 @@
     },
     {
       "icon_index": 85,
+      "id": "vanilla:item_214",
       "index": 133,
       "item_no": 214,
       "kind": 1,
@@ -1209,6 +1343,7 @@
     },
     {
       "icon_index": 86,
+      "id": "vanilla:item_215",
       "index": 134,
       "item_no": 215,
       "kind": 1,
@@ -1218,6 +1353,7 @@
     },
     {
       "icon_index": 87,
+      "id": "vanilla:bone_key",
       "index": 135,
       "item_no": 216,
       "kind": 1,
@@ -1227,6 +1363,7 @@
     },
     {
       "icon_index": 88,
+      "id": "vanilla:moustache_key",
       "index": 136,
       "item_no": 217,
       "kind": 1,
@@ -1236,6 +1373,7 @@
     },
     {
       "icon_index": 89,
+      "id": "vanilla:shipcabin_key",
       "index": 137,
       "item_no": 218,
       "kind": 1,
@@ -1245,6 +1383,7 @@
     },
     {
       "icon_index": 90,
+      "id": "vanilla:stone_key",
       "index": 138,
       "item_no": 219,
       "kind": 1,
@@ -1254,6 +1393,7 @@
     },
     {
       "icon_index": 91,
+      "id": "vanilla:handle",
       "index": 139,
       "item_no": 220,
       "kind": 1,
@@ -1263,6 +1403,7 @@
     },
     {
       "icon_index": 92,
+      "id": "vanilla:pitchdark_key",
       "index": 140,
       "item_no": 221,
       "kind": 1,
@@ -1272,6 +1413,7 @@
     },
     {
       "icon_index": 93,
+      "id": "vanilla:silver_key",
       "index": 141,
       "item_no": 222,
       "kind": 1,
@@ -1281,6 +1423,7 @@
     },
     {
       "icon_index": 94,
+      "id": "vanilla:item_223",
       "index": 142,
       "item_no": 223,
       "kind": 1,
@@ -1290,6 +1433,7 @@
     },
     {
       "icon_index": 95,
+      "id": "vanilla:tram_oil",
       "index": 143,
       "item_no": 224,
       "kind": 1,
@@ -1299,6 +1443,7 @@
     },
     {
       "icon_index": 96,
+      "id": "vanilla:sun_dew",
       "index": 144,
       "item_no": 225,
       "kind": 1,
@@ -1308,6 +1453,7 @@
     },
     {
       "icon_index": 97,
+      "id": "vanilla:flapping_fish",
       "index": 145,
       "item_no": 226,
       "kind": 1,
@@ -1317,6 +1463,7 @@
     },
     {
       "icon_index": 98,
+      "id": "vanilla:rotten_fish",
       "index": 146,
       "item_no": 227,
       "kind": 1,
@@ -1326,6 +1473,7 @@
     },
     {
       "icon_index": 99,
+      "id": "vanilla:secret_path_key",
       "index": 147,
       "item_no": 228,
       "kind": 1,
@@ -1335,6 +1483,7 @@
     },
     {
       "icon_index": 100,
+      "id": "vanilla:bravery_launch",
       "index": 148,
       "item_no": 229,
       "kind": 1,
@@ -1344,6 +1493,7 @@
     },
     {
       "icon_index": 101,
+      "id": "vanilla:flapping_duster",
       "index": 149,
       "item_no": 230,
       "kind": 1,
@@ -1353,6 +1503,7 @@
     },
     {
       "icon_index": 102,
+      "id": "vanilla:crystal_eyeball",
       "index": 150,
       "item_no": 231,
       "kind": 1,
@@ -1362,6 +1513,7 @@
     },
     {
       "icon_index": 103,
+      "id": "vanilla:item_232",
       "index": 151,
       "item_no": 232,
       "kind": 1,
@@ -1371,6 +1523,7 @@
     },
     {
       "icon_index": 104,
+      "id": "vanilla:map",
       "index": 152,
       "item_no": 233,
       "kind": 1,
@@ -1380,6 +1533,7 @@
     },
     {
       "icon_index": 105,
+      "id": "vanilla:magical_crystal",
       "index": 153,
       "item_no": 234,
       "kind": 1,
@@ -1389,6 +1543,7 @@
     },
     {
       "icon_index": 106,
+      "id": "vanilla:dran_s_feather",
       "index": 154,
       "item_no": 235,
       "kind": 1,
@@ -1398,6 +1553,7 @@
     },
     {
       "icon_index": 107,
+      "id": "vanilla:cave_key",
       "index": 155,
       "item_no": 236,
       "kind": 1,
@@ -1407,6 +1563,7 @@
     },
     {
       "icon_index": 108,
+      "id": "vanilla:changing_potion",
       "index": 156,
       "item_no": 237,
       "kind": 1,
@@ -1416,6 +1573,7 @@
     },
     {
       "icon_index": 109,
+      "id": "vanilla:worldmap",
       "index": 157,
       "item_no": 238,
       "kind": 1,
@@ -1425,6 +1583,7 @@
     },
     {
       "icon_index": 110,
+      "id": "vanilla:bone_pendant",
       "index": 158,
       "item_no": 239,
       "kind": 1,
@@ -1434,6 +1593,7 @@
     },
     {
       "icon_index": 111,
+      "id": "vanilla:odd_tone_flute",
       "index": 159,
       "item_no": 240,
       "kind": 1,
@@ -1443,6 +1603,7 @@
     },
     {
       "icon_index": 112,
+      "id": "vanilla:magical_lamp",
       "index": 160,
       "item_no": 241,
       "kind": 1,
@@ -1452,6 +1613,7 @@
     },
     {
       "icon_index": 113,
+      "id": "vanilla:moon_orb",
       "index": 161,
       "item_no": 242,
       "kind": 1,
@@ -1461,6 +1623,7 @@
     },
     {
       "icon_index": 114,
+      "id": "vanilla:shell_ring",
       "index": 162,
       "item_no": 243,
       "kind": 1,
@@ -1470,6 +1633,7 @@
     },
     {
       "icon_index": 115,
+      "id": "vanilla:search_warrant",
       "index": 163,
       "item_no": 244,
       "kind": 1,
@@ -1479,6 +1643,7 @@
     },
     {
       "icon_index": 116,
+      "id": "vanilla:ice_block",
       "index": 164,
       "item_no": 245,
       "kind": 1,
@@ -1488,6 +1653,7 @@
     },
     {
       "icon_index": 117,
+      "id": "vanilla:small_ice",
       "index": 165,
       "item_no": 246,
       "kind": 1,
@@ -1497,6 +1663,7 @@
     },
     {
       "icon_index": 118,
+      "id": "vanilla:tiny_ice",
       "index": 166,
       "item_no": 247,
       "kind": 1,
@@ -1506,6 +1673,7 @@
     },
     {
       "icon_index": 119,
+      "id": "vanilla:flame_key",
       "index": 167,
       "item_no": 248,
       "kind": 1,
@@ -1515,6 +1683,7 @@
     },
     {
       "icon_index": 120,
+      "id": "vanilla:hunter_s_earring",
       "index": 168,
       "item_no": 249,
       "kind": 1,
@@ -1524,6 +1693,7 @@
     },
     {
       "icon_index": 121,
+      "id": "vanilla:ointment_leaf",
       "index": 169,
       "item_no": 250,
       "kind": 1,
@@ -1533,6 +1703,7 @@
     },
     {
       "icon_index": 122,
+      "id": "vanilla:foundation",
       "index": 170,
       "item_no": 251,
       "kind": 1,
@@ -1542,6 +1713,7 @@
     },
     {
       "icon_index": 123,
+      "id": "vanilla:clay_doll",
       "index": 171,
       "item_no": 252,
       "kind": 1,
@@ -1551,6 +1723,7 @@
     },
     {
       "icon_index": 124,
+      "id": "vanilla:manual",
       "index": 172,
       "item_no": 253,
       "kind": 1,
@@ -1560,6 +1733,7 @@
     },
     {
       "icon_index": 125,
+      "id": "vanilla:sun_sphere",
       "index": 173,
       "item_no": 254,
       "kind": 1,
@@ -1569,6 +1743,7 @@
     },
     {
       "icon_index": 126,
+      "id": "vanilla:almighty_pass",
       "index": 174,
       "item_no": 255,
       "kind": 1,
@@ -1578,6 +1753,7 @@
     },
     {
       "icon_index": 127,
+      "id": "vanilla:item_256",
       "index": 175,
       "item_no": 256,
       "kind": 1,
@@ -1586,6 +1762,7 @@
     },
     {
       "icon_index": 0,
+      "id": "vanilla:weapon_dagger_broken",
       "index": 0,
       "item_no": 257,
       "kind": 2,
@@ -1594,6 +1771,7 @@
     },
     {
       "icon_index": 1,
+      "id": "vanilla:weapon_dagger",
       "index": 1,
       "item_no": 258,
       "kind": 2,
@@ -1602,6 +1780,7 @@
     },
     {
       "icon_index": 2,
+      "id": "vanilla:weapon_baselard",
       "index": 2,
       "item_no": 259,
       "kind": 2,
@@ -1610,6 +1789,7 @@
     },
     {
       "icon_index": 3,
+      "id": "vanilla:weapon_gladius",
       "index": 3,
       "item_no": 260,
       "kind": 2,
@@ -1618,6 +1798,7 @@
     },
     {
       "icon_index": 4,
+      "id": "vanilla:weapon_wise_owl_sword",
       "index": 4,
       "item_no": 261,
       "kind": 2,
@@ -1626,6 +1807,7 @@
     },
     {
       "icon_index": 5,
+      "id": "vanilla:weapon_crysknife",
       "index": 5,
       "item_no": 262,
       "kind": 2,
@@ -1634,6 +1816,7 @@
     },
     {
       "icon_index": 6,
+      "id": "vanilla:weapon_antique_sword",
       "index": 6,
       "item_no": 263,
       "kind": 2,
@@ -1642,6 +1825,7 @@
     },
     {
       "icon_index": 7,
+      "id": "vanilla:weapon_buster_sword",
       "index": 7,
       "item_no": 264,
       "kind": 2,
@@ -1650,6 +1834,7 @@
     },
     {
       "icon_index": 8,
+      "id": "vanilla:weapon_kitchen_knife",
       "index": 8,
       "item_no": 265,
       "kind": 2,
@@ -1658,6 +1843,7 @@
     },
     {
       "icon_index": 9,
+      "id": "vanilla:weapon_tsukikage",
       "index": 9,
       "item_no": 266,
       "kind": 2,
@@ -1666,6 +1852,7 @@
     },
     {
       "icon_index": 10,
+      "id": "vanilla:weapon_sun_sword",
       "index": 10,
       "item_no": 267,
       "kind": 2,
@@ -1674,6 +1861,7 @@
     },
     {
       "icon_index": 11,
+      "id": "vanilla:weapon_serpent_sword",
       "index": 11,
       "item_no": 268,
       "kind": 2,
@@ -1682,6 +1870,7 @@
     },
     {
       "icon_index": 12,
+      "id": "vanilla:weapon_macho_sword",
       "index": 12,
       "item_no": 269,
       "kind": 2,
@@ -1690,6 +1879,7 @@
     },
     {
       "icon_index": 13,
+      "id": "vanilla:weapon_shamshir",
       "index": 13,
       "item_no": 270,
       "kind": 2,
@@ -1698,6 +1888,7 @@
     },
     {
       "icon_index": 14,
+      "id": "vanilla:weapon_heaven_s_cloud",
       "index": 14,
       "item_no": 271,
       "kind": 2,
@@ -1706,6 +1897,7 @@
     },
     {
       "icon_index": 15,
+      "id": "vanilla:weapon_lamb_s_sword",
       "index": 15,
       "item_no": 272,
       "kind": 2,
@@ -1714,6 +1906,7 @@
     },
     {
       "icon_index": 16,
+      "id": "vanilla:weapon_dark_cloud",
       "index": 16,
       "item_no": 273,
       "kind": 2,
@@ -1722,6 +1915,7 @@
     },
     {
       "icon_index": 17,
+      "id": "vanilla:weapon_brave_ark",
       "index": 17,
       "item_no": 274,
       "kind": 2,
@@ -1730,6 +1924,7 @@
     },
     {
       "icon_index": 18,
+      "id": "vanilla:weapon_big_bang",
       "index": 18,
       "item_no": 275,
       "kind": 2,
@@ -1738,6 +1933,7 @@
     },
     {
       "icon_index": 19,
+      "id": "vanilla:weapon_atlamillia_sword",
       "index": 19,
       "item_no": 276,
       "kind": 2,
@@ -1746,6 +1942,7 @@
     },
     {
       "icon_index": 20,
+      "id": "vanilla:weapon_weapon_no_277",
       "index": 20,
       "item_no": 277,
       "kind": 2,
@@ -1754,6 +1951,7 @@
     },
     {
       "icon_index": 21,
+      "id": "vanilla:weapon_mardan_eins",
       "index": 21,
       "item_no": 278,
       "kind": 2,
@@ -1762,6 +1960,7 @@
     },
     {
       "icon_index": 22,
+      "id": "vanilla:weapon_mardan_twei",
       "index": 22,
       "item_no": 279,
       "kind": 2,
@@ -1770,6 +1969,7 @@
     },
     {
       "icon_index": 23,
+      "id": "vanilla:weapon_arise_mardan",
       "index": 23,
       "item_no": 280,
       "kind": 2,
@@ -1778,6 +1978,7 @@
     },
     {
       "icon_index": 24,
+      "id": "vanilla:weapon_aga_s_sword",
       "index": 24,
       "item_no": 281,
       "kind": 2,
@@ -1786,6 +1987,7 @@
     },
     {
       "icon_index": 25,
+      "id": "vanilla:weapon_evilcise",
       "index": 25,
       "item_no": 282,
       "kind": 2,
@@ -1794,6 +1996,7 @@
     },
     {
       "icon_index": 26,
+      "id": "vanilla:weapon_small_sword",
       "index": 26,
       "item_no": 283,
       "kind": 2,
@@ -1802,6 +2005,7 @@
     },
     {
       "icon_index": 27,
+      "id": "vanilla:weapon_sand_breaker",
       "index": 27,
       "item_no": 284,
       "kind": 2,
@@ -1810,6 +2014,7 @@
     },
     {
       "icon_index": 28,
+      "id": "vanilla:weapon_drain_seeker",
       "index": 28,
       "item_no": 285,
       "kind": 2,
@@ -1818,6 +2023,7 @@
     },
     {
       "icon_index": 29,
+      "id": "vanilla:weapon_chopper",
       "index": 29,
       "item_no": 286,
       "kind": 2,
@@ -1826,6 +2032,7 @@
     },
     {
       "icon_index": 30,
+      "id": "vanilla:weapon_choora",
       "index": 30,
       "item_no": 287,
       "kind": 2,
@@ -1834,6 +2041,7 @@
     },
     {
       "icon_index": 31,
+      "id": "vanilla:weapon_claymore",
       "index": 31,
       "item_no": 288,
       "kind": 2,
@@ -1842,6 +2050,7 @@
     },
     {
       "icon_index": 32,
+      "id": "vanilla:weapon_maneater",
       "index": 32,
       "item_no": 289,
       "kind": 2,
@@ -1850,6 +2059,7 @@
     },
     {
       "icon_index": 33,
+      "id": "vanilla:weapon_bone_rapier",
       "index": 33,
       "item_no": 290,
       "kind": 2,
@@ -1858,6 +2068,7 @@
     },
     {
       "icon_index": 34,
+      "id": "vanilla:weapon_sax",
       "index": 34,
       "item_no": 291,
       "kind": 2,
@@ -1866,6 +2077,7 @@
     },
     {
       "icon_index": 35,
+      "id": "vanilla:weapon_7branch_sword",
       "index": 35,
       "item_no": 292,
       "kind": 2,
@@ -1874,6 +2086,7 @@
     },
     {
       "icon_index": 36,
+      "id": "vanilla:weapon_dusack",
       "index": 36,
       "item_no": 293,
       "kind": 2,
@@ -1882,6 +2095,7 @@
     },
     {
       "icon_index": 37,
+      "id": "vanilla:weapon_cross_hinder",
       "index": 37,
       "item_no": 294,
       "kind": 2,
@@ -1890,6 +2104,7 @@
     },
     {
       "icon_index": 38,
+      "id": "vanilla:weapon_7thheaven",
       "index": 38,
       "item_no": 295,
       "kind": 2,
@@ -1898,6 +2113,7 @@
     },
     {
       "icon_index": 39,
+      "id": "vanilla:weapon_sword_of_zeus",
       "index": 39,
       "item_no": 296,
       "kind": 2,
@@ -1906,6 +2122,7 @@
     },
     {
       "icon_index": 40,
+      "id": "vanilla:weapon_chronicle_sword",
       "index": 40,
       "item_no": 297,
       "kind": 2,
@@ -1914,6 +2131,7 @@
     },
     {
       "icon_index": 41,
+      "id": "vanilla:weapon_chronicle2",
       "index": 41,
       "item_no": 298,
       "kind": 2,
@@ -1922,6 +2140,7 @@
     },
     {
       "icon_index": 42,
+      "id": "vanilla:weapon_woodenslingshot_broken",
       "index": 42,
       "item_no": 299,
       "kind": 2,
@@ -1930,6 +2149,7 @@
     },
     {
       "icon_index": 43,
+      "id": "vanilla:weapon_wooden_slingshot",
       "index": 43,
       "item_no": 300,
       "kind": 2,
@@ -1938,6 +2158,7 @@
     },
     {
       "icon_index": 44,
+      "id": "vanilla:weapon_steel_slingshot",
       "index": 44,
       "item_no": 301,
       "kind": 2,
@@ -1946,6 +2167,7 @@
     },
     {
       "icon_index": 45,
+      "id": "vanilla:weapon_bandit_slingshot",
       "index": 45,
       "item_no": 302,
       "kind": 2,
@@ -1954,6 +2176,7 @@
     },
     {
       "icon_index": 46,
+      "id": "vanilla:weapon_steve",
       "index": 46,
       "item_no": 303,
       "kind": 2,
@@ -1962,6 +2185,7 @@
     },
     {
       "icon_index": 47,
+      "id": "vanilla:weapon_bone_slingshot",
       "index": 47,
       "item_no": 304,
       "kind": 2,
@@ -1970,6 +2194,7 @@
     },
     {
       "icon_index": 48,
+      "id": "vanilla:weapon_hardshooter",
       "index": 48,
       "item_no": 305,
       "kind": 2,
@@ -1978,6 +2203,7 @@
     },
     {
       "icon_index": 49,
+      "id": "vanilla:weapon_double_impact",
       "index": 49,
       "item_no": 306,
       "kind": 2,
@@ -1986,6 +2212,7 @@
     },
     {
       "icon_index": 50,
+      "id": "vanilla:weapon_dragon_s_y",
       "index": 50,
       "item_no": 307,
       "kind": 2,
@@ -1994,6 +2221,7 @@
     },
     {
       "icon_index": 51,
+      "id": "vanilla:weapon_divinebeasttitle",
       "index": 51,
       "item_no": 308,
       "kind": 2,
@@ -2002,6 +2230,7 @@
     },
     {
       "icon_index": 52,
+      "id": "vanilla:weapon_angel_shooter",
       "index": 52,
       "item_no": 309,
       "kind": 2,
@@ -2010,6 +2239,7 @@
     },
     {
       "icon_index": 53,
+      "id": "vanilla:weapon_flamingo",
       "index": 53,
       "item_no": 310,
       "kind": 2,
@@ -2018,6 +2248,7 @@
     },
     {
       "icon_index": 54,
+      "id": "vanilla:weapon_matador",
       "index": 54,
       "item_no": 311,
       "kind": 2,
@@ -2026,6 +2257,7 @@
     },
     {
       "icon_index": 55,
+      "id": "vanilla:weapon_super_steve",
       "index": 55,
       "item_no": 312,
       "kind": 2,
@@ -2034,6 +2266,7 @@
     },
     {
       "icon_index": 56,
+      "id": "vanilla:weapon_ange_gear",
       "index": 56,
       "item_no": 313,
       "kind": 2,
@@ -2042,6 +2275,7 @@
     },
     {
       "icon_index": 57,
+      "id": "vanilla:weapon_mallet_broken",
       "index": 57,
       "item_no": 314,
       "kind": 2,
@@ -2050,6 +2284,7 @@
     },
     {
       "icon_index": 58,
+      "id": "vanilla:weapon_mallet",
       "index": 58,
       "item_no": 315,
       "kind": 2,
@@ -2058,6 +2293,7 @@
     },
     {
       "icon_index": 59,
+      "id": "vanilla:weapon_steel_hammer",
       "index": 59,
       "item_no": 316,
       "kind": 2,
@@ -2066,6 +2302,7 @@
     },
     {
       "icon_index": 60,
+      "id": "vanilla:weapon_magical_hammer",
       "index": 60,
       "item_no": 317,
       "kind": 2,
@@ -2074,6 +2311,7 @@
     },
     {
       "icon_index": 61,
+      "id": "vanilla:weapon_battle_ax",
       "index": 61,
       "item_no": 318,
       "kind": 2,
@@ -2082,6 +2320,7 @@
     },
     {
       "icon_index": 62,
+      "id": "vanilla:weapon_turtle_shell",
       "index": 62,
       "item_no": 319,
       "kind": 2,
@@ -2090,6 +2329,7 @@
     },
     {
       "icon_index": 63,
+      "id": "vanilla:weapon_big_bucks_hammer",
       "index": 63,
       "item_no": 320,
       "kind": 2,
@@ -2098,6 +2338,7 @@
     },
     {
       "icon_index": 64,
+      "id": "vanilla:weapon_frozen_tuna",
       "index": 64,
       "item_no": 321,
       "kind": 2,
@@ -2106,6 +2347,7 @@
     },
     {
       "icon_index": 65,
+      "id": "vanilla:weapon_gaia_hammer",
       "index": 65,
       "item_no": 322,
       "kind": 2,
@@ -2114,6 +2356,7 @@
     },
     {
       "icon_index": 66,
+      "id": "vanilla:weapon_last_judgement",
       "index": 66,
       "item_no": 323,
       "kind": 2,
@@ -2122,6 +2365,7 @@
     },
     {
       "icon_index": 67,
+      "id": "vanilla:weapon_tall_hammer",
       "index": 67,
       "item_no": 324,
       "kind": 2,
@@ -2130,6 +2374,7 @@
     },
     {
       "icon_index": 68,
+      "id": "vanilla:weapon_satan_s_ax",
       "index": 68,
       "item_no": 325,
       "kind": 2,
@@ -2138,6 +2383,7 @@
     },
     {
       "icon_index": 69,
+      "id": "vanilla:weapon_unused_326",
       "index": 69,
       "item_no": 326,
       "kind": 2,
@@ -2146,6 +2392,7 @@
     },
     {
       "icon_index": 70,
+      "id": "vanilla:weapon_plate_hammer",
       "index": 70,
       "item_no": 327,
       "kind": 2,
@@ -2154,6 +2401,7 @@
     },
     {
       "icon_index": 71,
+      "id": "vanilla:weapon_trial_hammer",
       "index": 71,
       "item_no": 328,
       "kind": 2,
@@ -2162,6 +2410,7 @@
     },
     {
       "icon_index": 72,
+      "id": "vanilla:weapon_inferno",
       "index": 72,
       "item_no": 329,
       "kind": 2,
@@ -2170,6 +2419,7 @@
     },
     {
       "icon_index": 73,
+      "id": "vanilla:item_330",
       "index": 73,
       "item_no": 330,
       "kind": 2,
@@ -2178,6 +2428,7 @@
     },
     {
       "icon_index": 74,
+      "id": "vanilla:weapon_gold_ring_broken",
       "index": 74,
       "item_no": 331,
       "kind": 2,
@@ -2186,6 +2437,7 @@
     },
     {
       "icon_index": 75,
+      "id": "vanilla:weapon_gold_ring",
       "index": 75,
       "item_no": 332,
       "kind": 2,
@@ -2194,6 +2446,7 @@
     },
     {
       "icon_index": 76,
+      "id": "vanilla:weapon_bandit_s_ring",
       "index": 76,
       "item_no": 333,
       "kind": 2,
@@ -2202,6 +2455,7 @@
     },
     {
       "icon_index": 77,
+      "id": "vanilla:weapon_crystal_ring",
       "index": 77,
       "item_no": 334,
       "kind": 2,
@@ -2210,6 +2464,7 @@
     },
     {
       "icon_index": 78,
+      "id": "vanilla:weapon_platinum_ring",
       "index": 78,
       "item_no": 335,
       "kind": 2,
@@ -2218,6 +2473,7 @@
     },
     {
       "icon_index": 79,
+      "id": "vanilla:weapon_goddess_ring",
       "index": 79,
       "item_no": 336,
       "kind": 2,
@@ -2226,6 +2482,7 @@
     },
     {
       "icon_index": 80,
+      "id": "vanilla:weapon_fairy_s_ring",
       "index": 80,
       "item_no": 337,
       "kind": 2,
@@ -2234,6 +2491,7 @@
     },
     {
       "icon_index": 81,
+      "id": "vanilla:weapon_destruction_ring",
       "index": 81,
       "item_no": 338,
       "kind": 2,
@@ -2242,6 +2500,7 @@
     },
     {
       "icon_index": 82,
+      "id": "vanilla:weapon_satan_s_ring",
       "index": 82,
       "item_no": 339,
       "kind": 2,
@@ -2250,6 +2509,7 @@
     },
     {
       "icon_index": 83,
+      "id": "vanilla:weapon_athena_s_armlet",
       "index": 83,
       "item_no": 340,
       "kind": 2,
@@ -2258,6 +2518,7 @@
     },
     {
       "icon_index": 84,
+      "id": "vanilla:weapon_mobius_ring",
       "index": 84,
       "item_no": 341,
       "kind": 2,
@@ -2266,6 +2527,7 @@
     },
     {
       "icon_index": 85,
+      "id": "vanilla:weapon_unused_342",
       "index": 85,
       "item_no": 342,
       "kind": 2,
@@ -2274,6 +2536,7 @@
     },
     {
       "icon_index": 86,
+      "id": "vanilla:weapon_pocklekul",
       "index": 86,
       "item_no": 343,
       "kind": 2,
@@ -2282,6 +2545,7 @@
     },
     {
       "icon_index": 87,
+      "id": "vanilla:weapon_thorn_armlet",
       "index": 87,
       "item_no": 344,
       "kind": 2,
@@ -2290,6 +2554,7 @@
     },
     {
       "icon_index": 88,
+      "id": "vanilla:weapon_secret_armlet",
       "index": 88,
       "item_no": 345,
       "kind": 2,
@@ -2298,6 +2563,7 @@
     },
     {
       "icon_index": 89,
+      "id": "vanilla:item_346",
       "index": 89,
       "item_no": 346,
       "kind": 2,
@@ -2306,6 +2572,7 @@
     },
     {
       "icon_index": 90,
+      "id": "vanilla:weapon_fighting_stick_broken",
       "index": 90,
       "item_no": 347,
       "kind": 2,
@@ -2314,6 +2581,7 @@
     },
     {
       "icon_index": 91,
+      "id": "vanilla:weapon_fighting_stick",
       "index": 91,
       "item_no": 348,
       "kind": 2,
@@ -2322,6 +2590,7 @@
     },
     {
       "icon_index": 92,
+      "id": "vanilla:weapon_javelin",
       "index": 92,
       "item_no": 349,
       "kind": 2,
@@ -2330,6 +2599,7 @@
     },
     {
       "icon_index": 93,
+      "id": "vanilla:weapon_halbert",
       "index": 93,
       "item_no": 350,
       "kind": 2,
@@ -2338,6 +2608,7 @@
     },
     {
       "icon_index": 94,
+      "id": "vanilla:weapon_de_sanga",
       "index": 94,
       "item_no": 351,
       "kind": 2,
@@ -2346,6 +2617,7 @@
     },
     {
       "icon_index": 95,
+      "id": "vanilla:weapon_scorpion",
       "index": 95,
       "item_no": 352,
       "kind": 2,
@@ -2354,6 +2626,7 @@
     },
     {
       "icon_index": 96,
+      "id": "vanilla:weapon_partisan",
       "index": 96,
       "item_no": 353,
       "kind": 2,
@@ -2362,6 +2635,7 @@
     },
     {
       "icon_index": 97,
+      "id": "vanilla:weapon_mirage",
       "index": 97,
       "item_no": 354,
       "kind": 2,
@@ -2370,6 +2644,7 @@
     },
     {
       "icon_index": 98,
+      "id": "vanilla:weapon_terra_sword",
       "index": 98,
       "item_no": 355,
       "kind": 2,
@@ -2378,6 +2653,7 @@
     },
     {
       "icon_index": 99,
+      "id": "vanilla:weapon_hercules_wrath",
       "index": 99,
       "item_no": 356,
       "kind": 2,
@@ -2386,6 +2662,7 @@
     },
     {
       "icon_index": 100,
+      "id": "vanilla:weapon_babel_s_spear",
       "index": 100,
       "item_no": 357,
       "kind": 2,
@@ -2394,6 +2671,7 @@
     },
     {
       "icon_index": 101,
+      "id": "vanilla:weapon_unused_358",
       "index": 101,
       "item_no": 358,
       "kind": 2,
@@ -2402,6 +2680,7 @@
     },
     {
       "icon_index": 102,
+      "id": "vanilla:weapon_5_foot_nail",
       "index": 102,
       "item_no": 359,
       "kind": 2,
@@ -2410,6 +2689,7 @@
     },
     {
       "icon_index": 103,
+      "id": "vanilla:weapon_cactus",
       "index": 103,
       "item_no": 360,
       "kind": 2,
@@ -2418,6 +2698,7 @@
     },
     {
       "icon_index": 104,
+      "id": "vanilla:item_361",
       "index": 104,
       "item_no": 361,
       "kind": 2,
@@ -2426,6 +2707,7 @@
     },
     {
       "icon_index": 105,
+      "id": "vanilla:item_362",
       "index": 105,
       "item_no": 362,
       "kind": 2,
@@ -2434,6 +2716,7 @@
     },
     {
       "icon_index": 106,
+      "id": "vanilla:weapon_machine_gun_broken",
       "index": 106,
       "item_no": 363,
       "kind": 2,
@@ -2442,6 +2725,7 @@
     },
     {
       "icon_index": 107,
+      "id": "vanilla:weapon_machine_gun",
       "index": 107,
       "item_no": 364,
       "kind": 2,
@@ -2450,6 +2734,7 @@
     },
     {
       "icon_index": 108,
+      "id": "vanilla:weapon_jackal",
       "index": 108,
       "item_no": 365,
       "kind": 2,
@@ -2458,6 +2743,7 @@
     },
     {
       "icon_index": 109,
+      "id": "vanilla:weapon_launcher",
       "index": 109,
       "item_no": 366,
       "kind": 2,
@@ -2466,6 +2752,7 @@
     },
     {
       "icon_index": 110,
+      "id": "vanilla:weapon_launcherv2",
       "index": 110,
       "item_no": 367,
       "kind": 2,
@@ -2474,6 +2761,7 @@
     },
     {
       "icon_index": 111,
+      "id": "vanilla:weapon_blessing_gun",
       "index": 111,
       "item_no": 368,
       "kind": 2,
@@ -2482,6 +2770,7 @@
     },
     {
       "icon_index": 112,
+      "id": "vanilla:weapon_skunk",
       "index": 112,
       "item_no": 369,
       "kind": 2,
@@ -2490,6 +2779,7 @@
     },
     {
       "icon_index": 113,
+      "id": "vanilla:weapon_g_crusher",
       "index": 113,
       "item_no": 370,
       "kind": 2,
@@ -2498,6 +2788,7 @@
     },
     {
       "icon_index": 114,
+      "id": "vanilla:weapon_hexa_blaster",
       "index": 114,
       "item_no": 371,
       "kind": 2,
@@ -2506,6 +2797,7 @@
     },
     {
       "icon_index": 115,
+      "id": "vanilla:weapon_star_breaker",
       "index": 115,
       "item_no": 372,
       "kind": 2,
@@ -2514,6 +2806,7 @@
     },
     {
       "icon_index": 116,
+      "id": "vanilla:weapon_supernova",
       "index": 116,
       "item_no": 373,
       "kind": 2,
@@ -2522,6 +2815,7 @@
     },
     {
       "icon_index": 117,
+      "id": "vanilla:weapon_snail",
       "index": 117,
       "item_no": 374,
       "kind": 2,
@@ -2530,6 +2824,7 @@
     },
     {
       "icon_index": 118,
+      "id": "vanilla:weapon_swallow",
       "index": 118,
       "item_no": 375,
       "kind": 2,
@@ -2538,6 +2833,7 @@
     },
     {
       "icon_index": 119,
+      "id": "vanilla:item_376",
       "index": 119,
       "item_no": 376,
       "kind": 2,

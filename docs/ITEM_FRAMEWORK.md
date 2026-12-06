@@ -59,19 +59,20 @@ Each table is one document under `gameplay/items/`:
   "schema_version": 2,
   "kind": "items",
   "items": [
-    { "item_no": 199, "sort_key": 6, "unk_02": 0, "use_flags": 0, "kind_flags": 0, "vol": 1,
-      "vol_range": 0, "unk_0E": 0, "stack_kind": 2 }
+    { "id": "vanilla:prickly", "item_no": 199, "sort_key": 6, "unk_02": 0, "use_flags": 0, "kind_flags": 1,
+      "vol": 0, "vol_range": 0, "unk_0E": 0, "stack_kind": 2 }
   ]
 }
 ```
 
-`dungeon_keys.json` is not one of retail's tables: each row is a dungeon (0 to 6, as `selectMapNo`
-numbers them) with the item IDs that open its floors' locked doors (`locked_door`), its floors' exits
+`dungeon_keys.json` is not one of retail's tables: each row is a dungeon, by its ID (docs/DOCUMENTS.md, "IDs"; the
+number `selectMapNo` gives it still reads), with the item IDs that open its floors' locked doors (`locked_door`), its floors' exits
 (`floor_exit`) and its back floor's entrance (`back_floor`); an item is listed once in the whole
 document, and an ID no loaded item has is reported and left out. The rest of this section is about the
 retail tables.
 
-Rows are keyed by `item_no` and hold their table's fields under retail's names. A document must
+Rows are keyed by the item's `id`, its `item_no`, or both when they agree (the game's own documents give both), and
+hold their table's fields under retail's names. A document must
 hold every row of its table and every field of each row. `model` is the name of the item's model
 files (lower-case letters, digits and underscores), or `null` for none.
 
@@ -107,13 +108,13 @@ pack the player's `datapacks/` lacks is taken from there, and a player's copy wi
 
 A pack holding `gameplay/items/prices.json` replaces the whole price table. A pack that changes a
 few items instead holds a patch beside it, `prices.patch.json` (kind `prices_patch`): the rows it
-changes, each with its `item_no` and only the fields it changes.
+changes, each named by its `id` (or its `item_no`, or both when they agree) with only the fields it changes.
 
 ```json
 {
   "schema_version": 2,
   "kind": "items_patch",
-  "items": [ { "item_no": 177, "stack_kind": 0 } ]
+  "items": [ { "id": "vanilla:repair_powder", "stack_kind": 0 } ]
 }
 ```
 

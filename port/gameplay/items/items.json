@@ -1,6 +1,7 @@
 {
   "items": [
     {
+      "id": "vanilla:anti_freeze_amulet",
       "item_no": 132,
       "kind_flags": 1,
       "sort_key": 6,
@@ -12,6 +13,7 @@
       "vol_range": 5
     },
     {
+      "id": "vanilla:anticurseamulet",
       "item_no": 133,
       "kind_flags": 1,
       "sort_key": 6,
@@ -23,6 +25,7 @@
       "vol_range": 5
     },
     {
+      "id": "vanilla:antigoo_amulet",
       "item_no": 134,
       "kind_flags": 1,
       "sort_key": 6,
@@ -34,6 +37,7 @@
       "vol_range": 5
     },
     {
+      "id": "vanilla:antidote_amulet",
       "item_no": 135,
       "kind_flags": 1,
       "sort_key": 6,
@@ -45,6 +49,7 @@
       "vol_range": 5
     },
     {
+      "id": "vanilla:fluffy_doughnut",
       "item_no": 136,
       "kind_flags": 48,
       "sort_key": 1,
@@ -56,6 +61,7 @@
       "vol_range": 3
     },
     {
+      "id": "vanilla:fish_candy",
       "item_no": 137,
       "kind_flags": 48,
       "sort_key": 1,
@@ -67,6 +73,7 @@
       "vol_range": 3
     },
     {
+      "id": "vanilla:grass_cake",
       "item_no": 138,
       "kind_flags": 48,
       "sort_key": 1,
@@ -78,6 +85,7 @@
       "vol_range": 3
     },
     {
+      "id": "vanilla:witch_parfait",
       "item_no": 139,
       "kind_flags": 48,
       "sort_key": 1,
@@ -89,6 +97,7 @@
       "vol_range": 3
     },
     {
+      "id": "vanilla:scorpion_jerky",
       "item_no": 140,
       "kind_flags": 48,
       "sort_key": 1,
@@ -100,6 +109,7 @@
       "vol_range": 3
     },
     {
+      "id": "vanilla:carrot_cookie",
       "item_no": 141,
       "kind_flags": 48,
       "sort_key": 1,
@@ -111,6 +121,7 @@
       "vol_range": 3
     },
     {
+      "id": "vanilla:dummy",
       "item_no": 142,
       "kind_flags": 0,
       "sort_key": 0,
@@ -122,6 +133,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:item_143",
       "item_no": 143,
       "kind_flags": 0,
       "sort_key": 0,
@@ -133,6 +145,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:item_144",
       "item_no": 144,
       "kind_flags": 0,
       "sort_key": 0,
@@ -144,6 +157,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:regular_water",
       "item_no": 145,
       "kind_flags": 4,
       "sort_key": 1,
@@ -155,6 +169,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:tasty_water",
       "item_no": 146,
       "kind_flags": 4,
       "sort_key": 1,
@@ -166,6 +181,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:premium_water",
       "item_no": 147,
       "kind_flags": 4,
       "sort_key": 1,
@@ -177,6 +193,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:bread",
       "item_no": 148,
       "kind_flags": 4,
       "sort_key": 1,
@@ -188,6 +205,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:premium_chicken",
       "item_no": 149,
       "kind_flags": 4,
       "sort_key": 1,
@@ -199,6 +217,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:stamina_drink",
       "item_no": 150,
       "kind_flags": 1,
       "sort_key": 1,
@@ -210,6 +229,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:antidote_drink",
       "item_no": 151,
       "kind_flags": 1,
       "sort_key": 1,
@@ -221,6 +241,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:holy_water",
       "item_no": 152,
       "kind_flags": 3,
       "sort_key": 1,
@@ -232,6 +253,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:soap",
       "item_no": 153,
       "kind_flags": 1,
       "sort_key": 1,
@@ -243,6 +265,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:mighty_healing",
       "item_no": 154,
       "kind_flags": 1,
       "sort_key": 1,
@@ -254,6 +277,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:cheese",
       "item_no": 155,
       "kind_flags": 4,
       "sort_key": 1,
@@ -265,6 +289,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:unused_156",
       "item_no": 156,
       "kind_flags": 0,
       "sort_key": 0,
@@ -276,6 +301,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:item_157",
       "item_no": 157,
       "kind_flags": 0,
       "sort_key": 0,
@@ -287,6 +313,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:item_158",
       "item_no": 158,
       "kind_flags": 0,
       "sort_key": 0,
@@ -298,6 +325,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:bomb",
       "item_no": 159,
       "kind_flags": 3,
       "sort_key": 2,
@@ -309,6 +337,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:stone",
       "item_no": 160,
       "kind_flags": 3,
       "sort_key": 2,
@@ -320,6 +349,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:fire_gem",
       "item_no": 161,
       "kind_flags": 3,
       "sort_key": 2,
@@ -331,6 +361,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:ice_gem",
       "item_no": 162,
       "kind_flags": 3,
       "sort_key": 2,
@@ -342,6 +373,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:thunder_gem",
       "item_no": 163,
       "kind_flags": 3,
       "sort_key": 2,
@@ -353,6 +385,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:wind_gem",
       "item_no": 164,
       "kind_flags": 3,
       "sort_key": 2,
@@ -364,6 +397,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:holy_gem",
       "item_no": 165,
       "kind_flags": 3,
       "sort_key": 2,
@@ -375,6 +409,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:throbbing_cherry",
       "item_no": 166,
       "kind_flags": 3,
       "sort_key": 2,
@@ -386,6 +421,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:gooey_peach",
       "item_no": 167,
       "kind_flags": 3,
       "sort_key": 2,
@@ -397,6 +433,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:bomb_nuts",
       "item_no": 168,
       "kind_flags": 3,
       "sort_key": 2,
@@ -408,6 +445,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:poisonous_apple",
       "item_no": 169,
       "kind_flags": 3,
       "sort_key": 2,
@@ -419,6 +457,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:mellow_banana",
       "item_no": 170,
       "kind_flags": 5,
       "sort_key": 2,
@@ -430,6 +469,7 @@
       "vol_range": 30
     },
     {
+      "id": "vanilla:medusa_powder",
       "item_no": 171,
       "kind_flags": 0,
       "sort_key": 3,
@@ -441,6 +481,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:hardening_powder",
       "item_no": 172,
       "kind_flags": 0,
       "sort_key": 3,
@@ -452,6 +493,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:warp_powder",
       "item_no": 173,
       "kind_flags": 0,
       "sort_key": 3,
@@ -463,6 +505,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:stand_in_powder",
       "item_no": 174,
       "kind_flags": 1,
       "sort_key": 3,
@@ -474,6 +517,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:escape_powder",
       "item_no": 175,
       "kind_flags": 1,
       "sort_key": 3,
@@ -485,6 +529,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:revival_powder",
       "item_no": 176,
       "kind_flags": 1,
       "sort_key": 3,
@@ -496,6 +541,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:repair_powder",
       "item_no": 177,
       "kind_flags": 1,
       "sort_key": 3,
@@ -507,6 +553,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:powerup_powder",
       "item_no": 178,
       "kind_flags": 1,
       "sort_key": 3,
@@ -518,6 +565,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:pocket",
       "item_no": 179,
       "kind_flags": 17,
       "sort_key": 1,
@@ -529,6 +577,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:fruit_of_eden",
       "item_no": 180,
       "kind_flags": 17,
       "sort_key": 1,
@@ -540,6 +589,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:treasure_key",
       "item_no": 181,
       "kind_flags": 0,
       "sort_key": 4,
@@ -551,6 +601,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:gourd",
       "item_no": 182,
       "kind_flags": 17,
       "sort_key": 1,
@@ -562,6 +613,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:auto_repair_powder",
       "item_no": 183,
       "kind_flags": 0,
       "sort_key": 3,
@@ -573,6 +625,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:item_184",
       "item_no": 184,
       "kind_flags": 0,
       "sort_key": 0,
@@ -584,6 +637,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:fishing_rod",
       "item_no": 185,
       "kind_flags": 24,
       "sort_key": 6,
@@ -595,6 +649,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:carrot",
       "item_no": 186,
       "kind_flags": 1,
       "sort_key": 6,
@@ -606,6 +661,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:potato_cake",
       "item_no": 187,
       "kind_flags": 1,
       "sort_key": 6,
@@ -617,6 +673,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:minon",
       "item_no": 188,
       "kind_flags": 1,
       "sort_key": 6,
@@ -628,6 +685,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:battan",
       "item_no": 189,
       "kind_flags": 1,
       "sort_key": 6,
@@ -639,6 +697,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:petite_fish",
       "item_no": 190,
       "kind_flags": 1,
       "sort_key": 6,
@@ -650,6 +709,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:saving_book",
       "item_no": 191,
       "kind_flags": 0,
       "sort_key": 6,
@@ -661,6 +721,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:gold_bullion",
       "item_no": 192,
       "kind_flags": 0,
       "sort_key": 6,
@@ -672,6 +733,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:evy",
       "item_no": 193,
       "kind_flags": 1,
       "sort_key": 6,
@@ -683,6 +745,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:item_194",
       "item_no": 194,
       "kind_flags": 0,
       "sort_key": 0,
@@ -694,6 +757,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:dran_s_crest",
       "item_no": 195,
       "kind_flags": 24,
       "sort_key": 4,
@@ -705,6 +769,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:shiny_stone",
       "item_no": 196,
       "kind_flags": 24,
       "sort_key": 4,
@@ -716,6 +781,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:mimi",
       "item_no": 197,
       "kind_flags": 1,
       "sort_key": 6,
@@ -727,6 +793,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:red_berry",
       "item_no": 198,
       "kind_flags": 24,
       "sort_key": 4,
@@ -738,6 +805,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:prickly",
       "item_no": 199,
       "kind_flags": 1,
       "sort_key": 6,
@@ -749,6 +817,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:candy",
       "item_no": 200,
       "kind_flags": 24,
       "sort_key": 6,
@@ -760,6 +829,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:hook",
       "item_no": 201,
       "kind_flags": 24,
       "sort_key": 4,
@@ -771,6 +841,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:king_s_slate",
       "item_no": 202,
       "kind_flags": 24,
       "sort_key": 4,
@@ -782,6 +853,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:gun_powder",
       "item_no": 203,
       "kind_flags": 24,
       "sort_key": 4,
@@ -793,6 +865,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:clock_hands",
       "item_no": 204,
       "kind_flags": 24,
       "sort_key": 4,
@@ -804,6 +877,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:pointy_chestnut",
       "item_no": 205,
       "kind_flags": 24,
       "sort_key": 4,
@@ -815,6 +889,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:black_knight_crest",
       "item_no": 206,
       "kind_flags": 24,
       "sort_key": 4,
@@ -826,6 +901,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:horned_key",
       "item_no": 207,
       "kind_flags": 24,
       "sort_key": 4,
@@ -837,6 +913,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:moon_grass_seed",
       "item_no": 208,
       "kind_flags": 24,
       "sort_key": 4,
@@ -848,6 +925,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:music_box_key",
       "item_no": 209,
       "kind_flags": 24,
       "sort_key": 4,
@@ -859,6 +937,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:sun_signet",
       "item_no": 210,
       "kind_flags": 24,
       "sort_key": 4,
@@ -870,6 +949,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:moon_signet",
       "item_no": 211,
       "kind_flags": 24,
       "sort_key": 4,
@@ -881,6 +961,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:admission_ticket",
       "item_no": 212,
       "kind_flags": 24,
       "sort_key": 4,
@@ -892,6 +973,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:sun_sword",
       "item_no": 213,
       "kind_flags": 24,
       "sort_key": 0,
@@ -903,6 +985,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:item_214",
       "item_no": 214,
       "kind_flags": 0,
       "sort_key": 0,
@@ -914,6 +997,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:item_215",
       "item_no": 215,
       "kind_flags": 0,
       "sort_key": 0,
@@ -925,6 +1009,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:bone_key",
       "item_no": 216,
       "kind_flags": 24,
       "sort_key": 4,
@@ -936,6 +1021,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:moustache_key",
       "item_no": 217,
       "kind_flags": 24,
       "sort_key": 4,
@@ -947,6 +1033,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:shipcabin_key",
       "item_no": 218,
       "kind_flags": 24,
       "sort_key": 4,
@@ -958,6 +1045,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:stone_key",
       "item_no": 219,
       "kind_flags": 24,
       "sort_key": 4,
@@ -969,6 +1057,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:handle",
       "item_no": 220,
       "kind_flags": 24,
       "sort_key": 4,
@@ -980,6 +1069,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:pitchdark_key",
       "item_no": 221,
       "kind_flags": 24,
       "sort_key": 4,
@@ -991,6 +1081,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:silver_key",
       "item_no": 222,
       "kind_flags": 24,
       "sort_key": 4,
@@ -1002,6 +1093,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:item_223",
       "item_no": 223,
       "kind_flags": 0,
       "sort_key": 0,
@@ -1013,6 +1105,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:tram_oil",
       "item_no": 224,
       "kind_flags": 8,
       "sort_key": 4,
@@ -1024,6 +1117,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:sun_dew",
       "item_no": 225,
       "kind_flags": 8,
       "sort_key": 4,
@@ -1035,6 +1129,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:flapping_fish",
       "item_no": 226,
       "kind_flags": 9,
       "sort_key": 7,
@@ -1046,6 +1141,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:rotten_fish",
       "item_no": 227,
       "kind_flags": 9,
       "sort_key": 8,
@@ -1057,6 +1153,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:secret_path_key",
       "item_no": 228,
       "kind_flags": 8,
       "sort_key": 4,
@@ -1068,6 +1165,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:bravery_launch",
       "item_no": 229,
       "kind_flags": 8,
       "sort_key": 4,
@@ -1079,6 +1177,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:flapping_duster",
       "item_no": 230,
       "kind_flags": 8,
       "sort_key": 4,
@@ -1090,6 +1189,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:crystal_eyeball",
       "item_no": 231,
       "kind_flags": 8,
       "sort_key": 4,
@@ -1101,6 +1201,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:item_232",
       "item_no": 232,
       "kind_flags": 0,
       "sort_key": 0,
@@ -1112,6 +1213,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:map",
       "item_no": 233,
       "kind_flags": 24,
       "sort_key": 0,
@@ -1123,6 +1225,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:magical_crystal",
       "item_no": 234,
       "kind_flags": 24,
       "sort_key": 6,
@@ -1134,6 +1237,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:dran_s_feather",
       "item_no": 235,
       "kind_flags": 8,
       "sort_key": 6,
@@ -1145,6 +1249,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:cave_key",
       "item_no": 236,
       "kind_flags": 24,
       "sort_key": 5,
@@ -1156,6 +1261,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:changing_potion",
       "item_no": 237,
       "kind_flags": 24,
       "sort_key": 5,
@@ -1167,6 +1273,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:worldmap",
       "item_no": 238,
       "kind_flags": 24,
       "sort_key": 5,
@@ -1178,6 +1285,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:bone_pendant",
       "item_no": 239,
       "kind_flags": 24,
       "sort_key": 5,
@@ -1189,6 +1297,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:odd_tone_flute",
       "item_no": 240,
       "kind_flags": 24,
       "sort_key": 5,
@@ -1200,6 +1309,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:magical_lamp",
       "item_no": 241,
       "kind_flags": 24,
       "sort_key": 5,
@@ -1211,6 +1321,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:moon_orb",
       "item_no": 242,
       "kind_flags": 24,
       "sort_key": 5,
@@ -1222,6 +1333,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:shell_ring",
       "item_no": 243,
       "kind_flags": 24,
       "sort_key": 5,
@@ -1233,6 +1345,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:search_warrant",
       "item_no": 244,
       "kind_flags": 24,
       "sort_key": 5,
@@ -1244,6 +1357,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:ice_block",
       "item_no": 245,
       "kind_flags": 1,
       "sort_key": 7,
@@ -1255,6 +1369,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:small_ice",
       "item_no": 246,
       "kind_flags": 1,
       "sort_key": 7,
@@ -1266,6 +1381,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:tiny_ice",
       "item_no": 247,
       "kind_flags": 1,
       "sort_key": 7,
@@ -1277,6 +1393,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:flame_key",
       "item_no": 248,
       "kind_flags": 24,
       "sort_key": 5,
@@ -1288,6 +1405,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:hunter_s_earring",
       "item_no": 249,
       "kind_flags": 24,
       "sort_key": 5,
@@ -1299,6 +1417,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:ointment_leaf",
       "item_no": 250,
       "kind_flags": 24,
       "sort_key": 5,
@@ -1310,6 +1429,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:foundation",
       "item_no": 251,
       "kind_flags": 24,
       "sort_key": 5,
@@ -1321,6 +1441,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:clay_doll",
       "item_no": 252,
       "kind_flags": 24,
       "sort_key": 5,
@@ -1332,6 +1453,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:manual",
       "item_no": 253,
       "kind_flags": 24,
       "sort_key": 5,
@@ -1343,6 +1465,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:sun_sphere",
       "item_no": 254,
       "kind_flags": 24,
       "sort_key": 5,
@@ -1354,6 +1477,7 @@
       "vol_range": 0
     },
     {
+      "id": "vanilla:almighty_pass",
       "item_no": 255,
       "kind_flags": 24,
       "sort_key": 5,

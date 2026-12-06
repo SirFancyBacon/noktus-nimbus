@@ -1,54 +1,67 @@
 {
   "bait": [
     {
+      "id": "vanilla:evy",
       "item_no": 193,
       "radius": 50.0
     },
     {
+      "id": "vanilla:mimi",
       "item_no": 197,
       "radius": 25.0
     },
     {
+      "id": "vanilla:prickly",
       "item_no": 199,
       "radius": 25.0
     },
     {
+      "id": "vanilla:throbbing_cherry",
       "item_no": 166,
       "radius": 25.0
     },
     {
+      "id": "vanilla:gooey_peach",
       "item_no": 167,
       "radius": 25.0
     },
     {
+      "id": "vanilla:bomb_nuts",
       "item_no": 168,
       "radius": 25.0
     },
     {
+      "id": "vanilla:poisonous_apple",
       "item_no": 169,
       "radius": 25.0
     },
     {
+      "id": "vanilla:mellow_banana",
       "item_no": 170,
       "radius": 25.0
     },
     {
+      "id": "vanilla:carrot",
       "item_no": 186,
       "radius": 25.0
     },
     {
+      "id": "vanilla:potato_cake",
       "item_no": 187,
       "radius": 25.0
     },
     {
+      "id": "vanilla:minon",
       "item_no": 188,
       "radius": 25.0
     },
     {
+      "id": "vanilla:battan",
       "item_no": 189,
       "radius": 25.0
     },
     {
+      "id": "vanilla:petite_fish",
       "item_no": 190,
       "radius": 40.0
     }

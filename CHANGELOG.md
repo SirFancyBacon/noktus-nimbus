@@ -14,6 +14,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
   reported too, and a document made for a later version of the game says so.
 - Mods: a patch can add to and take from a dungeon's monster lists, box lists and clown offers instead of replacing them, so packs
   that add to the same list all keep theirs; box lists can be changed floor by floor (docs/DOCUMENTS.md).
+- Mods: documents name dungeons and towns by ID (`vanilla:shipwreck`, `vanilla:norune`) and item table rows by item ID
+  (`vanilla:repair_powder`), as they name items and monsters; numbers and bare names still read.
 
 ## 1.0.0-rc.4 (2026-12-06)
 

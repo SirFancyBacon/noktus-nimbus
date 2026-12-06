@@ -282,6 +282,27 @@ TEST_F(ItemDocuments, PatchesFromSeveralPacksCombineAndTheLaterPackWins) {
     EXPECT_EQ(Tables(), compiled);
 }
 
+// A row may name its item by its ID instead of its number, or by both when they agree; a row whose two disagree refuses
+// its patch.
+TEST_F(ItemDocuments, ARowMayNameItsItemByItsId) {
+    Pack("by_id", "items.patch.json", {
+                                          {"schema_version", 2                                                              },
+                                          {"kind",           "items_patch"                                                  },
+                                          {"items",          {{{"id", item::VanillaItemId(ITEM_REPAIR_POWDER)}, {"vol", 7}}}}
+    });
+    Pack("mismatch", "prices.patch.json", {
+                                              {"schema_version", 2                                                                                                },
+                                              {"kind",           "prices_patch"                                                                                   },
+                                              {"prices",         {{{"id", item::VanillaItemId(ITEM_PRICKLY)}, {"item_no", ITEM_REPAIR_POWDER}, {"buy_price", 77}}}}
+    });
+    const int price = PriceList[ITEM_PRICKLY - ITEM_ATTACH_START].buy_price;
+    const int powder_price = PriceList[ITEM_REPAIR_POWDER - ITEM_ATTACH_START].buy_price;
+    Order(R"("by_id","mismatch")");
+    EXPECT_EQ(GetItemData(ITEM_REPAIR_POWDER)->vol, 7);
+    EXPECT_EQ(PriceList[ITEM_PRICKLY - ITEM_ATTACH_START].buy_price, price);
+    EXPECT_EQ(PriceList[ITEM_REPAIR_POWDER - ITEM_ATTACH_START].buy_price, powder_price);
+}
+
 TEST_F(ItemDocuments, APatchGoesOverAReplacedTable) {
     auto items = Document("items.json");
     Row(items, "items", ITEM_REPAIR_POWDER)["vol"] = 8;

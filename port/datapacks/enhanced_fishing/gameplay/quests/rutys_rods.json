@@ -6,7 +6,7 @@
   "rules": [
     {
       "from": "hidden",
-      "when": { "all": [{ "villager_home": { "town": "queens", "villager": 1 } }, { "caught_a_fish": true }] },
+      "when": { "all": [{ "villager_home": { "town": "vanilla:queens", "villager": 1 } }, { "caught_a_fish": true }] },
       "to": "offered"
     }
   ],
@@ -22,7 +22,7 @@
   ],
   "options": [
     {
-      "npc": { "town": "queens", "villager": 1 },
+      "npc": { "town": "vanilla:queens", "villager": 1 },
       "when": { "at_stage": "offered" },
       "label": "ruty.ask",
       "steps": [
@@ -31,7 +31,7 @@
       ]
     },
     {
-      "npc": { "town": "queens", "villager": 1 },
+      "npc": { "town": "vanilla:queens", "villager": 1 },
       "when": { "at_stages": ["inland", "mardan", "baron", "done"] },
       "label": "ruty.about",
       "steps": [

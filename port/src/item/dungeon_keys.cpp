@@ -16,6 +16,7 @@
 
 #include "platform/native_config.hpp"
 #include "platform/paths.hpp"
+#include "world/ids.hpp"
 
 namespace dc::item {
 
@@ -26,7 +27,6 @@ namespace {
 
 constexpr const char *kPath = "items/dungeon_keys.json";
 constexpr native_config::Kind kKind{.name = "dungeon_keys"};
-constexpr int         kDungeons = 7;
 
 // What one dungeon's floors take, by item ID.
 struct Row {
@@ -73,7 +73,7 @@ Json Document(const std::vector<Row> &rows) {
     Json dungeons = Json::array();
     for (Row row : rows) {
         Json entry = {
-            {"dungeon", row.dungeon}
+            {"dungeon", world::DungeonId(row.dungeon)}
         };
         for (const auto &[name, opens] : kLists) {
             entry[name] = List(row, opens);
@@ -92,10 +92,7 @@ std::map<std::string, DungeonKey, std::less<>> Parse(const Json &document) {
     std::map<std::string, DungeonKey, std::less<>> keys;
     std::set<int>                                  dungeons;
     for (const Json &entry : native_config::Array(document, "dungeons")) {
-        const int dungeon = native_config::Int(entry, "dungeon");
-        if (dungeon < 0 || dungeon >= kDungeons) {
-            throw std::runtime_error(std::format("dungeon {} is not one from 0 to {}", dungeon, kDungeons - 1));
-        }
+        const int dungeon = world::Dungeon(native_config::At(entry, "dungeon"), "dungeon");
         if (!dungeons.insert(dungeon).second) {
             throw std::runtime_error(std::format("dungeon {} is listed twice", dungeon));
         }

@@ -543,7 +543,7 @@
           ]
         ]
       },
-      "dungeon": 0,
+      "dungeon": "vanilla:divine_beast_cave",
       "turned_down": {
         "vanilla:anti_freeze_amulet": 50,
         "vanilla:anticurseamulet": 50,
@@ -1143,7 +1143,7 @@
           ]
         ]
       },
-      "dungeon": 1,
+      "dungeon": "vanilla:wise_owl_forest",
       "turned_down": {
         "vanilla:anti_freeze_amulet": 50,
         "vanilla:anticurseamulet": 50,
@@ -1795,7 +1795,7 @@
           ]
         ]
       },
-      "dungeon": 2,
+      "dungeon": "vanilla:shipwreck",
       "turned_down": {
         "vanilla:anti_freeze_amulet": 50,
         "vanilla:anticurseamulet": 50,
@@ -2489,7 +2489,7 @@
           ]
         ]
       },
-      "dungeon": 3,
+      "dungeon": "vanilla:sun_and_moon_temple",
       "turned_down": {
         "vanilla:anti_freeze_amulet": 50,
         "vanilla:anticurseamulet": 50,
@@ -3233,7 +3233,7 @@
           ]
         ]
       },
-      "dungeon": 4,
+      "dungeon": "vanilla:moon_sea",
       "turned_down": {
         "vanilla:anti_freeze_amulet": 50,
         "vanilla:anticurseamulet": 50,
@@ -4095,7 +4095,7 @@
           ]
         ]
       },
-      "dungeon": 5,
+      "dungeon": "vanilla:gallery_of_time",
       "turned_down": {
         "vanilla:anti_freeze_amulet": 50,
         "vanilla:anticurseamulet": 50,
@@ -4915,7 +4915,7 @@
           ]
         ]
       },
-      "dungeon": 6,
+      "dungeon": "vanilla:demon_shaft",
       "turned_down": {
         "vanilla:anti_freeze_amulet": 50,
         "vanilla:anticurseamulet": 50,

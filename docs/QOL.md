@@ -40,8 +40,8 @@ every switch off. A switch left out is off.
 ```
 
 The fourth is data: retail decides from an item's `stack_kind` whether it may go in a quick slot, and
-the pack patches Repair Powder's (`gameplay/items/items.patch.json`, `{"item_no": 177, "stack_kind":
-0}`). Retail's 2 keeps it out, so the game's repair from a quick slot is only reached through such a
+the pack patches Repair Powder's (`gameplay/items/items.patch.json`, `{"id": "vanilla:repair_powder",
+"stack_kind": 0}`). Retail's 2 keeps it out, so the game's repair from a quick slot is only reached through such a
 patch.
 
 `darkcloud --export-gameplay <directory>` writes `gameplay/qol/features.json` with every switch off.

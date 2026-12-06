@@ -8,7 +8,7 @@
   ],
   "options": [
     {
-      "npc": { "town": "norune", "villager": 7 },
+      "npc": { "town": "vanilla:norune", "villager": 7 },
       "when": { "at_stage": "offered" },
       "label": "carl.ask",
       "steps": [
@@ -17,7 +17,7 @@
       ]
     },
     {
-      "npc": { "town": "norune", "villager": 7 },
+      "npc": { "town": "vanilla:norune", "villager": 7 },
       "when": { "at_stages": ["asked", "excuse", "doubted", "confessed"] },
       "label": "carl.about",
       "steps": [
@@ -68,7 +68,7 @@
       ]
     },
     {
-      "npc": { "town": "norune", "villager": 9 },
+      "npc": { "town": "vanilla:norune", "villager": 9 },
       "when": { "at_stages": ["asked", "excuse", "doubted", "confessed"] },
       "label": "gina.about",
       "steps": [

@@ -4,12 +4,12 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
-#include <cstdint>
-#include <limits>
 #include <array>
+#include <cstdint>
 #include <deque>
 #include <format>
 #include <functional>
+#include <limits>
 #include <map>
 #include <memory>
 #include <optional>
@@ -26,6 +26,7 @@
 #include "platform/native_config.hpp"
 #include "platform/vfs.hpp"
 #include "quest/framework.hpp"
+#include "world/ids.hpp"
 
 namespace dc::quest {
 
@@ -147,7 +148,7 @@ int Number(std::string_view id) {
     return item != nullptr ? item->number : -1;
 }
 
-constexpr std::array<std::string_view, 5>                                 kTowns = {"norune", "matataki", "queens", "muska_lacka", "yellow_drops"};
+constexpr int                                                             kVillagerTowns = 5; /**< The towns with villagers, Norune to Yellow Drops. */
 constexpr std::array<std::string_view, 6>                                 kCharacters = {"toan", "xiao", "goro", "ruby", "ungaga", "osmond"};
 constexpr std::array<std::pair<std::string_view, dialog::ChoiceColor>, 7> kColors = {
     {
@@ -325,8 +326,9 @@ private:
         return number;
     }
 
+    // A town by its ID ("vanilla:norune"), its bare name or its number: the five with villagers.
     static int Town(const Json &object, const std::string &where) {
-        return Named(Member(object, "town", where), kTowns, where + ".town");
+        return world::Town(Member(object, "town", where), where + ".town", kVillagerTowns);
     }
 
     void ReadTexts() {
@@ -460,10 +462,11 @@ private:
         }
         if (name == "floor_reached") {
             const Json &floor = Object(arg, at, {"dungeon", "floor"});
-            return FloorReached(IntAt(floor, "dungeon", at), Optional(floor, "floor") != nullptr ? IntAt(floor, "floor", at) : 0);
+            return FloorReached(world::Dungeon(Member(floor, "dungeon", at), at + ".dungeon"),
+                                Optional(floor, "floor") != nullptr ? IntAt(floor, "floor", at) : 0);
         }
         if (name == "dungeon_started") {
-            return DungeonStarted(Int(arg, at));
+            return DungeonStarted(world::Dungeon(arg, at));
         }
         if (name == "game_flag") {
             return GameFlagSet(Int(arg, at));

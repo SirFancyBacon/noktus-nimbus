@@ -4,7 +4,7 @@
       "back_floor": [
         "vanilla:tram_oil"
       ],
-      "dungeon": 0,
+      "dungeon": "vanilla:divine_beast_cave",
       "floor_exit": [
         "vanilla:dran_s_crest"
       ],
@@ -16,7 +16,7 @@
       "back_floor": [
         "vanilla:sun_dew"
       ],
-      "dungeon": 1,
+      "dungeon": "vanilla:wise_owl_forest",
       "floor_exit": [
         "vanilla:shiny_stone",
         "vanilla:red_berry",
@@ -31,7 +31,7 @@
         "vanilla:flapping_fish",
         "vanilla:rotten_fish"
       ],
-      "dungeon": 2,
+      "dungeon": "vanilla:shipwreck",
       "floor_exit": [
         "vanilla:hook"
       ],
@@ -43,7 +43,7 @@
       "back_floor": [
         "vanilla:secret_path_key"
       ],
-      "dungeon": 3,
+      "dungeon": "vanilla:sun_and_moon_temple",
       "floor_exit": [
         "vanilla:king_s_slate"
       ],
@@ -55,7 +55,7 @@
       "back_floor": [
         "vanilla:bravery_launch"
       ],
-      "dungeon": 4,
+      "dungeon": "vanilla:moon_sea",
       "floor_exit": [
         "vanilla:gun_powder"
       ],
@@ -67,7 +67,7 @@
       "back_floor": [
         "vanilla:flapping_duster"
       ],
-      "dungeon": 5,
+      "dungeon": "vanilla:gallery_of_time",
       "floor_exit": [
         "vanilla:clock_hands"
       ],
@@ -79,7 +79,7 @@
       "back_floor": [
         "vanilla:crystal_eyeball"
       ],
-      "dungeon": 6,
+      "dungeon": "vanilla:demon_shaft",
       "floor_exit": [
         "vanilla:black_knight_crest"
       ],

@@ -19,6 +19,7 @@
 #include "editpartsdata.hpp"
 #include "platform/native_config.hpp"
 #include "platform/paths.hpp"
+#include "world/ids.hpp"
 
 namespace dc::georama {
 
@@ -43,9 +44,6 @@ constexpr int kAtlaPerFloor = 8;      /**< Atla a floor holds (atra_grid). */
 constexpr int kAtlaFloors = 40;       /**< Floors the save holds Atla for. */
 
 // The towns as EditPartsData numbers them, and the dungeon that hands out each one's Atla.
-constexpr std::array<std::string_view, kTowns> kTownNames = {"norune", "matataki", "queens", "muska_lacka", "yellow_drops", "dark_heaven_castle"};
-constexpr std::array<std::string_view, kTowns> kDungeonNames = {"divine_beast_cave", "wise_owl_forest", "shipwreck",
-                                                                "sun_and_moon_temple", "moon_sea", "gallery_of_time"};
 
 // The tables as compiled, kept before a document replaces them.
 struct Compiled {
@@ -73,22 +71,6 @@ const Compiled &CompiledTables() {
 // give, and each dungeon's Atla, ended by -1 as the game reads them.
 std::deque<std::string>                      g_names;
 std::array<std::vector<ATRA_APPEAR>, kTowns> g_atla;
-
-int Index(std::string_view name, const std::array<std::string_view, kTowns> &names, const char *what) {
-    const auto found = std::ranges::find(names, name);
-    if (found == names.end()) {
-        throw std::runtime_error(std::format("{} is not a {}", name, what));
-    }
-    return static_cast<int>(found - names.begin());
-}
-
-std::string String(const Json &object, const char *key) {
-    const Json &value = native_config::At(object, key);
-    if (!value.is_string()) {
-        throw std::runtime_error(std::format("{} is not a string", key));
-    }
-    return value.get<std::string>();
-}
 
 int Optional(const Json &object, const char *key, int otherwise) {
     return object.contains(key) ? native_config::Int(object, key) : otherwise;
@@ -177,9 +159,9 @@ Json PartsDocument() {
             });
         }
         towns.push_back({
-            {"town",     kTownNames[town]},
-            {"parts",    parts           },
-            {"elements", elements        },
+            {"town",     world::TownId(town)},
+            {"parts",    parts              },
+            {"elements", elements           },
         });
     }
     return {
@@ -206,9 +188,9 @@ std::vector<TownParts> ParseParts(const Json &document) {
     for (const Json &entry : native_config::Array(document, "towns")) {
         native_config::NoteUnknown(entry, {"town", "parts", "elements"}, "towns.");
         TownParts &town = towns.emplace_back();
-        town.town = Index(String(entry, "town"), kTownNames, "town");
+        town.town = world::Town(native_config::At(entry, "town"), "town", kTowns);
         if (std::exchange(seen[town.town], true)) {
-            throw std::runtime_error(std::format("{} is given twice", kTownNames[town.town]));
+            throw std::runtime_error(std::format("{} is given twice", world::TownId(town.town)));
         }
         // The 25th record stays as compiled, zeros the game never reads as a part.
         town.parts = CompiledTables().parts[town.town];
@@ -220,7 +202,7 @@ std::vector<TownParts> ParseParts(const Json &document) {
             Range(number, 0, kParts - 1, "part");
             EDIT_PARTS_ATRA &part = town.parts.parts[number];
             if (PartUsed(part)) {
-                throw std::runtime_error(std::format("part {} of {} is given twice", number, kTownNames[town.town]));
+                throw std::runtime_error(std::format("part {} of {} is given twice", number, world::TownId(town.town)));
             }
             part.max = native_config::Int(row, "max");
             Range(part.max, 0, 0x7FFF, "max");
@@ -283,8 +265,8 @@ Json AtlaDocument() {
             atla.push_back(entry);
         }
         dungeons.push_back({
-            {"dungeon", kDungeonNames[dungeon]},
-            {"atla",    atla                  },
+            {"dungeon", world::DungeonId(dungeon)},
+            {"atla",    atla                     },
         });
     }
     return {
@@ -320,7 +302,7 @@ void CheckRoom(int dungeon, const std::vector<ATRA_APPEAR> &rows) {
             }
         }
         if (wanted[half] > room) {
-            throw std::runtime_error(std::format("{} asks for {} Atla on its {} half, which has room for {}", kDungeonNames[dungeon],
+            throw std::runtime_error(std::format("{} asks for {} Atla on its {} half, which has room for {}", world::DungeonId(dungeon),
                                                  wanted[half], half == 0 ? "first" : "second", room));
         }
     }
@@ -338,13 +320,13 @@ std::vector<DungeonAtla> ParseAtla(const Json &document) {
     for (const Json &entry : native_config::Array(document, "dungeons")) {
         native_config::NoteUnknown(entry, {"dungeon", "atla"}, "dungeons.");
         DungeonAtla &dungeon = dungeons.emplace_back();
-        dungeon.dungeon = Index(String(entry, "dungeon"), kDungeonNames, "dungeon");
+        dungeon.dungeon = world::Dungeon(native_config::At(entry, "dungeon"), "dungeon", kTowns);
         if (std::exchange(seen[dungeon.dungeon], true)) {
-            throw std::runtime_error(std::format("{} is given twice", kDungeonNames[dungeon.dungeon]));
+            throw std::runtime_error(std::format("{} is given twice", world::DungeonId(dungeon.dungeon)));
         }
         const Json &atla = native_config::Array(entry, "atla");
         if (atla.size() > kAtlaRows) {
-            throw std::runtime_error(std::format("{} has {} Atla, more than the save holds ({})", kDungeonNames[dungeon.dungeon], atla.size(), kAtlaRows));
+            throw std::runtime_error(std::format("{} has {} Atla, more than the save holds ({})", world::DungeonId(dungeon.dungeon), atla.size(), kAtlaRows));
         }
         for (const Json &row : atla) {
             native_config::NoteUnknown(row, {"part", "element", "floor", "count"}, "atla.");

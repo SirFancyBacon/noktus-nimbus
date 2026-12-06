@@ -19,6 +19,24 @@ When a kind's version is raised, its reader gains an upgrade from the version be
 version is brought up to the current one as it is read, so a pack made for an earlier version keeps working. One
 made for a later version of the game is refused, saying so.
 
+## IDs
+
+Documents name things by ID, `vanilla:` and a name for the game's own, a pack's namespace and a name for a pack's
+(`mypack:frost_blade`):
+
+| Thing | IDs | Where documents name them |
+|---|---|---|
+| Items, weapons, attachments | `vanilla:repair_powder`, `vanilla:weapon_dagger`; a pack's from its documents | everywhere an item is named; an item table's row by `id` (or `item_no`, or both when they agree) |
+| Monster species | `vanilla:cave_bat` (docs/ENEMIES.md) | enemy floors |
+| Fish, fishing places | `vanilla:fish_5`, `vanilla:norune` (docs/FISHING_FRAMEWORK.md) | the fishing tables |
+| Dungeons | `vanilla:divine_beast_cave`, `vanilla:wise_owl_forest`, `vanilla:shipwreck`, `vanilla:sun_and_moon_temple`, `vanilla:moon_sea`, `vanilla:gallery_of_time`, `vanilla:demon_shaft` | loot, enemy floors, dungeon keys, Georama's Atla (the first six), quests |
+| Towns | `vanilla:norune`, `vanilla:matataki`, `vanilla:queens`, `vanilla:muska_lacka`, `vanilla:yellow_drops`, `vanilla:dark_heaven_castle` | Georama's parts, quests (the first five) |
+| Quests | a pack's own (docs/QUEST_FRAMEWORK.md) | quests |
+
+A dungeon or town may also be given by its bare name (`"norune"`) or the game's number (0 for the first), as
+documents did before the IDs, so packs made then still read; the game's own documents write the IDs. Still by number:
+a town's Georama parts and elements, villagers, the game's flags and numbers, and floors.
+
 ## What is reported
 
 Each line starts `config: <file>:`, naming the file the document came from (a pack's file as the log shows it, or

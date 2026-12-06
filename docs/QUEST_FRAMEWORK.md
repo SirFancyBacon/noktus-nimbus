@@ -109,9 +109,9 @@ own keep the bare IDs their saves already have.
 {
   "schema_version": 2, "kind": "quest", "id": "lures:lost_ring",
   "stages": ["hidden", "offered", "asked", "done"],
-  "rules": [{ "from": "hidden", "when": { "floor_reached": { "dungeon": 0, "floor": 3 } }, "to": "offered" }],
+  "rules": [{ "from": "hidden", "when": { "floor_reached": { "dungeon": "vanilla:divine_beast_cave", "floor": 3 } }, "to": "offered" }],
   "options": [{
-    "npc": { "town": "norune", "villager": 8 }, "when": { "at_stage": "offered" }, "label": "ask",
+    "npc": { "town": "vanilla:norune", "villager": 8 }, "when": { "at_stage": "offered" }, "label": "ask",
     "steps": [{ "say": "offer" }, { "stage": "asked" }]
   }],
   "text": { "ask": "Lost ring", "offer": "I lost my ring in the cave...{page}Will you find it?" }
@@ -122,12 +122,13 @@ own keep the bare IDs their saves already have.
 |---|---|
 | `stages` | The stages, the first the quest starts at. |
 | `rules` | `from`, `when` (a condition) and `to`, as `Advance`. |
-| `options` | Choices: `npc` (`town`, a name or 0 to 4, and `villager`, as the dialog framework numbers them; `message_file`; each left out matches any), `when` (left out: always), `label` (a text), `color` (`white`, `yellow`, `cyan`, `green`, `gold`, `grey`, `highlight`) and `steps`. |
+| `options` | Choices: `npc` (`town`, its ID from `vanilla:norune` to `vanilla:yellow_drops`, and `villager`, as the dialog framework numbers them; `message_file`; each left out matches any), `when` (left out: always), `label` (a text), `color` (`white`, `yellow`, `cyan`, `green`, `gold`, `grey`, `highlight`) and `steps`. |
 | `counters` | What the quest counts as it happens (below). |
 | `text` | Each text's name and its English; its key is `quest.<id>.<name>`. |
 
-Towns are named `norune`, `matataki`, `queens`, `muska_lacka`, `yellow_drops`, and party members
-`toan`, `xiao`, `goro`, `ruby`, `ungaga`, `osmond`; a number works for either. Items are IDs.
+Towns are named by their IDs, `vanilla:norune`, `vanilla:matataki`, `vanilla:queens`, `vanilla:muska_lacka`,
+`vanilla:yellow_drops` (docs/DOCUMENTS.md, "IDs"), dungeons likewise, and party members `toan`, `xiao`, `goro`, `ruby`,
+`ungaga`, `osmond`; a bare town name or a number still works. Items are IDs.
 
 **Conditions** are objects with one member, the library's under their own names:
 
@@ -137,10 +138,10 @@ Towns are named `norune`, `matataki`, `queens`, `muska_lacka`, `yellow_drops`, a
 | `{"has_item": "vanilla:bread"}`, `{"has_item": {"item": "vanilla:bread", "count": 2}}` | The player carries it. |
 | `{"has_item_with": "fish"}`, `{"has_item_with": {"trait": "fish", "count": 3}}` | Items with a trait between them: `fish`, `bait`, `rod`, `key_item`, `quest_item`, `dungeon_key`. |
 | `{"has_money": 100}` | |
-| `{"floor_reached": {"dungeon": 0, "floor": 3}}`, `{"dungeon_started": 0}` | |
+| `{"floor_reached": {"dungeon": "vanilla:divine_beast_cave", "floor": 3}}`, `{"dungeon_started": "vanilla:wise_owl_forest"}` | A dungeon by its ID (docs/DOCUMENTS.md, "IDs"). |
 | `{"game_flag": 200}`, `{"game_number_at_least": {"slot": 3, "value": 100}}`, `{"map_flag": {"map": 0, "flag": 12}}` | |
-| `{"part_placed": {"town": "norune", "part": 7}}`, `part_complete`, `event_done` | |
-| `{"request_met": {"town": "matataki", "request": 2}}`, `{"villager_home": {"town": "queens", "villager": 1}}` | |
+| `{"part_placed": {"town": "vanilla:norune", "part": 7}}`, `part_complete`, `event_done` | A town by its ID. |
+| `{"request_met": {"town": "vanilla:matataki", "request": 2}}`, `{"villager_home": {"town": "vanilla:queens", "villager": 1}}` | |
 | `{"party_member": "xiao"}` | |
 | `{"var_at_least": {"var": "paid", "value": 1}}` | |
 | `{"caught_a_fish": true}` | The player has caught a fish in this save (fishing's `HasCaughtAFish`). |

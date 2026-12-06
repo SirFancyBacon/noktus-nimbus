@@ -21,6 +21,7 @@
 #include "monstorunit.hpp"
 #include "platform/native_config.hpp"
 #include "platform/paths.hpp"
+#include "world/ids.hpp"
 
 namespace dc::enemies {
 
@@ -81,7 +82,7 @@ Json Document(const std::array<DungeonFloors, kDungeons> &floors) {
     Json dungeons = Json::array();
     for (int dungeon = 0; dungeon < kDungeons; dungeon++) {
         dungeons.push_back({
-            {"dungeon",     dungeon                                },
+            {"dungeon",     world::DungeonId(dungeon)         },
             {"floors",      SideJson(floors[dungeon].sides[0])},
             {"back_floors", SideJson(floors[dungeon].sides[1])}
         });
@@ -171,10 +172,7 @@ struct Reader {
     static std::map<int, const Json *> Rows(const Json &document) {
         std::map<int, const Json *> rows;
         for (const Json &row : native_config::Array(document, "dungeons")) {
-            const int dungeon = native_config::Int(row, "dungeon");
-            if (dungeon < 0 || dungeon >= kDungeons) {
-                throw std::runtime_error(std::format("dungeon {} is not one from 0 to {}", dungeon, kDungeons - 1));
-            }
+            const int dungeon = world::Dungeon(native_config::At(row, "dungeon"), "dungeon");
             if (!rows.emplace(dungeon, &row).second) {
                 throw std::runtime_error(std::format("dungeon {} is listed twice", dungeon));
             }

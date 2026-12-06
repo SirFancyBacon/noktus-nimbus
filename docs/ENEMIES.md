@@ -36,7 +36,7 @@ it, the lowest priority's first: a row names a dungeon, and its `floors` and `ba
 same floor all keep theirs (docs/DOCUMENTS.md, "Patches"):
 
 ```json
-{ "dungeon": 0, "floors": { "1": { "remove": ["vanilla:dasher"], "add": ["vanilla:statue"] }, "2": ["vanilla:cave_bat"] } }
+{ "dungeon": "vanilla:divine_beast_cave", "floors": { "1": { "remove": ["vanilla:dasher"], "add": ["vanilla:statue"] }, "2": ["vanilla:cave_bat"] } }
 ```
 
 A species already on a floor isn't added again. A patch that cannot be used (a list of more than nine, a floor the

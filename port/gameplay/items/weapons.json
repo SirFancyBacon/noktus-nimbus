@@ -29,6 +29,7 @@
         0
       ],
       "hole_num": 0,
+      "id": "vanilla:weapon_dagger_broken",
       "item_no": 257,
       "magic": 0,
       "magic_max": 24,
@@ -78,6 +79,7 @@
         0
       ],
       "hole_num": 2,
+      "id": "vanilla:weapon_dagger",
       "item_no": 258,
       "magic": 2,
       "magic_max": 24,
@@ -127,6 +129,7 @@
         0
       ],
       "hole_num": 2,
+      "id": "vanilla:weapon_baselard",
       "item_no": 259,
       "magic": 4,
       "magic_max": 25,
@@ -176,6 +179,7 @@
         0
       ],
       "hole_num": 2,
+      "id": "vanilla:weapon_gladius",
       "item_no": 260,
       "magic": 6,
       "magic_max": 36,
@@ -225,6 +229,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_wise_owl_sword",
       "item_no": 261,
       "magic": 12,
       "magic_max": 50,
@@ -274,6 +279,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_crysknife",
       "item_no": 262,
       "magic": 8,
       "magic_max": 38,
@@ -323,6 +329,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_antique_sword",
       "item_no": 263,
       "magic": 25,
       "magic_max": 47,
@@ -372,6 +379,7 @@
         0
       ],
       "hole_num": 4,
+      "id": "vanilla:weapon_buster_sword",
       "item_no": 264,
       "magic": 0,
       "magic_max": 35,
@@ -421,6 +429,7 @@
         0
       ],
       "hole_num": 2,
+      "id": "vanilla:weapon_kitchen_knife",
       "item_no": 265,
       "magic": 0,
       "magic_max": 15,
@@ -470,6 +479,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_tsukikage",
       "item_no": 266,
       "magic": 34,
       "magic_max": 70,
@@ -519,6 +529,7 @@
         0
       ],
       "hole_num": 4,
+      "id": "vanilla:weapon_sun_sword",
       "item_no": 267,
       "magic": 30,
       "magic_max": 58,
@@ -568,6 +579,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_serpent_sword",
       "item_no": 268,
       "magic": 8,
       "magic_max": 55,
@@ -617,6 +629,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_macho_sword",
       "item_no": 269,
       "magic": 20,
       "magic_max": 54,
@@ -666,6 +679,7 @@
         0
       ],
       "hole_num": 2,
+      "id": "vanilla:weapon_shamshir",
       "item_no": 270,
       "magic": 6,
       "magic_max": 39,
@@ -715,6 +729,7 @@
         0
       ],
       "hole_num": 2,
+      "id": "vanilla:weapon_heaven_s_cloud",
       "item_no": 271,
       "magic": 40,
       "magic_max": 85,
@@ -764,6 +779,7 @@
         0
       ],
       "hole_num": 2,
+      "id": "vanilla:weapon_lamb_s_sword",
       "item_no": 272,
       "magic": 20,
       "magic_max": 60,
@@ -813,6 +829,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_dark_cloud",
       "item_no": 273,
       "magic": 45,
       "magic_max": 99,
@@ -862,6 +879,7 @@
         0
       ],
       "hole_num": 2,
+      "id": "vanilla:weapon_brave_ark",
       "item_no": 274,
       "magic": 20,
       "magic_max": 60,
@@ -911,6 +929,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_big_bang",
       "item_no": 275,
       "magic": 58,
       "magic_max": 95,
@@ -960,6 +979,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_atlamillia_sword",
       "item_no": 276,
       "magic": 60,
       "magic_max": 101,
@@ -1009,6 +1029,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_weapon_no_277",
       "item_no": 277,
       "magic": 8,
       "magic_max": 45,
@@ -1058,6 +1079,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_mardan_eins",
       "item_no": 278,
       "magic": 50,
       "magic_max": 65,
@@ -1107,6 +1129,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_mardan_twei",
       "item_no": 279,
       "magic": 50,
       "magic_max": 99,
@@ -1156,6 +1179,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_arise_mardan",
       "item_no": 280,
       "magic": 50,
       "magic_max": 120,
@@ -1205,6 +1229,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_aga_s_sword",
       "item_no": 281,
       "magic": 30,
       "magic_max": 80,
@@ -1254,6 +1279,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_evilcise",
       "item_no": 282,
       "magic": 38,
       "magic_max": 75,
@@ -1303,6 +1329,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_small_sword",
       "item_no": 283,
       "magic": 36,
       "magic_max": 60,
@@ -1352,6 +1379,7 @@
         0
       ],
       "hole_num": 2,
+      "id": "vanilla:weapon_sand_breaker",
       "item_no": 284,
       "magic": 14,
       "magic_max": 45,
@@ -1401,6 +1429,7 @@
         0
       ],
       "hole_num": 4,
+      "id": "vanilla:weapon_drain_seeker",
       "item_no": 285,
       "magic": 55,
       "magic_max": 85,
@@ -1450,6 +1479,7 @@
         0
       ],
       "hole_num": 2,
+      "id": "vanilla:weapon_chopper",
       "item_no": 286,
       "magic": 15,
       "magic_max": 43,
@@ -1499,6 +1529,7 @@
         0
       ],
       "hole_num": 2,
+      "id": "vanilla:weapon_choora",
       "item_no": 287,
       "magic": 28,
       "magic_max": 55,
@@ -1548,6 +1579,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_claymore",
       "item_no": 288,
       "magic": 20,
       "magic_max": 45,
@@ -1597,6 +1629,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_maneater",
       "item_no": 289,
       "magic": 55,
       "magic_max": 63,
@@ -1646,6 +1679,7 @@
         0
       ],
       "hole_num": 2,
+      "id": "vanilla:weapon_bone_rapier",
       "item_no": 290,
       "magic": 30,
       "magic_max": 62,
@@ -1695,6 +1729,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_sax",
       "item_no": 291,
       "magic": 15,
       "magic_max": 41,
@@ -1744,6 +1779,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_7branch_sword",
       "item_no": 292,
       "magic": 35,
       "magic_max": 65,
@@ -1793,6 +1829,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_dusack",
       "item_no": 293,
       "magic": 29,
       "magic_max": 45,
@@ -1842,6 +1879,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_cross_hinder",
       "item_no": 294,
       "magic": 21,
       "magic_max": 60,
@@ -1891,6 +1929,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_7thheaven",
       "item_no": 295,
       "magic": 95,
       "magic_max": 110,
@@ -1940,6 +1979,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_sword_of_zeus",
       "item_no": 296,
       "magic": 95,
       "magic_max": 176,
@@ -1989,6 +2029,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_chronicle_sword",
       "item_no": 297,
       "magic": 101,
       "magic_max": 150,
@@ -2038,6 +2079,7 @@
         0
       ],
       "hole_num": 5,
+      "id": "vanilla:weapon_chronicle2",
       "item_no": 298,
       "magic": 110,
       "magic_max": 200,
@@ -2087,6 +2129,7 @@
         0
       ],
       "hole_num": 0,
+      "id": "vanilla:weapon_woodenslingshot_broken",
       "item_no": 299,
       "magic": 0,
       "magic_max": 10,
@@ -2136,6 +2179,7 @@
         0
       ],
       "hole_num": 2,
+      "id": "vanilla:weapon_wooden_slingshot",
       "item_no": 300,
       "magic": 0,
       "magic_max": 10,
@@ -2185,6 +2229,7 @@
         0
       ],
       "hole_num": 2,
+      "id": "vanilla:weapon_steel_slingshot",
       "item_no": 301,
       "magic": 0,
       "magic_max": 10,
@@ -2234,6 +2279,7 @@
         0
       ],
       "hole_num": 2,
+      "id": "vanilla:weapon_bandit_slingshot",
       "item_no": 302,
       "magic": 0,
       "magic_max": 10,
@@ -2283,6 +2329,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_steve",
       "item_no": 303,
       "magic": 0,
       "magic_max": 30,
@@ -2332,6 +2379,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_bone_slingshot",
       "item_no": 304,
       "magic": 0,
       "magic_max": 10,
@@ -2381,6 +2429,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_hardshooter",
       "item_no": 305,
       "magic": 0,
       "magic_max": 18,
@@ -2430,6 +2479,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_double_impact",
       "item_no": 306,
       "magic": 0,
       "magic_max": 30,
@@ -2479,6 +2529,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_dragon_s_y",
       "item_no": 307,
       "magic": 10,
       "magic_max": 55,
@@ -2528,6 +2579,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_divinebeasttitle",
       "item_no": 308,
       "magic": 18,
       "magic_max": 70,
@@ -2577,6 +2629,7 @@
         0
       ],
       "hole_num": 4,
+      "id": "vanilla:weapon_angel_shooter",
       "item_no": 309,
       "magic": 50,
       "magic_max": 99,
@@ -2626,6 +2679,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_flamingo",
       "item_no": 310,
       "magic": 0,
       "magic_max": 18,
@@ -2675,6 +2729,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_matador",
       "item_no": 311,
       "magic": 0,
       "magic_max": 30,
@@ -2724,6 +2779,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_super_steve",
       "item_no": 312,
       "magic": 30,
       "magic_max": 80,
@@ -2773,6 +2829,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_ange_gear",
       "item_no": 313,
       "magic": 99,
       "magic_max": 103,
@@ -2822,6 +2879,7 @@
         0
       ],
       "hole_num": 0,
+      "id": "vanilla:weapon_mallet_broken",
       "item_no": 314,
       "magic": 0,
       "magic_max": 10,
@@ -2871,6 +2929,7 @@
         0
       ],
       "hole_num": 2,
+      "id": "vanilla:weapon_mallet",
       "item_no": 315,
       "magic": 0,
       "magic_max": 10,
@@ -2920,6 +2979,7 @@
         0
       ],
       "hole_num": 2,
+      "id": "vanilla:weapon_steel_hammer",
       "item_no": 316,
       "magic": 0,
       "magic_max": 14,
@@ -2969,6 +3029,7 @@
         0
       ],
       "hole_num": 2,
+      "id": "vanilla:weapon_magical_hammer",
       "item_no": 317,
       "magic": 25,
       "magic_max": 80,
@@ -3018,6 +3079,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_battle_ax",
       "item_no": 318,
       "magic": 0,
       "magic_max": 55,
@@ -3067,6 +3129,7 @@
         0
       ],
       "hole_num": 2,
+      "id": "vanilla:weapon_turtle_shell",
       "item_no": 319,
       "magic": 0,
       "magic_max": 25,
@@ -3116,6 +3179,7 @@
         0
       ],
       "hole_num": 2,
+      "id": "vanilla:weapon_big_bucks_hammer",
       "item_no": 320,
       "magic": 14,
       "magic_max": 30,
@@ -3165,6 +3229,7 @@
         0
       ],
       "hole_num": 2,
+      "id": "vanilla:weapon_frozen_tuna",
       "item_no": 321,
       "magic": 10,
       "magic_max": 30,
@@ -3214,6 +3279,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_gaia_hammer",
       "item_no": 322,
       "magic": 25,
       "magic_max": 90,
@@ -3263,6 +3329,7 @@
         0
       ],
       "hole_num": 4,
+      "id": "vanilla:weapon_last_judgement",
       "item_no": 323,
       "magic": 55,
       "magic_max": 85,
@@ -3312,6 +3379,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_tall_hammer",
       "item_no": 324,
       "magic": 85,
       "magic_max": 200,
@@ -3361,6 +3429,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_satan_s_ax",
       "item_no": 325,
       "magic": 30,
       "magic_max": 222,
@@ -3410,6 +3479,7 @@
         0
       ],
       "hole_num": 5,
+      "id": "vanilla:weapon_unused_326",
       "item_no": 326,
       "magic": 5,
       "magic_max": 5,
@@ -3459,6 +3529,7 @@
         0
       ],
       "hole_num": 2,
+      "id": "vanilla:weapon_plate_hammer",
       "item_no": 327,
       "magic": 14,
       "magic_max": 30,
@@ -3508,6 +3579,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_trial_hammer",
       "item_no": 328,
       "magic": 25,
       "magic_max": 40,
@@ -3557,6 +3629,7 @@
         0
       ],
       "hole_num": 4,
+      "id": "vanilla:weapon_inferno",
       "item_no": 329,
       "magic": 128,
       "magic_max": 300,
@@ -3606,6 +3679,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:item_330",
       "item_no": 330,
       "magic": 25,
       "magic_max": 40,
@@ -3655,6 +3729,7 @@
         0
       ],
       "hole_num": 0,
+      "id": "vanilla:weapon_gold_ring_broken",
       "item_no": 331,
       "magic": 1,
       "magic_max": 43,
@@ -3704,6 +3779,7 @@
         0
       ],
       "hole_num": 2,
+      "id": "vanilla:weapon_gold_ring",
       "item_no": 332,
       "magic": 20,
       "magic_max": 43,
@@ -3753,6 +3829,7 @@
         0
       ],
       "hole_num": 2,
+      "id": "vanilla:weapon_bandit_s_ring",
       "item_no": 333,
       "magic": 25,
       "magic_max": 55,
@@ -3802,6 +3879,7 @@
         0
       ],
       "hole_num": 2,
+      "id": "vanilla:weapon_crystal_ring",
       "item_no": 334,
       "magic": 55,
       "magic_max": 88,
@@ -3851,6 +3929,7 @@
         0
       ],
       "hole_num": 2,
+      "id": "vanilla:weapon_platinum_ring",
       "item_no": 335,
       "magic": 40,
       "magic_max": 65,
@@ -3900,6 +3979,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_goddess_ring",
       "item_no": 336,
       "magic": 60,
       "magic_max": 128,
@@ -3949,6 +4029,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_fairy_s_ring",
       "item_no": 337,
       "magic": 65,
       "magic_max": 90,
@@ -3998,6 +4079,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_destruction_ring",
       "item_no": 338,
       "magic": 65,
       "magic_max": 99,
@@ -4047,6 +4129,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_satan_s_ring",
       "item_no": 339,
       "magic": 60,
       "magic_max": 128,
@@ -4096,6 +4179,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_athena_s_armlet",
       "item_no": 340,
       "magic": 99,
       "magic_max": 220,
@@ -4145,6 +4229,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_mobius_ring",
       "item_no": 341,
       "magic": 99,
       "magic_max": 250,
@@ -4194,6 +4279,7 @@
         0
       ],
       "hole_num": 5,
+      "id": "vanilla:weapon_unused_342",
       "item_no": 342,
       "magic": 5,
       "magic_max": 5,
@@ -4243,6 +4329,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_pocklekul",
       "item_no": 343,
       "magic": 55,
       "magic_max": 70,
@@ -4292,6 +4379,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_thorn_armlet",
       "item_no": 344,
       "magic": 35,
       "magic_max": 46,
@@ -4341,6 +4429,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_secret_armlet",
       "item_no": 345,
       "magic": 210,
       "magic_max": 300,
@@ -4390,6 +4479,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:item_346",
       "item_no": 346,
       "magic": 65,
       "magic_max": 85,
@@ -4439,6 +4529,7 @@
         0
       ],
       "hole_num": 0,
+      "id": "vanilla:weapon_fighting_stick_broken",
       "item_no": 347,
       "magic": 0,
       "magic_max": 20,
@@ -4488,6 +4579,7 @@
         0
       ],
       "hole_num": 2,
+      "id": "vanilla:weapon_fighting_stick",
       "item_no": 348,
       "magic": 0,
       "magic_max": 20,
@@ -4537,6 +4629,7 @@
         0
       ],
       "hole_num": 2,
+      "id": "vanilla:weapon_javelin",
       "item_no": 349,
       "magic": 0,
       "magic_max": 20,
@@ -4586,6 +4679,7 @@
         0
       ],
       "hole_num": 2,
+      "id": "vanilla:weapon_halbert",
       "item_no": 350,
       "magic": 0,
       "magic_max": 20,
@@ -4635,6 +4729,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_de_sanga",
       "item_no": 351,
       "magic": 0,
       "magic_max": 20,
@@ -4684,6 +4779,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_scorpion",
       "item_no": 352,
       "magic": 0,
       "magic_max": 30,
@@ -4733,6 +4829,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_partisan",
       "item_no": 353,
       "magic": 0,
       "magic_max": 30,
@@ -4782,6 +4879,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_mirage",
       "item_no": 354,
       "magic": 10,
       "magic_max": 40,
@@ -4831,6 +4929,7 @@
         0
       ],
       "hole_num": 4,
+      "id": "vanilla:weapon_terra_sword",
       "item_no": 355,
       "magic": 22,
       "magic_max": 66,
@@ -4880,6 +4979,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_hercules_wrath",
       "item_no": 356,
       "magic": 20,
       "magic_max": 50,
@@ -4929,6 +5029,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_babel_s_spear",
       "item_no": 357,
       "magic": 50,
       "magic_max": 80,
@@ -4978,6 +5079,7 @@
         0
       ],
       "hole_num": 5,
+      "id": "vanilla:weapon_unused_358",
       "item_no": 358,
       "magic": 5,
       "magic_max": 5,
@@ -5027,6 +5129,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_5_foot_nail",
       "item_no": 359,
       "magic": 0,
       "magic_max": 30,
@@ -5076,6 +5179,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_cactus",
       "item_no": 360,
       "magic": 0,
       "magic_max": 30,
@@ -5125,6 +5229,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:item_361",
       "item_no": 361,
       "magic": 0,
       "magic_max": 40,
@@ -5174,6 +5279,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:item_362",
       "item_no": 362,
       "magic": 0,
       "magic_max": 30,
@@ -5223,6 +5329,7 @@
         0
       ],
       "hole_num": 0,
+      "id": "vanilla:weapon_machine_gun_broken",
       "item_no": 363,
       "magic": 0,
       "magic_max": 15,
@@ -5272,6 +5379,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_machine_gun",
       "item_no": 364,
       "magic": 0,
       "magic_max": 15,
@@ -5321,6 +5429,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_jackal",
       "item_no": 365,
       "magic": 8,
       "magic_max": 25,
@@ -5370,6 +5479,7 @@
         0
       ],
       "hole_num": 1,
+      "id": "vanilla:weapon_launcher",
       "item_no": 366,
       "magic": 0,
       "magic_max": 20,
@@ -5419,6 +5529,7 @@
         0
       ],
       "hole_num": 1,
+      "id": "vanilla:weapon_launcherv2",
       "item_no": 367,
       "magic": 0,
       "magic_max": 20,
@@ -5468,6 +5579,7 @@
         0
       ],
       "hole_num": 4,
+      "id": "vanilla:weapon_blessing_gun",
       "item_no": 368,
       "magic": 10,
       "magic_max": 30,
@@ -5517,6 +5629,7 @@
         0
       ],
       "hole_num": 4,
+      "id": "vanilla:weapon_skunk",
       "item_no": 369,
       "magic": 20,
       "magic_max": 55,
@@ -5566,6 +5679,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_g_crusher",
       "item_no": 370,
       "magic": 25,
       "magic_max": 35,
@@ -5615,6 +5729,7 @@
         0
       ],
       "hole_num": 4,
+      "id": "vanilla:weapon_hexa_blaster",
       "item_no": 371,
       "magic": 55,
       "magic_max": 90,
@@ -5664,6 +5779,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_star_breaker",
       "item_no": 372,
       "magic": 30,
       "magic_max": 45,
@@ -5713,6 +5829,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_supernova",
       "item_no": 373,
       "magic": 30,
       "magic_max": 128,
@@ -5762,6 +5879,7 @@
         0
       ],
       "hole_num": 4,
+      "id": "vanilla:weapon_snail",
       "item_no": 374,
       "magic": 10,
       "magic_max": 55,
@@ -5811,6 +5929,7 @@
         0
       ],
       "hole_num": 3,
+      "id": "vanilla:weapon_swallow",
       "item_no": 375,
       "magic": 20,
       "magic_max": 30,
@@ -5860,6 +5979,7 @@
         0
       ],
       "hole_num": 4,
+      "id": "vanilla:item_376",
       "item_no": 376,
       "magic": 20,
       "magic_max": 30,

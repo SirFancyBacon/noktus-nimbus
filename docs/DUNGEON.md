@@ -29,7 +29,7 @@ changes only the halves it names, each offer replaced or added to and taken from
 the dungeon's chances.
 
 ```json
-{ "dungeon": 3, "chests": { "lower": { "add": ["mypack:frost_blade"] }, "5": ["vanilla:cheese"] } }
+{ "dungeon": "vanilla:sun_and_moon_temple", "chests": { "lower": { "add": ["mypack:frost_blade"] }, "5": ["vanilla:cheese"] } }
 ```
 
 A patch that cannot be used is reported and left out whole; an item ID no loaded item has is reported and left out of
