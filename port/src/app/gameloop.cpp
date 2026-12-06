@@ -985,6 +985,8 @@ int RunGame([[maybe_unused]] int argc, [[maybe_unused]] char **argv) {
     main_select_menu_no = 0;
     SetMainSelectParam("e01");
     InitCDFile();
+    // Timed for the modding roadmap's rule that standardising the documents costs no start-up time.
+    const auto documents_start = std::chrono::steady_clock::now();
     // The items read their documents from the data as well as the packs, so they load once it is indexed.
     datapacks::Load(PathsDataRoot());
     // The packs' strings join the game's own.
@@ -1000,6 +1002,8 @@ int RunGame([[maybe_unused]] int argc, [[maybe_unused]] char **argv) {
     qol::Load();
     // After the items and fishing: a quest document names items, and counts catches.
     quest::LoadDocuments();
+    std::println(stderr, "documents: packs, strings and gameplay documents loaded in {:.1f} ms",
+                 std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - documents_start).count());
     // With one language there is nothing to choose: the game starts in it, past the language
     // select, as retail NTSC does. With several the select offers retail's five.
     std::vector<s32> languages = SupportedLanguages();

@@ -29,8 +29,8 @@ namespace {
 
 constexpr const char *kPath = "dungeon/loot.json";
 constexpr const char *kPatchPath = "dungeon/loot.patch.json";
-constexpr const char *kKind = "dungeon_loot";
-constexpr const char *kPatchKind = "dungeon_loot_patch";
+constexpr native_config::Kind kKind{.name = "dungeon_loot"};
+constexpr native_config::Kind kPatchKind{.name = "dungeon_loot_patch"};
 constexpr int         kDungeons = 7;
 // Retail's lists: the first dungeon's floors have four rows, every other three, each ended by floor -1.
 constexpr int kMostRows = 4;
@@ -121,16 +121,15 @@ Json Document(const std::array<DungeonLoot, kDungeons> &loot) {
         });
     }
     return {
-        {"schema_version", native_config::kSchemaVersion},
-        {"kind",           kKind                        },
-        {"dungeons",       std::move(dungeons)          }
+        {"schema_version", kKind.version      },
+        {"kind",           kKind.name         },
+        {"dungeons",       std::move(dungeons)}
     };
 }
 
 // Reads documents' item IDs, noting the ones no loaded item has; those are left out.
 struct Reader {
     std::set<std::string> missing;
-    std::set<std::string> unknown;
 
     int Item(const Json &id) {
         if (!id.is_string() || !item::ValidId(id.get_ref<const std::string &>())) {
@@ -251,12 +250,7 @@ struct Reader {
         if (const Json *clown = field("back_floor_clown")) {
             loot.clown[1] = Clown(*clown, where);
         }
-        for (const auto &[key, value] : row.items()) {
-            if (key != "dungeon" && key != "turned_down" && key != "chests" && key != "back_floor_chests" && key != "clown" &&
-                key != "back_floor_clown") {
-                unknown.insert(key);
-            }
-        }
+        native_config::NoteUnknown(row, {"dungeon", "turned_down", "chests", "back_floor_chests", "clown", "back_floor_clown"});
     }
 
     // The rows of a document by dungeon, each once.
@@ -275,16 +269,10 @@ struct Reader {
     }
 };
 
-void Report(const char *path, const Reader &reader) {
+// Says which IDs a document just read named that nothing loaded has.
+void Report(const Reader &reader) {
     for (const std::string &id : reader.missing) {
-        native_config::Report(std::format("gameplay/{}", path), std::format("no loaded item is {}; left out", id));
-    }
-    if (!reader.unknown.empty()) {
-        std::string names;
-        for (const std::string &name : reader.unknown) {
-            names += names.empty() ? name : ", " + name;
-        }
-        native_config::Report(std::format("gameplay/{}", path), "fields this version does not read: " + names);
+        native_config::Report(native_config::Current(), std::format("no loaded item is {}; left out", id));
     }
 }
 
@@ -292,7 +280,6 @@ void Report(const char *path, const Reader &reader) {
 
 void LoadLoot() {
     std::optional<std::array<DungeonLoot, kDungeons>> loot;
-    Reader                                            reader;
     native_config::Read(kPath, kKind, [&](const Json &document) {
         Reader                             attempt;
         std::array<DungeonLoot, kDungeons> parsed;
@@ -305,10 +292,9 @@ void LoadLoot() {
             attempt.Row(*found->second, parsed[dungeon], true);
         }
         loot = std::move(parsed);
-        reader = std::move(attempt);
+        Report(attempt);
     });
     g_loot = loot ? std::move(*loot) : Compiled();
-    Report(kPath, reader);
 
     // Every pack's patch over that, the lowest priority's first; one is applied whole or not at all.
     native_config::ReadEach(kPatchPath, kPatchKind, [&](const Json &document) {
@@ -319,7 +305,7 @@ void LoadLoot() {
             attempt.Row(*row, patched[dungeon], false);
         }
         g_loot = std::move(patched);
-        Report(kPatchPath, attempt);
+        Report(attempt);
     });
 }
 

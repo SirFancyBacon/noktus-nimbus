@@ -36,7 +36,7 @@ namespace {
 using Json = nlohmann::json;
 
 constexpr std::string_view kFolder = "gameplay/quests/";
-constexpr std::string_view kKind = "quest";
+constexpr native_config::Kind kKind{.name = "quest"};
 
 [[noreturn]] void Fail(const std::string &where, std::string_view message) {
     throw std::runtime_error(std::format("{}: {}", where, message));
@@ -235,17 +235,9 @@ public:
         }
     }
 
-    // What Build found that this version does not read, outside the steps (which must all be known).
-    std::vector<std::string> Unknown() const {
-        std::vector<std::string> unknown;
-        for (const auto &[key, value] : document.items()) {
-            if (!std::ranges::contains(std::array<std::string_view, 8>{"schema_version", "kind", "id", "stages", "rules",
-                                                                       "options", "counters", "text"},
-                                       key)) {
-                unknown.push_back(key);
-            }
-        }
-        return unknown;
+    // Notes what the document holds that this version does not read, outside the steps (which must all be known).
+    void NoteUnknown() const {
+        native_config::NoteUnknown(document, {"schema_version", "kind", "id", "stages", "rules", "options", "counters", "text"});
     }
 
     std::vector<std::pair<std::string, std::string>> Strings() const {
@@ -831,6 +823,7 @@ struct Loaded {
     Definition                                       quest;
     std::vector<std::function<void()>>               counters;
     std::vector<std::pair<std::string, std::string>> strings;
+    std::string                                      file; /**< Where it was read from, as the log names it. */
 };
 
 std::map<std::string, Loaded> loaded;
@@ -857,14 +850,11 @@ void LoadDocuments() {
     for (const std::string &name : std::views::values(files)) {
         native_config::Read(std::format("quests/{}", name), kKind, [&](const Json &document) {
             Parser parser(document, name);
-            Loaded quest{.quest = parser.Build(), .counters = std::move(parser.counters), .strings = parser.Strings()};
-            if (const std::vector<std::string> unknown = parser.Unknown(); !unknown.empty()) {
-                std::string names;
-                for (const std::string &field : unknown) {
-                    names += names.empty() ? field : ", " + field;
-                }
-                native_config::Report(std::format("{}{}", kFolder, name), "fields this version does not read: " + names);
-            }
+            Loaded quest{.quest = parser.Build(),
+                         .counters = std::move(parser.counters),
+                         .strings = parser.Strings(),
+                         .file = std::string(native_config::Current())};
+            parser.NoteUnknown();
             loaded.insert_or_assign(parser.Id(), std::move(quest));
         });
     }
@@ -875,7 +865,7 @@ void RegisterDocuments() {
         try {
             Register(quest.quest);
         } catch (const std::logic_error &error) {
-            native_config::Report(std::format("{}{}", kFolder, id), error.what());
+            native_config::Report(quest.file, error.what());
             continue;
         }
         for (const std::function<void()> &start : quest.counters) {

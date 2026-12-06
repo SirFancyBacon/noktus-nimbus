@@ -192,7 +192,7 @@ TEST_F(Datapacks, AGameplayDocumentFallsBackPastBadOnes) {
     Write("not json", "gameplay/items/prices.json", "{");
     int        value = 0;
     const auto read = [&value] {
-        return native_config::Read("items/prices.json", "prices", [&value](const native_config::Json &document) {
+        return native_config::Read("items/prices.json", {.name = "prices"}, [&value](const native_config::Json &document) {
             const int number = native_config::Int(document, "value");
             if (number > 9) {
                 throw std::runtime_error("value is past 9");
@@ -205,7 +205,91 @@ TEST_F(Datapacks, AGameplayDocumentFallsBackPastBadOnes) {
     EXPECT_EQ(value, 2);
     Config(R"({"schema_version":1,"load_order":["newer","other kind","bad field","out of range","not json"]})");
     EXPECT_FALSE(read());
-    EXPECT_FALSE(native_config::Read("items/missing.json", "prices", [](const native_config::Json &) {}));
+    EXPECT_FALSE(native_config::Read("items/missing.json", {.name = "prices"}, [](const native_config::Json &) {}));
+}
+
+// An older document is brought up to the kind's version through its upgrades; one older than they reach, or made for a
+// later version, is refused with why.
+TEST_F(Datapacks, OlderDocumentsAreUpgradedAndOthersRefusedWithWhy) {
+    static constexpr native_config::Upgrade kUpgrades[] = {
+        // 2 to 3: "old" was renamed "value".
+        [](native_config::Json &document) {
+            document["value"] = document["old"];
+            document.erase("old");
+        },
+        // 3 to 4: values were halved.
+        [](native_config::Json &document) { document["value"] = document["value"].get<int>() / 2; },
+    };
+    static constexpr native_config::Kind kKind{.name = "prices", .version = 4, .upgrades = kUpgrades};
+    static_assert(kKind.Oldest() == 2);
+    Write("two", "gameplay/items/prices.json", R"({"schema_version":2,"kind":"prices","old":8})");
+    Write("three", "gameplay/items/prices.json", R"({"schema_version":3,"kind":"prices","value":8})");
+    Write("one", "gameplay/items/prices.json", R"({"schema_version":1,"kind":"prices","value":8})");
+    Write("five", "gameplay/items/prices.json", R"({"schema_version":5,"kind":"prices","value":8})");
+    int  value = 0;
+    int  version = 0;
+    auto read = [&] {
+        return native_config::Read("items/prices.json", kKind, [&](const native_config::Json &document) {
+            value = native_config::Int(document, "value");
+            version = native_config::Int(document, "schema_version");
+        });
+    };
+    Config(R"({"schema_version":1,"load_order":["two"]})");
+    EXPECT_TRUE(read());
+    EXPECT_EQ(value, 4);
+    EXPECT_EQ(version, 4);
+    Config(R"({"schema_version":1,"load_order":["three"]})");
+    EXPECT_TRUE(read());
+    EXPECT_EQ(value, 4);
+    Config(R"({"schema_version":1,"load_order":["one","five"]})");
+    testing::internal::CaptureStderr();
+    EXPECT_FALSE(read());
+    const std::string said = testing::internal::GetCapturedStderr();
+    EXPECT_TRUE(said.contains("schema_version 1 is older than this version reads (2 to 4)")) << said;
+    EXPECT_TRUE(said.contains("schema_version 5 is for a later version of the game (this one reads 2 to 4)")) << said;
+}
+
+// The fields a reader notes it does not read are reported once, naming the pack's own file; a document refused reports
+// only why.
+TEST_F(Datapacks, UnreadFieldsAreReportedWithThePacksFile) {
+    Write("refused", "gameplay/items/prices.json", R"({"schema_version":2,"kind":"prices","value":10,"colour":1})");
+    Write("used", "gameplay/items/prices.json", R"({"schema_version":2,"kind":"prices","value":3,"size":1,"colour":2})");
+    Config(R"({"schema_version":1,"load_order":["used","refused"]})");
+    std::string source;
+    testing::internal::CaptureStderr();
+    EXPECT_TRUE(native_config::Read("items/prices.json", {.name = "prices"}, [&](const native_config::Json &document) {
+        native_config::NoteUnknown(document, {"schema_version", "kind", "value"});
+        source = native_config::Current();
+        if (native_config::Int(document, "value") > 9) {
+            throw std::runtime_error("value is past 9");
+        }
+    }));
+    const std::string said = testing::internal::GetCapturedStderr();
+    EXPECT_TRUE(source.ends_with("used/gameplay/items/prices.json")) << source;
+    EXPECT_TRUE(said.contains("refused/gameplay/items/prices.json: value is past 9")) << said;
+    EXPECT_TRUE(said.contains("used/gameplay/items/prices.json: fields this version does not read: colour, size")) << said;
+    EXPECT_FALSE(said.contains("refused/gameplay/items/prices.json: fields")) << said;
+    EXPECT_TRUE(native_config::Current().empty());
+}
+
+// A part of a document parsed after it was read reports as that document; one left unfinished reports nothing.
+TEST(NativeConfig, AParsingScopeNamesItsSourceAndReportsOnlyWhenFinished) {
+    testing::internal::CaptureStderr();
+    {
+        native_config::Parsing parsing("gameplay/items/weapons/test.blade.json");
+        EXPECT_EQ(native_config::Current(), "gameplay/items/weapons/test.blade.json");
+        const native_config::Json links = native_config::Json::parse(R"({"needs": 1, "links": 2})");
+        native_config::NoteUnknown(links, {"links"});
+        parsing.Finish();
+        EXPECT_TRUE(native_config::Current().empty());
+    }
+    {
+        native_config::Parsing parsing("gameplay/items/weapons/test.broken.json");
+        native_config::NoteUnknown("glow");
+    }
+    native_config::NoteUnknown("outside");
+    const std::string said = testing::internal::GetCapturedStderr();
+    EXPECT_EQ(said, "config: gameplay/items/weapons/test.blade.json: fields this version does not read: needs\n");
 }
 
 } // namespace

@@ -6,9 +6,9 @@
 #include <format>
 #include <fstream>
 #include <print>
-#include <set>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <utility>
 
@@ -23,7 +23,7 @@ namespace native_config = platform::native_config;
 namespace {
 
 constexpr const char *kPath = "qol/features.json";
-constexpr const char *kKind = "qol_features";
+constexpr native_config::Kind kKind{.name = "qol_features"};
 
 Features g_features;
 
@@ -34,7 +34,7 @@ constexpr std::pair<const char *, bool Features::*> kSwitches[] = {
     {"steady_favourite_food",  &Features::steady_favourite_food },
 };
 
-Features Parse(const Json &document, std::set<std::string> &unknown) {
+Features Parse(const Json &document) {
     Features features;
     for (const auto &[name, member] : kSwitches) {
         if (const auto found = document.find(name); found != document.end()) {
@@ -44,13 +44,10 @@ Features Parse(const Json &document, std::set<std::string> &unknown) {
             features.*member = found->get<bool>();
         }
     }
-    for (const auto &[key, value] : document.items()) {
-        const bool known = key == "schema_version" || key == "kind" ||
-                           std::ranges::any_of(kSwitches, [&key](const auto &entry) { return key == entry.first; });
-        if (!known) {
-            unknown.insert(key);
-        }
-    }
+    native_config::NoteUnknown(document, [](std::string_view key) {
+        return key == "schema_version" || key == "kind" ||
+               std::ranges::any_of(kSwitches, [key](const auto &entry) { return key == entry.first; });
+    });
     return features;
 }
 
@@ -58,18 +55,7 @@ Features Parse(const Json &document, std::set<std::string> &unknown) {
 
 void Load() {
     g_features = {};
-    std::set<std::string> unknown;
-    native_config::Read(kPath, kKind, [&](const Json &document) {
-        unknown.clear();
-        g_features = Parse(document, unknown);
-    });
-    if (!unknown.empty()) {
-        std::string names;
-        for (const std::string &name : unknown) {
-            names += names.empty() ? name : ", " + name;
-        }
-        native_config::Report(std::format("gameplay/{}", kPath), "fields this version does not read: " + names);
-    }
+    native_config::Read(kPath, kKind, [&](const Json &document) { g_features = Parse(document); });
 }
 
 const Features &Get() {
@@ -78,8 +64,8 @@ const Features &Get() {
 
 bool Export(const std::filesystem::path &directory) {
     Json document = {
-        {"schema_version", native_config::kSchemaVersion},
-        {"kind",           kKind                        },
+        {"schema_version", kKind.version},
+        {"kind",           kKind.name   },
     };
     const Features off;
     for (const auto &[name, member] : kSwitches) {

@@ -27,6 +27,9 @@ using namespace dc::platform;
 
 namespace {
 
+constexpr native_config::Kind kPartsKind{.name = "georama_parts"};
+constexpr native_config::Kind kAtlaKind{.name = "georama_atla"};
+
 using Json = native_config::Json;
 
 constexpr int kTowns = 6;
@@ -180,9 +183,9 @@ Json PartsDocument() {
         });
     }
     return {
-        {"schema_version", native_config::kSchemaVersion},
-        {"kind",           "georama_parts"              },
-        {"towns",          towns                        },
+        {"schema_version", kPartsKind.version},
+        {"kind",           kPartsKind.name   },
+        {"towns",          towns             },
     };
 }
 
@@ -199,7 +202,9 @@ struct TownParts {
 std::vector<TownParts> ParseParts(const Json &document) {
     std::vector<TownParts>   towns;
     std::array<bool, kTowns> seen{};
+    native_config::NoteUnknown(document, {"schema_version", "kind", "towns"});
     for (const Json &entry : native_config::Array(document, "towns")) {
+        native_config::NoteUnknown(entry, {"town", "parts", "elements"}, "towns.");
         TownParts &town = towns.emplace_back();
         town.town = Index(String(entry, "town"), kTownNames, "town");
         if (std::exchange(seen[town.town], true)) {
@@ -210,6 +215,7 @@ std::vector<TownParts> ParseParts(const Json &document) {
         std::fill_n(town.parts.parts, kParts, EmptyPart());
         std::ranges::fill(town.elements, EDIT_ELEMENT_ATRA{.tex_no = -1, .msg_no = -1, .unk_08 = 0});
         for (const Json &row : native_config::Array(entry, "parts")) {
+            native_config::NoteUnknown(row, {"part", "max", "stackable", "picture", "name_message", "kind", "elements"}, "parts.");
             const int number = native_config::Int(row, "part");
             Range(number, 0, kParts - 1, "part");
             EDIT_PARTS_ATRA &part = town.parts.parts[number];
@@ -228,6 +234,7 @@ std::vector<TownParts> ParseParts(const Json &document) {
             }
             for (std::size_t slot = 0; slot < elements.size(); slot++) {
                 EDIT_CHIP_ATTACH_DATA &element = part.elements[slot];
+                native_config::NoteUnknown(elements[slot], {"id", "requires", "models", "villager"}, "parts.elements.");
                 element.id = native_config::Int(elements[slot], "id");
                 element.required_element = Optional(elements[slot], "requires", -1);
                 Range(element.required_element, -1, kElementSlots - 1, "requires");
@@ -245,6 +252,7 @@ std::vector<TownParts> ParseParts(const Json &document) {
             }
         }
         for (const Json &row : native_config::Array(entry, "elements")) {
+            native_config::NoteUnknown(row, {"element", "picture", "name_message", "unk_08"}, "elements.");
             const int number = native_config::Int(row, "element");
             Range(number, 0, kElements - 1, "element");
             town.elements[number] = {
@@ -280,9 +288,9 @@ Json AtlaDocument() {
         });
     }
     return {
-        {"schema_version", native_config::kSchemaVersion},
-        {"kind",           "georama_atla"               },
-        {"dungeons",       dungeons                     },
+        {"schema_version", kAtlaKind.version},
+        {"kind",           kAtlaKind.name   },
+        {"dungeons",       dungeons         },
     };
 }
 
@@ -326,7 +334,9 @@ struct DungeonAtla {
 std::vector<DungeonAtla> ParseAtla(const Json &document) {
     std::vector<DungeonAtla> dungeons;
     std::array<bool, kTowns> seen{};
+    native_config::NoteUnknown(document, {"schema_version", "kind", "dungeons"});
     for (const Json &entry : native_config::Array(document, "dungeons")) {
+        native_config::NoteUnknown(entry, {"dungeon", "atla"}, "dungeons.");
         DungeonAtla &dungeon = dungeons.emplace_back();
         dungeon.dungeon = Index(String(entry, "dungeon"), kDungeonNames, "dungeon");
         if (std::exchange(seen[dungeon.dungeon], true)) {
@@ -337,6 +347,7 @@ std::vector<DungeonAtla> ParseAtla(const Json &document) {
             throw std::runtime_error(std::format("{} has {} Atla, more than the save holds ({})", kDungeonNames[dungeon.dungeon], atla.size(), kAtlaRows));
         }
         for (const Json &row : atla) {
+            native_config::NoteUnknown(row, {"part", "element", "floor", "count"}, "atla.");
             ATRA_APPEAR appear{};
             if (row.contains("part") == row.contains("element")) {
                 throw std::runtime_error("an Atla names a part or an element, not both or neither");
@@ -390,7 +401,7 @@ void Load() {
     }
     g_names.clear();
 
-    native_config::Read("georama/parts.json", "georama_parts", [&](const Json &document) {
+    native_config::Read("georama/parts.json", kPartsKind, [&](const Json &document) {
         for (TownParts &town : ParseParts(document)) {
             // A deque keeps its strings where they are as it grows, so the table can point into them.
             for (int part = 0; part < kParts; part++) {
@@ -406,7 +417,7 @@ void Load() {
             std::ranges::copy(town.elements, std::begin(EditElementData[town.town]));
         }
     });
-    native_config::Read("georama/atla.json", "georama_atla", [&](const Json &document) {
+    native_config::Read("georama/atla.json", kAtlaKind, [&](const Json &document) {
         for (DungeonAtla &dungeon : ParseAtla(document)) {
             g_atla[dungeon.dungeon] = std::move(dungeon.rows);
         }

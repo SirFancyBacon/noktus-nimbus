@@ -13,11 +13,11 @@
 #include <optional>
 #include <print>
 #include <ranges>
-#include <set>
 #include <stdexcept>
 #include <string>
 #include <utility>
 
+#include "data/data_read.hpp"
 #include "editloop3.hpp"
 #include "fish.hpp"
 #include "fishing.hpp"
@@ -25,7 +25,6 @@
 #include "item/framework.hpp"
 #include "item/host.hpp"
 #include "itemdata.hpp"
-#include "data/data_read.hpp"
 #include "platform/datapacks.hpp"
 #include "platform/native_config.hpp"
 #include "platform/paths.hpp"
@@ -41,6 +40,11 @@ using Json = nlohmann::json;
 namespace native_config = platform::native_config;
 
 namespace {
+
+constexpr native_config::Kind kFishKind{.name = "fish"};
+constexpr native_config::Kind kPlacesKind{.name = "fishing_places"};
+constexpr native_config::Kind kPrizesKind{.name = "fish_prizes"};
+constexpr native_config::Kind kSpeciesKind{.name = "fish_species"};
 
 constexpr int kVanillaKinds = 18;
 constexpr int kPrizeRows = 35;
@@ -125,9 +129,9 @@ Json SpeciesDocument() {
         });
     }
     return {
-        {"schema_version", native_config::kSchemaVersion},
-        {"kind",           "fish"                       },
-        {"fish",           std::move(rows)              }
+        {"schema_version", kFishKind.version},
+        {"kind",           kFishKind.name   },
+        {"fish",           std::move(rows)  }
     };
 }
 
@@ -195,9 +199,9 @@ Json PlacesDocument() {
     places.push_back(place(3, "vanilla:queens", 5, false, {{"fish", Weights({{0, 1}, {3, 1}, {11, 1}, {12, 1}, {13, 1}})}}));
     places.push_back(place(4, "vanilla:muska_lacka", 4, true, {{"rare", rare}, {"fish", Weights({{14, 40}, {15, 30}, {16, 30}})}}));
     return {
-        {"schema_version", native_config::kSchemaVersion},
-        {"kind",           "fishing_places"             },
-        {"places",         std::move(places)            }
+        {"schema_version", kPlacesKind.version},
+        {"kind",           kPlacesKind.name   },
+        {"places",         std::move(places)  }
     };
 }
 
@@ -210,27 +214,10 @@ Json PrizesDocument() {
         });
     }
     return {
-        {"schema_version", native_config::kSchemaVersion},
-        {"kind",           "fish_prizes"                },
-        {"prizes",         std::move(rows)              }
+        {"schema_version", kPrizesKind.version},
+        {"kind",           kPrizesKind.name   },
+        {"prizes",         std::move(rows)    }
     };
-}
-
-/**
- * A document's rows, checked whole, and the fields it holds that this version does not read.
- */
-template <class T>
-struct Parsed {
-    T                     value;
-    std::set<std::string> unknown;
-};
-
-void NoteUnknown(const Json &row, std::initializer_list<std::string_view> known, std::set<std::string> &unknown) {
-    for (const auto &[key, value] : row.items()) {
-        if (std::ranges::find(known, key) == known.end()) {
-            unknown.insert(key);
-        }
-    }
 }
 
 float Positive(const Json &row, const char *key, std::string_view where) {
@@ -308,8 +295,9 @@ void ParseFish(Species &species, const Json &row, std::string_view where) {
     }
 }
 
-Parsed<std::vector<Species>> ParseSpecies(const Json &document) {
-    Parsed<std::vector<Species>> parsed;
+std::vector<Species> ParseSpecies(const Json &document) {
+    std::vector<Species> parsed;
+    native_config::NoteUnknown(document, {"schema_version", "kind", "fish"});
     std::map<int, Species>       by_kind;
     for (const Json &row : native_config::Array(document, "fish")) {
         const int         kind = native_config::Int(row, "fish_kind");
@@ -327,8 +315,8 @@ Parsed<std::vector<Species>> ParseSpecies(const Json &document) {
         }
         ParseFish(species, row, where);
         species.mardan_garayan = Bool(row, "mardan_garayan", where);
-        NoteUnknown(row, {"fish_kind", "id", "model", "name_msg", "model_size", "min_size", "max_size", "min_fp", "max_fp", "food_affinity", "mardan_garayan", "item", "fight"},
-                    parsed.unknown);
+        native_config::NoteUnknown(row, {"fish_kind", "id", "model", "name_msg", "model_size", "min_size", "max_size", "min_fp", "max_fp",
+                                         "food_affinity", "mardan_garayan", "item", "fight"});
         if (!by_kind.emplace(kind, std::move(species)).second) {
             throw std::runtime_error(std::format("{} is listed twice", where));
         }
@@ -339,7 +327,7 @@ Parsed<std::vector<Species>> ParseSpecies(const Json &document) {
         }
     }
     for (auto &[kind, species] : by_kind) {
-        parsed.value.push_back(std::move(species));
+        parsed.push_back(std::move(species));
     }
     return parsed;
 }
@@ -382,16 +370,8 @@ Species ParseCustomSpecies(std::string_view file, const Json &document) {
     if (species.names.empty()) {
         throw std::runtime_error("text needs a name in at least one language");
     }
-    std::set<std::string> unknown;
-    NoteUnknown(document, {"schema_version", "kind", "id", "model", "model_size", "min_size", "max_size", "min_fp", "max_fp", "food_affinity", "mardan_garayan", "text", "item", "fight"},
-                unknown);
-    if (!unknown.empty()) {
-        std::string names;
-        for (const std::string &name : unknown) {
-            names += names.empty() ? name : ", " + name;
-        }
-        native_config::Report(std::format("gameplay/fishing/species/{}", file), "fields this version does not read: " + names);
-    }
+    native_config::NoteUnknown(document, {"schema_version", "kind", "id", "model", "model_size", "min_size", "max_size", "min_fp", "max_fp",
+                                          "food_affinity", "mardan_garayan", "text", "item", "fight"});
     return species;
 }
 
@@ -412,7 +392,7 @@ std::vector<Species> LoadCustomSpecies() {
     }
     std::map<std::string, Species> by_id;
     for (const std::string &name : std::views::values(files)) {
-        native_config::Read(std::format("fishing/species/{}", name), "fish_species", [&](const Json &document) {
+        native_config::Read(std::format("fishing/species/{}", name), kSpeciesKind, [&](const Json &document) {
             Species           species = ParseCustomSpecies(name, document);
             const std::string id = species.id;
             by_id.insert_or_assign(id, std::move(species));
@@ -425,10 +405,11 @@ std::vector<Species> LoadCustomSpecies() {
     return species;
 }
 
-Parsed<std::vector<Place>> ParsePlaces(const Json &document) {
-    const Json                 compiled = PlacesDocument();
-    std::map<int, Place>       by_spot;
-    Parsed<std::vector<Place>> parsed;
+std::vector<Place> ParsePlaces(const Json &document) {
+    const Json           compiled = PlacesDocument();
+    std::map<int, Place> by_spot;
+    std::vector<Place>   parsed;
+    native_config::NoteUnknown(document, {"schema_version", "kind", "places"});
     for (const Json &row : native_config::Array(document, "places")) {
         const int         spot = native_config::Int(row, "spot");
         const std::string where = std::format("place {}", spot);
@@ -446,7 +427,7 @@ Parsed<std::vector<Place>> ParsePlaces(const Json &document) {
         }
         place.draw_under_water = Bool(row, "draw_under_water", where);
         MakeStages(place, row, where);
-        NoteUnknown(row, {"spot", "id", "fish_count", "draw_under_water", "spawn", "bite", "fight", "outcome"}, parsed.unknown);
+        native_config::NoteUnknown(row, {"spot", "id", "fish_count", "draw_under_water", "spawn", "bite", "fight", "outcome"});
         if (!by_spot.emplace(spot, std::move(place)).second) {
             throw std::runtime_error(std::format("{} is listed twice", where));
         }
@@ -457,14 +438,15 @@ Parsed<std::vector<Place>> ParsePlaces(const Json &document) {
         }
     }
     for (auto &[spot, place] : by_spot) {
-        parsed.value.push_back(std::move(place));
+        parsed.push_back(std::move(place));
     }
     return parsed;
 }
 
-Parsed<std::array<FISH_EXCHANGE_ITEM, kPrizeRows>> ParsePrizes(const Json &document) {
-    Parsed<std::array<FISH_EXCHANGE_ITEM, kPrizeRows>> parsed;
-    const Json                                        &rows = native_config::Array(document, "prizes");
+std::array<FISH_EXCHANGE_ITEM, kPrizeRows> ParsePrizes(const Json &document) {
+    std::array<FISH_EXCHANGE_ITEM, kPrizeRows> parsed;
+    native_config::NoteUnknown(document, {"schema_version", "kind", "prizes"});
+    const Json &rows = native_config::Array(document, "prizes");
     // The exchange screen draws a fixed list.
     if (rows.size() != kPrizeRows) {
         throw std::runtime_error(std::format("the exchange holds {} prizes, not {}", kPrizeRows, rows.size()));
@@ -480,30 +462,20 @@ Parsed<std::array<FISH_EXCHANGE_ITEM, kPrizeRows>> ParsePrizes(const Json &docum
         if (price < 0 || price > 0x7FFF) {
             throw std::runtime_error(std::format("prize {} price must be from 0 to 32767", index));
         }
-        parsed.value[index] = {.item_no = static_cast<s16>(def->number), .price = static_cast<s16>(price)};
-        NoteUnknown(row, {"item", "price"}, parsed.unknown);
+        parsed[index] = {.item_no = static_cast<s16>(def->number), .price = static_cast<s16>(price)};
+        native_config::NoteUnknown(row, {"item", "price"});
     }
     return parsed;
 }
 
 /**
- * The first usable document at a path, or the compiled one; reports fields it does not read.
+ * The first usable document at a path, or the compiled one.
  */
 template <class T>
-T Read(std::string_view path, std::string_view kind, Parsed<T> (*parse)(const Json &), const Json &compiled) {
-    std::optional<Parsed<T>> parsed;
+T Read(std::string_view path, const native_config::Kind &kind, T (*parse)(const Json &), const Json &compiled) {
+    std::optional<T> parsed;
     native_config::Read(path, kind, [&](const Json &document) { parsed = parse(document); });
-    if (!parsed) {
-        return parse(compiled).value;
-    }
-    if (!parsed->unknown.empty()) {
-        std::string names;
-        for (const std::string &name : parsed->unknown) {
-            names += names.empty() ? name : ", " + name;
-        }
-        native_config::Report(std::format("gameplay/{}", path), "fields this version does not read: " + names);
-    }
-    return std::move(parsed->value);
+    return parsed ? std::move(*parsed) : parse(compiled);
 }
 
 std::map<int, FishInfo>                            g_info;
@@ -646,7 +618,7 @@ void Load() {
             add_bait(*def);
         }
     }
-    std::vector<Species> all = Read<std::vector<Species>>("fishing/fish.json", "fish", ParseSpecies, SpeciesDocument());
+    std::vector<Species> all = Read<std::vector<Species>>("fishing/fish.json", kFishKind, ParseSpecies, SpeciesDocument());
     int                  next_kind = kCustomKindFirst;
     for (Species &custom : LoadCustomSpecies()) {
         custom.kind = next_kind++;
@@ -665,10 +637,10 @@ void Load() {
         RegisterSpecies(std::move(species));
     }
     // Places name species, so they come after.
-    for (Place &place : Read<std::vector<Place>>("fishing/places.json", "fishing_places", ParsePlaces, PlacesDocument())) {
+    for (Place &place : Read<std::vector<Place>>("fishing/places.json", kPlacesKind, ParsePlaces, PlacesDocument())) {
         RegisterPlace(std::move(place));
     }
-    std::ranges::copy(Read<std::array<FISH_EXCHANGE_ITEM, kPrizeRows>>("fishing/prizes.json", "fish_prizes", ParsePrizes, PrizesDocument()),
+    std::ranges::copy(Read<std::array<FISH_EXCHANGE_ITEM, kPrizeRows>>("fishing/prizes.json", kPrizesKind, ParsePrizes, PrizesDocument()),
                       exitemlst);
     save::ExtensionRegister("FISH", RecordsChunk, RestoreRecords);
 }

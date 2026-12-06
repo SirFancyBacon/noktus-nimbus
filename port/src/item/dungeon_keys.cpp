@@ -25,7 +25,7 @@ namespace native_config = platform::native_config;
 namespace {
 
 constexpr const char *kPath = "items/dungeon_keys.json";
-constexpr const char *kKind = "dungeon_keys";
+constexpr native_config::Kind kKind{.name = "dungeon_keys"};
 constexpr int         kDungeons = 7;
 
 // What one dungeon's floors take, by item ID.
@@ -81,14 +81,14 @@ Json Document(const std::vector<Row> &rows) {
         dungeons.push_back(std::move(entry));
     }
     return {
-        {"schema_version", native_config::kSchemaVersion},
-        {"kind",           kKind                        },
-        {"dungeons",       std::move(dungeons)          }
+        {"schema_version", kKind.version      },
+        {"kind",           kKind.name         },
+        {"dungeons",       std::move(dungeons)}
     };
 }
 
 // Every dungeon once, each item once in the whole document; a list left out is empty.
-std::map<std::string, DungeonKey, std::less<>> Parse(const Json &document, std::set<std::string> &unknown) {
+std::map<std::string, DungeonKey, std::less<>> Parse(const Json &document) {
     std::map<std::string, DungeonKey, std::less<>> keys;
     std::set<int>                                  dungeons;
     for (const Json &entry : native_config::Array(document, "dungeons")) {
@@ -116,35 +116,24 @@ std::map<std::string, DungeonKey, std::less<>> Parse(const Json &document, std::
                 }
             }
         }
-        for (const auto &[key, value] : entry.items()) {
-            if (key != "dungeon" && key != "locked_door" && key != "floor_exit" && key != "back_floor") {
-                unknown.insert(key);
-            }
-        }
+        native_config::NoteUnknown(entry, {"dungeon", "locked_door", "floor_exit", "back_floor"});
     }
     return keys;
 }
 
 } // namespace
 
-std::map<std::string, DungeonKey, std::less<>> LoadDungeonKeys() {
+DungeonKeys LoadDungeonKeys() {
     std::optional<std::map<std::string, DungeonKey, std::less<>>> keys;
-    std::set<std::string>                                         unknown;
+    std::string                                                   source = std::format("gameplay/{}", kPath);
     native_config::Read(kPath, kKind, [&](const Json &document) {
-        unknown.clear();
-        keys = Parse(document, unknown);
+        keys = Parse(document);
+        source = native_config::Current();
     });
     if (!keys) {
-        keys = Parse(Document(Compiled()), unknown);
+        keys = Parse(Document(Compiled()));
     }
-    if (!unknown.empty()) {
-        std::string names;
-        for (const std::string &name : unknown) {
-            names += names.empty() ? name : ", " + name;
-        }
-        native_config::Report(std::format("gameplay/{}", kPath), "fields this version does not read: " + names);
-    }
-    return std::move(*keys);
+    return {.keys = std::move(*keys), .source = std::move(source)};
 }
 
 bool ExportDungeonKeys(const std::filesystem::path &directory) {

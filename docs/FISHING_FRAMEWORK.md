@@ -29,7 +29,8 @@ highest-priority pack down, then the data's own, then the table as compiled. The
 | `prizes.json` | `fish_prizes` | `prizes` (in order) | `exitemlst`, the fishing exchange |
 
 A document must hold every row of its table and every field of each row; one that cannot be used
-prints `config: <path>: <reason>` and the next is tried.
+prints `config: <path>: <reason>` and the next is tried. A field the game does not read, among a row's own fields or at the
+document's top level, is reported in one line naming the document's file, and the rest of the document is used.
 
 **`fish`**, one row per retail kind, 0 to 17:
 

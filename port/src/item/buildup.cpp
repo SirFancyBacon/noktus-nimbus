@@ -33,7 +33,7 @@ using Json = nlohmann::json;
 namespace native_config = dc::platform::native_config;
 
 constexpr std::string_view kPatchPath = "items/buildup.patch.json";
-constexpr std::string_view kPatchKind = "weapon_buildup_patch";
+constexpr native_config::Kind kPatchKind{.name = "weapon_buildup_patch"};
 constexpr std::string_view kWeaponsSource = "gameplay/items/weapons.json";
 
 constexpr const auto &kElements = kWeaponElements;
@@ -106,8 +106,8 @@ int Ranged(const Json &object, const char *key, int lowest, int highest) {
     return value;
 }
 
-// A needs object's values; the names it doesn't know go into unknown.
-void ParseNeeds(const Json &needs, Stated &stated, std::set<std::string> &unknown) {
+// A needs object's values; the names it doesn't know are noted as fields this version does not read.
+void ParseNeeds(const Json &needs, Stated &stated) {
     if (!needs.is_object()) {
         throw std::runtime_error("needs is not an object");
     }
@@ -128,7 +128,7 @@ void ParseNeeds(const Json &needs, Stated &stated, std::set<std::string> &unknow
         } else if (const auto family = std::ranges::find(kFamilies, key); family != kFamilies.end()) {
             stated.needs.families[static_cast<std::size_t>(family - kFamilies.begin())] = Ranged(needs, key.c_str(), -127, 127);
         } else {
-            unknown.insert(std::format("needs.{}", key));
+            native_config::NoteUnknown(std::format("needs.{}", key));
         }
     }
 }
@@ -173,14 +173,9 @@ std::optional<int> WeaponNamed(const Json &link, const char *key, std::string_vi
 // A patch's links, checked whole before any is applied: a document that can't be read is refused, a link naming a
 // weapon no loaded pack has, or one that can't stand, is left out.
 std::vector<Stated> ParsePatch(const Json &document, std::string_view source) {
-    std::vector<Stated>             links;
-    std::set<std::string>           unknown;
-    std::set<std::pair<int, int>>   seen;
-    for (const auto &[key, value] : document.items()) {
-        if (key != "schema_version" && key != "kind" && key != "links") {
-            unknown.insert(key);
-        }
-    }
+    std::vector<Stated>           links;
+    std::set<std::pair<int, int>> seen;
+    native_config::NoteUnknown(document, {"schema_version", "kind", "links"});
     for (const Json &link : native_config::Array(document, "links")) {
         if (!link.is_object()) {
             throw std::runtime_error("a link is not an object");
@@ -188,14 +183,14 @@ std::vector<Stated> ParsePatch(const Json &document, std::string_view source) {
         Stated stated;
         for (const auto &[key, value] : link.items()) {
             if (key == "needs") {
-                ParseNeeds(value, stated, unknown);
+                ParseNeeds(value, stated);
             } else if (key == "remove") {
                 if (!value.is_boolean()) {
                     throw std::runtime_error("remove is not true or false");
                 }
                 stated.remove = value.get<bool>();
             } else if (key != "from" && key != "into") {
-                unknown.insert(key);
+                native_config::NoteUnknown(key);
             }
         }
         if (stated.remove && link.contains("needs")) {
@@ -216,13 +211,6 @@ std::vector<Stated> ParsePatch(const Json &document, std::string_view source) {
         stated.from = *from;
         stated.into = *into;
         links.push_back(stated);
-    }
-    if (!unknown.empty()) {
-        std::string names;
-        for (const std::string &name : unknown) {
-            names += names.empty() ? name : ", " + name;
-        }
-        native_config::Report(source, "fields this version does not read: " + names);
     }
     return links;
 }
@@ -341,9 +329,12 @@ void LoadBuildUp() {
             continue;
         }
         try {
+            // The links are the weapon document's, read before the weapons had numbers: its fields are reported as its own.
+            native_config::Parsing parsing(weapon.file);
             for (const Stated &stated : ParsePatch(Json{{"links", links}}, weapon.file)) {
                 Apply(entries, stated, weapon.file);
             }
+            parsing.Finish();
         } catch (const std::exception &exception) {
             native_config::Report(weapon.file, std::format("its build-up links are left out: {}", exception.what()));
         }

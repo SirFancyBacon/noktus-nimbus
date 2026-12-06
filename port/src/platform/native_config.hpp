@@ -3,6 +3,10 @@
 #include <nlohmann/json.hpp>
 
 #include <functional>
+#include <initializer_list>
+#include <set>
+#include <span>
+#include <string>
 #include <string_view>
 
 /**
@@ -15,29 +19,98 @@ namespace dc::platform::native_config {
 using Json = nlohmann::json;
 
 /**
- * The schema version of every gameplay document.
+ * The schema version every kind had when each took a version of its own.
  */
-inline constexpr int kSchemaVersion = 2;
+inline constexpr int kBaseVersion = 2;
+
+/**
+ * Brings a document of one schema version up to the next, in place.
+ */
+using Upgrade = void (*)(Json &document);
+
+/**
+ * A kind of gameplay document: its name, the schema version this build reads and writes, and the upgrades that bring a
+ * document of an older version up to it, so a pack made for an earlier version keeps working. upgrades[i] takes version
+ * Oldest() + i to the next. Raising a kind's version means adding its upgrade, never refusing what was read before.
+ */
+struct Kind {
+    std::string_view         name;
+    int                      version = kBaseVersion;
+    std::span<const Upgrade> upgrades = {};
+
+    [[nodiscard]] constexpr int Oldest() const { return version - static_cast<int>(upgrades.size()); }
+};
 
 /**
  * Passes the documents at a path under gameplay/ to parse, highest-priority pack first and then the
- * data's own, until one has this schema version and kind and parse returns without throwing. Returns
- * whether one did.
+ * data's own, until one is of this kind, at a version it reads (brought up to its own), and parse
+ * returns without throwing. Returns whether one did.
  */
-bool Read(std::string_view relative, std::string_view kind, const std::function<void(const Json &)> &parse);
+bool Read(std::string_view relative, const Kind &kind, const std::function<void(const Json &)> &parse);
 
 /**
  * Passes every document at a path under gameplay/ to parse, the data's own and then each pack's from the
- * lowest priority up, so a later one can build on an earlier: a patch. One without this schema version
- * and kind, or that parse throws for, is reported and skipped. Returns how many were used.
+ * lowest priority up, so a later one can build on an earlier: a patch. One not of this kind, at a version
+ * it doesn't read, or that parse throws for, is reported and skipped. Returns how many were used.
  */
-int ReadEach(std::string_view relative, std::string_view kind, const std::function<void(const Json &)> &parse);
+int ReadEach(std::string_view relative, const Kind &kind, const std::function<void(const Json &)> &parse);
 
 /**
  * ReadEach, also passing where each document was read from (a pack's file as the log names it, or the data's path), for
- * a reader that says which pack changed what.
+ * a reader that says which pack changed what after the document is read.
  */
-int ReadEach(std::string_view relative, std::string_view kind, const std::function<void(const Json &, std::string_view)> &parse);
+int ReadEach(std::string_view relative, const Kind &kind, const std::function<void(const Json &, std::string_view)> &parse);
+
+/**
+ * Parsing a document, or a part of one parsed after it was read (a custom weapon's build-up links): while it lasts,
+ * Current names its source and NoteUnknown collects for it. Finish reports the fields noted; one left unfinished (the
+ * document refused) reports none. Read and ReadEach make one for each document they try.
+ */
+class Parsing {
+public:
+    explicit Parsing(std::string_view source);
+    ~Parsing();
+    Parsing(const Parsing &) = delete;
+    Parsing &operator=(const Parsing &) = delete;
+
+    /**
+     * Ends it, reporting the fields noted that this version does not read.
+     */
+    void Finish();
+
+    [[nodiscard]] std::string_view Source() const { return source_; }
+
+    void Note(std::string name) { unknown_.insert(std::move(name)); }
+
+private:
+    std::string_view      source_;
+    std::set<std::string> unknown_;
+    Parsing              *outer_;
+    bool                  open_ = true;
+};
+
+/**
+ * Where the document being parsed was read from, as the log names it (a pack's file, or the data's path); empty outside
+ * a read. A reader's own reports name it.
+ */
+std::string_view Current();
+
+/**
+ * Notes the members of object that known doesn't name, prefixed with prefix (as "bait."), as fields this version does
+ * not read. Once the document is parsed they are reported together, naming its file; a document that can't be used
+ * reports only why. Outside a read (a compiled table's document), nothing.
+ */
+void NoteUnknown(const Json &object, std::initializer_list<std::string_view> known, std::string_view prefix = {});
+
+/**
+ * NoteUnknown, with known answering for each member's name.
+ */
+void NoteUnknown(const Json &object, const std::function<bool(std::string_view)> &known, std::string_view prefix = {});
+
+/**
+ * Notes one field this version does not read, by its full name.
+ */
+void NoteUnknown(std::string_view name);
 
 /**
  * Prints one diagnostic about a gameplay document.

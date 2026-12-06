@@ -43,9 +43,9 @@ std::vector<int> Loaded(int dungeon, int floor, bool back) {
 
 nlohmann::json Patch(const nlohmann::json &rows) {
     return {
-        {"schema_version", platform::native_config::kSchemaVersion},
-        {"kind",           "enemy_floors_patch"},
-        {"dungeons",       rows                }
+        {"schema_version", platform::native_config::kBaseVersion},
+        {"kind",           "enemy_floors_patch"                 },
+        {"dungeons",       rows                                 }
     };
 }
 

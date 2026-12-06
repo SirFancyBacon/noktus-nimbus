@@ -52,6 +52,10 @@ using namespace dc::platform;
 
 namespace {
 
+constexpr native_config::Kind kItemKind{.name = "item"};
+constexpr native_config::Kind kWeaponKind{.name = "weapon"};
+constexpr native_config::Kind kAttachmentKind{.name = "attachment"};
+
 using Json = native_config::Json;
 
 enum class Representation : uint8_t {
@@ -192,7 +196,8 @@ struct Row {
  */
 struct Table {
     std::string_view       path;
-    std::string_view       kind;
+    native_config::Kind    kind;
+    native_config::Kind    patch_kind;
     const char            *rows;
     std::span<const Field> fields;
     std::size_t            row_size;
@@ -207,10 +212,11 @@ struct Table {
 };
 
 template <class T>
-Table MakeTable(std::string_view path, std::string_view kind, const char *rows, std::span<const Field> fields,
+Table MakeTable(std::string_view path, std::string_view kind, std::string_view patch_kind, const char *rows, std::span<const Field> fields,
                 std::span<T> live, std::span<const T> original, std::vector<Row> items) {
     return {.path = path,
-            .kind = kind,
+            .kind = {.name = kind},
+            .patch_kind = {.name = patch_kind},
             .rows = rows,
             .fields = fields,
             .row_size = sizeof(T),
@@ -256,18 +262,18 @@ const std::vector<Table> &Tables() {
     static const std::vector<Table> tables = [] {
         const Compiled    &original = Original();
         std::vector<Table> list;
-        list.push_back(MakeTable<COM_ITEM_INFO>("items/item_common.json", "item_common", "records", kCommonFields,
+        list.push_back(MakeTable<COM_ITEM_INFO>("items/item_common.json", "item_common", "item_common_patch", "records", kCommonFields,
                                                 ComItemInfo, original.common, EveryItem()));
         list.back().models = true;
-        list.push_back(MakeTable<ITEM_DATA>("items/items.json", "items", "items", kItemFields, ITEM_LIST, original.items,
+        list.push_back(MakeTable<ITEM_DATA>("items/items.json", "items", "items_patch", "items", kItemFields, ITEM_LIST, original.items,
                                             ItemsOfKind(ITEMKIND_ITEM, std::size(ITEM_LIST))));
-        list.push_back(MakeTable<ATTACH_DATA>("items/attachments.json", "attachments", "attachments", kAttachFields,
+        list.push_back(MakeTable<ATTACH_DATA>("items/attachments.json", "attachments", "attachments_patch", "attachments", kAttachFields,
                                               AttachList, original.attachments,
                                               ItemsOfKind(ITEMKIND_ATTACH, std::size(AttachList))));
-        list.push_back(MakeTable<WEAPON_DATA>("items/weapons.json", "weapons", "weapons", kWeaponFields, WeaponList,
+        list.push_back(MakeTable<WEAPON_DATA>("items/weapons.json", "weapons", "weapons_patch", "weapons", kWeaponFields, WeaponList,
                                               original.weapons, ItemsOfKind(ITEMKIND_WEAPON, std::size(WeaponList))));
-        list.push_back(MakeTable<EsaInfo>("items/bait.json", "bait", "bait", kBaitFields, esa_info, original.bait, Baits()));
-        list.push_back(MakeTable<ITEM_MONEY_ENTRY>("items/prices.json", "prices", "prices", kPriceFields, PriceList,
+        list.push_back(MakeTable<EsaInfo>("items/bait.json", "bait", "bait_patch", "bait", kBaitFields, esa_info, original.bait, Baits()));
+        list.push_back(MakeTable<ITEM_MONEY_ENTRY>("items/prices.json", "prices", "prices_patch", "prices", kPriceFields, PriceList,
                                                    original.prices, EveryItem()));
         return list;
     }();
@@ -364,9 +370,9 @@ Json Document(const Table &table) {
         rows.push_back(std::move(row));
     }
     return {
-        {"schema_version", native_config::kSchemaVersion},
-        {"kind",           table.kind                   },
-        {table.rows,       std::move(rows)              }
+        {"schema_version", table.kind.version},
+        {"kind",           table.kind.name   },
+        {table.rows,       std::move(rows)   }
     };
 }
 
@@ -377,7 +383,6 @@ Json Document(const Table &table) {
 struct Parsed {
     std::vector<std::vector<unsigned char>> rows;
     std::vector<std::optional<std::string>> models;
-    std::set<std::string>                   unknown;
 };
 
 // A document's rows by item, each one this table holds and listed once.
@@ -396,9 +401,8 @@ std::map<int, const Json *> RowsByItem(const Table &table, const Json &document)
 }
 
 // Writes a document row's fields into bytes: every field, or for a patch those the row names. Notes
-// the names the table has no field for.
-void PutFields(const Table &table, const Row &item, const Json &row, unsigned char *bytes, bool every,
-               std::set<std::string> &unknown) {
+// the names the table has no field for as fields this version does not read.
+void PutFields(const Table &table, const Row &item, const Json &row, unsigned char *bytes, bool every) {
     const unsigned char *original = table.CompiledRow(item);
     for (const Field &field : table.fields) {
         if (!every && !row.contains(field.name)) {
@@ -424,7 +428,7 @@ void PutFields(const Table &table, const Row &item, const Json &row, unsigned ch
         const bool known = key == "item_no" || (table.models && key == "model") ||
                            std::ranges::any_of(table.fields, [&key](const Field &field) { return key == field.name; });
         if (!known) {
-            unknown.insert(key);
+            native_config::NoteUnknown(key);
         }
     }
 }
@@ -451,7 +455,7 @@ Parsed Parse(const Table &table, const Json &document) {
         const Json                &row = *found->second;
         const unsigned char       *original = table.CompiledRow(item);
         std::vector<unsigned char> bytes(original, original + table.row_size);
-        PutFields(table, item, row, bytes.data(), true, parsed.unknown);
+        PutFields(table, item, row, bytes.data(), true);
         if (table.models && HasModel(item)) {
             parsed.models.push_back(ModelName(item, native_config::At(row, "model")));
         }
@@ -501,7 +505,6 @@ void Fill(const Table &table, const Parsed *parsed) {
 struct Patch {
     std::vector<std::pair<Row, std::vector<unsigned char>>>         rows;
     std::vector<std::pair<std::size_t, std::optional<std::string>>> models;
-    std::set<std::string>                                           unknown;
 };
 
 Patch ParsePatch(const Table &table, const Json &document) {
@@ -510,7 +513,7 @@ Patch ParsePatch(const Table &table, const Json &document) {
         const Row                 &item = *std::ranges::find_if(table.items, [number](const Row &known) { return known.item == number; });
         const unsigned char       *live = table.LiveRow(item);
         std::vector<unsigned char> bytes(live, live + table.row_size);
-        PutFields(table, item, *row, bytes.data(), false, patch.unknown);
+        PutFields(table, item, *row, bytes.data(), false);
         if (table.models && row->contains("model")) {
             if (!HasModel(item)) {
                 throw std::runtime_error(std::format("item {} has no model to name", item.item));
@@ -527,20 +530,13 @@ Patch ParsePatch(const Table &table, const Json &document) {
 void ApplyPatches(const Table &table) {
     std::string path(table.path);
     path.replace(path.size() - std::string_view(".json").size(), std::string_view::npos, ".patch.json");
-    native_config::ReadEach(path, std::format("{}_patch", table.kind), [&](const Json &document) {
+    native_config::ReadEach(path, table.patch_kind, [&](const Json &document) {
         const Patch patch = ParsePatch(table, document);
         for (const auto &[item, bytes] : patch.rows) {
             std::memcpy(table.LiveRow(item), bytes.data(), table.row_size);
         }
         for (const auto &[index, model] : patch.models) {
             SetModel(index, model);
-        }
-        if (!patch.unknown.empty()) {
-            std::string names;
-            for (const std::string &name : patch.unknown) {
-                names += names.empty() ? name : ", " + name;
-            }
-            native_config::Report(std::format("gameplay/{}", path), "fields this version does not read: " + names);
         }
     });
 }
@@ -676,39 +672,20 @@ void PutOptional(unsigned char *row, const Field &field, const Json &document, s
     }
 }
 
-// Names a custom item document's fields this version does not read, which would otherwise be
+// Notes a custom item document's fields this version does not read, which would otherwise be
 // ignored without a word (a field renamed since the document was written).
-void ReportUnknown(std::string_view file, const Json &document) {
-    std::set<std::string> unknown;
-    for (const auto &[key, value] : document.items()) {
-        const bool known = key == "schema_version" || key == "kind" || key == "id" || key == "icon" || key == "model" ||
-                           key == "text" || key == "bait" || key == "rod" || key == "state" || key == "state_version" ||
-                           std::ranges::any_of(kItemFields, [&key](const Field &field) { return key == field.name; }) ||
-                           std::ranges::any_of(kPriceFields, [&key](const Field &field) { return key == field.name; });
-        if (!known) {
-            unknown.insert(key);
-        }
+void NoteUnknownFields(const Json &document) {
+    native_config::NoteUnknown(document, [](std::string_view key) {
+        return key == "schema_version" || key == "kind" || key == "id" || key == "icon" || key == "model" || key == "text" ||
+               key == "bait" || key == "rod" || key == "state" || key == "state_version" ||
+               std::ranges::any_of(kItemFields, [key](const Field &field) { return key == field.name; }) ||
+               std::ranges::any_of(kPriceFields, [key](const Field &field) { return key == field.name; });
+    });
+    if (const auto bait = document.find("bait"); bait != document.end()) {
+        native_config::NoteUnknown(*bait, {"radius", "lure", "default_affinity"}, "bait.");
     }
-    if (const auto bait = document.find("bait"); bait != document.end() && bait->is_object()) {
-        for (const auto &[key, value] : bait->items()) {
-            if (key != "radius" && key != "lure" && key != "default_affinity") {
-                unknown.insert("bait." + key);
-            }
-        }
-    }
-    if (const auto rod = document.find("rod"); rod != document.end() && rod->is_object()) {
-        for (const auto &[key, value] : rod->items()) {
-            if (key != "heft" && key != "control" && key != "spring" && key != "balance" && key != "lure") {
-                unknown.insert("rod." + key);
-            }
-        }
-    }
-    if (!unknown.empty()) {
-        std::string names;
-        for (const std::string &name : unknown) {
-            names += names.empty() ? name : ", " + name;
-        }
-        native_config::Report(std::format("gameplay/items/custom/{}", file), "fields this version does not read: " + names);
+    if (const auto rod = document.find("rod"); rod != document.end()) {
+        native_config::NoteUnknown(*rod, {"heft", "control", "spring", "balance", "lure"}, "rod.");
     }
 }
 
@@ -726,7 +703,7 @@ std::string ParseIconPicture(const Json &icon) {
 }
 
 // A document's own model: a pack glTF for every place, or one a place ({"held", "menu", "pickup"}), drawn on its base's model's frames.
-std::array<std::string, 3> ParsePackModel(const Json &model, std::span<const std::string_view> places, std::set<std::string> &unknown) {
+std::array<std::string, 3> ParsePackModel(const Json &model, std::span<const std::string_view> places) {
     const auto path = [](const Json &value) {
         if (!value.is_string()) {
             throw std::runtime_error("model must be a pack's .glb or .gltf path");
@@ -755,7 +732,7 @@ std::array<std::string, 3> ParsePackModel(const Json &model, std::span<const std
     }
     for (const auto &[place, value] : model.items()) {
         if (std::ranges::find(places, place) == places.end()) {
-            unknown.insert("model." + place);
+            native_config::NoteUnknown("model." + place);
             continue;
         }
         models[static_cast<std::size_t>(std::ranges::find(kPlaces, place) - kPlaces.begin())] = path(value);
@@ -884,7 +861,7 @@ Custom ParseCustom(std::string_view file, const Json &document) {
             throw std::runtime_error("state_version must be 0 or more");
         }
     }
-    ReportUnknown(file, document);
+    NoteUnknownFields(document);
     return custom;
 }
 
@@ -909,8 +886,7 @@ int Ranged(const Json &object, const char *key, int lowest, int highest, std::st
 
 // An object's members, each one of the names given, into the row's values; names it doesn't hold are reported.
 template <std::size_t N>
-void ParseNamed(const Json &document, const char *key, const std::array<std::string_view, N> &names, std::span<s16> values,
-                std::set<std::string> &unknown) {
+void ParseNamed(const Json &document, const char *key, const std::array<std::string_view, N> &names, std::span<s16> values) {
     const auto found = document.find(key);
     if (found == document.end()) {
         return;
@@ -921,7 +897,7 @@ void ParseNamed(const Json &document, const char *key, const std::array<std::str
     for (const auto &[name, value] : found->items()) {
         const auto at = std::ranges::find(names, name);
         if (at == names.end()) {
-            unknown.insert(std::format("{}.{}", key, name));
+            native_config::NoteUnknown(std::format("{}.{}", key, name));
             continue;
         }
         // A held weapon keeps them in a byte (WEAPON_HAVE).
@@ -992,7 +968,7 @@ WeaponTraits VanillaTraits(int number) {
 }
 
 // A custom weapon document's traits over its base's.
-void ParseTraits(const Json &document, int owner, WeaponTraits &traits, std::set<std::string> &unknown) {
+void ParseTraits(const Json &document, int owner, WeaponTraits &traits) {
     const auto found = document.find("traits");
     if (found == document.end()) {
         return;
@@ -1022,7 +998,7 @@ void ParseTraits(const Json &document, int owner, WeaponTraits &traits, std::set
                 } else if (part == "effect") {
                     traits.gun_effect = Ranged(value, "effect", 0, 5, "traits.gun");
                 } else {
-                    unknown.insert("traits.gun." + part);
+                    native_config::NoteUnknown("traits.gun." + part);
                 }
             }
         } else if (key == "unique") {
@@ -1037,7 +1013,7 @@ void ParseTraits(const Json &document, int owner, WeaponTraits &traits, std::set
             }
             for (const auto &[part, setting] : value.items()) {
                 if (part != "instead") {
-                    unknown.insert("traits.unique." + part);
+                    native_config::NoteUnknown("traits.unique." + part);
                 }
             }
         } else if (key == "sealed_until_flag") {
@@ -1050,7 +1026,7 @@ void ParseTraits(const Json &document, int owner, WeaponTraits &traits, std::set
                                                    : traits.clears_mardan_count;
             setting = flag(value, key);
         } else {
-            unknown.insert("traits." + key);
+            native_config::NoteUnknown("traits." + key);
         }
     }
 }
@@ -1078,13 +1054,12 @@ Custom ParseCustomWeapon(std::string_view file, const Json &document) {
     row.buildup_mask0 = 0;
     row.buildup_mask1 = 0;
 
-    std::set<std::string> unknown;
     for (const auto &[key, value] : document.items()) {
         static constexpr std::array kKnown = {"schema_version", "kind", "id", "base", "stats", "max", "holes", "elements",
                                               "families", "exp", "text", "builds_from", "builds_into",
                                               "abilities", "traits", "icon", "model"};
         if (std::ranges::find(kKnown, key) == kKnown.end()) {
-            unknown.insert(key);
+            native_config::NoteUnknown(key);
         }
     }
     if (const auto stats = document.find("stats"); stats != document.end()) {
@@ -1101,7 +1076,7 @@ Custom ParseCustomWeapon(std::string_view file, const Json &document) {
             }};
             const auto stat = std::ranges::find(kStats, name, &std::pair<std::string_view, s16 WEAPON_DATA::*>::first);
             if (stat == kStats.end()) {
-                unknown.insert("stats." + name);
+                native_config::NoteUnknown("stats." + name);
                 continue;
             }
             row.*(stat->second) = static_cast<s16>(Ranged(*stats, name.c_str(), 0, 999, "stats"));
@@ -1115,7 +1090,7 @@ Custom ParseCustomWeapon(std::string_view file, const Json &document) {
             if (name == "attack" || name == "magic") {
                 (name == "attack" ? row.attack_max : row.magic_max) = static_cast<s16>(Ranged(*max, name.c_str(), 0, 999, "max"));
             } else {
-                unknown.insert("max." + name);
+                native_config::NoteUnknown("max." + name);
             }
         }
     }
@@ -1134,8 +1109,8 @@ Custom ParseCustomWeapon(std::string_view file, const Json &document) {
         }
         row.hole_num = static_cast<u8>(holes->size());
     }
-    ParseNamed(document, "elements", kWeaponElements, std::span<s16>(row.elem), unknown);
-    ParseNamed(document, "families", kMonsterFamilies, std::span<s16>(row.vs_monster), unknown);
+    ParseNamed(document, "elements", kWeaponElements, std::span<s16>(row.elem));
+    ParseNamed(document, "families", kMonsterFamilies, std::span<s16>(row.vs_monster));
     if (const auto exp = document.find("exp"); exp != document.end()) {
         if (!exp->is_object()) {
             throw std::runtime_error("exp is not an object");
@@ -1144,7 +1119,7 @@ Custom ParseCustomWeapon(std::string_view file, const Json &document) {
             if (name == "base" || name == "per_level") {
                 (name == "base" ? row.exp_base : row.exp_per_level) = static_cast<s16>(Ranged(*exp, name.c_str(), 0, 32767, "exp"));
             } else {
-                unknown.insert("exp." + name);
+                native_config::NoteUnknown("exp." + name);
             }
         }
     }
@@ -1161,10 +1136,10 @@ Custom ParseCustomWeapon(std::string_view file, const Json &document) {
         }
     }
     custom.traits = VanillaTraits(custom.base);
-    ParseTraits(document, WeaponOwner(custom.base), custom.traits, unknown);
+    ParseTraits(document, WeaponOwner(custom.base), custom.traits);
     if (const auto model = document.find("model"); model != document.end()) {
         static constexpr std::array<std::string_view, 3> kWeaponPlaces = {"held", "menu", "pickup"};
-        custom.pack_model = ParsePackModel(*model, kWeaponPlaces, unknown);
+        custom.pack_model = ParsePackModel(*model, kWeaponPlaces);
     }
     if (const auto icon = document.find("icon"); icon != document.end()) {
         if (!icon->is_string()) {
@@ -1178,13 +1153,6 @@ Custom ParseCustomWeapon(std::string_view file, const Json &document) {
     custom.common.index = -1;
     custom.common.icon_index = ComItemInfo[CommonIndex(custom.base)].icon_index;
     custom.price = PriceList[CommonIndex(custom.base)];
-    if (!unknown.empty()) {
-        std::string names;
-        for (const std::string &name : unknown) {
-            names += names.empty() ? name : ", " + name;
-        }
-        native_config::Report(std::format("gameplay/items/weapons/{}", file), "fields this version does not read: " + names);
-    }
     return custom;
 }
 
@@ -1214,12 +1182,11 @@ Custom ParseCustomAttachment(std::string_view file, const Json &document) {
         throw std::runtime_error(std::format("base {} is not a vanilla attachment (nor the synthesis sphere)", base.get<std::string>()));
     }
     ATTACH_DATA row = AttachList[custom.base - ITEM_ATTACH_START];
-    std::set<std::string> unknown;
     for (const auto &[key, value] : document.items()) {
         static constexpr std::array kKnown = {"schema_version", "kind",      "id",   "base", "stats", "elements", "families",
                                               "roll",           "abilities", "text", "icon", "model"};
         if (std::ranges::find(kKnown, key) == kKnown.end()) {
-            unknown.insert(key);
+            native_config::NoteUnknown(key);
         }
     }
     if (const auto stats = document.find("stats"); stats != document.end()) {
@@ -1235,7 +1202,7 @@ Custom ParseCustomAttachment(std::string_view file, const Json &document) {
             }};
             const auto stat = std::ranges::find(kStats, name, &std::pair<std::string_view, s16 ATTACH_DATA::*>::first);
             if (stat == kStats.end()) {
-                unknown.insert("stats." + name);
+                native_config::NoteUnknown("stats." + name);
                 continue;
             }
             row.*(stat->second) = static_cast<s16>(Ranged(*stats, name.c_str(), 0, 999, "stats"));
@@ -1252,7 +1219,7 @@ Custom ParseCustomAttachment(std::string_view file, const Json &document) {
         for (const auto &[name, value] : found->items()) {
             const auto at = std::ranges::find(names, name);
             if (at == names.end()) {
-                unknown.insert(std::format("{}.{}", key, name));
+                native_config::NoteUnknown(std::format("{}.{}", key, name));
                 continue;
             }
             // A held attachment keeps them in a signed byte (ATTACH_LIST), and sums stop at 99.
@@ -1298,7 +1265,7 @@ Custom ParseCustomAttachment(std::string_view file, const Json &document) {
     if (const auto model = document.find("model"); model != document.end()) {
         // An attachment is only ever seen in a chest.
         static constexpr std::array<std::string_view, 1> kAttachmentPlaces = {"pickup"};
-        custom.pack_model = ParsePackModel(*model, kAttachmentPlaces, unknown);
+        custom.pack_model = ParsePackModel(*model, kAttachmentPlaces);
     }
     custom.text = ParseText(document);
     custom.attachment = row;
@@ -1309,13 +1276,6 @@ Custom ParseCustomAttachment(std::string_view file, const Json &document) {
     custom.common = ComItemInfo[CommonIndex(custom.base)];
     custom.common.index = -1;
     custom.price = PriceList[CommonIndex(custom.base)];
-    if (!unknown.empty()) {
-        std::string names;
-        for (const std::string &name : unknown) {
-            names += names.empty() ? name : ", " + name;
-        }
-        native_config::Report(std::format("gameplay/items/attachments/{}", file), "fields this version does not read: " + names);
-    }
     return custom;
 }
 
@@ -1349,17 +1309,17 @@ void LoadCustom() {
     customs.clear();
     std::map<std::string, Custom> by_id;
     for (const std::string &name : DocumentsIn("custom")) {
-        native_config::Read(std::format("items/custom/{}", name), "item", [&](const Json &document) {
+        native_config::Read(std::format("items/custom/{}", name), kItemKind, [&](const Json &document) {
             Custom            custom = ParseCustom(name, document);
             const std::string custom_id = custom.id;
-            custom.file = std::format("gameplay/items/custom/{}", name);
+            custom.file = native_config::Current();
             by_id.insert_or_assign(custom_id, std::move(custom));
         });
     }
     for (const std::string &name : DocumentsIn("weapons")) {
-        native_config::Read(std::format("items/weapons/{}", name), "weapon", [&](const Json &document) {
+        native_config::Read(std::format("items/weapons/{}", name), kWeaponKind, [&](const Json &document) {
             Custom custom = ParseCustomWeapon(name, document);
-            custom.file = std::format("gameplay/items/weapons/{}", name);
+            custom.file = native_config::Current();
             if (by_id.contains(custom.id)) {
                 throw std::runtime_error(std::format("{} is a custom item too; the weapon is left out", custom.id));
             }
@@ -1368,9 +1328,9 @@ void LoadCustom() {
         });
     }
     for (const std::string &name : DocumentsIn("attachments")) {
-        native_config::Read(std::format("items/attachments/{}", name), "attachment", [&](const Json &document) {
+        native_config::Read(std::format("items/attachments/{}", name), kAttachmentKind, [&](const Json &document) {
             Custom custom = ParseCustomAttachment(name, document);
-            custom.file = std::format("gameplay/items/attachments/{}", name);
+            custom.file = native_config::Current();
             if (by_id.contains(custom.id)) {
                 throw std::runtime_error(std::format("{} is a custom item or weapon too; the attachment is left out", custom.id));
             }
@@ -1451,20 +1411,13 @@ void Load() {
         std::optional<Parsed> parsed;
         native_config::Read(table.path, table.kind, [&](const Json &document) { parsed = Parse(table, document); });
         Fill(table, parsed ? &*parsed : nullptr);
-        if (parsed && !parsed->unknown.empty()) {
-            std::string names;
-            for (const std::string &name : parsed->unknown) {
-                names += names.empty() ? name : ", " + name;
-            }
-            native_config::Report(std::format("gameplay/{}", table.path), "fields this version does not read: " + names);
-        }
         ApplyPatches(table);
     }
     CheckWeapons();
     LoadCustom();
     messages.clear();
     Clear();
-    auto       keys = LoadDungeonKeys();
+    auto [keys, keys_source] = LoadDungeonKeys();
     const auto with_key = [&keys](Def def) {
         if (const auto found = keys.find(def.id); found != keys.end()) {
             def.With(found->second);
@@ -1479,7 +1432,7 @@ void Load() {
         Register(with_key(CustomDef(kCustomFirst + static_cast<int>(index), customs[index])));
     }
     for (const auto &[id, key] : keys) {
-        native_config::Report("gameplay/items/dungeon_keys.json", std::format("no loaded item is {}; left out", id));
+        native_config::Report(keys_source, std::format("no loaded item is {}; left out", id));
     }
     RebindCopies();
     LoadBuildUp();

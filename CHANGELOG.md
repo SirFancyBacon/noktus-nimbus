@@ -8,6 +8,11 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ## Unreleased
 
+### Changed
+
+- Mods: a gameplay document's warnings now name the pack file they came from, Georama's and the fishing tables' unread fields are
+  reported too, and a document made for a later version of the game says so.
+
 ## 1.0.0-rc.4 (2026-12-06)
 
 ### Added

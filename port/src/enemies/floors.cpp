@@ -31,8 +31,8 @@ namespace {
 
 constexpr const char *kPath = "enemies/floors.json";
 constexpr const char *kPatchPath = "enemies/floors.patch.json";
-constexpr const char *kKind = "enemy_floors";
-constexpr const char *kPatchKind = "enemy_floors_patch";
+constexpr native_config::Kind kKind{.name = "enemy_floors"};
+constexpr native_config::Kind kPatchKind{.name = "enemy_floors_patch"};
 constexpr int         kDungeons = 7;
 // How many floors each dungeon's compiled lists have (monstorunit_floor_data.inc): the Gallery of Time's one
 // more than its floor select shows.
@@ -87,16 +87,15 @@ Json Document(const std::array<DungeonFloors, kDungeons> &floors) {
         });
     }
     return {
-        {"schema_version", native_config::kSchemaVersion},
-        {"kind",           kKind                        },
-        {"dungeons",       std::move(dungeons)          }
+        {"schema_version", kKind.version      },
+        {"kind",           kKind.name         },
+        {"dungeons",       std::move(dungeons)}
     };
 }
 
 // Reads documents' species IDs, noting the ones no species has; those are left out.
 struct Reader {
     std::set<std::string> missing;
-    std::set<std::string> unknown;
 
     std::vector<int> Floor(const Json &ids, std::string_view where) {
         if (!ids.is_array()) {
@@ -149,13 +148,7 @@ struct Reader {
         }
     }
 
-    void Unknown(const Json &row) {
-        for (const auto &[key, value] : row.items()) {
-            if (key != "dungeon" && key != "floors" && key != "back_floors") {
-                unknown.insert(key);
-            }
-        }
-    }
+    static void Unknown(const Json &row) { native_config::NoteUnknown(row, {"dungeon", "floors", "back_floors"}); }
 
     // The rows of a document by dungeon, each once.
     static std::map<int, const Json *> Rows(const Json &document) {
@@ -173,16 +166,10 @@ struct Reader {
     }
 };
 
-void Report(const char *path, const Reader &reader) {
+// Says which IDs a document just read named that nothing loaded has.
+void Report(const Reader &reader) {
     for (const std::string &id : reader.missing) {
-        native_config::Report(std::format("gameplay/{}", path), std::format("no species is {}; left out", id));
-    }
-    if (!reader.unknown.empty()) {
-        std::string names;
-        for (const std::string &name : reader.unknown) {
-            names += names.empty() ? name : ", " + name;
-        }
-        native_config::Report(std::format("gameplay/{}", path), "fields this version does not read: " + names);
+        native_config::Report(native_config::Current(), std::format("no species is {}; left out", id));
     }
 }
 
@@ -190,7 +177,6 @@ void Report(const char *path, const Reader &reader) {
 
 void LoadFloors() {
     std::optional<std::array<DungeonFloors, kDungeons>> floors;
-    Reader                                              reader;
     native_config::Read(kPath, kKind, [&](const Json &document) {
         Reader                               attempt;
         std::array<DungeonFloors, kDungeons> parsed;
@@ -206,10 +192,9 @@ void LoadFloors() {
             attempt.Unknown(row);
         }
         floors = std::move(parsed);
-        reader = std::move(attempt);
+        Report(attempt);
     });
     g_floors = floors ? std::move(*floors) : Compiled();
-    Report(kPath, reader);
 
     // Every pack's patch over that, the lowest priority's first; one is applied whole or not at all.
     native_config::ReadEach(kPatchPath, kPatchKind, [&](const Json &document) {
@@ -226,7 +211,7 @@ void LoadFloors() {
             attempt.Unknown(*row);
         }
         g_floors = std::move(patched);
-        Report(kPatchPath, attempt);
+        Report(attempt);
     });
 }
 

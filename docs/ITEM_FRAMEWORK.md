@@ -124,12 +124,18 @@ field wins. A patch is checked whole as a full document is: a field retail canno
 an item the table does not hold or one listed twice refuses that pack's patch, reported, and the
 others still apply. Packs are read at start-up, so changing them takes a restart.
 
-A document is tried from the highest-priority pack down, then the data's own. The first whose
-`schema_version` is 2, whose `kind` matches and whose values fit retail's fields is used; one that
-fails prints `config: <path>: <reason>` and the next is tried, down to the compiled table, which
+A document is tried from the highest-priority pack down, then the data's own. The first whose `kind`
+matches, whose `schema_version` this version reads and whose values fit retail's fields is used; one
+that fails prints `config: <path>: <reason>` and the next is tried, down to the compiled table, which
 data set up without the documents (before them) uses. The items load once the game has indexed its data. A field the port does
-not read is reported and ignored. A bad `datapacks.json` disables every pack; a listed pack that is
+not read is reported and ignored, in one line naming the file it came from. A bad `datapacks.json` disables every pack; a listed pack that is
 missing, or is a ZIP, is skipped.
+
+Every kind of gameplay document has a schema version of its own, 2 for each today
+(`platform/native_config.hpp`, `native_config::Kind`). When a kind's version is raised, its reader
+gains an upgrade from the version before, and a document of an older version is brought up to the
+current one as it is read, so a pack made for an earlier version keeps working. One made for a later
+version of the game is refused, saying so.
 
 ## Build-up
 

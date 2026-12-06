@@ -80,4 +80,5 @@ A document the game could not use is reported (`config: <path>: <reason>`) and t
 stay. That is one that names a town, dungeon, part, element or floor that does not exist, gives one
 twice, or gives a dungeon more Atla than the save holds (100), or more on a half than that half's
 floors can take (8 a floor, on the floors the game puts Atla on, less the ones fixed there), which
-would have the game look for room forever.
+would have the game look for room forever. A field the game does not read, at any level, is reported in one line naming the
+document's file, and the rest of the document is used.
