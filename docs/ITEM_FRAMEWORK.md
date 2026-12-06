@@ -131,11 +131,8 @@ data set up without the documents (before them) uses. The items load once the ga
 not read is reported and ignored, in one line naming the file it came from. A bad `datapacks.json` disables every pack; a listed pack that is
 missing, or is a ZIP, is skipped.
 
-Every kind of gameplay document has a schema version of its own, 2 for each today
-(`platform/native_config.hpp`, `native_config::Kind`). When a kind's version is raised, its reader
-gains an upgrade from the version before, and a document of an older version is brought up to the
-current one as it is read, so a pack made for an earlier version keeps working. One made for a later
-version of the game is refused, saying so.
+The rules every gameplay document follows, items' and the other frameworks' alike (versions, what is
+reported, and how a patch changes a list), are docs/DOCUMENTS.md.
 
 ## Build-up
 

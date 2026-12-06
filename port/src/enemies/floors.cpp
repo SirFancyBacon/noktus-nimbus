@@ -97,6 +97,19 @@ Json Document(const std::array<DungeonFloors, kDungeons> &floors) {
 struct Reader {
     std::set<std::string> missing;
 
+    // A species' entry by its ID, or nothing for one no species has (noted).
+    std::optional<int> Entry(const Json &id, std::string_view where) {
+        if (!id.is_string()) {
+            throw std::runtime_error(std::format("{} names {}, which is not a species ID", where, id.dump()));
+        }
+        const int entry = SpeciesEntry(id.get_ref<const std::string &>());
+        if (entry < 0) {
+            missing.insert(id.get<std::string>());
+            return std::nullopt;
+        }
+        return entry;
+    }
+
     std::vector<int> Floor(const Json &ids, std::string_view where) {
         if (!ids.is_array()) {
             throw std::runtime_error(std::format("{} must be a list of species IDs", where));
@@ -106,15 +119,9 @@ struct Reader {
         }
         std::vector<int> entries;
         for (const Json &id : ids) {
-            if (!id.is_string()) {
-                throw std::runtime_error(std::format("{} names {}, which is not a species ID", where, id.dump()));
+            if (const std::optional<int> entry = Entry(id, where)) {
+                entries.push_back(*entry);
             }
-            const int entry = SpeciesEntry(id.get_ref<const std::string &>());
-            if (entry < 0) {
-                missing.insert(id.get<std::string>());
-                continue;
-            }
-            entries.push_back(entry);
         }
         return entries;
     }
@@ -132,7 +139,7 @@ struct Reader {
         return out;
     }
 
-    // A patch's floors of a side, by their numbers from one: each named floor's list replaces its own.
+    // A patch's floors of a side, by their numbers from one: each named floor's list is replaced, or added to and taken from.
     void PatchSide(const Json &floors, int dungeon, std::string_view side, std::vector<std::vector<int>> &out) {
         const std::string where = std::format("dungeon {} {}", dungeon, side);
         if (!floors.is_object()) {
@@ -144,7 +151,17 @@ struct Reader {
             if (error != std::errc() || end != key.data() + key.size() || floor < 1 || floor > kCompiledFloors[dungeon]) {
                 throw std::runtime_error(std::format("{} floor {} is not one from 1 to {}", where, key, kCompiledFloors[dungeon]));
             }
-            out[static_cast<std::size_t>(floor - 1)] = Floor(ids, std::format("{} floor {}", where, floor));
+            const std::string at = std::format("{} floor {}", where, floor);
+            std::vector<int> &list = out[static_cast<std::size_t>(floor - 1)];
+            // A whole list longer than a floor takes is refused before the IDs no species has are left out of it, as a
+            // full document's is.
+            if (ids.is_array() && ids.size() > kMostFloorSpecies) {
+                throw std::runtime_error(std::format("{} holds more than {} species", at, kMostFloorSpecies));
+            }
+            native_config::EditList<int>(list, ids, true, [&](const Json &id) { return Entry(id, at); }, at, std::format("{}.{}", side, key));
+            if (list.size() > kMostFloorSpecies) {
+                throw std::runtime_error(std::format("{} holds more than {} species", at, kMostFloorSpecies));
+            }
         }
     }
 

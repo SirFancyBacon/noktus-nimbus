@@ -32,7 +32,14 @@ What a pack can't do, or must take care with:
 It is read as the item documents are (docs/ITEM_FRAMEWORK.md, "Datapacks"), with a copy as compiled tracked in
 `port/gameplay/enemies/floors.json`. Each pack's `floors.patch.json` (kind `enemy_floors_patch`) then applies over
 it, the lowest priority's first: a row names a dungeon, and its `floors` and `back_floors` map floor numbers
-(from one) to the lists that replace theirs. A patch that cannot be used (a list of more than nine, a floor the
+(from one) to the lists that replace theirs, or to what to add to them and take from them, so packs that add to the
+same floor all keep theirs (docs/DOCUMENTS.md, "Patches"):
+
+```json
+{ "dungeon": 0, "floors": { "1": { "remove": ["vanilla:dasher"], "add": ["vanilla:statue"] }, "2": ["vanilla:cave_bat"] } }
+```
+
+A species already on a floor isn't added again. A patch that cannot be used (a list of more than nine, a floor the
 dungeon hasn't) is reported and left out whole; an ID no species has is reported and left out of its list.
 
 The dungeon loads a floor's species from these lists as the floor starts (`enemies::FloorSpecies`), and the

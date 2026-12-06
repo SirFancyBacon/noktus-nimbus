@@ -2,12 +2,17 @@
 
 #include <nlohmann/json.hpp>
 
+#include <algorithm>
+#include <format>
 #include <functional>
 #include <initializer_list>
+#include <optional>
 #include <set>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <string_view>
+#include <vector>
 
 /**
  * Gameplay documents (docs/ITEM_FRAMEWORK.md): JSON files under gameplay/ in a datapack or the data,
@@ -136,5 +141,46 @@ float Float(const Json &value);
  * A required member that is an array; throws std::runtime_error otherwise.
  */
 const Json &Array(const Json &object, const char *key);
+
+/**
+ * Changes a list as a patch says (docs/DOCUMENTS.md, "Patches"): an array replaces it; an object takes away every copy of
+ * each entry its "remove" names, then puts its "add" at the end, so packs that add to the same list all keep theirs.
+ * Where once is set, an entry the list already holds isn't added again. entry makes a list's own value from a
+ * document's, or nothing to leave it out (the caller says why). where names the list in errors, field as the document
+ * spells it for the fields this version does not read. Throws, changing nothing, for a value that is neither; the
+ * caller checks the list's size after.
+ */
+template <class T>
+void EditList(std::vector<T> &list, const Json &patch, bool once, const std::function<std::optional<T>(const Json &)> &entry,
+              std::string_view where, std::string_view field) {
+    const auto entries = [&](const Json &values, const char *name) {
+        if (!values.is_array()) {
+            throw std::runtime_error(std::format("{} {} must be a list", where, name));
+        }
+        std::vector<T> out;
+        for (const Json &value : values) {
+            if (std::optional<T> made = entry(value)) {
+                out.push_back(std::move(*made));
+            }
+        }
+        return out;
+    };
+    if (patch.is_array()) {
+        list = entries(patch, "list");
+        return;
+    }
+    if (!patch.is_object()) {
+        throw std::runtime_error(std::format("{} must be a list, or an object with add and remove", where));
+    }
+    NoteUnknown(patch, {"add", "remove"}, std::format("{}.", field));
+    const std::vector<T> remove = patch.contains("remove") ? entries(patch["remove"], "remove") : std::vector<T>{};
+    const std::vector<T> add = patch.contains("add") ? entries(patch["add"], "add") : std::vector<T>{};
+    std::erase_if(list, [&remove](const T &value) { return std::ranges::find(remove, value) != remove.end(); });
+    for (const T &value : add) {
+        if (!once || std::ranges::find(list, value) == list.end()) {
+            list.push_back(value);
+        }
+    }
+}
 
 } // namespace dc::platform::native_config

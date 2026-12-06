@@ -3,6 +3,8 @@
 
 #include <nlohmann/json.hpp>
 
+#include <algorithm>
+#include <charconv>
 #include <format>
 #include <fstream>
 #include <optional>
@@ -12,6 +14,7 @@
 #include <string>
 #include <system_error>
 #include <utility>
+#include <vector>
 
 #include "dungeonparts.hpp"
 #include "item/framework.hpp"
@@ -156,23 +159,34 @@ struct Reader {
         return items;
     }
 
+    // An item's number for a list, or nothing for an ID no loaded item has (noted).
+    std::optional<int> Entry(const Json &id) {
+        const int item = Item(id);
+        return item >= 0 ? std::optional<int>(item) : std::nullopt;
+    }
+
+    // The floor a box list names: "lower", "upper" or a floor from one.
+    static int ChestFloor(const Json &floor, std::string_view where) {
+        if (floor == "lower") {
+            return kLowerFloors;
+        }
+        if (floor == "upper") {
+            return kUpperFloors;
+        }
+        if (floor.is_number_integer() && floor.get<int>() >= 1 && floor.get<int>() < kUpperFloors) {
+            return floor.get<int>();
+        }
+        throw std::runtime_error(std::format("{} floor {} is not \"lower\", \"upper\" or a floor from 1", where, floor.dump()));
+    }
+
     std::vector<ChestList> Chests(const Json &lists, std::string_view where) {
         if (!lists.is_array()) {
             throw std::runtime_error(std::format("{} must be a list of box lists", where));
         }
         std::vector<ChestList> out;
         for (const Json &list : lists) {
-            const Json &floor = native_config::At(list, "floor");
-            ChestList   chest;
-            if (floor == "lower") {
-                chest.floor = kLowerFloors;
-            } else if (floor == "upper") {
-                chest.floor = kUpperFloors;
-            } else if (floor.is_number_integer() && floor.get<int>() >= 1 && floor.get<int>() < kUpperFloors) {
-                chest.floor = floor.get<int>();
-            } else {
-                throw std::runtime_error(std::format("{} floor {} is not \"lower\", \"upper\" or a floor from 1", where, floor.dump()));
-            }
+            ChestList chest;
+            chest.floor = ChestFloor(native_config::At(list, "floor"), where);
             chest.items = Items(native_config::At(list, "items"), where);
             if (chest.items.size() > 128) {
                 throw std::runtime_error(std::format("{} holds more than 128 items", where));
@@ -203,6 +217,86 @@ struct Reader {
             }
         }
         return out;
+    }
+
+    // A patch's box lists: a list of them replaces them all; an object, keyed "lower", "upper" or a floor's number, changes
+    // only the lists it names, each replaced or added to and taken from. A floor without a list of its own draws from its
+    // half's, so one a patch adds to or takes from starts as a copy of that; the halves are changed first, so one made by the
+    // same patch starts from them as that patch leaves them.
+    void PatchChests(const Json &lists, std::vector<ChestList> &out, int dungeon, std::string_view where, std::string_view name) {
+        if (lists.is_array()) {
+            out = Chests(lists, where);
+            return;
+        }
+        if (!lists.is_object()) {
+            throw std::runtime_error(std::format("{} must be a list of box lists, or box lists by floor", where));
+        }
+        std::vector<std::pair<std::string, const Json *>> keyed;
+        for (const auto &[key, change] : lists.items()) {
+            keyed.emplace_back(key, &change);
+        }
+        std::ranges::stable_partition(keyed, [](const auto &entry) { return entry.first == "lower" || entry.first == "upper"; });
+        for (const auto &[key, change] : keyed) {
+            int floor = 0;
+            if (key == "lower" || key == "upper") {
+                floor = ChestFloor(Json(key), where);
+            } else {
+                const auto [end, error] = std::from_chars(key.data(), key.data() + key.size(), floor);
+                if (error != std::errc() || end != key.data() + key.size()) {
+                    throw std::runtime_error(std::format("{} floor {} is not \"lower\", \"upper\" or a floor from 1", where, key));
+                }
+                floor = ChestFloor(Json(floor), where);
+            }
+            auto found = std::ranges::find(out, floor, &ChestList::floor);
+            if (found == out.end()) {
+                ChestList made{.floor = floor};
+                if (floor != kLowerFloors && floor != kUpperFloors) {
+                    // As the draw picks the half (PresetSmallItemNo_Get): floors counted from 0 below floorNum are the lower.
+                    const int  half = floor - 1 < floorNum[dungeon] ? kLowerFloors : kUpperFloors;
+                    const auto from = std::ranges::find(out, half, &ChestList::floor);
+                    if (from != out.end()) {
+                        made.items = from->items;
+                    }
+                }
+                found = out.insert(out.end(), std::move(made));
+            }
+            const std::string at = std::format("{} floor {}", where, key);
+            native_config::EditList<int>(found->items, *change, false, [this](const Json &id) { return Entry(id); }, at, std::format("{}.{}", name, key));
+            if (found->items.size() > 128) {
+                throw std::runtime_error(std::format("{} holds more than 128 items", at));
+            }
+        }
+        if (out.size() > kMostRows) {
+            throw std::runtime_error(std::format("{} has more than {} lists", where, kMostRows));
+        }
+    }
+
+    // A patch's clown offers: the halves it names, each offer replaced or added to and taken from.
+    void PatchClown(const Json &clown, ClownLists &out, std::string_view where, std::string_view name) {
+        if (!clown.is_object()) {
+            throw std::runtime_error(std::format("{} {} must be an object", where, name));
+        }
+        native_config::NoteUnknown(clown, {"lower", "upper"}, std::format("{}.", name));
+        for (const auto &[half, lists] : {
+                 std::pair{"lower", &out.lower},
+                 std::pair{"upper", &out.upper}
+        }) {
+            const auto found = clown.find(half);
+            if (found == clown.end()) {
+                continue;
+            }
+            if (!found->is_array() || found->size() != 2) {
+                throw std::runtime_error(std::format("{} {} must be the two offers' lists", where, half));
+            }
+            for (int offer = 0; offer < 2; offer++) {
+                const std::string at = std::format("{} {} {} offer {}", where, name, half, offer + 1);
+                native_config::EditList<int>((*lists)[offer], (*found)[offer], false, [this](const Json &id) { return Entry(id); }, at,
+                                             std::format("{}.{}.{}", name, half, offer));
+                if ((*lists)[offer].empty() || (*lists)[offer].size() > 64) {
+                    throw std::runtime_error(std::format("{} must hold from 1 to 64 items", at));
+                }
+            }
+        }
     }
 
     void TurnedDown(const Json &chances, std::map<int, int> &out, std::string_view where) {
@@ -238,17 +332,29 @@ struct Reader {
             }
             TurnedDown(*chances, loot.turned_down, where);
         }
-        if (const Json *lists = field("chests")) {
-            loot.chests[0] = Chests(*lists, where);
+        for (const auto &[name, side] : {
+                 std::pair{"chests",            0},
+                 std::pair{"back_floor_chests", 1}
+        }) {
+            if (const Json *lists = field(name)) {
+                if (every) {
+                    loot.chests[side] = Chests(*lists, where);
+                } else {
+                    PatchChests(*lists, loot.chests[side], dungeon, std::format("{} {}", where, name), name);
+                }
+            }
         }
-        if (const Json *lists = field("back_floor_chests")) {
-            loot.chests[1] = Chests(*lists, where);
-        }
-        if (const Json *clown = field("clown")) {
-            loot.clown[0] = Clown(*clown, where);
-        }
-        if (const Json *clown = field("back_floor_clown")) {
-            loot.clown[1] = Clown(*clown, where);
+        for (const auto &[name, side] : {
+                 std::pair{"clown",            0},
+                 std::pair{"back_floor_clown", 1}
+        }) {
+            if (const Json *clown = field(name)) {
+                if (every) {
+                    loot.clown[side] = Clown(*clown, where);
+                } else {
+                    PatchClown(*clown, loot.clown[side], where, name);
+                }
+            }
         }
         native_config::NoteUnknown(row, {"dungeon", "turned_down", "chests", "back_floor_chests", "clown", "back_floor_clown"});
     }

@@ -20,9 +20,20 @@ item ID so a pack can put its own items in:
 It is read as the item documents are (docs/ITEM_FRAMEWORK.md, "Datapacks"), every dungeon once, with a
 copy as compiled tracked in `port/gameplay/dungeon/loot.json`. Each pack's `loot.patch.json` (kind
 `dungeon_loot_patch`) then applies over it, the lowest priority's first: a row names a dungeon and the
-fields it replaces, and its `turned_down` adds to or changes the dungeon's chances. A patch that cannot be
-used is reported and left out whole; an item ID no loaded item has is reported and left out of its list.
-Where items may lie on each map part, and how many floors a dungeon has, stay compiled.
+fields it changes (docs/DOCUMENTS.md, "Patches"). Its `chests` (or `back_floor_chests`) given as a list replaces
+every list; given by floor (`"lower"`, `"upper"` or a floor's number), it changes only those, each replaced, or added
+to and taken from. A floor without a list of its own draws from its half's, so one added to or taken from starts as
+a copy of its half's list (as the same patch leaves it), which stays as it was for the half's other floors. From then
+on the floor's own list no longer follows its half: a later pack's change to the half doesn't reach it. Its `clown`
+changes only the halves it names, each offer replaced or added to and taken from. Its `turned_down` adds to or changes
+the dungeon's chances.
+
+```json
+{ "dungeon": 3, "chests": { "lower": { "add": ["mypack:frost_blade"] }, "5": ["vanilla:cheese"] } }
+```
+
+A patch that cannot be used is reported and left out whole; an item ID no loaded item has is reported and left out of
+its list. Where items may lie on each map part, and how many floors a dungeon has, stay compiled.
 
 The draws are retail's, random number for random number (`DungeonLoot.WithoutPacksBoxesAndTheClownDrawAsRetailDid`),
 except that a clown list a pack makes all but impossible stops after as many tries as a box gets.

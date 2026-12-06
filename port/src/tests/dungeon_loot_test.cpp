@@ -22,10 +22,6 @@
 #include "tests/platform_fixture.hpp"
 #include "userstatus.hpp"
 
-namespace dc::game {
-extern int floorNum[7]; // dungeonparts.cpp: the floor dividing each dungeon's lower lists from its upper
-} // namespace dc::game
-
 namespace dc::test {
 
 using namespace dc::game;
@@ -308,6 +304,68 @@ TEST_F(DungeonLoot, APatchReplacesAFieldAndAddsChancesAndPacksCombine) {
     EXPECT_EQ(dungeon::Loot(0).chests[1].size(), 2u);
     EXPECT_EQ(dungeon::TurnedDown(0, kept_item), kept_chance);
     EXPECT_EQ(dungeon::Loot(3).clown[0].lower[0], std::vector<int>{ITEM_CHEESE});
+}
+
+// Box lists by floor: a pack adds to or takes from the lists it names, or makes one for a floor, and leaves the rest;
+// packs adding to the same list all keep theirs. A patch's clown names only the halves it changes.
+TEST_F(DungeonLoot, PacksAddToAndTakeFromListsByFloor) {
+    Order("");
+    const dungeon::DungeonLoot retail = dungeon::Loot(3);
+    const auto                 list = [](const dungeon::DungeonLoot &loot, int floor) {
+        return std::ranges::find(loot.chests[0], floor, &dungeon::ChestList::floor)->items;
+    };
+    std::vector<int> lower = list(retail, dungeon::kLowerFloors);
+    std::vector<int> upper = list(retail, dungeon::kUpperFloors);
+    ASSERT_TRUE(std::ranges::contains(upper, ITEM_CHEESE));
+    Pack("bread", "dungeon/loot.patch.json",
+         Patch({
+             {{"dungeon", 3}, {"chests", {{"lower", {{"add", {"vanilla:bread"}}}}}}}
+    }));
+    Pack("cheese", "dungeon/loot.patch.json",
+         Patch({
+             {{"dungeon", 3},
+              {"chests", {{"lower", {{"add", {"vanilla:bread"}}}}, {"upper", {{"remove", {"vanilla:cheese"}}}}, {"5", {"vanilla:cheese"}}}},
+              {"clown", {{"upper", {{{"add", {"vanilla:bread"}}}, {"vanilla:cheese"}}}}}}
+    }));
+    Order(R"("bread","cheese")");
+    lower.insert(lower.end(), {ITEM_BREAD, ITEM_BREAD});
+    std::erase(upper, ITEM_CHEESE);
+    EXPECT_EQ(list(dungeon::Loot(3), dungeon::kLowerFloors), lower);
+    EXPECT_EQ(list(dungeon::Loot(3), dungeon::kUpperFloors), upper);
+    EXPECT_EQ(list(dungeon::Loot(3), 5), std::vector<int>{ITEM_CHEESE});
+    EXPECT_EQ(dungeon::Loot(3).chests[1].size(), retail.chests[1].size());
+    std::vector<int> offer = retail.clown[0].upper[0];
+    offer.push_back(ITEM_BREAD);
+    EXPECT_EQ(dungeon::Loot(3).clown[0].upper[0], offer);
+    EXPECT_EQ(dungeon::Loot(3).clown[0].upper[1], std::vector<int>{ITEM_CHEESE});
+    EXPECT_EQ(dungeon::Loot(3).clown[0].lower, retail.clown[0].lower);
+}
+
+// A floor without a list of its own draws from its half's, so adding to it starts from that, which the half's other floors
+// keep as it was.
+TEST_F(DungeonLoot, AddingToAFloorWithoutAListStartsFromItsHalfs) {
+    Order("");
+    const std::vector<int> lower = std::ranges::find(dungeon::Loot(3).chests[0], dungeon::kLowerFloors, &dungeon::ChestList::floor)->items;
+    ASSERT_LT(1, floorNum[3]);
+    Pack("bread", "dungeon/loot.patch.json",
+         Patch({
+             {{"dungeon", 3}, {"chests", {{"2", {{"add", {"vanilla:bread"}}}}}}}
+    }));
+    Order(R"("bread")");
+    const auto      &lists = dungeon::Loot(3).chests[0];
+    std::vector<int> second = lower;
+    second.push_back(ITEM_BREAD);
+    EXPECT_EQ(std::ranges::find(lists, 2, &dungeon::ChestList::floor)->items, second);
+    EXPECT_EQ(std::ranges::find(lists, dungeon::kLowerFloors, &dungeon::ChestList::floor)->items, lower);
+    // The same patch's change to the half comes first, so the floor's new list starts with it.
+    Pack("both", "dungeon/loot.patch.json",
+         Patch({
+             {{"dungeon", 3}, {"chests", {{"lower", {{"add", {"vanilla:cheese"}}}}, {"4", {{"add", {"vanilla:bread"}}}}}}}
+    }));
+    Order(R"("both")");
+    std::vector<int> fourth = lower;
+    fourth.insert(fourth.end(), {ITEM_CHEESE, ITEM_BREAD});
+    EXPECT_EQ(std::ranges::find(dungeon::Loot(3).chests[0], 4, &dungeon::ChestList::floor)->items, fourth);
 }
 
 TEST_F(DungeonLoot, ABoxAndTheClownDrawFromTheDocuments) {

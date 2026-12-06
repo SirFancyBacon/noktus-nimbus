@@ -144,6 +144,49 @@ TEST_F(EnemyFloors, APatchReplacesTheFloorsItNamesAndPacksCombine) {
     EXPECT_EQ(Loaded(1, 0, false), Retail(1, 0, false));
 }
 
+// Packs that add to the same floor all keep theirs: a list may be added to and taken from instead of replaced, and a
+// species already on the floor isn't added twice.
+TEST_F(EnemyFloors, PacksAddingToOneFloorBothKeepTheirs) {
+    Pack("wolves", "enemies/floors.patch.json",
+         Patch({
+             {{"dungeon", 0}, {"floors", {{"1", {{"add", {"vanilla:werewolf", "vanilla:cave_bat"}}}}}}}
+    }));
+    Pack("statues", "enemies/floors.patch.json",
+         Patch({
+             {{"dungeon", 0}, {"floors", {{"1", {{"remove", {"vanilla:dasher"}}, {"add", {"vanilla:statue"}}}}}}}
+    }));
+    Order(R"("wolves","statues")");
+    EXPECT_EQ(Loaded(0, 0, false), (std::vector<int>{enemies::SpeciesEntry("vanilla:cave_bat"), enemies::SpeciesEntry("vanilla:skeleton_soldier"),
+                                                     enemies::SpeciesEntry("vanilla:werewolf"), enemies::SpeciesEntry("vanilla:statue")}));
+    EXPECT_EQ(Loaded(0, 1, false), Retail(0, 1, false));
+}
+
+// A whole list of more than nine is refused even when some of its species aren't loaded, as a full document's is; an
+// add that takes a floor past nine refuses its patch, leaving what the packs before it made.
+TEST_F(EnemyFloors, AListTooLongIsRefusedHoweverItIsGiven) {
+    Pack("first", "enemies/floors.patch.json",
+         Patch({
+             {{"dungeon", 0}, {"floors", {{"1", {{"add", {"vanilla:werewolf"}}}}}}}
+    }));
+    Pack("ten", "enemies/floors.patch.json",
+         Patch({
+             {{"dungeon", 1},
+              {"floors",
+               {{"1", {"vanilla:cave_bat", "vanilla:dasher", "vanilla:statue", "vanilla:werewolf", "vanilla:flifli", "vanilla:hornet", "vanilla:halloween", "vanilla:gunny", "vanilla:gyon", "nobody:ghost"}}}}}
+    }));
+    Pack("crowd", "enemies/floors.patch.json",
+         Patch({
+             {{"dungeon", 0},
+              {"floors",
+               {{"1", {{"add", {"vanilla:statue", "vanilla:flifli", "vanilla:hornet", "vanilla:halloween", "vanilla:gunny", "vanilla:gyon"}}}}}}}
+    }));
+    Order(R"("first","ten","crowd")");
+    EXPECT_EQ(Loaded(1, 0, false), Retail(1, 0, false));
+    std::vector<int> first = Retail(0, 0, false);
+    first.push_back(enemies::SpeciesEntry("vanilla:werewolf"));
+    EXPECT_EQ(Loaded(0, 0, false), first) << "ten on the floor refuses the later patch, keeping the first's";
+}
+
 TEST_F(EnemyFloors, AnUnknownSpeciesIsLeftOutAndABadPatchIsRefusedWhole) {
     Pack("ghost", "enemies/floors.patch.json",
          Patch({

@@ -12,6 +12,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 - Mods: a gameplay document's warnings now name the pack file they came from, Georama's and the fishing tables' unread fields are
   reported too, and a document made for a later version of the game says so.
+- Mods: a patch can add to and take from a dungeon's monster lists, box lists and clown offers instead of replacing them, so packs
+  that add to the same list all keep theirs; box lists can be changed floor by floor (docs/DOCUMENTS.md).
 
 ## 1.0.0-rc.4 (2026-12-06)
 

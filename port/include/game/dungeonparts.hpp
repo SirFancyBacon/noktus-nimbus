@@ -238,6 +238,11 @@ extern ITEM_PUT_SET *ItemPutListPtr[14];
 extern s16 *ItemSetRateTbl[7];
 
 /**
+ * The floor, counted from 0, that divides each dungeon's lower item lists from its upper ones.
+ */
+extern int floorNum[7];
+
+/**
  * Gives the two items the clown offers on one floor.
  */
 void GetPieroItem(int map_no, int ura_dungeon, int *item0, int *item1);
