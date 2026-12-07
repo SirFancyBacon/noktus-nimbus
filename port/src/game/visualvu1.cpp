@@ -31,6 +31,7 @@
 #include "texture.hpp"
 #include "tim2.hpp"
 #include "visual.hpp"
+#include "visual_finish.hpp"
 #include "vu0_ops.hpp"
 
 namespace dc::game {
@@ -383,11 +384,7 @@ void UvScale(const Draw3DStrip &strip, float &su, float &sv) {
     }
 }
 
-struct TextureRun {
-    uint32_t first_vertex;
-    uint32_t count;
-    int      texture;
-};
+using TextureRun = VisualTextureRun;
 
 struct GroundFace {
     std::array<uint32_t, 3> vertices;
@@ -830,16 +827,7 @@ bool BuildFromGltf(Draw3DVisual &visual, const MdtView &view, const data::model_
 }
 
 void FinishBuild(Draw3DVisual &visual, std::span<const TextureRun> runs) {
-    SpanWholeTexture(visual, runs);
-    AddForestGroundTransitions(visual);
-    AddForestGroundBorders(visual);
-    for (Draw3DStrip &strip : visual.strips) {
-        if (strip.texture >= 0 && std::string_view(TexManager.GetTexture(strip.texture)->name) == "e04b01") {
-            strip.ground_world_uv = true;
-            strip.ground_uv_period = 100.0f;
-            strip.ground_uv_flip_v = true;
-        }
-    }
+    FinishVisualAsGame(visual, runs, true);
     visual.cache_strip_runs_on_finish = true;
     visual.keep_indices = skin_draw::KeepingIndices();
     Draw3DFinishVisual(visual);
@@ -1283,6 +1271,21 @@ int CVisualMDTVu1::RemakeData(u_int * /*block*/) {
         return 0;
     }
     return RemakeVUdata(vu_data_buffer[0], model);
+}
+
+void FinishVisualAsGame(Draw3DVisual &visual, std::span<const VisualTextureRun> runs, bool ground) {
+    SpanWholeTexture(visual, runs);
+    if (ground) {
+        AddForestGroundTransitions(visual);
+        AddForestGroundBorders(visual);
+    }
+    for (Draw3DStrip &strip : visual.strips) {
+        if (strip.texture >= 0 && std::string_view(TexManager.GetTexture(strip.texture)->name) == "e04b01") {
+            strip.ground_world_uv = true;
+            strip.ground_uv_period = 100.0f;
+            strip.ground_uv_flip_v = true;
+        }
+    }
 }
 
 } // namespace dc::game

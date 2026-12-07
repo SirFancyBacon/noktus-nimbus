@@ -1,4 +1,5 @@
 #include "pack_model_draw.hpp"
+#include "visual_finish.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -200,6 +201,7 @@ std::unique_ptr<Piece> Build(const Model &model, std::size_t m, Kind kind, const
         piece->joints = {above >= 0 ? *model.nodes[static_cast<std::size_t>(above)].frame : 0};
         binds = {above >= 0 ? data::pack_models::Inverse(rest[static_cast<std::size_t>(above)]).value_or(kIdentity) : kIdentity};
     }
+    std::vector<VisualTextureRun> runs;
     for (const data::pack_models::Primitive &primitive : mesh.primitives) {
         render::Draw3DStrip strip;
         float               su = 1.0f;
@@ -268,8 +270,12 @@ std::unique_ptr<Piece> Build(const Model &model, std::size_t m, Kind kind, const
             visual.indices.push_back(first + index);
         }
         strip.index_count = static_cast<std::uint32_t>(primitive.indices.size());
+        runs.push_back({first, static_cast<std::uint32_t>(primitive.positions.size()), strip.texture});
         visual.strips.push_back(std::move(strip));
     }
+    // Finished as the game finishes its own (textures spanned, Wise Owl Forest's ground transitions and borders over a rigid mesh), or a
+    // map piece from a pack loses them and draws otherwise than the game's.
+    FinishVisualAsGame(visual, runs, kind == Kind::Rigid);
     visual.cache_strip_runs_on_finish = true;
     visual.keep_indices = !piece->joints.empty();
     render::Draw3DFinishVisual(visual);

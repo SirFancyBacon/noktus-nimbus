@@ -55,6 +55,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Fixed
 
+- Mods: a dungeon's map pieces replaced by a pack's models draw as the game's own: they kept losing Wise Owl Forest's ground transitions
+  and borders, which showed as seams.
 - Ambient Occlusion no longer leaves black specks and blotches on the ground where grass and leaves dip into it (Wise Owl Forest's
   ledges): see-through cutouts (plants, and fences and grates) no longer count as walls to it.
 

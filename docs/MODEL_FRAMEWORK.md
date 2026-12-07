@@ -505,6 +505,11 @@ shadow models stay the game's; the pack's model is drawn on them.
   hidden with it; a skinned one is posed from the frames its joints are, each joint the drawing frame's world inverted times the joint
   frame's world, Noktus applying the pack's inverse binds. Every other mesh (a hat on the head's joint, a body on a node of its own) draws
   with the model's first mesh frame, skinned, a rigid one carried wholly by the frame nearest above its node.
+- **Finished as the game's own.** A pack's model is finished as the game finishes every visual it builds (`game/visual_finish.hpp`):
+  textures spanned edge to edge where their coordinates stop a texel short, Matataki's ground in world coordinates, and over a rigid mesh
+  Wise Owl Forest's ground transitions and borders, the strips the game lays over its ground. A map piece put back unchanged in a pack
+  draws exactly as the game's (no pixel changed at a Wise Owl Forest ledge and on floor 8; before, its transitions were lost and the
+  borders' places showed as seams).
 - **Materials and pictures.** Each primitive is drawn as its material says (M1's looks; a material keeping export-model's
   `extras.game_codes` as the game's frame codes say); its base colour factor tints it. A picture keeping export-model's
   `extras.game_texture` is the game's texture of that name, with its animation (blinking eyes) and any texture pack over it; any other
