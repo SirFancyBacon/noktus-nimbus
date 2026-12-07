@@ -74,6 +74,33 @@
                   "type": "number",
                   "minimum": 0,
                   "maximum": 100
+                },
+                "pivot": {
+                  "description": "Where its upper body tilts, while locked on, toward a target standing higher or lower (docs/COMBAT_ACTIONS.md, Pivot); none if left out.",
+                  "type": "object",
+                  "properties": {
+                    "point": {
+                      "description": "The joint, by its frame's name (\"jnt2_1\"): it and all under it tilt.",
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "most": {
+                      "description": "The most it tilts, in degrees (30 if left out).",
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 60
+                    },
+                    "level": {
+                      "description": "How high over its feet a target needs no tilt (8, retail's lock-on point over a monster, if left out).",
+                      "type": "number",
+                      "minimum": -100,
+                      "maximum": 100
+                    }
+                  },
+                  "required": [
+                    "point"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [
@@ -162,6 +189,33 @@
                   "type": "number",
                   "minimum": 0,
                   "maximum": 100
+                },
+                "pivot": {
+                  "description": "Where its upper body tilts, while locked on, toward a target standing higher or lower (docs/COMBAT_ACTIONS.md, Pivot); none if left out.",
+                  "type": "object",
+                  "properties": {
+                    "point": {
+                      "description": "The joint, by its frame's name (\"jnt2_1\"): it and all under it tilt.",
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "most": {
+                      "description": "The most it tilts, in degrees (30 if left out).",
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 60
+                    },
+                    "level": {
+                      "description": "How high over its feet a target needs no tilt (8, retail's lock-on point over a monster, if left out).",
+                      "type": "number",
+                      "minimum": -100,
+                      "maximum": 100
+                    }
+                  },
+                  "required": [
+                    "point"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [
@@ -220,6 +274,33 @@
                   "type": "number",
                   "minimum": 0,
                   "maximum": 100
+                },
+                "pivot": {
+                  "description": "Where its upper body tilts, while locked on, toward a target standing higher or lower (docs/COMBAT_ACTIONS.md, Pivot); none if left out.",
+                  "type": "object",
+                  "properties": {
+                    "point": {
+                      "description": "The joint, by its frame's name (\"jnt2_1\"): it and all under it tilt.",
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "most": {
+                      "description": "The most it tilts, in degrees (30 if left out).",
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 60
+                    },
+                    "level": {
+                      "description": "How high over its feet a target needs no tilt (8, retail's lock-on point over a monster, if left out).",
+                      "type": "number",
+                      "minimum": -100,
+                      "maximum": 100
+                    }
+                  },
+                  "required": [
+                    "point"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [
@@ -308,6 +389,33 @@
                   "type": "number",
                   "minimum": 0,
                   "maximum": 100
+                },
+                "pivot": {
+                  "description": "Where its upper body tilts, while locked on, toward a target standing higher or lower (docs/COMBAT_ACTIONS.md, Pivot); none if left out.",
+                  "type": "object",
+                  "properties": {
+                    "point": {
+                      "description": "The joint, by its frame's name (\"jnt2_1\"): it and all under it tilt.",
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "most": {
+                      "description": "The most it tilts, in degrees (30 if left out).",
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 60
+                    },
+                    "level": {
+                      "description": "How high over its feet a target needs no tilt (8, retail's lock-on point over a monster, if left out).",
+                      "type": "number",
+                      "minimum": -100,
+                      "maximum": 100
+                    }
+                  },
+                  "required": [
+                    "point"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [
@@ -366,6 +474,33 @@
                   "type": "number",
                   "minimum": 0,
                   "maximum": 100
+                },
+                "pivot": {
+                  "description": "Where its upper body tilts, while locked on, toward a target standing higher or lower (docs/COMBAT_ACTIONS.md, Pivot); none if left out.",
+                  "type": "object",
+                  "properties": {
+                    "point": {
+                      "description": "The joint, by its frame's name (\"jnt2_1\"): it and all under it tilt.",
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "most": {
+                      "description": "The most it tilts, in degrees (30 if left out).",
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 60
+                    },
+                    "level": {
+                      "description": "How high over its feet a target needs no tilt (8, retail's lock-on point over a monster, if left out).",
+                      "type": "number",
+                      "minimum": -100,
+                      "maximum": 100
+                    }
+                  },
+                  "required": [
+                    "point"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [
@@ -454,6 +589,33 @@
                   "type": "number",
                   "minimum": 0,
                   "maximum": 100
+                },
+                "pivot": {
+                  "description": "Where its upper body tilts, while locked on, toward a target standing higher or lower (docs/COMBAT_ACTIONS.md, Pivot); none if left out.",
+                  "type": "object",
+                  "properties": {
+                    "point": {
+                      "description": "The joint, by its frame's name (\"jnt2_1\"): it and all under it tilt.",
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "most": {
+                      "description": "The most it tilts, in degrees (30 if left out).",
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 60
+                    },
+                    "level": {
+                      "description": "How high over its feet a target needs no tilt (8, retail's lock-on point over a monster, if left out).",
+                      "type": "number",
+                      "minimum": -100,
+                      "maximum": 100
+                    }
+                  },
+                  "required": [
+                    "point"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [

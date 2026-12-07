@@ -310,7 +310,19 @@ Tracks Parse(const Json &document) {
                 throw std::runtime_error(std::format("{}: height must be above 0", where));
             }
             made.radius = body->contains("radius") ? Within(*body, "radius", 0.0, kMostPush, where) : 0.0f;
-            native_config::NoteUnknown(*body, [](std::string_view k) { return k == "height" || k == "radius"; });
+            if (const auto pivot = body->find("pivot"); pivot != body->end()) {
+                const std::string at = std::format("{} pivot", where);
+                if (!pivot->is_object()) {
+                    throw std::runtime_error(std::format("{}: must be an object of point, most and level", at));
+                }
+                Pivot tilt;
+                tilt.point = Point(pivot->contains("point") ? pivot->at("point") : Json(), at);
+                tilt.most = pivot->contains("most") ? Within(*pivot, "most", 0.0, 60.0, at) : tilt.most;
+                tilt.level = pivot->contains("level") ? Within(*pivot, "level", -kMostPush, kMostPush, at) : tilt.level;
+                native_config::NoteUnknown(*pivot, [](std::string_view k) { return k == "point" || k == "most" || k == "level"; });
+                made.pivot = std::move(tilt);
+            }
+            native_config::NoteUnknown(*body, [](std::string_view k) { return k == "height" || k == "radius" || k == "pivot"; });
             out.bodies[number] = made;
         }
         native_config::NoteUnknown(character, [](std::string_view k) { return k == "actions" || k == "aimed_actions" || k == "body"; });

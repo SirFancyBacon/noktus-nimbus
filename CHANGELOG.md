@@ -27,6 +27,7 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 - Mods can give characters' and monsters' attacks, and monsters' bodies, capsules as well as spheres: a hit along a blade or a limb,
   between two of its model's points.
 - Dead Zone Size (Options, Input): how far a stick tilts before your character moves or the camera turns.
+- Locked on, Toan, Goro and Ungaga lean up or down toward a monster standing higher or lower, and their swings follow it.
 
 ### Changed
 

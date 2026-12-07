@@ -84,6 +84,24 @@ TEST(CombatActions, AfterAndTheAimedView) {
     EXPECT_EQ(At(Character::Ruby, 216.0f, {{16, 205.0f}})[0]->charge, dc::combat::Charge::Full);
 }
 
+// A body's pivot: its joint, the most it tilts and its level, those two by default 30 degrees and retail's lock-on height.
+TEST(CombatActions, ABodysPivot) {
+    std::string why;
+    ASSERT_TRUE(dc::combat::LoadActionsText(R"({"schema_version": 2, "kind": "combat_actions", "characters": {
+        "toan": {"body": {"height": 16, "pivot": {"point": "jnt2_1"}}},
+        "goro": {"body": {"height": 16, "pivot": {"point": "jnt4_1", "most": 20, "level": -3}}}}})",
+                                            &why))
+        << why;
+    const auto toan = dc::combat::BodyOf(Character::Toan);
+    ASSERT_TRUE(toan && toan->pivot);
+    EXPECT_EQ(toan->pivot->point, "jnt2_1");
+    EXPECT_EQ(toan->pivot->most, 30.0f);
+    EXPECT_EQ(toan->pivot->level, 8.0f);
+    const auto goro = dc::combat::BodyOf(Character::Goro);
+    EXPECT_EQ(goro->pivot->most, 20.0f);
+    EXPECT_EQ(goro->pivot->level, -3.0f);
+}
+
 // What isn't an actions' document is refused whole.
 TEST(CombatActions, WhatIsntOneIsRefused) {
     for (const char *bad : {R"({"schema_version": 2, "kind": "combat_actions", "characters": {"tron": {"actions": []}}})",
@@ -140,6 +158,8 @@ TEST(CombatActions, WhatIsntOneIsRefused) {
                                 {"type": "sound", "from": 1, "to": 4, "in_action": 1, "sound": 1}]}]}}})",
                             R"({"schema_version": 2, "kind": "combat_actions", "characters": {"toan": {"body": {"height": 0}}}})",
                             R"({"schema_version": 2, "kind": "combat_actions", "characters": {"toan": {"body": {"height": 16, "radius": 1000}}}})",
+                            R"({"schema_version": 2, "kind": "combat_actions", "characters": {"toan": {"body": {"height": 16, "pivot": {"most": 30}}}}})",
+                            R"({"schema_version": 2, "kind": "combat_actions", "characters": {"toan": {"body": {"height": 16, "pivot": {"point": "jnt2_1", "most": 90}}}}})",
                             R"({"schema_version": 1, "kind": "combat_actions", "characters": {}})"}) {
         std::string why;
         EXPECT_FALSE(dc::combat::LoadActionsText(bad, &why)) << bad;
@@ -381,6 +401,19 @@ TEST(CombatActions, TheGamesDocumentIsRetails) {
         ASSERT_TRUE(body.has_value()) << character;
         EXPECT_EQ(body->height, heights[static_cast<std::size_t>(character)]) << character;
         EXPECT_EQ(body->radius, 0.0f) << character;
+    }
+    // The pivots (the owner's addition, 2026-12-07): the melee characters' chests, from retail's lock-on height; Xiao keeps retail's
+    // own look, Ruby and Osmond aim their shots.
+    const std::array<const char *, 6> pivots = {"jnt2_1", nullptr, "jnt4_1", nullptr, "jnt27_1", nullptr};
+    for (int character = 0; character < 6; character++) {
+        const auto body = dc::combat::BodyOf(static_cast<Character>(character));
+        const char *joint = pivots[static_cast<std::size_t>(character)];
+        ASSERT_EQ(body->pivot.has_value(), joint != nullptr) << character;
+        if (joint != nullptr) {
+            EXPECT_EQ(body->pivot->point, joint);
+            EXPECT_EQ(body->pivot->most, 30.0f);
+            EXPECT_EQ(body->pivot->level, 8.0f);
+        }
     }
     // The logic retail timed by its frames, now from its action's start (game/action_events.hpp, InAction): Goro's charge from his
     // swing's 95 to 95.5, Ruby's from her spell's 126 to short of 126.3.

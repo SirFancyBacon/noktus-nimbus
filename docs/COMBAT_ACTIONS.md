@@ -94,9 +94,35 @@ Each character's `body` is how it stands as a target:
 "toan": { "body": { "height": 16 }, "actions": [ ... ] }
 ```
 
+- **`pivot`** (none if left out): the joint its upper body tilts at, while locked on, toward a target standing higher or lower
+  ("Pivot", below).
+
 The game's own document holds retail's heights; a character without a body in the document keeps retail's height and line. They're
 pinned to retail's by `CombatActions.TheGamesDocumentIsRetails`; the fights don't reach them (no monster hits the player in them), so a
 change to a body shows in play, not in their traces.
+
+## Pivot
+
+Locked on, a character's upper body tilts up or down at its body's `pivot` toward its target, so a swing follows a monster standing
+higher or lower: the joint turns about the character's side, staying where its pose put it, and all under it (arms, head, the held
+weapon and what hangs from it) turn with it, after the pose, where retail turned Xiao's chest toward her target. The weapon's points move
+with it, so hits do, and the character's shadow leans with it. The tilt is how far the target stands above or below `level` over the
+character's feet, seen from its distance, at most `most` degrees; the target's height is the lower of its lock-on point and retail's
+over its place (8 above it), so a tall monster's head on level ground needs none, a small one's low point tilts down, and a monster on
+a ledge or in the air tilts up. It eases in and out over 8 ticks, turns toward a new tilt at most 0.05 radians a tick, and starts
+upright for a character switched to. The pose under it is the motion's own: a tilt never builds on the one before.
+
+```json
+"toan": { "body": { "height": 16, "pivot": { "point": "jnt2_1", "most": 30, "level": 8 } } }
+```
+
+- **`point`**: the joint, by its frame's name; a model without it doesn't tilt, and the log says so once.
+- **`most`** (30 if left out, 0 to 60) and **`level`** (8 if left out, retail's lock-on point over a monster's place, -100 to 100).
+- Xiao, locked on, keeps retail's own look (her chest turned toward her target in every direction), so a pivot given her never
+  plays.
+
+The game's own: Toan's, Goro's and Ungaga's chests (`jnt2_1`, `jnt4_1`, `jnt27_1`), the owner's addition; Ruby and Osmond aim their
+shots and have none. `DC_COMBAT_TRACE` says the tilt each tick it has one.
 
 ## Capsules
 

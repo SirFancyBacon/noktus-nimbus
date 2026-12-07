@@ -97,12 +97,23 @@ struct Event {
 float Placed(float start, double frame);
 
 /**
+ * The joint a character's upper body tilts at toward a locked-on target standing higher or lower (docs/COMBAT_ACTIONS.md, "Pivot"): it
+ * and all under it (arms, head, weapon) tilt up or down about the character's side, never turning, so a swing follows.
+ */
+struct Pivot {
+    std::string point;         /**< The joint, by its frame's name. */
+    float       most = 30.0f;  /**< The most it tilts, in degrees. */
+    float       level = 8.0f;  /**< How high over the character's feet a target needs no tilt (retail's lock-on point over a monster). */
+};
+
+/**
  * A character's body as a target (the player's "hurtbox"): an upright cylinder from its feet, `height` tall, `radius` around (retail's
- * a line: radius 0). Hits test it; monsters aim at its top.
+ * a line: radius 0). Hits test it; monsters aim at its top. And where it tilts toward its target, if it does.
  */
 struct Body {
-    float height = 0.0f;
-    float radius = 0.0f;
+    float                height = 0.0f;
+    float                radius = 0.0f;
+    std::optional<Pivot> pivot;
 };
 
 /** `character`'s body as the document gives it; none where it doesn't (the game's own heights then). */

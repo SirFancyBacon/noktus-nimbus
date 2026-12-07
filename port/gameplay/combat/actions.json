@@ -4,7 +4,12 @@
   "characters": {
     "toan": {
       "body": {
-        "height": 16
+        "height": 16,
+        "pivot": {
+          "point": "jnt2_1",
+          "most": 30,
+          "level": 8
+        }
       },
       "actions": [
         {
@@ -412,7 +417,12 @@
     },
     "goro": {
       "body": {
-        "height": 16
+        "height": 16,
+        "pivot": {
+          "point": "jnt4_1",
+          "most": 30,
+          "level": 8
+        }
       },
       "actions": [
         {
@@ -773,7 +783,12 @@
     },
     "ungaga": {
       "body": {
-        "height": 18
+        "height": 18,
+        "pivot": {
+          "point": "jnt27_1",
+          "most": 30,
+          "level": 8
+        }
       },
       "actions": [
         {

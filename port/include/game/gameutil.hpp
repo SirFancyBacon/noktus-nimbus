@@ -162,7 +162,10 @@ struct MOTION_STATE {
     CFrameVu1       *look_target;     /**< Frame looked at, or nullptr to look at look_position. */
     sceVu0FVECTOR    look_position;   /**< Point looked at when there is no target frame. */
     _FRAMECONSTRAINT look_constraint; /**< Axes the looking frame may turn about. */
-    u8               unk_44[0xC];
+    // Port additions, in retail's unused tail: with FRAME_CONSTRAINT_PITCH, look_frame tilts about the character's side (LookPitch).
+    float look_pitch;  /**< Radians it tilts up (down below 0). */
+    float look_facing; /**< The character's facing, its turn about the upright, whose side it tilts about. */
+    u8    pad_4C[4];
 } __attribute__((aligned(16)));
 
 STATIC_ASSERT(sizeof(MOTION_STATE) == 0x50);

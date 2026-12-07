@@ -238,7 +238,8 @@ class CFrameVu1;
 enum _FRAMECONSTRAINT {
     FRAME_CONSTRAINT_Z,
     FRAME_CONSTRAINT_Y,
-    FRAME_CONSTRAINT_X
+    FRAME_CONSTRAINT_X,
+    FRAME_CONSTRAINT_PITCH /**< Port addition: a tilt up or down about the character's side alone (LookPitch). */
 };
 
 /**
@@ -263,5 +264,11 @@ int LookAt(CFrameVu1 *frame, float *target, _FRAMECONSTRAINT constraint);
  * Turns a frame towards another frame.
  */
 int LookAt(CFrameVu1 *frame, CFrameVu1 *target, _FRAMECONSTRAINT constraint);
+
+/**
+ * Port addition: tilts a frame, after its pose, `pitch` radians up (down below 0) about the side of a character facing `facing` (its
+ * turn about the upright), turning it no other way (docs/COMBAT_ACTIONS.md, "Pivot").
+ */
+void LookPitch(CFrameVu1 *frame, float facing, float pitch);
 
 } // namespace dc::game

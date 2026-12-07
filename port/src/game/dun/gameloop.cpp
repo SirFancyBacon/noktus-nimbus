@@ -14,7 +14,9 @@
 #include <iterator>
 #include <memory>
 #include <print>
+#include <set>
 #include <string>
+#include <utility>
 #include <string_view>
 
 #include "battlemenu.hpp"
@@ -30,6 +32,7 @@
 #include "clsmes.hpp"
 #include "action_events.hpp"
 #include "collision.hpp"
+#include "combat/actions.hpp"
 #include "combat/trace.hpp"
 #include "collisiondata.hpp"
 #include "data/pack_models.hpp"
@@ -2806,6 +2809,71 @@ void MonsterNearOnce() {
     }
 }
 
+// The pivot (docs/COMBAT_ACTIONS.md, "Pivot"): while locked on, the character's upper body tilts at its body's pivot toward a target
+// standing higher or lower than its level, easing in and out over 8 ticks and turning toward a new tilt at most 0.05 radians a tick, so
+// it never snaps; a switch of character starts upright. Xiao keeps retail's own look.
+void PivotStep() {
+    static float weight = 0.0f;
+    static float pitch = 0.0f;
+    static int   chara = -1;
+    static bool  tilted = false;
+    // A character switched from while tilted is set upright (one pass at nothing) when next it's the one played, through its own model.
+    static std::array<bool, 6> upright_pending{};
+    if (UserStatus->cur_chara != chara) {
+        if (tilted && chara >= 0 && chara < 6) {
+            upright_pending[static_cast<std::size_t>(chara)] = true;
+        }
+        chara = UserStatus->cur_chara;
+        weight = 0.0f;
+        pitch = 0.0f;
+        tilted = chara >= 0 && chara < 6 && std::exchange(upright_pending[static_cast<std::size_t>(chara)], false);
+    }
+    const auto           body = combat::BodyOf(static_cast<combat::Character>(chara));
+    const combat::Pivot *pivot = body && body->pivot ? &*body->pivot : nullptr;
+    if (pivot == nullptr || CharaFrame == nullptr) {
+        weight = 0.0f;
+        pitch = 0.0f;
+        return;
+    }
+    const bool locked = lockOnTargetFlag != 0 && CharaMainHandViewFlag == 0 && lockOnTargetNo >= 0 && lockOnTargetNo < 16;
+    if (locked) {
+        // The lower of its lock-on point and retail's over its place: a tall monster's head on level ground needs no tilt, a small one's
+        // low point does, and a monster on a ledge or in the air raises both.
+        sceVu0FVECTOR place;
+        NowMonstorUnit->chara[lockOnTargetNo][0].GetPosition(place);
+        const float aim = std::min(BtActStatus.target_position[1], place[1] + 8.0f);
+        const float dx = BtActStatus.target_position[0] - CharaMain.pos[0];
+        const float dz = BtActStatus.target_position[2] - CharaMain.pos[2];
+        const float rise = aim - (CharaMain.pos[1] + pivot->level);
+        const float most = pivot->most * DEG_TO_RAD;
+        const float wanted = std::clamp(std::atan2(rise, std::max(std::sqrt(dx * dx + dz * dz), 1.0f)), -most, most);
+        pitch += std::clamp(wanted - pitch, -0.05f, 0.05f);
+    }
+    weight = locked ? std::min(1.0f, weight + 0.125f) : std::max(0.0f, weight - 0.125f);
+    // Once more at nothing as it eases out, so a joint its motion doesn't pose is set back upright (LookPitch).
+    if (!(weight > 0.0f) && !tilted) {
+        return;
+    }
+    tilted = weight > 0.0f;
+    std::string name = pivot->point;
+    CFrame     *frame = CharaFrame->SearchFrame(name.data());
+    if (frame == nullptr) {
+        static std::set<std::string> said;
+        if (said.insert(name).second) {
+            std::println(stderr, "combat: {}'s pivot names a point the model hasn't: {}", combat::CharacterName(static_cast<combat::Character>(chara)), name);
+        }
+        return;
+    }
+    CharaMain.motion_type.state.look_at = true;
+    CharaMain.motion_type.state.look_frame = static_cast<CFrameVu1 *>(frame);
+    CharaMain.motion_type.state.look_constraint = FRAME_CONSTRAINT_PITCH;
+    CharaMain.motion_type.state.look_pitch = pitch * weight;
+    CharaMain.motion_type.state.look_facing = CharaMain.GetRotation()->y;
+    if (combat::trace::On()) {
+        combat::trace::Say(std::format("pivot {} tilt {:.9g}", name, pitch * weight));
+    }
+}
+
 } // namespace
 
 void DungeonSetMonsterNear(float distance) {
@@ -2903,6 +2971,7 @@ void motionDrive() {
             CharaMain.motion_type.state.look_constraint = FRAME_CONSTRAINT_X;
         } else {
             CharaMain.motion_type.state.look_at = false;
+            PivotStep();
         }
 
         CharaMain.Step();

@@ -29,6 +29,7 @@
 #include "frame.hpp"
 #include "framevu1.hpp"
 #include "mathutil.hpp"
+#include "shot_freefuncs.hpp"
 #include "mds.hpp"
 #include "mdt.hpp"
 #include "model_data.hpp"
@@ -600,7 +601,9 @@ void SetMotionEX(CFrame *frame, tagMOTION_TYPE *motion, MOTION_INFO *info, MOTIO
         }
 
         if (state->look_at != 0) {
-            if (state->look_target != nullptr) {
+            if (state->look_constraint == FRAME_CONSTRAINT_PITCH) {
+                LookPitch(state->look_frame, state->look_facing, state->look_pitch);
+            } else if (state->look_target != nullptr) {
                 LookAt(state->look_frame, state->look_target, state->look_constraint);
             } else {
                 LookAt(state->look_frame, state->look_position, state->look_constraint);
@@ -624,7 +627,9 @@ void SetMotionEX(CFrame *frame, tagMOTION_TYPE *motion, MOTION_INFO *info, MOTIO
     }
 
     if (state->look_at != 0) {
-        if (state->look_target != nullptr) {
+        if (state->look_constraint == FRAME_CONSTRAINT_PITCH) {
+            LookPitch(state->look_frame, state->look_facing, state->look_pitch);
+        } else if (state->look_target != nullptr) {
             LookAt(state->look_frame, state->look_target, state->look_constraint);
         } else {
             LookAt(state->look_frame, state->look_position, state->look_constraint);
@@ -884,6 +889,89 @@ int LookAt(CFrameVu1 *frame, float *target, _FRAMECONSTRAINT constraint) {
     }
 
     return 0;
+}
+
+// As LookAt, with the world's upright as the axis held and a direction `pitch` above the character's forward as the target's: the
+// frame tilts about the character's side alone, by LookAt's own construction, so it turns the way the game's own look does. Only its
+// turn changes, never its place, and it tilts the pose the motion left: where a joint still holds the tilt written last (a motion
+// with no keys for it, or the pose run twice in a tick), the pose under that tilt, so a tilt never builds on itself, and a tilt of 0
+// puts that pose back.
+void LookPitch(CFrameVu1 *frame, float facing, float pitch) {
+    if (frame == nullptr || frame->parent == nullptr) {
+        return;
+    }
+    struct Written {
+        CFrameVu1    *frame = nullptr;
+        sceVu0FMATRIX base;
+        sceVu0FMATRIX tilted;
+    };
+    // A joint and its shadow's for each of the six characters.
+    static std::array<Written, 12> written{};
+    static std::size_t            next = 0;
+    Written *slot = nullptr;
+    for (Written &entry : written) {
+        if (entry.frame == frame) {
+            slot = &entry;
+        }
+    }
+    sceVu0FMATRIX base;
+    if (slot != nullptr && std::memcmp(frame->local, slot->tilted, sizeof base) == 0) {
+        sceVu0CopyMatrix(base, slot->base);
+    } else {
+        sceVu0CopyMatrix(base, frame->local);
+    }
+    if (slot == nullptr) {
+        slot = &written[next];
+        next = (next + 1) % written.size();
+        slot->frame = frame;
+    }
+    sceVu0CopyMatrix(slot->base, base);
+    if (!(std::fabs(pitch) > 0.0001f)) {
+        frame->SetTransMatrix(base);
+        sceVu0CopyMatrix(slot->tilted, frame->local);
+        return;
+    }
+    sceVu0FMATRIX parent;
+    sceVu0FMATRIX matrix;
+    sceVu0FMATRIX rotation;
+    sceVu0FVECTOR forward;
+    sceVu0UnitMatrix(parent);
+    frame->parent->GetLWMatrix(parent);
+    sceVu0CopyMatrix(matrix, base);
+    setShotVector(forward, 1.0f, facing, 0.0f);
+    const float   world_up[3] = {0.0f, 1.0f, 0.0f};
+    const float   world_direction[3] = {forward[0] * std::cos(pitch), std::sin(pitch), forward[2] * std::cos(pitch)};
+    sceVu0FVECTOR up;
+    sceVu0FVECTOR direction;
+    // Into the parent's frame, as LookAt takes the target's direction.
+    for (int i = 0; i < 3; i++) {
+        up[i] = world_up[0] * parent[i][0] + world_up[1] * parent[i][1] + world_up[2] * parent[i][2];
+        direction[i] = world_direction[0] * parent[i][0] + world_direction[1] * parent[i][1] + world_direction[2] * parent[i][2];
+    }
+    up[3] = direction[3] = 1.0f;
+    if (!(DistVector(up) > 0.0000001f) || !(DistVector(direction) > 0.0000001f)) {
+        frame->SetTransMatrix(base);
+        sceVu0CopyMatrix(slot->tilted, frame->local);
+        return;
+    }
+    sceVu0FVECTOR axis;
+    sceVu0FVECTOR cross;
+    sceVu0FVECTOR side;
+    sceVu0Normalize(direction, direction);
+    direction[3] = 1.0f;
+    sceVu0Normalize(axis, up);
+    axis[3] = 1.0f;
+    sceVu0OuterProduct(cross, axis, direction);
+    sceVu0Normalize(side, cross);
+    side[3] = 1.0f;
+    sceVu0UnitMatrix(rotation);
+    // LookAt's sign: down where the direction lies below the plane square to the upright.
+    SetRotationMatrixFromDir(rotation, side, pitch < 0.0f ? -std::fabs(pitch) : std::fabs(pitch));
+    MulMatrix(matrix, rotation, matrix);
+    // Its turn alone: the joint stays where the pose put it.
+    sceVu0CopyVector(matrix[3], base[3]);
+    frame->SetTransMatrix(matrix);
+    sceVu0CopyMatrix(slot->tilted, frame->local);
 }
 
 int LookAt(CFrameVu1 *frame, CFrameVu1 *target, _FRAMECONSTRAINT constraint) {

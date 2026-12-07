@@ -16,6 +16,7 @@
 #include "chararead.hpp"
 #include "cloth.hpp"
 #include "frame.hpp"
+#include "framevu1.hpp"
 #include "gameutil.hpp"
 #include "mathutil.hpp"
 #include "mglib.hpp"
@@ -640,6 +641,19 @@ void CCharacter::ShadowStep() {
     shadow->state.next_frame = motion->state.next_frame;
     shadow->state.playing_no = motion->state.playing_no;
     shadow->state.blending = motion->state.blending;
+    // Port: the pivot's tilt (docs/COMBAT_ACTIONS.md, "Pivot") on the shadow's joint of the same name, so the shadow leans as the body
+    // does; retail's own look (Xiao's) its shadow never had.
+    shadow->state.look_at = 0;
+    if (motion->state.look_at != 0 && motion->state.look_constraint == FRAME_CONSTRAINT_PITCH && motion->state.look_frame != nullptr) {
+        std::string name(motion->state.look_frame->name, strnlen(motion->state.look_frame->name, sizeof motion->state.look_frame->name));
+        if (CFrame *joint = this->shadow_frame->SearchFrame(name.data()); joint != nullptr) {
+            shadow->state.look_at = 1;
+            shadow->state.look_frame = static_cast<CFrameVu1 *>(joint);
+            shadow->state.look_constraint = FRAME_CONSTRAINT_PITCH;
+            shadow->state.look_pitch = motion->state.look_pitch;
+            shadow->state.look_facing = motion->state.look_facing;
+        }
+    }
     SetMotionEX(this->shadow_frame, shadow, shadow->motion_info, &shadow->state, shadow->frame_info);
     shadow->motion_info[index].speed = speed;
 }
