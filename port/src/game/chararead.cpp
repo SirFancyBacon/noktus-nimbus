@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "character.hpp"
+#include "data/pack_motions.hpp"
 #include "cloth.hpp"
 #include "clothread.hpp"
 #include "data/data_read.hpp"
@@ -37,6 +38,10 @@ namespace dc::game {
 using namespace dc::data;
 
 namespace {
+
+// The model this character's motions (and its shadow's) are for, as MODEL loaded it (data/pack_motions.hpp: a pack's edits are a
+// model's own); none before its MODEL.
+const void *model_mds = nullptr;
 
 using tagMOTION_KEY = MOTION_INFO;
 
@@ -247,6 +252,7 @@ void ReadInfo(CCharacter *chara, u_int *pack, char *name, CDataAlloc2<1> *model_
     img_buffer = image_alloc;
     character = chara;
     pack_data = pack;
+    model_mds = nullptr;
     vertex_anime = 0;
     shadow_vertex_anime = 0;
     motion_info_num = 0;
@@ -340,6 +346,7 @@ void CommandSHADOW_VERTEX_ANIME(void **argv) {
 
 void CommandMODEL(void **argv) {
     character->Initialize();
+    model_mds = nullptr;
     int visual_type = def_vtype;
 
     if (vertex_anime != 0) {
@@ -357,6 +364,7 @@ void CommandMODEL(void **argv) {
         std::println("not found {}", model_name);
         return;
     }
+    model_mds = mds_file;
 
     if (alloc_dbuff_list > 0 || alloc_mdt_list > 0) {
         // Both lists end with a null entry.
@@ -437,7 +445,10 @@ void CommandMOTION(void **argv) {
         }
     }
 
-    CreateAnimeDataEX(motion, buffer, files);
+    {
+        const data::pack_motions::ForModel model(model_mds);
+        CreateAnimeDataEX(motion, buffer, files);
+    }
 
     if (character->frame_info == nullptr) {
         AnimeDataInit(character->frame, motion, mds_buffer, &character->frame_info);
@@ -491,7 +502,11 @@ void CommandSHADOW_MOTION(void **argv) {
         return;
     }
 
-    CreateAnimeDataEX(motion, buffer, files);
+    {
+        // The shadow plays the body's motions, as edited for the body.
+        const data::pack_motions::ForModel model(model_mds);
+        CreateAnimeDataEX(motion, buffer, files);
+    }
 
     if (character->shadow_frame_info == nullptr) {
         AnimeDataInit(character->shadow_frame, motion, mds_buffer, &character->shadow_frame_info);

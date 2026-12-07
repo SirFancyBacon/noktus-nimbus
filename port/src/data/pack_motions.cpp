@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <exception>
 #include <cstring>
+#include <algorithm>
 #include <map>
 #include <mutex>
 #include <optional>
@@ -34,7 +35,11 @@ using Records = motion_records::Records;
 struct Use {
     std::shared_ptr<const noktus::convert::PackClipSet> set;
     vfs::Ref                                            file;
+    std::string                                         key; // the model's bytes' key: its edits are for that model and its copies
 };
+
+// The model whose motions this thread is building (ForModel), by its source; none outside a scope.
+thread_local std::string loading;
 
 struct State {
     std::uint64_t                                                data = ~0ull; // the generations read at
@@ -85,9 +90,9 @@ void Say(const std::string &line) {
 void Index() {
     state.indexed = true;
     try {
-    std::map<std::string, std::map<std::size_t, vfs::Ref>> packed; // by bundle: its scenes a pack holds a file for
-    for (const pack_models::Packed &model : pack_models::PackedModels()) {
-        packed[model.bundle].emplace(model.scene, model.file);
+    std::map<std::string, std::map<std::size_t, pack_models::Packed>> packed; // by bundle: its scenes a pack holds a file for
+    for (pack_models::Packed &model : pack_models::PackedModels()) {
+        packed[model.bundle].emplace(model.scene, std::move(model));
     }
     for (const auto &[bundle, scenes] : packed) {
         const std::string             stem = bundle.substr(0, bundle.size() - std::string_view(".gltf").size());
@@ -104,7 +109,7 @@ void Index() {
             }
             const auto shared = std::make_shared<const noktus::convert::PackClipSet>(std::move(set));
             for (const auto &[motion, list] : shared->clips) {
-                state.uses[dcdata::FoldPath(motion)].push_back({shared, file->second});
+                state.uses[dcdata::FoldPath(motion)].push_back({shared, file->second.file, file->second.key});
             }
         }
     }
@@ -173,7 +178,8 @@ void Fresh() {
 
 // The motion `folded` worked out from its records `game`: what it's to be (null for unchanged), its uses taken under the lock and its files
 // read and clips worked out outside it, so the game's load and the preparing thread don't wait on each other's work.
-std::shared_ptr<const Records> Work(const std::string &folded, std::string_view alias, const Records &game, std::unique_lock<std::mutex> &held) {
+std::shared_ptr<const Records> Work(const std::string &folded, std::string_view alias, const std::string &key, const Records &game,
+                                    std::unique_lock<std::mutex> &held) {
     struct Job {
         std::shared_ptr<const noktus::convert::PackClipSet>  set;
         std::shared_ptr<const noktus::convert::GltfDocument> file;
@@ -181,7 +187,12 @@ std::shared_ptr<const Records> Work(const std::string &folded, std::string_view 
     };
     std::vector<Job>    jobs;
     const std::uint64_t data = state.data, packs = state.packs;
-    const std::vector<Use> uses = state.uses.at(folded);
+    std::vector<Use> uses;
+    for (const Use &use : state.uses.at(folded)) {
+        if (use.key == key) {
+            uses.push_back(use);
+        }
+    }
     held.unlock();
     for (const Use &use : uses) {
         if (auto file = File(use.file, data, packs)) {
@@ -230,7 +241,7 @@ std::shared_ptr<const Records> Work(const std::string &folded, std::string_view 
         for (const std::string &line : lines) {
             Say(line);
         }
-        return state.made.try_emplace(folded, made).first->second;
+        return state.made.try_emplace(folded + "|" + key, made).first->second;
     }
     return made;
 }
@@ -254,12 +265,16 @@ void PrepareEach(std::stop_token stop) {
     const auto       started = std::chrono::steady_clock::now();
     std::unique_lock held(lock);
     Fresh();
-    std::vector<std::string> motions;
+    std::vector<std::pair<std::string, std::set<std::string>>> motions; // each motion, and the models it's edited for
     for (const auto &[folded, uses] : state.uses) {
-        motions.push_back(folded);
+        std::set<std::string> keys;
+        for (const Use &use : uses) {
+            keys.insert(use.key);
+        }
+        motions.emplace_back(folded, std::move(keys));
     }
     held.unlock();
-    for (const std::string &folded : motions) {
+    for (const auto &[folded, keys] : motions) {
         if (stop.stop_requested()) {
             return;
         }
@@ -279,12 +294,14 @@ void PrepareEach(std::stop_token stop) {
         Records game;
         game.channels = std::move(words->channels);
         game.keys = std::move(words->keys);
-        held.lock();
-        Fresh();
-        if (state.uses.contains(folded) && !state.made.contains(folded)) {
-            Work(folded, entry->alias, game, held);
+        for (const std::string &key : keys) {
+            held.lock();
+            Fresh();
+            if (state.uses.contains(folded) && !state.made.contains(folded + "|" + key)) {
+                Work(folded, entry->alias, key, game, held);
+            }
+            held.unlock();
         }
-        held.unlock();
     }
     std::println(stderr, "datapacks: the packs' model files' motions ({}) worked out in {:.0f} ms", motions.size(),
                  std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count());
@@ -319,16 +336,34 @@ void Prepare() {
 }
 
 std::shared_ptr<const Records> Apply(std::string_view alias, const Records &game) {
+    // Only for a model a pack's file stands for: another model playing the same motion keeps the game's.
+    if (loading.empty()) {
+        return nullptr;
+    }
+    const std::optional<std::string> key = pack_models::KeyOf(loading);
+    if (!key) {
+        return nullptr;
+    }
     std::unique_lock held(lock);
     Fresh();
     const std::string folded = dcdata::FoldPath(alias);
-    if (!state.uses.contains(folded)) {
+    const auto        uses = state.uses.find(folded);
+    if (uses == state.uses.end() || std::ranges::none_of(uses->second, [&](const Use &use) { return use.key == *key; })) {
         return nullptr;
     }
-    if (const auto known = state.made.find(folded); known != state.made.end()) {
+    if (const auto known = state.made.find(folded + "|" + *key); known != state.made.end()) {
         return known->second;
     }
-    return Work(folded, alias, game, held);
+    return Work(folded, alias, *key, game, held);
+}
+
+ForModel::ForModel(const void *mds)
+    : previous_(std::move(loading)) {
+    loading = mds != nullptr ? model_index::AliasOf(mds).value_or("") : "";
+}
+
+ForModel::~ForModel() {
+    loading = std::move(previous_);
 }
 
 } // namespace dc::data::pack_motions

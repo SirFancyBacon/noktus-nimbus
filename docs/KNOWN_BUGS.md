@@ -73,3 +73,18 @@ by the player). The Flatpak, which on Wayland gets no X11 socket by itself (`--s
 confirmed). Where the desktop scales X11 apps itself, the launcher is expected to look soft rather than sharp.
 
 The game's own window is not reported; it opens full screen at the display's size and was not looked at here.
+
+## Debug lines left in a monster's damage (found 2026-12-06)
+
+`CMonstorUnit::CheckDmg` (`port/src/game/monstorunit.cpp`, near lines 1315, 1491 and 1503) still prints retail's debug lines
+(`element = ...`, `c_dist`) to stdout on every hit it works out. Harmless to play, but noise in every log of a fight, and a
+cost on each hit. Found by the hitbox survey for the modern animation work; to be removed with the hit code's move to
+documents.
+
+## A motion's next key looked up by frame number (found 2026-12-06)
+
+`MotionProc` (`port/src/game/gameutil.cpp`), when an action jumps or loops (`next_frame` isn't `frame + 1`), first tries
+`list->keys[state->next_frame - 1]`: the key list indexed by a frame number, as retail does. A list with fewer keys than
+that frame number is read past its end (into whatever the arena holds after it) before the binary search is used. How often
+the game's own motions reach it hasn't been measured. The fix keeps retail's result where the index is in range and searches
+otherwise.

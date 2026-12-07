@@ -24,6 +24,10 @@
 #include <nlohmann/json.hpp>
 
 #include "data/data_read.hpp"
+#include "data/pack_motions.hpp"
+#include "platform/datapacks.hpp"
+#include "gltf_builder.hpp"
+#include "model_clips.hpp"
 #include "data/model_index.hpp"
 #include "data/standard_motions.hpp"
 #include "data_fixture.hpp"
@@ -555,4 +559,131 @@ TEST(StandardMotions, FoundByNameAndKept) {
     fs::remove_all(dir);
 }
 
+// A pack's model file changes a motion for the model it stands for alone: the same motion built for another model, or outside a model's
+// scope, keeps the game's keys (data/pack_motions.hpp).
+TEST(StandardMotions, APackEditIsTheModelsOwn) {
+    using noktus::convert::GltfBuilder;
+    const fs::path dir = TempDir("standard_motions_scoped");
+    const Disc     disc = StandardDisc();
+    WriteBytes(dir / "disc.iso", MakeIso("DATA.DAT;1", disc.dat, "DATA.HD2;1", disc.hd2));
+    dcdata::Extract(dcdata::OpenArchive(dir / "disc.iso"), dir / "data", nullptr);
+    // A root moved from 0 to 1 along y over frames 0 to 20: one action, "stride".
+    const std::vector<Channel> walk = {{0, 0, 2, {Key(0, {0, 0, 0, 0}), Key(20, {0, 1, 0, 0})}}};
+    const std::vector<std::uint8_t> glb = Glb(walk);
+    WriteBytes(dir / "data/motions/0123456789abcdef-12.glb", Bytes(glb.begin(), glb.end()));
+    WriteBytes(dir / "data/walk.mot", Pattern(64, 41));
+    WriteBytes(dir / "data/a.mds", Pattern(96, 42));
+    WriteBytes(dir / "data/b.mds", Pattern(96, 43));
+    WriteBytes(dir / "data/c.mds", Pattern(96, 42)); // a's copy, in another place
+    // The model's bundle as the model stage leaves it, and its file as export-model writes it.
+    std::vector<noktus::convert::MotionChannel> channels(1);
+    channels[0].alias = "walk.mot";
+    channels[0].frame = 0;
+    channels[0].type = 2;
+    for (const auto &[frame, y] : {std::pair<std::uint32_t, float>{0, 0}, {20, 1}}) {
+        noktus::convert::MotionKey key;
+        key.frame = frame;
+        key.value = {0, y, 0, 0};
+        channels[0].keys.push_back(key);
+    }
+    const auto made = [&](bool keep) {
+        GltfBuilder gltf;
+        gltf.keep_clips = keep;
+        gltf.doc["nodes"] = Json::array({{{"name", "root"}}});
+        gltf.doc["scenes"][0]["nodes"] = {0};
+        EXPECT_TRUE(noktus::convert::AnimationClip(gltf, "stride", channels, 0, 20, 0, true));
+        return gltf.Finish();
+    };
+    const noktus::convert::GltfDocument staged = made(false);
+    noktus::convert::GltfDocument       exported = made(true);
+    // The pack's edit: the root a quarter further at every key of the action.
+    const Json &sampler = exported.doc.at("animations")[0].at("samplers")[0];
+    const Json &output = exported.doc.at("accessors").at(sampler.at("output").get<std::size_t>());
+    float      *values = reinterpret_cast<float *>(exported.buffers.at(0).data() + output.value("byteOffset", std::size_t{0}) +
+                                              exported.doc.at("bufferViews").at(output.at("bufferView").get<std::size_t>()).value("byteOffset", std::size_t{0}));
+    for (std::size_t i = 0; i < output.at("count").get<std::size_t>(); i++) {
+        values[i * 3 + 1] += 0.25f;
+    }
+    const auto text = [](const Json &json) {
+        const std::string dumped = json.dump();
+        return Bytes(dumped.begin(), dumped.end());
+    };
+    WriteBytes(dir / "data/a.gltf", text(Json{{"nodes", staged.doc.at("nodes")}, {"scenes", Json::array({{{"name", "a"}, {"nodes", {0}}}})}}));
+    WriteBytes(dir / "data/a.game.json", text(Json{{"kind", "model"}, {"frames", Json::array({{{"name", "root"}, {"local_matrix", {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}}}})}}));
+    Json clips = Json::array();
+    for (const Json &stand_in : staged.doc.at("animations")) {
+        Json clip = stand_in.at("extras").at("clip");
+        clip["name"] = stand_in.at("name");
+        clip["group"] = 0;
+        clips.push_back(std::move(clip));
+    }
+    WriteBytes(dir / "data/a.clips.json", text(Json{{"schema_version", 1}, {"kind", "model_clips"}, {"clips", clips},
+                                                    {"state", staged.doc.at("extras").at("clip_state")}}));
+    WriteBytes(dir / "data/models.json",
+               text(Json{{"walk.mot", {{"bundle", "a.gltf"}, {"kind", "animations"}, {"motion", "motions/0123456789abcdef-12.glb"}}},
+                         {"a.mds", {{"bundle", "a.gltf"}, {"kind", "model"}, {"index", 0}, {"model_key", "key-a"}, {"export", "a"}}},
+                         {"b.mds", {{"bundle", "b.gltf"}, {"kind", "model"}, {"index", 0}, {"model_key", "key-b"}, {"export", "b"}}},
+                         {"c.mds", {{"bundle", "c.gltf"}, {"kind", "model"}, {"index", 0}, {"model_key", "key-a"}, {"export", "c"}}}}));
+    const std::vector<std::uint8_t> file = noktus::convert::Glb(exported.doc, exported.buffers.at(0));
+    WriteBytes(dir / "datapacks/edit/a.glb", Bytes(file.begin(), file.end()));
+    WriteBytes(dir / "datapacks/datapacks.json", text(Json{{"schema_version", 1}, {"load_order", {"edit"}}}));
+    PathsSetDataRoot(dir / "data");
+    PathsSetSaveRoot(dir / "save");
+    DataReadReset();
+    InitCDFile();
+    platform::datapacks::Load(dir / "data");
+
+    const auto load = [&](const char *path, std::size_t size) {
+        auto        buffer = std::make_shared<std::vector<u_long128>>(size / 16 + 2048 / 16 + 1);
+        int         read = 0;
+        std::string name = path;
+        EXPECT_EQ(LoadFile2(name.data(), reinterpret_cast<u_int *>(buffer->data()), &read, 0), 1) << path;
+        return buffer;
+    };
+    const auto motion = load("walk.mot", 64);
+    const auto a = load("a.mds", 96);
+    const auto b = load("b.mds", 96);
+    const auto c = load("c.mds", 96);
+    // The root's y at the action's last frame (an edited motion keeps the game's value a frame past it).
+    const auto last_y = [](const std::shared_ptr<const Records> &records) {
+        if (records) {
+            for (const auto &key : records->keys) {
+                if (key[0] == 20) {
+                    return std::bit_cast<float>(key[5]);
+                }
+            }
+        }
+        return -1.0f;
+    };
+    EXPECT_FLOAT_EQ(last_y(dc::data::standard_motions::Find(motion->data())), 1.0f) << "outside a model's scope, the game's";
+    {
+        const dc::data::pack_motions::ForModel model(a->data());
+        const auto                              edited = dc::data::standard_motions::Find(motion->data());
+        ASSERT_TRUE(edited);
+        EXPECT_NE(edited->keys.size(), 2u) << "a key a frame of the action";
+        EXPECT_FLOAT_EQ(last_y(edited), 1.25f) << "for the model the pack's file stands for, the pack's";
+    }
+    {
+        const dc::data::pack_motions::ForModel model(b->data());
+        EXPECT_FLOAT_EQ(last_y(dc::data::standard_motions::Find(motion->data())), 1.0f) << "for another model playing it, the game's";
+    }
+    {
+        const dc::data::pack_motions::ForModel model(c->data());
+        EXPECT_FLOAT_EQ(last_y(dc::data::standard_motions::Find(motion->data())), 1.25f) << "for a copy of the model's bytes, the pack's";
+    }
+    {
+        const dc::data::pack_motions::ForModel outer(a->data());
+        {
+            const dc::data::pack_motions::ForModel inner(b->data());
+            EXPECT_FLOAT_EQ(last_y(dc::data::standard_motions::Find(motion->data())), 1.0f) << "the inner scope's model";
+        }
+        EXPECT_FLOAT_EQ(last_y(dc::data::standard_motions::Find(motion->data())), 1.25f) << "the outer scope's again";
+    }
+
+    platform::datapacks::Clear();
+    DataReadReset();
+    fs::remove_all(dir);
+}
+
 } // namespace dc::test
+

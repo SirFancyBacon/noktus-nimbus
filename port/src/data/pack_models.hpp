@@ -134,10 +134,14 @@ struct Packed {
     std::string bundle;
     std::size_t scene = 0;
     vfs::Ref    file;
+    std::string key; /**< Its bytes' key (models.json's "model_key"), which its copies share. */
 };
 
 /** Every model a pack holds a file for, whose motions the file's clips may change (data/pack_motions.hpp); none while no pack holds a model. */
 std::vector<Packed> PackedModels();
+
+/** The key of the model the data has under `source` (models.json's "model_key"); none while no pack holds a model, or for an unknown one. */
+std::optional<std::string> KeyOf(std::string_view source);
 
 /** Forgets what was read, for when the data or the packs change. */
 void Reset();

@@ -509,11 +509,24 @@ std::vector<Packed> PackedModels() {
         }
         if (const vfs::Ref file = platform::datapacks::FindFirst(alternatives)) {
             for (const Known &model : models) {
-                out.push_back({model.bundle, model.scene, file});
+                out.push_back({model.bundle, model.scene, file, key});
             }
         }
     }
     return out;
+}
+
+std::optional<std::string> KeyOf(std::string_view source) {
+    const std::scoped_lock guard(lock);
+    Fresh();
+    if (!state.any) {
+        return std::nullopt;
+    }
+    if (!state.indexed) {
+        ReadIndex();
+    }
+    const auto found = state.keys.find(dcdata::FoldPath(source));
+    return found == state.keys.end() ? std::nullopt : std::optional(found->second);
 }
 
 Matrix Multiply(const Matrix &a, const Matrix &b) {

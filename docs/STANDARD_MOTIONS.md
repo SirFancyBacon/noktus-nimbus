@@ -178,9 +178,12 @@ into its motion (`convert/pack_motion.hpp`, `port/src/data/pack_motions.hpp`):
   left out: new bones and new actions come later. A frame higher than any the motion moves isn't given a list (a model the motion plays on
   may not have it), nor the turn of a frame scaled at rest whose scale keys lean on its resting basis.
 - **Which models.** A pack's file stands for the model at its path and every model of the same bytes (a character's copies in the
-  dungeons' packs), as for drawing; its edits go into every motion those models' clips are of, so every other model that plays such a
-  motion (another character or a villager sharing it) moves as edited too. Where two files change one motion, each changes it in turn
-  (by the bundles' order, not the packs').
+  dungeons' packs), as for drawing, and its edits are for those models alone: as a character's motions are built (its configuration's
+  `MOTION` and `SHADOW_MOTION`, a motion model's pack), the game knows the model they're for (`pack_motions::ForModel`), and a motion
+  another model plays (on the PAL disc 253 of the 2,420 motions with clips play on more than one model: Toan's event motions on his town,
+  fishing and dungeon models, one villager's on 23) keeps the game's keys there. A character's shadow model plays its body's motions as
+  edited for the body. To change another model's too, a pack holds that model's file as well. A motion built outside such a scope gets
+  the game's keys. Where two files change one motion for one model (copies of it in two bundles), each changes it in turn.
 - **When.** Read only while a pack holds a model. As the game starts, a thread of its own works out every such motion (Toan's 196 in
   1.1 s on the desktop, 2026-12-06), so a load finds it ready; a load before it's done works its motion out itself (about 3 ms a motion,
   and longer the first time, as it reads the packed models' bundles' clips, which the thread may be reading already). Pack files are read

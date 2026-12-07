@@ -5,6 +5,7 @@
 #include <print>
 #include <string>
 
+#include "data/pack_motions.hpp"
 #include "btmisc.hpp"
 #include "dataread.hpp"
 #include "frame.hpp"
@@ -61,7 +62,11 @@ void CMotionModel::LoadPack(unsigned int *pack, const char *base_name, CDataAllo
         }
     }
 
-    CreateAnimeDataEX(&motion, motion_arena, files.data());
+    {
+        // Its motions are this model's (data/pack_motions.hpp: a pack's edits are a model's own).
+        const data::pack_motions::ForModel model_scope(model_data);
+        CreateAnimeDataEX(&motion, motion_arena, files.data());
+    }
 
     if (initialize_frames != 0) {
         AnimeDataInit(frame, &motion, model_arena, &motion.frame_info);
