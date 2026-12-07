@@ -9,9 +9,12 @@ when they darken where the ambient lights them, direct light (the sun, fires) un
 ## How
 
 1. **Depth first.**
-   - Before anything is drawn on the screen, the frame's solid world (opaque and cutout meshes on the screen, of the camera the lights light) is
+   - Before anything is drawn on the screen, the frame's solid world (opaque meshes on the screen, of the camera the lights light) is
      drawn again as depth alone, at half the picture's size.
-   - It uses the sun's shadow pipeline: depth alone, cutouts tested, from a matrix pushed for each draw.
+   - Cutouts are left out (the owner, 2026-12-07): every alpha-tested mesh, so grass, leaves and ivy, and fences, grates and railings too.
+     Plants are sheets lying in or along the ground, which a depth-only occlusion reads as walls: where one dipped into the ground the
+     ground beside it went black in specks and blotches. Cutouts still take the occlusion of what's around them where they lie on it.
+   - It uses the sun's shadow pipeline: depth alone, from a matrix pushed for each draw.
    - Posed meshes are posed first, as the sun's casters and the reflection's meshes are.
    - The prepass's own depth, not the screen's: the screen's depth isn't whole until the frame is drawn, and its order is the game's.
 2. **Occlusion from it** (`occlusion.frag`).

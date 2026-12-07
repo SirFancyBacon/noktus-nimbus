@@ -53,6 +53,11 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
   animations of exported models are made from it as you export them. After updating, the launcher sets the game up from your disc
   again, once.
 
+### Fixed
+
+- Ambient Occlusion no longer leaves black specks and blotches on the ground where grass and leaves dip into it (Wise Owl Forest's
+  ledges): see-through cutouts (plants, and fences and grates) no longer count as walls to it.
+
 ## 1.0.0-rc.4 (2026-12-06)
 
 ### Added

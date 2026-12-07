@@ -37,6 +37,10 @@ someone to add later, but don't cater to them.
   forward from Stage 2 alone (flame, glow, light and heat from Chronicle's place, kind and size; smoke and other particles stay for Stage 2); the
   game's effects add as light, and stacked ones may pass white and bloom (measured: the bridge already lets stacks pass white and bloom, keeping each layer the game's; drawn as light they lost colour, so they stay on the bridge, the owner confirming on 2026-11-19: effects keep the game's look for Stage 1, made modern as Noktus's own in Stage 2, STEP11 slice 5); fog was to be mixed in linear light, remapped to keep the game's mid-distance, but seen in Matataki it washed the dark distance grey under a bright fog, so the game's mix stays by default and fog in light is a switch (the owner, 2026-11-18, STEP11 slice 6);
   characters are blurred by their distance like the world, the character the camera follows always sharp.
+- **Cutouts don't occlude** (the owner, 2026-12-07, after side-by-sides): every alpha-tested mesh (grass, leaves, ivy, and fences, grates and
+  railings too) is left out of ambient occlusion's depth, which took grass and leaf sheets for walls and blackened the ground where they dip
+  into it (Wise Owl Forest's ledges). In the scenes compared only plants change,
+  by a few shades at most: Norune's far bushes and Matataki's leaves beside a trunk (under 0.05% of the picture), a Norune interior not at all.
 - **Occlusion darkens every light that casts no real shadow** (the owner, 2026-11-17, choosing it after seeing it barely show in interiors): the
   ambient, fires and lamps, and the main light where the world's own surfaces don't cast in it (interiors and dungeons, whose maps cast
   nothing). Only the sun's light where the world casts its real shadows is left to them.

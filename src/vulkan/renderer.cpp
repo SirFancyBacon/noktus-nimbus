@@ -3416,11 +3416,13 @@ private:
     static constexpr float kOcclusionTolerance = 0.1f;   // the blur's: other texels within this share of a texel's eye distance count
 
     // Whether a mesh is drawn into ambient occlusion's depth: the solid world of its camera (the reflection's own rule, without the sky), drawn on
-    // the screen.
+    // the screen, but for cutouts (the owner's decision of 2026-12-07). Grass and leaves are sheets, often lying in or along the ground, which a
+    // depth-only occlusion takes for walls: where one dips into the ground its half-size texels mix with the ground's, the surface worked out there
+    // tilts, and the ground beside it went black in specks and blotches. They still take the occlusion of what's around them where they lie on it.
     bool Occludes(const Tick &tick, std::uint32_t command, std::size_t index) const {
         const Tick::MeshRecord &record = tick.meshes[index];
-        return occluding_ && index < kMostObjects && tick.passes[command] != Pass::Sky && Reflected(record, false) && record.view == occlusion_view_ &&
-               record.projection == occlusion_projection_;
+        return occluding_ && index < kMostObjects && tick.passes[command] != Pass::Sky && Reflected(record, false) &&
+               record.classed.draw_class != DrawClass::Cutout && record.view == occlusion_view_ && record.projection == occlusion_projection_;
     }
 
     // Before anything reaches the screen: the solid world drawn again as depth alone at half the screen's size (the screen's own depth isn't whole
