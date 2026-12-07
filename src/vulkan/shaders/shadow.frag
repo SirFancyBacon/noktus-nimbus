@@ -23,6 +23,7 @@ const uint kCutout = 1u;
 const uint kNoTextureAlpha = 4u; // the texture's alpha doesn't count: missing_alpha stands in
 const uint kBlackIsClear = 8u;   // and black texels are clear
 const uint kCharacter = 16u;     // with MASK: a character
+const uint kKeepCoverage = 32u;  // a cutout keeps its coverage at a distance, as on the screen (draw2d.frag)
 
 void main() {
 #ifdef MASK
@@ -31,11 +32,15 @@ void main() {
     if ((caster.flags & kCutout) == 0u) {
         return;
     }
-    const vec4 texel = texture(albedo, v_uv);
+    // Black that's clear is only black at the texture's own size: a mip level averages it into its neighbours.
+    const bool keyed = (caster.flags & kNoTextureAlpha) != 0u && (caster.flags & kBlackIsClear) != 0u;
+    const vec4 texel = keyed ? textureLod(albedo, v_uv, 0.0) : texture(albedo, v_uv);
     float      alpha = texel.a;
     if ((caster.flags & kNoTextureAlpha) != 0u) {
         const bool black = texel.r + texel.g + texel.b == 0.0;
         alpha = (caster.flags & kBlackIsClear) != 0u && black ? 0.0 : caster.missing_alpha;
+    } else if ((caster.flags & kKeepCoverage) != 0u) {
+        alpha *= 1.0 + textureQueryLod(albedo, v_uv).x * 0.25; // as on the screen, so a cutout's shadow keeps its leaves too
     }
     if (alpha * v_alpha * caster.opacity < caster.alpha_reference) {
         discard;

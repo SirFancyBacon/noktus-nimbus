@@ -50,6 +50,7 @@
 #include "shadow_vert.h"
 #include "shadow_vert_cut.h"
 #include "sky_cube_comp.h"
+#include "mips_comp.h"
 #include "smaa_blend_frag.h"
 #include "smaa_edges_frag.h"
 #include "smaa_weights_frag.h"
@@ -255,6 +256,27 @@ Pipelines::Pipelines(VkDevice device, VkPhysicalDevice physical, std::filesystem
     compute.stage.module = sky_cube_module_;
     compute.layout = sky_cube_layout_;
     Check(vkCreateComputePipelines(device_, cache_, 1, &compute, nullptr, &sky_cube_), "vkCreateComputePipelines");
+    // A texture's next mip level from the one before (mips.comp): the level to read and the level to write, each an image of its own view.
+    std::array<VkDescriptorSetLayoutBinding, 2> mips_bindings = {};
+    for (std::uint32_t i = 0; i < mips_bindings.size(); i++) {
+        mips_bindings[i].binding = i;
+        mips_bindings[i].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
+        mips_bindings[i].descriptorCount = 1;
+        mips_bindings[i].stageFlags = VK_SHADER_STAGE_COMPUTE_BIT;
+    }
+    VkDescriptorSetLayoutCreateInfo mips_set = {VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
+    mips_set.flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR;
+    mips_set.bindingCount = static_cast<std::uint32_t>(mips_bindings.size());
+    mips_set.pBindings = mips_bindings.data();
+    Check(vkCreateDescriptorSetLayout(device_, &mips_set, nullptr, &mips_set_layout_), "vkCreateDescriptorSetLayout");
+    pipeline.pSetLayouts = &mips_set_layout_;
+    pipeline.pushConstantRangeCount = 0;
+    pipeline.pPushConstantRanges = nullptr;
+    Check(vkCreatePipelineLayout(device_, &pipeline, nullptr, &mips_layout_), "vkCreatePipelineLayout");
+    mips_module_ = Module(k_mips_comp, sizeof(k_mips_comp));
+    compute.stage.module = mips_module_;
+    compute.layout = mips_layout_;
+    Check(vkCreateComputePipelines(device_, cache_, 1, &compute, nullptr, &mips_), "vkCreateComputePipelines");
     MakeShadowPipeline(physical);
     push_descriptors_ = reinterpret_cast<PFN_vkCmdPushDescriptorSetKHR>(vkGetDeviceProcAddr(device_, "vkCmdPushDescriptorSetKHR"));
     shadow_fog_module_ = Module(k_shadow_fog_frag, sizeof(k_shadow_fog_frag));
@@ -314,6 +336,7 @@ Pipelines::~Pipelines() {
     vkDestroyPipeline(device_, cluster_, nullptr);
     vkDestroyPipeline(device_, skin_, nullptr);
     vkDestroyPipeline(device_, sky_cube_, nullptr);
+    vkDestroyPipeline(device_, mips_, nullptr);
     vkDestroyPipeline(device_, shadow_, nullptr);
     vkDestroyPipeline(device_, occlusion_depth_, nullptr);
     vkDestroyPipeline(device_, occlusion_, nullptr);
@@ -366,6 +389,9 @@ Pipelines::~Pipelines() {
     vkDestroyPipelineLayout(device_, sky_cube_layout_, nullptr);
     vkDestroyDescriptorSetLayout(device_, sky_cube_set_layout_, nullptr);
     vkDestroyShaderModule(device_, sky_cube_module_, nullptr);
+    vkDestroyPipelineLayout(device_, mips_layout_, nullptr);
+    vkDestroyDescriptorSetLayout(device_, mips_set_layout_, nullptr);
+    vkDestroyShaderModule(device_, mips_module_, nullptr);
     vkDestroyShaderModule(device_, vertex_module_, nullptr);
     vkDestroyShaderModule(device_, mesh_module_, nullptr);
     vkDestroyShaderModule(device_, fragment_module_, nullptr);

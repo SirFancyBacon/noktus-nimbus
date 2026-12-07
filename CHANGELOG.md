@@ -33,6 +33,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Changed
 
+- Textures seen from afar shimmer less: the game's textures get mip levels, kept up as they animate. Leaves, grass and fences keep
+  their shape at a distance instead of thinning away, in their shadows too.
 - Toan's sword hits along its blade, from the hilt to the tip, where it hit only at the tip before: a swing hits monsters the
   blade passes through close in, and still reaches as far as it did.
 - The sticks' dead zone is smaller by default (15% of the stick's travel, where the game's own was about 29%): your character starts

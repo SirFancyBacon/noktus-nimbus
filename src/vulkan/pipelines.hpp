@@ -153,6 +153,7 @@ constexpr std::uint32_t kShadowVertexAlpha = 2;    // its vertices' alpha counts
 constexpr std::uint32_t kShadowNoTextureAlpha = 4; // its texture's alpha doesn't: missing_alpha stands in
 constexpr std::uint32_t kShadowBlackIsClear = 8;   // and black texels are clear
 constexpr std::uint32_t kShadowCharacter = 16;     // ambient occlusion's depth: a character, marked in its mask
+constexpr std::uint32_t kShadowKeepCoverage = 32;  // a cutout keeps its coverage at a distance, as on the screen (kKeepCoverage)
 constexpr VkDeviceSize kPointLightsOffset = sizeof(PointLightHeader);
 constexpr VkDeviceSize kClustersOffset = kPointLightsOffset + kMostPointLights * 2 * 16;
 constexpr VkDeviceSize kContactsOffset = kClustersOffset + kClusterCount * kClusterStride * 4;
@@ -333,6 +334,7 @@ constexpr std::uint32_t kUnclipped = 512;   // and solid: its light kept past wh
 constexpr std::uint32_t kOccluded = 1024;   // and the frame's ambient occlusion is made for where it's drawn (binding 7)
 constexpr std::uint32_t kFogFadesAlpha = 128; // a fogged darkening: fog fades its alpha, as its colour doesn't count
 constexpr std::uint32_t kFogInLight = 2048;   // what covers, with linear light and fog in light asked for: its fog mixed in light (draw2d.frag, FogInLight)
+constexpr std::uint32_t kKeepCoverage = 4096; // a cutout mesh: its alpha raised by its mip's level, so its leaves keep their coverage at a distance
 
 /**
  * The pipelines and samplers materials need. Every material's pipeline is made when this starts, on threads of its own, so that drawing never waits for one;
@@ -382,6 +384,8 @@ public:
     VkPipeline                    Skin() const { return skin_; }
     VkPipelineLayout              SkinLayout() const { return skin_layout_; }
     VkPipeline                    SkyCube() const { return sky_cube_; }
+    VkPipeline                    Mips() const { return mips_; }
+    VkPipelineLayout              MipsLayout() const { return mips_layout_; }
     VkPipelineLayout              SkyCubeLayout() const { return sky_cube_layout_; }
     VkPipelineLayout              FinishLayout() const { return finish_layout_; }
     /** The shadows' darkening, faded by the fog where it falls (shadow_fog.frag): FullFrameLayout, the scene's depth at binding 0, drawn with the screen alone attached and its depth and stencil read-only. */
@@ -512,6 +516,10 @@ private:
     VkPipelineLayout                  sky_cube_layout_ = VK_NULL_HANDLE;
     VkShaderModule                    sky_cube_module_ = VK_NULL_HANDLE;
     VkPipeline                        sky_cube_ = VK_NULL_HANDLE;
+    VkDescriptorSetLayout             mips_set_layout_ = VK_NULL_HANDLE;
+    VkPipelineLayout                  mips_layout_ = VK_NULL_HANDLE;
+    VkShaderModule                    mips_module_ = VK_NULL_HANDLE;
+    VkPipeline                        mips_ = VK_NULL_HANDLE;
     VkDescriptorSetLayout             finish_set_layout_ = VK_NULL_HANDLE;
     VkPipelineLayout                  finish_layout_ = VK_NULL_HANDLE;
     VkPipelineLayout                  full_frame_layout_ = VK_NULL_HANDLE;

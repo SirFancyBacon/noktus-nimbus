@@ -52,6 +52,7 @@ const uint kLinearOut = 64u;   // drawn onto linear light: shaded as the art is,
 const uint kLinearLight = 256u; // a lit mesh on the linear scene's screen: lit in linear light (LinearLight)
 const uint kUnclipped = 512u;   // and solid: its light kept past white, for the tone map; what blends keeps the game's clamp
 const uint kOccluded = 1024u;   // and the frame's ambient occlusion (binding 7) is made for where it's drawn
+const uint kKeepCoverage = 4096u; // a cutout mesh: its alpha raised by the mip level read, so it keeps its coverage at a distance
 const uint kFogInLight = 2048u; // what covers, with linear light and fog in light asked for: its fog mixed in light (FogInLight), not in the display's encoding
 
 // Fog mixed in light (step 11; off by default since the owner's look at Matataki, 2026-11-18): what covers goes towards the fog's colour as light does, so far darks lift more
@@ -633,13 +634,24 @@ void main() {
             color.rgb = min(color.rgb, vec3(1.0));
         }
 #endif
-        vec4 texel = texture(albedo, uv);
+#ifdef MESH
+        // Black that's clear is only black at the texture's own size: a mip level averages it into its neighbours.
+        const bool keyed = (surface.flags & kNoTextureAlpha) != 0u && (surface.flags & kBlackIsClear) != 0u;
+        vec4       texel = keyed ? textureLod(albedo, uv, 0.0) : texture(albedo, uv);
+#else
+        // Flat, at the texture's own size, as the game drew it: a smaller level would blur its art and bleed an atlas's neighbours together.
+        vec4 texel = textureLod(albedo, uv, 0.0);
+#endif
         if ((surface.flags & kTexelLinear) != 0u) {
             texel.rgb = Encode(texel.rgb);
         }
         if ((surface.flags & kNoTextureAlpha) != 0u) {
             bool black = texel.r + texel.g + texel.b == 0.0;
             texel.a = (surface.flags & kBlackIsClear) != 0u && black ? 0.0 : surface.missing_alpha;
+        } else if ((surface.flags & kKeepCoverage) != 0u) {
+            // Each mip level averages a leaf's clear texels into it, and tested at its cut-off a cutout thins away with distance: a quarter
+            // more alpha a level read keeps about as much of it as its own picture covers (a texture with one level reads level 0, unchanged).
+            texel.a *= 1.0 + textureQueryLod(albedo, uv).x * 0.25;
         }
         color *= texel;
 #ifdef REFRACT

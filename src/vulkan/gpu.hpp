@@ -60,6 +60,9 @@ struct Image : Placement {
     std::uint32_t  levels = 1;
     bool           has_alpha = true;
     bool           compressed = false; // in blocks (BC4, BC5): never cleared, copied or drawn to, only uploaded whole blocks
+    // Its levels after the first made from the first (the game's textures, which mostly come with one): made again whenever the first changes.
+    bool           auto_mips = false;
+    std::vector<VkImageView> level_views; // with auto_mips: a view of each level alone, for making the next from it
     // Surfaces stay in one layout, so they can be drawn to and read from in order within a tick.
     bool           surface = false;
     VkImage        depth = VK_NULL_HANDLE;

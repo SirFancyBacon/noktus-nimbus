@@ -37,6 +37,9 @@ someone to add later, but don't cater to them.
   forward from Stage 2 alone (flame, glow, light and heat from Chronicle's place, kind and size; smoke and other particles stay for Stage 2); the
   game's effects add as light, and stacked ones may pass white and bloom (measured: the bridge already lets stacks pass white and bloom, keeping each layer the game's; drawn as light they lost colour, so they stay on the bridge, the owner confirming on 2026-11-19: effects keep the game's look for Stage 1, made modern as Noktus's own in Stage 2, STEP11 slice 5); fog was to be mixed in linear light, remapped to keep the game's mid-distance, but seen in Matataki it washed the dark distance grey under a bright fog, so the game's mix stays by default and fog in light is a switch (the owner, 2026-11-18, STEP11 slice 6);
   characters are blurred by their distance like the world, the character the camera follows always sharp.
+- **Mips for the game's textures, cutouts keep their coverage** (2026-12-07; the owner deferred to it after cutouts as geometry was shelved,
+  roadmap CUTOUT_GEOMETRY): every colour texture without a chain gets one, alpha-weighted, kept up as the game animates them; cutouts'
+  alpha raised by a quarter a level read; 2D and black-keyed textures stay at their first level.
 - **Cutouts don't occlude** (the owner, 2026-12-07, after side-by-sides): every alpha-tested mesh (grass, leaves, ivy, and fences, grates and
   railings too) is left out of ambient occlusion's depth, which took grass and leaf sheets for walls and blackened the ground where they dip
   into it (Wise Owl Forest's ledges). In the scenes compared only plants change,

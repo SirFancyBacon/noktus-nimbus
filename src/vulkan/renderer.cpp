@@ -2,10 +2,12 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <atomic>
 #include <chrono>
 #include <cmath>
 #include <condition_variable>
+#include <cstdlib>
 #include <cstring>
 #include <exception>
 #include <format>
@@ -14,6 +16,7 @@
 #include <mutex>
 #include <optional>
 #include <stdexcept>
+#include <string_view>
 #include <thread>
 #include <tuple>
 #include <unordered_map>
@@ -40,6 +43,24 @@
 namespace noktus {
 
 namespace {
+
+// Whether colour textures that come with one level are given a whole chain (Image::auto_mips); DC_NOKTUS_MIPS=0 leaves them as they come.
+// Whether cutout meshes keep their coverage at a distance (kKeepCoverage); DC_NOKTUS_COVERAGE=0 lets them thin, for comparing.
+bool CoverageOn() {
+    static const bool on = [] {
+        const char *value = std::getenv("DC_NOKTUS_COVERAGE");
+        return value == nullptr || std::string_view(value) != "0";
+    }();
+    return on;
+}
+
+bool MipsOn() {
+    static const bool on = [] {
+        const char *value = std::getenv("DC_NOKTUS_MIPS");
+        return value == nullptr || std::string_view(value) != "0";
+    }();
+    return on;
+}
 
 // One BC4 block's sixteen values (BC5 is two of them, red then green): two ends, then three bits a texel picking one of the eight they give.
 std::array<std::uint8_t, 16> UnpackBc4(const std::uint8_t *block) {
@@ -365,10 +386,29 @@ public:
         const std::scoped_lock gpu(gpu_lock_);
         const bool             compressed = desc.format != TextureFormat::Rgba8 && gpu_.CompressedTextures();
         const VkFormat         format = !compressed ? kColorFormat : desc.format == TextureFormat::Bc4 ? VK_FORMAT_BC4_UNORM_BLOCK : VK_FORMAT_BC5_UNORM_BLOCK;
-        Image image = gpu_.MakeImage(desc.width, desc.height, desc.levels,
-                                     VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | (compressed ? 0u : VK_IMAGE_USAGE_TRANSFER_SRC_BIT), format);
+        // A colour texture that comes with one level is given a whole chain, made from it (MakeMips): sampled from afar without one, its texels
+        // shimmer and a cutout's leaves come and go as the view moves. DC_NOKTUS_MIPS=0 leaves textures as they come, for comparing.
+        const bool    auto_mips = MipsOn() && !compressed && desc.format == TextureFormat::Rgba8 && desc.levels <= 1 && std::max(desc.width, desc.height) >= 8;
+        const auto    levels = auto_mips ? static_cast<std::uint32_t>(std::bit_width(std::max(desc.width, desc.height))) : desc.levels;
+        Image image = gpu_.MakeImage(desc.width, desc.height, levels,
+                                     VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | (compressed ? 0u : VK_IMAGE_USAGE_TRANSFER_SRC_BIT) |
+                                         (auto_mips ? VK_IMAGE_USAGE_STORAGE_BIT : 0u),
+                                     format);
+        if (auto_mips) {
+            for (std::uint32_t level = 0; level < levels; level++) {
+                VkImageViewCreateInfo view = {VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
+                view.image = image.image;
+                view.viewType = VK_IMAGE_VIEW_TYPE_2D;
+                view.format = format;
+                view.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, level, 1, 0, 1};
+                VkImageView made = VK_NULL_HANDLE;
+                Check(vkCreateImageView(gpu_.Device(), &view, nullptr, &made), "vkCreateImageView");
+                image.level_views.push_back(made);
+            }
+        }
         image.has_alpha = desc.has_alpha;
         image.compressed = compressed;
+        image.auto_mips = auto_mips;
         // Addressed at its logical size: its placement carries texels to its pixels, as a surface's does.
         image.logical_width = desc.logical_width == 0 ? desc.width : desc.logical_width;
         image.logical_height = desc.logical_height == 0 ? desc.height : desc.logical_height;
@@ -382,7 +422,7 @@ public:
             gpu_.OneShot([&](VkCommandBuffer commands) { ClearNewTexture(commands, image); });
         }
         textures_[id] = image;
-        known_textures_[id] = {.width = image.width, .height = image.height, .logical_width = image.logical_width, .logical_height = image.logical_height, .levels = image.levels,
+        known_textures_[id] = {.width = image.width, .height = image.height, .logical_width = image.logical_width, .logical_height = image.logical_height, .levels = desc.levels,
                                .has_alpha = desc.has_alpha, .format = desc.format, .unpacked = desc.format != TextureFormat::Rgba8 && !compressed};
         return id;
     }
@@ -433,7 +473,15 @@ public:
         const std::scoped_lock gpu(gpu_lock_);
         Buffer                 staging = gpu_.MakeBuffer(bytes, VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
         std::memcpy(staging.mapped, pixels.data(), bytes);
-        Recording([&](VkCommandBuffer commands) { UploadTexture(commands, textures_.at(texture), level, rect, staging.buffer, 0); });
+        const Image &target = textures_.at(texture);
+        Recording([&](VkCommandBuffer commands) {
+            UploadTexture(commands, target, level, rect, staging.buffer, 0);
+            // Outside a tick, its chain made at once (MakeMips): no draw of a tick's would find it stale.
+            if (target.auto_mips && level == 0) {
+                MakeMips(commands, target);
+            }
+        });
+        mips_stale_.erase(target.image);
         gpu_.DestroyBuffer(staging);
     }
 
@@ -1632,6 +1680,7 @@ private:
     void RetireTexture(TextureId texture) {
         surface_descs_.erase(texture);
         const auto found = textures_.find(texture);
+        mips_stale_.erase(found->second.image);
         Retiring().retired.push_back(found->second);
         textures_.erase(found);
         if (const auto twin = twins_.find(texture); twin != twins_.end()) {
@@ -3102,6 +3151,7 @@ private:
     }
 
     void RenderReflection(const Tick &tick, const std::vector<std::uint32_t> &plan) {
+        RemakeStaleMips(); // the cutouts it tests read their levels too
         if (reflection_water_ < 0) {
             return;
         }
@@ -3381,7 +3431,8 @@ private:
         std::memcpy(constants.clip, clip.data(), sizeof(constants.clip));
         constants.alpha_reference = record.classed.rule == ClassRule::SoftEdges || material.alpha_test == AlphaTest::Always ? 0.5f : material.alpha_reference;
         constants.flags = (cutout ? kShadowCutout : 0u) | (record.draw.vertex_colors ? kShadowVertexAlpha : 0u) | (texture_alpha ? 0u : kShadowNoTextureAlpha) |
-                          (material.black_is_clear ? kShadowBlackIsClear : 0u) | (draw.character ? kShadowCharacter : 0u);
+                          (material.black_is_clear ? kShadowBlackIsClear : 0u) | (draw.character ? kShadowCharacter : 0u) |
+                          (cutout && CoverageOn() ? kShadowKeepCoverage : 0u);
         constants.missing_alpha = material.missing_alpha;
         constants.opacity = record.draw.opacity;
         const Vec3 &up = record.draw.cast_up;
@@ -3428,6 +3479,7 @@ private:
     // Before anything reaches the screen: the solid world drawn again as depth alone at half the screen's size (the screen's own depth isn't whole
     // until the frame is drawn, and its order is the game's), the occlusion worked out from it, and blurred.
     void RenderOcclusion(const Tick &tick, const std::vector<std::uint32_t> &plan) {
+        RemakeStaleMips(); // the cutouts it tests read their levels too
         if (!occluding_ || target_width_ < 2 || target_height_ < 2) {
             return;
         }
@@ -3545,6 +3597,7 @@ private:
     // drawn again (keep_far_cascades_): the far ones, where shadows are small and what casts them moves little in a tick, keep what the tick's first
     // playing drew, as modern engines refresh their far cascades less often (step 12).
     void RenderShadows(const Tick &tick) {
+        RemakeStaleMips(); // the cutouts it tests read their levels too
         if (!shadows_on_) {
             return;
         }
@@ -4731,6 +4784,7 @@ private:
         if (record.draw.shadow_only) {
             return; // cast in the sun's shadows (RenderShadows), never seen
         }
+        RemakeStaleMips();
         if (drawing_to_ == TextureId::None) {
             if (record.interface_target) {
                 interface_holds_own_ = true;
@@ -4810,6 +4864,7 @@ private:
     }
 
     void Run(const Tick &tick, const Tick::Flat &step) {
+        RemakeStaleMips();
         const Tick::FlatRecord   &record = tick.flats[step.index];
         if (drawing_to_ == TextureId::None) {
             if (record.interface_target) {
@@ -5194,8 +5249,12 @@ private:
             return;
         }
         const VkBuffer pixels = frames_[frame_index_].pixels.buffer;
-        Recording([&](VkCommandBuffer commands) { UploadTexture(commands, textures_.at(step.texture), step.level, step.rect, pixels, step.first_byte); });
+        const Image   &image = textures_.at(step.texture);
+        Recording([&](VkCommandBuffer commands) { UploadTexture(commands, image, step.level, step.rect, pixels, step.first_byte); });
         linear_held_.erase(step.texture); // the game's art, in the display's encoding
+        if (image.auto_mips && step.level == 0) {
+            mips_stale_[image.image] = image;
+        }
     }
 
     void Run(const Tick &, const Tick::Blit &step) {
@@ -7254,6 +7313,55 @@ private:
         return scratch_;
     }
 
+    // Every level of a texture after its first made again from the one before it (mips.comp): each texel the four it covers, weighted by their
+    // alpha, so a cutout's clear texels don't darken its leaves at a distance. The chain a texture that came with one level is given
+    // (Image::auto_mips). Outside drawing.
+    void MakeMips(VkCommandBuffer commands, const Image &image) {
+        if (image.level_views.size() != image.levels) {
+            return;
+        }
+        Barrier(commands, image.image, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
+                VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
+                VK_ACCESS_2_SHADER_STORAGE_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, image.levels);
+        vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_COMPUTE, pipelines_.Mips());
+        for (std::uint32_t level = 1; level < image.levels; level++) {
+            const std::array<VkDescriptorImageInfo, 2> views = {{{VK_NULL_HANDLE, image.level_views[level - 1], VK_IMAGE_LAYOUT_GENERAL},
+                                                                 {VK_NULL_HANDLE, image.level_views[level], VK_IMAGE_LAYOUT_GENERAL}}};
+            std::array<VkWriteDescriptorSet, 2> writes = {};
+            for (std::uint32_t i = 0; i < writes.size(); i++) {
+                writes[i] = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
+                writes[i].dstBinding = i;
+                writes[i].descriptorCount = 1;
+                writes[i].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
+                writes[i].pImageInfo = &views[i];
+            }
+            pipelines_.PushDescriptors()(commands, VK_PIPELINE_BIND_POINT_COMPUTE, pipelines_.MipsLayout(), 0, static_cast<std::uint32_t>(writes.size()), writes.data());
+            const std::uint32_t width = std::max(image.width >> level, 1u);
+            const std::uint32_t height = std::max(image.height >> level, 1u);
+            vkCmdDispatch(commands, (width + 7) / 8, (height + 7) / 8, 1);
+            // The next level reads this one.
+            Barrier(commands, image.image, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
+                    VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_STORAGE_READ_BIT, image.levels);
+        }
+        Barrier(commands, image.image, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
+                VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_READ_BIT, image.levels);
+    }
+
+    // The chains of the textures changed since they were made, made again before a mesh draws: once a texture however many copies its
+    // animation made, and drawing paused only where one is stale.
+    void RemakeStaleMips() {
+        if (mips_stale_.empty() || moment_ != nullptr) {
+            return;
+        }
+        PauseRendering();
+        Recording([&](VkCommandBuffer commands) {
+            for (const auto &[_, image] : mips_stale_) {
+                MakeMips(commands, image);
+            }
+        });
+        mips_stale_.clear();
+    }
+
     void RecordBlit(VkCommandBuffer commands, const Image &from, const PixelRect &from_pixels, const Image &to, const PixelRect &to_pixels, VkFilter filter) {
         const bool plain_from = !from.surface && !IsScreen(from);
         const bool plain_to = !to.surface && !IsScreen(to);
@@ -7274,6 +7382,9 @@ private:
         blit.dstOffsets[1] = {to_pixels.right, to_pixels.bottom, 1};
         vkCmdBlitImage(commands, from.image, VK_IMAGE_LAYOUT_GENERAL, to.image, VK_IMAGE_LAYOUT_GENERAL, 1, &blit, filter);
         CopiesDone(commands);
+        if (to.auto_mips) {
+            mips_stale_[to.image] = to;
+        }
         if (plain_from) {
             Barrier(commands, from.image, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, 0,
                     VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_READ_BIT, from.levels);
@@ -7598,6 +7709,9 @@ private:
                             classed.draw_class != DrawClass::Screen;
         if (host_.fog_in_light && covers && material.fogged && scene_linear_ && drawing_to_ == TextureId::None && !drawing_interface_) {
             constants.flags |= kFogInLight;
+        }
+        if (object != nullptr && textured && classed.draw_class == DrawClass::Cutout && CoverageOn()) {
+            constants.flags |= kKeepCoverage;
         }
         // Water drawn from the linear screen carries what's behind it as it is, light past white too, for the tone map to ease.
         if (refracting_ && ScreenLinear()) {
@@ -8606,6 +8720,7 @@ private:
     std::map<MeshId, Mesh>                meshes_;
     std::uint32_t                         next_mesh_ = 0;
     std::map<TextureId, Image>            textures_;
+    std::map<VkImage, Image>              mips_stale_; // textures whose first level changed since their chain was made (MakeMips)
     std::uint32_t                         next_texture_ = 0;
     TextureId                             white_ = TextureId::None;
     TextureId                             flat_ = TextureId::None;

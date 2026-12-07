@@ -307,6 +307,9 @@ void Gpu::DestroyImage(Image &image) const {
         DestroyDepth(&image.depth, &image.depth_allocation, &image.depth_view);
     }
     vkDestroyImageView(device_, image.view, nullptr);
+    for (VkImageView view : image.level_views) {
+        vkDestroyImageView(device_, view, nullptr);
+    }
     if (image.allocation != VK_NULL_HANDLE) {
         Released(image.allocation);
     }

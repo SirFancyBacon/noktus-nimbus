@@ -945,6 +945,14 @@ and in towns with the clock running the main light falls from the sun or the moo
 10 nits up to 1,000, 50 up to 2,000 and 100 up to 4,000 until a square at that peak can't be told from the field round it at 10,000 nits, which Noktus
 draws through `NoktusHdrPatches`; then Paper White, in steps of 10 from 80 to 500, never past the peak. Circle on the first step puts both back as they were.
 
+A colour texture that comes with one level (the game's own, mostly) is given a whole mip chain, made on the GPU (`mips.comp`) from its
+first level, each texel the four it covers weighted by their alpha so a cutout's clear texels don't darken its edges; it's made again
+whenever the game writes the first level (an upload or a copy: texture animations), before the next draw, shadow, occlusion or
+reflection reads it. So textures seen from afar shimmer less. Cutout meshes keep their coverage at a distance: their alpha is raised by
+a quarter for each mip level read, on the screen and in the sun's shadows, so leaves and fences don't thin away. Flat 2D and textures
+keyed black-is-clear read their first level only, as the game drew them. `DC_NOKTUS_MIPS=0` leaves textures as they come and
+`DC_NOKTUS_COVERAGE=0` lets cutouts thin, to compare.
+
 Noktus makes all of its pipelines when it starts, and keeps them in `<save>/noktus_pipelines.cache` for the next start. A cache another GPU or driver
 made is left unused and replaced. The pacing line's `late pipelines` counts any made while drawing, which should always be 0. Under it, `noktus gpu`
 gives the GPU's time on a drawn frame, mean and worst, and the mean of each pass that took any, in the game's pass order, then `finishing`: the
