@@ -270,6 +270,10 @@ Buffer Gpu::MakeBuffer(VkDeviceSize size, VkBufferUsageFlags usage, Placement pl
     return buffer;
 }
 
+void Gpu::Invalidate(const Buffer &buffer) const {
+    Check(vmaInvalidateAllocation(allocator_, buffer.allocation, 0, VK_WHOLE_SIZE), "vmaInvalidateAllocation");
+}
+
 void Gpu::DestroyBuffer(Buffer &buffer) const {
     if (buffer.allocation != VK_NULL_HANDLE) {
         Released(buffer.allocation);
@@ -416,7 +420,7 @@ void Gpu::DestroyEnvironmentMap(EnvironmentMap &map) const {
     map = {};
 }
 
-ShadowMap Gpu::MakeShadowMap(std::uint32_t size, std::uint32_t layers) const {
+ShadowMap Gpu::MakeShadowMap(std::uint32_t size, std::uint32_t layers, bool read_back) const {
     ShadowMap map;
     map.size = size;
     map.count = std::min(layers, kMostCascades);
@@ -428,7 +432,9 @@ ShadowMap Gpu::MakeShadowMap(std::uint32_t size, std::uint32_t layers) const {
     info.arrayLayers = map.count;
     info.samples = VK_SAMPLE_COUNT_1_BIT;
     info.tiling = VK_IMAGE_TILING_OPTIMAL;
-    info.usage = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+    // Read back only where asked (the wind's shelter, which the CPU asks: Renderer::Shelter): some drivers compress a depth image less that may be copied out.
+    info.usage = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT |
+                 (read_back ? VK_IMAGE_USAGE_TRANSFER_SRC_BIT : 0u);
     map.allocation = MakeImageMemory(info, &map.image);
     VkImageViewCreateInfo view = {VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
     view.image = map.image;

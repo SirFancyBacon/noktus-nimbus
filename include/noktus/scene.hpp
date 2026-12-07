@@ -270,6 +270,8 @@ struct MeshDraw {
     Vec3          cast_up{};              /**< With casts_shadow: where it isn't zero (a unit direction in the world), only its parts up to cast_height along
                                                it cast, so a room's ceilings and overhangs don't shade its floor while what stands under them does. */
     float         cast_height = 0.0f;
+    bool          shelters = false;       /**< Covers what's under it from the wind (Renderer::Shelter): the map's own surfaces, solid or cutouts, never
+                                               what moves over it, whose own body would shelter it. Cut at cast_height where cast_up is given. */
     bool          shadow_only = false;    /**< Drawn into the sun's shadows alone (with casts_shadow), and nowhere else: not on the screen, in a reflection or
                                                in ambient occlusion. For what stands out of view whose shadow falls into it. */
     UvSource      uv_source = UvSource::Mesh;

@@ -162,5 +162,5 @@ A patch names only what it changes; everything it doesn't name stays as the docu
 | `enemy_floors_patch` | the floor lists (docs/ENEMIES.md) | `dungeon` | `floors` and `back_floors`, by floor number |
 
 The other kinds have no patch: a pack replaces their document whole (fishing's tables, Georama's, the dungeon rules
-and keys, QoL), or adds documents of its own, one a file (custom items, weapons and attachments, fish species,
+and keys, QoL, the wind), or adds documents of its own, one a file (custom items, weapons and attachments, fish species,
 quests).

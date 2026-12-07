@@ -83,6 +83,7 @@
 #include "title/rushmovi.hpp"
 #include "title/title.hpp"
 #include "wind.hpp"
+#include "world/wind.hpp"
 
 namespace dc::app {
 
@@ -1025,6 +1026,7 @@ int RunGame([[maybe_unused]] int argc, [[maybe_unused]] char **argv) {
     dungeon::LoadRules();
     dungeon::LoadLoot();
     enemies::LoadFloors();
+    world::wind::Load();
     georama::Load();
     qol::Load();
     // After the items and fishing: a quest document names items, and counts catches.

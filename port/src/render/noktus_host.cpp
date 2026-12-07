@@ -1098,6 +1098,10 @@ bool Prepare(Mirror &mirror, const gfx::MeshConstants &constants, const gfx::Tex
         }
     }
     draw = std::move(scene.draw);
+    // The map's own surfaces cover what's under them from the wind (world::wind); what stands and moves on it doesn't. Indoors and in the
+    // dungeons, as for the sun's shadows below, a ceiling or a canopy over every floor would still all wind: there the map covers only up to
+    // the height it casts to, its walls and pillars, or nothing.
+    draw.shelters = of_the_world && mirror.pass == noktus::Pass::Ground && (g_outdoors || g_map_casts_below.has_value());
     if (mirror.sun) {
         // A draw's light that falls as the sun's does is the sun's, shadowed; the world's solid draws cast.
         const auto unit = [](const noktus::Vec3 &v) {
@@ -1754,6 +1758,12 @@ std::optional<float> NoktusDepthResult(std::uint32_t slot) {
     Mirror          &mirror = State();
     std::scoped_lock guard(mirror.lock);
     return mirror.renderer ? mirror.renderer->DepthResult(slot) : std::nullopt;
+}
+
+float NoktusShelter(const std::array<float, 3> &at, const std::array<float, 3> &toward) {
+    Mirror          &mirror = State();
+    std::scoped_lock guard(mirror.lock);
+    return mirror.renderer ? mirror.renderer->Shelter({at[0], at[1], at[2]}, {toward[0], toward[1], toward[2]}) : 1.0f;
 }
 
 double NoktusFramesPerSecond() {

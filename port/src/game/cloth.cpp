@@ -38,6 +38,7 @@
 #include "visualvu1.hpp"
 #include "vu0_ops.hpp"
 #include "wind.hpp"
+#include "world/wind.hpp"
 
 namespace dc::game {
 
@@ -807,9 +808,17 @@ void CCloth::Step(int step) {
     }
 
     sceVu0FVECTOR wind_force = {0.0f, 0.0f, 0.0f, 0.0f};
+    // Enhanced cloth takes the wind tuned for the place and lessened under cover (world::wind), and in the dungeons, where the game gives none, the
+    // wind document's; Original, the game's as it gives it.
+    const bool place_wind = ConfigGet().enhanced_cloth;
+
+    if (place_wind) {
+        world::wind::ClothPush(wind, last_position, wind_force);
+        sceVu0ScaleVector(wind_force, wind_force, wind_effect);
+    }
 
     for (int i = 0; i < num_i; i++) {
-        if (wind != nullptr) {
+        if (!place_wind && wind != nullptr) {
             static_cast<CWind *>(wind)->GetWindNoise(wind_force);
             sceVu0ScaleVector(wind_force, wind_force, wind_effect);
         }

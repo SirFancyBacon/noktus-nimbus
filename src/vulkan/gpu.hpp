@@ -190,13 +190,15 @@ public:
     enum class Placement : std::uint8_t { Staging, Shared, Readback, Device };
     Buffer MakeBuffer(VkDeviceSize size, VkBufferUsageFlags usage, Placement placement = Placement::Staging) const;
     void   DestroyBuffer(Buffer &buffer) const;
+    /** Makes what the GPU wrote to a mapped buffer visible to the CPU's reads: nothing to do where its memory is coherent. */
+    void   Invalidate(const Buffer &buffer) const;
     Image  MakeImage(std::uint32_t width, std::uint32_t height, std::uint32_t levels, VkImageUsageFlags usage, VkFormat format = kColorFormat) const;
     void   DestroyImage(Image &image) const;
     void   MakeDepth(std::uint32_t width, std::uint32_t height, VkImage *image, VmaAllocation *allocation, VkImageView *view) const;
     /** Destroys what MakeDepth made, and nulls it. */
     void   DestroyDepth(VkImage *image, VmaAllocation *allocation, VkImageView *view) const;
     /** A shadow map of this many layers, each size by size. */
-    ShadowMap MakeShadowMap(std::uint32_t size, std::uint32_t layers) const;
+    ShadowMap MakeShadowMap(std::uint32_t size, std::uint32_t layers, bool read_back = false) const;
     EnvironmentMap MakeEnvironmentMap(std::uint32_t size) const;
     void           DestroyEnvironmentMap(EnvironmentMap &map) const;
     /** Destroys what MakeShadowMap made, and empties it. */

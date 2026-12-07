@@ -1,0 +1,162 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/SirFancyBacon/noktus-nimbus/main/tools/datapacks/schema/wind.schema.json",
+  "title": "Noktus wind",
+  "description": "gameplay/visuals/wind.json: each place's wind, for what moves only for show (Enhanced cloth; world::wind::Load). In a town the game's own wind (each map's, an event's) tuned; in a dungeon, where the game blows none, the wind given here. Under cover (the map over a place) it's lessened, to a tenth under a roof. A town left out blows as the game does; a dungeon left out has none. docs/WIND.md.",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "$ref": "#/$defs/schema_version_2"
+    },
+    "kind": {
+      "description": "Must be wind (native_config::Read, ReadEach).",
+      "const": "wind"
+    },
+    "towns": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "town": {
+            "$ref": "#/$defs/georama_town",
+            "description": "Each once."
+          },
+          "strength": {
+            "description": "Times the game's wind (the game's default speed is 0.4): 0 to 4, 1 if left out.",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 4,
+            "default": 1
+          },
+          "gusts": {
+            "description": "How deep its gusts go: 1 the game's, from still to full strength; 0 steady at full. 1 if left out.",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "default": 1
+          }
+        },
+        "required": [
+          "town"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "dungeons": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "dungeon": {
+            "$ref": "#/$defs/dungeon",
+            "description": "Each once."
+          },
+          "speed": {
+            "description": "The wind's speed, as a town map's (the game's default 0.4): 0 to 4; 0, none, if left out.",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 4,
+            "default": 0
+          },
+          "direction": {
+            "description": "The way it blows, x, y and z in the world, any length but none: the game's default for towns, [0.3, 0, 0.1], if left out.",
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "gusts": {
+            "description": "How deep its gusts go: 1 the game's, from still to full strength; 0 steady at full. 1 if left out.",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "default": 1
+          }
+        },
+        "required": [
+          "dungeon"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "kind"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "dungeon": {
+      "description": "A dungeon by its ID (world::Dungeon); the bare name or number earlier documents gave still reads.",
+      "anyOf": [
+        {
+          "enum": [
+            "vanilla:divine_beast_cave",
+            "vanilla:wise_owl_forest",
+            "vanilla:shipwreck",
+            "vanilla:sun_and_moon_temple",
+            "vanilla:moon_sea",
+            "vanilla:gallery_of_time",
+            "vanilla:demon_shaft"
+          ]
+        },
+        {
+          "description": "The dungeon's bare name, as earlier documents gave it.",
+          "enum": [
+            "divine_beast_cave",
+            "wise_owl_forest",
+            "shipwreck",
+            "sun_and_moon_temple",
+            "moon_sea",
+            "gallery_of_time",
+            "demon_shaft"
+          ]
+        },
+        {
+          "description": "The dungeon's number, as earlier documents gave it.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 6
+        }
+      ]
+    },
+    "georama_town": {
+      "description": "A town by its ID (world::Town, georama/tables.cpp); the bare name or number earlier documents gave still reads.",
+      "anyOf": [
+        {
+          "enum": [
+            "vanilla:norune",
+            "vanilla:matataki",
+            "vanilla:queens",
+            "vanilla:muska_lacka",
+            "vanilla:yellow_drops",
+            "vanilla:dark_heaven_castle"
+          ]
+        },
+        {
+          "description": "The town's bare name, as earlier documents gave it.",
+          "enum": [
+            "norune",
+            "matataki",
+            "queens",
+            "muska_lacka",
+            "yellow_drops",
+            "dark_heaven_castle"
+          ]
+        },
+        {
+          "description": "The town's number, as earlier documents gave it.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5
+        }
+      ]
+    },
+    "schema_version_2": {
+      "description": "The kind's schema version, 2 for every kind today (native_config::Kind, port/src/platform/native_config.hpp). A document of an older version is brought up to it as it is read; one of a later version is refused, saying so, and the next document is tried (docs/DOCUMENTS.md, \"Versions\").",
+      "const": 2
+    }
+  }
+}

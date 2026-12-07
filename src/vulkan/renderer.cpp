@@ -161,6 +161,34 @@ constexpr std::size_t kIntervalsKept = 1 << 16;
 constexpr double kFastestFrame = 1.0 / 1000.0;
 constexpr std::int32_t kDepthReadSide = 64;
 constexpr std::size_t  kDepthReadBytes = static_cast<std::size_t>(kDepthReadSide) * kDepthReadSide * sizeof(float);
+
+// The wind's shelter map (RenderShelter, Renderer::Shelter): 64 m across round the world's camera, half a metre a texel, from 40 m over the eye to
+// 40 m under it. Round a place, what stands within kShelterSpread counts, from kShelterClearance over it (not the bush beside it) up to
+// kShelterHighest (a cloud of leaves far up shelters nothing below). In metres (VulkanHost::world_units_per_metre).
+constexpr std::uint32_t kShelterSize = 128;
+constexpr float         kShelterReach = 32.0f;
+constexpr float         kShelterAbove = 40.0f;
+constexpr float         kShelterBelow = 40.0f;
+constexpr float         kShelterSpread = 2.0f;
+constexpr float         kShelterClearance = 0.5f;
+constexpr float         kShelterHighest = 25.0f;
+constexpr std::uint64_t kShelterTicks = 30;
+// A wall's lee: out to five times its height over the place (counting 3 m at most), up to 85% of the wind taken.
+constexpr float         kShelterLee = 5.0f;
+constexpr float         kShelterLeeHeight = 3.0f;
+constexpr float         kShelterUpwind = 0.85f;
+
+// Where a shelter map was drawn: its middle on the ground's plane, its top and the heights its depth spans down from there, half its width.
+struct ShelterPlace {
+    float x = 0.0f;
+    float z = 0.0f;
+    float eye_y = 0.0f; // the camera's height it was drawn for
+    float top = 0.0f;
+    float span = 1.0f;
+    float reach = 1.0f;
+    float metre = 1.0f;
+    std::uint64_t generation = 0; // which drawing it was (RenderShelter): none older than what's kept, or than a forgetting, is kept
+};
 constexpr std::chrono::milliseconds kNothingToShowOn{5};
 
 constexpr std::uint64_t kFramesPerCheck = 64;
@@ -310,10 +338,14 @@ public:
             }
             gpu_.DestroyShadowMap(shadow_map_); // once: it's emptied
             gpu_.DestroyShadowMap(shadow_stand_in_);
+            gpu_.DestroyShadowMap(shelter_map_);
             gpu_.DestroyEnvironmentMap(environment_);
             gpu_.DestroyBuffer(frame.uploads);
             if (frame.depth_reads.buffer != VK_NULL_HANDLE) {
                 gpu_.DestroyBuffer(frame.depth_reads);
+            }
+            if (frame.shelter_read.buffer != VK_NULL_HANDLE) {
+                gpu_.DestroyBuffer(frame.shelter_read);
             }
             if (frame.pixels.buffer != VK_NULL_HANDLE) {
                 gpu_.DestroyBuffer(frame.pixels);
@@ -780,6 +812,68 @@ public:
     }
 
     std::uint64_t DroppedDraws() const override { return dropped_.load(); }
+
+    // Two ways the map takes the wind away. Over the place: the share of the texels within kShelterSpread whose highest surface stands over it, the
+    // nearer counting more, so a roof's edge or a canopy shelters by half. Upwind: what stands higher than the place casts a lee behind it, as a
+    // wall or a cliff does, out to kShelterLee times its height over the place, weaker with distance (kShelterUpwind at most).
+    float Shelter(const Vec3 &at, const Vec3 &toward) const override {
+        const std::scoped_lock known(shelter_lock_);
+        const ShelterPlace    &place = shelter_known_;
+        if (shelter_heights_.empty() || !std::isfinite(at.x) || !std::isfinite(at.y) || !std::isfinite(at.z)) {
+            return 1.0f;
+        }
+        const float spread = kShelterSpread * place.metre;
+        if (std::abs(at.x - place.x) > place.reach - spread || std::abs(at.z - place.z) > place.reach - spread) {
+            return 1.0f;
+        }
+        const float texel = 2.0f * place.reach / static_cast<float>(kShelterSize);
+        const float clearance = kShelterClearance * place.metre;
+        const float highest = kShelterHighest * place.metre;
+        // How far over the place the highest surface stands at a point, or nothing beyond the map.
+        const auto over = [&](float x, float z) -> std::optional<float> {
+            const int i = static_cast<int>(std::floor((x - place.x + place.reach) / texel));
+            const int j = static_cast<int>(std::floor((z - place.z + place.reach) / texel));
+            if (i < 0 || j < 0 || i >= static_cast<int>(kShelterSize) || j >= static_cast<int>(kShelterSize)) {
+                return std::nullopt;
+            }
+            return shelter_heights_[static_cast<std::size_t>(j) * kShelterSize + static_cast<std::size_t>(i)] - at.y;
+        };
+        const int around = static_cast<int>(std::ceil(spread / texel));
+        float     covered = 0.0f;
+        float     counted = 0.0f;
+        for (int dj = -around; dj <= around; dj++) {
+            for (int di = -around; di <= around; di++) {
+                const float apart = std::sqrt(static_cast<float>(di * di + dj * dj)) * texel;
+                const std::optional<float> above = over(at.x + static_cast<float>(di) * texel, at.z + static_cast<float>(dj) * texel);
+                if (apart > spread || !above) {
+                    continue;
+                }
+                const float weight = 1.0f - 0.5f * apart / spread;
+                counted += weight;
+                covered += *above > clearance && *above < highest ? weight : 0.0f;
+            }
+        }
+        const float overhead = counted > 0.0f ? covered / counted : 0.0f;
+        // Up the wind, along the ground's plane, a texel at a time, beside the line too so a thin post doesn't slip between.
+        float      lee = 0.0f;
+        const float across = std::sqrt(toward.x * toward.x + toward.z * toward.z);
+        if (across > 1e-6f && std::isfinite(across)) {
+            const float back_x = -toward.x / across;
+            const float back_z = -toward.z / across;
+            const float farthest = kShelterLee * kShelterLeeHeight * place.metre;
+            for (float distance = texel; distance <= farthest; distance += texel) {
+                for (const float side : {-texel, 0.0f, texel}) {
+                    const std::optional<float> above = over(at.x + back_x * distance - back_z * side, at.z + back_z * distance + back_x * side);
+                    if (!above || *above <= clearance || *above >= highest) {
+                        continue;
+                    }
+                    const float reach = kShelterLee * std::min(*above, kShelterLeeHeight * place.metre);
+                    lee = std::max(lee, kShelterUpwind * std::clamp(1.0f - distance / reach, 0.0f, 1.0f));
+                }
+            }
+        }
+        return (1.0f - overhead) * (1.0f - lee);
+    }
 
     void SetCamera(const Camera &camera) override { camera_ = camera; }
 
@@ -1454,6 +1548,8 @@ private:
         VkDeviceSize    pixels_size = 0;
         Buffer          depth_reads; // made when first needed: most of the game never asks
         std::vector<DepthRead> depth_waiting;
+        Buffer          shelter_read; // the wind's shelter map, read back (RenderShelter); made when first drawn
+        std::optional<ShelterPlace> shelter_waiting;
         std::vector<Image> retired;
         std::vector<Buffer> retired_buffers;
         VkQueryPool     timestamps = VK_NULL_HANDLE; // none where the GPU can't time its work
@@ -2650,12 +2746,14 @@ private:
                 PoseCastersEarly(tick, plan);
                 Stamp(kShadowsSpan);
                 RenderShadows(tick);
+                RenderShelter(tick);
                 Stamp(kStarting);
             } else {
                 FindReflection(tick);
                 PoseCastersEarly(tick, plan);
                 Stamp(kShadowsSpan);
                 RenderShadows(tick);
+                RenderShelter(tick);
                 Stamp(kOcclusionSpan);
                 RenderOcclusion(tick, plan);
                 Stamp(kReflectionSpan);
@@ -3656,6 +3754,152 @@ private:
                              .clips = cascade_clips_,
                              .texels = cascade_texels_};
         }
+    }
+
+    // The wind's shelter (Renderer::Shelter): the map's surfaces that cover the wind (MeshDraw::shelters) round the world's camera, drawn from straight
+    // above as depth, the highest surface at each texel the nearest, and read back for the CPU (CollectShelter). Drawn again once a tick at most:
+    // when the camera has gone a quarter of the way to its edge, else every kShelterTicks, so a town Georama has changed shows within half a second.
+    // A rain or wind occlusion map, as modern games keep one.
+    void RenderShelter(const Tick &tick) {
+        if (tick.serial == shelter_serial_) {
+            return;
+        }
+        Mat4 world_from_eye{};
+        if (!tick.sun || tick.sun->view >= tick.views.size() || !Invert(tick.views[tick.sun->view], &world_from_eye)) {
+            ForgetShelter(); // no world to shelter: what the last place's map said mustn't carry over to another's coordinates
+            return;
+        }
+        const float metre = host_.world_units_per_metre > 0.0f ? host_.world_units_per_metre : 1.0f;
+        const float reach = kShelterReach * metre;
+        const float eye_x = world_from_eye[12];
+        const float eye_y = world_from_eye[13];
+        const float eye_z = world_from_eye[14];
+        const float moved = std::max({std::abs(eye_x - shelter_drawn_.x), std::abs(eye_z - shelter_drawn_.z), std::abs(eye_y - shelter_drawn_.eye_y)});
+        // A tick that doesn't follow from the one before may be another place at the same coordinates: the last place's map is forgotten,
+        // everywhere open until this one's comes back.
+        if (tick.cut || tick.camera_cut) {
+            ForgetShelter();
+        } else if (shelter_serial_ != 0 && moved < 0.25f * reach && tick.serial < shelter_serial_ + kShelterTicks) {
+            return;
+        }
+        shelter_serial_ = tick.serial;
+        std::vector<DepthDraw> covers;
+        for (std::size_t index = 0; index < tick.meshes.size(); index++) {
+            const Tick::MeshRecord &record = tick.meshes[index];
+            const DrawClass         draw_class = record.classed.draw_class;
+            DepthDraw               cover;
+            // Cut at its height where it's given one (MeshDraw::cast_up), as the sun's casters are: a room's ceiling covers nothing.
+            const Vec3 &up = record.draw.cast_up;
+            const bool  cut = up.x != 0.0f || up.y != 0.0f || up.z != 0.0f;
+            if (record.draw.shelters && index < kMostObjects && record.draw.index_count > 0 && (draw_class == DrawClass::Opaque || draw_class == DrawClass::Cutout) &&
+                (!cut || gpu_.ClipDistance()) && PlaceForDepth(tick, index, &cover)) {
+                covers.push_back(cover);
+            }
+        }
+        if (covers.empty()) {
+            ForgetShelter(); // nothing of a map: open everywhere
+            return;
+        }
+        // On the map's texels, so the map doesn't shimmer as the camera moves; depth 0 at top, downwards over span.
+        const float  texel = 2.0f * reach / static_cast<float>(kShelterSize);
+        ShelterPlace place;
+        place.x = std::floor(eye_x / texel) * texel;
+        place.z = std::floor(eye_z / texel) * texel;
+        place.eye_y = eye_y;
+        place.top = eye_y + kShelterAbove * metre;
+        place.span = (kShelterAbove + kShelterBelow) * metre;
+        place.reach = reach;
+        place.metre = metre;
+        place.generation = ++shelter_generation_;
+        Mat4 clip = {};
+        clip[0] = 1.0f / reach;
+        clip[12] = -place.x / reach;
+        clip[9] = 1.0f / reach;
+        clip[13] = -place.z / reach;
+        clip[6] = -1.0f / place.span;
+        clip[14] = place.top / place.span;
+        clip[15] = 1.0f;
+
+        if (shelter_map_.image == VK_NULL_HANDLE) {
+            shelter_map_ = gpu_.MakeShadowMap(kShelterSize, 1, true);
+        }
+        Frame &frame = frames_[frame_index_];
+        if (frame.shelter_read.buffer == VK_NULL_HANDLE) {
+            frame.shelter_read = gpu_.MakeBuffer(static_cast<VkDeviceSize>(kShelterSize) * kShelterSize * sizeof(float), VK_BUFFER_USAGE_TRANSFER_DST_BIT,
+                                                 Gpu::Placement::Readback);
+        }
+        PauseRendering();
+        const VkCommandBuffer commands = frame.commands;
+        ShadowBarrier(commands, shelter_map_, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, 0,
+                      VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT,
+                      VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT);
+        const VkExtent2D extent = {kShelterSize, kShelterSize};
+        const VkViewport viewport = {0.0f, 0.0f, static_cast<float>(extent.width), static_cast<float>(extent.height), 0.0f, 1.0f};
+        const VkRect2D   scissor = {{0, 0}, extent};
+        VkRenderingAttachmentInfo depth = {VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO};
+        depth.imageView = shelter_map_.layers[0];
+        depth.imageLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+        depth.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+        depth.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+        depth.clearValue.depthStencil = {1.0f, 0};
+        VkRenderingInfo rendering = {VK_STRUCTURE_TYPE_RENDERING_INFO};
+        rendering.renderArea = scissor;
+        rendering.layerCount = 1;
+        rendering.pDepthAttachment = &depth;
+        vkCmdBeginRendering(commands, &rendering);
+        vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelines_.Shadow());
+        vkCmdSetViewport(commands, 0, 1, &viewport);
+        vkCmdSetScissor(commands, 0, 1, &scissor);
+        vkCmdSetDepthBias(commands, 0.0f, 0.0f, 0.0f);
+        for (const DepthDraw &cover : covers) {
+            DrawDepth(commands, tick, cover, Multiply(clip, object_worlds_[cover.index]), &object_worlds_[cover.index]);
+        }
+        vkCmdEndRendering(commands);
+        ShadowBarrier(commands, shelter_map_, VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                      VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT, VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT,
+                      VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_READ_BIT);
+        VkBufferImageCopy copy = {};
+        copy.imageSubresource = {VK_IMAGE_ASPECT_DEPTH_BIT, 0, 0, 1};
+        copy.imageExtent = {kShelterSize, kShelterSize, 1};
+        vkCmdCopyImageToBuffer(commands, shelter_map_.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, frame.shelter_read.buffer, 1, &copy);
+        CopiesDone(commands, VK_PIPELINE_STAGE_2_HOST_BIT, VK_ACCESS_2_HOST_READ_BIT);
+        // Left to be sampled: grass and plants will read it on the GPU.
+        ShadowBarrier(commands, shelter_map_, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_PIPELINE_STAGE_2_TRANSFER_BIT,
+                      VK_ACCESS_2_TRANSFER_READ_BIT, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+        frame.shelter_waiting = place;
+        shelter_drawn_ = place;
+    }
+
+    // Forgets the shelter map, and any drawn before now still on its way back: everywhere open until the next is drawn.
+    void ForgetShelter() {
+        shelter_serial_ = 0;
+        shelter_forgotten_ = ++shelter_generation_;
+        const std::scoped_lock known(shelter_lock_);
+        shelter_heights_.clear();
+    }
+
+    // The shelter map a frame drew, once the GPU has finished it: each texel's depth as the height of the highest surface there, -infinity for none.
+    // One drawn before the last forgetting, or older than the map kept, is dropped; a newer one is kept though a later drawing is on its way, so a
+    // map drawn every tick still arrives.
+    void CollectShelter(Frame &frame) {
+        if (!frame.shelter_waiting) {
+            return;
+        }
+        const ShelterPlace place = *frame.shelter_waiting;
+        frame.shelter_waiting.reset();
+        if (place.generation <= shelter_forgotten_ || place.generation <= shelter_kept_) {
+            return;
+        }
+        shelter_kept_ = place.generation;
+        gpu_.Invalidate(frame.shelter_read); // Readback memory is cached, and needn't be coherent
+        const auto            *depths = static_cast<const float *>(frame.shelter_read.mapped);
+        std::vector<float>     heights(static_cast<std::size_t>(kShelterSize) * kShelterSize);
+        for (std::size_t texel = 0; texel < heights.size(); texel++) {
+            heights[texel] = depths[texel] < 1.0f ? place.top - depths[texel] * place.span : -std::numeric_limits<float>::infinity();
+        }
+        const std::scoped_lock known(shelter_lock_);
+        shelter_heights_ = std::move(heights);
+        shelter_known_ = place;
     }
 
     // Ambient occlusion's camera: the lights' scene's, or in a frame without lights, the first lit solid mesh's on the screen, drawn in perspective, so
@@ -5351,6 +5595,9 @@ private:
 
     // The depth aspect copies out as floats.
     void CollectDepthReads(Frame &frame) {
+        if (!frame.depth_waiting.empty()) {
+            gpu_.Invalidate(frame.depth_reads); // Readback memory is cached, and needn't be coherent
+        }
         for (const DepthRead &read : frame.depth_waiting) {
             const auto *values = reinterpret_cast<const float *>(static_cast<const std::uint8_t *>(frame.depth_reads.mapped) + static_cast<std::size_t>(read.slot) * kDepthReadBytes);
             const float farthest = *std::ranges::min_element(std::span(values, read.texels));
@@ -5500,6 +5747,7 @@ private:
               }),
               "vkWaitForFences");
         CollectDepthReads(frame);
+        CollectShelter(frame);
         CollectGpuTimes(frame);
         frame.fence_wait = fence_wait; // the GPU still busy with what came before: this use of the frame's
         unused_images_.insert(unused_images_.end(), frame.retired.begin(), frame.retired.end());
@@ -8702,6 +8950,15 @@ private:
     std::vector<std::uint8_t>             early_;              // the commands played before the sun's shadows (PoseCastersEarly)
     mutable std::vector<Mat4>             object_worlds_;      // each object's own world (FillObject, each worker its own), for the cascades
     ShadowMap                             shadow_map_;         // made when the sun first casts
+    ShadowMap                             shelter_map_;        // the wind's shelter (RenderShelter), made when first drawn
+    ShelterPlace                          shelter_drawn_;      // where it was last drawn
+    std::uint64_t                         shelter_serial_ = 0; // the tick it was last drawn in, 0 for never
+    std::uint64_t                         shelter_generation_ = 0; // counts drawings and forgettings (ForgetShelter)
+    std::uint64_t                         shelter_forgotten_ = 0;  // the generation of the last forgetting
+    std::uint64_t                         shelter_kept_ = 0;       // and of the map kept
+    mutable std::mutex                    shelter_lock_;       // over the heights and the place known, below, which the GPU's answer replaces and any thread reads
+    std::vector<float>                    shelter_heights_;    // the highest surface's height at each texel, rows along z; empty for none known
+    ShelterPlace                          shelter_known_;
     ShadowMap                             shadow_stand_in_;    // a map that shadows nothing, bound when no sun casts
     bool                                  lights_on_ = false;  // this frame's point lights (PrepareLights): whether there are any, and the scene they light
     std::uint32_t                         light_view_ = 0;

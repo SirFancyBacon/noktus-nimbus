@@ -1363,6 +1363,28 @@ add(gameplay(
     ["dungeons"],
 ))
 
+# ---- wind (port/src/world/wind.cpp) ----
+
+_gusts = {"description": "How deep its gusts go: 1 the game's, from still to full strength; 0 steady at full. 1 if left out.", "type": "number", "minimum": 0, "maximum": 1, "default": 1}
+add(gameplay(
+    "wind", "Noktus wind",
+    "gameplay/visuals/wind.json: each place's wind, for what moves only for show (Enhanced cloth; world::wind::Load). In a town the game's own wind (each map's, an event's) tuned; in a dungeon, where the game blows none, the wind given here. Under cover (the map over a place) it's lessened, to a tenth under a roof. A town left out blows as the game does; a dungeon left out has none. docs/WIND.md.",
+    {
+        "towns": {"type": "array", "items": obj({
+            "town": {"$ref": "#/$defs/georama_town", "description": "Each once."},
+            "strength": {"description": "Times the game's wind (the game's default speed is 0.4): 0 to 4, 1 if left out.", "type": "number", "minimum": 0, "maximum": 4, "default": 1},
+            "gusts": _gusts,
+        }, ["town"])},
+        "dungeons": {"type": "array", "items": obj({
+            "dungeon": {"$ref": "#/$defs/dungeon", "description": "Each once."},
+            "speed": {"description": "The wind's speed, as a town map's (the game's default 0.4): 0 to 4; 0, none, if left out.", "type": "number", "minimum": 0, "maximum": 4, "default": 0},
+            "direction": {"description": "The way it blows, x, y and z in the world, any length but none: the game's default for towns, [0.3, 0, 0.1], if left out.",
+                          "type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
+            "gusts": _gusts,
+        }, ["dungeon"])},
+    }, []))
+
+
 # ---- the packs' own files ----
 
 add(document("datapacks", "Noktus datapack load order",
@@ -1769,6 +1791,7 @@ FILE_MATCH = {
     "quest": [f"{G}quests/*.json"],
     "georama_parts": [f"{G}georama/parts.json"],
     "georama_atla": [f"{G}georama/atla.json"],
+    "wind": [f"{G}visuals/wind.json"],
     "datapacks": ["**/datapacks/datapacks.json"],
     "modpack": ["**/modpack.json"],
     "mod_report": ["**/mod_report.json"],

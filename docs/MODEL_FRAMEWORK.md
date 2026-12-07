@@ -622,6 +622,10 @@ into the speeds as a box's does. Two rules keep it from doing harm:
   is nearer. Squeezed between an arm and the chest, the cloth stays on the chest and the arm overlaps
   it. The push is `cloth_body::PushOutOfBody` (`port/include/game/cloth.hpp`), tested on its own.
 
+Enhanced cloth also takes the place's wind (docs/WIND.md): the game's own in a town, tuned for the town by `gameplay/visuals/wind.json`, a
+breeze of that document's in a dungeon where the game blows none, and less of either under a roof or in a wall's lee. Original takes the
+game's wind as the game gives it.
+
 The torso's surface is the body's own mesh. When the cloth settles, the skinned meshes the character
 draws (Toan's `skin`; a cloth's frame is not drawn, so the poncho's starting mesh is left out) are read
 as they stand, each vertex given to the bone whose capsule surface it lies nearest (the head, hands and

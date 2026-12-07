@@ -199,6 +199,12 @@ std::uint64_t NoktusDrawsLastTick();
 /** Asks how far away the scene is under part of the frame, as the tick stands now. Answers come some ticks later: see NoktusDepthResult. */
 void NoktusReadDepth(std::uint32_t slot, const gfx::LogicalRect &area);
 std::optional<float> NoktusDepthResult(std::uint32_t slot);
+
+/**
+ * How open a place in the game's world is to a wind blowing along toward: 1 in the open, 0 under a roof or in a wall's lee, from the map as it
+ * stood some ticks ago (noktus::Renderer::Shelter). 1 without Noktus.
+ */
+float NoktusShelter(const std::array<float, 3> &at, const std::array<float, 3> &toward);
 /** Whether DC_NOKTUS_DEPTH_PROBE asked for a read every tick. */
 bool NoktusDepthProbe();
 

@@ -137,6 +137,14 @@ public:
     /** The latest answer in a slot, if one has come. */
     virtual std::optional<float> DepthResult(std::uint32_t slot) const = 0;
 
+    /**
+     * How open to a wind blowing along toward (in the world; zero for none in particular) a place is, from the map round the world's camera
+     * (MeshDraw::shelters): 1 in the open, 0 under a roof or in the lee of a wall, between at a roof's edge, under a thin canopy or further from
+     * the wall. Worked out on the GPU some ticks before it's asked; 1 where nothing's been worked out (no world drawn yet, or a place beyond what
+     * was). Any thread.
+     */
+    virtual float Shelter(const Vec3 &at, const Vec3 &toward) const = 0;
+
     /** Draws lost so far because a tick asked for more than the renderer holds. */
     virtual std::uint64_t DroppedDraws() const = 0;
 };

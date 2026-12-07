@@ -1,0 +1,20 @@
+{
+  "schema_version": 2,
+  "kind": "wind",
+  "towns": [
+    {"town": "vanilla:norune", "strength": 1.0, "gusts": 1.0},
+    {"town": "vanilla:matataki", "strength": 0.8, "gusts": 1.0},
+    {"town": "vanilla:queens", "strength": 1.3, "gusts": 0.8},
+    {"town": "vanilla:muska_lacka", "strength": 1.4, "gusts": 0.8},
+    {"town": "vanilla:yellow_drops", "strength": 1.0, "gusts": 1.0}
+  ],
+  "dungeons": [
+    {"dungeon": "vanilla:divine_beast_cave", "speed": 0.0},
+    {"dungeon": "vanilla:wise_owl_forest", "speed": 0.25, "direction": [0.3, 0.0, 0.1], "gusts": 1.0},
+    {"dungeon": "vanilla:shipwreck", "speed": 0.0},
+    {"dungeon": "vanilla:sun_and_moon_temple", "speed": 0.0},
+    {"dungeon": "vanilla:moon_sea", "speed": 0.2, "direction": [-0.2, 0.0, 0.3], "gusts": 0.7},
+    {"dungeon": "vanilla:gallery_of_time", "speed": 0.0},
+    {"dungeon": "vanilla:demon_shaft", "speed": 0.0}
+  ]
+}
