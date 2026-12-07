@@ -17,6 +17,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include <nlohmann/json.hpp>
@@ -42,6 +43,17 @@ std::array<std::array<bool, 4>, 16> g_replaced{};
 std::array<int, 16>                g_entry{};
 std::array<std::array<std::uint32_t, 4>, 16> g_before{};
 
+// Capsules' other ends by monster and slot (docs/COMBAT_ACTIONS.md, "Capsules"), the slots' own frames being their first: set only where
+// a document's list fills the slot, which its script then leaves alone, and dropped as each monster starts and as it's released. An
+// end is placed as the slot's own point is, as the monster is drawn; until then the slot tests as the sphere at its point, never as a
+// capsule to an end not yet placed.
+struct Ends {
+    std::array<CFrame *, 16>      frame{};
+    std::array<bool, 16>          placed{};
+    std::array<sceVu0FVECTOR, 16> position{};
+};
+std::array<Ends, 16> g_attack_ends, g_body_ends;
+
 bool Checking() {
     static const bool on = [] {
         const char *value = std::getenv("DC_MONSTER_COMBAT_CHECK");
@@ -54,11 +66,13 @@ bool Checking() {
 struct Placed {
     struct Attack {
         CFrame *frame;
+        CFrame *capsule_end; // none for a sphere
         float   radius, start, end, angle;
         int     damage, flags, kind;
     };
     struct Body {
         CFrame            *frame;
+        CFrame            *capsule_end;
         float              radius, start, end;
         std::array<int, 6> taken;
     };
@@ -94,6 +108,17 @@ CFrame *Frame(CCharacter &chara, const std::string &point, int entry) {
     return frame;
 }
 
+// A shape's frames: its point's, and a capsule's other end's (none for a sphere). A capsule whose model has only one of its ends is a
+// sphere there, as a player's weapon's is; false where it has neither.
+bool Frames(CCharacter &chara, const std::string &point, const std::string &end, int entry, CFrame *&frame, CFrame *&capsule_end) {
+    frame = Frame(chara, point, entry);
+    capsule_end = end.empty() ? nullptr : Frame(chara, end, entry);
+    if (frame == nullptr) {
+        std::swap(frame, capsule_end);
+    }
+    return frame != nullptr;
+}
+
 std::optional<float> Start(CCharacter &chara, int action, int entry) {
     const std::optional<float> start = ActionStart(chara, action);
     if (!start) {
@@ -106,24 +131,27 @@ Placed Place(const monsters::Species &species, CCharacter &chara, int entry) {
     Placed out;
     if (species.attacks) {
         for (const monsters::Attack &attack : *species.attacks) {
-            CFrame *frame = Frame(chara, attack.point, entry);
+            CFrame    *frame = nullptr;
+            CFrame    *capsule_end = nullptr;
+            const bool found = Frames(chara, attack.point, attack.end, entry, frame, capsule_end);
             const auto start = Start(chara, attack.action, entry);
-            if (frame != nullptr && start) {
-                out.attacks.push_back({frame, attack.radius, combat::Placed(*start, attack.after), combat::Placed(*start, attack.until), attack.angle,
-                                       attack.damage, attack.flags, attack.kind});
+            if (found && start) {
+                out.attacks.push_back({frame, capsule_end, attack.radius, combat::Placed(*start, attack.after), combat::Placed(*start, attack.until),
+                                       attack.angle, attack.damage, attack.flags, attack.kind});
             }
         }
     }
     if (species.body) {
         for (const monsters::Body &body : *species.body) {
-            CFrame *frame = Frame(chara, body.point, entry);
-            if (frame == nullptr) {
+            CFrame *frame = nullptr;
+            CFrame *capsule_end = nullptr;
+            if (!Frames(chara, body.point, body.end, entry, frame, capsule_end)) {
                 continue;
             }
             if (!body.action) {
-                out.body.push_back({frame, body.radius, 0.0f, 0.0f, body.damage_taken});
+                out.body.push_back({frame, capsule_end, body.radius, 0.0f, 0.0f, body.damage_taken});
             } else if (const auto start = Start(chara, *body.action, entry)) {
-                out.body.push_back({frame, body.radius, combat::Placed(*start, body.after), combat::Placed(*start, body.to), body.damage_taken});
+                out.body.push_back({frame, capsule_end, body.radius, combat::Placed(*start, body.after), combat::Placed(*start, body.to), body.damage_taken});
             }
         }
     }
@@ -174,6 +202,8 @@ void Install(CMonstorUnit &unit, int m, const std::array<bool, 4> &replaced, con
             const auto i = static_cast<std::size_t>(free - std::begin(state.active));
             state.active[i] = 1;
             state.frame[i] = attack.frame;
+            g_attack_ends[static_cast<std::size_t>(m)].frame[i] = attack.capsule_end;
+            g_attack_ends[static_cast<std::size_t>(m)].placed[i] = false;
             state.radius[i] = attack.radius;
             state.motion_start[i] = attack.start;
             state.motion_end[i] = attack.end;
@@ -194,6 +224,8 @@ void Install(CMonstorUnit &unit, int m, const std::array<bool, 4> &replaced, con
             const auto i = static_cast<std::size_t>(free - std::begin(state.timer));
             state.timer[i] = 1;
             state.frame[i] = body.frame;
+            g_body_ends[static_cast<std::size_t>(m)].frame[i] = body.capsule_end;
+            g_body_ends[static_cast<std::size_t>(m)].placed[i] = false;
             state.radius[i] = body.radius;
             state.motion_start[i] = body.start;
             state.motion_end[i] = body.end;
@@ -264,7 +296,7 @@ void Compare(CMonstorUnit &unit, int m, int entry, const monsters::Species &spec
         for (std::size_t i = 0; same && i < slots.size(); i++) {
             const int             s = slots[i];
             const Placed::Attack &a = placed.attacks[i];
-            same = state.frame[s] == a.frame && state.radius[s] == a.radius && state.motion_start[s] == a.start && state.motion_end[s] == a.end &&
+            same = a.capsule_end == nullptr && state.frame[s] == a.frame && state.radius[s] == a.radius && state.motion_start[s] == a.start && state.motion_end[s] == a.end &&
                    state.damage[s] == a.damage && state.flags[s] == a.flags && state.kind[s] == a.kind && state.angle[s] == a.angle;
         }
         report("attacks", slots.size(), placed.attacks.size(), same);
@@ -276,7 +308,7 @@ void Compare(CMonstorUnit &unit, int m, int entry, const monsters::Species &spec
         for (std::size_t i = 0; same && i < slots.size(); i++) {
             const int           s = slots[i];
             const Placed::Body &b = placed.body[i];
-            same = state.frame[s] == b.frame && state.radius[s] == b.radius && state.motion_start[s] == b.start && state.motion_end[s] == b.end;
+            same = b.capsule_end == nullptr && state.frame[s] == b.frame && state.radius[s] == b.radius && state.motion_start[s] == b.start && state.motion_end[s] == b.end;
             for (int j = 0; same && j < 6; j++) {
                 same = state.parameter[s][j] == b.taken[static_cast<std::size_t>(j)];
             }
@@ -310,17 +342,21 @@ void Compare(CMonstorUnit &unit, int m, int entry, const monsters::Species &spec
 void Trace(CMonstorUnit &unit, int m, int entry) {
     std::string line = std::format("monster {} {} spheres:", m, enemies::SpeciesId(entry));
     const auto  name = [](const CFrame *frame) { return frame == nullptr ? std::string("-") : std::string(frame->name, strnlen(frame->name, sizeof frame->name)); };
+    // A capsule's other end; nothing for a sphere, so a trace of spheres reads as before.
+    const auto to = [&](const CFrame *frame) { return frame == nullptr ? std::string() : " to " + name(frame); };
     const MONSTOR_EFFECT_STATE2 &attacks = unit.effect2[m];
     for (int i = 0; i < 16; i++) {
         if (attacks.active[i] != 0) {
-            line += std::format(" attack {} {} r {:.9g} ({:.9g} {:.9g}) damage {} flags {} kind {} angle {:.9g};", i, name(attacks.frame[i]), attacks.radius[i], attacks.motion_start[i],
+            line += std::format(" attack {} {}{} r {:.9g} ({:.9g} {:.9g}) damage {} flags {} kind {} angle {:.9g};", i, name(attacks.frame[i]),
+                                to(g_attack_ends[static_cast<std::size_t>(m)].frame[i]), attacks.radius[i], attacks.motion_start[i],
                                 attacks.motion_end[i], attacks.damage[i], attacks.flags[i], attacks.kind[i], attacks.angle[i]);
         }
     }
     const MONSTOR_EFFECT_STATE &body = unit.effect[m];
     for (int i = 0; i < 16; i++) {
         if (body.timer[i] != 0) {
-            line += std::format(" body {} {} r {:.9g} ({:.9g} {:.9g}) taken {} {} {} {} {} {};", i, name(body.frame[i]), body.radius[i], body.motion_start[i], body.motion_end[i],
+            line += std::format(" body {} {}{} r {:.9g} ({:.9g} {:.9g}) taken {} {} {} {} {} {};", i, name(body.frame[i]),
+                                to(g_body_ends[static_cast<std::size_t>(m)].frame[i]), body.radius[i], body.motion_start[i], body.motion_end[i],
                                 body.parameter[i][0], body.parameter[i][1], body.parameter[i][2], body.parameter[i][3], body.parameter[i][4],
                                 body.parameter[i][5]);
         }
@@ -356,6 +392,8 @@ void MonsterCombatBeforeSetup(CMonstorUnit &unit, int monster, int slot) {
     g_entry[index] = entry;
     g_before[index] = InUse(unit, monster);
     g_replaced[index] = {};
+    g_attack_ends[index] = {};
+    g_body_ends[index] = {};
     const monsters::Species *species = monsters::Find(entry);
     if (species == nullptr) {
         return;
@@ -397,6 +435,49 @@ void MonsterCombatAfterSetup(CMonstorUnit &unit, int monster) {
     }
     if (combat::trace::On()) {
         Trace(unit, monster, entry);
+    }
+}
+
+void MonsterCombatPlaceEnds(CMonstorUnit &unit, int monster) {
+    if (monster < 0 || monster >= 16) {
+        return;
+    }
+    const auto    index = static_cast<std::size_t>(monster);
+    sceVu0FVECTOR origin = {0.0f, 0.0f, 0.0f, 1.0f};
+    for (std::size_t i = 0; i < 16; i++) {
+        if (CFrame *end = g_body_ends[index].frame[i]; end != nullptr && unit.effect[monster].timer[i] != 0) {
+            end->GetWorldPosition(g_body_ends[index].position[i], origin);
+            g_body_ends[index].placed[i] = true;
+        }
+        if (CFrame *end = g_attack_ends[index].frame[i]; end != nullptr && unit.effect2[monster].active[i] != 0) {
+            end->GetWorldPosition(g_attack_ends[index].position[i], origin);
+            g_attack_ends[index].placed[i] = true;
+        }
+    }
+}
+
+const float *MonsterCombatBodyEnd(int monster, int slot) {
+    if (monster < 0 || monster >= 16 || slot < 0 || slot >= 16) {
+        return nullptr;
+    }
+    const Ends &ends = g_body_ends[static_cast<std::size_t>(monster)];
+    return ends.frame[static_cast<std::size_t>(slot)] != nullptr && ends.placed[static_cast<std::size_t>(slot)] ? ends.position[static_cast<std::size_t>(slot)]
+                                                                                                                 : nullptr;
+}
+
+const float *MonsterCombatAttackEnd(int monster, int slot) {
+    if (monster < 0 || monster >= 16 || slot < 0 || slot >= 16) {
+        return nullptr;
+    }
+    const Ends &ends = g_attack_ends[static_cast<std::size_t>(monster)];
+    return ends.frame[static_cast<std::size_t>(slot)] != nullptr && ends.placed[static_cast<std::size_t>(slot)] ? ends.position[static_cast<std::size_t>(slot)]
+                                                                                                                   : nullptr;
+}
+
+void MonsterCombatReleased(int monster) {
+    if (monster >= 0 && monster < 16) {
+        g_attack_ends[static_cast<std::size_t>(monster)] = {};
+        g_body_ends[static_cast<std::size_t>(monster)] = {};
     }
 }
 

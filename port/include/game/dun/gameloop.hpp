@@ -408,6 +408,12 @@ void SwordDmgCheck1(float amount, int kind);
 void SetWeaponColor();
 
 /**
+ * Test hook (--monster-near): once a floor has a monster, the nearest is brought `distance` in front of the player, once a
+ * run, so a scripted fight's blows land (tools/harness/fight.py). 0, the default, for none.
+ */
+void DungeonSetMonsterNear(float distance);
+
+/**
  * Gives back the shot effect a character fires, picked by Ruby's form or Osmond's weapon (which also
  * sets his gun type), or nullptr for an unknown character.
  */

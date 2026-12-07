@@ -115,6 +115,7 @@ a language the data lacks, and its English button reads as the disc's art does.
 | `--town-clock H`, `--town-interior NAME`, `--dungeon-ura`, `--dungeon-open atla\|chest` | test hooks: set the town's clock, enter an interior, swap to a floor's back side, or open the nearest Atla or chest (see "Test hooks") |
 | `--give ITEM,...` | test hook: items and weapons the party is given when a town or dungeon starts (see "Test hooks"); also `DC_GIVE` |
 | `--party N` | test hook: the party made up to N members when a town or dungeon starts (see "Test hooks"); also `DC_PARTY` |
+| `--monster-near D` | test hook: the nearest monster brought D in front of the player once a dungeon floor has one (see "Test hooks"); also `DC_MONSTER_NEAR` |
 | `--export-monster-combat FILE` | write every monster's combat spheres, as the data's scripts set them, to FILE as a monsters' document, and exit (docs/COMBAT_ACTIONS.md, "Monsters") |
 | `--show-fps` | draw the FPS counter when headless too (a headless run leaves `show_fps` off) |
 | `--screenshot-fps` | with `--screenshot`: fail if the FPS counter is off |
@@ -652,6 +653,10 @@ For tests and debugging only; nothing the game does depends on them.
   menu's debug joins them, with their first weapon equipped and their name. With
   `--jump autosave --town-dungeon 1`, the party menu (Select, then Left once a
   character) reaches anyone (tools/harness/fight.py). Anything else exits with status 2.
+- `--monster-near D` (or `DC_MONSTER_NEAR`) brings the nearest monster standing on a dungeon
+  floor `D` units in front of the player, once a run, as soon as there is one, so a scripted
+  fight's blows land on it and its on the player (tools/harness/fight.py). Above 0 and at
+  most 1000, or it exits with status 2.
 - `--town-menu N` (or `DC_TOWN_MENU`) opens a town menu once the town walks, set up as the
   town's scripts set it up: `8` the fish exchange, `9` the bait board (every bait), `10` the
   fishing records, `11` the rods board (the rods carried). Anything else exits with status 2.

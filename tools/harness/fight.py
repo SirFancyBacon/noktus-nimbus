@@ -22,6 +22,11 @@ FIGHTS = [
     {"name": "ruby", "args": PARTY, "frames": 3150, "input": "fight_ruby.txt"},
     {"name": "ungaga", "args": PARTY, "frames": 2100, "input": "fight_ungaga.txt"},
     {"name": "osmond", "args": PARTY, "frames": 2000, "input": "fight_osmond.txt"},
+    # The same fights with a monster brought in front of the character (--monster-near), so blows land: on the monster's body, and
+    # its on the player's.
+    {"name": "toan_near", "args": ["--jump", "dungeon:1", "--monster-near", "12"], "frames": 1450, "input": "fight_toan.txt"},
+    {"name": "goro_near", "args": [*PARTY, "--monster-near", "12"], "frames": 2400, "input": "fight_goro.txt"},
+    {"name": "ungaga_near", "args": [*PARTY, "--monster-near", "12"], "frames": 2100, "input": "fight_ungaga.txt"},
 ]
 
 

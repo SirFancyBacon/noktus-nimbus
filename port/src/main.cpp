@@ -87,6 +87,7 @@ struct Options {
     const char  *jump = nullptr;
     const char  *give = nullptr;
     const char  *party = nullptr;
+    const char  *monster_near = nullptr;
     const char  *town_menu = nullptr;
     const char  *town_dungeon = nullptr;
     const char  *town_clock = nullptr;
@@ -114,7 +115,7 @@ Options g_options;
                  " [--width W] [--height H]"
                  " [--offscreen]\n"
                  " [--show-fps] [--jump MODE[:MAP]] [--fast-load]\n"
-                 "          [--give ITEM,...] [--party N]\n"
+                 "          [--give ITEM,...] [--party N] [--monster-near D]\n"
                  "  --data DIR         extracted game data or its sibling data.zip (default: DC_DATA,\n"
                  "                     then ./data, then data/ beside the executable)\n"
                  "  --save DIR         saves and config.json (default: DC_SAVE, then\n"
@@ -145,6 +146,8 @@ Options g_options;
                  "  --give ITEM,...    give the party these item and weapon numbers, or custom item IDs, when a\n"
                  "                     town or dungeon starts, unless it holds them (DC_GIVE); see docs/PC.md\n"
                  "  --party N          make the party up to N members (1-6) when a town or dungeon starts (DC_PARTY)\n"
+                 "  --monster-near D   bring the nearest monster D in front of the player once a dungeon floor has one\n"
+                 "                     (DC_MONSTER_NEAR; a test hook for scripted fights)\n"
                  "  --town-menu N      open town menu N once a town walks: 8 fish exchange, 9 bait board,\n"
                  "                     10 fishing records, 11 rods board (DC_TOWN_MENU)\n"
                  "  --town-event N     raise town program N the first time Cross goes down in a town (DC_TOWN_EVENT)\n"
@@ -199,6 +202,8 @@ Options ParseOptions(int argc, const char **argv) {
             options.give = value();
         } else if (arg == "--party") {
             options.party = value();
+        } else if (arg == "--monster-near") {
+            options.monster_near = value();
         } else if (arg == "--town-menu") {
             options.town_menu = value();
         } else if (arg == "--town-event") {
@@ -534,7 +539,19 @@ int Run(int argc, const char **argv) {
     }
     // The gifting hooks change the save they load, so a run with them never writes the autosave.
     const auto set = [](const char *value) { return value != nullptr && *value != '\0'; };
-    GameSetAutosave(!options.headless && !set(options.jump) && !set(options.give) && !set(options.party));
+    if (options.monster_near == nullptr) {
+        options.monster_near = std::getenv("DC_MONSTER_NEAR");
+    }
+    if (set(options.monster_near)) {
+        char       *end = nullptr;
+        const float distance = std::strtof(options.monster_near, &end);
+        if (end == options.monster_near || *end != '\0' || !(distance > 0.0f) || !(distance <= 1000.0f)) {
+            std::fprintf(stderr, "bad --monster-near: %s (above 0, at most 1000)\n", options.monster_near);
+            std::exit(kExitUsage);
+        }
+        DungeonSetMonsterNear(distance);
+    }
+    GameSetAutosave(!options.headless && !set(options.jump) && !set(options.give) && !set(options.party) && !set(options.monster_near));
     const char *fast_load = std::getenv("DC_FAST_LOAD");
     GameSetFastLoad(options.fast_load || (fast_load != nullptr && *fast_load != '\0' && *fast_load != '0'));
     RequireCurrentData(options.headless);

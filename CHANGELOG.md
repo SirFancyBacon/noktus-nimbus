@@ -24,9 +24,13 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 - Mods can change monsters' attacks and where they can be hit: each sphere's place, size, frames, damage and kind, their guard frames,
   and how much of each character's damage they take, species by species; `darkcloud --export-monster-combat` writes the game's own to
   start from.
+- Mods can give characters' and monsters' attacks, and monsters' bodies, capsules as well as spheres: a hit along a blade or a limb,
+  between two of its model's points.
 
 ### Changed
 
+- Toan's sword hits along its blade, from the hilt to the tip, where it hit only at the tip before: a swing hits monsters the
+  blade passes through close in, and still reaches as far as it did.
 - Mods: a gameplay document's warnings now name the pack file they came from, Georama's and the fishing tables' unread fields are
   reported too, and a document made for a later version of the game says so.
 - Mods: a patch can add to and take from a dungeon's monster lists, box lists and clown offers instead of replacing them, so packs

@@ -2768,6 +2768,50 @@ float oldCameraAngle;
 /* How hard the player is turning the camera. */
 float inputH1;
 
+namespace {
+
+float g_monster_near = 0.0f;
+bool  g_monster_near_done = false;
+
+void MonsterNearOnce() {
+    if (!(g_monster_near > 0.0f) || g_monster_near_done || NowMonstorUnit == nullptr) {
+        return;
+    }
+    int   nearest = -1;
+    float nearest_distance = 0.0f;
+    for (int m = 0; m < 16; m++) {
+        // Asleep (1) or awake (2): brought near the player, it wakes as the game wakes those near.
+        if (NowMonstorUnit->monster[m].state < 1 || NowMonstorUnit->monster[m].hp <= 0) {
+            continue;
+        }
+        sceVu0FVECTOR at;
+        NowMonstorUnit->chara[m][0].GetPosition(at);
+        const float distance = DistVector(at, CharaMain.pos);
+        if (nearest < 0 || distance < nearest_distance) {
+            nearest = m;
+            nearest_distance = distance;
+        }
+    }
+    if (nearest < 0) {
+        return;
+    }
+    g_monster_near_done = true;
+    sceVu0FVECTOR forward;
+    setShotVector(forward, g_monster_near, CharaMain.GetRotation()->y, 0.0f);
+    sceVu0FVECTOR place = {CharaMain.pos[0] + forward[0], CharaMain.pos[1], CharaMain.pos[2] + forward[2], 1.0f};
+    NowMonstorUnit->chara[nearest][0].SetPosition(place);
+    if (combat::trace::On()) {
+        combat::trace::Say(std::format("test: monster {} brought from {:.9g} away to ({:.9g} {:.9g} {:.9g})", nearest, nearest_distance, place[0],
+                                       place[1], place[2]));
+    }
+}
+
+} // namespace
+
+void DungeonSetMonsterNear(float distance) {
+    g_monster_near = distance;
+}
+
 void motionDrive() {
     sceVu0FVECTOR pos;
     sceVu0FVECTOR rotation;
@@ -2780,6 +2824,7 @@ void motionDrive() {
 
     if (BtEventMode == 0) {
         NowMonstorUnit->Step(driveStepHold | CMonUnitHold);
+        MonsterNearOnce();
     }
 
     if (BtActStatus.player_visible != 0 && EdEventInfo.player_draw != 0) {
@@ -3812,8 +3857,11 @@ void HitBlowVelocity(int hit_no, float *velocity) {
         return;
     }
 
-    float away_x = CharaMain.pos[0] - hit.pos[0];
-    float away_z = CharaMain.pos[2] - hit.pos[2];
+    // Away from a capsule's point nearest the player (docs/COMBAT_ACTIONS.md, "Capsules"); a sphere's centre.
+    sceVu0FVECTOR from;
+    NowColData->NearestPoint(hit_no, CharaMain.pos, from);
+    float away_x = CharaMain.pos[0] - from[0];
+    float away_z = CharaMain.pos[2] - from[2];
     float length = std::sqrt(away_x * away_x + away_z * away_z);
     if (length < 0.1f) {
         sceVu0FVECTOR rotation;
@@ -4048,7 +4096,8 @@ int BtCheckDamageProc() {
                 sceVu0FVECTOR at;
                 sceVu0FVECTOR away;
 
-                sceVu0CopyVector(at, hit->pos);
+                // A capsule's point nearest the player (docs/COMBAT_ACTIONS.md, "Capsules"); a sphere's centre.
+                NowColData->NearestPoint(hit_no, CharaMain.pos, at);
                 GamePad.SetVibration(1, 0xDC, 0xC);
 
                 if (blown != 0) {

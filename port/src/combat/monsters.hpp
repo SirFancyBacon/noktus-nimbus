@@ -21,13 +21,14 @@
 
 namespace dc::combat::monsters {
 
-/** A sphere it hits with: live just after `after` until short of `until`, frames from its action's first. */
+/** A sphere it hits with (or a capsule, `point` to `end`): live just after `after` until short of `until`, frames from its action's first. */
 struct Attack {
     int         action = 0;
     std::string name; /**< Its action's name, for the reader. */
     double      after = 0.0;
     double      until = 0.0;
     std::string point;
+    std::string end; /**< A capsule's other end (`"capsule": [point, end]`); empty for a sphere. */
     float       radius = 0.0f;
     int         damage = 0;
     int         flags = 0;
@@ -35,13 +36,14 @@ struct Attack {
     float       angle = 0.0f; /**< Kind 3's throw, in degrees from its facing; 0 away from it. */
 };
 
-/** A sphere it's hit on: always, or just after `after` to `to` (included) of its action. */
+/** A sphere it's hit on (or a capsule, `point` to `end`): always, or just after `after` to `to` (included) of its action. */
 struct Body {
     std::optional<int>  action;
     std::string         name;
     double              after = 0.0;
     double              to = 0.0;
     std::string         point;
+    std::string         end; /**< A capsule's other end; empty for a sphere. */
     float               radius = 0.0f;
     std::array<int, 6>  damage_taken = {100, 100, 100, 100, 100, 100}; /**< Percent of each character's damage it takes. */
 };

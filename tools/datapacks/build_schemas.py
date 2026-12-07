@@ -663,12 +663,14 @@ SHOTS = {
 }
 COMBAT_KINDS = {
     "attack": ({
-        "points": {"description": "Its spheres: the held weapon's frames they sit at, one sphere each, in turn (\"dcol1\").", "type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
-        "radius": {"description": "Its spheres' radius.", "type": "number", "exclusiveMinimum": 0, "maximum": 1000},
+        "points": {"description": "Its spheres: the held weapon's frames they sit at, one sphere each, in turn (\"dcol1\").", "type": "array", "items": {"type": "string", "minLength": 1}},
+        "capsules": {"description": "Its capsules, after its spheres: each two of the held weapon's frames, its ends ([\"dcol0\", \"dcol1\"], hilt to tip); a weapon with one of them hits with a sphere there.", "type": "array",
+                     "items": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "string", "minLength": 1}}},
+        "radius": {"description": "Its spheres' and capsules' radius.", "type": "number", "exclusiveMinimum": 0, "maximum": 1000},
         "damage": {"description": "What the attack's damage is multiplied by, from this event on in the tick (1 if left out).", "type": "number", "minimum": 0, "maximum": 100},
         "attack": {"description": "The hit's attack number: 0 a swing, 1 a charge's run, 2 a charge, 3 a special (0 if left out).", "type": "integer", "minimum": 0, "maximum": 9},
         "knockback": KNOCKBACK,
-    }, ["points", "radius"]),
+    }, ["radius"]),
     "sound": ({"sound": {"description": "The game's sound effect of that number.", "type": "integer", "minimum": 0, "maximum": 65535}}, ["sound"]),
     "trail": ({
         "hold": {"description": "Ticks the held weapon's trail is laid at full strength.", "type": "integer", "minimum": 0, "maximum": 3600},
@@ -714,7 +716,10 @@ def combat_event(ruby):
             branches.append({"if": {"properties": {"type": {"const": "shot"}}, "required": ["type"]}, "then": {"required": ["shot"]}})
         if kind != "shot":
             branches.append({"if": {"properties": {"type": {"const": kind}}, "required": ["type"]},
-                             "then": {"properties": {**allowed, **fields}, "required": needed, "additionalProperties": False}})
+                             "then": {"properties": {**allowed, **fields}, "required": needed, "additionalProperties": False,
+                                      # An attack hits with spheres, capsules or both.
+                                      **({"anyOf": [{"required": ["points"], "properties": {"points": {"minItems": 1}}},
+                                                    {"required": ["capsules"], "properties": {"capsules": {"minItems": 1}}}]} if kind == "attack" else {})}})
             continue
         for shot, (shot_fields, shot_needed) in shots.items():
             branches.append({"if": {"properties": {"type": {"const": "shot"}, "shot": {"const": shot}}, "required": ["type", "shot"]},
@@ -780,7 +785,11 @@ add(gameplay(
 
 MONSTER_FRAME = {"type": "number", "minimum": -100000, "maximum": 100000}
 MONSTER_POINT = {"description": "The model's frame the sphere follows (\"dcol0\", \"bcol0\", \"mcol0\"); a frame it hasn't makes no sphere.", "type": "string", "minLength": 1}
-MONSTER_RADIUS = {"description": "The sphere's radius.", "type": "number", "exclusiveMinimum": 0, "maximum": 1000}
+MONSTER_RADIUS = {"description": "The sphere's (or capsule's) radius.", "type": "number", "exclusiveMinimum": 0, "maximum": 1000}
+MONSTER_CAPSULE = {"description": "In place of point, a capsule: the model's two frames that are its ends ([\"bcol0\", \"bcol1\"]); a model with one of them makes a sphere there.",
+                   "type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "string", "minLength": 1}}
+# A shape: a sphere at point or a capsule, one of them.
+MONSTER_SHAPE = {"oneOf": [{"required": ["point"]}, {"required": ["capsule"]}]}
 MONSTER_ACTION = {"description": "The action its frames count from: its number in the model's key table (its info.cfg's KEY lines, from 0).", "type": "integer", "minimum": 0, "maximum": 255}
 MONSTER_NAME = {"description": "The action's name in the key table, for the reader.", "type": "string"}
 MONSTER_DEFS = {
@@ -789,32 +798,34 @@ MONSTER_DEFS = {
         "description": "A species' spheres; each list given replaces what its script sets for it (its AI's too), one left out keeps the script's.",
         "type": "object",
         "properties": {
-            "attacks": {"description": "Spheres it hits with, at most 16.", "type": "array", "maxItems": 16, "items": {
+            "attacks": {"description": "Spheres (or capsules) it hits with, at most 16.", "type": "array", "maxItems": 16, "items": {
                 "type": "object",
                 "properties": {
                     "action": MONSTER_ACTION, "name": MONSTER_NAME,
                     "after": {**MONSTER_FRAME, "description": "It's live just after this frame of the action..."},
                     "until": {**MONSTER_FRAME, "description": "...and short of this one."},
-                    "point": MONSTER_POINT, "radius": MONSTER_RADIUS,
+                    "point": MONSTER_POINT, "capsule": MONSTER_CAPSULE, "radius": MONSTER_RADIUS,
                     "damage": {"description": "Its damage (twice as much while the monster is angry).", "type": "integer", "minimum": 0, "maximum": 1000000},
                     "flags": {"description": "What its hit does besides damage, the game's bits (0 if left out).", "type": "integer", "minimum": 0, "maximum": 2147483647},
                     "kind": {"description": "The game's kind of hit (0 if left out); 3 throws the player.", "type": "integer", "minimum": 0, "maximum": 255},
                     "angle": {"description": "Kind 3's throw, in degrees from the monster's facing; 0 (if left out) away from it.", "type": "number", "minimum": -360, "maximum": 360},
                 },
-                "required": ["action", "after", "until", "point", "radius", "damage"],
+                "required": ["action", "after", "until", "radius", "damage"],
+                **MONSTER_SHAPE,
                 "additionalProperties": False,
             }},
-            "body": {"description": "Spheres it's hit on, at most 16.", "type": "array", "maxItems": 16, "items": {
+            "body": {"description": "Spheres (or capsules) it's hit on, at most 16.", "type": "array", "maxItems": 16, "items": {
                 "type": "object",
                 "properties": {
-                    "point": MONSTER_POINT, "radius": MONSTER_RADIUS, "action": MONSTER_ACTION, "name": MONSTER_NAME,
+                    "point": MONSTER_POINT, "capsule": MONSTER_CAPSULE, "radius": MONSTER_RADIUS, "action": MONSTER_ACTION, "name": MONSTER_NAME,
                     "after": {**MONSTER_FRAME, "description": "With action: it's hit on just after this frame of the action..."},
                     "to": {**MONSTER_FRAME, "description": "...to this one, included. Without them it's always hit on."},
                     "damage_taken": {"description": "Percent of each character's damage it takes (100 if left out).", "type": "object",
                                      "propertyNames": {"enum": ["toan", "xiao", "goro", "ruby", "ungaga", "osmond"]},
                                      "additionalProperties": {"type": "integer", "minimum": 0, "maximum": 100000}},
                 },
-                "required": ["point", "radius"],
+                "required": ["radius"],
+                **MONSTER_SHAPE,
                 "dependentRequired": {"action": ["after", "to"], "after": ["action", "to"], "to": ["action", "after"]},
                 "additionalProperties": False,
             }},
@@ -828,7 +839,7 @@ MONSTER_DEFS = {
                 "required": ["action", "from", "to"],
                 "additionalProperties": False,
             }},
-            "move": {"description": "Spheres that keep the player out, at most 12.", "type": "array", "maxItems": 12, "items": {
+            "move": {"description": "Spheres that keep the player out, at most 12 (spheres only).", "type": "array", "maxItems": 12, "items": {
                 "type": "object", "properties": {"point": MONSTER_POINT, "radius": MONSTER_RADIUS}, "required": ["point", "radius"], "additionalProperties": False,
             }},
         },

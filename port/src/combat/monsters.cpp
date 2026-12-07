@@ -7,6 +7,7 @@
 #include <print>
 #include <stdexcept>
 #include <string>
+#include <tuple>
 #include <utility>
 
 #include "enemies/species.hpp"
@@ -58,6 +59,22 @@ std::string Point(const Json &object, const std::string &where) {
     return found->get<std::string>();
 }
 
+// A shape's points: `point` for a sphere, or `capsule`, its two ends (docs/COMBAT_ACTIONS.md, "Capsules"); one of them.
+std::pair<std::string, std::string> Shape(const Json &object, const std::string &where) {
+    const auto capsule = object.find("capsule");
+    if (capsule == object.end()) {
+        return {Point(object, where), {}};
+    }
+    if (object.contains("point")) {
+        throw std::runtime_error(std::format("{}: a point or a capsule, not both", where));
+    }
+    if (!capsule->is_array() || capsule->size() != 2 || !(*capsule)[0].is_string() || !(*capsule)[1].is_string() ||
+        (*capsule)[0].get<std::string>().empty() || (*capsule)[1].get<std::string>().empty()) {
+        throw std::runtime_error(std::format("{}: capsule must be two frames of the model's, its ends", where));
+    }
+    return {(*capsule)[0].get<std::string>(), (*capsule)[1].get<std::string>()};
+}
+
 float Radius(const Json &object, const std::string &where) {
     const auto radius = static_cast<float>(Number(object, "radius", 0.0, kMostRadius, where));
     if (!(radius > 0.0f)) {
@@ -102,13 +119,13 @@ Species ParseSpecies(const Json &entry, const std::string &where) {
             if (attack.until < attack.after) {
                 throw std::runtime_error(std::format("{}: it ends before it starts", at));
             }
-            attack.point = Point(json, at);
+            std::tie(attack.point, attack.end) = Shape(json, at);
             attack.radius = Radius(json, at);
             attack.damage = Whole(json, "damage", 0, 1000000, at);
             attack.flags = json.contains("flags") ? Whole(json, "flags", 0, 2147483647.0, at) : 0;
             attack.kind = json.contains("kind") ? Whole(json, "kind", 0, 255, at) : 0;
             attack.angle = json.contains("angle") ? static_cast<float>(Number(json, "angle", -360.0, 360.0, at)) : 0.0f;
-            native_config::NoteUnknown(json, {"action", "name", "after", "until", "point", "radius", "damage", "flags", "kind", "angle"});
+            native_config::NoteUnknown(json, {"action", "name", "after", "until", "point", "capsule", "radius", "damage", "flags", "kind", "angle"});
             species.attacks->push_back(std::move(attack));
         }
     }
@@ -120,7 +137,7 @@ Species ParseSpecies(const Json &entry, const std::string &where) {
                 throw std::runtime_error(std::format("{}: must be an object", at));
             }
             Body body;
-            body.point = Point(json, at);
+            std::tie(body.point, body.end) = Shape(json, at);
             body.radius = Radius(json, at);
             body.name = Name(json);
             if (json.contains("action") || json.contains("after") || json.contains("to")) {
@@ -143,7 +160,7 @@ Species ParseSpecies(const Json &entry, const std::string &where) {
                     body.damage_taken[static_cast<std::size_t>(character - kCharacters.begin())] = Whole(*taken, key.c_str(), 0, 100000, at);
                 }
             }
-            native_config::NoteUnknown(json, {"point", "radius", "name", "action", "after", "to", "damage_taken"});
+            native_config::NoteUnknown(json, {"point", "capsule", "radius", "name", "action", "after", "to", "damage_taken"});
             species.body->push_back(std::move(body));
         }
     }
@@ -244,6 +261,9 @@ double Short(float value) {
 
 Json ToJson(const Species &species) {
     Json entry = Json::object();
+    const auto shape = [](const std::string &point, const std::string &end) {
+        return end.empty() ? Json{{"point", point}} : Json{{"capsule", {point, end}}};
+    };
     const auto named = [](Json &json, const std::string &name) {
         if (!name.empty()) {
             json["name"] = name;
@@ -254,8 +274,9 @@ Json ToJson(const Species &species) {
         for (const Attack &attack : *species.attacks) {
             Json json = {{"action", attack.action}};
             named(json, attack.name);
-            json.update({{"after", attack.after}, {"until", attack.until}, {"point", attack.point}, {"radius", Short(attack.radius)},
-                         {"damage", attack.damage}, {"flags", attack.flags}, {"kind", attack.kind}});
+            json.update({{"after", attack.after}, {"until", attack.until}});
+            json.update(shape(attack.point, attack.end));
+            json.update({{"radius", Short(attack.radius)}, {"damage", attack.damage}, {"flags", attack.flags}, {"kind", attack.kind}});
             if (attack.angle != 0.0f) {
                 json["angle"] = Short(attack.angle);
             }
@@ -266,7 +287,8 @@ Json ToJson(const Species &species) {
     if (species.body) {
         Json list = Json::array();
         for (const Body &body : *species.body) {
-            Json json = {{"point", body.point}, {"radius", Short(body.radius)}};
+            Json json = shape(body.point, body.end);
+            json["radius"] = Short(body.radius);
             if (body.action) {
                 json["action"] = *body.action;
                 named(json, body.name);

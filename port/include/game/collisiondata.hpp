@@ -87,9 +87,14 @@ struct COLLISION_HIT {
     float         knockback_decay;  /**< Amount the push slows by each step. */
     s32           knockback_mode;   /**< 2 for a hit that pushes what it hit. */
     u8            unk_9C[4];
+    // Port additions: a capsule (docs/COMBAT_ACTIONS.md, "Capsules").
+    sceVu0FVECTOR end;     /**< A capsule's other end, pos being its first; pos itself for a sphere. */
+    s32           capsule; /**< Nonzero where the hit is a capsule from pos to end. */
+    u8            pad_B4[0xC];
 };
 
-STATIC_ASSERT(sizeof(COLLISION_HIT) == 0xA0);
+// Retail's record was 0xA0; the port's capsule end follows it.
+STATIC_ASSERT(sizeof(COLLISION_HIT) == 0xC0);
 
 /**
  * Holds the hits the collision test found this frame.
@@ -139,17 +144,20 @@ public:
     }
 
     /**
-     * Finds an active hit that reaches a sphere, or -1.
+     * Finds an active hit that reaches a sphere, or with `end` the capsule from `position` to `end`, or -1. A capsule meets a capsule
+     * where their nearest points are within both radii; spheres test as retail's.
      */
-    int FindMonsterHit(float *position, float radius) {
-        for (int i = 0; i < 96; i++) {
-            if (active[i] != 0 && (hit[i].target_mask & 2) && hit[i].phase == hit[i].ready_phase && DistVector(position, hit[i].pos) <= radius + hit[i].radius) {
-                return i;
-            }
-        }
+    int FindMonsterHit(float *position, float radius, const float *end = nullptr);
 
-        return -1;
-    }
+    /**
+     * Makes the hit just set (Set) a capsule from its position to `end`.
+     */
+    void SetEnd(int index, const float *end);
+
+    /**
+     * The point of a hit nearest `point`, into `out`: its position for a sphere, the nearest point along a capsule.
+     */
+    void NearestPoint(int index, const float *point, float *out) const;
 
     /**
      * Records a hit, and returns the index of its record.
@@ -167,7 +175,7 @@ public:
     void SetKickBack(float *origin, float speed, float decay, int mode);
 };
 
-STATIC_ASSERT(sizeof(CCollisionData) == 0x3D90);
+STATIC_ASSERT(sizeof(CCollisionData) == 96 * sizeof(COLLISION_HIT) + 0x190);
 
 /**
  * Tells whether a key item may be dropped on the floor.

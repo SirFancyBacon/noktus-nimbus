@@ -128,11 +128,28 @@ Event ParseEvent(const Json &json, std::size_t character, int action, const std:
     if (type == "attack") {
         event.type = Event::Type::Attack;
         const auto points = json.find("points");
-        if (points == json.end() || !points->is_array() || points->empty()) {
-            throw std::runtime_error(std::format("{}: an attack needs its points (the weapon's frames, \"dcol1\")", where));
+        const auto capsules = json.find("capsules");
+        if (points != json.end()) {
+            if (!points->is_array()) {
+                throw std::runtime_error(std::format("{}: points must be a list of the weapon's frames", where));
+            }
+            for (const Json &point : *points) {
+                event.points.push_back(Point(point, where));
+            }
         }
-        for (const Json &point : *points) {
-            event.points.push_back(Point(point, where));
+        if (capsules != json.end()) {
+            if (!capsules->is_array()) {
+                throw std::runtime_error(std::format("{}: capsules must be a list of pairs of the weapon's frames", where));
+            }
+            for (const Json &capsule : *capsules) {
+                if (!capsule.is_array() || capsule.size() != 2) {
+                    throw std::runtime_error(std::format("{}: a capsule is two of the weapon's frames, its ends", where));
+                }
+                event.capsules.push_back({Point(capsule[0], where), Point(capsule[1], where)});
+            }
+        }
+        if (event.points.empty() && event.capsules.empty()) {
+            throw std::runtime_error(std::format("{}: an attack needs its points or capsules (the weapon's frames, \"dcol1\")", where));
         }
         event.radius = static_cast<float>(Number(json, "radius", where));
         if (!(event.radius > 0.0f) || !(event.radius <= kMostRadius)) {
@@ -148,7 +165,7 @@ Event ParseEvent(const Json &json, std::size_t character, int action, const std:
         if (const auto knockback = json.find("knockback"); knockback != json.end()) {
             event.knockback = ParseKnockback(*knockback, where);
         }
-        known.insert(known.end(), {"points", "radius", "damage", "attack", "knockback"});
+        known.insert(known.end(), {"points", "capsules", "radius", "damage", "attack", "knockback"});
     } else if (type == "sound") {
         event.type = Event::Type::Sound;
         event.sound = Whole(json, "sound", 0, 65535, where);

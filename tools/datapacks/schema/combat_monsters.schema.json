@@ -35,7 +35,7 @@
       "type": "object",
       "properties": {
         "attacks": {
-          "description": "Spheres it hits with, at most 16.",
+          "description": "Spheres (or capsules) it hits with, at most 16.",
           "type": "array",
           "maxItems": 16,
           "items": {
@@ -68,8 +68,18 @@
                 "type": "string",
                 "minLength": 1
               },
+              "capsule": {
+                "description": "In place of point, a capsule: the model's two frames that are its ends ([\"bcol0\", \"bcol1\"]); a model with one of them makes a sphere there.",
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
               "radius": {
-                "description": "The sphere's radius.",
+                "description": "The sphere's (or capsule's) radius.",
                 "type": "number",
                 "exclusiveMinimum": 0,
                 "maximum": 1000
@@ -103,15 +113,26 @@
               "action",
               "after",
               "until",
-              "point",
               "radius",
               "damage"
+            ],
+            "oneOf": [
+              {
+                "required": [
+                  "point"
+                ]
+              },
+              {
+                "required": [
+                  "capsule"
+                ]
+              }
             ],
             "additionalProperties": false
           }
         },
         "body": {
-          "description": "Spheres it's hit on, at most 16.",
+          "description": "Spheres (or capsules) it's hit on, at most 16.",
           "type": "array",
           "maxItems": 16,
           "items": {
@@ -122,8 +143,18 @@
                 "type": "string",
                 "minLength": 1
               },
+              "capsule": {
+                "description": "In place of point, a capsule: the model's two frames that are its ends ([\"bcol0\", \"bcol1\"]); a model with one of them makes a sphere there.",
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
               "radius": {
-                "description": "The sphere's radius.",
+                "description": "The sphere's (or capsule's) radius.",
                 "type": "number",
                 "exclusiveMinimum": 0,
                 "maximum": 1000
@@ -171,8 +202,19 @@
               }
             },
             "required": [
-              "point",
               "radius"
+            ],
+            "oneOf": [
+              {
+                "required": [
+                  "point"
+                ]
+              },
+              {
+                "required": [
+                  "capsule"
+                ]
+              }
             ],
             "dependentRequired": {
               "action": [
@@ -230,7 +272,7 @@
           }
         },
         "move": {
-          "description": "Spheres that keep the player out, at most 12.",
+          "description": "Spheres that keep the player out, at most 12 (spheres only).",
           "type": "array",
           "maxItems": 12,
           "items": {
@@ -242,7 +284,7 @@
                 "minLength": 1
               },
               "radius": {
-                "description": "The sphere's radius.",
+                "description": "The sphere's (or capsule's) radius.",
                 "type": "number",
                 "exclusiveMinimum": 0,
                 "maximum": 1000

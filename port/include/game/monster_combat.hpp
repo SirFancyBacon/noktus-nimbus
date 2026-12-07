@@ -28,6 +28,21 @@ void MonsterCombatBeforeSetup(CMonstorUnit &unit, int monster, int slot);
 /** After the script started it: the document's lists put in, or with DC_MONSTER_COMBAT_CHECK compared with the script's. */
 void MonsterCombatAfterSetup(CMonstorUnit &unit, int monster);
 
+/** Monster `monster`'s capsules' other ends placed where its model is posed now, as its slots' own points are (in its draw). */
+void MonsterCombatPlaceEnds(CMonstorUnit &unit, int monster);
+
+/** Monster `monster` released (its slots emptied): its capsules' ends dropped with them. */
+void MonsterCombatReleased(int monster);
+
+/**
+ * The other end of monster `monster`'s body slot `slot` where it's a capsule (docs/COMBAT_ACTIONS.md, "Capsules") placed since it filled
+ * the slot, or none (a sphere, or a capsule not yet drawn, which tests as the sphere at its point).
+ */
+const float *MonsterCombatBodyEnd(int monster, int slot);
+
+/** The other end of monster `monster`'s attack slot `slot` where it's a capsule, or none. */
+const float *MonsterCombatAttackEnd(int monster, int slot);
+
 /** Whether monster `monster`'s `list` is the document's, so its script's calls for it do nothing. */
 bool MonsterCombatReplaced(int monster, MonsterList list);
 

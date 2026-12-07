@@ -149,8 +149,8 @@ TEST(CombatActions, WhatIsntOneIsRefused) {
 
 // The game's own document is retail's timing (charakey.cpp's and dun/gameloop.cpp's before the document), at every moment of the
 // characters' timelines, in both views and either charge: the same events, each kind in retail's order (the fights check the order across
-// kinds, tools/harness/fight.py), with the same spheres, damage scales, attack numbers, knockback, sounds, trails, moves, leaps, shakes,
-// shots and wear. The actions' starts are the characters' key tables (DC_MODEL_DATA, data set up from the disc;
+// kinds, tools/harness/fight.py), with the same spheres (Toan's made capsules along his blade, the one drift), damage scales, attack
+// numbers, knockback, sounds, trails, moves, leaps, shakes, shots and wear. The actions' starts are the characters' key tables (DC_MODEL_DATA, data set up from the disc;
 // dun/mainchara/<model>.game.json, its base profile, and hand_up for the aimed view's hands).
 TEST(CombatActions, TheGamesDocumentIsRetails) {
     const char *root = std::getenv("DC_MODEL_DATA");
@@ -169,6 +169,7 @@ TEST(CombatActions, TheGamesDocumentIsRetails) {
         bool                                    in_action = false;
         Charge                                  charge = Charge::Any;
         std::vector<std::string>                points = {};
+        std::vector<std::array<std::string, 2>> capsules = {};
         float                                   radius = 0, damage = 1;
         int                                     attack = 0;
         std::optional<std::pair<float, float>>  knockback = {};
@@ -184,6 +185,13 @@ TEST(CombatActions, TheGamesDocumentIsRetails) {
     const auto attack = [](float from, float to, std::vector<std::string> points, float radius, float damage, int kind,
                            std::optional<std::pair<float, float>> knockback) {
         return Retail{.from = from, .to = to, .points = std::move(points), .radius = radius, .damage = damage, .attack = kind, .knockback = knockback};
+    };
+    // Toan's: retail's sphere at the blade's tip, made the capsule from its hilt to its tip at the same radius (the owner's drift,
+    // 2026-12-07, docs/COMBAT_ACTIONS.md "Capsules"): it reaches all the sphere did, and what the blade passes through.
+    const auto blade = [&](float from, float to, float radius, float damage, int kind, std::optional<std::pair<float, float>> knockback) {
+        Retail event = attack(from, to, {}, radius, damage, kind, knockback);
+        event.capsules = {{"dcol0", "dcol1"}};
+        return event;
     };
     const auto sound = [](float from, float to, int id, bool until = false) {
         return Retail{.type = Type::Sound, .from = from, .to = to, .until = until, .sound = id};
@@ -249,10 +257,10 @@ TEST(CombatActions, TheGamesDocumentIsRetails) {
         {"c01d",
          false,
          Character::Toan,
-         {attack(825, 828.0f, {"dcol1"}, 2.8f, 1, 0, {{1.2f, 0.2f}}), attack(833, 835, {"dcol1"}, 5.3f, 1, 0, {{1.2f, 0.2f}}),
-          attack(842, 844.0f, {"dcol1"}, 6.2f, 1, 0, {{1.5f, 0.3f}}), attack(851, 854, {"dcol1"}, 6.2f, 1, 0, {{2.0f, 0.4f}}),
-          attack(862, 866, {"dcol1"}, 6.2f, 1.8f, 0, {{3.0f, 0.3f}}), attack(193.0f, 196.0f, {"dcol1"}, 6.0f, 1.5f, 2, {{3.0f, 0.3f}}),
-          attack(720.0f, 722, {"dcol1"}, 12.0f, 1.5f, 3, {{3.0f, 0.3f}}), sound(825, 825.3f, 0x190), sound(833, 833.3f, 0x191),
+         {blade(825, 828.0f, 2.8f, 1, 0, {{1.2f, 0.2f}}), blade(833, 835, 5.3f, 1, 0, {{1.2f, 0.2f}}),
+          blade(842, 844.0f, 6.2f, 1, 0, {{1.5f, 0.3f}}), blade(851, 854, 6.2f, 1, 0, {{2.0f, 0.4f}}),
+          blade(862, 866, 6.2f, 1.8f, 0, {{3.0f, 0.3f}}), blade(193.0f, 196.0f, 6.0f, 1.5f, 2, {{3.0f, 0.3f}}),
+          blade(720.0f, 722, 12.0f, 1.5f, 3, {{3.0f, 0.3f}}), sound(825, 825.3f, 0x190), sound(833, 833.3f, 0x191),
           sound(842, 842.3f, 0x190), sound(852.0f, 852.3f, 0x190), sound(864.0f, 864.3f, 0x191), sound(193.0f, 193.3f, 0x191),
           sound(717, 717.3f, 0x191), sound(825, 825.3f, 0x1A4), sound(833, 833.3f, 0x1A5), sound(842, 842.3f, 0x1A5),
           sound(852.0f, 852.3f, 0x1A4), sound(864.0f, 864.3f, 0x1A6), gated(move(820.0f, 820.5f, 0.17f, 0.0f)),
@@ -288,7 +296,7 @@ TEST(CombatActions, TheGamesDocumentIsRetails) {
         }
         switch (theirs.type) {
             case Type::Attack:
-                return mine.points == theirs.points && mine.radius == theirs.radius && mine.damage == theirs.damage &&
+                return mine.points == theirs.points && mine.capsules == theirs.capsules && mine.radius == theirs.radius && mine.damage == theirs.damage &&
                        mine.attack == theirs.attack && mine.knockback.has_value() == theirs.knockback.has_value() &&
                        (!theirs.knockback ||
                         (mine.knockback->speed == theirs.knockback->first && mine.knockback->decay == theirs.knockback->second));

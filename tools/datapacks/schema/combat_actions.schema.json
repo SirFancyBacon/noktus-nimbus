@@ -573,14 +573,26 @@
               "points": {
                 "description": "Its spheres: the held weapon's frames they sit at, one sphere each, in turn (\"dcol1\").",
                 "type": "array",
-                "minItems": 1,
                 "items": {
                   "type": "string",
                   "minLength": 1
                 }
               },
+              "capsules": {
+                "description": "Its capsules, after its spheres: each two of the held weapon's frames, its ends ([\"dcol0\", \"dcol1\"], hilt to tip); a weapon with one of them hits with a sphere there.",
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
               "radius": {
-                "description": "Its spheres' radius.",
+                "description": "Its spheres' and capsules' radius.",
                 "type": "number",
                 "exclusiveMinimum": 0,
                 "maximum": 1000
@@ -620,10 +632,31 @@
               }
             },
             "required": [
-              "points",
               "radius"
             ],
-            "additionalProperties": false
+            "additionalProperties": false,
+            "anyOf": [
+              {
+                "required": [
+                  "points"
+                ],
+                "properties": {
+                  "points": {
+                    "minItems": 1
+                  }
+                }
+              },
+              {
+                "required": [
+                  "capsules"
+                ],
+                "properties": {
+                  "capsules": {
+                    "minItems": 1
+                  }
+                }
+              }
+            ]
           }
         },
         {
@@ -1100,14 +1133,26 @@
               "points": {
                 "description": "Its spheres: the held weapon's frames they sit at, one sphere each, in turn (\"dcol1\").",
                 "type": "array",
-                "minItems": 1,
                 "items": {
                   "type": "string",
                   "minLength": 1
                 }
               },
+              "capsules": {
+                "description": "Its capsules, after its spheres: each two of the held weapon's frames, its ends ([\"dcol0\", \"dcol1\"], hilt to tip); a weapon with one of them hits with a sphere there.",
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
               "radius": {
-                "description": "Its spheres' radius.",
+                "description": "Its spheres' and capsules' radius.",
                 "type": "number",
                 "exclusiveMinimum": 0,
                 "maximum": 1000
@@ -1147,10 +1192,31 @@
               }
             },
             "required": [
-              "points",
               "radius"
             ],
-            "additionalProperties": false
+            "additionalProperties": false,
+            "anyOf": [
+              {
+                "required": [
+                  "points"
+                ],
+                "properties": {
+                  "points": {
+                    "minItems": 1
+                  }
+                }
+              },
+              {
+                "required": [
+                  "capsules"
+                ],
+                "properties": {
+                  "capsules": {
+                    "minItems": 1
+                  }
+                }
+              }
+            ]
           }
         },
         {

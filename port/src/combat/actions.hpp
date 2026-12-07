@@ -51,8 +51,10 @@ struct Event {
     bool        in_action = false; /**< Plays only while the character's logic is in its action (its number), not just its frames. */
     Charge      charge = Charge::Any;
 
-    // An attack: a sphere of `radius` at each of the held weapon's `points`, in turn. A shot: from `points[0]` (pebble, shockwave).
-    std::vector<std::string> points;
+    // An attack: a sphere of `radius` at each of the held weapon's `points`, in turn, then a capsule of `radius` along each of its
+    // `capsules` (two points, its ends; docs/COMBAT_ACTIONS.md, "Capsules"). A shot: from `points[0]` (pebble, shockwave).
+    std::vector<std::string>                points;
+    std::vector<std::array<std::string, 2>> capsules;
     float                    radius = 0.0f;
     float                    damage = 1.0f; /**< An attack's: what damage is multiplied by from then on in the tick; a shot's: its own. */
     int                      attack = 0;    /**< The hit's attack number (0 a swing, 1 a charge's run, 2 a charge, 3 a special). */

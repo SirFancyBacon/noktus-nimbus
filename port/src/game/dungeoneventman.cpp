@@ -120,7 +120,8 @@ CDungeonEventData *CDungeonEventMan::CheckCollisionDataHit(int index) {
         }
 
         sceVu0FVECTOR hit_position;
-        sceVu0CopyVector(hit_position, NowColData->hit[i].pos);
+        // A capsule's point nearest the event (docs/COMBAT_ACTIONS.md, "Capsules"); a sphere's centre.
+        NowColData->NearestPoint(i, event[index].pos, hit_position);
         const float radius = event[index].event->radius;
 
         if (DistVector(hit_position, event[index].pos) <= radius) {

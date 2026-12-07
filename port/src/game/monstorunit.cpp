@@ -815,6 +815,8 @@ void CMonstorUnit::DrawMonstor() {
                 }
             }
 
+            MonsterCombatPlaceEnds(*this, i);
+
             if (event[i].timer == 1) {
                 event[i].frame->GetWorldPosition(event[i].position, origin);
                 event[i].timer = 2;
@@ -1088,6 +1090,9 @@ MonsterDamageResult CMonstorUnit::CheckDmg() {
                     }
 
                     int hit = NowColData->Set(effect2[current_monster].position[i], damage, 2, effect2[current_monster].radius[i], 0.0f, 1, effect2[current_monster].kind[i], effect2[current_monster].flags[i], 0);
+                    if (const float *end = MonsterCombatAttackEnd(current_monster, i)) {
+                        NowColData->SetEnd(hit, end);
+                    }
                     NowColData->SetUserID(current_monster * 5 + 200, i);
                     if (combat::trace::On()) {
                         combat::trace::Say(std::format("monster {} attack sphere {} at time {:.9g}", current_monster, i, time));
@@ -1226,7 +1231,8 @@ MonsterDamageResult CMonstorUnit::CheckDmg() {
             }
 
             if (active) {
-                int hit = NowColData->FindMonsterHit(effect[current_monster].position[i], effect[current_monster].radius[i]);
+                int hit = NowColData->FindMonsterHit(effect[current_monster].position[i], effect[current_monster].radius[i],
+                                                     MonsterCombatBodyEnd(current_monster, i));
                 int rejected = 0;
 
                 if (hit != -1) {
@@ -1488,7 +1494,9 @@ MonsterDamageResult CMonstorUnit::CheckDmg() {
 
                     if (owner == 1 || owner == 3 || owner == 5) {
                         sceVu0CopyVector(player_position, CharaMain.pos);
-                        float distance = DistVector(player_position, record->pos);
+                        sceVu0FVECTOR hit_position;
+                        NowColData->NearestPoint(hit, player_position, hit_position);
+                        float distance = DistVector(player_position, hit_position);
 
                         if (distance <= 20.0f) {
                             damage *= 1.5f;
@@ -2377,6 +2385,8 @@ void CMonstorUnit::CleanViewMonstor(int back_floor) {
             effect[i].timer[j] = 0;
             effect[i].motion_start[j] = 0;
         }
+
+        MonsterCombatReleased(i);
 
         for (int j = 0; j < 16; j++) {
             effect2[i].active[j] = 0;

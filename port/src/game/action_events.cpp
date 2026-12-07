@@ -7,6 +7,7 @@
 #include <optional>
 #include <print>
 #include <set>
+#include <utility>
 #include <string>
 
 #include "btactstatus.hpp"
@@ -73,6 +74,34 @@ void Attack(const combat::Event &event, combat::Character character, int &damage
         sceVu0FVECTOR origin = {};
         frame->GetWorldPosition(hit_pos, origin);
         NowColData->Set(hit_pos, damage, 1, event.radius, 0.0f, 2, 2, 0, 0);
+        basic_damage(event.attack, static_cast<int>(character));
+        if (event.knockback) {
+            NowColData->SetKickBack(chara_pos, event.knockback->speed, event.knockback->decay, 2);
+        }
+    }
+    // One record a capsule, as a sphere: a record lands once, so a capsule takes one monster a tick, as retail's sphere did. A model
+    // with only one of its ends (a pack's weapon) hits with a sphere there.
+    for (const auto &[first, second] : event.capsules) {
+        CFrame *from = Point(NowWeapon->frame, first, character, "held weapon");
+        CFrame *to = Point(NowWeapon->frame, second, character, "held weapon");
+        if (from == nullptr) {
+            std::swap(from, to);
+        }
+        if (from == nullptr) {
+            continue;
+        }
+        sceVu0FVECTOR hit_pos;
+        sceVu0FVECTOR origin = {};
+        from->GetWorldPosition(hit_pos, origin);
+        const int hit = NowColData->Set(hit_pos, damage, 1, event.radius, 0.0f, 2, 2, 0, 0);
+        if (hit < 0) {
+            continue;
+        }
+        if (to != nullptr) {
+            sceVu0FVECTOR end_pos;
+            to->GetWorldPosition(end_pos, origin);
+            NowColData->SetEnd(hit, end_pos);
+        }
         basic_damage(event.attack, static_cast<int>(character));
         if (event.knockback) {
             NowColData->SetKickBack(chara_pos, event.knockback->speed, event.knockback->decay, 2);

@@ -5,10 +5,10 @@
     "vanilla:cave_bat": {
       "attacks": [
         {"action": 12, "name": "bite", "after": 2, "until": 6, "point": "dcol0", "radius": 3.5, "damage": 15},
-        {"action": 13, "name": "dive", "after": 1, "until": 9.5, "point": "dcol0", "radius": 5, "damage": 25, "kind": 3, "angle": 45}
+        {"action": 13, "name": "dive", "after": 1, "until": 9.5, "capsule": ["dcol0", "dcol1"], "radius": 5, "damage": 25, "kind": 3, "angle": 45}
       ],
       "body": [
-        {"point": "bcol0", "radius": 4},
+        {"capsule": ["bcol0", "bcol2"], "radius": 4},
         {"point": "bcol1", "radius": 2, "action": 13, "after": 0, "to": 10, "damage_taken": {"xiao": 150, "osmond": 150}}
       ],
       "guard": [{"action": 20, "from": 0, "to": 12}]

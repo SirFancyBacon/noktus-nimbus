@@ -9,6 +9,7 @@
 #include <string>
 
 #include "camerafollow.hpp"
+#include "combat/shapes.hpp"
 #include "combat/trace.hpp"
 #include "debugfont.hpp"
 #include "dngmessageman.hpp"
@@ -724,11 +725,62 @@ int CCollisionData::Set(float *position, int damage, int life, float radius, flo
         record.knockback_decay = 0.0f;
         record.knockback_mode = 0;
         record.phase = record.ready_phase = 0;
+        sceVu0CopyVector(record.end, position);
+        record.capsule = 0;
         now_hit = i;
         return i;
     }
 
     return -1;
+}
+
+int CCollisionData::FindMonsterHit(float *position, float radius, const float *end) {
+    for (int i = 0; i < 96; i++) {
+        if (active[i] == 0 || !(hit[i].target_mask & 2) || hit[i].phase != hit[i].ready_phase) {
+            continue;
+        }
+        // Spheres as retail; a capsule by the nearest points, each a sphere of its shape.
+        if (end == nullptr && hit[i].capsule == 0) {
+            if (DistVector(position, hit[i].pos) <= radius + hit[i].radius) {
+                return i;
+            }
+            continue;
+        }
+        sceVu0FVECTOR on_body = {0.0f, 0.0f, 0.0f, 1.0f};
+        sceVu0FVECTOR on_hit = {0.0f, 0.0f, 0.0f, 1.0f};
+        combat::shapes::NearestOnSegments(position, end != nullptr ? end : position, hit[i].pos, hit[i].capsule != 0 ? hit[i].end : hit[i].pos, on_body,
+                                          on_hit);
+        if (DistVector(on_body, on_hit) <= radius + hit[i].radius) {
+            return i;
+        }
+    }
+
+    return -1;
+}
+
+void CCollisionData::SetEnd(int index, const float *end) {
+    if (index < 0 || index >= 96) {
+        return;
+    }
+    COLLISION_HIT &record = hit[index];
+    record.end[0] = end[0];
+    record.end[1] = end[1];
+    record.end[2] = end[2];
+    record.end[3] = 1.0f;
+    record.capsule = 1;
+    if (combat::trace::On()) {
+        combat::trace::Say(std::format("hit {} a capsule to ({:.9g} {:.9g} {:.9g})", index, end[0], end[1], end[2]));
+    }
+}
+
+void CCollisionData::NearestPoint(int index, const float *point, float *out) const {
+    const COLLISION_HIT &record = hit[index];
+    if (record.capsule == 0) {
+        std::copy_n(record.pos, 4, out);
+        return;
+    }
+    combat::shapes::NearestOnSegment(record.pos, record.end, point, out);
+    out[3] = record.pos[3];
 }
 
 int CCollisionData::CheckHitUser(float *position, int mask, float height, float radius) {
@@ -746,7 +798,19 @@ int CCollisionData::CheckHitUser(float *position, int mask, float height, float 
             continue;
         }
 
-        sceVu0CopyVector(hit_position, hit[i].pos);
+        // A capsule tests as its sphere nearest the body's upright axis (docs/COMBAT_ACTIONS.md, "Capsules"); a sphere as itself.
+        sceVu0FVECTOR centre;
+        if (hit[i].capsule == 0) {
+            sceVu0CopyVector(centre, hit[i].pos);
+        } else {
+            const float   axis_bottom[3] = {position[0], user_bottom, position[2]};
+            const float   axis_top[3] = {position[0], user_top, position[2]};
+            sceVu0FVECTOR on_axis;
+            combat::shapes::NearestOnSegments(hit[i].pos, hit[i].end, axis_bottom, axis_top, centre, on_axis);
+            centre[3] = hit[i].pos[3];
+        }
+
+        sceVu0CopyVector(hit_position, centre);
         hit_position[1] = 0.0f;
 
         // The body's radius (docs/COMBAT_ACTIONS.md, "Bodies"): retail's 0, a line.
@@ -754,8 +818,8 @@ int CCollisionData::CheckHitUser(float *position, int mask, float height, float 
             continue;
         }
 
-        const float hit_top = hit[i].pos[1] + hit[i].radius;
-        const float hit_bottom = hit[i].pos[1] - hit[i].radius;
+        const float hit_top = centre[1] + hit[i].radius;
+        const float hit_bottom = centre[1] - hit[i].radius;
         bool        overlaps = false;
 
         // The negated comparisons are deliberate: they decide how NaN heights resolve.
