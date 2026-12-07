@@ -114,9 +114,12 @@ through the fog until shadows faded with it (the owner's report). They use Chron
 
 ## Fights
 
-`fight.py` plays scripted fights (`FIGHTS` in it: Toan's combos, a charge and another combo on a dungeon floor, `inputs/fight_toan.txt`)
-with the combat trace on (`DC_COMBAT_TRACE=1`) and keeps each fight's trace; `compare` says whether two runs' traces are the same, line for
-line, and where they first differ. It's how a change to the combat code is checked to leave every hit as it was (docs/COMBAT_ACTIONS.md):
+`fight.py` plays scripted fights (`FIGHTS` in it, each with its `inputs/fight_<name>.txt`): Toan's combos, a charge and another combo on
+a fresh dungeon floor; then, from the autosave's Wise Owl Forest with the party made up to six (`--party 6`) and the character picked in
+the party menu, each of the other five's attacks, their charges and, for those who aim, the aimed view's. It plays them with the combat
+trace on (`DC_COMBAT_TRACE=1`) and keeps each fight's trace; `compare` says whether two runs' traces are the same, line for line, and
+where they first differ. It's how a change to the combat code is checked to leave every hit, shot and effect as it was
+(docs/COMBAT_ACTIONS.md); `--only NAME...` runs some of them:
 
     sdk.sh "python3 tools/harness/fight.py run --build port/build/sdk-release --out <MoonSea>/disc-derived/fights/<label>"
     python3 tools/harness/fight.py compare <MoonSea>/disc-derived/fights/<before> <MoonSea>/disc-derived/fights/<after>

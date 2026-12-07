@@ -7,6 +7,7 @@
 #include <string>
 
 #include "collisiondata.hpp"
+#include "combat/trace.hpp"
 #include "dataread.hpp"
 #include "dun/gameloop.hpp"
 #include "framevu1.hpp"
@@ -289,6 +290,9 @@ void CSHOT_EFFECT::EndEffect() {
 }
 
 void CSHOT_EFFECT::OffEffect(int slot) {
+    if (combat::trace::On()) {
+        combat::trace::Say(std::format("effect off {}", slot));
+    }
     if (slot != -1) {
         active[slot] = 0;
         return;
@@ -369,6 +373,10 @@ void CSHOT_EFFECT::SetLoop(int loop) {
 }
 
 int CSHOT_EFFECT::Set(float *position, float *target, int owner, int sub_id, int source, CFrame *parent, int initial_phase) {
+    if (combat::trace::On()) {
+        combat::trace::Say(std::format("effect {} {} from ({:.9g} {:.9g} {:.9g}) to ({:.9g} {:.9g} {:.9g}) source {} parent {} phase {}", owner, sub_id,
+                                       position[0], position[1], position[2], target[0], target[1], target[2], source, parent != nullptr, initial_phase));
+    }
     int slot = -1;
 
     current_slot = -1;
@@ -500,6 +508,10 @@ void CSHOT_EFFECT::SetEnemyAttr(int attribute) {
 
 void CSHOT_EFFECT::SetDmg(int damage) {
     int slot = current_slot;
+
+    if (combat::trace::On()) {
+        combat::trace::Say(std::format("effect damage {} slot {}", damage, slot));
+    }
 
     if (slot != -1) {
         this->damage[slot] = damage;

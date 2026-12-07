@@ -1,0 +1,48 @@
+# The floor select from the autosave (with --party 6), the party menu to Osmond (5 left), then firing held, then firing held in the aimed view:
+# the combat trace's fight (fight.py, docs/COMBAT_ACTIONS.md).
+0
+300 select l2
+306 select l2 r1
+312
+320 left
+323
+326 left
+329
+332 left
+335
+338 left
+341
+344 left
+347
+350 left
+353
+396 cross
+402
+456 cross
+462
+516 cross
+522
+576 cross
+582
+1000 select
+1006
+1100 left
+1106
+1140 left
+1146
+1180 left
+1186
+1220 left
+1226
+1260 left
+1266
+1340 cross
+1346
+1500 cross
+1560
+1700 r2
+1706
+1760 cross
+1820
+1900 r2
+1906

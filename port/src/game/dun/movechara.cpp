@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <format>
 #include <iterator>
 #include <type_traits>
 #include <utility>
@@ -26,6 +27,7 @@
 #include "clsmes.hpp"
 #include "collision.hpp"
 #include "collisiondata.hpp"
+#include "combat/trace.hpp"
 #include "dataalloc.hpp"
 #include "dataread.hpp"
 #include "dataset.hpp"
@@ -97,6 +99,23 @@
 #pragma clang diagnostic ignored "-Wunused-value"
 
 namespace dc::game {
+
+namespace {
+
+// DC_COMBAT_TRACE: the player's action after its tick, what its timing moved (docs/COMBAT_ACTIONS.md).
+void TraceAction(const char *view, const CCharacter &chara) {
+    if (!combat::trace::On()) {
+        return;
+    }
+    combat::trace::Say(std::format("{} action {} motion {} time {:.9g} move {:.9g} {:.9g} shake {:.9g} {:.9g} {} jump {:.9g} {:.9g} {:.9g} since attack {} "
+                                   "at ({:.9g} {:.9g} {:.9g})",
+                                   view, BtActStatus.action_no, BtActStatus.motion_no, chara.motion_type.state.time, BtActStatus.move_power,
+                                   BtActStatus.move_power_decay, BtActStatus.camera_shake, BtActStatus.camera_shake_decay, BtActStatus.camera_shake_frames,
+                                   BtActStatus.jump_velocity_x, BtActStatus.jump_velocity_y, BtActStatus.jump_velocity_z, BtActStatus.frames_since_attack,
+                                   CharaMain.pos[0], CharaMain.pos[1], CharaMain.pos[2]));
+}
+
+} // namespace
 
 using namespace dc::input;
 using namespace dc::platform;
@@ -1014,6 +1033,7 @@ void DunMoveChara() {
                                                         default:
                                                             break;
                                                     }
+                                                    TraceAction("tick", CharaMain);
                                                 }
                                                 BtBySpeedFlag = 0;
 
@@ -2326,6 +2346,7 @@ void DunMoveChara() {
                             default:
                                 break;
                         }
+                        TraceAction("aimed", CharaHand);
                     }
                 }
 

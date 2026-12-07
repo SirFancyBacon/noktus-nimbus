@@ -2,8 +2,9 @@
 
 /**
  * @file
- * DC_COMBAT_TRACE=1: every hit record the game makes, its knockback, owner and kind, and every sound an action's timing plays, one line
- * each on stderr ("combat: ..."), in the order made: a fight's trace, to compare two builds by (docs/COMBAT_ACTIONS.md).
+ * DC_COMBAT_TRACE=1: every hit record the game makes, its knockback, owner and kind; every numbered sound, weapon trail, shot, shot effect
+ * and its damage, effect put out and weapon wear; and after each tick of the player's action, its state: one line each on stderr
+ * ("combat: ..."), in the order made: a fight's trace, to compare two builds by (docs/COMBAT_ACTIONS.md).
  */
 
 #include <format>

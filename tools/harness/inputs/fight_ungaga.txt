@@ -1,0 +1,52 @@
+# The floor select from the autosave (with --party 6), the party menu to Ungaga (4 left), then a three-swing combo, then a held charge:
+# the combat trace's fight (fight.py, docs/COMBAT_ACTIONS.md).
+0
+300 select l2
+306 select l2 r1
+312
+320 left
+323
+326 left
+329
+332 left
+335
+338 left
+341
+344 left
+347
+350 left
+353
+396 cross
+402
+456 cross
+462
+516 cross
+522
+576 cross
+582
+1000 select
+1006
+1100 left
+1106
+1140 left
+1146
+1180 left
+1186
+1220 left
+1226
+1300 cross
+1306
+1500 cross
+1506
+1512 cross
+1518
+1524 cross
+1530
+1536 cross
+1542
+1548 cross
+1554
+1560 cross
+1566
+1800 cross
+1950

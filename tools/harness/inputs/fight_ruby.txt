@@ -1,0 +1,52 @@
+# The floor select from the autosave (with --party 6), the party menu to Ruby (3 left), then a spell, a full charge let go (two), a short one, then in the aimed view the same three:
+# the combat trace's fight (fight.py, docs/COMBAT_ACTIONS.md).
+0
+300 select l2
+306 select l2 r1
+312
+320 left
+323
+326 left
+329
+332 left
+335
+338 left
+341
+344 left
+347
+350 left
+353
+396 cross
+402
+456 cross
+462
+516 cross
+522
+576 cross
+582
+1000 select
+1006
+1100 left
+1106
+1140 left
+1146
+1180 left
+1186
+1260 cross
+1266
+1500 cross
+1506
+1750 cross
+1840
+2000 cross
+2030
+2250 r2
+2256
+2300 cross
+2306
+2550 cross
+2640
+2800 cross
+2830
+3050 r2
+3056

@@ -114,6 +114,7 @@ a language the data lacks, and its English button reads as the disc's art does.
 | `--town-menu N`, `--town-event N` | test hooks: open a town menu, or raise a town program (see "Test hooks") |
 | `--town-clock H`, `--town-interior NAME`, `--dungeon-ura`, `--dungeon-open atla\|chest` | test hooks: set the town's clock, enter an interior, swap to a floor's back side, or open the nearest Atla or chest (see "Test hooks") |
 | `--give ITEM,...` | test hook: items and weapons the party is given when a town or dungeon starts (see "Test hooks"); also `DC_GIVE` |
+| `--party N` | test hook: the party made up to N members when a town or dungeon starts (see "Test hooks"); also `DC_PARTY` |
 | `--show-fps` | draw the FPS counter when headless too (a headless run leaves `show_fps` off) |
 | `--screenshot-fps` | with `--screenshot`: fail if the FPS counter is off |
 
@@ -123,7 +124,7 @@ device), `DC_AUDIO_WAV` and `DC_AUDIO_TRACE` (see "Audio"), `DC_PASS_TRACE=<path
 bait, docs/FISHING_FRAMEWORK.md), `DC_GPU_SKINNING=0` (skinned models skinned on the CPU, as before, rather than posed on the GPU,
 docs/MODEL_FRAMEWORK.md "Skinning"; `DC_GPU_SKINNING_CHECK=1` compares each GPU pose with the CPU's skinning, the largest gap per model
 said as it grows), `DC_NOKTUS_NO_REBAR=1` (Noktus's per-frame buffers kept out of the GPU's memory the CPU can map, to measure a card
-without resizable BAR whose small window is spent; meshes stay in the GPU's memory, filled by copies), `DC_COMBAT_TRACE=1` (every hit record the game makes, its knockback, owner and attack number, and every sound an action's timing plays,
+without resizable BAR whose small window is spent; meshes stay in the GPU's memory, filled by copies), `DC_COMBAT_TRACE=1` (every hit record the game makes, its knockback, owner and attack number; every numbered sound, weapon trail, shot, shot effect and its damage, effect put out and weapon wear; and after each tick of the player's action, its number, motion time, push, camera shake, jump and place,
 one line each on stderr, `combat: ...`, docs/COMBAT_ACTIONS.md; `tools/harness/fight.py` compares two builds' fights by it), `DC_GPU_MORPHS=0` (vertex channels move models' vertices on the CPU, as before, rather than posing them by morph
 targets on the GPU, docs/MODEL_FRAMEWORK.md "Shape keys on the GPU"; `DC_GPU_MORPHS_CHECK=1` says each visual morphed on the GPU or the
 CPU), `DC_ROUTE_C_CHECK=1` (the model loaders each resolve what they're given, a handle or a file, to its converted document by name, saying
@@ -645,6 +646,11 @@ For tests and debugging only; nothing the game does depends on them.
   would: an item into the dungeon inventory, a weapon to the character it
   belongs to. One already held is skipped. `--give 210,211` gives the Sun and
   Moon Signets. A bad list exits with status 2.
+- `--party N` (or `DC_PARTY`) makes the party up to `N` members (1 to 6, in the game's
+  order) each time a town or dungeon starts: each one missing joins as the battle
+  menu's debug joins them, with their first weapon equipped and their name. With
+  `--jump autosave --town-dungeon 1`, the party menu (Select, then Left once a
+  character) reaches anyone (tools/harness/fight.py). Anything else exits with status 2.
 - `--town-menu N` (or `DC_TOWN_MENU`) opens a town menu once the town walks, set up as the
   town's scripts set it up: `8` the fish exchange, `9` the bait board (every bait), `10` the
   fishing records, `11` the rods board (the rods carried). Anything else exits with status 2.

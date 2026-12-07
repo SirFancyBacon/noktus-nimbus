@@ -460,6 +460,11 @@ void BattleActionOn_Ruby();
 void BattleActionShotRuby(CCharacter *chara, int aimed, float scale, int repeat);
 
 /**
+ * Puts a shot from the player's character (Xiao's pebbles) in the first free slot, if there is one.
+ */
+void SpawnShot(sceVu0FVECTOR world, sceVu0FVECTOR vector, int damage);
+
+/**
  * Runs Ruby's magic action, which charges while the button stays held.
  */
 void BattleActionPlay_Ruby(CCharacter *chara, int aimed);

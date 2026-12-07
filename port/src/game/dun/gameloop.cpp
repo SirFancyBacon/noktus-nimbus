@@ -27,7 +27,9 @@
 #include "character.hpp"
 #include "clothread.hpp"
 #include "clsmes.hpp"
+#include "action_events.hpp"
 #include "collision.hpp"
+#include "combat/trace.hpp"
 #include "collisiondata.hpp"
 #include "data/pack_models.hpp"
 #include "dataalloc.hpp"
@@ -3448,6 +3450,9 @@ void LoadWeapon2(unsigned int *crash_data, unsigned int *default_data, unsigned 
 }
 
 void SwordDmgCheck1(float amount, int kind) {
+    if (combat::trace::On()) {
+        combat::trace::Say(std::format("wear {:.9g} kind {}", amount, kind));
+    }
     CUserStatus *status = UserStatus;
     s8           chara = status->cur_chara;
     WEAPON_HAVE *weapon = EquippedWeapon(chara);
@@ -4362,10 +4367,16 @@ void EndAction(bool face_target = true) {
     }
 }
 
+} // namespace
+
 /**
  * Puts a shot from the player's character in the first free slot, if there is one.
  */
 void SpawnShot(sceVu0FVECTOR world, sceVu0FVECTOR vector, int damage) {
+    if (combat::trace::On()) {
+        combat::trace::Say(std::format("shot from ({:.9g} {:.9g} {:.9g}) along ({:.9g} {:.9g} {:.9g}) damage {}", world[0], world[1], world[2], vector[0],
+                                       vector[1], vector[2], damage));
+    }
     CSHOT *shots = NowShotData;
 
     for (int i = 0; i < 12; i++) {
@@ -4382,8 +4393,6 @@ void SpawnShot(sceVu0FVECTOR world, sceVu0FVECTOR vector, int damage) {
         }
     }
 }
-
-} // namespace
 
 void BattleActionOn_Jinn() {
     if (BtActStatus.action_on == 0 && static_cast<s32>(BtActStatus.action_gauge) == 100) {
@@ -4405,6 +4414,9 @@ void BattleActionPlay_Jinn(CCharacter *chara, int aimed) {
     if (StatusErrCheck(AILMENT_STAMINA) != 0) {
         damage *= 2;
     }
+
+    // Its actions' events: the pebble, its sounds and the sling's wear.
+    PlayActionEvents(combat::Character::Xiao, *chara, aimed != 0, damage);
 
     if (BtActStatus.action_no == 11) {
         if (GamePad.On(PadInput_OK) == 0) {
@@ -4428,63 +4440,6 @@ void BattleActionPlay_Jinn(CCharacter *chara, int aimed) {
 
     if (BtActStatus.action_no == 13) {
         BtActStatus.motion_no = 13;
-
-        if (aimed == 0) {
-            if (now > 251.0f && now < 252.0f) {
-                SndSePlay(SE_CHARA_ACTION_2, -1, 0);
-                SndSePlay(SE_CHARA_SHOUT_2, -1, 0);
-
-                sceVu0FVECTOR world;
-                sceVu0FVECTOR vector;
-                float         offset[4] = {0.0f, 0.0f, 0.0f, 1.0f};
-                CFrame       *hand = NowWeapon->frame->SearchFrame("eff30");
-
-                if (hand != nullptr) {
-                    hand->GetWorldPosition(world, offset);
-
-                    if (lockOnTargetFlag == 0) {
-                        float y = CharaMain.GetRotation()->y;
-
-                        setShotVector(vector, 5.0f, y, 0.0f);
-                    } else {
-                        vector[0] = BtActStatus.target_position[0] - world[0];
-                        vector[1] = BtActStatus.target_position[1] - world[1];
-                        vector[2] = BtActStatus.target_position[2] - world[2];
-                        sceVu0Normalize(vector, vector);
-                        vector[0] *= 5.0f;
-                        vector[1] *= 5.0f;
-                        vector[2] *= 5.0f;
-                    }
-
-                    SpawnShot(world, vector, damage);
-
-                    BtActStatus.frames_since_attack = 0;
-                }
-
-                SwordDmgCheck1(1.0f, 0);
-            }
-        } else {
-            if (now > 21.0f && now < 21.5f) {
-                SndSePlay(SE_CHARA_ACTION_2, -1, 0);
-                SndSePlay(SE_CHARA_SHOUT_2, -1, 0);
-
-                sceVu0FVECTOR world;
-                sceVu0FVECTOR vector;
-                float         offset[4] = {0.0f, 0.0f, 0.0f, 1.0f};
-                CFrame       *hand = NowWeapon->frame->SearchFrame("eff30");
-
-                if (hand != nullptr) {
-                    hand->GetWorldPosition(world, offset);
-                    setShotVector(vector, 3.5f, viewAngleH__2, viewAngleV__2);
-
-                    SpawnShot(world, vector, damage);
-
-                    BtActStatus.frames_since_attack = 0;
-                }
-
-                SwordDmgCheck1(1.0f, 0);
-            }
-        }
 
         auto end = static_cast<float>(chara->motion_type.motion_info[13].end);
 
@@ -4584,6 +4539,16 @@ void BattleActionShotRuby(CCharacter *chara, int aimed, float scale, int repeat)
 void BattleActionPlay_Ruby(CCharacter *chara, int aimed) {
     float now = chara->motion_type.state.time;
     int   element = NowWeaponHave->best_elem;
+    int   damage = NowWeaponHave->attack;
+
+    // A poisoned weapon hits twice as hard.
+    if (StatusErrCheck(AILMENT_STAMINA) != 0) {
+        damage *= 2;
+    }
+
+    // Its actions' events: the spells (a full charge's twin, a short one's later single), the charge's glow put out, their sounds and the
+    // staff's wear.
+    PlayActionEvents(combat::Character::Ruby, *chara, aimed != 0, damage);
 
     if (BtActStatus.action_no == 11) {
         if (GamePad.On(PadInput_OK) == 0) {
@@ -4594,7 +4559,7 @@ void BattleActionPlay_Ruby(CCharacter *chara, int aimed) {
         ruby_effect_id = -1;
 
         // Holding the button past the wind-up starts a charge; the shot leaves either way.
-        if (now >= 126.0f && now < 126.3f && BtActStatus.action_step == 0) {
+        if (InAction(*chara, 11, 6.0, 6.3, true) && BtActStatus.action_step == 0) {
             sceVu0FVECTOR pos;
             sceVu0FVECTOR aim;
 
@@ -4603,14 +4568,6 @@ void BattleActionPlay_Ruby(CCharacter *chara, int aimed) {
             BtActStatus.charge_time = 0.0f;
             ruby_effect_id = NowMainEffect->Set(pos, aim, 3, element, 0, chara->frame->SearchFrame("item"), 0);
             NowMainEffect->SetLoop(1);
-        }
-
-        if (now >= 128.0f && now < 128.3f) {
-            BattleActionShotRuby(chara, aimed, 1.0f, 0);
-            BtActStatus.frames_since_attack = 0;
-            SwordDmgCheck1(0.8f, 0);
-            SndSePlay(SE_CHARA_ACTION, -1, 0);
-            SndSePlay(SE_CHARA_SHOUT, -1, 0);
         }
 
         auto end = static_cast<float>(chara->motion_type.motion_info[11].end);
@@ -4644,48 +4601,6 @@ void BattleActionPlay_Ruby(CCharacter *chara, int aimed) {
 
     if (BtActStatus.action_no == 16) {
         BtActStatus.motion_no = 16;
-
-        // A full charge throws two shots; a short one throws a single
-        // stronger shot a little later.
-        if (BtActStatus.charge_time >= 60.0f) {
-            if (now >= 216.0f && now < 217.5f && ruby_effect_id != -1) {
-                NowMainEffect->OffEffect(ruby_effect_id);
-                ruby_effect_id = -1;
-            }
-
-            if (aimed == 0) {
-                if (now >= 216.0f && now < 216.4f) {
-                    BattleActionShotRuby(chara, aimed, 2.2f, 0);
-                    BattleActionShotRuby(chara, aimed, 2.2f, 1);
-                    BtActStatus.frames_since_attack = 0;
-                    SwordDmgCheck1(1.8f, 0);
-                    SndSePlay(SE_CHARA_ACTION, -1, 0);
-                    SndSePlay(SE_CHARA_SHOUT_3, -1, 0);
-                }
-            } else {
-                if (now >= 216.0f && now < 216.3f) {
-                    BattleActionShotRuby(chara, aimed, 2.2f, 0);
-                    BattleActionShotRuby(chara, aimed, 2.2f, 1);
-                    BtActStatus.frames_since_attack = 0;
-                    SwordDmgCheck1(1.8f, 0);
-                    SndSePlay(SE_CHARA_ACTION, -1, 0);
-                    SndSePlay(SE_CHARA_SHOUT_3, -1, 0);
-                }
-            }
-        } else {
-            if (now >= 216.5f && now < 217.5f && ruby_effect_id != -1) {
-                NowMainEffect->OffEffect(ruby_effect_id);
-                ruby_effect_id = -1;
-            }
-
-            if (now >= 216.5f && now < 216.9f) {
-                BattleActionShotRuby(chara, aimed, 1.5f, 0);
-                BtActStatus.frames_since_attack = 0;
-                SwordDmgCheck1(1.2f, 0);
-                SndSePlay(SE_CHARA_ACTION, -1, 0);
-                SndSePlay(SE_CHARA_SHOUT_3, -1, 0);
-            }
-        }
 
         auto end = static_cast<float>(chara->motion_type.motion_info[16].end);
 
@@ -4749,6 +4664,9 @@ void BattleActionPlay_Ozumond(int aimed) {
     }
 
     float drain = 1.5f - 0.01f * static_cast<float>(NowWeaponHave->speed);
+
+    // His actions' events (none of retail's: his gun fires by ticks, below).
+    PlayActionEvents(combat::Character::Osmond, aimed != 0 ? CharaHand : CharaMain, aimed != 0, damage);
 
     if (BtActStatus.action_no != 11) {
         return;
@@ -4837,6 +4755,9 @@ void BattleActionPlay_Ozumond_H(int aimed) {
         damage *= 2;
     }
 
+    // His actions' events (none of retail's: his gun fires by ticks, below).
+    PlayActionEvents(combat::Character::Osmond, aimed != 0 ? CharaHand : CharaMain, aimed != 0, damage);
+
     if (BtActStatus.action_no != 11) {
         return;
     }
@@ -4902,6 +4823,9 @@ void BattleActionPlay_Ozumond_F(int aimed) {
     if (StatusErrCheck(AILMENT_STAMINA) != 0) {
         damage *= 2;
     }
+
+    // His actions' events (none of retail's: his flame fires by ticks, below).
+    PlayActionEvents(combat::Character::Osmond, aimed != 0 ? CharaHand : CharaMain, aimed != 0, damage);
 
     if (BtActStatus.action_no == 0) {
         BtActStatus.motion_no = 11;

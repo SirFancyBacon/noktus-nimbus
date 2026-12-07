@@ -19,6 +19,7 @@
 #include <tuple>
 
 #include "boxvu0.hpp"
+#include "combat/trace.hpp"
 #include "camera.hpp"
 #include "dataread.hpp"
 #include "editatra.hpp"
@@ -2412,6 +2413,9 @@ int SndSoundSyncBG() {
 }
 
 void SndSePlay(int se_no, int vol, int voice) {
+    if (combat::trace::On()) {
+        combat::trace::Say(std::format("sound {}", se_no));
+    }
     const SND_SE_INFO *info = GetSeInfo(se_no);
 
     if (info != nullptr) {

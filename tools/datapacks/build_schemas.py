@@ -649,55 +649,127 @@ add(gameplay(
 # ---- combat_actions (port/src/combat/actions.cpp) ----
 
 FRAME = {"type": "number"}
-COMBAT_EVENT = {
-    "description": "One event of an action's track: its frames are the action's own, from its first in the character's key table (combat::Event).",
-    "type": "object",
-    "properties": {
-        "type": {"description": "attack (spheres at the held weapon's points) or sound.", "enum": ["attack", "sound"]},
-        "from": {**FRAME, "description": "Its first frame, from the action's first (before it where negative)."},
-        "to": {**FRAME, "description": "Its last frame, included."},
-        "until": {**FRAME, "description": "The frame it ends short of, in place of to."},
-        "points": {"description": "An attack's spheres: the held weapon's frames they sit at, one sphere each, in turn (\"dcol1\").", "type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
-        "radius": {"description": "An attack's spheres' radius.", "type": "number", "exclusiveMinimum": 0, "maximum": 1000},
+KNOCKBACK = {"description": "How hard the hit throws what it hits back, from where the character stands; none if left out.", "type": "object",
+             "properties": {"speed": {"type": "number", "minimum": 0, "maximum": 100}, "decay": {"type": "number", "minimum": 0, "maximum": 100}},
+             "required": ["speed", "decay"], "additionalProperties": False}
+SHOT_DAMAGE = {"description": "The shot's damage as a share of the weapon's (1 if left out).", "type": "number", "minimum": 0, "maximum": 100}
+SHOT_POINT = {"description": "The held weapon's frame it leaves from (\"eff30\", \"dcol0\").", "type": "string", "minLength": 1}
+# Each shot: its fields and those it needs.
+SHOTS = {
+    "pebble": ({"point": SHOT_POINT, "speed": {"description": "Its speed (retail's 5, or 3.5 aimed).", "type": "number", "minimum": 0, "maximum": 100},
+                "damage": SHOT_DAMAGE}, ["point", "speed"]),
+    "shockwave": ({"point": SHOT_POINT, "damage": SHOT_DAMAGE, "knockback": {**KNOCKBACK, "description": "Set on the last hit record, from where the character stands."}}, ["point"]),
+    "spell": ({"damage": SHOT_DAMAGE, "twin": {"description": "Its echo fired after it, along its path.", "type": "boolean"}}, []),
+}
+COMBAT_KINDS = {
+    "attack": ({
+        "points": {"description": "Its spheres: the held weapon's frames they sit at, one sphere each, in turn (\"dcol1\").", "type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
+        "radius": {"description": "Its spheres' radius.", "type": "number", "exclusiveMinimum": 0, "maximum": 1000},
         "damage": {"description": "What the attack's damage is multiplied by, from this event on in the tick (1 if left out).", "type": "number", "minimum": 0, "maximum": 100},
         "attack": {"description": "The hit's attack number: 0 a swing, 1 a charge's run, 2 a charge, 3 a special (0 if left out).", "type": "integer", "minimum": 0, "maximum": 9},
-        "knockback": {"description": "How hard the hit throws what it hits back, from where the character stands; none if left out.", "type": "object",
-                      "properties": {"speed": {"type": "number"}, "decay": {"type": "number"}}, "required": ["speed", "decay"], "additionalProperties": False},
-        "sound": {"description": "A sound's number (the game's sound effects).", "type": "integer", "minimum": 0, "maximum": 65535},
-    },
-    "required": ["type", "from"],
-    "oneOf": [{"required": ["to"]}, {"required": ["until"]}],
-    "allOf": [
-        {"if": {"properties": {"type": {"const": "attack"}}}, "then": {"required": ["points", "radius"]}},
-        {"if": {"properties": {"type": {"const": "sound"}}}, "then": {"required": ["sound"]}},
-    ],
-    "additionalProperties": False,
+        "knockback": KNOCKBACK,
+    }, ["points", "radius"]),
+    "sound": ({"sound": {"description": "The game's sound effect of that number.", "type": "integer", "minimum": 0, "maximum": 65535}}, ["sound"]),
+    "trail": ({
+        "hold": {"description": "Ticks the held weapon's trail is laid at full strength.", "type": "integer", "minimum": 0, "maximum": 3600},
+        "fade": {"description": "How fast it fades while held (retail's 16 to 32).", "type": "number", "minimum": 1, "maximum": 1000},
+        "fade_out": {"description": "How fast it fades once the hold is over.", "type": "number", "minimum": 1, "maximum": 1000},
+    }, ["hold", "fade", "fade_out"]),
+    "move": ({
+        "power": {"description": "How hard the action pushes the character along, forward (retail's 0.17 to 0.25; 0 stops it).", "type": "number", "minimum": -100, "maximum": 100},
+        "decay": {"description": "What a tick takes from the push.", "type": "number", "minimum": 0, "maximum": 100},
+    }, ["power", "decay"]),
+    "shake": ({
+        "height": {"description": "The camera shake's height.", "type": "number", "minimum": 0, "maximum": 100},
+        "decay": {"description": "What a tick takes from it.", "type": "number", "minimum": 0, "maximum": 100},
+        "frames": {"description": "Its ticks.", "type": "integer", "minimum": 0, "maximum": 3600},
+    }, ["height", "decay", "frames"]),
+    "leap": ({
+        "gravity": {"description": "The pull a tick (Toan's 0.1).", "type": "number", "minimum": 0.001, "maximum": 10},
+        "frames": {"description": "Ticks until the character lands (Toan's 40).", "type": "number", "minimum": 1, "maximum": 3600},
+    }, ["gravity", "frames"]),
+    "wear": ({"amount": {"description": "Wear on the held weapon (its durability's loss, as a swing's).", "type": "number", "minimum": 0, "maximum": 100}}, ["amount"]),
+    "shot": ({}, ["shot"]),
+    "end_charge_glow": ({}, []),
 }
+WINDOW = {
+    "from": {**FRAME, "description": "Its first frame, from the action's first (before it where negative), included."},
+    "after": {**FRAME, "description": "The frame it starts just after, in place of from."},
+    "to": {**FRAME, "description": "Its last frame, included."},
+    "until": {**FRAME, "description": "The frame it ends short of, in place of to."},
+    "in_action": {"description": "Plays only while the character's logic is in this action (its number), not just while its frames play; retail's trails, moves, leap and shots were so.", "type": "boolean"},
+}
+CHARGE = {"charge": {"description": "Plays on a spell charged its whole 60 ticks (full) or let go sooner (short) alone.", "enum": ["full", "short"]}}
+
+
+def combat_event(ruby):
+    """An event of a track: Ruby's may hold a charge, a spell and end_charge_glow, which are hers alone (combat::Event)."""
+    kinds = {kind: value for kind, value in COMBAT_KINDS.items() if ruby or kind != "end_charge_glow"}
+    shots = {shot: value for shot, value in SHOTS.items() if ruby or shot != "spell"}
+    common = {**WINDOW, **(CHARGE if ruby else {})}
+    branches = []
+    for kind, (fields, needed) in kinds.items():
+        allowed = {key: True for key in ["type", *common, *fields]}
+        if kind == "shot":
+            branches.append({"if": {"properties": {"type": {"const": "shot"}}, "required": ["type"]}, "then": {"required": ["shot"]}})
+        if kind != "shot":
+            branches.append({"if": {"properties": {"type": {"const": kind}}, "required": ["type"]},
+                             "then": {"properties": {**allowed, **fields}, "required": needed, "additionalProperties": False}})
+            continue
+        for shot, (shot_fields, shot_needed) in shots.items():
+            branches.append({"if": {"properties": {"type": {"const": "shot"}, "shot": {"const": shot}}, "required": ["type", "shot"]},
+                             "then": {"properties": {**allowed, "shot": True, **{key: True for key in shot_fields}, **shot_fields},
+                                      "required": shot_needed, "additionalProperties": False}})
+    return {
+        "description": "One event of an action's track: its frames are the action's own, from its first in the character's key table (combat::Event).",
+        "type": "object",
+        "properties": {
+            "type": {"description": "attack (spheres at the held weapon's points), sound, trail (the held weapon's), move (a push along), shake (the camera), leap (straight up), wear (on the held weapon), shot" + (", or end_charge_glow (puts out the glow her charge lit)." if ruby else "."), "enum": list(kinds)},
+            "shot": {"description": "pebble (Xiao's: from point, forward, at the locked target or along the aimed view, at speed)" + (", spell (hers: from her own weapon frame; twin fires its echo after it)" if ruby else "") + " or shockwave (Goro's: from point, up, its knockback on the last hit record).", "enum": list(shots)},
+            **common,
+        },
+        "required": ["type"],
+        "allOf": [
+            {"oneOf": [{"required": ["from"]}, {"required": ["after"]}]},
+            {"oneOf": [{"required": ["to"]}, {"required": ["until"]}]},
+            *branches,
+        ],
+    }
+
+
+def combat_actions(ruby):
+    return {"type": "array", "items": {
+        "type": "object",
+        "properties": {
+            "action": {"description": "The action's number in the key table (its configuration's KEY lines, from 0).", "type": "integer", "minimum": 0, "maximum": 255},
+            "name": {"description": "The action's name in the key table, for the reader.", "type": "string"},
+            "events": {"type": "array", "items": {"$ref": "#/$defs/combat_event_ruby" if ruby else "#/$defs/combat_event"}},
+        },
+        "required": ["action", "events"],
+        "additionalProperties": False,
+    }}
 add(gameplay(
     "combat_actions", "Noktus combat actions",
-    "gameplay/combat/actions.json: each character's actions' event tracks, their attacks and sounds (combat::LoadActions). The highest-priority usable document wins whole; with none in a pack or the data, the copy shipped beside the game.",
+    "gameplay/combat/actions.json: each character's actions' event tracks: attacks, shots, sounds, trails, moves, leaps, shakes and wear (combat::LoadActions). The highest-priority usable document wins whole; with none in a pack or the data, the copy shipped beside the game.",
     {
         "characters": {
             "description": "Each character's actions, by name.",
             "type": "object",
             "propertyNames": {"enum": ["toan", "xiao", "goro", "ruby", "ungaga", "osmond"]},
-            "additionalProperties": {
-                "type": "object",
-                "properties": {"actions": {"type": "array", "items": {
+            "properties": {
+                name: {
                     "type": "object",
                     "properties": {
-                        "action": {"description": "The action's number in the character's key table (its configuration's KEY lines, from 0).", "type": "integer", "minimum": 0, "maximum": 255},
-                        "name": {"description": "The action's name in the key table, for the reader.", "type": "string"},
-                        "events": {"type": "array", "items": {"$ref": "#/$defs/combat_event"}},
+                        "actions": {**combat_actions(name == "ruby"), "description": "Its actions, numbered by its model's key table."},
+                        **({"aimed_actions": {**combat_actions(name == "ruby"), "description": "The aimed view's, numbered by its hands' key table (hand_up)."}} if aims else {}),
                     },
-                    "required": ["action", "events"],
+                    "required": ["actions"],
                     "additionalProperties": False,
-                }}},
-                "required": ["actions"],
-                "additionalProperties": False,
+                }
+                for name, aims in (("toan", False), ("xiao", True), ("goro", False), ("ruby", True), ("ungaga", False), ("osmond", True))
             },
         },
-    }, ["characters"], defs={"combat_event": COMBAT_EVENT},
+    }, ["characters"], defs={"combat_event": combat_event(False), "combat_event_ruby": combat_event(True)},
 ))
 
 # ---- dungeon_loot (port/src/dungeon/loot.cpp) ----

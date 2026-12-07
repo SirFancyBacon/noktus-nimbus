@@ -3,6 +3,9 @@
 #include <libvu0.h>
 
 #include <array>
+#include <format>
+
+#include "combat/trace.hpp"
 
 #include "frame.hpp"
 #include "mglib.hpp"
@@ -22,6 +25,9 @@ void CWeaponEffect::InitSet(CFrame *frame, char *root_name, char *tip_name) {
 }
 
 void CWeaponEffect::Set(int hold, float fade, float fade_out) {
+    if (combat::trace::On()) {
+        combat::trace::Say(std::format("trail hold {} fade {:.9g} fade out {:.9g}", hold, fade, fade_out));
+    }
     sceVu0FVECTOR centre = {0.0f, 0.0f, 0.0f, 1.0f};
 
     if (root == nullptr || tip == nullptr) {

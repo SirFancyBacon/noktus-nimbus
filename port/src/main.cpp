@@ -85,6 +85,7 @@ struct Options {
     int          height = 0;
     const char  *jump = nullptr;
     const char  *give = nullptr;
+    const char  *party = nullptr;
     const char  *town_menu = nullptr;
     const char  *town_dungeon = nullptr;
     const char  *town_clock = nullptr;
@@ -111,7 +112,7 @@ Options g_options;
                  " [--width W] [--height H]"
                  " [--offscreen]\n"
                  " [--show-fps] [--jump MODE[:MAP]] [--fast-load]\n"
-                 "          [--give ITEM,...]\n"
+                 "          [--give ITEM,...] [--party N]\n"
                  "  --data DIR         extracted game data or its sibling data.zip (default: DC_DATA,\n"
                  "                     then ./data, then data/ beside the executable)\n"
                  "  --save DIR         saves and config.json (default: DC_SAVE, then\n"
@@ -139,6 +140,7 @@ Options g_options;
                  "  --fast-load        loading-screen holds and fades of a few ticks (DC_FAST_LOAD=1)\n"
                  "  --give ITEM,...    give the party these item and weapon numbers, or custom item IDs, when a\n"
                  "                     town or dungeon starts, unless it holds them (DC_GIVE); see docs/PC.md\n"
+                 "  --party N          make the party up to N members (1-6) when a town or dungeon starts (DC_PARTY)\n"
                  "  --town-menu N      open town menu N once a town walks: 8 fish exchange, 9 bait board,\n"
                  "                     10 fishing records, 11 rods board (DC_TOWN_MENU)\n"
                  "  --town-event N     raise town program N the first time Cross goes down in a town (DC_TOWN_EVENT)\n"
@@ -191,6 +193,8 @@ Options ParseOptions(int argc, const char **argv) {
             options.jump = value();
         } else if (arg == "--give") {
             options.give = value();
+        } else if (arg == "--party") {
+            options.party = value();
         } else if (arg == "--town-menu") {
             options.town_menu = value();
         } else if (arg == "--town-event") {
@@ -459,6 +463,13 @@ int Run(int argc, const char **argv) {
         std::fprintf(stderr, "bad --give: %s\n", options.give);
         std::exit(kExitUsage);
     }
+    if (options.party == nullptr) {
+        options.party = std::getenv("DC_PARTY");
+    }
+    if (options.party != nullptr && *options.party != '\0' && !GameSetParty(options.party)) {
+        std::fprintf(stderr, "bad --party: %s (1 to 6)\n", options.party);
+        std::exit(kExitUsage);
+    }
     if (options.town_menu == nullptr) {
         options.town_menu = std::getenv("DC_TOWN_MENU");
     }
@@ -515,7 +526,9 @@ int Run(int argc, const char **argv) {
         std::fprintf(stderr, "bad --jump: %s\n", options.jump);
         std::exit(kExitUsage);
     }
-    GameSetAutosave(!options.headless && (options.jump == nullptr || *options.jump == '\0'));
+    // The gifting hooks change the save they load, so a run with them never writes the autosave.
+    const auto set = [](const char *value) { return value != nullptr && *value != '\0'; };
+    GameSetAutosave(!options.headless && !set(options.jump) && !set(options.give) && !set(options.party));
     const char *fast_load = std::getenv("DC_FAST_LOAD");
     GameSetFastLoad(options.fast_load || (fast_load != nullptr && *fast_load != '\0' && *fast_load != '0'));
     RequireCurrentData(options.headless);

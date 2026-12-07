@@ -1,0 +1,40 @@
+# The floor select from the autosave (with --party 6), the party menu to Goro (2 left), then a swing, then a held charge let go (his smash and its shockwave):
+# the combat trace's fight (fight.py, docs/COMBAT_ACTIONS.md).
+0
+300 select l2
+306 select l2 r1
+312
+320 left
+323
+326 left
+329
+332 left
+335
+338 left
+341
+344 left
+347
+350 left
+353
+396 cross
+402
+456 cross
+462
+516 cross
+522
+576 cross
+582
+1000 select
+1006
+1100 left
+1106
+1140 left
+1146
+1220 cross
+1226
+1500 cross
+1506
+1800 cross
+1880
+2200 cross
+2206

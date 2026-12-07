@@ -185,6 +185,12 @@ void GameSetFastLoad(bool fast);
 bool GameSetGive(const char *list);
 
 /**
+ * Test hook: the party is made up to `size` members (1 to 6, in the game's order) whenever a town or dungeon starts, each one missing
+ * joining as the battle menu's debug joins them, with their first weapon; false for anything else.
+ */
+bool GameSetParty(const char *size);
+
+/**
  * Whether the autosave may be written, with game.autosave on; off for headless and --jump runs. A
  * town that starts without an event writes it, and so does each dungeon floor as it starts.
  */

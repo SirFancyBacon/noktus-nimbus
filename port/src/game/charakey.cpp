@@ -1,7 +1,7 @@
 #include "common.h"
 
-/* The per-character special-attack key handlers: Toan's, Ungaga's and Goro's,
- * with the two helpers they share. */
+/* The per-character attack key handlers: Toan's, Ungaga's and Goro's. Their
+ * timing is their actions' events (game/action_events.hpp). */
 
 #include <algorithm>
 #include <array>
@@ -18,6 +18,7 @@
 #include "character.hpp"
 #include "clothread.hpp"
 #include "collisiondata.hpp"
+#include "action_events.hpp"
 #include "combat/actions.hpp"
 #include "combat/trace.hpp"
 #include "dataread.hpp"
@@ -34,79 +35,6 @@
 #include "weaponeffect.hpp"
 
 namespace dc::game {
-
-namespace {
-
-// Tags the hit just set on NowColData with the held weapon's stats, its owner and attack kind.
-void basic_damage(int kind, int owner) {
-    auto &hit = NowColData->hit[NowColData->now_hit];
-
-    hit.vs_monster = NowWeaponHave->vs_monster;
-    hit.weapon_flags = NowWeaponHave->flags;
-    hit.flags = GetWeaponElementAttr(NowWeaponHave->best_elem);
-    hit.owner = owner;
-    hit.attack_no = kind;
-    if (combat::trace::On()) {
-        combat::trace::Say(std::format("hit's owner {} attack {} flags {} weapon flags {}", owner, kind, hit.flags, hit.weapon_flags));
-    }
-}
-
-// An action's first frame in the playing character's key table (its configuration's KEY lines, ended by a row of -1): none past its end.
-std::optional<float> ActionStart(int action) {
-    const MOTION_INFO *keys = CharaMain.motion_type.motion_info;
-    if (keys == nullptr || action < 0 || action > 255) {
-        return std::nullopt;
-    }
-    for (int i = 0; i <= action; i++) {
-        if (keys[i].start == -1 && keys[i].end == -1) {
-            return std::nullopt;
-        }
-    }
-    return static_cast<float>(keys[action].start);
-}
-
-// The events of the playing character's actions at `time` (combat/actions.hpp, its actions' document): each attack a sphere at each of the
-// held weapon's points, with the hit's owner and attack number and its knockback from where the character stands, and each sound played,
-// in the document's order. An attack's damage scale changes `damage` from then on, as retail's code did.
-void PlayActionEvents(combat::Character character, float time, int &damage) {
-    sceVu0FVECTOR chara_pos;
-    sceVu0CopyVector(chara_pos, CharaMain.pos);
-    for (const combat::Event *event : combat::ActiveEvents(character, time, ActionStart)) {
-        if (event->type == combat::Event::Type::Sound) {
-            if (combat::trace::On()) {
-                combat::trace::Say(std::format("sound {} at {:.9g}", event->sound, time));
-            }
-            SndSePlay(event->sound, -1, 0);
-            continue;
-        }
-        if (event->damage != 1.0f) {
-            // As retail's float product; held below an int's top, however many scales a pack's events chain in a tick.
-            damage = static_cast<int>(std::min(static_cast<float>(damage) * event->damage, 2147483520.0f));
-        }
-        for (const std::string &point : event->points) {
-            // A point the held weapon's model hasn't (a pack's document, or a custom model without it) makes no sphere; said once.
-            std::string   name = point;
-            CFrame       *frame = static_cast<CFrameVu1 *>(NowWeapon->frame)->SearchFrame(name.data());
-            if (frame == nullptr) {
-                static std::set<std::string> said;
-                if (said.insert(point).second) {
-                    std::println(stderr, "combat: {}'s attack names a point the held weapon hasn't: {}", combat::CharacterName(character), point);
-                }
-                continue;
-            }
-            sceVu0FVECTOR hit_pos;
-            sceVu0FVECTOR origin = {};
-            frame->GetWorldPosition(hit_pos, origin);
-            NowColData->Set(hit_pos, damage, 1, event->radius, 0.0f, 2, 2, 0, 0);
-            basic_damage(event->attack, static_cast<int>(character));
-            if (event->knockback) {
-                NowColData->SetKickBack(chara_pos, event->knockback->speed, event->knockback->decay, 2);
-            }
-        }
-    }
-}
-
-} // namespace
 
 void ToanKey_On() {
     if (BtActStatus.special_cooldown > 0) {
@@ -160,8 +88,8 @@ void ToanKey_Play() {
         damage *= 2;
     }
 
-    // Its attacks and their sounds, as its actions' events say.
-    PlayActionEvents(combat::Character::Toan, time, damage);
+    // Its actions' events: attacks, sounds, trails and moves.
+    PlayActionEvents(combat::Character::Toan, CharaMain, false, damage);
 
     constexpr std::array swing_motions{0x25, 0x26, 0x27, 0x28};
 
@@ -184,11 +112,6 @@ void ToanKey_Play() {
     sceVu0ApplyMatrix(BtActStatus.move_vector, matrix, forward);
 
     if (BtActStatus.action_no == 0x24) {
-        if (time >= 820.0f && time <= 820.5f) {
-            BtActStatus.move_power = 0.17f;
-            BtActStatus.move_power_decay = 0.0f;
-        }
-
         BtActStatus.motion_no = 0x24;
 
         if (GamePad.On(PadInput_OK) == 0) {
@@ -196,10 +119,6 @@ void ToanKey_Play() {
         }
 
         float end = CharaMain.motion_type.motion_info[0x24].end;
-
-        if (time >= 824.0f && time <= 825) {
-            CWeaponFx.Set(8, 32.0f, 64.0f);
-        }
 
         BtActStatus.combo_window = 1;
 
@@ -249,10 +168,6 @@ void ToanKey_Play() {
 
         float end = CharaMain.motion_type.motion_info[0x25].end;
 
-        if (time >= 832.0f && time <= 833) {
-            CWeaponFx.Set(0xA, 32.0f, 32.0f);
-        }
-
         BtActStatus.combo_window = 1;
 
         if (time >= end - 1.0f && time <= end) {
@@ -294,10 +209,6 @@ void ToanKey_Play() {
         BtActStatus.motion_no = 0x26;
 
         float end = CharaMain.motion_type.motion_info[0x26].end;
-
-        if (time >= 841 && time <= 841.5f) {
-            CWeaponFx.Set(8, 32.0f, 64.0f);
-        }
 
         BtActStatus.combo_window = 1;
 
@@ -341,10 +252,6 @@ void ToanKey_Play() {
 
         float end = CharaMain.motion_type.motion_info[0x27].end;
 
-        if (time >= 849 && time <= 849.5f) {
-            CWeaponFx.Set(0xA, 32.0f, 32.0f);
-        }
-
         BtActStatus.combo_window = 1;
 
         if (time >= end - 1.0f && time <= end) {
@@ -378,16 +285,7 @@ void ToanKey_Play() {
     }
 
     if (BtActStatus.action_no == 0x28) {
-        if (time >= 867.5f && time <= 868.0f) {
-            BtActStatus.move_power = 0.0f;
-            BtActStatus.move_power_decay = 0.0f;
-        }
-
         BtActStatus.motion_no = 0x28;
-
-        if (time >= 861 && time <= 861.5f) {
-            CWeaponFx.Set(0xE, 24.0f, 32.0f);
-        }
 
         float end = CharaMain.motion_type.motion_info[0x28].end;
 
@@ -473,10 +371,6 @@ void ToanKey_Play() {
     }
 
     if (BtActStatus.action_no == 0x18) {
-        if (time >= 720.0f && time <= 720.5f) {
-            CWeaponFx.Set(0x1E, 28.0f, 16.0f);
-        }
-
         BtActStatus.invincible_frames = 0x1770;
         BtActStatus.action_busy = 1;
         BtActStatus.can_act = 0;
@@ -503,22 +397,6 @@ void ToanKey_Play() {
         BtActStatus.invincible_frames = 0x1770;
         BtActStatus.action_busy = 1;
         BtActStatus.can_act = 0;
-
-        if (time >= 187.0f && time < 188.0f) {
-            sceVu0FVECTOR shot_from;
-            sceVu0FVECTOR shot_to;
-
-            sceVu0CopyVector(shot_from, CharaMain.pos);
-            getCharacterVector(shot_to, 0.0f);
-            sceVu0ScaleVectorXYZ(shot_to, shot_to, 16.0f);
-            shot_to[0] += shot_from[0];
-            shot_to[1] = shot_from[1];
-            shot_to[2] += shot_from[2];
-            BtActStatus.jumping = 1;
-            ParabolicInitialVector(&BtActStatus.jump_velocity_x, shot_from, shot_to, 0.1f, 40.0f);
-            BtActStatus.jump_velocity_z = 0.0f;
-            BtActStatus.jump_velocity_x = 0.0f;
-        }
 
         float end = CharaMain.motion_type.motion_info[15].end;
 
@@ -631,8 +509,8 @@ void UngagaKey_Play() {
         damage *= 2;
     }
 
-    // Its attacks and their sounds, as its actions' events say.
-    PlayActionEvents(combat::Character::Ungaga, time, damage);
+    // Its actions' events: attacks, sounds, trails and moves.
+    PlayActionEvents(combat::Character::Ungaga, CharaMain, false, damage);
 
     constexpr std::array swing_motions{0x25, 0x26, 0x27};
 
@@ -643,18 +521,6 @@ void UngagaKey_Play() {
         if (swing_start < time && swing_end > time) {
             BtActStatus.swinging = 1;
         }
-    }
-
-    if (time >= 674 && time <= 674.5f) {
-        CWeaponFx.Set(0x10, 16.0f, 64.0f);
-    }
-
-    if (time >= 686 && time <= 686.5f) {
-        CWeaponFx.Set(0x10, 16.0f, 64.0f);
-    }
-
-    if (time >= 699 && time <= 699.5f) {
-        CWeaponFx.Set(0x10, 16.0f, 64.0f);
     }
 
 
@@ -716,11 +582,6 @@ void UngagaKey_Play() {
     }
 
     if (BtActStatus.action_no == 0x26) {
-        if (time >= 679 && time <= 679.5f) {
-            BtActStatus.move_power = 0.25f;
-            BtActStatus.move_power_decay = 0.0f;
-        }
-
         if (GamePad.On(PadInput_OK) == 0) {
             BtActStatus.action_step = 1;
         }
@@ -760,11 +621,6 @@ void UngagaKey_Play() {
     }
 
     if (BtActStatus.action_no == 0x27) {
-        if (time >= 699 && time <= 699.5f) {
-            BtActStatus.move_power = 0.0f;
-            BtActStatus.move_power_decay = 0.0f;
-        }
-
         if (GamePad.On(PadInput_OK) == 0) {
             BtActStatus.action_step = 1;
         }
@@ -908,34 +764,9 @@ void GoroKey_Play() {
         damage *= 2;
     }
 
-    sceVu0FVECTOR shot_vector = {0.001f, 1.0f, 0.001f, 1.0f};
-    sceVu0FVECTOR hit_pos;
-    sceVu0FVECTOR chara_pos;
-
-    getFramePos(static_cast<CFrameVu1 *>(NowWeapon->frame), "dcol0", hit_pos);
-    sceVu0CopyVector(chara_pos, CharaMain.pos);
-
-    // Its attacks and their sounds, as its actions' events say: the charge's damage scale is the shot's too, on the frame both are.
-    PlayActionEvents(combat::Character::Goro, time, damage);
-
-    if (time >= 482.0f && time < 482.4f) {
-        NowMainEffect->Set(hit_pos, shot_vector, 2, -1, 0, nullptr, -1);
-        NowMainEffect->SetWepStatus(NowWeaponHave->flags);
-        NowMainEffect->SetVsMonster(NowWeaponHave->vs_monster);
-        NowMainEffect->SetDmg(static_cast<int>(1.2f * static_cast<float>(damage)));
-        NowMainEffect->SetWait(45);
-        NowMainEffect->SetAttribute(GetWeaponElementAttr(NowWeaponHave->best_elem));
-        NowColData->SetKickBack(chara_pos, 2.5f, 0.1f, 2);
-        BtActStatus.camera_shake = 8.0f;
-        BtActStatus.camera_shake_decay = 0.1f;
-        BtActStatus.camera_shake_frames = 30;
-    }
-
-    if (time >= 103.0f && time < 103.4f) {
-        BtActStatus.camera_shake = 2.0f;
-        BtActStatus.camera_shake_decay = 0.01f;
-        BtActStatus.camera_shake_frames = 20;
-    }
+    // Its actions' events: attacks, sounds, moves, its shockwave and camera shakes; the charge's damage scale is the shockwave's too, on the
+    // frame both are.
+    PlayActionEvents(combat::Character::Goro, CharaMain, false, damage);
 
     sceVu0FVECTOR forward = {0.0f, 0.0f, 1.0f, 1.0f};
     sceVu0FVECTOR rotation;
@@ -947,11 +778,6 @@ void GoroKey_Play() {
     sceVu0ApplyMatrix(BtActStatus.move_vector, matrix, forward);
 
     if (BtActStatus.action_no == 0x24) {
-        if (time >= 94.5f && time <= 95.0f) {
-            BtActStatus.move_power = 0.25f;
-            BtActStatus.move_power_decay = 0.01f;
-        }
-
         BtActStatus.motion_no = 0x24;
 
         if (GamePad.On(PadInput_OK) == 0) {
@@ -962,7 +788,7 @@ void GoroKey_Play() {
 
         BtActStatus.combo_window = 1;
 
-        if (time >= 95.0f && time <= 95.5f && BtActStatus.action_step == 0) {
+        if (InAction(CharaMain, 0x24, 5.0, 5.5) && BtActStatus.action_step == 0) {
             BtActStatus.action_step = 0;
             BtActStatus.motion_no = 13;
             BtActStatus.action_no = 13;

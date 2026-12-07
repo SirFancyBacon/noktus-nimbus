@@ -22,6 +22,7 @@
 #include "app/presence.hpp"
 #include "battle_globals.hpp"
 #include "battlemenu.hpp"
+#include "menu_misc.hpp"
 #include "battlemenu/main_ring.hpp"
 #include "btsysscript.hpp"
 #include "combat/actions.hpp"
@@ -153,6 +154,8 @@ bool g_debug_r3_held = false;
 
 // Retail's numbers, or custom items' IDs, which have numbers only once the items load.
 std::vector<std::string> g_give;
+// The party --party asks for; 0 for as the save has it.
+int g_party;
 
 bool Holds(CDngStatusData &status, int item) {
     if (item::KindOf(item) == item::Kind::Weapon) {
@@ -174,10 +177,18 @@ void GiveOnArrival() {
     static int last_mode = -1;
     bool       arrived = mode != last_mode && (mode == GAME_MODE_EDIT || mode == GAME_MODE_DUNGEON);
     last_mode = mode;
-    if (!arrived || g_give.empty() || SaveData == nullptr) {
+    if (!arrived || (g_give.empty() && g_party == 0) || SaveData == nullptr) {
         return;
     }
     CDngStatusData &status = *SaveData->GetDngStatus();
+    // Each one missing joins as the battle menu's debug joins them: their first weapon, equipped, and their name.
+    while (status.party_size < g_party) {
+        const int chara = status.party_size++;
+        status.GetItem(GetDefaultWeaponNo(chara) + 1, 0);
+        status.equipped_weapon_slot[chara] = 0;
+        EquipDefaultWeapon(chara);
+        NameDefaultSet(chara);
+    }
     for (const std::string &given : g_give) {
         int item = 0;
         if (given.find(':') == std::string::npos) {
@@ -683,6 +694,17 @@ void GameApplyLoopResult(int loop_mode, int result) {
             }
             break;
     }
+}
+
+bool GameSetParty(const char *size) {
+    const std::string_view digits = size;
+    int                    value = 0;
+    auto [end, error] = std::from_chars(digits.data(), digits.data() + digits.size(), value);
+    if (error != std::errc{} || end != digits.data() + digits.size() || value < 1 || value > 6) {
+        return false;
+    }
+    g_party = value;
+    return true;
 }
 
 bool GameSetGive(const char *list) {

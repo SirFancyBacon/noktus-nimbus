@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/SirFancyBacon/noktus-nimbus/main/tools/datapacks/schema/combat_actions.schema.json",
   "title": "Noktus combat actions",
-  "description": "gameplay/combat/actions.json: each character's actions' event tracks, their attacks and sounds (combat::LoadActions). The highest-priority usable document wins whole; with none in a pack or the data, the copy shipped beside the game.",
+  "description": "gameplay/combat/actions.json: each character's actions' event tracks: attacks, shots, sounds, trails, moves, leaps, shakes and wear (combat::LoadActions). The highest-priority usable document wins whole; with none in a pack or the data, the copy shipped beside the game.",
   "type": "object",
   "properties": {
     "schema_version": {
@@ -25,43 +25,331 @@
           "osmond"
         ]
       },
-      "additionalProperties": {
-        "type": "object",
-        "properties": {
-          "actions": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "action": {
-                  "description": "The action's number in the character's key table (its configuration's KEY lines, from 0).",
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 255
-                },
-                "name": {
-                  "description": "The action's name in the key table, for the reader.",
-                  "type": "string"
-                },
-                "events": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/$defs/combat_event"
+      "properties": {
+        "toan": {
+          "type": "object",
+          "properties": {
+            "actions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "description": "The action's number in the key table (its configuration's KEY lines, from 0).",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 255
+                  },
+                  "name": {
+                    "description": "The action's name in the key table, for the reader.",
+                    "type": "string"
+                  },
+                  "events": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/combat_event"
+                    }
                   }
-                }
+                },
+                "required": [
+                  "action",
+                  "events"
+                ],
+                "additionalProperties": false
               },
-              "required": [
-                "action",
-                "events"
-              ],
-              "additionalProperties": false
+              "description": "Its actions, numbered by its model's key table."
             }
-          }
+          },
+          "required": [
+            "actions"
+          ],
+          "additionalProperties": false
         },
-        "required": [
-          "actions"
-        ],
-        "additionalProperties": false
+        "xiao": {
+          "type": "object",
+          "properties": {
+            "actions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "description": "The action's number in the key table (its configuration's KEY lines, from 0).",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 255
+                  },
+                  "name": {
+                    "description": "The action's name in the key table, for the reader.",
+                    "type": "string"
+                  },
+                  "events": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/combat_event"
+                    }
+                  }
+                },
+                "required": [
+                  "action",
+                  "events"
+                ],
+                "additionalProperties": false
+              },
+              "description": "Its actions, numbered by its model's key table."
+            },
+            "aimed_actions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "description": "The action's number in the key table (its configuration's KEY lines, from 0).",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 255
+                  },
+                  "name": {
+                    "description": "The action's name in the key table, for the reader.",
+                    "type": "string"
+                  },
+                  "events": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/combat_event"
+                    }
+                  }
+                },
+                "required": [
+                  "action",
+                  "events"
+                ],
+                "additionalProperties": false
+              },
+              "description": "The aimed view's, numbered by its hands' key table (hand_up)."
+            }
+          },
+          "required": [
+            "actions"
+          ],
+          "additionalProperties": false
+        },
+        "goro": {
+          "type": "object",
+          "properties": {
+            "actions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "description": "The action's number in the key table (its configuration's KEY lines, from 0).",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 255
+                  },
+                  "name": {
+                    "description": "The action's name in the key table, for the reader.",
+                    "type": "string"
+                  },
+                  "events": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/combat_event"
+                    }
+                  }
+                },
+                "required": [
+                  "action",
+                  "events"
+                ],
+                "additionalProperties": false
+              },
+              "description": "Its actions, numbered by its model's key table."
+            }
+          },
+          "required": [
+            "actions"
+          ],
+          "additionalProperties": false
+        },
+        "ruby": {
+          "type": "object",
+          "properties": {
+            "actions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "description": "The action's number in the key table (its configuration's KEY lines, from 0).",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 255
+                  },
+                  "name": {
+                    "description": "The action's name in the key table, for the reader.",
+                    "type": "string"
+                  },
+                  "events": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/combat_event_ruby"
+                    }
+                  }
+                },
+                "required": [
+                  "action",
+                  "events"
+                ],
+                "additionalProperties": false
+              },
+              "description": "Its actions, numbered by its model's key table."
+            },
+            "aimed_actions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "description": "The action's number in the key table (its configuration's KEY lines, from 0).",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 255
+                  },
+                  "name": {
+                    "description": "The action's name in the key table, for the reader.",
+                    "type": "string"
+                  },
+                  "events": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/combat_event_ruby"
+                    }
+                  }
+                },
+                "required": [
+                  "action",
+                  "events"
+                ],
+                "additionalProperties": false
+              },
+              "description": "The aimed view's, numbered by its hands' key table (hand_up)."
+            }
+          },
+          "required": [
+            "actions"
+          ],
+          "additionalProperties": false
+        },
+        "ungaga": {
+          "type": "object",
+          "properties": {
+            "actions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "description": "The action's number in the key table (its configuration's KEY lines, from 0).",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 255
+                  },
+                  "name": {
+                    "description": "The action's name in the key table, for the reader.",
+                    "type": "string"
+                  },
+                  "events": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/combat_event"
+                    }
+                  }
+                },
+                "required": [
+                  "action",
+                  "events"
+                ],
+                "additionalProperties": false
+              },
+              "description": "Its actions, numbered by its model's key table."
+            }
+          },
+          "required": [
+            "actions"
+          ],
+          "additionalProperties": false
+        },
+        "osmond": {
+          "type": "object",
+          "properties": {
+            "actions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "description": "The action's number in the key table (its configuration's KEY lines, from 0).",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 255
+                  },
+                  "name": {
+                    "description": "The action's name in the key table, for the reader.",
+                    "type": "string"
+                  },
+                  "events": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/combat_event"
+                    }
+                  }
+                },
+                "required": [
+                  "action",
+                  "events"
+                ],
+                "additionalProperties": false
+              },
+              "description": "Its actions, numbered by its model's key table."
+            },
+            "aimed_actions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "description": "The action's number in the key table (its configuration's KEY lines, from 0).",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 255
+                  },
+                  "name": {
+                    "description": "The action's name in the key table, for the reader.",
+                    "type": "string"
+                  },
+                  "events": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/combat_event"
+                    }
+                  }
+                },
+                "required": [
+                  "action",
+                  "events"
+                ],
+                "additionalProperties": false
+              },
+              "description": "The aimed view's, numbered by its hands' key table (hand_up)."
+            }
+          },
+          "required": [
+            "actions"
+          ],
+          "additionalProperties": false
+        }
       }
     }
   },
@@ -77,15 +365,32 @@
       "type": "object",
       "properties": {
         "type": {
-          "description": "attack (spheres at the held weapon's points) or sound.",
+          "description": "attack (spheres at the held weapon's points), sound, trail (the held weapon's), move (a push along), shake (the camera), leap (straight up), wear (on the held weapon), shot.",
           "enum": [
             "attack",
-            "sound"
+            "sound",
+            "trail",
+            "move",
+            "shake",
+            "leap",
+            "wear",
+            "shot"
+          ]
+        },
+        "shot": {
+          "description": "pebble (Xiao's: from point, forward, at the locked target or along the aimed view, at speed) or shockwave (Goro's: from point, up, its knockback on the last hit record).",
+          "enum": [
+            "pebble",
+            "shockwave"
           ]
         },
         "from": {
           "type": "number",
-          "description": "Its first frame, from the action's first (before it where negative)."
+          "description": "Its first frame, from the action's first (before it where negative), included."
+        },
+        "after": {
+          "type": "number",
+          "description": "The frame it starts just after, in place of from."
         },
         "to": {
           "type": "number",
@@ -95,87 +400,116 @@
           "type": "number",
           "description": "The frame it ends short of, in place of to."
         },
-        "points": {
-          "description": "An attack's spheres: the held weapon's frames they sit at, one sphere each, in turn (\"dcol1\").",
-          "type": "array",
-          "minItems": 1,
-          "items": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        "radius": {
-          "description": "An attack's spheres' radius.",
-          "type": "number",
-          "exclusiveMinimum": 0,
-          "maximum": 1000
-        },
-        "damage": {
-          "description": "What the attack's damage is multiplied by, from this event on in the tick (1 if left out).",
-          "type": "number",
-          "minimum": 0,
-          "maximum": 100
-        },
-        "attack": {
-          "description": "The hit's attack number: 0 a swing, 1 a charge's run, 2 a charge, 3 a special (0 if left out).",
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 9
-        },
-        "knockback": {
-          "description": "How hard the hit throws what it hits back, from where the character stands; none if left out.",
-          "type": "object",
-          "properties": {
-            "speed": {
-              "type": "number"
-            },
-            "decay": {
-              "type": "number"
-            }
-          },
-          "required": [
-            "speed",
-            "decay"
-          ],
-          "additionalProperties": false
-        },
-        "sound": {
-          "description": "A sound's number (the game's sound effects).",
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 65535
+        "in_action": {
+          "description": "Plays only while the character's logic is in this action (its number), not just while its frames play; retail's trails, moves, leap and shots were so.",
+          "type": "boolean"
         }
       },
       "required": [
-        "type",
-        "from"
+        "type"
       ],
-      "oneOf": [
+      "allOf": [
         {
-          "required": [
-            "to"
+          "oneOf": [
+            {
+              "required": [
+                "from"
+              ]
+            },
+            {
+              "required": [
+                "after"
+              ]
+            }
           ]
         },
         {
-          "required": [
-            "until"
+          "oneOf": [
+            {
+              "required": [
+                "to"
+              ]
+            },
+            {
+              "required": [
+                "until"
+              ]
+            }
           ]
-        }
-      ],
-      "allOf": [
+        },
         {
           "if": {
             "properties": {
               "type": {
                 "const": "attack"
               }
-            }
+            },
+            "required": [
+              "type"
+            ]
           },
           "then": {
+            "properties": {
+              "type": true,
+              "from": true,
+              "after": true,
+              "to": true,
+              "until": true,
+              "in_action": true,
+              "points": {
+                "description": "Its spheres: the held weapon's frames they sit at, one sphere each, in turn (\"dcol1\").",
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "radius": {
+                "description": "Its spheres' radius.",
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1000
+              },
+              "damage": {
+                "description": "What the attack's damage is multiplied by, from this event on in the tick (1 if left out).",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "attack": {
+                "description": "The hit's attack number: 0 a swing, 1 a charge's run, 2 a charge, 3 a special (0 if left out).",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9
+              },
+              "knockback": {
+                "description": "How hard the hit throws what it hits back, from where the character stands; none if left out.",
+                "type": "object",
+                "properties": {
+                  "speed": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "decay": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100
+                  }
+                },
+                "required": [
+                  "speed",
+                  "decay"
+                ],
+                "additionalProperties": false
+              }
+            },
             "required": [
               "points",
               "radius"
-            ]
+            ],
+            "additionalProperties": false
           }
         },
         {
@@ -184,16 +518,964 @@
               "type": {
                 "const": "sound"
               }
-            }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "type": true,
+              "from": true,
+              "after": true,
+              "to": true,
+              "until": true,
+              "in_action": true,
+              "sound": {
+                "description": "The game's sound effect of that number.",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 65535
+              }
+            },
+            "required": [
+              "sound"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "trail"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "type": true,
+              "from": true,
+              "after": true,
+              "to": true,
+              "until": true,
+              "in_action": true,
+              "hold": {
+                "description": "Ticks the held weapon's trail is laid at full strength.",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 3600
+              },
+              "fade": {
+                "description": "How fast it fades while held (retail's 16 to 32).",
+                "type": "number",
+                "minimum": 1,
+                "maximum": 1000
+              },
+              "fade_out": {
+                "description": "How fast it fades once the hold is over.",
+                "type": "number",
+                "minimum": 1,
+                "maximum": 1000
+              }
+            },
+            "required": [
+              "hold",
+              "fade",
+              "fade_out"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "move"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "type": true,
+              "from": true,
+              "after": true,
+              "to": true,
+              "until": true,
+              "in_action": true,
+              "power": {
+                "description": "How hard the action pushes the character along, forward (retail's 0.17 to 0.25; 0 stops it).",
+                "type": "number",
+                "minimum": -100,
+                "maximum": 100
+              },
+              "decay": {
+                "description": "What a tick takes from the push.",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              }
+            },
+            "required": [
+              "power",
+              "decay"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "shake"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "type": true,
+              "from": true,
+              "after": true,
+              "to": true,
+              "until": true,
+              "in_action": true,
+              "height": {
+                "description": "The camera shake's height.",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "decay": {
+                "description": "What a tick takes from it.",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "frames": {
+                "description": "Its ticks.",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 3600
+              }
+            },
+            "required": [
+              "height",
+              "decay",
+              "frames"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "leap"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "type": true,
+              "from": true,
+              "after": true,
+              "to": true,
+              "until": true,
+              "in_action": true,
+              "gravity": {
+                "description": "The pull a tick (Toan's 0.1).",
+                "type": "number",
+                "minimum": 0.001,
+                "maximum": 10
+              },
+              "frames": {
+                "description": "Ticks until the character lands (Toan's 40).",
+                "type": "number",
+                "minimum": 1,
+                "maximum": 3600
+              }
+            },
+            "required": [
+              "gravity",
+              "frames"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "wear"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "type": true,
+              "from": true,
+              "after": true,
+              "to": true,
+              "until": true,
+              "in_action": true,
+              "amount": {
+                "description": "Wear on the held weapon (its durability's loss, as a swing's).",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              }
+            },
+            "required": [
+              "amount"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "shot"
+              }
+            },
+            "required": [
+              "type"
+            ]
           },
           "then": {
             "required": [
-              "sound"
+              "shot"
             ]
           }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "shot"
+              },
+              "shot": {
+                "const": "pebble"
+              }
+            },
+            "required": [
+              "type",
+              "shot"
+            ]
+          },
+          "then": {
+            "properties": {
+              "type": true,
+              "from": true,
+              "after": true,
+              "to": true,
+              "until": true,
+              "in_action": true,
+              "shot": true,
+              "point": {
+                "description": "The held weapon's frame it leaves from (\"eff30\", \"dcol0\").",
+                "type": "string",
+                "minLength": 1
+              },
+              "speed": {
+                "description": "Its speed (retail's 5, or 3.5 aimed).",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "damage": {
+                "description": "The shot's damage as a share of the weapon's (1 if left out).",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              }
+            },
+            "required": [
+              "point",
+              "speed"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "shot"
+              },
+              "shot": {
+                "const": "shockwave"
+              }
+            },
+            "required": [
+              "type",
+              "shot"
+            ]
+          },
+          "then": {
+            "properties": {
+              "type": true,
+              "from": true,
+              "after": true,
+              "to": true,
+              "until": true,
+              "in_action": true,
+              "shot": true,
+              "point": {
+                "description": "The held weapon's frame it leaves from (\"eff30\", \"dcol0\").",
+                "type": "string",
+                "minLength": 1
+              },
+              "damage": {
+                "description": "The shot's damage as a share of the weapon's (1 if left out).",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "knockback": {
+                "description": "Set on the last hit record, from where the character stands.",
+                "type": "object",
+                "properties": {
+                  "speed": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "decay": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100
+                  }
+                },
+                "required": [
+                  "speed",
+                  "decay"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "point"
+            ],
+            "additionalProperties": false
+          }
         }
+      ]
+    },
+    "combat_event_ruby": {
+      "description": "One event of an action's track: its frames are the action's own, from its first in the character's key table (combat::Event).",
+      "type": "object",
+      "properties": {
+        "type": {
+          "description": "attack (spheres at the held weapon's points), sound, trail (the held weapon's), move (a push along), shake (the camera), leap (straight up), wear (on the held weapon), shot, or end_charge_glow (puts out the glow her charge lit).",
+          "enum": [
+            "attack",
+            "sound",
+            "trail",
+            "move",
+            "shake",
+            "leap",
+            "wear",
+            "shot",
+            "end_charge_glow"
+          ]
+        },
+        "shot": {
+          "description": "pebble (Xiao's: from point, forward, at the locked target or along the aimed view, at speed), spell (hers: from her own weapon frame; twin fires its echo after it) or shockwave (Goro's: from point, up, its knockback on the last hit record).",
+          "enum": [
+            "pebble",
+            "shockwave",
+            "spell"
+          ]
+        },
+        "from": {
+          "type": "number",
+          "description": "Its first frame, from the action's first (before it where negative), included."
+        },
+        "after": {
+          "type": "number",
+          "description": "The frame it starts just after, in place of from."
+        },
+        "to": {
+          "type": "number",
+          "description": "Its last frame, included."
+        },
+        "until": {
+          "type": "number",
+          "description": "The frame it ends short of, in place of to."
+        },
+        "in_action": {
+          "description": "Plays only while the character's logic is in this action (its number), not just while its frames play; retail's trails, moves, leap and shots were so.",
+          "type": "boolean"
+        },
+        "charge": {
+          "description": "Plays on a spell charged its whole 60 ticks (full) or let go sooner (short) alone.",
+          "enum": [
+            "full",
+            "short"
+          ]
+        }
+      },
+      "required": [
+        "type"
       ],
-      "additionalProperties": false
+      "allOf": [
+        {
+          "oneOf": [
+            {
+              "required": [
+                "from"
+              ]
+            },
+            {
+              "required": [
+                "after"
+              ]
+            }
+          ]
+        },
+        {
+          "oneOf": [
+            {
+              "required": [
+                "to"
+              ]
+            },
+            {
+              "required": [
+                "until"
+              ]
+            }
+          ]
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "attack"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "type": true,
+              "from": true,
+              "after": true,
+              "to": true,
+              "until": true,
+              "in_action": true,
+              "charge": true,
+              "points": {
+                "description": "Its spheres: the held weapon's frames they sit at, one sphere each, in turn (\"dcol1\").",
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "radius": {
+                "description": "Its spheres' radius.",
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1000
+              },
+              "damage": {
+                "description": "What the attack's damage is multiplied by, from this event on in the tick (1 if left out).",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "attack": {
+                "description": "The hit's attack number: 0 a swing, 1 a charge's run, 2 a charge, 3 a special (0 if left out).",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9
+              },
+              "knockback": {
+                "description": "How hard the hit throws what it hits back, from where the character stands; none if left out.",
+                "type": "object",
+                "properties": {
+                  "speed": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "decay": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100
+                  }
+                },
+                "required": [
+                  "speed",
+                  "decay"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "points",
+              "radius"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "sound"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "type": true,
+              "from": true,
+              "after": true,
+              "to": true,
+              "until": true,
+              "in_action": true,
+              "charge": true,
+              "sound": {
+                "description": "The game's sound effect of that number.",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 65535
+              }
+            },
+            "required": [
+              "sound"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "trail"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "type": true,
+              "from": true,
+              "after": true,
+              "to": true,
+              "until": true,
+              "in_action": true,
+              "charge": true,
+              "hold": {
+                "description": "Ticks the held weapon's trail is laid at full strength.",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 3600
+              },
+              "fade": {
+                "description": "How fast it fades while held (retail's 16 to 32).",
+                "type": "number",
+                "minimum": 1,
+                "maximum": 1000
+              },
+              "fade_out": {
+                "description": "How fast it fades once the hold is over.",
+                "type": "number",
+                "minimum": 1,
+                "maximum": 1000
+              }
+            },
+            "required": [
+              "hold",
+              "fade",
+              "fade_out"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "move"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "type": true,
+              "from": true,
+              "after": true,
+              "to": true,
+              "until": true,
+              "in_action": true,
+              "charge": true,
+              "power": {
+                "description": "How hard the action pushes the character along, forward (retail's 0.17 to 0.25; 0 stops it).",
+                "type": "number",
+                "minimum": -100,
+                "maximum": 100
+              },
+              "decay": {
+                "description": "What a tick takes from the push.",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              }
+            },
+            "required": [
+              "power",
+              "decay"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "shake"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "type": true,
+              "from": true,
+              "after": true,
+              "to": true,
+              "until": true,
+              "in_action": true,
+              "charge": true,
+              "height": {
+                "description": "The camera shake's height.",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "decay": {
+                "description": "What a tick takes from it.",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "frames": {
+                "description": "Its ticks.",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 3600
+              }
+            },
+            "required": [
+              "height",
+              "decay",
+              "frames"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "leap"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "type": true,
+              "from": true,
+              "after": true,
+              "to": true,
+              "until": true,
+              "in_action": true,
+              "charge": true,
+              "gravity": {
+                "description": "The pull a tick (Toan's 0.1).",
+                "type": "number",
+                "minimum": 0.001,
+                "maximum": 10
+              },
+              "frames": {
+                "description": "Ticks until the character lands (Toan's 40).",
+                "type": "number",
+                "minimum": 1,
+                "maximum": 3600
+              }
+            },
+            "required": [
+              "gravity",
+              "frames"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "wear"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "type": true,
+              "from": true,
+              "after": true,
+              "to": true,
+              "until": true,
+              "in_action": true,
+              "charge": true,
+              "amount": {
+                "description": "Wear on the held weapon (its durability's loss, as a swing's).",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              }
+            },
+            "required": [
+              "amount"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "shot"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "required": [
+              "shot"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "shot"
+              },
+              "shot": {
+                "const": "pebble"
+              }
+            },
+            "required": [
+              "type",
+              "shot"
+            ]
+          },
+          "then": {
+            "properties": {
+              "type": true,
+              "from": true,
+              "after": true,
+              "to": true,
+              "until": true,
+              "in_action": true,
+              "charge": true,
+              "shot": true,
+              "point": {
+                "description": "The held weapon's frame it leaves from (\"eff30\", \"dcol0\").",
+                "type": "string",
+                "minLength": 1
+              },
+              "speed": {
+                "description": "Its speed (retail's 5, or 3.5 aimed).",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "damage": {
+                "description": "The shot's damage as a share of the weapon's (1 if left out).",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              }
+            },
+            "required": [
+              "point",
+              "speed"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "shot"
+              },
+              "shot": {
+                "const": "shockwave"
+              }
+            },
+            "required": [
+              "type",
+              "shot"
+            ]
+          },
+          "then": {
+            "properties": {
+              "type": true,
+              "from": true,
+              "after": true,
+              "to": true,
+              "until": true,
+              "in_action": true,
+              "charge": true,
+              "shot": true,
+              "point": {
+                "description": "The held weapon's frame it leaves from (\"eff30\", \"dcol0\").",
+                "type": "string",
+                "minLength": 1
+              },
+              "damage": {
+                "description": "The shot's damage as a share of the weapon's (1 if left out).",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "knockback": {
+                "description": "Set on the last hit record, from where the character stands.",
+                "type": "object",
+                "properties": {
+                  "speed": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "decay": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100
+                  }
+                },
+                "required": [
+                  "speed",
+                  "decay"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "point"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "shot"
+              },
+              "shot": {
+                "const": "spell"
+              }
+            },
+            "required": [
+              "type",
+              "shot"
+            ]
+          },
+          "then": {
+            "properties": {
+              "type": true,
+              "from": true,
+              "after": true,
+              "to": true,
+              "until": true,
+              "in_action": true,
+              "charge": true,
+              "shot": true,
+              "damage": {
+                "description": "The shot's damage as a share of the weapon's (1 if left out).",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "twin": {
+                "description": "Its echo fired after it, along its path.",
+                "type": "boolean"
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "end_charge_glow"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "type": true,
+              "from": true,
+              "after": true,
+              "to": true,
+              "until": true,
+              "in_action": true,
+              "charge": true
+            },
+            "required": [],
+            "additionalProperties": false
+          }
+        }
+      ]
     },
     "schema_version_2": {
       "description": "The kind's schema version, 2 for every kind today (native_config::Kind, port/src/platform/native_config.hpp). A document of an older version is brought up to it as it is read; one of a later version is refused, saying so, and the next document is tried (docs/DOCUMENTS.md, \"Versions\").",

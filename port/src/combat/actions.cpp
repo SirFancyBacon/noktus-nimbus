@@ -28,16 +28,20 @@ constexpr native_config::Kind kKind{.name = "combat_actions"};
 
 constexpr std::array<std::string_view, 6> kNames = {"toan", "xiao", "goro", "ruby", "ungaga", "osmond"};
 
-// The characters whose actions' events the game plays so far (their attacks in charakey.cpp); the others' are read and said to be unused.
-constexpr std::array<bool, 6> kPlayed = {true, false, true, false, true, false};
+// The characters who aim (an aimed view of their own, its hands' key table): Xiao, Ruby, Osmond.
+constexpr std::array<bool, 6> kAims = {false, true, false, true, false, true};
 
 // What a document may hold: an attack can't reach past the world, nor scale damage without bound (the product is held below an int's top
-// where it's used, charakey.cpp), nor a character hold more events than a tick can look through.
+// where it's used, game/action_events.cpp), nor a character hold more events than a tick can look through; the rest are kept to sizes a
+// tick or a camera can carry.
 constexpr float       kMostRadius = 1000.0f;
 constexpr float       kMostDamageScale = 100.0f;
 constexpr std::size_t kMostEvents = 4096;
+constexpr int         kMostTicks = 3600;
+constexpr float       kMostPush = 100.0f;
 
 std::array<std::vector<Event>, 6> g_events;
+std::array<std::vector<Event>, 6> g_aimed;
 
 double Number(const Json &object, const char *key, const std::string &where) {
     const auto found = object.find(key);
@@ -45,6 +49,15 @@ double Number(const Json &object, const char *key, const std::string &where) {
         throw std::runtime_error(std::format("{}: {} must be a number", where, key));
     }
     return found->get<double>();
+}
+
+// A number from `low` to `high`.
+float Within(const Json &object, const char *key, double low, double high, const std::string &where) {
+    const double value = Number(object, key, where);
+    if (value < low || value > high) {
+        throw std::runtime_error(std::format("{}: {} must be from {} to {}", where, key, low, high));
+    }
+    return static_cast<float>(value);
 }
 
 // A whole number from `low` to `high`.
@@ -56,7 +69,21 @@ int Whole(const Json &object, const char *key, int low, int high, const std::str
     return static_cast<int>(value);
 }
 
-Event ParseEvent(const Json &json, int action, const std::string &name, const std::string &where) {
+std::string Point(const Json &json, const std::string &where) {
+    if (!json.is_string() || json.get<std::string>().empty()) {
+        throw std::runtime_error(std::format("{}: a point must be a frame's name", where));
+    }
+    return json.get<std::string>();
+}
+
+Knockback ParseKnockback(const Json &json, const std::string &where) {
+    if (!json.is_object()) {
+        throw std::runtime_error(std::format("{}: knockback must be an object of speed and decay", where));
+    }
+    return Knockback{Within(json, "speed", 0.0, kMostPush, where), Within(json, "decay", 0.0, kMostPush, where)};
+}
+
+Event ParseEvent(const Json &json, std::size_t character, int action, const std::string &name, const std::string &where) {
     if (!json.is_object()) {
         throw std::runtime_error(std::format("{}: an event must be an object", where));
     }
@@ -64,20 +91,39 @@ Event ParseEvent(const Json &json, int action, const std::string &name, const st
     event.action = action;
     event.name = name;
     const std::string type = json.value("type", "");
-    event.from = Number(json, "from", where);
-    if (json.contains("until") && json.contains("to")) {
-        throw std::runtime_error(std::format("{}: an event ends at to or short of until, not both", where));
+    if (json.contains("from") == json.contains("after")) {
+        throw std::runtime_error(std::format("{}: an event starts at from or just after after, one of them", where));
     }
-    if (json.contains("until")) {
-        event.to = Number(json, "until", where);
-        event.until = true;
-    } else {
-        event.to = Number(json, "to", where);
+    event.after = json.contains("after");
+    event.from = Number(json, event.after ? "after" : "from", where);
+    if (json.contains("to") == json.contains("until")) {
+        throw std::runtime_error(std::format("{}: an event ends at to or short of until, one of them", where));
     }
+    event.until = json.contains("until");
+    event.to = Number(json, event.until ? "until" : "to", where);
     if (event.to < event.from) {
         throw std::runtime_error(std::format("{}: an event ends before it starts", where));
     }
-    std::vector<std::string_view> known = {"type", "from", "to", "until"};
+    if (const auto in_action = json.find("in_action"); in_action != json.end()) {
+        if (!in_action->is_boolean()) {
+            throw std::runtime_error(std::format("{}: in_action must be true or false", where));
+        }
+        event.in_action = in_action->get<bool>();
+    }
+    if (const auto charge = json.find("charge"); charge != json.end()) {
+        // Only Ruby's spell's charge is measured so far (its 60 ticks).
+        if (character != 3) {
+            throw std::runtime_error(std::format("{}: only Ruby's charge is measured (charge)", where));
+        }
+        if (*charge == "full") {
+            event.charge = Charge::Full;
+        } else if (*charge == "short") {
+            event.charge = Charge::Short;
+        } else {
+            throw std::runtime_error(std::format("{}: charge must be full or short", where));
+        }
+    }
+    std::vector<std::string_view> known = {"type", "from", "after", "to", "until", "in_action", "charge"};
     if (type == "attack") {
         event.type = Event::Type::Attack;
         const auto points = json.find("points");
@@ -85,46 +131,134 @@ Event ParseEvent(const Json &json, int action, const std::string &name, const st
             throw std::runtime_error(std::format("{}: an attack needs its points (the weapon's frames, \"dcol1\")", where));
         }
         for (const Json &point : *points) {
-            if (!point.is_string() || point.get<std::string>().empty()) {
-                throw std::runtime_error(std::format("{}: a point must be a frame's name", where));
-            }
-            event.points.push_back(point.get<std::string>());
+            event.points.push_back(Point(point, where));
         }
         event.radius = static_cast<float>(Number(json, "radius", where));
         if (!(event.radius > 0.0f) || !(event.radius <= kMostRadius)) {
             throw std::runtime_error(std::format("{}: an attack's radius must be above 0, and at most {}", where, kMostRadius));
         }
         if (json.contains("damage")) {
-            event.damage = static_cast<float>(Number(json, "damage", where));
-            if (!(event.damage >= 0.0f) || !(event.damage <= kMostDamageScale)) {
-                throw std::runtime_error(std::format("{}: an attack's damage scale must be from 0 to {}", where, kMostDamageScale));
-            }
+            event.damage = Within(json, "damage", 0.0, kMostDamageScale, where);
         }
         if (json.contains("attack")) {
             // Below 10: a hit's id is its owner's number times 10 and its attack's.
             event.attack = Whole(json, "attack", 0, 9, where);
         }
         if (const auto knockback = json.find("knockback"); knockback != json.end()) {
-            if (!knockback->is_object()) {
-                throw std::runtime_error(std::format("{}: knockback must be an object of speed and decay", where));
-            }
-            event.knockback = Knockback{static_cast<float>(Number(*knockback, "speed", where)), static_cast<float>(Number(*knockback, "decay", where))};
+            event.knockback = ParseKnockback(*knockback, where);
         }
         known.insert(known.end(), {"points", "radius", "damage", "attack", "knockback"});
     } else if (type == "sound") {
         event.type = Event::Type::Sound;
         event.sound = Whole(json, "sound", 0, 65535, where);
         known.push_back("sound");
+    } else if (type == "trail") {
+        event.type = Event::Type::Trail;
+        event.hold = Whole(json, "hold", 0, kMostTicks, where);
+        event.fade = Within(json, "fade", 1.0, 1000.0, where);
+        event.fade_out = Within(json, "fade_out", 1.0, 1000.0, where);
+        known.insert(known.end(), {"hold", "fade", "fade_out"});
+    } else if (type == "move") {
+        event.type = Event::Type::Move;
+        event.power = Within(json, "power", -kMostPush, kMostPush, where);
+        event.power_decay = Within(json, "decay", 0.0, kMostPush, where);
+        known.insert(known.end(), {"power", "decay"});
+    } else if (type == "shake") {
+        event.type = Event::Type::Shake;
+        event.shake = Within(json, "height", 0.0, kMostPush, where);
+        event.shake_decay = Within(json, "decay", 0.0, kMostPush, where);
+        event.shake_frames = Whole(json, "frames", 0, kMostTicks, where);
+        known.insert(known.end(), {"height", "decay", "frames"});
+    } else if (type == "leap") {
+        event.type = Event::Type::Leap;
+        event.gravity = Within(json, "gravity", 0.001, 10.0, where);
+        event.leap_frames = Within(json, "frames", 1.0, kMostTicks, where);
+        known.insert(known.end(), {"gravity", "frames"});
+    } else if (type == "wear") {
+        event.type = Event::Type::Wear;
+        event.wear = Within(json, "amount", 0.0, kMostPush, where);
+        known.push_back("amount");
+    } else if (type == "shot") {
+        event.type = Event::Type::Shot;
+        const std::string shot = json.value("shot", "");
+        if (json.contains("damage")) {
+            event.damage = Within(json, "damage", 0.0, kMostDamageScale, where);
+        }
+        known.insert(known.end(), {"shot", "damage"});
+        if (shot == "pebble" || shot == "shockwave") {
+            event.shot = shot == "pebble" ? Shot::Pebble : Shot::Shockwave;
+            event.points.push_back(Point(json.contains("point") ? json.at("point") : Json(), where));
+            known.push_back("point");
+            if (event.shot == Shot::Pebble) {
+                event.speed = Within(json, "speed", 0.0, kMostPush, where);
+                known.push_back("speed");
+            } else if (const auto knockback = json.find("knockback"); knockback != json.end()) {
+                event.knockback = ParseKnockback(*knockback, where);
+                known.push_back("knockback");
+            }
+        } else if (shot == "spell") {
+            // Ruby's own: it reads and keeps her spell's place and way (ruby_effect_pos, ruby_effect_vec).
+            if (character != 3) {
+                throw std::runtime_error(std::format("{}: a spell is Ruby's alone", where));
+            }
+            event.shot = Shot::Spell;
+            if (const auto twin = json.find("twin"); twin != json.end()) {
+                if (!twin->is_boolean()) {
+                    throw std::runtime_error(std::format("{}: twin must be true or false", where));
+                }
+                event.twin = twin->get<bool>();
+            }
+            known.push_back("twin");
+        } else {
+            throw std::runtime_error(std::format("{}: a shot must be a pebble, a spell or a shockwave", where));
+        }
+    } else if (type == "end_charge_glow") {
+        // The glow her charge lit (ruby_effect_id).
+        if (character != 3) {
+            throw std::runtime_error(std::format("{}: end_charge_glow is Ruby's alone", where));
+        }
+        event.type = Event::Type::EndChargeGlow;
     } else {
-        throw std::runtime_error(std::format("{}: an event's type must be attack or sound", where));
+        throw std::runtime_error(
+            std::format("{}: an event's type must be attack, sound, trail, move, shake, leap, wear, shot or end_charge_glow", where));
     }
     native_config::NoteUnknown(json, [&](std::string_view key) { return std::ranges::find(known, key) != known.end(); });
     return event;
 }
 
-std::array<std::vector<Event>, 6> Parse(const Json &document) {
-    std::array<std::vector<Event>, 6> out;
-    const auto                        characters = document.find("characters");
+void ParseActions(const Json &actions, std::size_t character, const std::string &where, std::vector<Event> &events) {
+    if (!actions.is_array()) {
+        throw std::runtime_error(std::format("{}: must be a list", where));
+    }
+    for (const Json &action : actions) {
+        if (!action.is_object() || !action.contains("action")) {
+            throw std::runtime_error(std::format("{}: an action needs its number in the key table (\"action\")", where));
+        }
+        const int         number = Whole(action, "action", 0, 255, where);
+        const std::string name = action.value("name", "");
+        const std::string at = std::format("{} action {}", where, number);
+        const auto        list = action.find("events");
+        if (list == action.end() || !list->is_array()) {
+            throw std::runtime_error(std::format("{}: its events must be a list", at));
+        }
+        for (const Json &event : *list) {
+            if (events.size() >= kMostEvents) {
+                throw std::runtime_error(std::format("{}: more than {} events", where, kMostEvents));
+            }
+            events.push_back(ParseEvent(event, character, number, name, at));
+        }
+        native_config::NoteUnknown(action, [](std::string_view k) { return k == "action" || k == "name" || k == "events"; });
+    }
+}
+
+struct Tracks {
+    std::array<std::vector<Event>, 6> actions;
+    std::array<std::vector<Event>, 6> aimed;
+};
+
+Tracks Parse(const Json &document) {
+    Tracks     out;
+    const auto characters = document.find("characters");
     if (characters == document.end() || !characters->is_object()) {
         throw std::runtime_error("characters must be an object of each character's actions");
     }
@@ -133,50 +267,37 @@ std::array<std::vector<Event>, 6> Parse(const Json &document) {
         if (index == kNames.end()) {
             throw std::runtime_error(std::format("{} isn't a character (toan, xiao, goro, ruby, ungaga, osmond)", key));
         }
-        const auto actions = character.find("actions");
-        if (!character.is_object() || actions == character.end() || !actions->is_array()) {
+        const auto number = static_cast<std::size_t>(index - kNames.begin());
+        if (!character.is_object() || !character.contains("actions")) {
             throw std::runtime_error(std::format("{}: its actions must be a list", key));
         }
-        std::vector<Event> &events = out[static_cast<std::size_t>(index - kNames.begin())];
-        for (const Json &action : *actions) {
-            if (!action.is_object() || !action.contains("action")) {
-                throw std::runtime_error(std::format("{}: an action needs its number in the key table (\"action\")", key));
+        ParseActions(character.at("actions"), number, key, out.actions[number]);
+        if (const auto aimed = character.find("aimed_actions"); aimed != character.end()) {
+            if (!kAims[number]) {
+                throw std::runtime_error(std::format("{}: only Xiao, Ruby and Osmond aim (aimed_actions)", key));
             }
-            const int         number = Whole(action, "action", 0, 255, key);
-            const std::string name = action.value("name", "");
-            const std::string where = std::format("{} action {}", key, number);
-            const auto        list = action.find("events");
-            if (list == action.end() || !list->is_array()) {
-                throw std::runtime_error(std::format("{}: its events must be a list", where));
-            }
-            for (const Json &event : *list) {
-                if (events.size() >= kMostEvents) {
-                    throw std::runtime_error(std::format("{}: more than {} events", key, kMostEvents));
-                }
-                events.push_back(ParseEvent(event, number, name, where));
-            }
-            native_config::NoteUnknown(action, [](std::string_view k) { return k == "action" || k == "name" || k == "events"; });
+            ParseActions(*aimed, number, std::format("{} aimed", key), out.aimed[number]);
         }
-        native_config::NoteUnknown(character, [](std::string_view k) { return k == "actions"; });
-        if (!kPlayed[static_cast<std::size_t>(index - kNames.begin())] && !events.empty()) {
-            std::println(stderr, "combat: {}'s actions' events aren't played yet (docs/COMBAT_ACTIONS.md): left as the game's", key);
-        }
+        native_config::NoteUnknown(character, [](std::string_view k) { return k == "actions" || k == "aimed_actions"; });
     }
     native_config::NoteUnknown(document, [](std::string_view k) { return k == "schema_version" || k == "kind" || k == "characters"; });
     return out;
 }
 
-// An event's frame on the character's timeline: its action's first plus its own, as retail's literal frames are (a double rounded to the
-// float the game compares with, so 820 and 5.3 make 825.3f).
-float Placed(float start, double frame) {
-    return static_cast<float>(static_cast<double>(start) + frame);
+void Keep(Tracks tracks) {
+    g_events = std::move(tracks.actions);
+    g_aimed = std::move(tracks.aimed);
 }
 
 } // namespace
 
+float Placed(float start, double frame) {
+    return static_cast<float>(static_cast<double>(start) + frame);
+}
+
 void LoadActions() {
-    g_events = {};
-    if (native_config::Read(kPath, kKind, [](const Json &document) { g_events = Parse(document); })) {
+    Keep({});
+    if (native_config::Read(kPath, kKind, [](const Json &document) { Keep(Parse(document)); })) {
         return;
     }
     // Data set up before the document was the game's: the copy shipped beside it, which a setup publishes (assets/gameplay), as combat
@@ -189,20 +310,20 @@ void LoadActions() {
         return;
     }
     try {
-        g_events = Parse(document);
+        Keep(Parse(document));
     } catch (const std::exception &error) {
         std::println(stderr, "combat: {}: {}", PathsDisplay(shipped), error.what());
     }
 }
 
 bool LoadActionsText(std::string_view text, std::string *why) {
-    g_events = {};
+    Keep({});
     const Json document = Json::parse(text, nullptr, false);
     try {
         if (document.is_discarded() || document.value("kind", "") != kKind.name || document.value("schema_version", 0) != kKind.version) {
             throw std::runtime_error("not an actions' document of this version");
         }
-        g_events = Parse(document);
+        Keep(Parse(document));
         return true;
     } catch (const std::exception &error) {
         if (why != nullptr) {
@@ -212,11 +333,11 @@ bool LoadActionsText(std::string_view text, std::string *why) {
     return false;
 }
 
-std::vector<const Event *> ActiveEvents(Character character, float time, const std::function<std::optional<float>(int action)> &start) {
+std::vector<const Event *> ActiveEvents(Character character, bool aimed, float time, const std::function<std::optional<float>(int action)> &start) {
     std::vector<const Event *> active;
     // Each action's start asked once a call.
     std::array<std::optional<std::optional<float>>, 256> starts;
-    for (const Event &event : g_events[static_cast<std::size_t>(character)]) {
+    for (const Event &event : Events(character, aimed)) {
         std::optional<std::optional<float>> &known = starts[static_cast<std::size_t>(event.action)];
         if (!known) {
             known = start(event.action);
@@ -227,15 +348,15 @@ std::vector<const Event *> ActiveEvents(Character character, float time, const s
         }
         const float from = Placed(*first, event.from);
         const float to = Placed(*first, event.to);
-        if (time >= from && (event.until ? time < to : time <= to)) {
+        if ((event.after ? time > from : time >= from) && (event.until ? time < to : time <= to)) {
             active.push_back(&event);
         }
     }
     return active;
 }
 
-const std::vector<Event> &Events(Character character) {
-    return g_events[static_cast<std::size_t>(character)];
+const std::vector<Event> &Events(Character character, bool aimed) {
+    return (aimed ? g_aimed : g_events)[static_cast<std::size_t>(character)];
 }
 
 std::string_view CharacterName(Character character) {

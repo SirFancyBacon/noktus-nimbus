@@ -5,6 +5,83 @@
     "toan": {
       "actions": [
         {
+          "action": 3,
+          "name": "charge_attack_loop_3_2",
+          "events": [
+            {
+              "type": "attack",
+              "from": 2,
+              "to": 5,
+              "points": [
+                "dcol1"
+              ],
+              "radius": 6.0,
+              "damage": 1.5,
+              "attack": 2,
+              "knockback": {
+                "speed": 3.0,
+                "decay": 0.3
+              }
+            },
+            {
+              "type": "sound",
+              "from": 2,
+              "to": 2.3,
+              "sound": 401
+            }
+          ]
+        },
+        {
+          "action": 15,
+          "name": "charge_attack_start_15",
+          "events": [
+            {
+              "type": "leap",
+              "from": 7,
+              "until": 8,
+              "in_action": true,
+              "gravity": 0.1,
+              "frames": 40
+            }
+          ]
+        },
+        {
+          "action": 24,
+          "name": "skill_2_24",
+          "events": [
+            {
+              "type": "attack",
+              "from": 5,
+              "to": 7,
+              "points": [
+                "dcol1"
+              ],
+              "radius": 12.0,
+              "damage": 1.5,
+              "attack": 3,
+              "knockback": {
+                "speed": 3.0,
+                "decay": 0.3
+              }
+            },
+            {
+              "type": "sound",
+              "from": 2,
+              "to": 2.3,
+              "sound": 401
+            },
+            {
+              "type": "trail",
+              "from": 5,
+              "to": 5.5,
+              "in_action": true,
+              "hold": 30,
+              "fade": 28,
+              "fade_out": 16
+            }
+          ]
+        },
+        {
           "action": 36,
           "name": "combo_attack_36_1",
           "events": [
@@ -33,6 +110,23 @@
               "from": 5,
               "to": 5.3,
               "sound": 420
+            },
+            {
+              "type": "trail",
+              "from": 4,
+              "to": 5,
+              "in_action": true,
+              "hold": 8,
+              "fade": 32,
+              "fade_out": 64
+            },
+            {
+              "type": "move",
+              "from": 0,
+              "to": 0.5,
+              "in_action": true,
+              "power": 0.17,
+              "decay": 0
             }
           ]
         },
@@ -65,6 +159,15 @@
               "from": 3,
               "to": 3.3,
               "sound": 421
+            },
+            {
+              "type": "trail",
+              "from": 2,
+              "to": 3,
+              "in_action": true,
+              "hold": 10,
+              "fade": 32,
+              "fade_out": 32
             }
           ]
         },
@@ -97,6 +200,15 @@
               "from": 4,
               "to": 4.3,
               "sound": 421
+            },
+            {
+              "type": "trail",
+              "from": 3,
+              "to": 3.5,
+              "in_action": true,
+              "hold": 8,
+              "fade": 32,
+              "fade_out": 64
             }
           ]
         },
@@ -129,6 +241,15 @@
               "from": 5,
               "to": 5.3,
               "sound": 420
+            },
+            {
+              "type": "trail",
+              "from": 2,
+              "to": 2.5,
+              "in_action": true,
+              "hold": 10,
+              "fade": 32,
+              "fade_out": 32
             }
           ]
         },
@@ -162,60 +283,101 @@
               "from": 8,
               "to": 8.3,
               "sound": 422
-            }
-          ]
-        },
-        {
-          "action": 3,
-          "name": "charge_attack_loop_3_2",
-          "events": [
-            {
-              "type": "attack",
-              "from": 2,
-              "to": 5,
-              "points": [
-                "dcol1"
-              ],
-              "radius": 6.0,
-              "damage": 1.5,
-              "attack": 2,
-              "knockback": {
-                "speed": 3.0,
-                "decay": 0.3
-              }
             },
             {
-              "type": "sound",
-              "from": 2,
-              "to": 2.3,
-              "sound": 401
-            }
-          ]
-        },
-        {
-          "action": 24,
-          "name": "skill_2_24",
-          "events": [
-            {
-              "type": "attack",
+              "type": "trail",
               "from": 5,
-              "to": 7,
-              "points": [
-                "dcol1"
-              ],
-              "radius": 12.0,
-              "damage": 1.5,
-              "attack": 3,
-              "knockback": {
-                "speed": 3.0,
-                "decay": 0.3
-              }
+              "to": 5.5,
+              "in_action": true,
+              "hold": 14,
+              "fade": 24,
+              "fade_out": 32
+            },
+            {
+              "type": "move",
+              "from": 11.5,
+              "to": 12,
+              "in_action": true,
+              "power": 0,
+              "decay": 0
+            }
+          ]
+        }
+      ]
+    },
+    "xiao": {
+      "actions": [
+        {
+          "action": 13,
+          "name": "shoot_13",
+          "events": [
+            {
+              "type": "sound",
+              "after": 0,
+              "until": 1,
+              "in_action": true,
+              "sound": 401
             },
             {
               "type": "sound",
-              "from": 2,
-              "to": 2.3,
+              "after": 0,
+              "until": 1,
+              "in_action": true,
+              "sound": 421
+            },
+            {
+              "type": "shot",
+              "shot": "pebble",
+              "after": 0,
+              "until": 1,
+              "in_action": true,
+              "point": "eff30",
+              "speed": 5
+            },
+            {
+              "type": "wear",
+              "after": 0,
+              "until": 1,
+              "in_action": true,
+              "amount": 1.0
+            }
+          ]
+        }
+      ],
+      "aimed_actions": [
+        {
+          "action": 13,
+          "name": "shoot",
+          "events": [
+            {
+              "type": "sound",
+              "after": 1,
+              "until": 1.5,
+              "in_action": true,
               "sound": 401
+            },
+            {
+              "type": "sound",
+              "after": 1,
+              "until": 1.5,
+              "in_action": true,
+              "sound": 421
+            },
+            {
+              "type": "shot",
+              "shot": "pebble",
+              "after": 1,
+              "until": 1.5,
+              "in_action": true,
+              "point": "eff30",
+              "speed": 3.5
+            },
+            {
+              "type": "wear",
+              "after": 1,
+              "until": 1.5,
+              "in_action": true,
+              "amount": 1.0
             }
           ]
         }
@@ -223,32 +385,6 @@
     },
     "goro": {
       "actions": [
-        {
-          "action": 11,
-          "name": "attack_11",
-          "events": [
-            {
-              "type": "attack",
-              "from": 9,
-              "to": 12,
-              "points": [
-                "dcol0"
-              ],
-              "radius": 5.0,
-              "attack": 0,
-              "knockback": {
-                "speed": 2.5,
-                "decay": 0.1
-              }
-            },
-            {
-              "type": "sound",
-              "from": 8,
-              "until": 8.3,
-              "sound": 420
-            }
-          ]
-        },
         {
           "action": 14,
           "name": "charge_attack_release_14",
@@ -287,6 +423,316 @@
               "from": 28,
               "until": 28.4,
               "sound": 403
+            },
+            {
+              "type": "shot",
+              "shot": "shockwave",
+              "from": 29,
+              "until": 29.4,
+              "point": "dcol0",
+              "damage": 1.2,
+              "knockback": {
+                "speed": 2.5,
+                "decay": 0.1
+              }
+            },
+            {
+              "type": "shake",
+              "from": 29,
+              "until": 29.4,
+              "height": 8,
+              "decay": 0.1,
+              "frames": 30
+            }
+          ]
+        },
+        {
+          "action": 36,
+          "name": "new_action_full_frame",
+          "events": [
+            {
+              "type": "attack",
+              "from": 9,
+              "to": 12,
+              "points": [
+                "dcol0"
+              ],
+              "radius": 5.0,
+              "attack": 0,
+              "knockback": {
+                "speed": 2.5,
+                "decay": 0.1
+              }
+            },
+            {
+              "type": "sound",
+              "from": 8,
+              "until": 8.3,
+              "sound": 420
+            },
+            {
+              "type": "shake",
+              "from": 13,
+              "until": 13.4,
+              "height": 2,
+              "decay": 0.01,
+              "frames": 20
+            },
+            {
+              "type": "move",
+              "from": 4.5,
+              "to": 5,
+              "in_action": true,
+              "power": 0.25,
+              "decay": 0.01
+            }
+          ]
+        }
+      ]
+    },
+    "ruby": {
+      "actions": [
+        {
+          "action": 11,
+          "name": "magic_11_1",
+          "events": [
+            {
+              "type": "shot",
+              "shot": "spell",
+              "from": 8,
+              "until": 8.3,
+              "in_action": true
+            },
+            {
+              "type": "wear",
+              "from": 8,
+              "until": 8.3,
+              "in_action": true,
+              "amount": 0.8
+            },
+            {
+              "type": "sound",
+              "from": 8,
+              "until": 8.3,
+              "in_action": true,
+              "sound": 400
+            },
+            {
+              "type": "sound",
+              "from": 8,
+              "until": 8.3,
+              "in_action": true,
+              "sound": 420
+            }
+          ]
+        },
+        {
+          "action": 16,
+          "name": "charged_magic_16",
+          "events": [
+            {
+              "type": "end_charge_glow",
+              "from": 11,
+              "until": 12.5,
+              "in_action": true,
+              "charge": "full"
+            },
+            {
+              "type": "shot",
+              "shot": "spell",
+              "from": 11,
+              "until": 11.4,
+              "in_action": true,
+              "charge": "full",
+              "damage": 2.2,
+              "twin": true
+            },
+            {
+              "type": "wear",
+              "from": 11,
+              "until": 11.4,
+              "in_action": true,
+              "charge": "full",
+              "amount": 1.8
+            },
+            {
+              "type": "sound",
+              "from": 11,
+              "until": 11.4,
+              "in_action": true,
+              "charge": "full",
+              "sound": 400
+            },
+            {
+              "type": "sound",
+              "from": 11,
+              "until": 11.4,
+              "in_action": true,
+              "charge": "full",
+              "sound": 422
+            },
+            {
+              "type": "end_charge_glow",
+              "from": 11.5,
+              "until": 12.5,
+              "in_action": true,
+              "charge": "short"
+            },
+            {
+              "type": "shot",
+              "shot": "spell",
+              "from": 11.5,
+              "until": 11.9,
+              "in_action": true,
+              "charge": "short",
+              "damage": 1.5
+            },
+            {
+              "type": "wear",
+              "from": 11.5,
+              "until": 11.9,
+              "in_action": true,
+              "charge": "short",
+              "amount": 1.2
+            },
+            {
+              "type": "sound",
+              "from": 11.5,
+              "until": 11.9,
+              "in_action": true,
+              "charge": "short",
+              "sound": 400
+            },
+            {
+              "type": "sound",
+              "from": 11.5,
+              "until": 11.9,
+              "in_action": true,
+              "charge": "short",
+              "sound": 422
+            }
+          ]
+        }
+      ],
+      "aimed_actions": [
+        {
+          "action": 11,
+          "name": "magic_11_1_v2",
+          "events": [
+            {
+              "type": "shot",
+              "shot": "spell",
+              "from": 8,
+              "until": 8.3,
+              "in_action": true
+            },
+            {
+              "type": "wear",
+              "from": 8,
+              "until": 8.3,
+              "in_action": true,
+              "amount": 0.8
+            },
+            {
+              "type": "sound",
+              "from": 8,
+              "until": 8.3,
+              "in_action": true,
+              "sound": 400
+            },
+            {
+              "type": "sound",
+              "from": 8,
+              "until": 8.3,
+              "in_action": true,
+              "sound": 420
+            }
+          ]
+        },
+        {
+          "action": 16,
+          "name": "charged_magic_16_v2",
+          "events": [
+            {
+              "type": "end_charge_glow",
+              "from": 11,
+              "until": 12.5,
+              "in_action": true,
+              "charge": "full"
+            },
+            {
+              "type": "shot",
+              "shot": "spell",
+              "from": 11,
+              "until": 11.3,
+              "in_action": true,
+              "charge": "full",
+              "damage": 2.2,
+              "twin": true
+            },
+            {
+              "type": "wear",
+              "from": 11,
+              "until": 11.3,
+              "in_action": true,
+              "charge": "full",
+              "amount": 1.8
+            },
+            {
+              "type": "sound",
+              "from": 11,
+              "until": 11.3,
+              "in_action": true,
+              "charge": "full",
+              "sound": 400
+            },
+            {
+              "type": "sound",
+              "from": 11,
+              "until": 11.3,
+              "in_action": true,
+              "charge": "full",
+              "sound": 422
+            },
+            {
+              "type": "end_charge_glow",
+              "from": 11.5,
+              "until": 12.5,
+              "in_action": true,
+              "charge": "short"
+            },
+            {
+              "type": "shot",
+              "shot": "spell",
+              "from": 11.5,
+              "until": 11.9,
+              "in_action": true,
+              "charge": "short",
+              "damage": 1.5
+            },
+            {
+              "type": "wear",
+              "from": 11.5,
+              "until": 11.9,
+              "in_action": true,
+              "charge": "short",
+              "amount": 1.2
+            },
+            {
+              "type": "sound",
+              "from": 11.5,
+              "until": 11.9,
+              "in_action": true,
+              "charge": "short",
+              "sound": 400
+            },
+            {
+              "type": "sound",
+              "from": 11.5,
+              "until": 11.9,
+              "in_action": true,
+              "charge": "short",
+              "sound": 422
             }
           ]
         }
@@ -295,8 +741,8 @@
     "ungaga": {
       "actions": [
         {
-          "action": 36,
-          "name": "full_frame_attack_36",
+          "action": 37,
+          "name": "attack_37_1",
           "events": [
             {
               "type": "attack",
@@ -314,9 +760,29 @@
               }
             },
             {
+              "type": "sound",
+              "from": 5,
+              "to": 5.3,
+              "sound": 420
+            },
+            {
+              "type": "trail",
+              "from": 4,
+              "to": 4.5,
+              "hold": 16,
+              "fade": 16,
+              "fade_out": 64
+            }
+          ]
+        },
+        {
+          "action": 38,
+          "name": "attack_38_2",
+          "events": [
+            {
               "type": "attack",
-              "from": 16,
-              "to": 22,
+              "from": 8,
+              "to": 14,
               "points": [
                 "dcol0",
                 "dcol1"
@@ -329,9 +795,37 @@
               }
             },
             {
+              "type": "sound",
+              "from": 9,
+              "to": 9.3,
+              "sound": 421
+            },
+            {
+              "type": "trail",
+              "from": 8,
+              "to": 8.5,
+              "hold": 16,
+              "fade": 16,
+              "fade_out": 64
+            },
+            {
+              "type": "move",
+              "from": 1,
+              "to": 1.5,
+              "in_action": true,
+              "power": 0.25,
+              "decay": 0
+            }
+          ]
+        },
+        {
+          "action": 39,
+          "name": "attack_39_3",
+          "events": [
+            {
               "type": "attack",
-              "from": 30,
-              "to": 34,
+              "from": 5,
+              "to": 9,
               "points": [
                 "dcol0",
                 "dcol1"
@@ -347,19 +841,23 @@
               "type": "sound",
               "from": 5,
               "to": 5.3,
-              "sound": 420
-            },
-            {
-              "type": "sound",
-              "from": 17,
-              "to": 17.3,
               "sound": 421
             },
             {
-              "type": "sound",
-              "from": 30,
-              "to": 30.3,
-              "sound": 421
+              "type": "trail",
+              "from": 4,
+              "to": 4.5,
+              "hold": 16,
+              "fade": 16,
+              "fade_out": 64
+            },
+            {
+              "type": "move",
+              "from": 4,
+              "to": 4.5,
+              "in_action": true,
+              "power": 0,
+              "decay": 0
             }
           ]
         }
