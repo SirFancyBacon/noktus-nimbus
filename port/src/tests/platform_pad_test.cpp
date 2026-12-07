@@ -315,12 +315,16 @@ TEST(PlatformPad, DebugToggleWorksAfterOrdinaryBoot) {
     ASSERT_TRUE(DebugMode == 0);
 }
 
+// Retail's dead zone, 50 offsets from the centre, as a share of the stick's travel at the default sensitivity.
+constexpr float kRetailDeadZone = 50.0f / (1.33f * 128.0f);
+
 TEST(PlatformPad, AxesGoThroughCalibration) {
     const std::filesystem::path root =
         std::filesystem::temp_directory_path() / ("chronicle-axial-test-" + std::to_string(dc::test::ProcessId()));
     PathsSetSaveRoot(root);
     Config config;
     config.radial_dead_zone = false;
+    config.dead_zone_size = kRetailDeadZone;
     ASSERT_TRUE(ConfigChange(config));
     OpenPads();
     Unplug(1);
@@ -359,6 +363,7 @@ TEST(PlatformPad, RadialDeadZoneMeasuresFromTheCentre) {
     PathsSetSaveRoot(root);
     Config config;
     config.radial_dead_zone = true;
+    config.dead_zone_size = kRetailDeadZone;
     ASSERT_TRUE(ConfigChange(config));
     OpenPads();
     Unplug(1);
@@ -684,6 +689,36 @@ TEST(PlatformPad, BindCaptureReportsTheFirstNewSource) {
     ASSERT_TRUE(InputTakeBindKey(false).empty());
     InputSetScriptedDevices({});
     ASSERT_FALSE(InputBindSourceHeld("P"));
+}
+
+// The dead zone's size: retail's curve, its zero and full tilt kept, from where the setting says (0.15 of the stick's travel, at the
+// default sensitivity 26 offsets from the centre).
+TEST(PlatformPad, TheDeadZonesSize) {
+    for (int dead : {1, 26, 50, 100}) {
+        EXPECT_EQ(DeadZoneCalibration(128 + dead - 1, dead), 0) << dead;
+        EXPECT_EQ(DeadZoneCalibration(128 - dead + 1, dead), 0) << dead;
+        EXPECT_EQ(DeadZoneCalibration(128 + dead, dead), 128 / (128 - dead)) << dead;
+        EXPECT_EQ(DeadZoneCalibration(255, dead), 128) << dead;
+        EXPECT_EQ(DeadZoneCalibration(0, dead), -128) << dead;
+    }
+    for (int axis = 0; axis < 256; axis++) {
+        EXPECT_EQ(DeadZoneCalibration(axis, 50), AxisCalibration(axis)) << "retail's at 50, " << axis;
+    }
+    const std::filesystem::path root =
+        std::filesystem::temp_directory_path() / ("chronicle-dead-zone-size-test-" + std::to_string(dc::test::ProcessId()));
+    PathsSetSaveRoot(root);
+    Config config;
+    ASSERT_TRUE(ConfigChange(config));
+    EXPECT_EQ(StickDeadZone(), 26);
+    config.dead_zone_size = kRetailDeadZone;
+    ASSERT_TRUE(ConfigChange(config));
+    EXPECT_EQ(StickDeadZone(), 50);
+    config.dead_zone_size = 0.0f;
+    ASSERT_TRUE(ConfigChange(config));
+    EXPECT_EQ(StickDeadZone(), 1) << "none: only the centre";
+    ConfigChange(Config{});
+    std::error_code error;
+    std::filesystem::remove_all(root, error);
 }
 
 } // namespace dc::test

@@ -26,11 +26,14 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
   start from.
 - Mods can give characters' and monsters' attacks, and monsters' bodies, capsules as well as spheres: a hit along a blade or a limb,
   between two of its model's points.
+- Dead Zone Size (Options, Input): how far a stick tilts before your character moves or the camera turns.
 
 ### Changed
 
 - Toan's sword hits along its blade, from the hilt to the tip, where it hit only at the tip before: a swing hits monsters the
   blade passes through close in, and still reaches as far as it did.
+- The sticks' dead zone is smaller by default (15% of the stick's travel, where the game's own was about 29%): your character starts
+  walking and the camera turns with a lighter touch. Dead Zone Size in Options, Input sets it.
 - Mods: a gameplay document's warnings now name the pack file they came from, Georama's and the fishing tables' unread fields are
   reported too, and a document made for a later version of the game says so.
 - Mods: a patch can add to and take from a dungeon's monster lists, box lists and clown offers instead of replacing them, so packs

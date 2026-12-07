@@ -417,6 +417,14 @@ bool Apply(Config &config, std::string_view name, const Json &value) {
     if (name == "input.dead_zone") {
         return ReadChoice(value, "axial", "radial", config.radial_dead_zone);
     }
+    if (name == "input.dead_zone_size") {
+        float size = 0.0f;
+        if (!ReadNumber(value, size) || !(size >= 0.0f) || !(size <= 0.4f)) {
+            return false;
+        }
+        config.dead_zone_size = size;
+        return true;
+    }
     if (name == "input.gyro_invert_x") {
         return ReadBool(value, config.gyro_invert_x);
     }
@@ -956,6 +964,7 @@ std::string ConfigSerialize(const Config &config) {
     root["input"]["stick_invert_x"] = config.stick_invert_x;
     root["input"]["stick_invert_y"] = config.stick_invert_y;
     root["input"]["dead_zone"] = config.radial_dead_zone ? "radial" : "axial";
+    root["input"]["dead_zone_size"] = Shortest(config.dead_zone_size);
     root["input"]["gyro"] = std::string(kGyroNames[static_cast<std::size_t>(config.gyro)]);
     root["input"]["gyro_sensitivity"] = Shortest(config.gyro_sensitivity);
     root["input"]["gyro_invert_x"] = config.gyro_invert_x;

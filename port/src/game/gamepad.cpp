@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdlib>
 #include <memory>
 #include <print>
@@ -365,15 +366,37 @@ int AxisCalibration(int axis) {
     return (offset + 50) * 128 / 78;
 }
 
+int StickDeadZone() {
+    const platform::Config &config = platform::ConfigGet();
+    // A share of the stick's travel, which reaches the game scaled by input.stick_sensitivity (platform/input).
+    return std::clamp(static_cast<int>(std::lround(config.dead_zone_size * config.stick_sensitivity * 128.0f)), 1, 100);
+}
+
+int DeadZoneCalibration(int axis, int dead) {
+    // AxisCalibration's curve with `dead` in place of its 50: nothing inside, then straight to full at the stick's stop.
+    const int offset = axis - 128;
+
+    if (offset < dead && offset > -dead) {
+        return 0;
+    }
+
+    if (offset > 0) {
+        return (offset - (dead - 1)) * 128 / (128 - dead);
+    }
+
+    return (offset + dead) * 128 / (128 - dead);
+}
+
 int StickCalibration(int axis, int other) {
+    const int dead = StickDeadZone();
     if (!platform::ConfigGet().radial_dead_zone) {
-        return AxisCalibration(axis);
+        return DeadZoneCalibration(axis, dead);
     }
     // The sticks reach the square's edge at full tilt, so the larger offset is the tilt: the game's own curve
     // reads it, and each axis takes its share of the result.
     const int offset = axis - 128;
     const int lead = std::abs(other - 128) > std::abs(offset) ? other - 128 : offset;
-    const int tilt = std::abs(AxisCalibration(lead + 128));
+    const int tilt = std::abs(DeadZoneCalibration(lead + 128, dead));
     if (tilt == 0) {
         return 0;
     }

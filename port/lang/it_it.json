@@ -173,6 +173,8 @@
     "options.input.dead_zone.help": "\"Zona morta\"\nAssiale: ogni asse\na sé. Radiale:\ndal centro.",
     "options.input.dead_zone.choice.0": "Assiale",
     "options.input.dead_zone.choice.1": "Radiale",
+    "options.input.dead_zone_size.label": "Ampiezza zona morta",
+    "options.input.dead_zone_size.help": "\"Ampiezza zona morta\"\nInclinazione ignorata\nattorno al centro.",
     "options.input.gyro.label": "Giroscopio",
     "options.input.gyro.help": "\"Giroscopio\"\nQuando inclinare il\npad gira la camera.",
     "options.input.gyro.choice.0": "No",

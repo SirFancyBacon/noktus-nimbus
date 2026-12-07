@@ -173,6 +173,8 @@
     "options.input.dead_zone.help": "\"Zone morte\"\nAxiale : chaque axe\nà part. Radiale :\ndepuis le centre.",
     "options.input.dead_zone.choice.0": "Axiale",
     "options.input.dead_zone.choice.1": "Radiale",
+    "options.input.dead_zone_size.label": "Taille zone morte",
+    "options.input.dead_zone_size.help": "\"Taille zone morte\"\nInclinaison ignorée\nautour du centre.",
     "options.input.gyro.label": "Gyroscope",
     "options.input.gyro.help": "\"Gyroscope\"\nL'inclinaison de la\nmanette oriente la\ncaméra.",
     "options.input.gyro.choice.0": "Désactivé",

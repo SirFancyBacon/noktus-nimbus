@@ -333,8 +333,19 @@ int read_pad(PAD_STATUS *status, int port, int slot);
 int AxisCalibration(int axis);
 
 /**
- * Applies the dead zone and scale to a stick's axis, given the stick's other axis: per axis as AxisCalibration, or,
- * with input.dead_zone radial, measured from the centre along the stick's direction.
+ * AxisCalibration's curve with a dead zone of `dead` offsets from the centre (1 to 100; retail's 50).
+ */
+int DeadZoneCalibration(int axis, int dead);
+
+/**
+ * The game's sticks' dead zone, in offsets from the centre: input.dead_zone_size of the stick's travel, as it reaches the game.
+ */
+int StickDeadZone();
+
+/**
+ * Applies the dead zone (StickDeadZone) and scale to a stick's axis, given the stick's other axis: per axis, or, with
+ * input.dead_zone radial, measured from the centre along the stick's direction. The menus' pointers keep retail's
+ * (AxisCalibration).
  */
 int StickCalibration(int axis, int other);
 

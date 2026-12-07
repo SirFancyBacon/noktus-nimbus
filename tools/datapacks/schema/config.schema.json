@@ -620,6 +620,12 @@
           ],
           "default": "radial"
         },
+        "dead_zone_size": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.4,
+          "description": "The share of a stick's travel the game doesn't read (0.15 by default; retail's was about 0.29)."
+        },
         "gyro": {
           "description": "Read in any case.",
           "anyOf": [

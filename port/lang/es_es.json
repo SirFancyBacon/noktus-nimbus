@@ -173,6 +173,8 @@
     "options.input.dead_zone.help": "\"Zona muerta\"\nAxial: cada eje\npor separado. Radial:\ndesde el centro.",
     "options.input.dead_zone.choice.0": "Axial",
     "options.input.dead_zone.choice.1": "Radial",
+    "options.input.dead_zone_size.label": "Tamaño zona muerta",
+    "options.input.dead_zone_size.help": "\"Tamaño zona muerta\"\nInclinación ignorada\nen torno al centro.",
     "options.input.gyro.label": "Giroscopio",
     "options.input.gyro.help": "\"Giroscopio\"\nCuando inclinar el\nmando gira la cámara.",
     "options.input.gyro.choice.0": "No",

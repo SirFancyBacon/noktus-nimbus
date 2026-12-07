@@ -637,6 +637,27 @@ void RestoreStickSensitivity(Config &config, const Config &defaults) {
     config.stick_sensitivity = defaults.stick_sensitivity;
 }
 
+// 0% to 40% of the stick's travel, by 1%.
+int DeadZoneSizeCount(const Config & /*config*/) {
+    return 41;
+}
+
+int DeadZoneSizeChoice(const Config &config) {
+    return static_cast<int>(std::lround(std::clamp(config.dead_zone_size, 0.0f, 0.4f) * 100.0f));
+}
+
+void SetDeadZoneSize(Config &config, int choice) {
+    config.dead_zone_size = static_cast<float>(choice) / 100.0f;
+}
+
+std::string DeadZoneSizeText(const Config &config) {
+    return std::format("{}%", DeadZoneSizeChoice(config));
+}
+
+void RestoreDeadZoneSize(Config &config, const Config &defaults) {
+    config.dead_zone_size = defaults.dead_zone_size;
+}
+
 int GyroCount(const Config & /*config*/) {
     return 4;
 }
@@ -966,6 +987,8 @@ constexpr Row kControlRows[] = {
     NamedRow<&Config::radial_dead_zone>("input.dead_zone", "Dead Zone",
                                         "\"Dead Zone\"\nAxial: each axis on\nits own. Radial:\nfrom the centre.",
                                         "Axial|Radial"),
+    SettingRow("input.dead_zone_size", "Dead Zone Size", "\"Dead Zone Size\"\nTilt ignored around\na stick's centre.",
+               DeadZoneSizeCount, DeadZoneSizeChoice, SetDeadZoneSize, DeadZoneSizeText, nullptr, RestoreDeadZoneSize),
     SettingRow("input.gyro", "Gyro", "\"Gyro\"\nWhen tilting the pad\nturns the camera.", GyroCount, GyroChoice, SetGyro,
                nullptr, "Off|Always|First Person|While Held"),
     SettingRow("input.gyro_sensitivity", "Gyro Sensitivity", "\"Gyro Sensitivity\"\nHow fast tilting\nturns the camera.",

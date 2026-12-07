@@ -101,6 +101,7 @@ struct Config : HostSettings {
     bool               cubic_interpolation = true; /**< audio.interpolation: a cubic between samples ("cubic", crisper; the owner's default of 2026-11-21), or the PS2's Gaussian ("ps2", its soft top). */
     float             mouse_camera_return = 0.2f; /**< Third-person vertical return after mouse input: 0 holds height, 1 is retail's rate. */
     bool              radial_dead_zone = true;    /**< input.dead_zone: true (radial) measures from the centre, false (axial) zeroes each stick axis on its own. */
+    float             dead_zone_size = 0.15f;     /**< input.dead_zone_size: the share of a stick's travel the game doesn't read, 0 to 0.4 (retail's was about 0.29 at the default stick sensitivity). */
     ConfigGameOptions options;
     bool              discord_rich_presence = true;
     /**

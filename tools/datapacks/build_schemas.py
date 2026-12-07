@@ -1574,6 +1574,7 @@ config_sections = {
         "stick_invert_x": BOOL,
         "stick_invert_y": BOOL,
         "dead_zone": ci_enum(["axial", "radial"], "", "radial"),
+        "dead_zone_size": {"type": "number", "minimum": 0, "maximum": 0.4, "description": "The share of a stick's travel the game doesn't read (0.15 by default; retail's was about 0.29)."},
         "gyro": ci_enum(["off", "always", "first_person", "held"], ""),
         "gyro_sensitivity": positive("Above 0."),
         "gyro_invert_x": BOOL,

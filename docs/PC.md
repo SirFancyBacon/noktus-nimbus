@@ -233,6 +233,7 @@ key is optional; these are the defaults:
         "stick_invert_x": false,    // the gamepad's camera stick, flipped left to right
         "stick_invert_y": false,    // ...and up and down
         "dead_zone": "radial",      // radial: measured from the centre; axial: the game zeroes each stick axis on its own
+        "dead_zone_size": 0.15,     // the share of a stick's travel the game ignores, 0 to 0.4 (the game's own was about 0.29)
         "gyro": "held",             // when the gyroscope turns the camera: off, always, first_person (R2's view) or held (gyro_hold)
         "gyro_sensitivity": 0.5,    // camera-stick deflection per radian per second the pad turns
         "gyro_invert_x": false,
@@ -415,7 +416,12 @@ Each key-down of a toggle's key counts once, however briefly it is held.
   default) measures the stick's tilt from the centre and scales it along the
   stick's own direction, so diagonals read true; `axial` (the game's) zeroes
   each axis on its own, which reads a push within about 23° of an axis as on
-  it.
+  it. `dead_zone_size` is how much of the stick's travel the game ignores
+  (Options, Input, Dead Zone Size): 15% by default, where the game's own, 50
+  steps of the 128 a side, was about 29% at the default sensitivity; past it
+  the game's own ramp reaches full tilt at the stick's stop, so the town still
+  runs at about the same tilt and a slow walk starts sooner. The menus' stick
+  pointers keep the game's dead zone.
 - **Gyro.** When `gyro` says (always, only in first-person view, or while
   `gyro_hold` is held), a gamepad's gyroscope turns the camera while the
   right stick is centred. Turning the pad left or right turns the view and tilting it looks up
