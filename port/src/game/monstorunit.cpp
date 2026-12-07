@@ -30,6 +30,8 @@
 #include "hitvalue.hpp"
 #include "itemdata.hpp"
 #include "journal/bestiary.hpp"
+#include "monster_combat.hpp"
+#include "combat/trace.hpp"
 #include "mathutil.hpp"
 #include "menu_inventory.hpp"
 #include "menu_misc.hpp"
@@ -1095,6 +1097,9 @@ MonsterDamageResult CMonstorUnit::CheckDmg() {
 
                     int hit = NowColData->Set(effect2[current_monster].position[i], damage, 2, effect2[current_monster].radius[i], 0.0f, 1, effect2[current_monster].kind[i], effect2[current_monster].flags[i], 0);
                     NowColData->SetUserID(current_monster * 5 + 200, i);
+                    if (combat::trace::On()) {
+                        combat::trace::Say(std::format("monster {} attack sphere {} at time {:.9g}", current_monster, i, time));
+                    }
 
                     if (effect2[current_monster].kind[i] == 3) {
                         float angle = effect2[current_monster].angle[i];
@@ -1255,6 +1260,10 @@ MonsterDamageResult CMonstorUnit::CheckDmg() {
                 }
 
                 if (hit != -1 && rejected == 0) {
+                    if (combat::trace::On()) {
+                        combat::trace::Say(std::format("monster {} hit on sphere {} by record {} at time {:.9g}", current_monster, i, hit,
+                                                       chara[current_monster][0].motion_type.state.time));
+                    }
                     for (int j = 0; j < 3; j++) {
                         if (guard[current_monster].active[j] != 0) {
                             float time = chara[current_monster][0].motion_type.state.time;
@@ -1285,6 +1294,9 @@ MonsterDamageResult CMonstorUnit::CheckDmg() {
                                 guard_direction[3] = 1;
                                 HitMark[hitCnt].Set(effect[current_monster].position[i], guard_direction, HIT_MARK_GUARD, 0.8f, 0.005f, 0.02f, 1.3f, 32, monster[current_monster].ground_y);
                                 HitPointMark[hitCnt].Set(effect[current_monster].position[i]);
+                                if (combat::trace::On()) {
+                                    combat::trace::Say(std::format("monster {} guards (window {})", current_monster, j));
+                                }
                                 SndSePlay(SE_HIT_BLOCKED, -1, 0);
                                 rejected = 1;
                                 j = 3;
@@ -2433,6 +2445,7 @@ int CMonstorUnit::SetupBaseModel(int slot, int model_no, int texture_block, CDat
     memcpy(script_data[slot], read_buffer, file_size);
     model[slot] = *description;
     journal::bestiary::NoteFloorKind(slot, model_no);
+    MonsterCombatNoteKind(slot, model_no);
     int count = 2;
 
     if (description->kind == MONSTER_KIND_NO_LOCK_ON) {
@@ -2567,10 +2580,14 @@ int CMonstorUnit::SetupViewMonstor(int model_no, float *position, int event_flag
         event_flags[current_monster][i] = 0;
     }
 
+    // A pack's document may stand for the spheres the script sets as it starts (game/monster_combat.hpp).
+    MonsterCombatBeforeSetup(*this, current_monster, model_no);
+
     if (interpreter[current_monster].check_program(1) != 0) {
         interpreter[current_monster].run(1);
     }
 
+    MonsterCombatAfterSetup(*this, current_monster);
     script_state[current_monster] = 0;
     alive_count++;
     return 1;

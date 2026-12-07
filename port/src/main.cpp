@@ -27,6 +27,7 @@
 #include "dungeon/rules.hpp"
 #include "fishing/host.hpp"
 #include "gamemode.hpp"
+#include "monster_combat.hpp"
 #include "georama/tables.hpp"
 #include "gfx/gfx.hpp"
 #include "item/host.hpp"
@@ -99,6 +100,7 @@ struct Options {
     bool         screenshot_fps = false;
     const char  *export_text = nullptr;
     const char  *export_gameplay = nullptr;
+    const char  *export_monster_combat = nullptr;
     const char  *font = nullptr;
     const char  *seed_save = nullptr;
 };
@@ -131,6 +133,8 @@ Options g_options;
                  "  --export-gameplay DIR  write the item, fishing, dungeon, enemy floor and Georama tables to DIR as\n"
                  "                     gameplay documents, a starting point for a datapack (docs/ITEM_FRAMEWORK.md,\n"
                  "                     docs/GEORAMA.md)\n"
+                 "  --export-monster-combat FILE  write every monster's combat spheres, as the disc's scripts set them, to\n"
+                 "                     FILE as a monsters' document, a starting point for a datapack (docs/COMBAT_ACTIONS.md)\n"
                  "  --font FILE        draw message text from this TrueType font (else lang/font.ttf)\n"
                  "  --show-fps         draw the FPS counter on presented frames when headless too\n"
                  "test hooks:\n"
@@ -217,6 +221,8 @@ Options ParseOptions(int argc, const char **argv) {
             options.export_text = value();
         } else if (arg == "--export-gameplay") {
             options.export_gameplay = value();
+        } else if (arg == "--export-monster-combat") {
+            options.export_monster_combat = value();
         } else if (arg == "--font") {
             options.font = value();
         } else if (arg == "--show-fps") {
@@ -538,6 +544,10 @@ int Run(int argc, const char **argv) {
     }
     if (options.font != nullptr) {
         LocalizeSetFontPath(PathsFromUtf8(options.font));
+    }
+    if (options.export_monster_combat != nullptr) {
+        // From the data's scripts and key tables; no window, no game.
+        return ExportMonsterCombat(PathsFromUtf8(options.export_monster_combat)) ? kExitOk : kExitFailure;
     }
     if (options.export_text != nullptr) {
         // The game's message files as language JSON for translators; no window, no game.

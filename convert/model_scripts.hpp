@@ -46,4 +46,30 @@ std::vector<ActorLoad> ActorLoads(std::span<const unsigned char> script);
 /** Every ASCII string the script pushes, normalized as a resource path. */
 std::set<std::string> StringLiterals(std::span<const unsigned char> script);
 
+/** A constant argument of an event extension call: what the script pushed, folded where it negated, converted or or'ed constants. */
+struct ScriptConstant {
+    enum class Kind { Integer, Float, String, Unknown } kind = Kind::Unknown;
+    std::int32_t integer = 0;
+    float        number = 0.0f;
+    std::string  text;
+};
+
+/** An event extension call, its arguments as pushed (its number not among them), and the program that runs it. */
+struct ExtensionCall {
+    std::int32_t                program = 0;
+    std::int32_t                extension = 0;
+    std::vector<ScriptConstant> args;
+};
+
+/**
+ * The calls to `extensions` each program makes, in its code's order, each function it calls walked where it's called (so a function
+ * called twice gives its calls twice), its arguments folded to constants where they are. Jumps aren't taken: `branched` names the
+ * programs whose walk passes a conditional jump, where the order run may differ.
+ */
+struct ExtensionCalls {
+    std::vector<ExtensionCall> calls;
+    std::set<std::int32_t>     branched;
+};
+ExtensionCalls ProgramExtensionCalls(std::span<const unsigned char> script, const std::set<std::int32_t> &extensions);
+
 } // namespace noktus::convert

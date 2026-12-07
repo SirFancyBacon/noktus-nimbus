@@ -930,4 +930,174 @@ std::set<std::string> StringLiterals(std::span<const unsigned char> b) {
     return out;
 }
 
+namespace {
+
+// Walks a function's code from `at`, each call walked where it is: the extension calls named, their constant arguments folded.
+void WalkCalls(std::span<const unsigned char> b, std::size_t code, std::size_t block, std::int32_t program, const std::set<std::int32_t> &extensions,
+               std::vector<std::size_t> &walking, std::size_t &budget, ExtensionCalls &out) {
+    // Retail's deepest call chain is a few functions; a crafted script's recursion stops here.
+    if (walking.size() > 32) {
+        Fail("a script's calls nest deeper than 32");
+    }
+    walking.push_back(block);
+    std::vector<ScriptConstant> stack;
+    const auto                  pop = [&] {
+        ScriptConstant value;
+        if (!stack.empty()) {
+            value = std::move(stack.back());
+            stack.pop_back();
+        }
+        return value;
+    };
+    for (const Instruction &insn : FunctionCode(b, code, FunctionStart(b, code, block))) {
+        if (budget-- == 0) {
+            Fail("a script's walk passes more than a million instructions");
+        }
+        switch (insn.op) {
+            case 1:
+            case 2:
+                if (insn.a2 == 2 || insn.a2 == 4 || insn.a2 == 16 || insn.a2 == 32) {
+                    pop();
+                }
+                stack.emplace_back();
+                break;
+            case 3: {
+                ScriptConstant value;
+                if (insn.a1 == 1) {
+                    value.kind = ScriptConstant::Kind::Integer;
+                    value.integer = insn.a2;
+                } else if (insn.a1 == 2) {
+                    value.kind = ScriptConstant::Kind::Float;
+                    std::memcpy(&value.number, &insn.a2, sizeof value.number);
+                } else if (insn.a1 == 3 && insn.a2 >= 0) {
+                    value.kind = ScriptConstant::Kind::String;
+                    value.text = std::string(Literal(b, code, insn.a2));
+                }
+                stack.push_back(std::move(value));
+                break;
+            }
+            case 4:
+            case 20: pop(); break;
+            case 5: {
+                ScriptConstant value = pop();
+                pop();
+                stack.push_back(std::move(value));
+                break;
+            }
+            case 11: { // as the interpreter negates: an int as an int, a float as a float
+                ScriptConstant value = pop();
+                if (value.kind == ScriptConstant::Kind::Integer) {
+                    value.integer = static_cast<std::int32_t>(-static_cast<std::uint32_t>(value.integer));
+                } else if (value.kind == ScriptConstant::Kind::Float) {
+                    value.number = -value.number;
+                } else {
+                    value = {};
+                }
+                stack.push_back(std::move(value));
+                break;
+            }
+            case 12: { // int to float
+                ScriptConstant value = pop();
+                if (value.kind == ScriptConstant::Kind::Integer) {
+                    value = {.kind = ScriptConstant::Kind::Float, .number = static_cast<float>(value.integer)};
+                } else if (value.kind != ScriptConstant::Kind::Float) {
+                    value = {};
+                }
+                stack.push_back(std::move(value));
+                break;
+            }
+            case 13: { // float to int
+                ScriptConstant value = pop();
+                if (value.kind == ScriptConstant::Kind::Float && std::isfinite(value.number) && std::fabs(value.number) < 2147483520.0f) {
+                    value = {.kind = ScriptConstant::Kind::Integer, .integer = static_cast<std::int32_t>(value.number)};
+                } else if (value.kind != ScriptConstant::Kind::Integer) {
+                    value = {};
+                }
+                stack.push_back(std::move(value));
+                break;
+            }
+            case 25: { // or, as ints
+                const ScriptConstant right = pop();
+                const ScriptConstant left = pop();
+                ScriptConstant       value;
+                if (left.kind == ScriptConstant::Kind::Integer && right.kind == ScriptConstant::Kind::Integer) {
+                    value = {.kind = ScriptConstant::Kind::Integer, .integer = left.integer | right.integer};
+                }
+                stack.push_back(std::move(value));
+                break;
+            }
+            case 6:
+            case 7:
+            case 8:
+            case 9:
+            case 10:
+            case 14:
+            case 24:
+                pop();
+                pop();
+                stack.emplace_back();
+                break;
+            case 26:
+            case 29:
+            case 30:
+                pop();
+                stack.emplace_back();
+                break;
+            case 16: // a jump, taken or not, may pass over calls: the order run may differ from the code's
+            case 17:
+            case 18:
+                out.branched.insert(program);
+                stack.clear();
+                break;
+            case 15:
+            case 27: stack.clear(); break;
+            case 19: {
+                const std::size_t callee = code + Offset(insn.a2);
+                const std::size_t args = Offset(ScriptWord(b, callee + 12));
+                stack.resize(stack.size() - std::min(args, stack.size()));
+                // A function calling itself, or one that called it, runs as its conditions say: walked once, its program marked.
+                if (std::ranges::find(walking, callee) != walking.end()) {
+                    out.branched.insert(program);
+                } else {
+                    WalkCalls(b, code, callee, program, extensions, walking, budget, out);
+                }
+                stack.emplace_back();
+                break;
+            }
+            case 21: {
+                const std::size_t count = Offset(insn.a1);
+                if (count == 0 || count > stack.size()) {
+                    stack.clear();
+                    break;
+                }
+                const std::size_t start = stack.size() - count;
+                const ScriptConstant &number = stack[start];
+                if (number.kind == ScriptConstant::Kind::Integer && extensions.contains(number.integer)) {
+                    out.calls.push_back({program, number.integer, std::vector<ScriptConstant>(stack.begin() + static_cast<std::ptrdiff_t>(start) + 1, stack.end())});
+                }
+                stack.resize(start);
+                stack.emplace_back();
+                break;
+            }
+            default: break;
+        }
+    }
+    walking.pop_back();
+}
+
+} // namespace
+
+ExtensionCalls ProgramExtensionCalls(std::span<const unsigned char> b, const std::set<std::int32_t> &extensions) {
+    const Decoded     decoded = Decode(b);
+    const std::size_t program = Offset(ScriptWord(b, 12));
+    const std::size_t count = Offset(ScriptWord(b, 16));
+    ExtensionCalls    out;
+    std::size_t       budget = std::size_t{1} << 20;
+    for (std::size_t i = 0; i < count; i++) {
+        std::vector<std::size_t> walking;
+        WalkCalls(b, decoded.code, Offset(ScriptWord(b, program + i * 8 + 4)), ScriptWord(b, program + i * 8), extensions, walking, budget, out);
+    }
+    return out;
+}
+
 } // namespace noktus::convert

@@ -6,6 +6,8 @@
  * for its own, in its view.
  */
 
+#include <optional>
+
 #include "combat/actions.hpp"
 #include "common.h"
 
@@ -20,6 +22,9 @@ class CCharacter;
  * while BtActStatus's action is its own.
  */
 void PlayActionEvents(combat::Character character, CCharacter &chara, bool aimed, int &damage);
+
+/** An action's first frame in a model's key table (its configuration's KEY lines, ended by a row of -1): none past its end. */
+std::optional<float> ActionStart(const CCharacter &chara, int action);
 
 /**
  * Whether `chara`'s motion time is `from` to `to` frames into `action` (both included, or short of `to` where `until`), placed as an

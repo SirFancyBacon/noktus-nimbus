@@ -9,8 +9,9 @@ Built so far (2026-12-06): every character's attacks and the timing around them:
 Goro's shockwave), sounds, weapon trails, moves, Toan's leap, camera shakes and weapon wear, in both views (Xiao's and Ruby's aimed
 view has a track of its own); the few pieces of logic retail timed by frames (Goro's and Ruby's charge starting) count from their
 action's first frame too (`port/src/game/action_events.cpp`, `charakey.cpp`, `dun/gameloop.cpp`). Osmond's gun and flame fire by
-ticks, not frames, so his track is empty, but a pack's events for him play. Still in the code, to come: the monsters' attacks and the
-spheres they're hit on (their scripts), the player's own size as a target, and the timing outside combat (footstep dust, the drink).
+ticks, not frames, so his track is empty, but a pack's events for him play. The monsters' spheres can come from a document too
+("Monsters", below). Still in the code, to come: the player's own size as a target, and the timing outside combat (footstep dust, the
+drink).
 
 ## The document
 
@@ -75,6 +76,57 @@ The highest-priority pack's document wins whole, then the data's; data set up be
 the game (`assets/gameplay`). A document that can't be read is said and the next tried. Unknown fields are said, as for every document
 (docs/DOCUMENTS.md). Its schema is in `tools/datapacks`.
 
+## Monsters
+
+A monster's spheres are set by its script as it starts (its program 1): those it hits with (`_SET_DMG_COL`, `_SET_DMG_PARA`), those it's
+hit on (`_SET_BODY_COL`, `_SET_BODY_COL_PARA`), the frames it blocks on (`_SET_GUARD_FRAME`) and those that keep the player out
+(`_SET_MOV_COL`), at absolute frames of its model's timeline. A pack's `gameplay/combat/monsters.json` stands for them, species by
+species, with frames counted from an action of the model's key table (its `info.cfg`'s `KEY` lines), so an action moved or lengthened can
+carry them:
+
+```json
+{
+  "schema_version": 2,
+  "kind": "combat_monsters",
+  "monsters": {
+    "vanilla:cave_bat": {
+      "attacks": [{ "action": 12, "name": "bite", "after": 2, "until": 6, "point": "dcol0", "radius": 3.5, "damage": 15 }],
+      "body": [{ "point": "bcol0", "radius": 4 },
+               { "point": "bcol1", "radius": 2, "action": 13, "after": 0, "to": 10, "damage_taken": { "xiao": 150 } }],
+      "guard": [{ "action": 20, "from": 0, "to": 12 }],
+      "move": [{ "point": "mcol0", "radius": 8 }]
+    }
+  }
+}
+```
+
+- **Species** by their IDs (docs/ENEMIES.md). Every pack's document is read, the lowest priority's first; a species named again replaces
+  it. Each list a species gives replaces what its script sets for it, its AI's calls too, for the monster's life, and one left out keeps
+  the script's. The document's spheres go where the script's calls would have put them, each in the monster's first free slot (an earlier
+  monster's guard windows stay in its slots, as they do for a script). A list with entries none of which places on the model (each
+  point or action missing) keeps the script's instead, and the log says so: a typo can't leave a monster that can't be hit. Points and
+  actions are looked for on the model as it's loaded, before its script starts it.
+- **attacks** (at most 16): live just after `after` and short of `until`, as the game tests them; `damage` (twice as much while the
+  monster is angry), `flags` (the game's bits for what the hit does besides damage), `kind` (3 throws the player: `angle` degrees from the
+  monster's facing, 0 away from it).
+- **body** (at most 16): always hit on, or with `action`, just after `after` to `to` (included); `damage_taken`, each character's damage
+  it takes, in percent (100 if left out).
+- **guard** (at most 3): blocks from `from` to `to`, both included, whole frames, as the game keeps them.
+- **move** (at most 12): keeps the player out.
+- A point the model hasn't, or an action its key table hasn't, makes no sphere; the log says so once. `name` is the action's name, for the
+  reader. A species' numbers are limited as its schema says (`tools/datapacks`); a document beyond them is refused whole.
+
+**The game's own.** The disc's scripts aren't shipped, so neither is a document of them: `darkcloud --data <data> --export-monster-combat
+FILE` writes every species' spheres from the data's scripts and key tables, each window on the narrowest action holding it, for a pack to
+start from. It reads program 1 and the functions it calls in their code's order and says which species it can't be sure of: one whose
+start jumps (gacious, whose start sets spheres one way or another, both written), and dark genie, whose AI adds two body spheres as it
+runs, written as if its start did (with its document they're there from the start, and its AI adds no more). A species whose numbers a
+document can't hold, or whose model has no key table, is said and left out. `DC_MONSTER_COMBAT_CHECK=1`
+lets each script set its spheres even where a document names its species, then says whether the document's are the same as those its
+start set, in order (frames, radii, windows, damage, flags, kinds, angles, percents), `monster combat: <species> (monster N): the same as
+its script's`.
+Monsters' shots (`_SET_SHOT`) stay their scripts', fired as their AI decides.
+
 ## Checked
 
 - **Retail's, at every moment.** `CombatActions.TheGamesDocumentIsRetails` (with `DC_MODEL_DATA` naming data set up from the disc, for the
@@ -90,3 +142,9 @@ the game (`assets/gameplay`). A document that can't be read is said and the next
   charged smash, Ruby's spells, full and short charges in both views, Ungaga's combo and held charge, and Osmond's gun in both views.
   The build reading the document gives the same traces, line for line, as the one with retail's constants; a build with one damage
   changed differs where it should.
+- **Monsters' spheres.** The export of the game's own, loaded as a pack with `DC_MONSTER_COMBAT_CHECK=1`, is the same as what every script
+  started on every front floor of every dungeon sets (`tools/harness/tour.py`, 2026-12-07: 100 species). And with it in place of the
+  scripts, every monster on every floor, front and back (210 floors, 3,647 monsters), starts with the same spheres in the same slots as
+  with its script (`DC_COMBAT_TRACE`'s `monster N <species> spheres:` line). The party's fights trace the same with it as without; they
+  meet monsters' shots, not their melee. Not reached by the tours: the bosses' own floors' monsters, so neither dark genie nor gacious,
+  which the export flags.

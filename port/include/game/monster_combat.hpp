@@ -1,0 +1,40 @@
+#pragma once
+
+/**
+ * @file
+ * Monsters' combat spheres from a pack's document (combat/monsters.hpp, docs/COMBAT_ACTIONS.md "Monsters"): a species a document names
+ * has the lists it gives in place of its script's, its script's calls for them left undone; DC_MONSTER_COMBAT_CHECK=1 instead lets the
+ * script set them and says whether the document's are the same. And the export of the game's own, from the disc's scripts.
+ */
+
+#include <filesystem>
+
+namespace dc::game {
+
+class CMonstorUnit;
+
+/** The lists a script sets that a document can replace. */
+enum class MonsterList { Attacks, Body, Guard, Move };
+
+/** A floor's kind of monster `slot` is the monster table's `entry` (SetupBaseModel). */
+void MonsterCombatNoteKind(int slot, int entry);
+
+/**
+ * Before monster `monster`'s script starts it (of the floor's kind `slot`), its model in place: which of its lists a document replaces,
+ * placed on its model (a list none of whose entries places keeps the script's).
+ */
+void MonsterCombatBeforeSetup(CMonstorUnit &unit, int monster, int slot);
+
+/** After the script started it: the document's lists put in, or with DC_MONSTER_COMBAT_CHECK compared with the script's. */
+void MonsterCombatAfterSetup(CMonstorUnit &unit, int monster);
+
+/** Whether monster `monster`'s `list` is the document's, so its script's calls for it do nothing. */
+bool MonsterCombatReplaced(int monster, MonsterList list);
+
+/**
+ * Writes every species' spheres as its script sets them as it starts, from the data's scripts and key tables, as a monsters' document
+ * (darkcloud --export-monster-combat FILE): a pack's starting point. False where it can't be written.
+ */
+bool ExportMonsterCombat(const std::filesystem::path &file);
+
+} // namespace dc::game

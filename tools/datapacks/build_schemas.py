@@ -772,6 +772,73 @@ add(gameplay(
     }, ["characters"], defs={"combat_event": combat_event(False), "combat_event_ruby": combat_event(True)},
 ))
 
+# ---- combat_monsters (port/src/combat/monsters.cpp) ----
+
+MONSTER_FRAME = {"type": "number", "minimum": -100000, "maximum": 100000}
+MONSTER_POINT = {"description": "The model's frame the sphere follows (\"dcol0\", \"bcol0\", \"mcol0\"); a frame it hasn't makes no sphere.", "type": "string", "minLength": 1}
+MONSTER_RADIUS = {"description": "The sphere's radius.", "type": "number", "exclusiveMinimum": 0, "maximum": 1000}
+MONSTER_ACTION = {"description": "The action its frames count from: its number in the model's key table (its info.cfg's KEY lines, from 0).", "type": "integer", "minimum": 0, "maximum": 255}
+MONSTER_NAME = {"description": "The action's name in the key table, for the reader.", "type": "string"}
+MONSTER_DEFS = {
+    "species_id": {"description": "A monster table entry's ID (enemies/species.cpp), such as vanilla:cave_bat.", "type": "string", "enum": V["monsters"]},
+    "monster_spheres": {
+        "description": "A species' spheres; each list given replaces what its script sets for it (its AI's too), one left out keeps the script's.",
+        "type": "object",
+        "properties": {
+            "attacks": {"description": "Spheres it hits with, at most 16.", "type": "array", "maxItems": 16, "items": {
+                "type": "object",
+                "properties": {
+                    "action": MONSTER_ACTION, "name": MONSTER_NAME,
+                    "after": {**MONSTER_FRAME, "description": "It's live just after this frame of the action..."},
+                    "until": {**MONSTER_FRAME, "description": "...and short of this one."},
+                    "point": MONSTER_POINT, "radius": MONSTER_RADIUS,
+                    "damage": {"description": "Its damage (twice as much while the monster is angry).", "type": "integer", "minimum": 0, "maximum": 1000000},
+                    "flags": {"description": "What its hit does besides damage, the game's bits (0 if left out).", "type": "integer", "minimum": 0, "maximum": 2147483647},
+                    "kind": {"description": "The game's kind of hit (0 if left out); 3 throws the player.", "type": "integer", "minimum": 0, "maximum": 255},
+                    "angle": {"description": "Kind 3's throw, in degrees from the monster's facing; 0 (if left out) away from it.", "type": "number", "minimum": -360, "maximum": 360},
+                },
+                "required": ["action", "after", "until", "point", "radius", "damage"],
+                "additionalProperties": False,
+            }},
+            "body": {"description": "Spheres it's hit on, at most 16.", "type": "array", "maxItems": 16, "items": {
+                "type": "object",
+                "properties": {
+                    "point": MONSTER_POINT, "radius": MONSTER_RADIUS, "action": MONSTER_ACTION, "name": MONSTER_NAME,
+                    "after": {**MONSTER_FRAME, "description": "With action: it's hit on just after this frame of the action..."},
+                    "to": {**MONSTER_FRAME, "description": "...to this one, included. Without them it's always hit on."},
+                    "damage_taken": {"description": "Percent of each character's damage it takes (100 if left out).", "type": "object",
+                                     "propertyNames": {"enum": ["toan", "xiao", "goro", "ruby", "ungaga", "osmond"]},
+                                     "additionalProperties": {"type": "integer", "minimum": 0, "maximum": 100000}},
+                },
+                "required": ["point", "radius"],
+                "dependentRequired": {"action": ["after", "to"], "after": ["action", "to"], "to": ["action", "after"]},
+                "additionalProperties": False,
+            }},
+            "guard": {"description": "Frames it blocks on, at most 3.", "type": "array", "maxItems": 3, "items": {
+                "type": "object",
+                "properties": {
+                    "action": MONSTER_ACTION, "name": MONSTER_NAME,
+                    "from": {"description": "Its first frame of the action, included (whole frames).", "type": "integer", "minimum": -100000, "maximum": 100000},
+                    "to": {"description": "Its last, included.", "type": "integer", "minimum": -100000, "maximum": 100000},
+                },
+                "required": ["action", "from", "to"],
+                "additionalProperties": False,
+            }},
+            "move": {"description": "Spheres that keep the player out, at most 12.", "type": "array", "maxItems": 12, "items": {
+                "type": "object", "properties": {"point": MONSTER_POINT, "radius": MONSTER_RADIUS}, "required": ["point", "radius"], "additionalProperties": False,
+            }},
+        },
+        "additionalProperties": False,
+    },
+}
+add(gameplay(
+    "combat_monsters", "Noktus monsters' combat spheres",
+    "gameplay/combat/monsters.json: the spheres species hit with, are hit on, block with and keep the player out with, in place of their scripts' (combat::monsters::LoadMonsters). Every pack's is read, the lowest priority's first, a species named again replacing it. darkcloud --export-monster-combat FILE writes the game's own from the disc's scripts.",
+    {"monsters": {"description": "Species by their IDs.", "type": "object", "propertyNames": {"$ref": "#/$defs/species_id"},
+                  "additionalProperties": {"$ref": "#/$defs/monster_spheres"}}},
+    ["monsters"], defs=MONSTER_DEFS,
+))
+
 # ---- dungeon_loot (port/src/dungeon/loot.cpp) ----
 
 ITEM_LIST = {"type": "array", "items": {"$ref": "#/$defs/item_id"}}
@@ -1667,6 +1734,7 @@ FILE_MATCH = {
     "dungeon_keys": [f"{G}items/dungeon_keys.json"],
     "dungeon_rules": [f"{G}dungeon/rules.json"],
     "combat_actions": [f"{G}combat/actions.json"],
+    "combat_monsters": [f"{G}combat/monsters.json"],
     "dungeon_loot": [f"{G}dungeon/loot.json"],
     "dungeon_loot_patch": [f"{G}dungeon/loot.patch.json"],
     "enemy_floors": [f"{G}enemies/floors.json"],

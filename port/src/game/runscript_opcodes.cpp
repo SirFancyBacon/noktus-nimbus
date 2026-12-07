@@ -14,6 +14,7 @@
 #include "editloop3.hpp"
 #include "frame.hpp"
 #include "mathutil.hpp"
+#include "monster_combat.hpp"
 #include "monstorunit.hpp"
 #include "runscript.hpp"
 #include "shot_freefuncs.hpp"
@@ -860,6 +861,10 @@ int _STATUS_SET_LOCKON_TRG(RS_STACKDATA *stack, int argc) {
  * Gives the monster a movement collision sphere on a named frame.
  */
 int _SET_MOV_COL(RS_STACKDATA *stack, int /*argc*/) {
+    if (MonsterCombatReplaced(NowMonstorUnit->current_monster, MonsterList::Move)) {
+        return 1; // a pack's document stands for them (game/monster_combat.hpp)
+    }
+
     char *name = GetStackString(stack++);
     float radius = GetStackFloat(stack);
     int   monster_no = NowMonstorUnit->current_monster;
@@ -887,6 +892,10 @@ int _SET_MOV_COL(RS_STACKDATA *stack, int /*argc*/) {
  * Gives the monster a body collision sphere on a named frame, and clears its parameters.
  */
 int _SET_BODY_COL(RS_STACKDATA *stack, int argc) {
+    if (MonsterCombatReplaced(NowMonstorUnit->current_monster, MonsterList::Body)) {
+        return 1; // a pack's document stands for them (game/monster_combat.hpp)
+    }
+
     char *name = GetStackString(stack++);
     float radius = GetStackFloat(stack++);
     float start = 0.0f;
@@ -934,6 +943,10 @@ int _SET_BODY_COL(RS_STACKDATA *stack, int argc) {
  * Sets one parameter of the body collision sphere the last opcode created.
  */
 int _SET_BODY_COL_PARA(RS_STACKDATA *stack, int /*argc*/) {
+    if (MonsterCombatReplaced(NowMonstorUnit->current_monster, MonsterList::Body)) {
+        return 1; // a pack's document stands for them (game/monster_combat.hpp)
+    }
+
     int parameter_no = GetStackInt(stack++);
     int value = GetStackInt(stack);
     int monster_no = NowMonstorUnit->GetCurrentMonsterIndex();
@@ -957,6 +970,10 @@ int _SET_BODY_COL_PARA(RS_STACKDATA *stack, int /*argc*/) {
  * Gives the monster a damage collision sphere on a named frame.
  */
 int _SET_DMG_COL(RS_STACKDATA *stack, int /*argc*/) {
+    if (MonsterCombatReplaced(NowMonstorUnit->current_monster, MonsterList::Attacks)) {
+        return 1; // a pack's document stands for them (game/monster_combat.hpp)
+    }
+
     char *name = GetStackString(stack++);
     float radius = GetStackFloat(stack++);
     float start = GetStackFloat(stack++);
@@ -990,6 +1007,10 @@ int _SET_DMG_COL(RS_STACKDATA *stack, int /*argc*/) {
  * Sets the damage, kind and effect of the damage collision the last opcode created.
  */
 int _SET_DMG_PARA(RS_STACKDATA *stack, int argc) {
+    if (MonsterCombatReplaced(NowMonstorUnit->current_monster, MonsterList::Attacks)) {
+        return 1; // a pack's document stands for them (game/monster_combat.hpp)
+    }
+
     int monster_no = NowMonstorUnit->current_monster;
     int slot = NowMonstorUnit->effect2[monster_no].last_slot;
 
@@ -1679,6 +1700,10 @@ int _SET_GRAVITY(RS_STACKDATA *stack, int /*argc*/) {
  * Opens a window, in motion frames, during which the monster guards.
  */
 int _SET_GUARD_FRAME(RS_STACKDATA *stack, int /*argc*/) {
+    if (MonsterCombatReplaced(NowMonstorUnit->current_monster, MonsterList::Guard)) {
+        return 1; // a pack's document stands for them (game/monster_combat.hpp)
+    }
+
     int monster_no = NowMonstorUnit->current_monster;
     int start = static_cast<int>(GetStackFloat(stack++));
     int end = static_cast<int>(GetStackFloat(stack));

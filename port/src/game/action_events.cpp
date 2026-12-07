@@ -43,20 +43,6 @@ void basic_damage(int kind, int owner) {
     }
 }
 
-// An action's first frame in the model's key table (its configuration's KEY lines, ended by a row of -1): none past its end.
-std::optional<float> ActionStart(const CCharacter &chara, int action) {
-    const MOTION_INFO *keys = chara.motion_type.motion_info;
-    if (keys == nullptr || action < 0 || action > 255) {
-        return std::nullopt;
-    }
-    for (int i = 0; i <= action; i++) {
-        if (keys[i].start == -1 && keys[i].end == -1) {
-            return std::nullopt;
-        }
-    }
-    return static_cast<float>(keys[action].start);
-}
-
 // The named frame of `frame`'s model, or none: said once a name, as a pack's document may name one the model hasn't (a typo, or a custom
 // model without it).
 CFrame *Point(CFrame *frame, const std::string &name, combat::Character character, const char *whose) {
@@ -170,6 +156,19 @@ void Leap(const combat::Event &event) {
 }
 
 } // namespace
+
+std::optional<float> ActionStart(const CCharacter &chara, int action) {
+    const MOTION_INFO *keys = chara.motion_type.motion_info;
+    if (keys == nullptr || action < 0 || action > 255) {
+        return std::nullopt;
+    }
+    for (int i = 0; i <= action; i++) {
+        if (keys[i].start == -1 && keys[i].end == -1) {
+            return std::nullopt;
+        }
+    }
+    return static_cast<float>(keys[action].start);
+}
 
 bool InAction(const CCharacter &chara, int action, double from, double to, bool until) {
     const std::optional<float> start = ActionStart(chara, action);

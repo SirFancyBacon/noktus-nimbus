@@ -115,6 +115,7 @@ a language the data lacks, and its English button reads as the disc's art does.
 | `--town-clock H`, `--town-interior NAME`, `--dungeon-ura`, `--dungeon-open atla\|chest` | test hooks: set the town's clock, enter an interior, swap to a floor's back side, or open the nearest Atla or chest (see "Test hooks") |
 | `--give ITEM,...` | test hook: items and weapons the party is given when a town or dungeon starts (see "Test hooks"); also `DC_GIVE` |
 | `--party N` | test hook: the party made up to N members when a town or dungeon starts (see "Test hooks"); also `DC_PARTY` |
+| `--export-monster-combat FILE` | write every monster's combat spheres, as the data's scripts set them, to FILE as a monsters' document, and exit (docs/COMBAT_ACTIONS.md, "Monsters") |
 | `--show-fps` | draw the FPS counter when headless too (a headless run leaves `show_fps` off) |
 | `--screenshot-fps` | with `--screenshot`: fail if the FPS counter is off |
 
@@ -124,7 +125,7 @@ device), `DC_AUDIO_WAV` and `DC_AUDIO_TRACE` (see "Audio"), `DC_PASS_TRACE=<path
 bait, docs/FISHING_FRAMEWORK.md), `DC_GPU_SKINNING=0` (skinned models skinned on the CPU, as before, rather than posed on the GPU,
 docs/MODEL_FRAMEWORK.md "Skinning"; `DC_GPU_SKINNING_CHECK=1` compares each GPU pose with the CPU's skinning, the largest gap per model
 said as it grows), `DC_NOKTUS_NO_REBAR=1` (Noktus's per-frame buffers kept out of the GPU's memory the CPU can map, to measure a card
-without resizable BAR whose small window is spent; meshes stay in the GPU's memory, filled by copies), `DC_COMBAT_TRACE=1` (every hit record the game makes, its knockback, owner and attack number; every numbered sound, weapon trail, shot, shot effect and its damage, effect put out and weapon wear; and after each tick of the player's action, its number, motion time, push, camera shake, jump and place,
+without resizable BAR whose small window is spent; meshes stay in the GPU's memory, filled by copies), `DC_MONSTER_COMBAT_CHECK=1` (a monster whose species a pack's monsters' document names keeps its script's spheres, and the log says whether the document's are the same, docs/COMBAT_ACTIONS.md "Monsters"), `DC_COMBAT_TRACE=1` (every hit record the game makes, each monster's attack sphere, hit on a body sphere and guard, its knockback, owner and attack number; every numbered sound, weapon trail, shot, shot effect and its damage, effect put out and weapon wear; and after each tick of the player's action, its number, motion time, push, camera shake, jump and place,
 one line each on stderr, `combat: ...`, docs/COMBAT_ACTIONS.md; `tools/harness/fight.py` compares two builds' fights by it), `DC_GPU_MORPHS=0` (vertex channels move models' vertices on the CPU, as before, rather than posing them by morph
 targets on the GPU, docs/MODEL_FRAMEWORK.md "Shape keys on the GPU"; `DC_GPU_MORPHS_CHECK=1` says each visual morphed on the GPU or the
 CPU), `DC_ROUTE_C_CHECK=1` (the model loaders each resolve what they're given, a handle or a file, to its converted document by name, saying

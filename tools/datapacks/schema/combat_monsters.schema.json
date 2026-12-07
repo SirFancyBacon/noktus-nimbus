@@ -1,0 +1,439 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/SirFancyBacon/noktus-nimbus/main/tools/datapacks/schema/combat_monsters.schema.json",
+  "title": "Noktus monsters' combat spheres",
+  "description": "gameplay/combat/monsters.json: the spheres species hit with, are hit on, block with and keep the player out with, in place of their scripts' (combat::monsters::LoadMonsters). Every pack's is read, the lowest priority's first, a species named again replacing it. darkcloud --export-monster-combat FILE writes the game's own from the disc's scripts.",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "$ref": "#/$defs/schema_version_2"
+    },
+    "kind": {
+      "description": "Must be combat_monsters (native_config::Read, ReadEach).",
+      "const": "combat_monsters"
+    },
+    "monsters": {
+      "description": "Species by their IDs.",
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/species_id"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/monster_spheres"
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "kind",
+    "monsters"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "monster_spheres": {
+      "description": "A species' spheres; each list given replaces what its script sets for it (its AI's too), one left out keeps the script's.",
+      "type": "object",
+      "properties": {
+        "attacks": {
+          "description": "Spheres it hits with, at most 16.",
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "description": "The action its frames count from: its number in the model's key table (its info.cfg's KEY lines, from 0).",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 255
+              },
+              "name": {
+                "description": "The action's name in the key table, for the reader.",
+                "type": "string"
+              },
+              "after": {
+                "type": "number",
+                "minimum": -100000,
+                "maximum": 100000,
+                "description": "It's live just after this frame of the action..."
+              },
+              "until": {
+                "type": "number",
+                "minimum": -100000,
+                "maximum": 100000,
+                "description": "...and short of this one."
+              },
+              "point": {
+                "description": "The model's frame the sphere follows (\"dcol0\", \"bcol0\", \"mcol0\"); a frame it hasn't makes no sphere.",
+                "type": "string",
+                "minLength": 1
+              },
+              "radius": {
+                "description": "The sphere's radius.",
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1000
+              },
+              "damage": {
+                "description": "Its damage (twice as much while the monster is angry).",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              "flags": {
+                "description": "What its hit does besides damage, the game's bits (0 if left out).",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647
+              },
+              "kind": {
+                "description": "The game's kind of hit (0 if left out); 3 throws the player.",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 255
+              },
+              "angle": {
+                "description": "Kind 3's throw, in degrees from the monster's facing; 0 (if left out) away from it.",
+                "type": "number",
+                "minimum": -360,
+                "maximum": 360
+              }
+            },
+            "required": [
+              "action",
+              "after",
+              "until",
+              "point",
+              "radius",
+              "damage"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "body": {
+          "description": "Spheres it's hit on, at most 16.",
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "properties": {
+              "point": {
+                "description": "The model's frame the sphere follows (\"dcol0\", \"bcol0\", \"mcol0\"); a frame it hasn't makes no sphere.",
+                "type": "string",
+                "minLength": 1
+              },
+              "radius": {
+                "description": "The sphere's radius.",
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1000
+              },
+              "action": {
+                "description": "The action its frames count from: its number in the model's key table (its info.cfg's KEY lines, from 0).",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 255
+              },
+              "name": {
+                "description": "The action's name in the key table, for the reader.",
+                "type": "string"
+              },
+              "after": {
+                "type": "number",
+                "minimum": -100000,
+                "maximum": 100000,
+                "description": "With action: it's hit on just after this frame of the action..."
+              },
+              "to": {
+                "type": "number",
+                "minimum": -100000,
+                "maximum": 100000,
+                "description": "...to this one, included. Without them it's always hit on."
+              },
+              "damage_taken": {
+                "description": "Percent of each character's damage it takes (100 if left out).",
+                "type": "object",
+                "propertyNames": {
+                  "enum": [
+                    "toan",
+                    "xiao",
+                    "goro",
+                    "ruby",
+                    "ungaga",
+                    "osmond"
+                  ]
+                },
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100000
+                }
+              }
+            },
+            "required": [
+              "point",
+              "radius"
+            ],
+            "dependentRequired": {
+              "action": [
+                "after",
+                "to"
+              ],
+              "after": [
+                "action",
+                "to"
+              ],
+              "to": [
+                "action",
+                "after"
+              ]
+            },
+            "additionalProperties": false
+          }
+        },
+        "guard": {
+          "description": "Frames it blocks on, at most 3.",
+          "type": "array",
+          "maxItems": 3,
+          "items": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "description": "The action its frames count from: its number in the model's key table (its info.cfg's KEY lines, from 0).",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 255
+              },
+              "name": {
+                "description": "The action's name in the key table, for the reader.",
+                "type": "string"
+              },
+              "from": {
+                "description": "Its first frame of the action, included (whole frames).",
+                "type": "integer",
+                "minimum": -100000,
+                "maximum": 100000
+              },
+              "to": {
+                "description": "Its last, included.",
+                "type": "integer",
+                "minimum": -100000,
+                "maximum": 100000
+              }
+            },
+            "required": [
+              "action",
+              "from",
+              "to"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "move": {
+          "description": "Spheres that keep the player out, at most 12.",
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "type": "object",
+            "properties": {
+              "point": {
+                "description": "The model's frame the sphere follows (\"dcol0\", \"bcol0\", \"mcol0\"); a frame it hasn't makes no sphere.",
+                "type": "string",
+                "minLength": 1
+              },
+              "radius": {
+                "description": "The sphere's radius.",
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1000
+              }
+            },
+            "required": [
+              "point",
+              "radius"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "schema_version_2": {
+      "description": "The kind's schema version, 2 for every kind today (native_config::Kind, port/src/platform/native_config.hpp). A document of an older version is brought up to it as it is read; one of a later version is refused, saying so, and the next document is tried (docs/DOCUMENTS.md, \"Versions\").",
+      "const": 2
+    },
+    "species_id": {
+      "description": "A monster table entry's ID (enemies/species.cpp), such as vanilla:cave_bat.",
+      "type": "string",
+      "enum": [
+        "vanilla:master_jacket",
+        "vanilla:skeleton_soldier",
+        "vanilla:statue",
+        "vanilla:dasher",
+        "vanilla:werewolf",
+        "vanilla:flifli",
+        "vanilla:hornet",
+        "vanilla:halloween",
+        "vanilla:cannibal_plant",
+        "vanilla:earth_digger",
+        "vanilla:sunday",
+        "vanilla:monday",
+        "vanilla:tuesday",
+        "vanilla:wednesday",
+        "vanilla:thursday",
+        "vanilla:friday",
+        "vanilla:saturday",
+        "vanilla:witch_hellza",
+        "vanilla:witch_illza",
+        "vanilla:gunny",
+        "vanilla:gyon",
+        "vanilla:pirates_chariot",
+        "vanilla:auntie_medu",
+        "vanilla:captain",
+        "vanilla:corcea",
+        "vanilla:golem",
+        "vanilla:mr_blare",
+        "vanilla:dune",
+        "vanilla:titan",
+        "vanilla:king_mimic_divine_beast_cave",
+        "vanilla:mimic_divine_beast_cave",
+        "vanilla:king_mimic_sun_and_moon_temple",
+        "vanilla:mimic_sun_and_moon_temple",
+        "vanilla:king_mimic_moon_sea",
+        "vanilla:mimic_moon_sea",
+        "vanilla:arthur",
+        "vanilla:ghost",
+        "vanilla:alexander",
+        "vanilla:heart",
+        "vanilla:club",
+        "vanilla:diamond",
+        "vanilla:spade",
+        "vanilla:joker",
+        "vanilla:bomber_head",
+        "vanilla:mummy",
+        "vanilla:lich",
+        "vanilla:curse_dancer",
+        "vanilla:living_armor",
+        "vanilla:white_fang",
+        "vanilla:moon_bug",
+        "vanilla:phantom",
+        "vanilla:dragon",
+        "vanilla:cave_bat",
+        "vanilla:evil_bat",
+        "vanilla:hell_pockle",
+        "vanilla:rash_dasher",
+        "vanilla:steel_giant",
+        "vanilla:blizzard",
+        "vanilla:moon_digger",
+        "vanilla:dark_flower",
+        "vanilla:cursed_rose",
+        "vanilla:billy",
+        "vanilla:vulcan",
+        "vanilla:crabby_hermit",
+        "vanilla:space_gyon",
+        "vanilla:blue_dragon",
+        "vanilla:black_dragon",
+        "vanilla:mask_of_prajna",
+        "vanilla:crescent_baron",
+        "vanilla:rockanoff",
+        "vanilla:king_mimic_wise_owl_forest",
+        "vanilla:mimic_wise_owl_forest",
+        "vanilla:king_mimic_shipwreck",
+        "vanilla:mimic_shipwreck",
+        "vanilla:king_mimic_gallery_of_time",
+        "vanilla:mimic_gallery_of_time",
+        "vanilla:ice_arrow",
+        "vanilla:sam",
+        "vanilla:dran",
+        "vanilla:master_utan",
+        "vanilla:ice_queen",
+        "vanilla:kings_curse_coffin",
+        "vanilla:kings_curse",
+        "vanilla:minotaur_joe",
+        "vanilla:dark_genie",
+        "vanilla:dark_genie_right_hand",
+        "vanilla:dark_genie_left_hand",
+        "vanilla:dark_genie_effect_c17_hikari",
+        "vanilla:dark_genie_companion_c17_kaze",
+        "vanilla:dark_genie_companion_c17_beem",
+        "vanilla:dark_genie_companion_c17_beem_s",
+        "vanilla:wine_keg",
+        "vanilla:ice_aura",
+        "vanilla:dark_genie_companion_c17_syougeki",
+        "vanilla:gol",
+        "vanilla:sil",
+        "vanilla:yammich",
+        "vanilla:statue_dog",
+        "vanilla:opar",
+        "vanilla:haley_holey",
+        "vanilla:king_prickly",
+        "vanilla:ice_barrier",
+        "vanilla:ice_prison",
+        "vanilla:ice_meteor",
+        "vanilla:ice_tornado",
+        "vanilla:gacious",
+        "vanilla:dark_genie_final_form",
+        "vanilla:dark_genie_final_summon_last_mc",
+        "vanilla:dark_genie_final_ground_wave_last_gw1",
+        "vanilla:dark_genie_final_beam",
+        "vanilla:dark_genie_final_beam_small",
+        "vanilla:gemron_fire",
+        "vanilla:nikapous",
+        "vanilla:white_fang_enhanced",
+        "vanilla:arthur_enhanced",
+        "vanilla:sil_enhanced",
+        "vanilla:halloween_enhanced",
+        "vanilla:master_jacket_enhanced",
+        "vanilla:vulcan_enhanced",
+        "vanilla:mummy_enhanced",
+        "vanilla:diamond_enhanced",
+        "vanilla:gemron_ice",
+        "vanilla:horn_head",
+        "vanilla:auntie_medu_enhanced",
+        "vanilla:rockanoff_enhanced",
+        "vanilla:yammich_enhanced",
+        "vanilla:witch_hellza_enhanced",
+        "vanilla:steel_giant_enhanced",
+        "vanilla:club_enhanced",
+        "vanilla:corcea_enhanced",
+        "vanilla:mimic_demon_shaft",
+        "vanilla:king_mimic_demon_shaft",
+        "vanilla:gemron_thunder",
+        "vanilla:bishop_q",
+        "vanilla:cave_bat_enhanced",
+        "vanilla:gol_enhanced",
+        "vanilla:mask_of_prajna_enhanced",
+        "vanilla:gyon_enhanced",
+        "vanilla:spade_enhanced",
+        "vanilla:rash_dasher_enhanced",
+        "vanilla:captain_enhanced",
+        "vanilla:mimic_demon_shaft_enhanced",
+        "vanilla:king_mimic_demon_shaft_enhanced",
+        "vanilla:gemron_wind",
+        "vanilla:silver_gear",
+        "vanilla:alexander_enhanced",
+        "vanilla:heart_enhanced",
+        "vanilla:bomber_head_enhanced",
+        "vanilla:crabby_hermit_enhanced",
+        "vanilla:cursed_rose_enhanced",
+        "vanilla:pirates_chariot_enhanced",
+        "vanilla:space_gyon_enhanced",
+        "vanilla:mimic_demon_shaft_enhanced_2",
+        "vanilla:king_mimic_demon_shaft_enhanced_2",
+        "vanilla:gemron_holy",
+        "vanilla:gacious_enhanced",
+        "vanilla:evil_bat_enhanced",
+        "vanilla:crescent_baron_enhanced",
+        "vanilla:statue_dog_enhanced",
+        "vanilla:joker_enhanced",
+        "vanilla:lich_enhanced",
+        "vanilla:titan_enhanced",
+        "vanilla:living_armor_enhanced",
+        "vanilla:mimic_demon_shaft_enhanced_3",
+        "vanilla:king_mimic_demon_shaft_enhanced_3",
+        "vanilla:black_knight",
+        "vanilla:black_knight_mount"
+      ]
+    }
+  }
+}

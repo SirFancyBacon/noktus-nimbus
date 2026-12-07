@@ -26,6 +26,7 @@
 #include "battlemenu/main_ring.hpp"
 #include "btsysscript.hpp"
 #include "combat/actions.hpp"
+#include "combat/monsters.hpp"
 #include "data/data_read.hpp"
 #include "data/pack_motions.hpp"
 #include "dataread.hpp"
@@ -1029,6 +1030,7 @@ int RunGame([[maybe_unused]] int argc, [[maybe_unused]] char **argv) {
     // After the items and fishing: a quest document names items, and counts catches.
     quest::LoadDocuments();
     combat::LoadActions();
+    combat::monsters::LoadMonsters();
     // The packs' model files' changes to the motions, worked out while the game starts (docs/STANDARD_MOTIONS.md, "From packs").
     data::pack_motions::Prepare();
     std::println(stderr, "documents: packs, strings and gameplay documents loaded in {:.1f} ms",

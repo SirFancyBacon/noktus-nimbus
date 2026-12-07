@@ -20,6 +20,9 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 - Mods can change every character's attacks: which frames of an action hit, the reach of each hit, its damage and knockback, when
   Xiao's, Ruby's and Goro's shots leave, and the sounds, weapon trails, lunges, camera shakes and weapon wear its timing brings, in a
   document of each action's events (docs/COMBAT_ACTIONS.md). The game's own plays exactly as before.
+- Mods can change monsters' attacks and where they can be hit: each sphere's place, size, frames, damage and kind, their guard frames,
+  and how much of each character's damage they take, species by species; `darkcloud --export-monster-combat` writes the game's own to
+  start from.
 
 ### Changed
 
