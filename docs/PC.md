@@ -123,7 +123,8 @@ device), `DC_AUDIO_WAV` and `DC_AUDIO_TRACE` (see "Audio"), `DC_PASS_TRACE=<path
 bait, docs/FISHING_FRAMEWORK.md), `DC_GPU_SKINNING=0` (skinned models skinned on the CPU, as before, rather than posed on the GPU,
 docs/MODEL_FRAMEWORK.md "Skinning"; `DC_GPU_SKINNING_CHECK=1` compares each GPU pose with the CPU's skinning, the largest gap per model
 said as it grows), `DC_NOKTUS_NO_REBAR=1` (Noktus's per-frame buffers kept out of the GPU's memory the CPU can map, to measure a card
-without resizable BAR whose small window is spent; meshes stay in the GPU's memory, filled by copies), `DC_GPU_MORPHS=0` (vertex channels move models' vertices on the CPU, as before, rather than posing them by morph
+without resizable BAR whose small window is spent; meshes stay in the GPU's memory, filled by copies), `DC_COMBAT_TRACE=1` (every hit record the game makes, its knockback, owner and attack number, and every sound an action's timing plays,
+one line each on stderr, `combat: ...`, docs/COMBAT_ACTIONS.md; `tools/harness/fight.py` compares two builds' fights by it), `DC_GPU_MORPHS=0` (vertex channels move models' vertices on the CPU, as before, rather than posing them by morph
 targets on the GPU, docs/MODEL_FRAMEWORK.md "Shape keys on the GPU"; `DC_GPU_MORPHS_CHECK=1` says each visual morphed on the GPU or the
 CPU), `DC_ROUTE_C_CHECK=1` (the model loaders each resolve what they're given, a handle or a file, to its converted document by name, saying
 each one that doesn't, and configurations and cloth compare their profiles with their text, saying any difference; counts at exit,

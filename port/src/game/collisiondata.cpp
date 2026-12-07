@@ -3,11 +3,13 @@
 #include <algorithm>
 #include <array>
 #include <cstdio>
+#include <format>
 #include <iterator>
 #include <print>
 #include <string>
 
 #include "camerafollow.hpp"
+#include "combat/trace.hpp"
 #include "debugfont.hpp"
 #include "dngmessageman.hpp"
 #include "dun/gameloop.hpp"
@@ -685,6 +687,10 @@ char *NameExchg(char *name, [[maybe_unused]] int language) {
 }
 
 int CCollisionData::Set(float *position, int damage, int life, float radius, float scale_rate, int target_mask, int kind, int flags, int attribute) {
+    if (combat::trace::On()) {
+        combat::trace::Say(std::format("hit at ({:.9g} {:.9g} {:.9g}) damage {} life {} radius {:.9g} scale {:.9g} sides {} kind {} flags {} attribute {}",
+                                       position[0], position[1], position[2], damage, life, radius, scale_rate, target_mask, kind, flags, attribute));
+    }
     for (int i = 0; i < 96; i++) {
         if (active[i] != 0) {
             continue;
@@ -777,6 +783,10 @@ int CCollisionData::CheckHitUser(float *position, int mask, float height) {
 }
 
 void CCollisionData::SetKickBack(float *origin, float speed, float decay, int mode) {
+    if (combat::trace::On()) {
+        combat::trace::Say(std::format("knockback from ({:.9g} {:.9g} {:.9g}) speed {:.9g} decay {:.9g} mode {}", origin[0], origin[1], origin[2], speed,
+                                       decay, mode));
+    }
     COLLISION_HIT &record = hit[now_hit];
 
     record.knockback_origin[0] = origin[0];

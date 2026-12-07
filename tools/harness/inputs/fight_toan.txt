@@ -1,0 +1,59 @@
+# Floor select and confirm, then Toan's combos (Cross pressed every 12 frames), a held charge and a last combo, once he has control:
+# the combat trace's fight (fight.py, docs/COMBAT_ACTIONS.md).
+0
+60 cross
+66
+120 cross
+126
+180 cross
+186
+640 cross
+644
+652 cross
+656
+664 cross
+668
+676 cross
+680
+688 cross
+692
+700 cross
+704
+800 cross
+804
+812 cross
+816
+824 cross
+828
+836 cross
+840
+848 cross
+852
+860 cross
+864
+960 cross
+964
+972 cross
+976
+984 cross
+988
+996 cross
+1000
+1008 cross
+1012
+1020 cross
+1024
+1100 cross
+1220
+1300 cross
+1304
+1312 cross
+1316
+1324 cross
+1328
+1336 cross
+1340
+1348 cross
+1352
+1360 cross
+1364

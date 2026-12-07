@@ -1,0 +1,203 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/SirFancyBacon/noktus-nimbus/main/tools/datapacks/schema/combat_actions.schema.json",
+  "title": "Noktus combat actions",
+  "description": "gameplay/combat/actions.json: each character's actions' event tracks, their attacks and sounds (combat::LoadActions). The highest-priority usable document wins whole; with none in a pack or the data, the copy shipped beside the game.",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "$ref": "#/$defs/schema_version_2"
+    },
+    "kind": {
+      "description": "Must be combat_actions (native_config::Read, ReadEach).",
+      "const": "combat_actions"
+    },
+    "characters": {
+      "description": "Each character's actions, by name.",
+      "type": "object",
+      "propertyNames": {
+        "enum": [
+          "toan",
+          "xiao",
+          "goro",
+          "ruby",
+          "ungaga",
+          "osmond"
+        ]
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "actions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "description": "The action's number in the character's key table (its configuration's KEY lines, from 0).",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 255
+                },
+                "name": {
+                  "description": "The action's name in the key table, for the reader.",
+                  "type": "string"
+                },
+                "events": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/combat_event"
+                  }
+                }
+              },
+              "required": [
+                "action",
+                "events"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "actions"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "kind",
+    "characters"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "combat_event": {
+      "description": "One event of an action's track: its frames are the action's own, from its first in the character's key table (combat::Event).",
+      "type": "object",
+      "properties": {
+        "type": {
+          "description": "attack (spheres at the held weapon's points) or sound.",
+          "enum": [
+            "attack",
+            "sound"
+          ]
+        },
+        "from": {
+          "type": "number",
+          "description": "Its first frame, from the action's first (before it where negative)."
+        },
+        "to": {
+          "type": "number",
+          "description": "Its last frame, included."
+        },
+        "until": {
+          "type": "number",
+          "description": "The frame it ends short of, in place of to."
+        },
+        "points": {
+          "description": "An attack's spheres: the held weapon's frames they sit at, one sphere each, in turn (\"dcol1\").",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "radius": {
+          "description": "An attack's spheres' radius.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1000
+        },
+        "damage": {
+          "description": "What the attack's damage is multiplied by, from this event on in the tick (1 if left out).",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "attack": {
+          "description": "The hit's attack number: 0 a swing, 1 a charge's run, 2 a charge, 3 a special (0 if left out).",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9
+        },
+        "knockback": {
+          "description": "How hard the hit throws what it hits back, from where the character stands; none if left out.",
+          "type": "object",
+          "properties": {
+            "speed": {
+              "type": "number"
+            },
+            "decay": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "speed",
+            "decay"
+          ],
+          "additionalProperties": false
+        },
+        "sound": {
+          "description": "A sound's number (the game's sound effects).",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        }
+      },
+      "required": [
+        "type",
+        "from"
+      ],
+      "oneOf": [
+        {
+          "required": [
+            "to"
+          ]
+        },
+        {
+          "required": [
+            "until"
+          ]
+        }
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "attack"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "points",
+              "radius"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "sound"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "sound"
+            ]
+          }
+        }
+      ],
+      "additionalProperties": false
+    },
+    "schema_version_2": {
+      "description": "The kind's schema version, 2 for every kind today (native_config::Kind, port/src/platform/native_config.hpp). A document of an older version is brought up to it as it is read; one of a later version is refused, saying so, and the next document is tried (docs/DOCUMENTS.md, \"Versions\").",
+      "const": 2
+    }
+  }
+}

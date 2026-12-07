@@ -47,6 +47,7 @@ from then on: it shows the last start's, so start the game again after changing 
 | Textures (any size, up to eight times the detail) | docs/PC.md, "Game data" (a datapack replaces a texture's picture) |
 | Models (standard glTF) | docs/MODEL_FRAMEWORK.md, section 6 |
 | Animations: a model's actions edited in its export | docs/STANDARD_MOTIONS.md, section 6 |
+| Characters' attacks: the frames their hits are live, the spheres' size and the sounds | docs/COMBAT_ACTIONS.md |
 | Sound and music | docs/AUDIO_FRAMEWORK.md |
 | Text in every language, the game's messages | docs/LOCALIZATION.md |
 

@@ -89,6 +89,8 @@ CASES = [
     ("dungeon_keys-unknown-item", "dungeon_keys", f"{GAME}/items/dungeon_keys.json", "dungeon_keys.json", setin(["dungeons", 0, "locked_door", 0], "vanilla:prickley"), "no item is called vanilla:prickley (did you mean vanilla:prickly?)", True),
     ("dungeon_rules-typo", "dungeon_rules", "port:datapacks/qol/gameplay/dungeon/rules.json", "rules.json", rename(["key_item_filter"], "key_item_filtr"), "did you mean 'key_item_filter'?"),
     ("dungeon_rules-kind", "dungeon_rules", "port:datapacks/qol/gameplay/dungeon/rules.json", "rules.json", setin(["schema_version"], 1), "2 was expected"),
+    ("combat_actions-radius", "combat_actions", f"{GAME}/combat/actions.json", "actions.json", setin(["characters", "toan", "actions", 0, "events", 0, "radius"], 0), "less than or equal to the minimum of 0"),
+    ("combat_actions-character", "combat_actions", f"{GAME}/combat/actions.json", "actions.json", lambda d: d["characters"].update({"tron": {"actions": []}}), "'tron' is not one of"),
     ("qol_features-type", "qol_features", "port:datapacks/qol/gameplay/qol/features.json", "features.json", setin(["inventory_auto_repair"], "true"), "'true' is not of type 'boolean'"),
     ("dungeon_loot-missing-dungeon", "dungeon_loot", f"{GAME}/dungeon/loot.json", "loot.json", lambda d: d["dungeons"].pop(), "is too short"),
     ("dungeon_loot-chests", "dungeon_loot", f"{GAME}/dungeon/loot.json", "loot.json", lambda d: d["dungeons"][0]["chests"].extend(copy.deepcopy(d["dungeons"][0]["chests"]) * 3), "is too long"),

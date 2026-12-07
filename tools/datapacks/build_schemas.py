@@ -646,6 +646,60 @@ add(gameplay(
     }, [],
 ))
 
+# ---- combat_actions (port/src/combat/actions.cpp) ----
+
+FRAME = {"type": "number"}
+COMBAT_EVENT = {
+    "description": "One event of an action's track: its frames are the action's own, from its first in the character's key table (combat::Event).",
+    "type": "object",
+    "properties": {
+        "type": {"description": "attack (spheres at the held weapon's points) or sound.", "enum": ["attack", "sound"]},
+        "from": {**FRAME, "description": "Its first frame, from the action's first (before it where negative)."},
+        "to": {**FRAME, "description": "Its last frame, included."},
+        "until": {**FRAME, "description": "The frame it ends short of, in place of to."},
+        "points": {"description": "An attack's spheres: the held weapon's frames they sit at, one sphere each, in turn (\"dcol1\").", "type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
+        "radius": {"description": "An attack's spheres' radius.", "type": "number", "exclusiveMinimum": 0, "maximum": 1000},
+        "damage": {"description": "What the attack's damage is multiplied by, from this event on in the tick (1 if left out).", "type": "number", "minimum": 0, "maximum": 100},
+        "attack": {"description": "The hit's attack number: 0 a swing, 1 a charge's run, 2 a charge, 3 a special (0 if left out).", "type": "integer", "minimum": 0, "maximum": 9},
+        "knockback": {"description": "How hard the hit throws what it hits back, from where the character stands; none if left out.", "type": "object",
+                      "properties": {"speed": {"type": "number"}, "decay": {"type": "number"}}, "required": ["speed", "decay"], "additionalProperties": False},
+        "sound": {"description": "A sound's number (the game's sound effects).", "type": "integer", "minimum": 0, "maximum": 65535},
+    },
+    "required": ["type", "from"],
+    "oneOf": [{"required": ["to"]}, {"required": ["until"]}],
+    "allOf": [
+        {"if": {"properties": {"type": {"const": "attack"}}}, "then": {"required": ["points", "radius"]}},
+        {"if": {"properties": {"type": {"const": "sound"}}}, "then": {"required": ["sound"]}},
+    ],
+    "additionalProperties": False,
+}
+add(gameplay(
+    "combat_actions", "Noktus combat actions",
+    "gameplay/combat/actions.json: each character's actions' event tracks, their attacks and sounds (combat::LoadActions). The highest-priority usable document wins whole; with none in a pack or the data, the copy shipped beside the game.",
+    {
+        "characters": {
+            "description": "Each character's actions, by name.",
+            "type": "object",
+            "propertyNames": {"enum": ["toan", "xiao", "goro", "ruby", "ungaga", "osmond"]},
+            "additionalProperties": {
+                "type": "object",
+                "properties": {"actions": {"type": "array", "items": {
+                    "type": "object",
+                    "properties": {
+                        "action": {"description": "The action's number in the character's key table (its configuration's KEY lines, from 0).", "type": "integer", "minimum": 0, "maximum": 255},
+                        "name": {"description": "The action's name in the key table, for the reader.", "type": "string"},
+                        "events": {"type": "array", "items": {"$ref": "#/$defs/combat_event"}},
+                    },
+                    "required": ["action", "events"],
+                    "additionalProperties": False,
+                }}},
+                "required": ["actions"],
+                "additionalProperties": False,
+            },
+        },
+    }, ["characters"], defs={"combat_event": COMBAT_EVENT},
+))
+
 # ---- dungeon_loot (port/src/dungeon/loot.cpp) ----
 
 ITEM_LIST = {"type": "array", "items": {"$ref": "#/$defs/item_id"}}
@@ -1540,6 +1594,7 @@ FILE_MATCH = {
     "weapon_buildup_patch": [f"{G}items/buildup.patch.json"],
     "dungeon_keys": [f"{G}items/dungeon_keys.json"],
     "dungeon_rules": [f"{G}dungeon/rules.json"],
+    "combat_actions": [f"{G}combat/actions.json"],
     "dungeon_loot": [f"{G}dungeon/loot.json"],
     "dungeon_loot_patch": [f"{G}dungeon/loot.patch.json"],
     "enemy_floors": [f"{G}enemies/floors.json"],

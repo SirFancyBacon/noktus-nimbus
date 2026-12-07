@@ -17,6 +17,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
   it didn't load, and where two packs change the same thing (the later one wins).
 - Mods can change animations: export a character, change its actions in Blender (a walk, an idle, a swing) and put the file in a mod
   as for models; the game plays the changed actions and keeps the rest as they were. Only bones' turns, moves and scales for now.
+- Mods can change Toan's, Goro's and Ungaga's attacks: which frames of an action hit, the reach of each hit, its damage and knockback,
+  and the sounds its timing plays, in a document of each action's events (docs/COMBAT_ACTIONS.md). The game's own plays exactly as before.
 
 ### Changed
 

@@ -3,8 +3,14 @@
 /* The per-character special-attack key handlers: Toan's, Ungaga's and Goro's,
  * with the two helpers they share. */
 
+#include <algorithm>
 #include <array>
 #include <cmath>
+#include <format>
+#include <optional>
+#include <print>
+#include <set>
+#include <string>
 
 #include "btactstatus.hpp"
 #include "btmisc.hpp"
@@ -12,6 +18,8 @@
 #include "character.hpp"
 #include "clothread.hpp"
 #include "collisiondata.hpp"
+#include "combat/actions.hpp"
+#include "combat/trace.hpp"
 #include "dataread.hpp"
 #include "dun/gameloop.hpp"
 #include "frame.hpp"
@@ -29,12 +37,6 @@ namespace dc::game {
 
 namespace {
 
-void sound_play(float from, float to, float now, int se_no) {
-    if (now >= from && now <= to) {
-        SndSePlay(se_no, -1, 0);
-    }
-}
-
 // Tags the hit just set on NowColData with the held weapon's stats, its owner and attack kind.
 void basic_damage(int kind, int owner) {
     auto &hit = NowColData->hit[NowColData->now_hit];
@@ -44,6 +46,64 @@ void basic_damage(int kind, int owner) {
     hit.flags = GetWeaponElementAttr(NowWeaponHave->best_elem);
     hit.owner = owner;
     hit.attack_no = kind;
+    if (combat::trace::On()) {
+        combat::trace::Say(std::format("hit's owner {} attack {} flags {} weapon flags {}", owner, kind, hit.flags, hit.weapon_flags));
+    }
+}
+
+// An action's first frame in the playing character's key table (its configuration's KEY lines, ended by a row of -1): none past its end.
+std::optional<float> ActionStart(int action) {
+    const MOTION_INFO *keys = CharaMain.motion_type.motion_info;
+    if (keys == nullptr || action < 0 || action > 255) {
+        return std::nullopt;
+    }
+    for (int i = 0; i <= action; i++) {
+        if (keys[i].start == -1 && keys[i].end == -1) {
+            return std::nullopt;
+        }
+    }
+    return static_cast<float>(keys[action].start);
+}
+
+// The events of the playing character's actions at `time` (combat/actions.hpp, its actions' document): each attack a sphere at each of the
+// held weapon's points, with the hit's owner and attack number and its knockback from where the character stands, and each sound played,
+// in the document's order. An attack's damage scale changes `damage` from then on, as retail's code did.
+void PlayActionEvents(combat::Character character, float time, int &damage) {
+    sceVu0FVECTOR chara_pos;
+    sceVu0CopyVector(chara_pos, CharaMain.pos);
+    for (const combat::Event *event : combat::ActiveEvents(character, time, ActionStart)) {
+        if (event->type == combat::Event::Type::Sound) {
+            if (combat::trace::On()) {
+                combat::trace::Say(std::format("sound {} at {:.9g}", event->sound, time));
+            }
+            SndSePlay(event->sound, -1, 0);
+            continue;
+        }
+        if (event->damage != 1.0f) {
+            // As retail's float product; held below an int's top, however many scales a pack's events chain in a tick.
+            damage = static_cast<int>(std::min(static_cast<float>(damage) * event->damage, 2147483520.0f));
+        }
+        for (const std::string &point : event->points) {
+            // A point the held weapon's model hasn't (a pack's document, or a custom model without it) makes no sphere; said once.
+            std::string   name = point;
+            CFrame       *frame = static_cast<CFrameVu1 *>(NowWeapon->frame)->SearchFrame(name.data());
+            if (frame == nullptr) {
+                static std::set<std::string> said;
+                if (said.insert(point).second) {
+                    std::println(stderr, "combat: {}'s attack names a point the held weapon hasn't: {}", combat::CharacterName(character), point);
+                }
+                continue;
+            }
+            sceVu0FVECTOR hit_pos;
+            sceVu0FVECTOR origin = {};
+            frame->GetWorldPosition(hit_pos, origin);
+            NowColData->Set(hit_pos, damage, 1, event->radius, 0.0f, 2, 2, 0, 0);
+            basic_damage(event->attack, static_cast<int>(character));
+            if (event->knockback) {
+                NowColData->SetKickBack(chara_pos, event->knockback->speed, event->knockback->decay, 2);
+            }
+        }
+    }
 }
 
 } // namespace
@@ -100,56 +160,8 @@ void ToanKey_Play() {
         damage *= 2;
     }
 
-    sceVu0FVECTOR hit_pos;
-    sceVu0FVECTOR chara_pos;
-
-    getFramePos(static_cast<CFrameVu1 *>(NowWeapon->frame), "dcol1", hit_pos);
-    sceVu0CopyVector(chara_pos, CharaMain.pos);
-
-    if (time >= 825 && time <= 828.0f) {
-        NowColData->Set(hit_pos, damage, 1, 2.8f, 0.0f, 2, 2, 0, 0);
-        basic_damage(0, 0);
-        NowColData->SetKickBack(chara_pos, 1.2f, 0.2f, 2);
-    }
-
-    if (time >= 833 && time <= 835) {
-        NowColData->Set(hit_pos, damage, 1, 5.3f, 0.0f, 2, 2, 0, 0);
-        basic_damage(0, 0);
-        NowColData->SetKickBack(chara_pos, 1.2f, 0.2f, 2);
-    }
-
-    if (time >= 842 && time <= 844.0f) {
-        NowColData->Set(hit_pos, damage, 1, 6.2f, 0.0f, 2, 2, 0, 0);
-        basic_damage(0, 0);
-        NowColData->SetKickBack(chara_pos, 1.5f, 0.3f, 2);
-    }
-
-    if (time >= 851 && time <= 854) {
-        NowColData->Set(hit_pos, damage, 1, 6.2f, 0.0f, 2, 2, 0, 0);
-        basic_damage(0, 0);
-        NowColData->SetKickBack(chara_pos, 2.0f, 0.4f, 2);
-    }
-
-    if (time >= 862 && time <= 866) {
-        damage = static_cast<int>(static_cast<float>(damage) * 1.8f);
-        NowColData->Set(hit_pos, damage, 1, 6.2f, 0.0f, 2, 2, 0, 0);
-        basic_damage(0, 0);
-        NowColData->SetKickBack(chara_pos, 3.0f, 0.3f, 2);
-    }
-
-    if (time >= 193.0f && time <= 196.0f) {
-        damage = static_cast<int>(damage * 1.5);
-        NowColData->Set(hit_pos, damage, 1, 6.0f, 0.0f, 2, 2, 0, 0);
-        basic_damage(2, 0);
-        NowColData->SetKickBack(chara_pos, 3.0f, 0.3f, 2);
-    }
-
-    if (time >= 720.0f && time <= 722) {
-        damage = static_cast<int>(damage * 1.5);
-        NowColData->Set(hit_pos, damage, 1, 12.0f, 0.0f, 2, 2, 0, 0);
-        basic_damage(3, 0);
-        NowColData->SetKickBack(chara_pos, 3.0f, 0.3f, 2);
-    }
+    // Its attacks and their sounds, as its actions' events say.
+    PlayActionEvents(combat::Character::Toan, time, damage);
 
     constexpr std::array swing_motions{0x25, 0x26, 0x27, 0x28};
 
@@ -161,19 +173,6 @@ void ToanKey_Play() {
             BtActStatus.swinging = 1;
         }
     }
-
-    sound_play(825, 825.3f, time, 0x190);
-    sound_play(833, 833.3f, time, 0x191);
-    sound_play(842, 842.3f, time, 0x190);
-    sound_play(852.0f, 852.3f, time, 0x190);
-    sound_play(864.0f, 864.3f, time, 0x191);
-    sound_play(193.0f, 193.3f, time, 0x191);
-    sound_play(717, 717.3f, time, 0x191);
-    sound_play(825, 825.3f, time, 0x1A4);
-    sound_play(833, 833.3f, time, 0x1A5);
-    sound_play(842, 842.3f, time, 0x1A5);
-    sound_play(852.0f, 852.3f, time, 0x1A4);
-    sound_play(864.0f, 864.3f, time, 0x1A6);
 
     sceVu0FVECTOR forward = {0.0f, 0.0f, 1.0f, 1.0f};
     sceVu0FVECTOR rotation;
@@ -626,46 +625,14 @@ void UngagaKey_On() {
 
 void UngagaKey_Play() {
     float         time = CharaMain.motion_type.state.time;
-    sceVu0FVECTOR hit_left;
-    sceVu0FVECTOR hit_right;
-    sceVu0FVECTOR chara_pos;
-
-    getFramePos(static_cast<CFrameVu1 *>(NowWeapon->frame), "dcol0", hit_left);
-    getFramePos(static_cast<CFrameVu1 *>(NowWeapon->frame), "dcol1", hit_right);
-    sceVu0CopyVector(chara_pos, CharaMain.pos);
-
     int damage = NowWeaponHave->attack;
 
     if (StatusErrCheck(AILMENT_STAMINA) != 0) {
         damage *= 2;
     }
 
-    if (time >= 674 && time <= 677) {
-        NowColData->Set(hit_left, damage, 1, 6.0f, 0, 2, 2, 0, 0);
-        basic_damage(0, 4);
-        NowColData->SetKickBack(chara_pos, 1.2f, 0.1f, 2);
-        NowColData->Set(hit_right, damage, 1, 6.0f, 0.0f, 2, 2, 0, 0);
-        basic_damage(0, 4);
-        NowColData->SetKickBack(chara_pos, 1.2f, 0.1f, 2);
-    }
-
-    if (time >= 686 && time <= 692.0f) {
-        NowColData->Set(hit_left, damage, 1, 6.0f, 0.0f, 2, 2, 0, 0);
-        basic_damage(0, 4);
-        NowColData->SetKickBack(chara_pos, 1.5f, 0.1f, 2);
-        NowColData->Set(hit_right, damage, 1, 6.0f, 0.0f, 2, 2, 0, 0);
-        basic_damage(0, 4);
-        NowColData->SetKickBack(chara_pos, 1.5f, 0.1f, 2);
-    }
-
-    if (time >= 700.0f && time <= 704.0f) {
-        NowColData->Set(hit_left, damage, 1, 6.0f, 0.0f, 2, 2, 0, 0);
-        basic_damage(0, 4);
-        NowColData->SetKickBack(chara_pos, 2.0f, 0.1f, 2);
-        NowColData->Set(hit_right, damage, 1, 6.0f, 0.0f, 2, 2, 0, 0);
-        basic_damage(0, 4);
-        NowColData->SetKickBack(chara_pos, 2.0f, 0.1f, 2);
-    }
+    // Its attacks and their sounds, as its actions' events say.
+    PlayActionEvents(combat::Character::Ungaga, time, damage);
 
     constexpr std::array swing_motions{0x25, 0x26, 0x27};
 
@@ -690,9 +657,6 @@ void UngagaKey_Play() {
         CWeaponFx.Set(0x10, 16.0f, 64.0f);
     }
 
-    sound_play(675, 675.3f, time, 0x1A4);
-    sound_play(687, 687.3f, time, 0x1A5);
-    sound_play(700.0f, 700.3f, time, 0x1A5);
 
     sceVu0FVECTOR forward = {0.0f, 0.0f, 1.0f, 1.0f};
     sceVu0FVECTOR rotation;
@@ -951,18 +915,8 @@ void GoroKey_Play() {
     getFramePos(static_cast<CFrameVu1 *>(NowWeapon->frame), "dcol0", hit_pos);
     sceVu0CopyVector(chara_pos, CharaMain.pos);
 
-    if (time >= 99.0f && time <= 102.0f) {
-        NowColData->Set(hit_pos, damage, 1, 5.0f, 0.0f, 2, 2, 0, 0);
-        basic_damage(0, 2);
-        NowColData->SetKickBack(chara_pos, 2.5f, 0.1f, 2);
-    }
-
-    if (time >= 462.0f && time <= 482.0f) {
-        damage = static_cast<int>(damage * 1.5);
-        NowColData->Set(hit_pos, damage, 1, 5.0f, 0.0f, 2, 2, 0, 0);
-
-        basic_damage(1, 2);
-    }
+    // Its attacks and their sounds, as its actions' events say: the charge's damage scale is the shot's too, on the frame both are.
+    PlayActionEvents(combat::Character::Goro, time, damage);
 
     if (time >= 482.0f && time < 482.4f) {
         NowMainEffect->Set(hit_pos, shot_vector, 2, -1, 0, nullptr, -1);
@@ -981,26 +935,6 @@ void GoroKey_Play() {
         BtActStatus.camera_shake = 2.0f;
         BtActStatus.camera_shake_decay = 0.01f;
         BtActStatus.camera_shake_frames = 20;
-    }
-
-    if (time >= 98.0f && time < 98.3f) {
-        SndSePlay(SE_CHARA_SHOUT, -1, 0);
-    }
-
-    if (time >= 471 && time < 471.4f) {
-        SndSePlay(SE_CHARA_SHOUT_2, -1, 0);
-    }
-
-    if (time >= 471 && time < 471.4f) {
-        SndSePlay(SE_CHARA_ACTION_3, -1, 0);
-    }
-
-    if (time >= 478.0f && time < 478.4f) {
-        SndSePlay(SE_CHARA_ACTION_3, -1, 0);
-    }
-
-    if (time >= 481 && time < 481.4f) {
-        SndSePlay(SE_CHARA_ACTION_4, -1, 0);
     }
 
     sceVu0FVECTOR forward = {0.0f, 0.0f, 1.0f, 1.0f};

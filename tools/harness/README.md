@@ -111,3 +111,13 @@ through the fog until shadows faded with it (the owner's report). They use Chron
 - **Display frames:** captures are the tick's canonical image, so interpolation isn't covered. Needed by step 3.
 
 `DC_TEXTURES_RAW=1` makes Chronicle decode the raw textures even on baked data, the path data extracted without baking takes, where most paletted textures reach Noktus. Comparing a capture made with it against one made without is the test of that path. It skips datapack overrides, so it's for testing only.
+
+## Fights
+
+`fight.py` plays scripted fights (`FIGHTS` in it: Toan's combos, a charge and another combo on a dungeon floor, `inputs/fight_toan.txt`)
+with the combat trace on (`DC_COMBAT_TRACE=1`) and keeps each fight's trace; `compare` says whether two runs' traces are the same, line for
+line, and where they first differ. It's how a change to the combat code is checked to leave every hit as it was (docs/COMBAT_ACTIONS.md):
+
+    sdk.sh "python3 tools/harness/fight.py run --build port/build/sdk-release --out <MoonSea>/disc-derived/fights/<label>"
+    python3 tools/harness/fight.py compare <MoonSea>/disc-derived/fights/<before> <MoonSea>/disc-derived/fights/<after>
+
