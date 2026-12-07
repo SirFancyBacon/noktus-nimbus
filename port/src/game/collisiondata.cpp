@@ -731,7 +731,7 @@ int CCollisionData::Set(float *position, int damage, int life, float radius, flo
     return -1;
 }
 
-int CCollisionData::CheckHitUser(float *position, int mask, float height) {
+int CCollisionData::CheckHitUser(float *position, int mask, float height, float radius) {
     sceVu0FVECTOR user_position;
     sceVu0FVECTOR hit_position;
 
@@ -749,7 +749,8 @@ int CCollisionData::CheckHitUser(float *position, int mask, float height) {
         sceVu0CopyVector(hit_position, hit[i].pos);
         hit_position[1] = 0.0f;
 
-        if (DistVector(user_position, hit_position) > hit[i].radius) {
+        // The body's radius (docs/COMBAT_ACTIONS.md, "Bodies"): retail's 0, a line.
+        if (DistVector(user_position, hit_position) > hit[i].radius + radius) {
             continue;
         }
 

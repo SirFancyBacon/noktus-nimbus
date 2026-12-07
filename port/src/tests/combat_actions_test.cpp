@@ -3,6 +3,7 @@
 
 #include <gtest/gtest.h>
 
+#include <array>
 #include <cmath>
 #include <cstdlib>
 #include <filesystem>
@@ -137,6 +138,8 @@ TEST(CombatActions, WhatIsntOneIsRefused) {
                                 {"type": "attack", "from": 1, "to": 4, "points": ["dcol1"], "radius": 1, "knockback": {"speed": 1e9, "decay": 0}}]}]}}})",
                             R"({"schema_version": 2, "kind": "combat_actions", "characters": {"toan": {"actions": [{"action": 1, "events": [
                                 {"type": "sound", "from": 1, "to": 4, "in_action": 1, "sound": 1}]}]}}})",
+                            R"({"schema_version": 2, "kind": "combat_actions", "characters": {"toan": {"body": {"height": 0}}}})",
+                            R"({"schema_version": 2, "kind": "combat_actions", "characters": {"toan": {"body": {"height": 16, "radius": 1000}}}})",
                             R"({"schema_version": 1, "kind": "combat_actions", "characters": {}})"}) {
         std::string why;
         EXPECT_FALSE(dc::combat::LoadActionsText(bad, &why)) << bad;
@@ -362,6 +365,14 @@ TEST(CombatActions, TheGamesDocumentIsRetails) {
             checked++;
         }
         EXPECT_GT(checked, 10000u) << name;
+    }
+    // The bodies: retail's heights, and its line (radius 0).
+    const std::array<float, 6> heights = {16.0f, 14.0f, 16.0f, 16.0f, 18.0f, 15.0f};
+    for (int character = 0; character < 6; character++) {
+        const auto body = dc::combat::BodyOf(static_cast<Character>(character));
+        ASSERT_TRUE(body.has_value()) << character;
+        EXPECT_EQ(body->height, heights[static_cast<std::size_t>(character)]) << character;
+        EXPECT_EQ(body->radius, 0.0f) << character;
     }
     // The logic retail timed by its frames, now from its action's start (game/action_events.hpp, InAction): Goro's charge from his
     // swing's 95 to 95.5, Ruby's from her spell's 126 to short of 126.3.

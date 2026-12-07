@@ -10,7 +10,7 @@ Goro's shockwave), sounds, weapon trails, moves, Toan's leap, camera shakes and 
 view has a track of its own); the few pieces of logic retail timed by frames (Goro's and Ruby's charge starting) count from their
 action's first frame too (`port/src/game/action_events.cpp`, `charakey.cpp`, `dun/gameloop.cpp`). Osmond's gun and flame fire by
 ticks, not frames, so his track is empty, but a pack's events for him play. The monsters' spheres can come from a document too
-("Monsters", below). Still in the code, to come: the player's own size as a target, and the timing outside combat (footstep dust, the
+("Monsters", below). The characters' bodies as targets are the document's too ("Bodies"). Still in the code: the timing outside combat (footstep dust, the
 drink).
 
 ## The document
@@ -64,7 +64,7 @@ The kinds:
 | `wear` | Wears the held weapon, as a swing does. | `amount` |
 | `end_charge_glow` | Ruby's alone: puts out the glow her charge lit, if it's still lit. | |
 
-**Limits.** An action is 0 to 255; an attack's radius above 0 and at most 1,000, its damage scale (and a shot's) 0 to 100 (the damage
+**Limits.** A body's height is above 0 and at most 100, its radius 0 to 100; an action is 0 to 255; an attack's radius above 0 and at most 1,000, its damage scale (and a shot's) 0 to 100 (the damage
 held below an int's top however many scales a tick chains), its attack number 0 to 9 (a hit's id is its owner's number times 10 and its
 attack's); a sound 0 to 65,535; a trail's hold and a shake's ticks 0 to 3,600, a trail's fades 1 to 1,000; a move's power -100 to 100, a
 shake's height, a knockback's speed and every decay, a pebble's speed and wear 0 to 100; a leap's gravity 0.001 to 10 and its ticks 1 to 3,600; frames finite
@@ -75,6 +75,25 @@ them is refused whole. A point the model hasn't (a typo, or a custom model witho
 The highest-priority pack's document wins whole, then the data's; data set up before the document existed takes the copy shipped beside
 the game (`assets/gameplay`). A document that can't be read is said and the next tried. Unknown fields are said, as for every document
 (docs/DOCUMENTS.md). Its schema is in `tools/datapacks`.
+
+## Bodies
+
+Each character's `body` is how it stands as a target:
+
+- **`height`** (retail's 14 to 18): monsters' spheres are tested against an upright cylinder that tall from the character's feet, and
+  their shots against a point at its top. The game places by it what sits at the character's head too: the aimed view's camera and its
+  hands' model, the marker over the character, its damage numbers, and the point a monster looks at it from.
+- **`radius`** (0 if left out): widens the body around its upright axis, for spheres (a hit reaches it where the sphere's middle comes
+  within the sphere's radius and the body's of the axis, the heights overlapping) and for shots (within the shot's radius, 6 and the
+  body's of its top). Retail's 0 is its line.
+
+```json
+"toan": { "body": { "height": 16 }, "actions": [ ... ] }
+```
+
+The game's own document holds retail's heights; a character without a body in the document keeps retail's height and line. They're
+pinned to retail's by `CombatActions.TheGamesDocumentIsRetails`; the fights don't reach them (no monster hits the player in them), so a
+change to a body shows in play, not in their traces.
 
 ## Monsters
 

@@ -24,6 +24,7 @@
 #include "btsysscript.hpp"
 #include "camera.hpp"
 #include "camerafollow.hpp"
+#include "charaheight.hpp"
 #include "character.hpp"
 #include "clothread.hpp"
 #include "clsmes.hpp"
@@ -122,15 +123,6 @@ float CharaRangeRate(CUserStatus *status) {
     constexpr std::array<float, 6> range_rate = {1.2f, 1.4f, 1.1f, 1.5f, 1.0f, 1.8f};
 
     return range_rate[status->cur_chara];
-}
-
-/**
- * How tall one character stands, and how wide their collision reaches.
- */
-float CharaHeight(CUserStatus *status) {
-    constexpr std::array<float, 6> chara_height = {16.0f, 14.0f, 16.0f, 16.0f, 18.0f, 15.0f};
-
-    return chara_height[status->cur_chara];
 }
 
 /**
@@ -3860,9 +3852,12 @@ int BtCheckDamageProc() {
     if (BtActStatus.recoil_frames == 0 && BtActStatus.invincible_frames == 0) {
         sceVu0CopyVector(pos, CharaMain.pos);
 
-        int hit_no = NowColData->CheckHitUser(pos, 1, CharaHeight(UserStatus));
+        int hit_no = NowColData->CheckHitUser(pos, 1, CharaHeight(UserStatus), CharaRadius(UserStatus));
 
         if (hit_no != -1) {
+            if (combat::trace::On()) {
+                combat::trace::Say(std::format("player hit by record {} at ({:.9g} {:.9g} {:.9g})", hit_no, pos[0], pos[1], pos[2]));
+            }
             taken = 1;
 
             if (BtActStatus.action_on == 6) {

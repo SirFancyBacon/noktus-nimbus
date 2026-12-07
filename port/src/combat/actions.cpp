@@ -42,6 +42,7 @@ constexpr float       kMostPush = 100.0f;
 
 std::array<std::vector<Event>, 6> g_events;
 std::array<std::vector<Event>, 6> g_aimed;
+std::array<std::optional<Body>, 6> g_bodies;
 
 double Number(const Json &object, const char *key, const std::string &where) {
     const auto found = object.find(key);
@@ -252,8 +253,9 @@ void ParseActions(const Json &actions, std::size_t character, const std::string 
 }
 
 struct Tracks {
-    std::array<std::vector<Event>, 6> actions;
-    std::array<std::vector<Event>, 6> aimed;
+    std::array<std::vector<Event>, 6>  actions;
+    std::array<std::vector<Event>, 6>  aimed;
+    std::array<std::optional<Body>, 6> bodies;
 };
 
 Tracks Parse(const Json &document) {
@@ -268,17 +270,33 @@ Tracks Parse(const Json &document) {
             throw std::runtime_error(std::format("{} isn't a character (toan, xiao, goro, ruby, ungaga, osmond)", key));
         }
         const auto number = static_cast<std::size_t>(index - kNames.begin());
-        if (!character.is_object() || !character.contains("actions")) {
-            throw std::runtime_error(std::format("{}: its actions must be a list", key));
+        if (!character.is_object()) {
+            throw std::runtime_error(std::format("{}: must be an object of its actions and body", key));
         }
-        ParseActions(character.at("actions"), number, key, out.actions[number]);
+        if (const auto actions = character.find("actions"); actions != character.end()) {
+            ParseActions(*actions, number, key, out.actions[number]);
+        }
         if (const auto aimed = character.find("aimed_actions"); aimed != character.end()) {
             if (!kAims[number]) {
                 throw std::runtime_error(std::format("{}: only Xiao, Ruby and Osmond aim (aimed_actions)", key));
             }
             ParseActions(*aimed, number, std::format("{} aimed", key), out.aimed[number]);
         }
-        native_config::NoteUnknown(character, [](std::string_view k) { return k == "actions" || k == "aimed_actions"; });
+        if (const auto body = character.find("body"); body != character.end()) {
+            if (!body->is_object()) {
+                throw std::runtime_error(std::format("{}: body must be an object of height and radius", key));
+            }
+            const std::string where = std::format("{} body", key);
+            Body made;
+            made.height = Within(*body, "height", 0.0, kMostPush, where);
+            if (!(made.height > 0.0f)) {
+                throw std::runtime_error(std::format("{}: height must be above 0", where));
+            }
+            made.radius = body->contains("radius") ? Within(*body, "radius", 0.0, kMostPush, where) : 0.0f;
+            native_config::NoteUnknown(*body, [](std::string_view k) { return k == "height" || k == "radius"; });
+            out.bodies[number] = made;
+        }
+        native_config::NoteUnknown(character, [](std::string_view k) { return k == "actions" || k == "aimed_actions" || k == "body"; });
     }
     native_config::NoteUnknown(document, [](std::string_view k) { return k == "schema_version" || k == "kind" || k == "characters"; });
     return out;
@@ -287,6 +305,7 @@ Tracks Parse(const Json &document) {
 void Keep(Tracks tracks) {
     g_events = std::move(tracks.actions);
     g_aimed = std::move(tracks.aimed);
+    g_bodies = tracks.bodies;
 }
 
 } // namespace
@@ -357,6 +376,10 @@ std::vector<const Event *> ActiveEvents(Character character, bool aimed, float t
 
 const std::vector<Event> &Events(Character character, bool aimed) {
     return (aimed ? g_aimed : g_events)[static_cast<std::size_t>(character)];
+}
+
+std::optional<Body> BodyOf(Character character) {
+    return g_bodies[static_cast<std::size_t>(character)];
 }
 
 std::string_view CharacterName(Character character) {

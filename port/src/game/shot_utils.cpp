@@ -41,7 +41,8 @@ SHOT_COLLISION_RESULT checkCollision(float *hit_position, float *position, float
         sceVu0CopyVector(player_position, CharaMain.pos);
         player_position[1] += CharaHeight(UserStatus);
 
-        if (DistVector(player_position, destination) <= radius + 6.0f) {
+        // The body's radius widens it for shots as for spheres (docs/COMBAT_ACTIONS.md, "Bodies"; retail's 0).
+        if (DistVector(player_position, destination) <= radius + 6.0f + CharaRadius(UserStatus)) {
             sceVu0CopyVector(hit_position, player_position);
             return SHOT_COLLISION_PLAYER;
         }

@@ -762,8 +762,12 @@ add(gameplay(
                     "properties": {
                         "actions": {**combat_actions(name == "ruby"), "description": "Its actions, numbered by its model's key table."},
                         **({"aimed_actions": {**combat_actions(name == "ruby"), "description": "The aimed view's, numbered by its hands' key table (hand_up)."}} if aims else {}),
+                        "body": {"description": "Its body as a target (docs/COMBAT_ACTIONS.md, Bodies): an upright cylinder from its feet that monsters' spheres are tested against, its top their shots'; the height also places the aimed view's camera and hands, the marker over it and its damage numbers. Retail's heights and line if left out.",
+                                 "type": "object",
+                                 "properties": {"height": {"description": "How tall it stands (retail's 14 to 18).", "type": "number", "exclusiveMinimum": 0, "maximum": 100},
+                                                "radius": {"description": "How far around its upright axis it's reached, for spheres and shots (0, retail's line, if left out).", "type": "number", "minimum": 0, "maximum": 100}},
+                                 "required": ["height"], "additionalProperties": False},
                     },
-                    "required": ["actions"],
                     "additionalProperties": False,
                 }
                 for name, aims in (("toan", False), ("xiao", True), ("goro", False), ("ruby", True), ("ungaga", False), ("osmond", True))

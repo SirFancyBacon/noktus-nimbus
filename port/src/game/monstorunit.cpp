@@ -13,6 +13,7 @@
 
 #include "btactstatus.hpp"
 #include "btitem.hpp"
+#include "charaheight.hpp"
 #include "character.hpp"
 #include "collisiondata.hpp"
 #include "dataalloc.hpp"
@@ -61,15 +62,6 @@ CTexAnimeData MonsterTexAnim[320];
 int maxFloorTbl__3[7] = {15, 17, 18, 18, 15, 25, 100};
 
 namespace {
-
-/**
- * How tall the current character stands.
- */
-float CharaHeight(CUserStatus *status) {
-    constexpr std::array<float, 6> chara_height = {16.0f, 14.0f, 16.0f, 16.0f, 18.0f, 15.0f};
-
-    return chara_height[status->cur_chara];
-}
 
 /**
  * Draws one cell of a texture as a camera-facing sprite at a world position.

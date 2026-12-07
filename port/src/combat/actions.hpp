@@ -94,6 +94,18 @@ struct Event {
  */
 float Placed(float start, double frame);
 
+/**
+ * A character's body as a target (the player's "hurtbox"): an upright cylinder from its feet, `height` tall, `radius` around (retail's
+ * a line: radius 0). Hits test it; monsters aim at its top.
+ */
+struct Body {
+    float height = 0.0f;
+    float radius = 0.0f;
+};
+
+/** `character`'s body as the document gives it; none where it doesn't (the game's own heights then). */
+std::optional<Body> BodyOf(Character character);
+
 /** Reads the actions' document (gameplay/combat/actions.json), the highest-priority pack's or the data's; with none, no events. */
 void LoadActions();
 

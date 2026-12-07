@@ -2,24 +2,24 @@
 
 #include "common.h"
 
-#include <array>
-
 #include "userstatus.hpp"
 
 namespace dc::game {
 
 /**
  * @file
- * Defines the height of the character the player controls, where hits on that character are placed.
+ * The body of the character the player controls as a target (docs/COMBAT_ACTIONS.md, "Bodies"): how tall it stands, where hits on it are
+ * placed and monsters aim, and how far around it a hit reaches it. The actions' document's, or retail's heights and a line.
  */
 
 /**
  * How tall the current character stands.
  */
-static inline float CharaHeight(CUserStatus *status) {
-    constexpr std::array<float, 6> chara_height = {16.0f, 14.0f, 16.0f, 16.0f, 18.0f, 15.0f};
+float CharaHeight(CUserStatus *status);
 
-    return chara_height[status->cur_chara];
-}
+/**
+ * How far around the current character's upright axis a monster's sphere or shot reaches it (retail's 0: its line).
+ */
+float CharaRadius(CUserStatus *status);
 
 } // namespace dc::game
