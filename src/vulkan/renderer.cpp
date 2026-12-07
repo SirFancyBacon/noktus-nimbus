@@ -3857,6 +3857,7 @@ private:
                        (in_scene && material.lit && mesh_character_[index] == 0 ? kObjectContact : 0u) | (patterned ? kObjectWaterPattern : 0u) |
                        (Detailed(draw) ? kObjectDetail : 0u) | (Occluded(draw) ? kObjectDetailOcclusion : 0u) |
                        (material.lit && draw.vertex_occlusion && occlusion_now_ ? kObjectVertexOcclusion : 0u) |
+                       (material.lit && draw.foliage ? kObjectFoliage : 0u) |
                        (occluding_ && material.lit && record.view == occlusion_view_ && record.projection == occlusion_projection_
                             ? kObjectOccluded
                             : 0u);

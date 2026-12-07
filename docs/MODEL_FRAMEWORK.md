@@ -511,7 +511,12 @@ shadow models stay the game's; the pack's model is drawn on them.
   draws exactly as the game's (no pixel changed at a Wise Owl Forest ledge and on floor 8; before, its transitions were lost and the
   borders' places showed as seams).
 - **Materials and pictures.** Each primitive is drawn as its material says (M1's looks; a material keeping export-model's
-  `extras.game_codes` as the game's frame codes say); its base colour factor tints it. A picture keeping export-model's
+  `extras.game_codes` as the game's frame codes say); its base colour factor tints it. A material with `"extras": {"foliage": true}` is
+  lit as a plant's leaves (`render/foliage.hpp`; Noktus's `MeshDraw::foliage`): the sky's light and the scene's lights (the sun among them)
+  wrap round it and pass through it from behind, and the screen's ambient occlusion that closes it in counts a third, so solid leaves don't
+  shade a plant black; fires' and lamps' light, contact shadows and its texture's own occlusion map fall on it as on any surface
+  (`DC_FOLIAGE=0` lights it as any surface). Solid leaves still darken what's around them in that occlusion: measured at a Wise Owl Forest
+  ledge with its plants made leaves, no specks came back. A picture keeping export-model's
   `extras.game_texture` is the game's texture of that name, with its animation (blinking eyes) and any texture pack over it; any other
   picture is the pack's own pixels, repeating beyond 0 to 1 as glTF's default sampler does. `KHR_texture_transform` isn't read.
 - **Cloth frames** (`cloth1` to `cloth3`, Toan's turban and poncho) are drawn by the cloth system: a pack's mesh on one is the cloth's

@@ -16,6 +16,7 @@
 #include "render/draw3d.hpp"
 #include "render/passes.hpp"
 #include "render/renderer_calls.hpp"
+#include "render/foliage.hpp"
 #include "render/surface_detail.hpp"
 #include "renderinfo.hpp"
 #include "texture.hpp"
@@ -431,6 +432,7 @@ void Draw3DDrawVisual(const Draw3DVisual &visual, const float model[4][4], const
 
         // Surface detail's maps, where the texture has them (render/surface_detail.hpp).
         const surface_detail::Scope detail(lit && !projected);
+        const foliage::Scope        leaves(lit && strip.look && strip.look->foliage);
         if (visual.immediate) {
             render::DrawMeshImmediate(visual.vertices,
                                    std::span<const uint32_t>(visual.indices).subspan(strip.first_index, index_count),

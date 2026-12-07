@@ -33,6 +33,7 @@ struct Look {
     bool  self_lit = false;      /**< At its own colour (unlit; the C code). */
     bool  boosted = false;       /**< Lit, its ambient raised by the main light (the T code). */
     bool  light = false;         /**< Glows with its own picture (emissive): a lamp, a window at night. */
+    bool  foliage = false;       /**< A plant's leaves, lit as such (render/foliage.hpp): a pack's material's `extras.foliage`. */
     /**
      * The game's own model, converted from the disc: how it's drawn is the drawing frame's name's to say (its codes, as SetFrameAttr reads
      * them, and FrameNameIsLight), since the game finds a mesh by its bytes and one mesh can be drawn by frames named otherwise. A pack's

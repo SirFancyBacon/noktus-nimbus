@@ -341,9 +341,16 @@ float ContactReaches(vec3 facing) {
 // above than below (Hemisphere). Where its surroundings close it in (OcclusionReaches), less of every light that casts no real shadow reaches it:
 // the ambient, a fire's or a lamp's, and a light the sun's shadow map doesn't shade. Indoors and by torchlight, where those lights are most of
 // the light, occlusion taking the ambient alone barely showed (the owner's look, 2026-11-17); the sun's light keeps to its real shadow.
+// A plant's leaves (kObjectFoliage, a prototype): light from just behind a leaf still reaches its face (wrapped), some of what falls on its back
+// comes through it, and the occlusion that closes it in counts a part, as leaves let light between them where a wall wouldn't.
+const float kFoliageWrap = 0.5;
+const float kFoliageThrough = 0.35;
+const float kFoliageOcclusion = 0.35;
+
 vec3 LinearLight() {
     // The ambient and each light's intensity come worked out for the draw (ObjectConstants), the same for all its pixels.
     const vec3 normal = Normal();
+    const bool foliage = (object.flags & kObjectFoliage) != 0u;
     // Each light the sun's (marked shadowed) reaches the pixel only as much as the sun's shadow map lets it.
     const uint  shadowed = object.light_count >> 8;
     const bool  any_shadowed = shadowed != 0u && (object.flags & kObjectInScene) != 0u;
@@ -356,14 +363,17 @@ vec3 LinearLight() {
     const float contact = covered < 1.0 ? mix(ContactReaches(normalize(mat3(point_lights.view) * normal)), 1.0, covered) : 1.0;
     // The occlusion baked from its own model's shape where it has it (kObjectVertexOcclusion), the frame's where that closes it in more: a corner
     // both see is darkened once.
-    const float occluded = min(OcclusionReaches(), v_occlusion);
-    vec3        light = object.linear_ambient.rgb * Hemisphere(normal) * occluded * contact * MapOcclusion();
+    const float occluded = foliage ? mix(1.0, min(OcclusionReaches(), v_occlusion), kFoliageOcclusion) : min(OcclusionReaches(), v_occlusion);
+    const float sky = foliage ? mix(Hemisphere(normal), Hemisphere(-normal), kFoliageThrough) : Hemisphere(normal);
+    vec3        light = object.linear_ambient.rgb * sky * occluded * contact * MapOcclusion();
     // The sun's light, where its shadow map shades it and the world's own surfaces cast in it, takes only its shadow; past it, or where only what
     // stands and moves casts (a room, its stools and counter casting nothing), the occlusion as other lights do.
     const float sun_occluded = sun * contact * mix(occluded, 1.0, point_lights.world_casts != 0u ? covered : 0.0);
     for (uint i = 0u; i < min(object.light_count & 0xFFu, 4u); i++) {
         const float reaches = ((shadowed >> i) & 1u) != 0u ? sun_occluded : contact * occluded;
-        light += max(dot(normal, -object.light_direction[i].xyz), 0.0) * object.linear_light[i].rgb * reaches;
+        const float facing = dot(normal, -object.light_direction[i].xyz);
+        const float lit = foliage ? max((facing + kFoliageWrap) / (1.0 + kFoliageWrap), 0.0) + kFoliageThrough * max(-facing, 0.0) : max(facing, 0.0);
+        light += lit * object.linear_light[i].rgb * reaches;
     }
     return light + PointLight(normal) * occluded;
 }

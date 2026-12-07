@@ -290,6 +290,11 @@ struct MeshDraw {
     float                detail_tiles = 1.0f;
     /** Lit: its vertices' occlusion (Vertex3D::occlusion) takes its ambient down, with VulkanHost::ambient_occlusion on. */
     bool                 vertex_occlusion = false;
+    /**
+     * Lit: a plant's leaves (a prototype, roadmap CUTOUT_GEOMETRY): light wraps round them and passes through them from behind, and what
+     * closes them in darkens them less than a wall, so a plant of solid leaves doesn't shade itself black.
+     */
+    bool                 foliage = false;
     std::array<float, 4> world_u{};
     std::array<float, 4> world_v{};
     std::uint32_t first_index = 0;

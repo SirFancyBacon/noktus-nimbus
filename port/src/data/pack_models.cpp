@@ -111,11 +111,16 @@ std::string Stem(std::string_view name) {
 struct Extras {
     std::map<std::size_t, std::string> codes;    // by material
     std::map<std::size_t, std::string> textures; // by image
+    std::set<std::size_t>              foliage;  // materials marked foliage (render/foliage.hpp)
 };
 
 void ReadExtras(simdjson::dom::object *extras, std::size_t object, fastgltf::Category category, void *user) {
     auto            &read = *static_cast<Extras *>(user);
     std::string_view value;
+    bool leaves = false;
+    if (category == fastgltf::Category::Materials && (*extras)["foliage"].get_bool().get(leaves) == simdjson::SUCCESS && leaves) {
+        read.foliage.insert(object);
+    }
     if (category == fastgltf::Category::Materials && (*extras)["game_codes"].get_string().get(value) == simdjson::SUCCESS) {
         read.codes[object] = std::string(value);
     } else if (category == fastgltf::Category::Images && (*extras)["game_texture"].get_string().get(value) == simdjson::SUCCESS) {
@@ -417,6 +422,7 @@ std::shared_ptr<const Model> Read(std::span<const std::uint8_t> file, std::strin
             read.look = model_meshes::CodedLook(read.look, codes->second);
         }
         read.look.coded = false; // a pack's model is drawn as its own materials say
+        read.look.foliage = extras.foliage.contains(m);
         const auto &factor = material.pbrData.baseColorFactor;
         read.colour = {factor[0], factor[1], factor[2], factor[3]};
         if (material.pbrData.baseColorTexture && material.pbrData.baseColorTexture->textureIndex < asset.textures.size()) {

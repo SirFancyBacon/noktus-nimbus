@@ -41,6 +41,7 @@
 #include "render/passes.hpp"
 #include "render/renderer_calls.hpp"
 #include "render/supersampling.hpp"
+#include "render/foliage.hpp"
 #include "render/surface_detail.hpp"
 #include "render/texture_registry.hpp"
 #include "platform/png_image.hpp"
@@ -1058,6 +1059,9 @@ bool Prepare(Mirror &mirror, const gfx::MeshConstants &constants, const gfx::Tex
             scene.draw.detail_strength = surface_detail::kStrength;
             scene.draw.detail_tiles = surface_detail::kTiles;
         }
+    }
+    if (scene.draw.material.lit && foliage::Wanted()) {
+        scene.draw.foliage = true;
     }
     // The scene's light falls on what's lit, not on what shows its own colour.
     const noktus::SceneLight wanted = Draw3DSelfLit() ? noktus::SceneLight{} : SceneLightOfTheWorld();

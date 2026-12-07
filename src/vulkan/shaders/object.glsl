@@ -27,6 +27,7 @@ const uint kObjectFogged = 4u;
 const uint kObjectTextured = 8u;
 const uint kObjectScreenUv = 16u;
 const uint kObjectWorldUv = 32u;
+const uint kObjectFoliage = 65536u;           // lit, a plant's leaves: light wraps round and passes through them (draw2d.frag, LinearLight)
 const uint kObjectVertexOcclusion = 32768u; // lit, its vertices' occlusion baked from its shape (a_occlusion) taking its ambient down
 const uint kObjectDetailOcclusion = 16384u; // lit, with an occlusion map (binding 10) taking its ambient down
 const uint kObjectDetail = 8192u;       // lit, with a normal map (binding 9) tilting its normal at each pixel

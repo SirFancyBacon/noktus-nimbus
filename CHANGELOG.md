@@ -26,6 +26,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
   start from.
 - Mods can give characters' and monsters' attacks, and monsters' bodies, capsules as well as spheres: a hit along a blade or a limb,
   between two of its model's points.
+- Mods: a pack model's material can be marked foliage (`"extras": {"foliage": true}`), lit as a plant's leaves: the sky's and the sun's
+  light wrap round them and come through from behind, and they don't shade themselves black.
 - Dead Zone Size (Options, Input): how far a stick tilts before your character moves or the camera turns.
 - Locked on, Toan, Goro and Ungaga lean up or down toward a monster standing higher or lower, and their swings follow it.
 

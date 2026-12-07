@@ -91,6 +91,7 @@ constexpr std::uint32_t kObjectFogged = 4;
 constexpr std::uint32_t kObjectTextured = 8;
 constexpr std::uint32_t kObjectScreenUv = 16;
 constexpr std::uint32_t kObjectWorldUv = 32;
+constexpr std::uint32_t kObjectFoliage = 65536;          // lit, a plant's leaves (MeshDraw::foliage): light wraps round and through them
 constexpr std::uint32_t kObjectVertexOcclusion = 32768; // lit, its vertices' baked occlusion (MeshDraw::vertex_occlusion) taking its ambient down
 constexpr std::uint32_t kObjectDetailOcclusion = 16384; // lit, with an occlusion map (MeshDraw::detail_occlusion, binding 10) taking its ambient down
 constexpr std::uint32_t kObjectDetail = 8192;   // lit, with a normal map (MeshDraw::detail_normal, binding 9) tilting its normal at each pixel
