@@ -1,0 +1,258 @@
+"""Palms and rosettes: a palm's crown of feathered fronds arching out from a hub on its trunk's top, and a rosette of stiff blade-like leaves
+on the ground (the desert towns' spiky plants). Fronds and blades are folded strips along curves, their pictures painted here."""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+
+import numpy as np
+
+from .colour import linear_to_srgb, srgb_to_linear
+from .mesh import Mesh
+from .paint import Picture, _blur, _downsample, normal_from_height
+
+
+@dataclass
+class Frond:
+    """A feathered frond's picture: a midrib up the middle, narrow leaflets angled up from it both ways, shorter towards the tip."""
+
+    light: tuple[int, int, int] = (74, 106, 44)
+    dark: tuple[int, int, int] = (20, 38, 15)
+    rib: tuple[int, int, int] = (120, 124, 72)
+    leaflets: int = 46          # each side
+    leaflet_width: float = 0.018  # of the picture's width, at a leaflet's widest
+    angle: float = 0.55          # how far a leaflet leans towards the tip, radians from square across
+    droop: float = 0.18          # how much a leaflet's tip curves back down
+    roughness: float = 0.5
+
+
+def paint_frond(seed: int, kind: Frond, size: int = 512, supersample: int = 2) -> Picture:
+    """A frond up the picture (its base at the bottom, its tip at the top), its leaflets reaching the picture's sides at its widest."""
+    rng = np.random.default_rng(seed)
+    big = size * supersample
+    h, w = big * 2, big  # twice as tall as wide
+    ys, xs = np.mgrid[0:h, 0:w].astype(np.float32)
+    u = xs / w - 0.5          # across, -0.5 to 0.5
+    v = 1.0 - ys / h          # up, 0 base to 1 tip
+    colour = np.zeros((h, w, 3), np.float32)
+    alpha = np.zeros((h, w), np.float32)
+    height = np.zeros((h, w), np.float32)
+    light = srgb_to_linear(np.array(kind.light) / 255.0)
+    dark = srgb_to_linear(np.array(kind.dark) / 255.0)
+    rib = srgb_to_linear(np.array(kind.rib) / 255.0)
+    for side in (-1.0, 1.0):
+        for n in range(kind.leaflets):
+            t = 0.05 + 0.93 * (n + rng.uniform(0.0, 0.5)) / kind.leaflets   # where along the rib it leaves
+            reach = 0.48 * math.sin(math.pi * min(t * 1.15, 1.0)) ** 0.6 * rng.uniform(0.85, 1.05)  # its length, of the width
+            lean = kind.angle + rng.uniform(-0.1, 0.1)
+            # A leaflet: from (0, t) out along (side*cos lean, sin lean), curving back by droop; a narrow blade, widest a third along.
+            length_steps = 48
+            shade = rng.uniform(0.0, 1.0)
+            for s in range(length_steps):
+                f = s / (length_steps - 1)
+                cx = side * reach * f * math.cos(lean)
+                cy = t + reach * f * math.sin(lean) * 0.5 - kind.droop * reach * f * f * 0.5
+                width = kind.leaflet_width * min(1.0, f * 10.0) * (1.0 - f) ** 0.5   # quickly to its widest, then narrowing to a point
+                # Only the pixels near this step of it.
+                px, py = (cx + 0.5) * w, (1.0 - cy) * h
+                r = width * w + 2.0
+                x0, x1 = max(int(px - r), 0), min(int(px + r) + 1, w)
+                y0, y1 = max(int(py - 2 * r), 0), min(int(py + 2 * r) + 1, h)
+                if x0 >= x1 or y0 >= y1:
+                    continue
+                sl = (slice(y0, y1), slice(x0, x1))
+                d = np.hypot((u[sl] - cx) * w, (v[sl] - cy) * h * 0.5)
+                inside = np.clip(width * w - d + 0.5, 0.0, 1.0)
+                if not inside.any():
+                    continue
+                tone = np.clip(0.35 + 0.45 * f + 0.3 * (shade - 0.5), 0, 1)
+                leaf = dark + (light - dark) * tone
+                colour[sl] = np.where(inside[..., None] > alpha[sl][..., None], leaf, colour[sl])
+                alpha[sl] = np.maximum(alpha[sl], inside)
+                height[sl] = np.maximum(height[sl], inside * (1.0 - np.clip(d / max(width * w, 1e-3), 0, 1)) * 0.6)
+    # The midrib over them, tapering to the tip.
+    rib_width = (0.012 * (1.0 - v) + 0.003) * w
+    on_rib = np.clip(rib_width - np.abs(u) * w + 0.5, 0, 1) * (v > 0.0) * (v < 0.99)
+    colour = colour * (1 - on_rib[..., None]) + rib * on_rib[..., None]
+    alpha = np.maximum(alpha, on_rib)
+    height = np.maximum(height, on_rib)
+    occlusion = np.clip(1.0 - 0.4 * _blur(alpha, max(1, w // 200)) * (1.0 - height), 0.5, 1.0)
+    normal = normal_from_height(height, alpha, strength=w / 48.0)
+    colour = _downsample(colour, supersample)
+    alpha = _downsample(alpha, supersample)
+    normal = _downsample(normal, supersample)
+    normal /= np.maximum(np.linalg.norm(normal, axis=-1, keepdims=True), 1e-6)
+    occlusion = _downsample(occlusion, supersample)
+    # Colour under the clear texels, so mips keep the frond's.
+    covered = alpha > 0.02
+    filled = colour * covered[..., None]
+    weight = covered.astype(np.float32)
+    for radius in (1, 2, 4, 8, 16):
+        spread = _blur(filled, radius)
+        spread_w = _blur(weight, radius)
+        need = weight < 0.5
+        filled = np.where(need[..., None], spread / np.maximum(spread_w, 1e-6)[..., None] * (spread_w > 1e-4)[..., None], filled)
+        weight = np.where(need, (spread_w > 1e-4).astype(np.float32), weight)
+    color_out = np.concatenate([linear_to_srgb(np.clip(filled, 0, 1)), alpha[..., None]], -1)
+    normal_out = np.concatenate([normal * 0.5 + 0.5, np.ones_like(alpha)[..., None]], -1)
+    orm = np.stack([occlusion, np.full_like(alpha, kind.roughness), np.zeros_like(alpha), np.ones_like(alpha)], -1)
+    return Picture(color_out, normal_out, orm, {'coverage': float(alpha.mean())})
+
+
+@dataclass
+class Blade:
+    """A stiff blade-like leaf's picture (a rosette's): pointed, a pale edge and a darker heart, faint lines along it."""
+
+    light: tuple[int, int, int] = (76, 100, 46)
+    dark: tuple[int, int, int] = (24, 40, 16)
+    edge: tuple[int, int, int] = (132, 136, 72)
+    roughness: float = 0.45
+
+
+def paint_blade(seed: int, kind: Blade, size: int = 256, supersample: int = 2) -> Picture:
+    """A blade up the picture (base at the bottom), widest a fifth along, to a sharp tip."""
+    rng = np.random.default_rng(seed)
+    big = size * supersample
+    h, w = big * 4, big
+    ys, xs = np.mgrid[0:h, 0:w].astype(np.float32)
+    u = xs / w - 0.5
+    v = 1.0 - ys / h
+    half = 0.48 * np.where(v < 0.2, 0.7 + 1.5 * v, np.clip((1.0 - v) / 0.8, 0.0, 1.0) ** 0.9)
+    across = np.abs(u) / np.maximum(half, 1e-4)
+    alpha = np.clip((half - np.abs(u)) * w + 0.5, 0.0, 1.0) * (v < 0.995)
+    light = srgb_to_linear(np.array(kind.light) / 255.0)
+    dark = srgb_to_linear(np.array(kind.dark) / 255.0)
+    edge = srgb_to_linear(np.array(kind.edge) / 255.0)
+    tone = np.clip(0.25 + 0.65 * v + 0.15 * (rng.random() - 0.5), 0, 1)
+    colour = dark + (light - dark) * tone[..., None]
+    lines = 0.5 + 0.5 * np.cos(u * w / 3.0)
+    colour = colour * (0.92 + 0.08 * lines)[..., None]
+    rim = np.clip((across - 0.82) * 8.0, 0, 1)
+    colour = colour + (edge - colour) * rim[..., None]
+    height = (1.0 - across ** 2) * 0.8  # its fold: a groove down its middle seen from the inside is the shape's; here a ridge
+    normal = normal_from_height(height * alpha, alpha, strength=w / 16.0)
+    occlusion = np.clip(0.7 + 0.3 * v, 0, 1)
+    colour = _downsample(colour, supersample)
+    alpha = _downsample(alpha, supersample)
+    normal = _downsample(normal, supersample)
+    normal /= np.maximum(np.linalg.norm(normal, axis=-1, keepdims=True), 1e-6)
+    occlusion = _downsample(occlusion, supersample)
+    color_out = np.concatenate([linear_to_srgb(np.clip(colour, 0, 1)), alpha[..., None]], -1)
+    normal_out = np.concatenate([normal * 0.5 + 0.5, np.ones_like(alpha)[..., None]], -1)
+    orm = np.stack([occlusion, np.full_like(alpha, kind.roughness), np.zeros_like(alpha), np.ones_like(alpha)], -1)
+    return Picture(color_out, normal_out, orm)
+
+
+def _strip(mesh: Mesh, points: list[np.ndarray], widths: list[float], fold: float, up_hint: np.ndarray, sway: list[float], occlusion: list[float]) -> None:
+    """A folded strip along points: three corners across it at each (an edge, the middle, the other edge), the edges raised by fold of its
+    width (a V, its leaflets angled up from the midrib); uvs across 0 to 1, up its length 0 (base) to 1 (tip) as the picture runs (v down)."""
+    rows = []
+    count = len(points)
+    for i, p in enumerate(points):
+        ahead = points[min(i + 1, count - 1)] - points[max(i - 1, 0)]
+        ahead /= max(np.linalg.norm(ahead), 1e-6)
+        side = np.cross(ahead, up_hint)
+        if np.linalg.norm(side) < 1e-4:
+            side = np.cross(ahead, np.array([1.0, 0.0, 0.0]))
+        side /= np.linalg.norm(side)
+        face = np.cross(side, ahead)
+        face /= max(np.linalg.norm(face), 1e-6)
+        if face[1] < 0:
+            face = -face
+        t = i / (count - 1)
+        half = 0.5 * widths[i]
+        row = []
+        for k, a in enumerate((-1.0, 0.0, 1.0)):
+            q = p + side * a * half + face * abs(a) * fold * half
+            normal = face * 0.85 + side * a * 0.35
+            normal /= np.linalg.norm(normal)
+            row.append(mesh.add(q, normal, ((a + 1.0) * 0.5, 1.0 - t), (sway[i], t), occlusion[i]))
+        rows.append(row)
+    for i in range(count - 1):
+        for k in range(2):
+            a, b, c, d = rows[i][k], rows[i][k + 1], rows[i + 1][k], rows[i + 1][k + 1]
+            mesh.triangle(a, c, b)
+            mesh.triangle(b, c, d)
+
+
+@dataclass
+class PalmCrown:
+    fronds: tuple[int, int] = (20, 24)
+    length: tuple[float, float] = (0.95, 1.15)  # a frond's length, of the crown's half width (fitted later)
+    width: float = 0.5                          # its width at its widest, of its length
+    rise: tuple[float, float] = (0.15, 1.1)     # how steeply fronds leave the hub, radians up from level: the young ones upright
+    droop: float = 0.7                           # how far a frond's tip falls under its own weight, of its length
+    fold: float = 0.35                           # how deep its V
+    segments: int = 10
+
+
+def palm_crown(seed: int, kind: PalmCrown, level: int = 0) -> tuple[Mesh, dict]:
+    """A palm's crown: fronds arching out from the hub (the origin, the trunk's top), all round, the higher ones younger and more upright, each
+    drooping to its tip. Returns the fronds' mesh and notes (its hub and box)."""
+    rng = np.random.default_rng(seed)
+    fronds = Mesh()
+    count = int(rng.integers(kind.fronds[0], kind.fronds[1] + 1))
+    if level > 0:
+        count = max(6, count * 2 // 3)
+    segments = kind.segments if level == 0 else max(4, kind.segments // 2)
+    golden = math.pi * (3 - math.sqrt(5))
+    for n in range(count):
+        heading = golden * n + rng.uniform(-0.2, 0.2)
+        young = n / max(count - 1, 1)                     # later fronds younger, standing up
+        rise = kind.rise[0] + (kind.rise[1] - kind.rise[0]) * young ** 1.5 + rng.uniform(-0.1, 0.1)
+        length = rng.uniform(*kind.length) * (1.0 - 0.35 * young)
+        out = np.array([math.cos(heading), 0.0, math.sin(heading)])
+        start = np.array([0.0, 0.03 * young, 0.0])
+        points, widths, sway, occlusion = [], [], [], []
+        for s in range(segments + 1):
+            t = s / segments
+            along = length * t
+            p = start + out * along * math.cos(rise) + np.array([0.0, along * math.sin(rise) - kind.droop * length * t * t * (1.0 - 0.6 * young), 0.0])
+            points.append(p)
+            widths.append(kind.width * length * (math.sin(math.pi * min(t * 1.3 + 0.05, 1.0)) ** 0.6) * (1.0 - 0.5 * t))
+            sway.append(t)
+            occlusion.append(0.55 + 0.45 * t)
+        _strip(fronds, points, widths, kind.fold, np.array([0.0, 1.0, 0.0]), sway, occlusion)
+    everything = np.array(fronds.positions)
+    return fronds, {'triangles': fronds.triangles, 'fronds': count, 'low': everything.min(0).tolist(), 'high': everything.max(0).tolist()}
+
+
+@dataclass
+class Rosette:
+    blades: tuple[int, int] = (32, 38)
+    length: tuple[float, float] = (0.5, 0.75)
+    width: float = 0.42
+    rise: tuple[float, float] = (0.2, 1.05)   # radians up from level: the outer ones low, the inner ones near upright
+    curl: float = 0.08                          # how far a blade bends out and down near its tip, of its length
+    fold: float = 0.5
+    segments: int = 5
+
+
+def rosette(seed: int, kind: Rosette, level: int = 0) -> tuple[Mesh, dict]:
+    """A rosette of stiff blades from its heart (the origin, on the ground), outer ones low and long, inner ones upright and shorter."""
+    rng = np.random.default_rng(seed)
+    blades = Mesh()
+    count = int(rng.integers(kind.blades[0], kind.blades[1] + 1))
+    if level > 0:
+        count = max(8, count // 2)
+    segments = kind.segments if level == 0 else 3
+    golden = math.pi * (3 - math.sqrt(5))
+    for n in range(count):
+        heading = golden * n + rng.uniform(-0.25, 0.25)
+        inner = 1.0 - n / max(count - 1, 1)               # the first the outermost
+        rise = kind.rise[0] + (kind.rise[1] - kind.rise[0]) * (1.0 - inner) + rng.uniform(-0.1, 0.1)
+        length = rng.uniform(*kind.length) * (0.7 + 0.3 * inner)
+        out = np.array([math.cos(heading), 0.0, math.sin(heading)])
+        points, widths, sway, occlusion = [], [], [], []
+        for s in range(segments + 1):
+            t = s / segments
+            along = length * t
+            p = out * along * math.cos(rise) + np.array([0.0, along * math.sin(rise), 0.0]) + (out * 0.6 - np.array([0, 1.0, 0])) * kind.curl * length * t ** 3
+            points.append(p)
+            widths.append(kind.width * length * (1.0 - 0.2 * t))
+            sway.append(t * 0.5)
+            occlusion.append(0.5 + 0.5 * t)
+        _strip(blades, points, widths, kind.fold, np.array([0.0, 1.0, 0.0]), sway, occlusion)
+    everything = np.array(blades.positions)
+    return blades, {'triangles': blades.triangles, 'blades': count, 'low': everything.min(0).tolist(), 'high': everything.max(0).tolist()}

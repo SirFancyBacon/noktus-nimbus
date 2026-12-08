@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from vegetation import gltf  # noqa: E402
 from vegetation.paint import Bark, Leaves, bark, leaf_clusters  # noqa: E402
+from vegetation.palm import Blade, Frond, PalmCrown, Rosette, paint_blade, paint_frond, palm_crown, rosette  # noqa: E402
 from vegetation.tree import Crown, crown  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -32,6 +33,43 @@ KINDS = {
         'seeds': {'leaves': 21, 'bark': 5, 'crown': 33},
     },
 }
+
+
+# The desert towns' plants: a palm's crown of feathered fronds from a hub set on its trunk's top, and a rosette of stiff blades on the ground.
+PALMS = {
+    'palm': {'frond': Frond(), 'crown': PalmCrown(), 'seeds': {'frond': 5, 'crown': 9}},
+}
+ROSETTES = {
+    'agave': {'blade': Blade(), 'rosette': Rosette(), 'seeds': {'blade': 6, 'rosette': 4}},
+}
+
+
+def make_palm(name: str, kind: dict, out: Path) -> dict:
+    folder = out / 'vegetation' / name
+    folder.mkdir(parents=True, exist_ok=True)
+    frond = paint_frond(kind['seeds']['frond'], kind['frond'], size=512)
+    materials = [gltf.Material('fronds', frond, cutout=True, double_sided=True, foliage=True, transmission=0.35)]
+    levels, notes = [], {}
+    for level in (0, 1):
+        mesh, note = palm_crown(kind['seeds']['crown'], kind['crown'], level)
+        levels.append(gltf.Level(f'lod{level}', [(mesh.arrays(), 0)]))
+        notes[f'lod{level}'] = {'leaf_triangles': note['triangles']}
+    gltf.write(folder / 'crown.gltf', materials, levels, markers=[('hub', [0.0, 0.0, 0.0], 1.0)])
+    return notes
+
+
+def make_rosette(name: str, kind: dict, out: Path) -> dict:
+    folder = out / 'vegetation' / name
+    folder.mkdir(parents=True, exist_ok=True)
+    blade = paint_blade(kind['seeds']['blade'], kind['blade'], size=128)
+    materials = [gltf.Material('blades', blade, cutout=True, double_sided=True, foliage=True, transmission=0.25)]
+    levels, notes = [], {}
+    for level in (0, 1):
+        mesh, note = rosette(kind['seeds']['rosette'], kind['rosette'], level)
+        levels.append(gltf.Level(f'lod{level}', [(mesh.arrays(), 0)]))
+        notes[f'lod{level}'] = {'leaf_triangles': note['triangles']}
+    gltf.write(folder / 'crown.gltf', materials, levels)
+    return notes
 
 
 def make(name: str, kind: dict, out: Path) -> dict:
@@ -62,6 +100,10 @@ def main() -> int:
     parser.add_argument('--out', type=Path, default=PACK, help='the pack folder to write into')
     parser.add_argument('--gallery', type=Path, help='a folder for preview pictures of each plant')
     args = parser.parse_args()
+    for name, kind in PALMS.items():
+        print(name, make_palm(name, kind, args.out))
+    for name, kind in ROSETTES.items():
+        print(name, make_rosette(name, kind, args.out))
     for name, kind in KINDS.items():
         notes = make(name, kind, args.out)
         print(name, json.dumps({level: {k: v for k, v in note.items() if 'triangles' in k} for level, note in notes.items()}), len(notes['lod0']['lobes']), 'lobes')

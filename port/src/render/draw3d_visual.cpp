@@ -49,7 +49,7 @@ bool SameMaterial(const Draw3DStrip &a, const Draw3DStrip &b) {
            std::memcmp(a.specular, b.specular, sizeof(a.specular)) == 0 &&
            a.ground_transition == b.ground_transition && a.ground_world_uv == b.ground_world_uv &&
            a.ground_uv_period == b.ground_uv_period && a.ground_uv_flip_v == b.ground_uv_flip_v && a.look == b.look &&
-           a.own_texture == b.own_texture && a.stood_in == b.stood_in;
+           a.own_texture == b.own_texture && a.stood_in == b.stood_in && a.stood_in_part == b.stood_in_part;
 }
 
 void BuildStripRuns(Draw3DVisual &visual) {
@@ -364,7 +364,7 @@ void Draw3DDrawVisual(const Draw3DVisual &visual, const float model[4][4], const
             }
         }
         const Draw3DStrip &strip = *strip_ptr;
-        if (index_count == 0 || (stood_in && strip.stood_in)) {
+        if (index_count == 0 || (stood_in && strip.stood_in && visual.stand_in->Covers(strip.stood_in_part))) {
             continue;
         }
         if (projected && strip.ground_transition) {

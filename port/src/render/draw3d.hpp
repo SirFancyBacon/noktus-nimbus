@@ -289,7 +289,8 @@ inline constexpr unsigned kDraw3DBlockQuads = 4;
  */
 struct Draw3DStrip {
     uint32_t first_index = 0;                        /**< First index into the visual's indices. */
-    bool     stood_in = false;                       /**< Left out while the visual's stand-in draws (Draw3DStandIn). */
+    bool     stood_in = false;                       /**< Left out while the visual's stand-in draws and covers its part (Draw3DStandIn). */
+    int32_t  stood_in_part = -1;                     /**< Which of the stand-in's parts it is (Draw3DStandIn::Covers). */
     uint32_t index_count = 0;                        /**< Number of indices. */
     float    diffuse[4] = {1.0f, 1.0f, 1.0f, 1.0f};  /**< Diffuse colour, alpha in w. */
     float    ambient[4] = {1.0f, 1.0f, 1.0f, 1.0f};  /**< Ambient colour. */
@@ -338,6 +339,8 @@ struct Draw3DReplacement {
 struct Draw3DStandIn {
     virtual ~Draw3DStandIn() = default;
     virtual bool Drawing(const float model[4][4], const game::RenderInfo &info) const = 0;
+    /** Whether it draws in place of its part `part` (a strip's stood_in_part): a part it doesn't keeps the game's strips. */
+    virtual bool Covers(int32_t part) const = 0;
     virtual void Draw(const float model[4][4], const game::RenderInfo &info, int program) const = 0;
 };
 

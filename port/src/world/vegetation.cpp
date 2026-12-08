@@ -59,7 +59,14 @@ void Load() {
                     })) {
                     throw std::runtime_error(std::format("{}: two crowns' regions overlap", rule.picture));
                 }
-                native_config::NoteUnknown(row, {"picture", "region", "model"}, "crowns.");
+                if (row.contains("only_joining")) {
+                    const Json &joining = native_config::At(row, "only_joining");
+                    if (!joining.is_boolean()) {
+                        throw std::runtime_error(std::format("{}: only_joining must be true or false", rule.picture));
+                    }
+                    rule.only_joining = joining.get<bool>();
+                }
+                native_config::NoteUnknown(row, {"picture", "region", "model", "only_joining"}, "crowns.");
                 read.push_back(std::move(rule));
             }
         }

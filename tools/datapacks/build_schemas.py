@@ -1408,6 +1408,7 @@ add(gameplay(
         "region": {"description": "The crown's region of the picture, u0, v0, u1, v1 from 0 to 1 (v down the picture), its first corner before its second: a card whose every corner lies within it (a few texels' slack) is the crown's. One picture may hold several crowns; their regions don't overlap.",
                    "type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "number", "minimum": 0, "maximum": 1}},
         "model": {"description": "The generated crown, a glTF from the data's root (a pack's): its nearest level the node \"lod0\", fitted to each tree's cards (its box onto theirs, +y up); \"lod1\", where it has one, in Georama's view once the crown is narrower than an eighth of its distance; \"lod0_limbs\" and \"lod1_limbs\", its limbs where the tree's own trunk isn't found; \"lobe\" nodes (translation its middle, scale its size) for limbs grown from the trunk, in lod0_limbs' material. docs/VEGETATION.md.", "type": "string", "pattern": "^[^\\\\:]+\\.(gltf|glb)$"},
+        "only_joining": {"description": "Its cards taken only where they join another rule's cards in one plant (a palm's curling fronds, where the same picture also makes a ground fern); a plant only of such cards is left as the game's. False if left out.", "type": "boolean", "default": False},
     }, ["picture", "region", "model"])}}, []))
 
 

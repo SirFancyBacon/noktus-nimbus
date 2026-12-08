@@ -8,28 +8,35 @@ until a player turns it on), whose `gameplay/visuals/vegetation.json` says which
 ## Tree crowns
 
 Norune's trees are a trunk with a crown of flat cards showing one of three crowns on one atlas: a large one, and two small ones that the
-trees' other levels of detail show. With the pack on, each is drawn with a generated crown instead, at every level of detail:
+trees' other levels of detail show; Queens' and Muska Lacka's palms a trunk with a crown of frond cards, and Muska Lacka's spiky plants a
+star of cards on the ground. With the pack on, each is drawn with a generated crown instead, at every level of detail:
 
-- **Found as a piece of the map is built** (`game::crowns::Find`, from `CVisualVu1`'s build): its triangles on a rule's picture whose every
-  corner lies within one of that picture's rules' regions (a few texels' slack, the game's padding) are the crown's cards. They're moved
-  into strips of their own, marked as stood in, and grouped into trees (cards whose boxes overlap, whichever crowns they show; two trees
-  whose crowns touch are fitted as one), each tree the crown of the most of its cards. A model is read when the first piece showing its
-  picture is built.
+- **Found as a piece of the map is built** (`game::crowns::Find`, from `CVisualVu1`'s build): its triangles on a rule's picture whose
+  every corner lies within one of that picture's rules' regions (a few texels' slack, the game's padding) are the crown's cards. They're
+  moved into strips of their own, marked as stood in, and grouped into trees (cards whose boxes overlap, whichever crowns they show; two
+  trees whose crowns touch are fitted as one), each tree the crown of the most of its cards. A model is read when the first piece
+  showing its picture is built. A group of cards lower than an eighth of its width (a star laid on the ground) is no plant, and a group
+  only of a rule marked `only_joining` (cards taken only where they join another rule's in one plant) neither: both stay the game's.
+  Each plant's cards are a part of the visual's stand-in (`Draw3DStrip::stood_in_part`), so one it doesn't draw keeps the game's cards.
 - **Fitted to each tree:** the crown model's box (each level's own, where its meshes stand) onto the tree's cards' box, so it stands where
   the game's crown stood, on the game's trunk, as wide and tall; a crown is at least half as deep as it is wide (cards all in one upright plane say nothing of its depth).
-- **Grown from the game's own trunk** (`game::crowns::Connect`, once the tree's model is built): each piece of the model's trunk on the
-  crowns' picture (its triangles that aren't cards, in other frames or the crown's own) placed where it stands in the model, and given
-  to the tree whose box its top stands under. Its tips (`Tips`: its trunk's and branches' ends, each with the way it grows and how thick
-  it is: the corners its own mesh has nothing joined above, a fork's branch as well as the trunk, and a flat card of a trunk, as the
-  farther trees have, its top edge) are where the crown's limbs start: limbs branch from them into the generated crown's lobes
-  (`GrowLimbs`, the model's `lobe` markers fitted with it), each lobe from the nearest point grown so far, a tip or a limb's end in
-  another lobe, so the limbs fork from lobe to lobe through the crown, carrying on each branch's way, thinner at each fork, and stopping
-  short of the lobes' middles inside the leaves; grown again into the next level's lobes as it's fitted, for Georama. Drawn in the
-  game's own bark: the trunk's texture and the box of it the trunk's largest piece takes, a little inside it (round each limb across it,
-  along at the trunk's density the way the trunk's bark runs up it, there and back within it), in the trunk's vertices' colour, so they
-  meet as one, and so a pack replacing that texture changes the limbs too (`pack_model_draw::Extra` with the game's texture). A tree
-  without a trunk found keeps the model's own limbs. Only the frames of a model being loaded (`LoadMDSFile`, `BeginModel` to `Connect`)
-  are joined so.
+- **Grown from the game's own trunk** (`game::crowns::Connect`, once the tree's model is built): each piece of the model's trunk (its
+  textured triangles that aren't cards, of any picture, in other frames or the crown's own) placed where it stands in the model, and
+  given to the tree whose box its top stands under, where it rises into it from at least a quarter of the crown's height below its foot
+  (a post beside a shrub on the ground doesn't) and is narrower than half the crown (a wall, a roof isn't). Its tips (`Tips`: its
+  trunk's and branches' ends, each with the way it grows and how thick it is: the corners its own mesh has nothing joined above, a
+  fork's branch as well as the trunk, and a flat card of a trunk, as the farther trees have, its top edge) are where the crown's limbs
+  start: limbs branch from them into the generated crown's lobes (`GrowLimbs`, the model's `lobe` markers fitted with it), each lobe
+  from the nearest point grown so far, a tip or a limb's end in another lobe, so the limbs fork from lobe to lobe through the crown,
+  carrying on each branch's way, thinner at each fork, and stopping short of the lobes' middles inside the leaves; grown again into the
+  next level's lobes as it's fitted, for Georama. Drawn in the game's own bark: the trunk's texture and the box of it the trunk's
+  largest piece takes, a little inside it (round each limb across it, along at the trunk's density the way the trunk's bark runs up it,
+  there and back within it), in the trunk's vertices' colour, so they meet as one, and so a pack replacing that texture changes the
+  limbs too (`pack_model_draw::Extra` with the game's texture). A tree without a trunk found keeps the model's own limbs. Only the
+  frames of a model being loaded (`LoadMDSFile`, `BeginModel` to `Connect`) are joined so. A crown that grows from a hub (its model's
+  `hub` marker: a palm's fronds) is set with its hub on the highest tip of the tree's largest piece of trunk (its trunk, not a cluster
+  of fruit in its crown), each level moved so; with no trunk under it, it isn't one (the same picture's ground plants) and the plant
+  keeps the game's cards. It sways from its hub, held on its trunk, its hanging fronds' tips the most.
 - **Drawn with the piece** (`render::Draw3DStandIn`): while it draws, the piece's stood-in strips are left out and the crowns drawn at the
   piece's matrix, in its shadows too. Walking through the town, always at its nearest level; in Georama's view, a crown narrower than an
   eighth of its distance from the eye is drawn at its next level (`lod1`).
@@ -41,11 +48,12 @@ trees' other levels of detail show. With the pack on, each is drawn with a gener
 ## Swaying
 
 The crowns sway in the wind (docs/WIND.md), the grass's wind and gusts: each tree as its gust where it stands, now and the frame before,
-as the grass takes them. A crown is bent from the height its trunk's lowest tip stands at (else its foot) up to its top, by the square of
-how far up a part is, so it stays fixed where it leaves the game's trunk, which doesn't sway, and its top goes furthest: along the wind,
-12% of the crown's height in the strongest wind; its parts flutter of themselves, each at its own phase, by 2% of it at the top
-(`kSwayBend`, `kSwayFlutter`). The leaves and the limbs grown from the trunk are bent by where they are, not by which mesh they're in, so
-they bend as one; only the leaves flutter, the limbs deep in them. Their shadows sway with them. Still air, none.
+as the grass takes them. A crown is bent from the height its trunk's lowest tip stands at (else its foot; a palm's, its hub), by the
+square of how far up or down from there a part is, so it stays fixed where it leaves the game's trunk, which doesn't sway, and its top
+(a palm's hanging frond tips) goes furthest: along the wind, 12% of the crown's height in the strongest wind; its parts flutter of
+themselves, each at its own phase, by 2% of it at the top (`kSwayBend`, `kSwayFlutter`). The leaves and the limbs grown from the trunk
+are bent by where they are, not by which mesh they're in, so they bend as one; only the leaves flutter, the limbs deep in them. Their
+shadows sway with them. Still air, none.
 
 Chronicle says how a draw sways (`render::sway::Scope`, in the draw's own space: where from, how tall, how far, how much flutter) and
 Noktus bends it (`MeshDraw::sway`): the gust where its base stands, from its gust field at the frame's wind time (`SwayFor`), into the
@@ -81,10 +89,23 @@ ground, so its crown is a cone (`Crown.cone`: lobes drawn in towards the middle 
 ring of lobes at its foot so its leaves reach the ground), of smaller, darker leaves (`Leaves` with its own colours and sizes), on thin
 stems from the ground (no trunk of the game's: its own limbs). 992 triangles at `lod0` (under the smaller plants' 1,000), 512 at `lod1`.
 
+## Palms and rosettes
+
+`vegetation/palm/crown.gltf` and `vegetation/agave/crown.gltf`, made by `tools/vegetation/vegetation/palm.py`:
+
+- **Palm:** a crown of feathered fronds (`paint_frond`: narrow leaflets angled up from a midrib both ways, shorter towards the tip) as
+  folded strips (a V, the leaflets angled up from the midrib), 20 to 24 of them arching out from the hub all round, the later ones younger
+  and more upright, each drooping to its tip under its own weight (`PalmCrown`). Its `hub` marker at its origin. 880 triangles at
+  `lod0`, 280 at `lod1`. Queens' and Muska Lacka's palms.
+- **Rosette** (the agave): stiff blades (`paint_blade`: pointed, a pale edge and a darker heart) as folded strips from its heart on the
+  ground, the outer ones low and long, the inner near upright and shorter (`Rosette`). 740 triangles at `lod0`, 216 at `lod1`. Muska
+  Lacka's spiky plants.
+
 ## The document
 
 `gameplay/visuals/vegetation.json`, kind `vegetation` (schema `tools/datapacks/schema/vegetation.schema.json`), the pack's naming Norune's
-three tree crowns on its atlas and its small bush, the shrubs:
+three tree crowns on its atlas and its small bush, the shrubs (and Queens' and Muska Lacka's palms and spiky plants after them, the same
+way):
 
 ```json
 {
@@ -101,9 +122,11 @@ three tree crowns on its atlas and its small bush, the shrubs:
 
 - `picture`: as packs name pictures (its first level's path without its extension, as `export-png` writes it).
 - `region`: u0, v0, u1, v1 of the picture, v down it; two crowns' regions of one picture don't overlap.
+- `only_joining` (false if left out): its cards taken only where they join another rule's in one plant; a plant only of them stays the
+  game's. Muska Lacka's curling frond, which its palms' crowns and its ground ferns both show, is so.
 - `model`: a glTF from the data's root, a pack's own, +y up: the node `lod0` (its leaves) at least; `lod1` if it has one; `lod0_limbs` and
   `lod1_limbs`, the limbs drawn where the tree's trunk isn't found; `lobe` markers for limbs grown from it, and the limbs' material that of
-  `lod0_limbs`.
+  `lod0_limbs`; a `hub` marker for a crown set on its trunk's top.
 
 Read at start-up from the highest-priority pack holding one; the game ships none, so without the pack its crowns are the game's. A pack may
 make its own crowns, or other trees' rules, as one document replacing the pack's.

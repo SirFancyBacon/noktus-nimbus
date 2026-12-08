@@ -26,6 +26,8 @@ struct Rule {
     std::string          picture;
     std::array<float, 4> region{};
     std::string          model; /**< A glTF from the data's root (a pack's), its nearest level the node "lod0", the next "lod1". */
+    bool                 only_joining = false; /**< Its cards taken only where they join another rule's in one plant (a palm's curling
+                                                    fronds, not the ground fern the same picture also makes). */
 };
 
 /** The rules, from vegetation.json (world::vegetation); none: the game's crowns as it drew them. Pieces built after take them. */

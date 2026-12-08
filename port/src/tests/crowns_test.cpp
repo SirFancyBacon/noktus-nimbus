@@ -63,17 +63,22 @@ TEST(Crowns, CardsAreSplitIntoStoodInStripsAndGroupedIntoTrees) {
         EXPECT_FLOAT_EQ(tree.low[1], 5.0f);
         EXPECT_FLOAT_EQ(tree.high[1], tree.low[0] == 0.0f ? 6.5f : 6.0f);
     }
-    ASSERT_EQ(visual.strips.size(), 3u);
+    ASSERT_EQ(visual.strips.size(), 4u);
     EXPECT_FALSE(visual.strips[0].stood_in);
     EXPECT_EQ(visual.strips[0].index_count, 3u) << "the trunk stays where it was";
-    EXPECT_TRUE(visual.strips[1].stood_in);
+    // Each tree's cards a strip of their own, stood in as that tree's part.
+    for (std::size_t part = 0; part < 2; part++) {
+        const auto &cut = visual.strips[1 + part];
+        EXPECT_TRUE(cut.stood_in);
+        EXPECT_EQ(cut.stood_in_part, static_cast<std::int32_t>(part));
+        EXPECT_EQ(cut.index_count, trees[part].low[0] == 0.0f ? 6u : 3u) << "two cards in the near tree, one in the far";
+        EXPECT_EQ(cut.texture, 5);
+    }
     EXPECT_EQ(visual.strips[1].first_index, 3u);
-    EXPECT_EQ(visual.strips[1].index_count, 9u);
-    EXPECT_EQ(visual.strips[1].texture, 5);
-    EXPECT_FALSE(visual.strips[2].stood_in);
-    EXPECT_EQ(visual.strips[2].first_index, 12u);
+    EXPECT_FALSE(visual.strips[3].stood_in);
+    EXPECT_EQ(visual.strips[3].first_index, 12u);
     EXPECT_EQ(visual.indices.size(), 15u);
-    EXPECT_EQ(visual.mdt_materials, (std::vector<std::int32_t>{2, 2, 3})) << "each strip keeps its material";
+    EXPECT_EQ(visual.mdt_materials, (std::vector<std::int32_t>{2, 2, 2, 3})) << "each strip keeps its material";
 }
 
 // One picture holding several crowns: each card is its own region's, and cards that touch are one tree whichever crowns they show (Norune's
@@ -97,8 +102,10 @@ TEST(Crowns, APictureMayHoldSeveralCrowns) {
     for (const auto &tree : trees) {
         EXPECT_EQ(tree.rule, 1) << "the small crown's: most of each tree's cards";
     }
-    EXPECT_EQ(visual.strips.size(), 1u) << "every card stood in, the strip all cards";
+    ASSERT_EQ(visual.strips.size(), 2u) << "every card stood in, a strip for each tree";
     EXPECT_TRUE(visual.strips[0].stood_in);
+    EXPECT_TRUE(visual.strips[1].stood_in);
+    EXPECT_NE(visual.strips[0].stood_in_part, visual.strips[1].stood_in_part);
 }
 
 float Distance(const std::array<float, 3> &a, const std::array<float, 3> &b) {
@@ -214,6 +221,43 @@ TEST(Crowns, LimbsTakeTheTrunksBark) {
     EXPECT_FLOAT_EQ(up.uvs[0][1], 0.5f) << "v rising as it rises: from the box's other end";
     EXPECT_FLOAT_EQ(up.colours[0][0], 0.8f);
     EXPECT_LT(lowest_v, 0.75f) << "a limb some 13 long goes about 0.65 of v at 0.05 a unit, turning back at the box's top";
+}
+
+// A rule taken only where it joins another's: a palm's curling fronds go with its crown; alone (the ground fern the picture also makes),
+// left as the game's. And a flat lie of cards (a star on the ground) is no plant.
+TEST(Crowns, JoiningCardsAndFlatLiesAreLeft) {
+    std::vector<Rule> rules = {{.picture = "textures/atlas", .region = {0.5f, 0.0f, 1.0f, 0.5f}, .model = "palm.gltf"},
+                               {.picture = "textures/atlas", .region = {0.0f, 0.5f, 0.25f, 0.75f}, .model = "palm.gltf", .only_joining = true}};
+    dc::render::Draw3DVisual visual;
+    Triangle(visual, 0.0f, 5.0f, 0.6f);   // the palm's frond
+    Triangle(visual, 0.5f, 5.0f, 0.0f);   // its curling frond, joining it
+    Triangle(visual, 20.0f, 0.0f, 0.0f);  // a ground fern of curling fronds alone
+    visual.strips = {Strip(5, 0, 9)};
+    for (std::size_t v = 3; v < 9; v++) {
+        visual.vertices[v].uv[1] += 0.55f;
+    }
+    const auto trees = SplitCards(visual, rules, Picture);
+    ASSERT_EQ(trees.size(), 1u) << "the palm; the fern left";
+    EXPECT_EQ(trees[0].rule, 0) << "the standing rule's";
+    EXPECT_FLOAT_EQ(trees[0].low[0], 0.0f);
+    ASSERT_EQ(visual.strips.size(), 2u);
+    EXPECT_EQ(visual.strips[0].index_count, 3u) << "the fern kept as the game's";
+    EXPECT_EQ(visual.strips[1].index_count, 6u);
+    EXPECT_TRUE(visual.strips[1].stood_in);
+
+    dc::render::Draw3DVisual flat;
+    gfx::Vertex3D            corner{};
+    for (const auto &[x, z] : std::array<std::array<float, 2>, 3>{{{0, 0}, {10, 0}, {0, 10}}}) {
+        corner.position[0] = x;
+        corner.position[2] = z;
+        corner.uv[0] = 0.6f + x / 100.0f;
+        corner.uv[1] = z / 100.0f;
+        flat.vertices.push_back(corner);
+    }
+    flat.indices = {0, 1, 2};
+    flat.strips = {Strip(5, 0, 3)};
+    EXPECT_TRUE(SplitCards(flat, rules, Picture).empty()) << "a star laid flat";
+    EXPECT_FALSE(flat.strips[0].stood_in);
 }
 
 TEST(Crowns, APieceWithoutCardsIsLeftAsItIs) {

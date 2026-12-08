@@ -268,13 +268,14 @@ enum class UvSource : std::uint8_t {
 };
 
 /**
- * A plant swaying in the wind (MeshDraw::sway), in its object's own space: from its base up, by the square of how far up it is, firm at its
- * foot and freest at its top, with the scene's wind (Tick::wind) and its gusts where it stands, a little flutter on top.
+ * A plant swaying in the wind (MeshDraw::sway), in its object's own space: from its base's height, by the square of how far up or down from it
+ * a part is, firm there and freest height away (a tree's top, a palm's hanging frond tips), with the scene's wind (Tick::wind) and its gusts
+ * where it stands, a little flutter on top.
  */
 struct Sway {
     bool  on = false;
-    Vec3  base{};          /**< Where it sways from: nothing at or below this height (+y up in its object). */
-    float height = 0.0f;   /**< How tall it is above that, in its object's units: its top sways the most. */
+    Vec3  base{};          /**< Where it sways from: nothing at this height (+y up in its object), more the further up or down. */
+    float height = 0.0f;   /**< How far from that its furthest part is, in its object's units: that sways the most. */
     float bend = 0.0f;     /**< How far its top goes along the wind at its strongest, a share of its height. */
     float flutter = 0.0f;  /**< How far its parts flutter of themselves, a share of its height. */
 };

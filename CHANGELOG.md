@@ -10,8 +10,9 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Added
 
-- A Generated Vegetation pack: Norune's trees get crowns of real leaves on branches grown from the trees' own trunks, and its shrubs
-  cones of real leaves, in place of the game's flat cutouts, lit as leaves, swaying in the wind's gusts with the grass and casting their shadows. Turn it on in the
+- A Generated Vegetation pack: Norune's trees get crowns of real leaves on branches grown from the trees' own trunks, its shrubs
+  cones of real leaves, Queens' and Muska Lacka's palms crowns of feathered fronds on their trunks, and Muska Lacka's spiky plants
+  rosettes of stiff blades, in place of the game's flat cutouts, lit as leaves, swaying in the wind's gusts with the grass and casting their shadows. Turn it on in the
   launcher's Mods page.
 - The launcher's Mods page says what's wrong with the packs switched on, as you switch and order them: a pack that needs
   one that isn't on, or can't run with one that is, isn't loaded, and one that should come after another, or was made for
