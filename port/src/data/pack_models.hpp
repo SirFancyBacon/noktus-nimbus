@@ -101,6 +101,7 @@ struct Material {
     std::array<float, 4>       colour{1.0f, 1.0f, 1.0f, 1.0f}; /**< Its base colour factor. */
     std::optional<std::size_t> picture;                         /**< Its base colour's. */
     std::optional<std::size_t> normal;                          /**< Its normal map's (glTF's: green up the picture). */
+    float                      normal_scale = 1.0f;             /**< glTF's normal texture scale: how far its tilt goes. */
     std::optional<std::size_t> occlusion;                       /**< Its occlusion map's (red). */
     std::optional<std::size_t> roughness;                       /**< Its metallic-roughness map's (green its roughness; metal isn't drawn). */
     float                      roughness_factor = 1.0f;         /**< glTF's roughness factor, times the map's green. */

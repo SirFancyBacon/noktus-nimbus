@@ -1292,6 +1292,7 @@ public:
     void SetWind(const Wind &wind) override {
         if (in_tick_ && std::isfinite(wind.speed) && std::isfinite(wind.toward.x) && std::isfinite(wind.toward.y) && std::isfinite(wind.toward.z)) {
             tick_->wind = wind;
+            wind_held_ = wind.held;
         }
     }
 
@@ -1647,7 +1648,12 @@ public:
         target_scenes_.clear();
         grass_recorded_ = false;
         in_tick_ = true;
-        tick_->wind_time = static_cast<double>(++wind_ticks_) / (host_.tick_rate > 0.0 ? host_.tick_rate : 60.0);
+        // Paused, the gusts' clock stands still (the last tick's wind held), so nothing sways on or jumps when play goes on.
+        if (!wind_held_) {
+            ++wind_ticks_;
+        }
+        tick_->wind_time = static_cast<double>(wind_ticks_) / (host_.tick_rate > 0.0 ? host_.tick_rate : 60.0);
+        tick_->wind_held = wind_held_;
     }
 
     void EndTick() override {
@@ -4678,9 +4684,9 @@ private:
         if (frame.grass_levels.buffer == VK_NULL_HANDLE) {
             frame.grass_levels = gpu_.MakeBuffer(kGrassLevelBytes * ground_.size(), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, Gpu::Placement::Staging);
         }
-        // The wind's time: the tick's, at the frame's moment between it and the one before.
+        // The wind's time: the tick's, at the frame's moment between it and the one before (held, the tick's own).
         const double rate = host_.tick_rate > 0.0 ? host_.tick_rate : 60.0;
-        const double now = tick.wind_time - (moment_ != nullptr ? 1.0 - moment_->at : 0.0) / rate;
+        const double now = tick.wind_time - (moment_ != nullptr && !tick.wind_held ? 1.0 - moment_->at : 0.0) / rate;
         const float  across = std::sqrt(tick.wind.toward.x * tick.wind.toward.x + tick.wind.toward.z * tick.wind.toward.z);
         const float  speed = across > 1e-6f ? std::max(tick.wind.speed, 0.0f) : 0.0f;
         if (!(grass_time_before_ <= now) || now - grass_time_before_ > 0.5) {
@@ -4920,7 +4926,7 @@ private:
         // The wind's time for swaying plants (SwayFor): the tick's, at the frame's moment between it and the one before, as the grass's.
         {
             const double rate = host_.tick_rate > 0.0 ? host_.tick_rate : 60.0;
-            const double now = tick.wind_time - (moment_ != nullptr ? 1.0 - moment_->at : 0.0) / rate;
+            const double now = tick.wind_time - (moment_ != nullptr && !tick.wind_held ? 1.0 - moment_->at : 0.0) / rate;
             sway_time_before_ = sway_time_ <= now && now - sway_time_ <= 0.5 ? sway_time_ : now; // a jump: as if still the frame before
             sway_time_ = now;
         }
@@ -10188,6 +10194,7 @@ private:
     TextureId                             gust_field_ = TextureId::None;    // the wind's gusts (GustField)
     mutable std::vector<std::uint8_t>     gust_pixels_;                     // the game's thread: the field, for Gust and the texture
     std::uint64_t                         wind_ticks_ = 0;                  // the game's thread: ticks described, the gusts' clock
+    bool                                  wind_held_ = false;               // the game's thread: the last tick's wind held its clock (paused)
     MeshId                                grass_blades_mesh_ = MeshId::None; // the thin blades round the player (MakeGrassMesh)
     Buffer                                grass_blades_draw_;
     VkBuffer                              pulled_records_ = VK_NULL_HANDLE; // RecordMesh's thin grass blades' records, for BindSurface

@@ -94,6 +94,8 @@ struct PortSurfaceMaps {
      */
     bool                     roughness_in_occlusion = false;
     float                    roughness = 1.0f;
+    /** How far the normal map tilts the surface, where its maker says (a pack model's glTF scale); else surface detail's own strength. */
+    std::optional<float>     normal_scale;
 };
 
 struct PortDecodedTexture {

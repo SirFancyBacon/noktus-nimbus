@@ -148,13 +148,14 @@ def paint_blade(seed: int, kind: Blade, size: int = 256, supersample: int = 2) -
 @dataclass
 class BroadLeaf:
     """A broad leaf's picture (a forest floor plant's): widest near halfway, rounding to a short point, a pale midrib and side veins curving to
-    its tip, mottled with lighter patches."""
+    its tip with finer ones netted between, mottled with lighter patches, darker at its rim; its roughness broken up by them."""
 
     light: tuple[int, int, int] = (82, 108, 50)
     dark: tuple[int, int, int] = (16, 28, 11)
     rib: tuple[int, int, int] = (118, 132, 70)
     veins: int = 9                # each side
-    mottle: float = 0.35          # how much lighter its light patches
+    mottle: float = 0.45          # how much lighter its light patches
+    vein_depth: float = 0.45      # how much darker its side veins
     roughness: float = 0.45
 
 
@@ -180,31 +181,40 @@ def paint_broad_leaf(seed: int, kind: BroadLeaf, size: int = 256, supersample: i
     # Lighter towards its edges and tip where it catches the light, darker by the midrib where it folds.
     tone = np.clip(0.3 + 0.35 * leaf_v + 0.35 * across + 0.1 * (rng.random() - 0.5), 0, 1)
     colour = dark + (light - dark) * tone[..., None]
-    # Lighter patches over it, soft-edged.
-    patches = _blur(rng.random((h, w)).astype(np.float32), max(1, w // 10))
-    patches = np.clip((patches - patches.mean()) / max(float(patches.std()), 1e-6) * 0.5 + 0.25, 0.0, 1.0)
-    colour = colour * (1.0 + kind.mottle * patches[..., None])
-    height = (1.0 - across ** 2) * 0.5
-    # Side veins: from the midrib out and up towards the tip, slightly sunk.
+    # Lighter patches over it, soft-edged, broad and fine.
+    def field(radius: int) -> np.ndarray:
+        noise = _blur(rng.random((h, w)).astype(np.float32), max(1, radius))
+        return (noise - noise.mean()) / max(float(noise.std()), 1e-6)
+    broad, fine = field(w // 10), field(w // 40)
+    patches = np.clip(0.5 * broad + 0.25, 0.0, 1.0)
+    colour = colour * (1.0 + kind.mottle * patches[..., None]) * (1.0 + 0.14 * fine[..., None])
+    height = (1.0 - across ** 2) * 0.5 + 0.03 * fine          # its blade a little uneven between the veins
+    # Side veins: from the midrib out and up towards the tip, sunk; finer ones netted between them.
     vein = np.zeros_like(u)
     for n in range(kind.veins):
         start = 0.08 + 0.8 * (n + rng.uniform(0.2, 0.6)) / kind.veins
         along = v - start - np.abs(u) * 1.6 * (1.0 - 0.4 * across)   # rising from the rib as it goes out
-        vein = np.maximum(vein, np.clip(1.0 - np.abs(along) * h / 3.0, 0, 1) * (across < 0.92))
+        vein = np.maximum(vein, np.clip(1.0 - np.abs(along) * h / 4.0, 0, 1) * (across < 0.92))
+    net = np.clip(1.0 - np.abs(field(max(1, w // 64))) * 3.0, 0.0, 1.0) * (across < 0.9)
     on_rib = np.clip(0.012 * w * (1.2 - v) - np.abs(u) * w + 0.5, 0, 1) * (v < 0.97)
-    colour = colour * (1.0 - 0.35 * vein[..., None])
+    # Darker at its rim, where the blade thins.
+    rim = np.clip((across - 0.8) * 5.0, 0.0, 1.0)
+    colour = colour * (1.0 - kind.vein_depth * vein[..., None]) * (1.0 - 0.12 * net[..., None]) * (1.0 - 0.3 * rim[..., None])
     colour = colour + (rib - colour) * on_rib[..., None]
-    height = height - 0.15 * vein + 0.2 * on_rib
-    normal = normal_from_height(height * alpha, alpha, strength=w / 20.0)
-    occlusion = np.clip(0.65 + 0.35 * leaf_v - 0.15 * vein, 0, 1)
+    height = height - 0.25 * vein - 0.06 * net + 0.25 * on_rib
+    normal = normal_from_height(height * alpha, alpha, strength=w / 14.0)
+    occlusion = np.clip(0.65 + 0.35 * leaf_v - 0.2 * vein - 0.08 * net, 0, 1)
+    # Its sheen broken up: rougher in the veins and the patches, smoother on the rib.
+    roughness = np.clip(kind.roughness + 0.12 * vein + 0.06 * net + 0.08 * broad - 0.1 * on_rib, 0.2, 1.0)
     colour = _downsample(colour, supersample)
     alpha = _downsample(alpha, supersample)
     normal = _downsample(normal, supersample)
     normal /= np.maximum(np.linalg.norm(normal, axis=-1, keepdims=True), 1e-6)
     occlusion = _downsample(occlusion, supersample)
+    roughness = _downsample(roughness, supersample)
     color_out = np.concatenate([linear_to_srgb(np.clip(colour, 0, 1)), alpha[..., None]], -1)
     normal_out = np.concatenate([normal * 0.5 + 0.5, np.ones_like(alpha)[..., None]], -1)
-    orm = np.stack([occlusion, np.full_like(alpha, kind.roughness), np.zeros_like(alpha), np.ones_like(alpha)], -1)
+    orm = np.stack([occlusion, roughness, np.zeros_like(alpha), np.ones_like(alpha)], -1)
     return Picture(color_out, normal_out, orm)
 
 

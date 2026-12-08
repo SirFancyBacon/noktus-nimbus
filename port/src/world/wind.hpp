@@ -56,6 +56,12 @@ struct SceneBlow {
  */
 SceneBlow SceneWind();
 
+/**
+ * Whether the game is paused, its world standing still: a town's pause and its menus, a dungeon's pause and its battle menu. Noktus holds its
+ * wind's gusts then (Publish), so the grass and plants hold where they are and go on from there.
+ */
+bool Held();
+
 /** Gives Noktus the scene's wind for the tick being described: once a tick, before it ends. */
 void Publish();
 

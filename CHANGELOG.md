@@ -79,6 +79,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Fixed
 
+- The grass and plants no longer blow in the wind while the game is paused or in its menus; they go on from where they stopped.
+- Mods: a model's normal map is drawn as strong as its maker set it (glTF's scale), no longer at half strength.
 - Mods: a dungeon's map pieces replaced by a pack's models draw as the game's own: they kept losing Wise Owl Forest's ground transitions
   and borders, which showed as seams.
 - Ambient Occlusion no longer leaves black specks and blotches on the ground where grass and leaves dip into it (Wise Owl Forest's

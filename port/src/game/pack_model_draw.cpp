@@ -338,7 +338,8 @@ std::shared_ptr<Pictures> MakePictures(const Model &model) {
                                          .occlusion = map_path(taking->occlusion),
                                          .green_up = true,
                                          .roughness_in_occlusion = taking->roughness && taking->roughness == taking->occlusion,
-                                         .roughness = taking->roughness_factor};
+                                         .roughness = taking->roughness_factor,
+                                         .normal_scale = taking->normal_scale};
             if (!maps.normal.empty() || !maps.occlusion.empty()) {
                 decoded.surface_maps = std::make_shared<const render::PortSurfaceMaps>(std::move(maps));
             }

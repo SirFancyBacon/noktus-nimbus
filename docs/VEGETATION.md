@@ -71,7 +71,7 @@ square of how far up or down from there a part is, so it stays fixed where it le
 (a palm's hanging frond tips) goes furthest: along the wind, 12% of the crown's height in the strongest wind; its parts flutter of
 themselves, each at its own phase, by 2% of it at the top (`kSwayBend`, `kSwayFlutter`). The leaves and the limbs grown from the trunk
 are bent by where they are, not by which mesh they're in, so they bend as one; only the leaves flutter, the limbs deep in them. Their
-shadows sway with them. Still air, none.
+shadows sway with them. Still air, none; paused, they hold where they are (docs/WIND.md).
 
 A plant of leaves as strips (its model's `leaves` marker: the palms' fronds, the agaves' blades, the forest's ferns and broad leaves)
 moves leaf by leaf instead of fluttering by its parts, as leaves move (the owner, 2026-12-08: the large leaves wiggled rather than waved):
@@ -143,8 +143,9 @@ the forest's cards are):
   cards stand) and bending a little to their tips (`PalmCrown` with no `hub` marker: no trunk under it). 288 triangles at `lod0`, 96 at
   `lod1`.
 - **Broad-leaved plant** (`vegetation/broad_leaf/crown.gltf`): as the game's, a fan of long leaves rising near upright from the ground
-  (`Rosette`), each widest near halfway and rounding to a short point, a pale midrib, side veins and lighter patches
-  (`paint_broad_leaf`). 336 triangles at `lod0`.
+  (`Rosette`), each widest near halfway and rounding to a short point: a pale midrib, sunk side veins with a fine net between them, lighter
+  patches broad and fine, a darker rim, its blade a little uneven, rougher in its veins and patches so its highlight breaks up
+  (`paint_broad_leaf`, 256 a side). 336 triangles at `lod0`.
 - **Bushes along its ledges** (`vegetation/forest_bush/crown.gltf`): Matataki's dome of broader leaves in the game's dark blue-green,
   each a cell of the rows along the rooms' edges. 924 triangles at `lod0`.
 

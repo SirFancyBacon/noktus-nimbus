@@ -441,6 +441,7 @@ std::shared_ptr<const Model> Read(std::span<const std::uint8_t> file, std::strin
         }
         if (material.normalTexture) {
             read.normal = picture_of(material.normalTexture->textureIndex);
+            read.normal_scale = static_cast<float>(material.normalTexture->scale);
         }
         if (material.occlusionTexture) {
             read.occlusion = picture_of(material.occlusionTexture->textureIndex);

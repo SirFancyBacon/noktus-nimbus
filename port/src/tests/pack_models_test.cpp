@@ -113,7 +113,7 @@ TEST(PackModels, MaterialsKeepTheirNormalAndOcclusionMaps) {
   "images": [{{"uri": "leaves_color.png"}}, {{"uri": "leaves_normal.png"}}, {{"uri": "../shared/leaves_orm.png"}}],
   "textures": [{{"source": 0}}, {{"source": 1}}, {{"source": 2}}],
   "materials": [{{"pbrMetallicRoughness": {{"baseColorTexture": {{"index": 0}}, "metallicRoughnessTexture": {{"index": 2}}, "roughnessFactor": 0.8}},
-                  "normalTexture": {{"index": 1}}, "occlusionTexture": {{"index": 2}}}}],
+                  "normalTexture": {{"index": 1, "scale": 0.7}}, "occlusionTexture": {{"index": 2}}}}],
   "meshes": [{{"primitives": [{{"attributes": {{"POSITION": 0, "NORMAL": 1}}, "indices": 2, "material": 0}}]}}],
   "nodes": [{{"name": "lod0", "mesh": 0}}],
   "scenes": [{{"nodes": [0]}}], "scene": 0
@@ -136,6 +136,7 @@ TEST(PackModels, MaterialsKeepTheirNormalAndOcclusionMaps) {
     ASSERT_EQ(model->materials.size(), 1u);
     EXPECT_EQ(model->materials[0].picture, 0u);
     EXPECT_EQ(model->materials[0].normal, 1u);
+    EXPECT_FLOAT_EQ(model->materials[0].normal_scale, 0.7f) << "drawn as its maker scaled it";
     EXPECT_EQ(model->materials[0].occlusion, 2u);
     EXPECT_EQ(model->materials[0].roughness, 2u) << "its roughness packed with its occlusion, glTF's way";
     EXPECT_FLOAT_EQ(model->materials[0].roughness_factor, 0.8f);

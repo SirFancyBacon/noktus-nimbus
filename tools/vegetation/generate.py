@@ -71,7 +71,7 @@ PALMS = {
 }
 ROSETTES = {
     'agave': {'blade': Blade(), 'rosette': Rosette(shade=(0.75, 1.0)), 'seeds': {'blade': 6, 'rosette': 4}},
-    'broad_leaf': {'leaf': BroadLeaf(light=(62, 102, 66), dark=(12, 28, 16), rib=(96, 128, 84)),
+    'broad_leaf': {'leaf': BroadLeaf(light=(52, 88, 58), dark=(9, 22, 13), rib=(86, 116, 76)),
                    'rosette': Rosette(blades=(11, 14), length=(0.8, 1.0), width=0.26, rise=(1.0, 1.45), curl=0.1, fold=0.3, segments=6,
                                       shade=(0.7, 1.0)),
                    'seeds': {'blade': 31, 'rosette': 32}},
@@ -97,7 +97,7 @@ def make_palm(name: str, kind: dict, out: Path) -> dict:
 def make_rosette(name: str, kind: dict, out: Path) -> dict:
     folder = out / 'vegetation' / name
     folder.mkdir(parents=True, exist_ok=True)
-    blade = paint_broad_leaf(kind['seeds']['blade'], kind['leaf'], size=128) if 'leaf' in kind else paint_blade(kind['seeds']['blade'], kind['blade'], size=128)
+    blade = paint_broad_leaf(kind['seeds']['blade'], kind['leaf'], size=256) if 'leaf' in kind else paint_blade(kind['seeds']['blade'], kind['blade'], size=128)
     materials = [gltf.Material('blades', blade, cutout=True, double_sided=True, foliage=True, transmission=0.25)]
     levels, notes = [], {}
     for level in (0, 1):

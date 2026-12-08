@@ -10,6 +10,7 @@
 
 #include "dun/gameloop.hpp"
 #include "editloop.hpp"
+#include "editmapscript.hpp"
 #include "main.hpp"
 #include "platform/datapacks.hpp"
 #include "platform/native_config.hpp"
@@ -173,6 +174,37 @@ TEST_F(WorldWind, ClothTakesTheTownsTunedWindAndInADungeonTheDocuments) {
     game::mode = game::GAME_MODE_EDIT;
     wind::ClothPush(nullptr, anchor, out);
     EXPECT_EQ(out[0], 0.0f) << "indoors the game gives none, and none is added";
+}
+
+// Paused, the wind's gusts hold (Noktus's Wind::held): a town's pause and its menus, a dungeon's pause and its battle menu; walking or
+// playing, they blow on.
+TEST_F(WorldWind, TheWindHoldsWhileTheGameIsPaused) {
+    const int saved_town_mode = game::GameMode;
+    const int saved_pause = game::EdPauseFlag;
+    const int saved_task = game::gameTask;
+    const int saved_battle = game::BtGameModeFlag;
+    game::mode = game::GAME_MODE_EDIT;
+    game::EdPauseFlag = 0;
+    game::GameMode = game::ED_MODE_WALK;
+    EXPECT_FALSE(wind::Held());
+    game::EdPauseFlag = 1;
+    EXPECT_TRUE(wind::Held()) << "the town's pause";
+    game::EdPauseFlag = 0;
+    game::GameMode = game::ED_MODE_RETURN_MENU_WALK;
+    EXPECT_TRUE(wind::Held()) << "its pause menu";
+    game::mode = game::GAME_MODE_DUNGEON;
+    game::gameTask = game::GAME_TASK_PLAY;
+    game::BtGameModeFlag = game::BT_GAME_MODE_PLAY;
+    EXPECT_FALSE(wind::Held());
+    game::gameTask = game::GAME_TASK_PAUSE;
+    EXPECT_TRUE(wind::Held()) << "the dungeon's pause";
+    game::gameTask = game::GAME_TASK_PLAY;
+    game::BtGameModeFlag = game::BT_GAME_MODE_BATTLE_MENU;
+    EXPECT_TRUE(wind::Held()) << "its battle menu";
+    game::GameMode = saved_town_mode;
+    game::EdPauseFlag = saved_pause;
+    game::gameTask = saved_task;
+    game::BtGameModeFlag = saved_battle;
 }
 
 } // namespace dc::test

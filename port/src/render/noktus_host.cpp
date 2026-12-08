@@ -1083,7 +1083,8 @@ bool Prepare(Mirror &mirror, const gfx::MeshConstants &constants, const gfx::Tex
             MakeMaps(mirror, detailed->second);
             scene.draw.detail_normal = detailed->second.normal;
             scene.draw.detail_occlusion = detailed->second.occlusion;
-            scene.draw.detail_strength = surface_detail::kStrength;
+            // A model's own maps as its maker made them (glTF's normal scale); the ones worked out from the game's textures, softened.
+            scene.draw.detail_strength = detailed->second.maps->normal_scale.value_or(surface_detail::kStrength);
             scene.draw.detail_tiles = surface_detail::kTiles;
             if (detailed->second.maps->roughness_in_occlusion) {
                 scene.draw.specular = 1.0f;
@@ -1832,7 +1833,7 @@ std::optional<float> NoktusDepthResult(std::uint32_t slot) {
     return mirror.renderer ? mirror.renderer->DepthResult(slot) : std::nullopt;
 }
 
-void NoktusSetWind(const std::array<float, 3> &wind, float gustiness) {
+void NoktusSetWind(const std::array<float, 3> &wind, float gustiness, bool held) {
     if (!NoktusOn()) {
         return;
     }
@@ -1840,7 +1841,7 @@ void NoktusSetWind(const std::array<float, 3> &wind, float gustiness) {
     std::scoped_lock guard(mirror.lock);
     if (mirror.open) {
         const float speed = std::sqrt(wind[0] * wind[0] + wind[1] * wind[1] + wind[2] * wind[2]);
-        Guarded([&] { mirror.renderer->SetWind({.toward = {wind[0], wind[1], wind[2]}, .speed = speed, .gustiness = gustiness}); });
+        Guarded([&] { mirror.renderer->SetWind({.toward = {wind[0], wind[1], wind[2]}, .speed = speed, .gustiness = gustiness, .held = held}); });
     }
 }
 

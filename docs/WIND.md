@@ -71,7 +71,9 @@ carried across the world by the mean wind (7 m/s at the game's default speed; Ta
 streak downwind), a second copy drifting a little slower so the gusts change shape as they travel, and a third the size, quicker, for the
 flurries inside them. The strength is the mean times 1 plus the place's gustiness (0.2 to 0.5 of a standard deviation, by `gusts`) times the
 field, never under a fifth: gust fronts sweeping the field, lulls between, never a repeating beat. The gusts' clock is the ticks the game has
-described (each tick's `wind_time`), so the grass and Enhanced cloth, which asks for the same gusts on the CPU, keep together.
+described (each tick's `wind_time`), so the grass and Enhanced cloth, which asks for the same gusts on the CPU, keep together. Paused (a
+town's pause and its menus, a dungeon's pause and its battle menu: `world::wind::Held`), the clock stands still, between ticks too (`Wind::held`),
+so the grass and plants hold where they are and go on from there, with no jump.
 
 ## Enhanced cloth
 

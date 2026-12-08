@@ -218,8 +218,11 @@ float NoktusShelter(const std::array<float, 3> &at, const std::array<float, 3> &
  */
 std::optional<float> NoktusGust(const std::array<float, 3> &at, const std::array<float, 3> &wind, float gustiness);
 
-/** The scene's wind for the tick being described (world::wind::Publish): its mean, along it, as hard as it is long; how gusty, 0 to 1. */
-void NoktusSetWind(const std::array<float, 3> &wind, float gustiness);
+/**
+ * The scene's wind for the tick being described (world::wind::Publish): its mean, along it, as hard as it is long; how gusty, 0 to 1; whether
+ * the game is paused, its gusts' clock held.
+ */
+void NoktusSetWind(const std::array<float, 3> &wind, float gustiness, bool held = false);
 
 /** Where the player stands this tick (world::wind::Publish): the grass is fullest round it. */
 void NoktusSetPlayer(const std::array<float, 3> &place);

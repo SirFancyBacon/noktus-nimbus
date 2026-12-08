@@ -283,9 +283,23 @@ std::optional<std::array<float, 3>> Player() {
     return std::nullopt;
 }
 
+// The owner, 2026-12-08: the plants blew on while paused.
+bool Held() {
+    if (game::mode == game::GAME_MODE_EDIT) {
+        const int town_mode = game::GameMode;
+        return game::EdPauseFlag != 0 || town_mode == game::ED_MODE_MENU_INIT || town_mode == game::ED_MODE_MENU ||
+               town_mode == game::ED_MODE_RETURN_MENU_WALK || town_mode == game::ED_MODE_RETURN_MENU_GEORAMA ||
+               town_mode == game::ED_MODE_GEORAMA_MENU_INIT || town_mode == game::ED_MODE_GEORAMA_MENU;
+    }
+    if (game::mode == game::GAME_MODE_DUNGEON) {
+        return game::gameTask == game::GAME_TASK_PAUSE || game::BtGameModeFlag == game::BT_GAME_MODE_BATTLE_MENU;
+    }
+    return false;
+}
+
 void Publish() {
     const SceneBlow wind = SceneWind();
-    render::NoktusSetWind(wind.mean, wind.gustiness);
+    render::NoktusSetWind(wind.mean, wind.gustiness, Held());
     if (const std::optional<std::array<float, 3>> player = Player()) {
         render::NoktusSetPlayer(*player);
     }

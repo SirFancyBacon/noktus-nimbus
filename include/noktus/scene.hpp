@@ -95,6 +95,8 @@ struct Wind {
     Vec3  toward{};      /**< The way it blows, in the world; any length. */
     float speed = 0.0f;  /**< How hard it blows on average: the scale of a town map's wind in the game (its default 0.4). 0 still. */
     float gustiness = 1.0f; /**< How gusty, 0 to 1: Noktus's own gusts sweep across it (its gust field), stronger the more. */
+    /** The game is paused: the gusts' clock stands still from the next tick, so the grass and plants hold where they are, and go on from there. */
+    bool  held = false;
 };
 
 /**
