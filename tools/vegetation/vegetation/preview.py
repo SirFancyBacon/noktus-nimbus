@@ -80,6 +80,10 @@ def render(parts, eye, target, size=(640, 640), fov=40.0, sun=(0.45, 0.8, 0.35),
             n /= np.maximum(np.linalg.norm(n, axis=-1, keepdims=True), 1e-6)
             occ = pa * arrays['_OCCLUSION'][a, 0] + pb * arrays['_OCCLUSION'][b, 0] + pc * arrays['_OCCLUSION'][c, 0]
             albedo = tex[ty, tx]
+            if 'COLOR_0' in arrays:
+                # As the game does: the vertex colour times the picture in its encoding, then into linear light.
+                tint = pa[..., None] * arrays['COLOR_0'][a] + pb[..., None] * arrays['COLOR_0'][b] + pc[..., None] * arrays['COLOR_0'][c]
+                albedo = srgb_to_linear(np.clip(picture[ty, tx, :3] * tint, 0, 1))
             if normals is not None:
                 tn = normals[ty, tx, :3] * 2 - 1
                 # Tilt the vertex normal by the map's slope, roughly (no tangents in the preview).

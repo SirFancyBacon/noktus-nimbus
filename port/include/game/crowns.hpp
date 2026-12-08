@@ -41,8 +41,8 @@ struct Tree {
 
 /**
  * Find's first step: moves a visual's triangles on a rule's picture (picture_of names a texture handle's) whose every corner lies within its
- * region into strips of their own after each strip's others, marked stood_in, and returns the trees they make (cards whose boxes overlap, of
- * one rule). The visual unchanged and none where it has no such cards.
+ * region into strips of their own after each strip's others, marked stood_in, and returns the trees they make (cards whose boxes overlap,
+ * whichever rule's; a tree the rule of the most of its cards). The visual unchanged and none where it has no such cards.
  */
 std::vector<Tree> SplitCards(render::Draw3DVisual &visual, std::span<const Rule> rules, const std::function<std::string(int)> &picture_of);
 

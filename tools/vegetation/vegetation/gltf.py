@@ -97,6 +97,7 @@ def write(path: Path, materials: list[Material], levels: list[Level], extras: di
                 'TEXCOORD_0': accessor(arrays['TEXCOORD_0'], 'VEC2', 5126, 34962),
                 'TEXCOORD_1': accessor(arrays['TEXCOORD_1'], 'VEC2', 5126, 34962),
                 '_OCCLUSION': accessor(arrays['_OCCLUSION'], 'SCALAR', 5126, 34962),
+                'COLOR_0': accessor(arrays['COLOR_0'], 'VEC3', 5126, 34962),
             }
             primitives.append({'attributes': attributes, 'indices': accessor(arrays['indices'], 'SCALAR', 5125, 34963), 'material': material, 'mode': 4})
         meshes.append({'name': level.name, 'primitives': primitives})

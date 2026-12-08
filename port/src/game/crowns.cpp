@@ -21,6 +21,7 @@
 #include "render/draw3d.hpp"
 #include "render/texture_registry.hpp"
 #include "renderinfo.hpp"
+#include "world/georama_view.hpp"
 
 namespace dc::game::crowns {
 
@@ -93,7 +94,8 @@ struct Placed {
     float                       width = 0.0f;
 };
 
-// A crown narrower than this share of its distance from the eye is drawn at its next level (lod1), where the model has one.
+// In Georama, a crown narrower than this share of its distance from the eye is drawn at its next level (lod1), where the model has one;
+// walking through the town, always at its nearest (the owner, 2026-12-08: the change showed too close).
 constexpr float kNearShare = 0.125f;
 
 class Crowns final : public render::Draw3DStandIn {
@@ -107,6 +109,7 @@ public:
     void Draw(const float model[4][4], const RenderInfo &info, int program) const override {
         Matrix drawing{};
         std::memcpy(drawing.data(), model, sizeof(drawing));
+        const bool georama = world::InGeorama();
         for (const Placed &tree : trees) {
             const Matrix at = data::pack_models::Multiply(drawing, tree.fit);
             float        placed[4][4];
@@ -115,14 +118,14 @@ public:
             const float dx = drawing[0] * m[0] + drawing[4] * m[1] + drawing[8] * m[2] + drawing[12] - info.view_position[0];
             const float dy = drawing[1] * m[0] + drawing[5] * m[1] + drawing[9] * m[2] + drawing[13] - info.view_position[1];
             const float dz = drawing[2] * m[0] + drawing[6] * m[1] + drawing[10] * m[2] + drawing[14] - info.view_position[2];
-            const bool  near = tree.width >= kNearShare * std::sqrt(dx * dx + dy * dy + dz * dz) || !tree.made->far;
+            const bool  near = !georama || tree.width >= kNearShare * std::sqrt(dx * dx + dy * dy + dz * dz) || !tree.made->far;
             (near ? tree.made->near : tree.made->far)->Draw(placed, info, program);
         }
     }
 };
 
 bool Within(const float uv[2], const std::array<float, 4> &region) {
-    constexpr float kSlack = 1.0f / 512.0f; // the cards' corners sit on the region's edge, give or take a texel
+    constexpr float kSlack = 1.0f / 64.0f; // the cards' corners sit on the region's edge, give or take a few texels (the game's padding)
     return uv[0] >= region[0] - kSlack && uv[0] <= region[2] + kSlack && uv[1] >= region[1] - kSlack && uv[1] <= region[3] + kSlack;
 }
 
@@ -192,10 +195,10 @@ std::vector<Tree> SplitCards(render::Draw3DVisual &visual, std::span<const Rule>
     if (rules.empty() || visual.immediate || visual.strips.empty() || visual.indices.empty()) {
         return {};
     }
-    // Which rule each strip's picture is, by its texture.
-    std::vector<int>   rule_of(visual.strips.size(), -1);
-    std::map<int, int> by_texture;
-    bool               any = false;
+    // The rules of each strip's picture (one picture may hold several crowns), by its texture.
+    std::vector<std::vector<int>>      rules_of(visual.strips.size());
+    std::map<int, std::vector<int>>    by_texture;
+    bool                               any = false;
     for (std::size_t s = 0; s < visual.strips.size(); s++) {
         const render::Draw3DStrip &strip = visual.strips[s];
         if (strip.texture < 0 || strip.own_texture) {
@@ -204,11 +207,16 @@ std::vector<Tree> SplitCards(render::Draw3DVisual &visual, std::span<const Rule>
         auto found = by_texture.find(strip.texture);
         if (found == by_texture.end()) {
             const std::string picture = picture_of(strip.texture);
-            const auto        rule = std::ranges::find(rules, picture, &Rule::picture);
-            found = by_texture.emplace(strip.texture, rule == rules.end() ? -1 : static_cast<int>(rule - rules.begin())).first;
+            std::vector<int>  of;
+            for (std::size_t r = 0; r < rules.size(); r++) {
+                if (rules[r].picture == picture) {
+                    of.push_back(static_cast<int>(r));
+                }
+            }
+            found = by_texture.emplace(strip.texture, std::move(of)).first;
         }
-        rule_of[s] = found->second;
-        any = any || found->second >= 0;
+        rules_of[s] = found->second;
+        any = any || !found->second.empty();
     }
     if (!any) {
         return {};
@@ -228,17 +236,23 @@ std::vector<Tree> SplitCards(render::Draw3DVisual &visual, std::span<const Rule>
         kept.first_index = static_cast<std::uint32_t>(indices.size());
         for (std::uint32_t i = strip.first_index; i + 2 < strip.first_index + strip.index_count; i += 3) {
             const std::uint32_t corner[3] = {visual.indices[i], visual.indices[i + 1], visual.indices[i + 2]};
-            const bool          card = rule_of[s] >= 0 && std::ranges::all_of(corner, [&](std::uint32_t v) {
-                return v < visual.vertices.size() && Within(visual.vertices[v].uv, rules[static_cast<std::size_t>(rule_of[s])].region);
-            });
-            if (card) {
+            int                 card = -1; // the rule whose region holds every corner
+            for (const int r : rules_of[s]) {
+                if (std::ranges::all_of(corner, [&](std::uint32_t v) {
+                        return v < visual.vertices.size() && Within(visual.vertices[v].uv, rules[static_cast<std::size_t>(r)].region);
+                    })) {
+                    card = r;
+                    break;
+                }
+            }
+            if (card >= 0) {
                 crown.insert(crown.end(), corner, corner + 3);
                 Box box;
                 for (const std::uint32_t v : corner) {
                     box.Add(visual.vertices[v].position);
                 }
                 cards.push_back(box);
-                card_rule.push_back(rule_of[s]);
+                card_rule.push_back(card);
             } else {
                 indices.insert(indices.end(), corner, corner + 3);
             }
@@ -261,7 +275,8 @@ std::vector<Tree> SplitCards(render::Draw3DVisual &visual, std::span<const Rule>
     if (cards.empty()) {
         return {};
     }
-    // Trees: cards whose boxes overlap, gathered until none more join.
+    // Trees: cards whose boxes overlap, gathered until none more join, whichever crowns they show (a tree's crown on top and another's
+    // under it, as Norune's), each tree the crown of the most of its cards.
     std::vector<int> tree_of(cards.size());
     std::iota(tree_of.begin(), tree_of.end(), 0);
     const auto root = [&](int c) {
@@ -272,14 +287,16 @@ std::vector<Tree> SplitCards(render::Draw3DVisual &visual, std::span<const Rule>
     };
     for (std::size_t a = 0; a < cards.size(); a++) {
         for (std::size_t b = a + 1; b < cards.size(); b++) {
-            if (card_rule[a] == card_rule[b] && cards[a].Overlaps(cards[b])) {
+            if (cards[a].Overlaps(cards[b])) {
                 tree_of[static_cast<std::size_t>(root(static_cast<int>(a)))] = root(static_cast<int>(b));
             }
         }
     }
-    std::map<int, Tree> trees;
+    std::map<int, Tree>                trees;
+    std::map<int, std::map<int, int>>  votes; // each tree's cards by their crown
     for (std::size_t c = 0; c < cards.size(); c++) {
         Tree &tree = trees[root(static_cast<int>(c))];
+        votes[root(static_cast<int>(c))][card_rule[c]]++;
         if (tree.rule < 0) {
             tree.low = cards[c].low;
             tree.high = cards[c].high;
@@ -297,6 +314,7 @@ std::vector<Tree> SplitCards(render::Draw3DVisual &visual, std::span<const Rule>
     }
     std::vector<Tree> found;
     for (auto &[r, tree] : trees) {
+        tree.rule = std::ranges::max_element(votes[r], {}, [](const auto &vote) { return vote.second; })->first;
         found.push_back(tree);
     }
     return found;
@@ -337,8 +355,8 @@ void Find(render::Draw3DVisual &visual) {
                                  .middle = {0.5f * (box.low[0] + box.high[0]), 0.5f * (box.low[1] + box.high[1]), 0.5f * (box.low[2] + box.high[2])},
                                  .width = std::max(box.high[0] - box.low[0], box.high[2] - box.low[2])});
         if (Tracing()) {
-            std::println(stderr, "crowns: a tree of {} at ({:.1f} {:.1f} {:.1f}) to ({:.1f} {:.1f} {:.1f})", rule.picture, box.low[0], box.low[1], box.low[2],
-                         box.high[0], box.high[1], box.high[2]);
+            std::println(stderr, "crowns: a tree of {} ({:.2f} {:.2f} {:.2f} {:.2f}) at ({:.1f} {:.1f} {:.1f}) to ({:.1f} {:.1f} {:.1f})", rule.picture, rule.region[0],
+                         rule.region[1], rule.region[2], rule.region[3], box.low[0], box.low[1], box.low[2], box.high[0], box.high[1], box.high[2]);
         }
     }
     visual.stand_in = std::move(crowns);

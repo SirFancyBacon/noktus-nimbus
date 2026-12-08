@@ -25,7 +25,7 @@
             "patternErrorMessage": "Should be the picture the crown's cards show, by its first level's path without its extension, as packs name pictures (export-png)."
           },
           "region": {
-            "description": "The crown's region of the picture, u0, v0, u1, v1 from 0 to 1 (v down the picture), its first corner before its second: a card whose every corner lies within it is the crown's. Two crowns' regions of one picture don't overlap.",
+            "description": "The crown's region of the picture, u0, v0, u1, v1 from 0 to 1 (v down the picture), its first corner before its second: a card whose every corner lies within it (a few texels' slack) is the crown's. One picture may hold several crowns; their regions don't overlap.",
             "type": "array",
             "minItems": 4,
             "maxItems": 4,
@@ -36,10 +36,10 @@
             }
           },
           "model": {
-            "description": "The generated crown, a glTF from the data's root (a pack's): its nearest level the node \"lod0\", fitted to each tree's cards (its box onto theirs, +y up); \"lod1\", where it has one, once the crown is narrower than an eighth of its distance.",
+            "description": "The generated crown, a glTF from the data's root (a pack's): its nearest level the node \"lod0\", fitted to each tree's cards (its box onto theirs, +y up); \"lod1\", where it has one, in Georama's view once the crown is narrower than an eighth of its distance.",
             "type": "string",
             "pattern": "^[^\\\\:]+\\.(gltf|glb)$",
-            "patternErrorMessage": "Should be the generated crown, a glTF from the data's root (a pack's): its nearest level the node \"lod0\", fitted to each tree's cards (its box onto theirs, +y up); \"lod1\", where it has one, once the crown is narrower than an eighth of its distance."
+            "patternErrorMessage": "Should be the generated crown, a glTF from the data's root (a pack's): its nearest level the node \"lod0\", fitted to each tree's cards (its box onto theirs, +y up); \"lod1\", where it has one, in Georama's view once the crown is narrower than an eighth of its distance."
           }
         },
         "required": [

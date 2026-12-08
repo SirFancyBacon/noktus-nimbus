@@ -16,6 +16,7 @@
 #include "editmapscript.hpp"
 #include "main.hpp"
 #include "platform/native_config.hpp"
+#include "world/georama_view.hpp"
 #include "world/ids.hpp"
 
 namespace dc::world::grass {
@@ -88,9 +89,7 @@ float HeightHere() {
         return 0.0f;
     }
     // None in Georama for now (the owner, 2026-12-07: it doesn't look right from its view), nor its menus.
-    const int town_mode = game::GameMode;
-    if (town_mode == game::ED_MODE_GEORAMA || town_mode == game::ED_MODE_GEORAMA_MENU_INIT || town_mode == game::ED_MODE_GEORAMA_MENU ||
-        town_mode == game::ED_MODE_RETURN_MENU_GEORAMA) {
+    if (InGeorama()) {
         return 0.0f;
     }
     return TownHeight(game::NowEditMap);

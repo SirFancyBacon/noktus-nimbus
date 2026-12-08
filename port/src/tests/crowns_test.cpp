@@ -75,6 +75,31 @@ TEST(Crowns, CardsAreSplitIntoStoodInStripsAndGroupedIntoTrees) {
     EXPECT_EQ(visual.mdt_materials, (std::vector<std::int32_t>{2, 2, 3})) << "each strip keeps its material";
 }
 
+// One picture holding several crowns: each card is its own region's, and cards that touch are one tree whichever crowns they show (Norune's
+// crown over another's under-layer), the crown of the most of its cards.
+TEST(Crowns, APictureMayHoldSeveralCrowns) {
+    const std::vector<Rule> rules = {{.picture = "textures/atlas", .region = {0.5f, 0.0f, 1.0f, 0.5f}, .model = "big.gltf"},
+                                     {.picture = "textures/atlas", .region = {0.0f, 0.5f, 0.25f, 0.75f}, .model = "small.gltf"}};
+    dc::render::Draw3DVisual visual;
+    Triangle(visual, 0.0f, 5.0f, 0.6f);   // the big crown
+    Triangle(visual, 0.5f, 5.0f, 0.0f);   // the small one's, on uvs 0..0.1 by 0..0.1: in neither region
+    Triangle(visual, 0.2f, 4.5f, 0.0f);   // another of the small one's
+    Triangle(visual, 20.0f, 5.0f, 0.0f);  // a small crown's tree of its own
+    visual.strips = {Strip(5, 0, 12)};
+    for (auto &vertex : visual.vertices) {
+        if (vertex.uv[0] < 0.2f) {
+            vertex.uv[1] += 0.55f;        // now within the small crown's region
+        }
+    }
+    const auto trees = SplitCards(visual, rules, Picture);
+    ASSERT_EQ(trees.size(), 2u) << "the touching cards one tree, the far one another";
+    for (const auto &tree : trees) {
+        EXPECT_EQ(tree.rule, 1) << "the small crown's: most of each tree's cards";
+    }
+    EXPECT_EQ(visual.strips.size(), 1u) << "every card stood in, the strip all cards";
+    EXPECT_TRUE(visual.strips[0].stood_in);
+}
+
 TEST(Crowns, APieceWithoutCardsIsLeftAsItIs) {
     dc::render::Draw3DVisual visual;
     Triangle(visual, 0.0f, 0.0f, 0.1f);

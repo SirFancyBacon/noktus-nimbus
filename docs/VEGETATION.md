@@ -7,17 +7,19 @@ until a player turns it on), whose `gameplay/visuals/vegetation.json` says which
 
 ## Tree crowns
 
-Norune's trees are a trunk with a crown of flat cards showing one picture (an atlas region). With the pack on, each is drawn with a
-generated crown instead:
+Norune's trees are a trunk with a crown of flat cards showing one of three crowns on one atlas: a large one, and two small ones that the
+trees' other levels of detail show. With the pack on, each is drawn with a generated crown instead, at every level of detail:
 
 - **Found as a piece of the map is built** (`game::crowns::Find`, from `CVisualVu1`'s build): its triangles on a rule's picture whose every
-  corner lies within the rule's region are the crown's cards. They're moved into strips of their own, marked as stood in, and grouped into
-  trees (cards whose boxes overlap: two trees whose crowns touch are fitted as one). A model is read when the first piece showing its
+  corner lies within one of that picture's rules' regions (a few texels' slack, the game's padding) are the crown's cards. They're moved
+  into strips of their own, marked as stood in, and grouped into trees (cards whose boxes overlap, whichever crowns they show; two trees
+  whose crowns touch are fitted as one), each tree the crown of the most of its cards. A model is read when the first piece showing its
   picture is built.
 - **Fitted to each tree:** the crown model's box (its level `lod0`, where its meshes stand) onto the tree's cards' box, so it stands where
   the game's crown stood, on the game's trunk, as wide and tall; a crown is at least half as deep as it is wide (cards all in one upright plane say nothing of its depth).
 - **Drawn with the piece** (`render::Draw3DStandIn`): while it draws, the piece's stood-in strips are left out and the crowns drawn at the
-  piece's matrix, in its shadows too. A crown narrower than an eighth of its distance from the eye is drawn at its next level (`lod1`).
+  piece's matrix, in its shadows too. Walking through the town, always at its nearest level; in Georama's view, a crown narrower than an
+  eighth of its distance from the eye is drawn at its next level (`lod1`).
 - **Lit as leaves:** the leaves' material is foliage (`extras.foliage`), its normal and occlusion maps read as the picture's surface
   detail (with the Surface Detail option on), the leaves' place in the crown darkening the sky's light on them (`_OCCLUSION`).
 
@@ -30,10 +32,14 @@ generated crown instead:
 - **Leaves:** four painted twigs (`paint.leaf_clusters`), each with a dozen or so ovate leaves on forking shoots, veined, folded along the
   midrib (the normal map), shading the leaves they cover (the occlusion map); colour bled under the clear texels so mipmaps keep the leaves'
   colour. 1024 a side.
-- **Crown:** a cloud of rounded lobes, leaf cards over their surfaces with the twig rooted inwards, normals the lobes' rounded shape so light
-  falls across the crown as over a cloud; occlusion deeper in, lower down and in the creases between lobes. 1,000 cards (2,000 triangles) at
-  `lod0`, 400 at `lod1`.
-- **Limbs:** tapered from the trunk's top up to each lobe, a twig on into it, ending inside the crown; bark painted ridged and mossy.
+- **Crown:** a cloud of rounded lobes standing out from it, leaf cards over their surfaces with the twig rooted inwards. A card's normals
+  are mostly its lobe's rounded shape, some the crown's and some its own facing, so light falls across the crown as over a cloud while
+  neighbouring clusters catch it differently; each card its own shade (`COLOR_0`, at most 1, multiplied as a model's vertex colours are,
+in the game's colour encoding: 0.7 darkens the light to about 0.46), lighter and yellower out on top. Occlusion deeper in,
+  lower down and in the creases between lobes; a tenth of the cards deep inside its upper part, dark, seen through its gaps. 1,000 cards
+  (2,000 triangles) at `lod0`, 400 at `lod1`.
+- **Limbs:** tapered from the trunk's top, up the middle and then out to each lobe, a twig on into it, all ending inside the leaves; bark
+  painted ridged and mossy.
 - 2,880 triangles at `lod0` (a tree may take up to 3,000), 1,040 at `lod1`.
 
 The second uv set holds each vertex's wind weights (how far it sways with its branch, how much it flutters), for swaying crowns later; the
@@ -41,17 +47,22 @@ game doesn't move them yet.
 
 ## The document
 
-`gameplay/visuals/vegetation.json`, kind `vegetation` (schema `tools/datapacks/schema/vegetation.schema.json`):
+`gameplay/visuals/vegetation.json`, kind `vegetation` (schema `tools/datapacks/schema/vegetation.schema.json`), the pack's naming Norune's
+three crowns on its atlas:
 
 ```json
 {
   "schema_version": 2,
   "kind": "vegetation",
   "crowns": [
-    {"picture": "textures/gedit/e01/e01t01_img-441f9a83d7f9042a_16", "region": [0.5, 0.0, 1.0, 0.5], "model": "vegetation/broadleaf/crown.gltf"}
+    {"picture": "textures/gedit/e01/e01t01_img-441f9a83d7f9042a_16", "region": [0.5, 0.0, 1.0, 0.5], "model": "vegetation/broadleaf/crown.gltf"},
+    {"picture": "textures/gedit/e01/e01t01_img-441f9a83d7f9042a_16", "region": [0.0, 0.0, 0.25, 0.25], "model": "vegetation/broadleaf/crown.gltf"},
+    {"picture": "textures/gedit/e01/e01t01_img-441f9a83d7f9042a_16", "region": [0.25, 0.0, 0.5, 0.25], "model": "vegetation/broadleaf/crown.gltf"}
   ]
 }
 ```
+
+The atlas's small flowering bush (`[0.375, 0.5, 0.625, 0.75]`) stays the game's: Norune's shrubs, for a bush generator of their own.
 
 - `picture`: as packs name pictures (its first level's path without its extension, as `export-png` writes it).
 - `region`: u0, v0, u1, v1 of the picture, v down it; two crowns' regions of one picture don't overlap.

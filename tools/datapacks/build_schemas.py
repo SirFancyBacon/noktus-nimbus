@@ -1405,9 +1405,9 @@ add(gameplay(
     "gameplay/visuals/vegetation.json: which of the game's cutout pictures are what plants, and the generated models drawn in their place (world::vegetation::Load, game::crowns). The game ships none; the Generated Vegetation pack holds one. docs/VEGETATION.md.",
     {"crowns": {"type": "array", "items": obj({
         "picture": {"description": "The picture the crown's cards show, by its first level's path without its extension, as packs name pictures (export-png).", "type": "string", "pattern": "^[^\\\\:]+$", "minLength": 1},
-        "region": {"description": "The crown's region of the picture, u0, v0, u1, v1 from 0 to 1 (v down the picture), its first corner before its second: a card whose every corner lies within it is the crown's. Two crowns' regions of one picture don't overlap.",
+        "region": {"description": "The crown's region of the picture, u0, v0, u1, v1 from 0 to 1 (v down the picture), its first corner before its second: a card whose every corner lies within it (a few texels' slack) is the crown's. One picture may hold several crowns; their regions don't overlap.",
                    "type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "number", "minimum": 0, "maximum": 1}},
-        "model": {"description": "The generated crown, a glTF from the data's root (a pack's): its nearest level the node \"lod0\", fitted to each tree's cards (its box onto theirs, +y up); \"lod1\", where it has one, once the crown is narrower than an eighth of its distance.", "type": "string", "pattern": "^[^\\\\:]+\\.(gltf|glb)$"},
+        "model": {"description": "The generated crown, a glTF from the data's root (a pack's): its nearest level the node \"lod0\", fitted to each tree's cards (its box onto theirs, +y up); \"lod1\", where it has one, in Georama's view once the crown is narrower than an eighth of its distance.", "type": "string", "pattern": "^[^\\\\:]+\\.(gltf|glb)$"},
     }, ["picture", "region", "model"])}}, []))
 
 
