@@ -44,6 +44,8 @@ someone to add later, but don't cater to them.
   railings too) is left out of ambient occlusion's depth, which took grass and leaf sheets for walls and blackened the ground where they dip
   into it (Wise Owl Forest's ledges). In the scenes compared only plants change,
   by a few shades at most: Norune's far bushes and Matataki's leaves beside a trunk (under 0.05% of the picture), a Norune interior not at all.
+  Generated crowns are the exception (the owner, 2026-12-08, asking for occlusion between a tree's leaves): a crown is a volume, not a sheet,
+  so it takes part (`MeshDraw::volume`), and it stands above the ground rather than dipping into it.
 - **Occlusion darkens every light that casts no real shadow** (the owner, 2026-11-17, choosing it after seeing it barely show in interiors): the
   ambient, fires and lamps, and the main light where the world's own surfaces don't cast in it (interiors and dungeons, whose maps cast
   nothing). Only the sun's light where the world casts its real shadows is left to them.

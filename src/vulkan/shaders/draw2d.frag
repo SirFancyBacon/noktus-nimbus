@@ -472,6 +472,15 @@ float ContactReaches(vec3 facing) {
 const float kFoliageWrap = 0.5;
 const float kFoliageThrough = 0.35;
 const float kFoliageOcclusion = 0.35;
+// A volume of leaves (kObjectVolume, a generated crown) takes three fifths of the occlusion, the frame's and its own (how deep in the crown a leaf is),
+// and its own half on the sun's light as well where the sun's shadow map stands for the occlusion, the leaves shading each other where the
+// map is too coarse to.
+const float kVolumeOcclusion = 0.6;
+const float kVolumeSelfShade = 0.5;
+// Light passing through a leaf towards the eye (forward scattering): a leaf between the eye and a light glows, the more the straighter it
+// looks into the light, where the light reaches it (a crown's sunlit rim, not its shaded heart).
+const float kFoliageScatter = 0.6;
+const float kFoliageScatterFocus = 6.0;
 
 vec3 LinearLight() {
     // The ambient and each light's intensity come worked out for the draw (ObjectConstants), the same for all its pixels.
@@ -489,16 +498,27 @@ vec3 LinearLight() {
     const float contact = covered < 1.0 ? mix(ContactReaches(normalize(mat3(point_lights.view) * normal)), 1.0, covered) : 1.0;
     // The occlusion baked from its own model's shape where it has it (kObjectVertexOcclusion), the frame's where that closes it in more: a corner
     // both see is darkened once.
-    const float occluded = foliage ? mix(1.0, min(OcclusionReaches(), v_occlusion), kFoliageOcclusion) : min(OcclusionReaches(), v_occlusion);
+    const bool  volume = foliage && (object.flags & kObjectVolume) != 0u;
+    const float occluded = foliage ? mix(1.0, min(OcclusionReaches(), v_occlusion), volume ? kVolumeOcclusion : kFoliageOcclusion)
+                                   : min(OcclusionReaches(), v_occlusion);
+    const float self_shade = volume ? mix(1.0, v_occlusion, kVolumeSelfShade) : 1.0;
+    // Which way the eye looks at the pixel, in the light's space, for the light passing through leaves (only where its place is known).
+    const bool scatters = foliage && (object.flags & kObjectInScene) != 0u && dot(v_eye, v_eye) > 0.0;
+    const vec3 from_eye = scatters ? normalize(transpose(mat3(point_lights.view)) * v_eye) : vec3(0.0);
     const float sky = foliage ? mix(Hemisphere(normal), Hemisphere(-normal), kFoliageThrough) : Hemisphere(normal);
     vec3        light = object.linear_ambient.rgb * sky * occluded * contact * MapOcclusion();
     // The sun's light, where its shadow map shades it and the world's own surfaces cast in it, takes only its shadow; past it, or where only what
     // stands and moves casts (a room, its stools and counter casting nothing), the occlusion as other lights do.
     const float sun_occluded = sun * contact * mix(occluded, 1.0, point_lights.world_casts != 0u ? covered : 0.0);
     for (uint i = 0u; i < min(object.light_count & 0xFFu, 4u); i++) {
-        const float reaches = ((shadowed >> i) & 1u) != 0u ? sun_occluded : contact * occluded;
+        // The crown's own shade on the sun where the sun's light leaves out the occlusion (which holds it), so it's never taken twice.
+        const float reaches = ((shadowed >> i) & 1u) != 0u ? sun_occluded * mix(1.0, self_shade, point_lights.world_casts != 0u ? covered : 0.0)
+                                                           : contact * occluded;
         const float facing = dot(normal, -object.light_direction[i].xyz);
-        const float lit = foliage ? max((facing + kFoliageWrap) / (1.0 + kFoliageWrap), 0.0) + kFoliageThrough * max(-facing, 0.0) : max(facing, 0.0);
+        float       lit = foliage ? max((facing + kFoliageWrap) / (1.0 + kFoliageWrap), 0.0) + kFoliageThrough * max(-facing, 0.0) : max(facing, 0.0);
+        if (scatters) {
+            lit += kFoliageScatter * pow(max(dot(from_eye, -object.light_direction[i].xyz), 0.0), kFoliageScatterFocus);
+        }
         light += lit * object.linear_light[i].rgb * reaches;
     }
     return light + PointLight(normal) * occluded;

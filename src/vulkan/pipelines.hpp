@@ -95,6 +95,7 @@ constexpr std::uint32_t kObjectTextured = 8;
 constexpr std::uint32_t kObjectScreenUv = 16;
 constexpr std::uint32_t kObjectWorldUv = 32;
 constexpr std::uint32_t kObjectSway = 524288;            // swayed by the wind (MeshDraw::sway, mesh.vert's Swayed)
+constexpr std::uint32_t kObjectVolume = 1048576;         // lit as foliage, a volume of leaves (MeshDraw::volume): more of the occlusion
 constexpr std::uint32_t kObjectPathDepth = 262144;       // and its place in the eye's space is known (mesh.vert's v_eye): seen with depth
 constexpr std::uint32_t kObjectPath = 131072;            // a path's ground (MeshDraw::path_map, binding 12): seen with depth, its edge soft
 constexpr std::uint32_t kObjectFoliage = 65536;          // lit, a plant's leaves (MeshDraw::foliage): light wraps round and through them

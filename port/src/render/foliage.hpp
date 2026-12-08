@@ -27,4 +27,19 @@ private:
 /** Whether the surface being drawn is lit as foliage (Scope), with it on. */
 bool Wanted();
 
+/** Around a generated plant's leaves: a volume of cards, not a sheet (Noktus's MeshDraw::volume). Restored after. */
+class Volume {
+public:
+    Volume();
+    ~Volume();
+    Volume(const Volume &) = delete;
+    Volume &operator=(const Volume &) = delete;
+
+private:
+    bool previous;
+};
+
+/** Whether the surface being drawn is a volume of leaves (Volume). */
+bool InVolume();
+
 } // namespace dc::render::foliage

@@ -8,6 +8,7 @@ namespace dc::render::foliage {
 namespace {
 
 bool g_foliage = false; // game thread
+bool g_volume = false;  // game thread
 
 } // namespace
 
@@ -29,6 +30,18 @@ Scope::~Scope() {
 
 bool Wanted() {
     return g_foliage && On();
+}
+
+Volume::Volume() : previous(g_volume) {
+    g_volume = true;
+}
+
+Volume::~Volume() {
+    g_volume = previous;
+}
+
+bool InVolume() {
+    return g_volume;
 }
 
 } // namespace dc::render::foliage

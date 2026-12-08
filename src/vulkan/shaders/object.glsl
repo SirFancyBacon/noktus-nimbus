@@ -32,6 +32,7 @@ const uint kObjectScreenUv = 16u;
 const uint kObjectWorldUv = 32u;
 const uint kObjectPath = 131072u;            // lit or not, a path's ground (binding 12, path.glsl): its edge soft, seen with depth (object.detail.z deep)
 const uint kObjectSway = 524288u;            // swayed by the wind (mesh.vert's Swayed)
+const uint kObjectVolume = 1048576u;         // lit as foliage, a volume of leaves: more of the occlusion (draw2d.frag's LinearLight)
 const uint kObjectPathDepth = 262144u;       // where its place in the eye's space is known (v_eye), through the scene's projection
 const uint kObjectFoliage = 65536u;           // lit, a plant's leaves: light wraps round and passes through them (draw2d.frag, LinearLight)
 const uint kObjectVertexOcclusion = 32768u; // lit, its vertices' occlusion baked from its shape (a_occlusion) taking its ambient down

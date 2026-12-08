@@ -43,8 +43,13 @@ star of cards on the ground. With the pack on, each is drawn with a generated cr
 - **Drawn with the piece** (`render::Draw3DStandIn`): while it draws, the piece's stood-in strips are left out and the crowns drawn at the
   piece's matrix, in its shadows too. Walking through the town, always at its nearest level; in Georama's view, a crown narrower than an
   eighth of its distance from the eye is drawn at its next level (`lod1`).
-- **Lit as leaves:** the leaves' material is foliage (`extras.foliage`), its normal and occlusion maps read as the picture's surface
-  detail (with the Surface Detail option on), the leaves' place in the crown darkening the sky's light on them (`_OCCLUSION`).
+- **Lit as leaves:** the leaves' material is foliage (`extras.foliage`), its normal and occlusion maps read as the picture's surface detail
+  (with the Surface Detail option on), the leaves' place in the crown darkening the sky's light on them (`_OCCLUSION`). A crown is a volume
+  of leaves (`render::foliage::Volume`, Noktus's `MeshDraw::volume`), not a sheet: it stands in the screen's ambient occlusion's depth
+  (other cutouts don't), its leaves shading each other between its lobes, and takes three fifths of that occlusion where other leaves take a
+  third; its leaves' place in it darkens the sun's light on them by half as much as the sky's, the shade within a crown that the sun's
+  shadow map is too coarse to cast (both with the Ambient Occlusion option on, as the leaves' own occlusion is). Looking through it into the
+  sun, its sunlit rim glows, as any leaves do.
 
 `DC_CROWNS=0` draws the game's crowns with the pack on, for comparing; `DC_CROWNS_TRACE=1` logs each tree found.
 

@@ -22,6 +22,7 @@
 #include "data/pack_models.hpp"
 #include "pack_model_draw.hpp"
 #include "render/draw3d.hpp"
+#include "render/foliage.hpp"
 #include "render/sway.hpp"
 #include "render/texture_registry.hpp"
 #include "renderinfo.hpp"
@@ -193,6 +194,7 @@ public:
             std::memcpy(placed, at.data(), sizeof(placed));
             {
                 const render::sway::Scope swaying(SwayShape(tree, &fit, true)); // the leaves, in the model as fitted
+                const render::foliage::Volume volume;                             // a volume of cards: occluding, occluded, as a crown is
                 (near ? tree.made->near : tree.made->far)->Draw(placed, info, program);
             }
             if (const auto &grown = near ? tree.limbs : tree.far_limbs) {

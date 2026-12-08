@@ -513,7 +513,8 @@ shadow models stay the game's; the pack's model is drawn on them.
 - **Materials and pictures.** Each primitive is drawn as its material says (M1's looks; a material keeping export-model's
   `extras.game_codes` as the game's frame codes say); its base colour factor tints it. A material with `"extras": {"foliage": true}` is
   lit as a plant's leaves (`render/foliage.hpp`; Noktus's `MeshDraw::foliage`): the sky's light and the scene's lights (the sun among them)
-  wrap round it and pass through it from behind, and the screen's ambient occlusion that closes it in counts a third, so solid leaves don't
+  wrap round it and pass through it from behind, glowing where the eye looks through it into a light (the sun behind a crown's sunlit rim,
+  the more the straighter), and the screen's ambient occlusion that closes it in counts a third, so solid leaves don't
   shade a plant black; fires' and lamps' light, contact shadows and its texture's own occlusion map fall on it as on any surface
   (`DC_FOLIAGE=0` lights it as any surface). Solid leaves still darken what's around them in that occlusion: measured at a Wise Owl Forest
   ledge with its plants made leaves, no specks came back. A picture keeping export-model's

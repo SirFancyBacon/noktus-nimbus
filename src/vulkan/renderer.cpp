@@ -4073,10 +4073,12 @@ private:
     // the screen, but for cutouts (the owner's decision of 2026-12-07). Grass and leaves are sheets, often lying in or along the ground, which a
     // depth-only occlusion takes for walls: where one dips into the ground its half-size texels mix with the ground's, the surface worked out there
     // tilts, and the ground beside it went black in specks and blotches. They still take the occlusion of what's around them where they lie on it.
+    // A volume of cards (MeshDraw::volume: a generated plant's crown) isn't a sheet: it occludes as a solid does, its cards cut by their alpha.
     bool Occludes(const Tick &tick, std::uint32_t command, std::size_t index) const {
         const Tick::MeshRecord &record = tick.meshes[index];
         return occluding_ && index < kMostObjects && tick.passes[command] != Pass::Sky && Reflected(record, false) &&
-               record.classed.draw_class != DrawClass::Cutout && record.view == occlusion_view_ && record.projection == occlusion_projection_;
+               (record.classed.draw_class != DrawClass::Cutout || record.draw.volume) && record.view == occlusion_view_ &&
+               record.projection == occlusion_projection_;
     }
 
     // Before anything reaches the screen: the solid world drawn again as depth alone at half the screen's size (the screen's own depth isn't whole
@@ -5147,7 +5149,8 @@ private:
                        (in_scene && material.lit && mesh_character_[index] == 0 ? kObjectContact : 0u) | (patterned ? kObjectWaterPattern : 0u) |
                        (Detailed(draw) ? kObjectDetail : 0u) | (Occluded(draw) ? kObjectDetailOcclusion : 0u) |
                        (material.lit && draw.vertex_occlusion && occlusion_now_ ? kObjectVertexOcclusion : 0u) |
-                       (material.lit && draw.foliage ? kObjectFoliage : 0u) | (Pathed(draw) ? kObjectPath : 0u) |
+                       (material.lit && draw.foliage ? kObjectFoliage : 0u) | (material.lit && draw.foliage && draw.volume ? kObjectVolume : 0u) |
+                       (Pathed(draw) ? kObjectPath : 0u) |
                        // Lit or not (the towns' baked ground is unlit), its place in the eye's space through the scene's projection, for its depth.
                        (Pathed(draw) && lights_on_ && record.view == light_view_ && record.projection == light_projection_ ? kObjectPathDepth : 0u) |
                        (occluding_ && material.lit && record.view == occlusion_view_ && record.projection == occlusion_projection_

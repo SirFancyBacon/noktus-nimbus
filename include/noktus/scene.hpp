@@ -338,6 +338,11 @@ struct MeshDraw {
      * closes them in darkens them less than a wall, so a plant of solid leaves doesn't shade itself black.
      */
     bool                 foliage = false;
+    /**
+     * A cutout that's a volume of many cards (a generated plant's crown), not a sheet: it takes part in ambient occlusion's depth as a solid
+     * does, its cards cut by their alpha, and, lit as foliage, takes more of the occlusion, its own and the frame's, the sun's light too.
+     */
+    bool                 volume = false;
     /** Its vertices swayed by the wind, as a plant's (Sway); none unless on. Its shadow sways with it. */
     Sway                 sway;
     std::array<float, 4> world_u{};
