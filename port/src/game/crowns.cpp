@@ -210,6 +210,8 @@ public:
 
 // A group of cards lower than this share of its width is a flat lie of them, not a plant (SplitCards).
 constexpr float kFlatShare = 0.125f;
+// A plant's cards spread no more than this much longer one way than the other are a clump, fitted alike both ways across (Fit).
+constexpr float kClumpAspect = 1.5f;
 
 bool Within(const float uv[2], const std::array<float, 4> &region) {
     constexpr float kSlack = 1.0f / 64.0f; // the cards' corners sit on the region's edge, give or take a few texels (the game's padding)
@@ -286,9 +288,15 @@ Matrix Fit(const std::array<float, 3> &model_low, const std::array<float, 3> &mo
     const float across_z = tree.high[2] - tree.low[2];
     const float wide_x = std::max(across_x, 0.5f * std::min(across_z, 2.0f * tall));
     const float wide_z = std::max(across_z, 0.5f * std::min(across_x, 2.0f * tall));
-    const float sx = wide_x / (made.high[0] - made.low[0]);
+    float       sx = wide_x / (made.high[0] - made.low[0]);
     const float sy = tall / (made.high[1] - made.low[1]);
-    const float sz = wide_z / (made.high[2] - made.low[2]);
+    float       sz = wide_z / (made.high[2] - made.low[2]);
+    // A clump (its cards' spread about as long one way as the other) is scaled alike both ways across, so it keeps its own shape: crossed cards
+    // say how far a plant spreads, not that its leaves are wider one way (stretched, a fern's or a broad leaf's leaves came out broad). A row
+    // (a hedge, longer one way) is fitted along it.
+    if (std::max(wide_x, wide_z) <= kClumpAspect * std::min(wide_x, wide_z)) {
+        sx = sz = std::sqrt(sx * sz);
+    }
     const float mx = 0.5f * (made.low[0] + made.high[0]);
     const float mz = 0.5f * (made.low[2] + made.high[2]);
     const float tx = 0.5f * (tree.low[0] + tree.high[0]);

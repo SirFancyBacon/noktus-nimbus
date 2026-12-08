@@ -22,11 +22,13 @@ With the pack on, each is drawn with a generated crown instead, at every level o
   cell. A group of cards lower than an eighth of its width (a star laid on the ground) is no plant, and a group
   only of a rule marked `only_joining` (cards taken only where they join another rule's in one plant) neither: both stay the game's.
   Each plant's cards are a part of the visual's stand-in (`Draw3DStrip::stood_in_part`), so one it doesn't draw keeps the game's cards.
-- **Fitted to each tree:** the crown model's box (each level's own, where its meshes stand) onto the tree's cards' box, so it stands
-  where the game's crown stood, on the game's trunk, as wide and tall; a plant is at least half as deep as the less of its width the
-  other way and twice its height (cards all in one upright plane say nothing of its depth: a crown or a palm comes out about as round as
-  it's wide, a long low hedge no fatter than it's high). A long, thin, low plant (a hedge, a row of bushes) is cut into lengths about
-  one and a half times as long as it's deep or high, each a plant of its own, so its leaves keep their shape.
+- **Fitted to each tree:** the crown model's box (each level's own, where its meshes stand) onto the tree's cards' box, so it stands where
+  the game's crown stood, on the game's trunk, as wide and tall; a plant is at least half as deep as the less of its width the other way and
+  twice its height (cards all in one upright plane say nothing of its depth: a crown or a palm comes out about as round as it's wide, a long
+  low hedge no fatter than it's high). A clump (its cards spread no more than half as far again one way as the other) is scaled alike both
+  ways across, keeping its own shape: crossed cards say how far a plant spreads, not that its leaves are wider one way; a row is fitted
+  along it. A long, thin, low plant (a hedge, a row of bushes) is cut into lengths about one and a half times as long as it's deep or high,
+  each a plant of its own, so its leaves keep their shape.
 - **Grown from the game's own trunk** (`game::crowns::Connect`, once the tree's model is built): each piece of the model's trunk (its
   textured triangles that aren't cards, of any picture, in other frames or the crown's own) placed where it stands in the model, and
   given to the tree whose box its top stands under, where it rises into it from at least a quarter of the crown's height below its foot
@@ -125,9 +127,10 @@ Its plants are one atlas (`d02m01`'s, both its floors' sets, and `d02i01`'s): wi
 pictures of them and in the shapes of the plants they replace, their leaves each a shade of their own (`COLOR_0`, darker than painted, as
 the forest's cards are):
 
-- **Fern** (`vegetation/fern/crown.gltf`): as the game's, a loose bunch of seven to nine broad fronds standing apart, their leaflets
-  square across the rib with gaps between them (`Frond`, darker), rising steeply from the ground all round and bending a little to their
-  tips (`PalmCrown` with no `hub` marker: no trunk under it). 288 triangles at `lod0`, 96 at `lod1`.
+- **Fern** (`vegetation/fern/crown.gltf`): as the game's, a loose bunch of seven to nine broad fronds standing apart, their leaflets square
+  across the rib with gaps between them (`Frond`, darker), spreading low from the ground all round (a third as high as wide, as the game's
+  cards stand) and bending a little to their tips (`PalmCrown` with no `hub` marker: no trunk under it). 288 triangles at `lod0`, 96 at
+  `lod1`.
 - **Broad-leaved plant** (`vegetation/broad_leaf/crown.gltf`): as the game's, a fan of long leaves rising near upright from the ground
   (`Rosette`), each widest near halfway and rounding to a short point, a pale midrib, side veins and lighter patches
   (`paint_broad_leaf`). 336 triangles at `lod0`.
