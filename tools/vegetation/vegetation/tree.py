@@ -193,5 +193,6 @@ def crown(seed: int, kind: Crown, cells: list[tuple[float, float, float, float]]
 
     everything = np.array(leaves.positions + limbs.positions)
     notes = {'leaf_triangles': leaves.triangles, 'limb_triangles': limbs.triangles, 'cards': placed,
+             'lobes': [(at.tolist(), float(size)) for at, size in lobes[1:]],
              'low': everything.min(0).tolist(), 'high': everything.max(0).tolist()}
     return leaves, limbs, notes

@@ -13,6 +13,8 @@
 #include <string>
 #include <vector>
 
+#include "data/pack_models.hpp"
+
 namespace dc::render {
 struct Draw3DVisual;
 } // namespace dc::render
@@ -46,11 +48,50 @@ struct Tree {
  */
 std::vector<Tree> SplitCards(render::Draw3DVisual &visual, std::span<const Rule> rules, const std::function<std::string(int)> &picture_of);
 
+/** The end of a trunk or branch: where it ends, which way it grows there, and how thick it is. */
+struct Tip {
+    std::array<float, 3> at{};
+    std::array<float, 3> toward{0.0f, 1.0f, 0.0f};
+    float                thickness = 0.0f;
+};
+
+/**
+ * The ends of a tree's trunk and branches, from their triangles' corners (in one space, +y up): corners of its upper part with nothing rising
+ * in the cone over them, one for each end, each growing the way it rises from the corners a little below it, as thick as it is there. None for
+ * too few corners.
+ */
+std::vector<Tip> Tips(std::span<const std::array<float, 3>> corners);
+
+/**
+ * Limbs grown from a tree's tips into its crown's lobes (middle and size, in the same space), branching: each lobe in turn, the nearest to
+ * what's grown so far, a limb from the nearest point of it (a tip, or a limb's end in another lobe; up rather than down), carrying on the
+ * way that point grows and curving most of the way to the lobe's middle, narrowing to half; the first from a point nearly as thick as it,
+ * the rest thinner.
+ * Positions, normals, bark uvs (around and along it) and occlusion; no material set.
+ */
+data::pack_models::Primitive GrowLimbs(std::span<const Tip> tips, std::span<const std::array<float, 4>> lobes, int sides, int steps);
+
 /**
  * Marks a visual's crown cards (its triangles on a rule's picture, every corner within the region) as stood in, in strips of their own, and
  * gives it a stand-in drawing a generated crown fitted to each tree's cards (cards whose boxes overlap). Before the visual is finished; nothing
  * where it has none or the rule's model can't be read.
  */
 void Find(render::Draw3DVisual &visual);
+
+/** A frame of a model just built: its visual's block and where it stands in the model at rest. */
+struct Framed {
+    const void           *block = nullptr;
+    std::array<float, 16> world{};
+};
+
+/** A model's frames are about to be built: what Find keeps for Connect is kept from now (and only now), anything before let go. */
+void BeginModel();
+
+/**
+ * Once a model's frames are built: each crown found among them (Find) takes the trunk pieces among them whose tops stand under it, and grows
+ * its limbs from their tips (Tips, GrowLimbs) into the generated crown's lobes, in place of the model's own limbs. A tree without a trunk
+ * found keeps them. Lets go of what Find kept for it.
+ */
+void Connect(std::span<const Framed> frames);
 
 } // namespace dc::game::crowns

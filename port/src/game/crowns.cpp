@@ -11,6 +11,7 @@
 #include <memory>
 #include <mutex>
 #include <numeric>
+#include <optional>
 #include <print>
 #include <span>
 #include <string_view>
@@ -50,14 +51,19 @@ bool Wanted() {
 std::mutex        g_lock;
 std::vector<Rule> g_rules;
 
-// A rule's model, read once: its levels' drawings and each level's box, in its own space (+y up, metres).
+// A rule's model, read once: its levels' leaves and limbs, each level's box, its lobes and its limbs' material, in its own space (+y up,
+// metres).
 struct Made {
     std::shared_ptr<const render::Draw3DReplacement> near;
     std::shared_ptr<const render::Draw3DReplacement> far;
+    std::shared_ptr<const render::Draw3DReplacement> near_limbs;
+    std::shared_ptr<const render::Draw3DReplacement> far_limbs;
     std::array<float, 3>                             low{};
     std::array<float, 3>                             high{};
     std::array<float, 3>                             far_low{};
     std::array<float, 3>                             far_high{};
+    std::vector<std::array<float, 4>>                lobes; // each "lobe" marker's middle and size
+    std::optional<std::size_t>                       limb_material;
 };
 std::map<std::string, std::shared_ptr<const Made>> g_made;
 
@@ -71,10 +77,23 @@ std::shared_ptr<const Made> MadeFor(const std::string &file) {
     std::shared_ptr<Made> made;
     if (model) {
         made = std::make_shared<Made>();
-        const std::array<std::string, 2> levels = {"lod0", "lod1"};
+        const std::array<std::string, 4> levels = {"lod0", "lod1", "lod0_limbs", "lod1_limbs"};
         const auto drawings = game::pack_model_draw::Standalone(model, levels);
         made->near = drawings[0];
         made->far = drawings[1];
+        made->near_limbs = drawings[2];
+        made->far_limbs = drawings[3];
+        for (const data::pack_models::Node &node : model->nodes) {
+            if (node.name == "lobe") {
+                const float size = std::sqrt(node.local[0] * node.local[0] + node.local[1] * node.local[1] + node.local[2] * node.local[2]);
+                made->lobes.push_back({node.local[12], node.local[13], node.local[14], size});
+            }
+        }
+        for (const data::pack_models::Mesh &mesh : model->meshes) {
+            if (model->nodes[mesh.node].name == "lod0_limbs" && !mesh.primitives.empty()) {
+                made->limb_material = mesh.primitives.front().material;
+            }
+        }
         const auto box = game::pack_model_draw::PlacedBox(*model, "lod0");
         made->low = box[0];
         made->high = box[1];
@@ -94,13 +113,18 @@ std::shared_ptr<const Made> MadeFor(const std::string &file) {
     return g_made[file] = made;
 }
 
-// One tree's crown: where its model stands in the piece (from its own space to the piece's), and its middle and width there.
+// One tree's crown: where its model stands in the piece (from its own space to the piece's), and its middle and width there; its limbs
+// grown from its own trunk's tips, in the piece's space, where the tree has one (else the model's own limbs).
 struct Placed {
-    std::shared_ptr<const Made> made;
-    Matrix                      fit{};
-    Matrix                      far_fit{}; // its next level's, fitted by its own box
-    std::array<float, 3>        middle{};
-    float                       width = 0.0f;
+    std::shared_ptr<const Made>                      made;
+    Matrix                                           fit{};
+    Matrix                                           far_fit{}; // its next level's, fitted by its own box
+    std::array<float, 3>                             middle{};
+    float                                            width = 0.0f;
+    std::array<float, 3>                             low{};
+    std::array<float, 3>                             high{};
+    std::shared_ptr<const render::Draw3DReplacement> limbs;
+    std::shared_ptr<const render::Draw3DReplacement> far_limbs; // into the next level's lobes, as it's fitted
 };
 
 // In Georama, a crown narrower than this share of its distance from the eye is drawn at its next level (lod1), where the model has one;
@@ -129,6 +153,11 @@ public:
             float        placed[4][4];
             std::memcpy(placed, at.data(), sizeof(placed));
             (near ? tree.made->near : tree.made->far)->Draw(placed, info, program);
+            if (const auto &grown = near ? tree.limbs : tree.far_limbs) {
+                grown->Draw(model, info, program);
+            } else if (const auto &limbs = near ? tree.made->near_limbs : tree.made->far_limbs) {
+                limbs->Draw(placed, info, program);
+            }
         }
     }
 };
@@ -189,7 +218,238 @@ Matrix Fit(const std::array<float, 3> &model_low, const std::array<float, 3> &mo
     return m;
 }
 
+// A trunk's triangles, in its piece's space: the triangles on a rule's picture that aren't its cards, gathered as each piece is built and
+// joined to the crowns once its model's frames are (Connect).
+using Triangle = std::array<std::array<float, 3>, 3>;
+std::map<const render::Draw3DVisual *, std::vector<Triangle>>          g_trunks;
+std::map<const render::Draw3DVisual *, std::shared_ptr<Crowns>>         g_waiting;
+bool                                                                   g_loading = false; // between BeginModel and Connect
+
+std::array<float, 3> Apply(const Matrix &m, const std::array<float, 3> &p) {
+    return {m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12], m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13], m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14]};
+}
+
+float Distance(const std::array<float, 3> &a, const std::array<float, 3> &b) {
+    return std::sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]));
+}
+
+std::array<float, 3> Unit(const std::array<float, 3> &v, const std::array<float, 3> &otherwise) {
+    const float length = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+    return length > 1e-6f ? std::array<float, 3>{v[0] / length, v[1] / length, v[2] / length} : otherwise;
+}
+
+// Triangles joined where they share a corner: each piece of trunk or branch.
+std::vector<std::vector<Triangle>> Pieces(const std::vector<Triangle> &triangles) {
+    std::vector<int> of(triangles.size());
+    std::iota(of.begin(), of.end(), 0);
+    const auto root = [&](int t) {
+        while (of[static_cast<std::size_t>(t)] != t) {
+            t = of[static_cast<std::size_t>(t)] = of[static_cast<std::size_t>(of[static_cast<std::size_t>(t)])];
+        }
+        return t;
+    };
+    std::map<std::array<std::int64_t, 3>, int> corner_of;
+    for (std::size_t t = 0; t < triangles.size(); t++) {
+        for (const auto &corner : triangles[t]) {
+            const std::array<std::int64_t, 3> key = {std::llround(corner[0] * 64.0f), std::llround(corner[1] * 64.0f), std::llround(corner[2] * 64.0f)};
+            const auto [at, added] = corner_of.emplace(key, static_cast<int>(t));
+            if (!added) {
+                of[static_cast<std::size_t>(root(static_cast<int>(t)))] = root(at->second);
+            }
+        }
+    }
+    std::map<int, std::vector<Triangle>> pieces;
+    for (std::size_t t = 0; t < triangles.size(); t++) {
+        pieces[root(static_cast<int>(t))].push_back(triangles[t]);
+    }
+    std::vector<std::vector<Triangle>> out;
+    for (auto &[r, piece] : pieces) {
+        out.push_back(std::move(piece));
+    }
+    return out;
+}
+
 } // namespace
+
+std::vector<Tip> Tips(std::span<const std::array<float, 3>> corners) {
+    if (corners.size() < 6) {
+        return {};
+    }
+    float bottom = std::numeric_limits<float>::max();
+    float top = std::numeric_limits<float>::lowest();
+    for (const auto &p : corners) {
+        bottom = std::min(bottom, p[1]);
+        top = std::max(top, p[1]);
+    }
+    const float height = top - bottom;
+    if (height <= 1e-4f) {
+        return {};
+    }
+    // Its thickness: how far its lowest corners lie from their middle.
+    std::array<float, 3> foot{};
+    std::size_t          at_foot = 0;
+    for (const auto &p : corners) {
+        if (p[1] <= bottom + 0.08f * height) {
+            foot = {foot[0] + p[0], foot[1] + p[1], foot[2] + p[2]};
+            at_foot++;
+        }
+    }
+    foot = {foot[0] / static_cast<float>(at_foot), foot[1] / static_cast<float>(at_foot), foot[2] / static_cast<float>(at_foot)};
+    float thickness = 0.0f;
+    for (const auto &p : corners) {
+        if (p[1] <= bottom + 0.08f * height) {
+            thickness = std::max(thickness, std::hypot(p[0] - foot[0], p[2] - foot[2]));
+        }
+    }
+    thickness = std::max(thickness, 0.02f * height);
+    // Its ends: corners of its upper part with nothing rising above them (no corner in the cone over each, widening as it rises: a trunk's
+    // middle has its top over it, a branch's foot the branch), one for each end.
+    std::vector<std::array<float, 3>> upper;
+    for (const auto &p : corners) {
+        if (p[1] >= bottom + 0.45f * height) {
+            upper.push_back(p);
+        }
+    }
+    std::ranges::sort(upper, std::greater<>{}, [](const auto &p) { return p[1]; });
+    const float reach = std::max(3.0f * thickness, 0.12f * height);
+    std::vector<Tip> tips;
+    for (const auto &p : upper) {
+        if (std::ranges::any_of(tips, [&](const Tip &tip) { return Distance(tip.at, p) < reach; })) {
+            continue;
+        }
+        const bool covered = std::ranges::any_of(corners, [&](const auto &q) {
+            const float rise = q[1] - p[1];
+            return rise > 0.02f * height && std::hypot(q[0] - p[0], q[2] - p[2]) < 1.5f * rise + 2.0f * thickness;
+        });
+        if (covered) {
+            continue;
+        }
+        // Which way it grows there: from the middle of the nearest corners below it (about a ring of them), however far apart its rings are.
+        std::vector<std::pair<float, std::array<float, 3>>> lower;
+        for (const auto &q : corners) {
+            if (q[1] < p[1] - 0.02f * height && Distance(q, p) < 0.5f * height) {
+                lower.emplace_back(Distance(q, p), q);
+            }
+        }
+        std::ranges::sort(lower, {}, [](const auto &entry) { return entry.first; });
+        std::array<float, 3> below{};
+        std::size_t          count = 0;
+        float                spread = 0.0f;
+        for (std::size_t i = 0; i < std::min<std::size_t>(lower.size(), 6); i++) {
+            below = {below[0] + lower[i].second[0], below[1] + lower[i].second[1], below[2] + lower[i].second[2]};
+            count++;
+        }
+        Tip tip;
+        tip.at = p;
+        tip.toward = {0.0f, 1.0f, 0.0f};
+        if (count > 0) {
+            below = {below[0] / static_cast<float>(count), below[1] / static_cast<float>(count), below[2] / static_cast<float>(count)};
+            tip.toward = Unit({p[0] - below[0], p[1] - below[1], p[2] - below[2]}, tip.toward);
+        }
+        for (const auto &q : corners) {
+            if (q[1] > p[1] - 0.06f * height && Distance(q, p) < reach) {
+                spread = std::max(spread, std::hypot(q[0] - p[0], q[2] - p[2]));
+            }
+        }
+        tip.thickness = std::clamp(0.5f * spread, 0.25f * thickness, thickness);
+        tips.push_back(tip);
+    }
+    return tips;
+}
+
+// How far a limb reaches from its tip towards its lobe's middle.
+constexpr float kLimbReach = 0.8f;
+
+data::pack_models::Primitive GrowLimbs(std::span<const Tip> tips, std::span<const std::array<float, 4>> lobes, int sides, int steps) {
+    data::pack_models::Primitive limbs;
+    if (tips.empty() || lobes.empty()) {
+        return limbs;
+    }
+    // A branching tree out from the tips: each lobe in turn, the nearest to what's grown so far, grows from the nearest point of it (a tip,
+    // or the end of a limb already grown into another lobe), so limbs run from lobe to neighbouring lobe through the crown, forking thinner,
+    // rather than each from the trunk across the crown's gaps.
+    std::vector<Tip>  grown(tips.begin(), tips.end());
+    std::vector<int>  forks(grown.size(), 0);
+    std::vector<bool> reached(lobes.size(), false);
+    for (std::size_t round = 0; round < lobes.size(); round++) {
+        std::size_t lobe = 0;
+        std::size_t from = 0;
+        float       best = std::numeric_limits<float>::max();
+        for (std::size_t l = 0; l < lobes.size(); l++) {
+            if (reached[l]) {
+                continue;
+            }
+            const std::array<float, 3> middle = {lobes[l][0], lobes[l][1], lobes[l][2]};
+            for (std::size_t g = 0; g < grown.size(); g++) {
+                const float d = Distance(grown[g].at, middle) * (grown[g].at[1] <= middle[1] ? 1.0f : 2.0f); // up, rather than down
+                if (d < best) {
+                    best = d;
+                    lobe = l;
+                    from = g;
+                }
+            }
+        }
+        reached[lobe] = true;
+        const Tip                  tip = grown[from];
+        const std::array<float, 3> middle = {lobes[lobe][0], lobes[lobe][1], lobes[lobe][2]};
+        // Into the lobe, stopping short of its middle: deep in its leaves, never out through a gap in them.
+        const std::array<float, 3> to = {tip.at[0] + kLimbReach * (middle[0] - tip.at[0]), tip.at[1] + kLimbReach * (middle[1] - tip.at[1]),
+                                         tip.at[2] + kLimbReach * (middle[2] - tip.at[2])};
+        const float length = Distance(tip.at, to);
+        // The first limb from a point carries it on nearly as thick; the rest fork off thinner; each narrows to half along its length.
+        const float r0 = tip.thickness * (forks[from]++ == 0 ? 0.9f : 0.65f);
+        const std::array<float, 3> p0 = {tip.at[0] - tip.toward[0] * r0, tip.at[1] - tip.toward[1] * r0, tip.at[2] - tip.toward[2] * r0};
+        const std::array<float, 3> p1 = {tip.at[0] + tip.toward[0] * 0.35f * length, tip.at[1] + tip.toward[1] * 0.35f * length, tip.at[2] + tip.toward[2] * 0.35f * length};
+        const std::array<float, 3> p2 = {tip.at[0] + 0.7f * (to[0] - tip.at[0]), tip.at[1] + 0.8f * (to[1] - tip.at[1]), tip.at[2] + 0.7f * (to[2] - tip.at[2])};
+        grown.push_back({.at = to, .toward = Unit({to[0] - p2[0], to[1] - p2[1], to[2] - p2[2]}, tip.toward), .thickness = 0.5f * r0});
+        forks.push_back(0);
+        std::array<float, 3> last_side = {1.0f, 0.0f, 0.0f};
+        float                along = 0.0f;
+        std::array<float, 3> before = p0;
+        const auto           first = static_cast<std::uint32_t>(limbs.positions.size());
+        for (int i = 0; i <= steps; i++) {
+            const float t = static_cast<float>(i) / static_cast<float>(steps);
+            const float u = 1.0f - t;
+            std::array<float, 3> at{};
+            std::array<float, 3> ahead{};
+            for (int a = 0; a < 3; a++) {
+                at[a] = u * u * u * p0[a] + 3 * u * u * t * p1[a] + 3 * u * t * t * p2[a] + t * t * t * to[a];
+                ahead[a] = 3 * u * u * (p1[a] - p0[a]) + 6 * u * t * (p2[a] - p1[a]) + 3 * t * t * (to[a] - p2[a]);
+            }
+            ahead = Unit(ahead, tip.toward);
+            // A ring across it, turned as little as can be from the one before (no twist along the limb).
+            std::array<float, 3> side = {last_side[0] - ahead[0] * (last_side[0] * ahead[0] + last_side[1] * ahead[1] + last_side[2] * ahead[2]),
+                                         last_side[1] - ahead[1] * (last_side[0] * ahead[0] + last_side[1] * ahead[1] + last_side[2] * ahead[2]),
+                                         last_side[2] - ahead[2] * (last_side[0] * ahead[0] + last_side[1] * ahead[1] + last_side[2] * ahead[2])};
+            side = Unit(side, Unit({ahead[1], -ahead[0], 0.0f}, Unit({0.0f, ahead[2], -ahead[1]}, {1.0f, 0.0f, 0.0f})));
+            last_side = side;
+            const std::array<float, 3> up = {ahead[1] * side[2] - ahead[2] * side[1], ahead[2] * side[0] - ahead[0] * side[2], ahead[0] * side[1] - ahead[1] * side[0]};
+            along += Distance(before, at) / std::max(2.0f * 3.14159265f * r0, 1e-4f);
+            before = at;
+            const float radius = r0 * (1.0f - 0.5f * t);
+            for (int k = 0; k <= sides; k++) {
+                const float angle = 2.0f * 3.14159265f * static_cast<float>(k) / static_cast<float>(sides);
+                const std::array<float, 3> n = {side[0] * std::cos(angle) + up[0] * std::sin(angle), side[1] * std::cos(angle) + up[1] * std::sin(angle),
+                                                side[2] * std::cos(angle) + up[2] * std::sin(angle)};
+                limbs.positions.push_back({at[0] + n[0] * radius, at[1] + n[1] * radius, at[2] + n[2] * radius});
+                limbs.normals.push_back(n);
+                limbs.uvs.push_back({static_cast<float>(k) / static_cast<float>(sides), along});
+                limbs.occlusion.push_back(0.45f + 0.35f * t); // deeper in the leaves towards the lobe
+            }
+        }
+        const auto ring = static_cast<std::uint32_t>(sides + 1);
+        for (int i = 0; i < steps; i++) {
+            for (int k = 0; k < sides; k++) {
+                const std::uint32_t a = first + static_cast<std::uint32_t>(i) * ring + static_cast<std::uint32_t>(k);
+                const std::uint32_t b = a + 1;
+                const std::uint32_t c = a + ring;
+                const std::uint32_t d = c + 1;
+                limbs.indices.insert(limbs.indices.end(), {a, c, b, b, c, d});
+            }
+        }
+    }
+    return limbs;
+}
 
 void SetRules(std::vector<Rule> rules) {
     const std::scoped_lock guard(g_lock);
@@ -353,6 +613,25 @@ void Find(render::Draw3DVisual &visual) {
         return;
     }
     const std::vector<Tree> trees = SplitCards(visual, usable, [&](int texture) { return pictures.at(texture); });
+    // Its triangles on the crowns' pictures that aren't cards: a tree's trunk and branches, joined to its crown once the model is built.
+    std::vector<Triangle> trunk;
+    for (const render::Draw3DStrip &strip : visual.strips) {
+        if (strip.stood_in || strip.texture < 0 || strip.own_texture ||
+            std::ranges::none_of(usable, [&](const Rule &rule) { return rule.picture == pictures.at(strip.texture); })) {
+            continue;
+        }
+        for (std::uint32_t i = strip.first_index; i + 2 < strip.first_index + strip.index_count; i += 3) {
+            Triangle triangle{};
+            for (int c = 0; c < 3; c++) {
+                const float *p = visual.vertices[visual.indices[i + static_cast<std::uint32_t>(c)]].position;
+                triangle[static_cast<std::size_t>(c)] = {p[0], p[1], p[2]};
+            }
+            trunk.push_back(triangle);
+        }
+    }
+    if (!trunk.empty() && g_loading) {
+        g_trunks[&visual] = std::move(trunk);
+    }
     if (trees.empty()) {
         return;
     }
@@ -364,13 +643,117 @@ void Find(render::Draw3DVisual &visual) {
                                  .fit = Fit(MadeFor(rule.model)->low, MadeFor(rule.model)->high, box),
                                  .far_fit = Fit(MadeFor(rule.model)->far_low, MadeFor(rule.model)->far_high, box),
                                  .middle = {0.5f * (box.low[0] + box.high[0]), 0.5f * (box.low[1] + box.high[1]), 0.5f * (box.low[2] + box.high[2])},
-                                 .width = std::max(box.high[0] - box.low[0], box.high[2] - box.low[2])});
+                                 .width = std::max(box.high[0] - box.low[0], box.high[2] - box.low[2]),
+                                 .low = box.low,
+                                 .high = box.high});
         if (Tracing()) {
             std::println(stderr, "crowns: a tree of {} ({:.2f} {:.2f} {:.2f} {:.2f}) at ({:.1f} {:.1f} {:.1f}) to ({:.1f} {:.1f} {:.1f})", rule.picture, rule.region[0],
                          rule.region[1], rule.region[2], rule.region[3], box.low[0], box.low[1], box.low[2], box.high[0], box.high[1], box.high[2]);
         }
     }
+    if (g_loading) {
+        g_waiting[&visual] = crowns;
+    }
     visual.stand_in = std::move(crowns);
+}
+
+void BeginModel() {
+    const std::scoped_lock guard(g_lock);
+    g_trunks.clear();
+    g_waiting.clear();
+    g_loading = true;
+}
+
+void Connect(std::span<const Framed> frames) {
+    const std::scoped_lock guard(g_lock);
+    if (!g_waiting.empty()) {
+        // Every frame's trunk pieces, placed in the model at rest.
+        struct Piece {
+            std::vector<Triangle> triangles;
+            Matrix                world;
+        };
+        std::vector<Piece> pieces;
+        for (const Framed &frame : frames) {
+            const render::Draw3DVisual *visual = render::Draw3DFindVisual(frame.block);
+            if (const auto found = g_trunks.find(visual); visual != nullptr && found != g_trunks.end()) {
+                for (std::vector<Triangle> &piece : Pieces(found->second)) {
+                    pieces.push_back({std::move(piece), frame.world});
+                }
+            }
+        }
+        for (const Framed &frame : frames) {
+            const render::Draw3DVisual *visual = render::Draw3DFindVisual(frame.block);
+            const auto                  waiting = g_waiting.find(visual);
+            if (visual == nullptr || waiting == g_waiting.end()) {
+                continue;
+            }
+            const std::optional<Matrix> back = data::pack_models::Inverse(frame.world);
+            if (!back) {
+                continue;
+            }
+            // Each piece of trunk the tree's whose box its top stands in, nearest the box's middle: in the crown's frame's space.
+            std::vector<std::vector<std::array<float, 3>>> corners(waiting->second->trees.size());
+            for (const Piece &piece : pieces) {
+                const Matrix          to_crown = data::pack_models::Multiply(*back, piece.world);
+                std::vector<std::array<float, 3>> placed;
+                std::array<float, 3> top{0.0f, std::numeric_limits<float>::lowest(), 0.0f};
+                for (const Triangle &triangle : piece.triangles) {
+                    for (const auto &corner : triangle) {
+                        placed.push_back(Apply(to_crown, corner));
+                        if (placed.back()[1] > top[1]) {
+                            top = placed.back();
+                        }
+                    }
+                }
+                int   owner = -1;
+                float nearest = std::numeric_limits<float>::max();
+                for (std::size_t t = 0; t < waiting->second->trees.size(); t++) {
+                    const Placed &tree = waiting->second->trees[t];
+                    const float   margin = 0.1f * tree.width;
+                    if (top[0] < tree.low[0] - margin || top[0] > tree.high[0] + margin || top[2] < tree.low[2] - margin || top[2] > tree.high[2] + margin ||
+                        top[1] > tree.high[1] || top[1] < tree.low[1] - 0.5f * (tree.high[1] - tree.low[1])) {
+                        continue;
+                    }
+                    const float d = std::hypot(top[0] - tree.middle[0], top[2] - tree.middle[2]);
+                    if (d < nearest) {
+                        nearest = d;
+                        owner = static_cast<int>(t);
+                    }
+                }
+                if (owner >= 0) {
+                    corners[static_cast<std::size_t>(owner)].insert(corners[static_cast<std::size_t>(owner)].end(), placed.begin(), placed.end());
+                }
+            }
+            for (std::size_t t = 0; t < waiting->second->trees.size(); t++) {
+                Placed &tree = waiting->second->trees[t];
+                const std::vector<Tip> tips = Tips(corners[t]);
+                if (tips.empty() || !tree.made->limb_material || tree.made->lobes.empty()) {
+                    continue;
+                }
+                // For each level, into its lobes as that level is fitted.
+                const auto grow = [&](const Matrix &fit, int sides, int steps) {
+                    std::vector<std::array<float, 4>> lobes;
+                    for (const auto &lobe : tree.made->lobes) {
+                        const std::array<float, 3> at = Apply(fit, {lobe[0], lobe[1], lobe[2]});
+                        lobes.push_back({at[0], at[1], at[2], lobe[3]});
+                    }
+                    data::pack_models::Primitive limbs = GrowLimbs(tips, lobes, sides, steps);
+                    limbs.material = tree.made->limb_material;
+                    return game::pack_model_draw::Extra(tree.made->near, std::move(limbs));
+                };
+                tree.limbs = grow(tree.fit, 6, 7);
+                if (tree.made->far) {
+                    tree.far_limbs = grow(tree.far_fit, 4, 4);
+                }
+                if (Tracing()) {
+                    std::println(stderr, "crowns: a tree's limbs grown from {} tips of its trunk", tips.size());
+                }
+            }
+        }
+    }
+    g_trunks.clear();
+    g_waiting.clear();
+    g_loading = false;
 }
 
 } // namespace dc::game::crowns

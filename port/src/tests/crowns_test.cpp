@@ -4,6 +4,7 @@
 #include <gtest/gtest.h>
 
 #include <array>
+#include <cmath>
 #include <string>
 #include <vector>
 
@@ -98,6 +99,75 @@ TEST(Crowns, APictureMayHoldSeveralCrowns) {
     }
     EXPECT_EQ(visual.strips.size(), 1u) << "every card stood in, the strip all cards";
     EXPECT_TRUE(visual.strips[0].stood_in);
+}
+
+float Distance(const std::array<float, 3> &a, const std::array<float, 3> &b) {
+    return std::sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]));
+}
+
+// A ring of corners round a point, as a trunk's or branch's cross-section.
+void Ring(std::vector<std::array<float, 3>> &corners, float x, float y, float z, float radius) {
+    for (int k = 0; k < 6; k++) {
+        const float angle = 6.2831853f * static_cast<float>(k) / 6.0f;
+        corners.push_back({x + radius * std::cos(angle), y, z + radius * std::sin(angle)});
+    }
+}
+
+// A trunk 10 tall, 1 thick, and a branch off it ending higher, beside it: two tips, the branch's first, each its own way and thickness.
+TEST(Crowns, ATreesTipsAreItsTrunksAndBranchesEnds) {
+    std::vector<std::array<float, 3>> corners;
+    Ring(corners, 0.0f, 0.0f, 0.0f, 1.0f);
+    Ring(corners, 0.0f, 5.0f, 0.0f, 0.9f);
+    Ring(corners, 0.0f, 10.0f, 0.0f, 0.8f);
+    Ring(corners, 1.5f, 7.0f, 0.0f, 0.5f);
+    Ring(corners, 5.0f, 11.0f, 0.0f, 0.4f);
+    const auto tips = dc::game::crowns::Tips(corners);
+    ASSERT_EQ(tips.size(), 2u);
+    EXPECT_NEAR(tips[0].at[1], 11.0f, 1e-4f) << "the branch's end, the highest";
+    EXPECT_GT(tips[0].at[0], 4.0f);
+    EXPECT_GT(tips[0].toward[0], 0.3f) << "growing out the way the branch leans";
+    EXPECT_NEAR(tips[1].at[1], 10.0f, 1e-4f) << "the trunk's top";
+    EXPECT_GT(tips[1].toward[1], 0.9f) << "growing up";
+    EXPECT_GT(tips[1].thickness, tips[0].thickness) << "the trunk thicker than the branch";
+    EXPECT_TRUE(dc::game::crowns::Tips(std::vector<std::array<float, 3>>(3, {0, 0, 0})).empty()) << "too few corners";
+}
+
+// Limbs from a tip into each lobe, branching: the nearer lobe's limb from the tip, the farther one's forking from the end of that limb (it's
+// nearer than the tip), thinner.
+TEST(Crowns, LimbsBranchFromTheTipsIntoTheLobes) {
+    const std::vector<dc::game::crowns::Tip>    tips = {{.at = {0, 10, 0}, .toward = {0, 1, 0}, .thickness = 1.0f}};
+    const std::vector<std::array<float, 4>>     lobes = {{4, 16, 0, 2}, {-3, 15, 2, 2}};
+    const auto limbs = dc::game::crowns::GrowLimbs(tips, lobes, 6, 7);
+    ASSERT_EQ(limbs.positions.size(), 2u * 8u * 7u);
+    EXPECT_EQ(limbs.indices.size(), 2u * 7u * 6u * 6u);
+    EXPECT_EQ(limbs.normals.size(), limbs.positions.size());
+    EXPECT_EQ(limbs.uvs.size(), limbs.positions.size());
+    EXPECT_EQ(limbs.occlusion.size(), limbs.positions.size());
+    const auto ring_middle = [&](std::size_t limb, std::size_t ring) {
+        std::array<float, 3> middle{};
+        for (std::size_t k = 0; k < 6; k++) {
+            const auto &p = limbs.positions[(limb * 8u + ring) * 7u + k];
+            middle = {middle[0] + p[0] / 6.0f, middle[1] + p[1] / 6.0f, middle[2] + p[2] / 6.0f};
+        }
+        return middle;
+    };
+    // The first: round the tip, a little inside it, nearly as thick; most of the way (0.8) to the nearer lobe's middle.
+    for (std::size_t k = 0; k < 7; k++) {
+        EXPECT_NEAR(std::hypot(limbs.positions[k][0], limbs.positions[k][2]), 0.9f, 0.05f) << "nearly the tip's thickness";
+    }
+    EXPECT_NEAR(ring_middle(0, 0)[1], 9.1f, 0.05f);
+    const auto first_end = ring_middle(0, 7);
+    EXPECT_NEAR(first_end[0], -2.4f, 0.05f);
+    EXPECT_NEAR(first_end[1], 14.0f, 0.05f);
+    EXPECT_NEAR(first_end[2], 1.6f, 0.05f);
+    // The second forks from the first's end, most of the way to the farther lobe's middle, thinner.
+    EXPECT_LT(Distance(ring_middle(1, 0), first_end), 0.5f);
+    const auto second_end = ring_middle(1, 7);
+    EXPECT_NEAR(second_end[0], 2.72f, 0.05f);
+    EXPECT_NEAR(second_end[1], 15.6f, 0.05f);
+    const auto &rim = limbs.positions[8u * 7u];
+    EXPECT_LT(Distance(rim, ring_middle(1, 0)), 0.5f) << "thinner than the trunk's limb";
+    EXPECT_TRUE(dc::game::crowns::GrowLimbs({}, lobes, 6, 7).positions.empty());
 }
 
 TEST(Crowns, APieceWithoutCardsIsLeftAsItIs) {

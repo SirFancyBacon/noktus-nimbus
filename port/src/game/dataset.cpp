@@ -25,6 +25,7 @@
 #include "mathutil.hpp"
 #include "mds.hpp"
 #include "data/pack_models.hpp"
+#include "crowns.hpp"
 #include "mdt.hpp"
 #include "model_data.hpp"
 #include "pack_model_draw.hpp"
@@ -723,6 +724,7 @@ CFrameVu1 *LoadMDSFile(u_int *data, CDataAlloc2<1> *alloc, int attr, char **doub
 
     u_char *block = alloc->Alloc(static_cast<int>(object_num * sizeof(CFrameVu1) / 16));
     auto   *frames = new (block) CFrameVu1[object_num];
+    crowns::BeginModel(); // what Find keeps of this model's frames, for Connect below
 
     for (u_int i = 0; i < object_num; i++) {
         const data::model_scenes::Frame &document = scene->frames[i];
@@ -789,6 +791,21 @@ CFrameVu1 *LoadMDSFile(u_int *data, CDataAlloc2<1> *alloc, int attr, char **doub
                 }
             }
         }
+    }
+    {
+        // Generated crowns (game/crowns.hpp) joined to the model's own trunks: each frame where it stands at rest.
+        std::vector<crowns::Framed>        framed;
+        std::vector<data::pack_models::Matrix> worlds(object_num);
+        for (u_int i = 0; i < object_num; i++) {
+            data::pack_models::Matrix local{};
+            std::memcpy(local.data(), scene->frames[i].matrix.data(), sizeof(local));
+            const int parent = scene->frames[i].parent;
+            worlds[i] = parent >= 0 && static_cast<u_int>(parent) < i ? data::pack_models::Multiply(worlds[static_cast<std::size_t>(parent)], local) : local;
+            if (frames[i].visual != nullptr) {
+                framed.push_back({frames[i].visual->vu_data, worlds[i]});
+            }
+        }
+        crowns::Connect(framed);
     }
     if (pack_identity) {
         const bool item_model = data::pack_models::ScopedItemModel().has_value();

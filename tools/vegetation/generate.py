@@ -34,13 +34,17 @@ def make(name: str, kind: dict, out: Path) -> dict:
         gltf.Material('leaves', leaves, cutout=True, double_sided=True, foliage=True, transmission=0.35),
         gltf.Material('bark', wood, cutout=False, double_sided=False),
     ]
+    # Each level's leaves (lodN) and limbs (lodN_limbs) apart: where the game's own tree has a trunk, its limbs are grown from the trunk's
+    # tips to the lobes (the "lobe" markers) in their place.
     levels = []
     notes = {}
     for level in (0, 1):
         leaf_mesh, limb_mesh, note = crown(kind['seeds']['crown'], kind['crown'], leaves.notes['rects'], level)
-        levels.append(gltf.Level(f'lod{level}', [(leaf_mesh.arrays(), 0), (limb_mesh.arrays(), 1)]))
+        levels.append(gltf.Level(f'lod{level}', [(leaf_mesh.arrays(), 0)]))
+        levels.append(gltf.Level(f'lod{level}_limbs', [(limb_mesh.arrays(), 1)]))
         notes[f'lod{level}'] = note
-    gltf.write(folder / 'crown.gltf', materials, levels)
+    markers = [('lobe', at, size) for at, size in notes['lod0']['lobes']]
+    gltf.write(folder / 'crown.gltf', materials, levels, markers=markers)
     return notes
 
 
@@ -51,7 +55,7 @@ def main() -> int:
     args = parser.parse_args()
     for name, kind in KINDS.items():
         notes = make(name, kind, args.out)
-        print(name, json.dumps({level: {k: v for k, v in note.items() if 'triangles' in k} for level, note in notes.items()}))
+        print(name, json.dumps({level: {k: v for k, v in note.items() if 'triangles' in k} for level, note in notes.items()}), len(notes['lod0']['lobes']), 'lobes')
         if args.gallery:
             from vegetation.preview import render
             from PIL import Image

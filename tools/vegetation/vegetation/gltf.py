@@ -34,8 +34,10 @@ def _png(array: np.ndarray, path: Path) -> None:
     Image.fromarray((np.clip(array, 0, 1) * 255 + 0.5).astype(np.uint8), 'RGBA').save(path, optimize=True)
 
 
-def write(path: Path, materials: list[Material], levels: list[Level], extras: dict | None = None) -> None:
-    """Writes path (.gltf) and, beside it, path's stem .bin and each material's pictures. Each level is a node of its own, named so."""
+def write(path: Path, materials: list[Material], levels: list[Level], extras: dict | None = None,
+          markers: list[tuple[str, list[float], float]] | None = None) -> None:
+    """Writes path (.gltf) and, beside it, path's stem .bin and each material's pictures. Each level is a node of its own, named so; each
+    marker an empty node (its name, where it stands and how large it is, as its translation and uniform scale)."""
     path = Path(path)
     stem = path.stem
     blob = bytearray()
@@ -102,6 +104,8 @@ def write(path: Path, materials: list[Material], levels: list[Level], extras: di
             primitives.append({'attributes': attributes, 'indices': accessor(arrays['indices'], 'SCALAR', 5125, 34963), 'material': material, 'mode': 4})
         meshes.append({'name': level.name, 'primitives': primitives})
         nodes.append({'name': level.name, 'mesh': len(meshes) - 1})
+    for name, at, size in markers or []:
+        nodes.append({'name': name, 'translation': [float(v) for v in at], 'scale': [size, size, size]})
 
     document = {
         'asset': {'version': '2.0', 'generator': 'noktus-nimbus tools/vegetation'},

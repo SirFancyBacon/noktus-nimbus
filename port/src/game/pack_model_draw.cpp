@@ -347,6 +347,9 @@ public:
 
     std::vector<std::unique_ptr<Piece>> pieces;
 
+    const std::shared_ptr<const Model>    &model() const { return model_; }
+    const std::shared_ptr<const Pictures> &pictures() const { return pictures_; }
+
     void Draw(const float model[4][4], const RenderInfo &info, int program) const override {
         for (const std::unique_ptr<Piece> &piece : pieces) {
             render::Draw3DDrawVisual(piece->visual, model, info, program);
@@ -382,6 +385,36 @@ std::vector<std::shared_ptr<const render::Draw3DReplacement>> Standalone(std::sh
         }
     }
     return drawings;
+}
+
+std::shared_ptr<const render::Draw3DReplacement> Extra(const std::shared_ptr<const render::Draw3DReplacement> &sibling,
+                                                       data::pack_models::Primitive primitive) {
+    const auto *placed = dynamic_cast<const Placed *>(sibling.get());
+    if (placed == nullptr || primitive.positions.empty() || primitive.indices.empty()) {
+        return nullptr;
+    }
+    // A model of its own around the mesh, with the sibling's materials and its pictures' names (their pixels are made already).
+    Model model;
+    model.file = placed->model()->file;
+    model.materials = placed->model()->materials;
+    for (const data::pack_models::Picture &picture : placed->model()->pictures) {
+        data::pack_models::Picture named;
+        named.game_texture = picture.game_texture;
+        named.width = picture.width;
+        named.height = picture.height;
+        named.path = picture.path;
+        model.pictures.push_back(std::move(named));
+    }
+    data::pack_models::Node node;
+    node.local = kIdentity;
+    model.nodes.push_back(node);
+    data::pack_models::Mesh mesh;
+    mesh.node = 0;
+    mesh.primitives.push_back(std::move(primitive));
+    model.meshes.push_back(std::move(mesh));
+    auto drawing = std::make_shared<Placed>(placed->model(), placed->pictures());
+    drawing->pieces.push_back(Build(model, 0, Kind::Placed, {kIdentity}, *placed->pictures(), nullptr, 0));
+    return drawing;
 }
 
 std::array<std::array<float, 3>, 2> PlacedBox(const Model &model, std::string_view node) {

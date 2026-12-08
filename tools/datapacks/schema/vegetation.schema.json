@@ -36,10 +36,10 @@
             }
           },
           "model": {
-            "description": "The generated crown, a glTF from the data's root (a pack's): its nearest level the node \"lod0\", fitted to each tree's cards (its box onto theirs, +y up); \"lod1\", where it has one, in Georama's view once the crown is narrower than an eighth of its distance.",
+            "description": "The generated crown, a glTF from the data's root (a pack's): its nearest level the node \"lod0\", fitted to each tree's cards (its box onto theirs, +y up); \"lod1\", where it has one, in Georama's view once the crown is narrower than an eighth of its distance; \"lod0_limbs\" and \"lod1_limbs\", its limbs where the tree's own trunk isn't found; \"lobe\" nodes (translation its middle, scale its size) for limbs grown from the trunk, in lod0_limbs' material. docs/VEGETATION.md.",
             "type": "string",
             "pattern": "^[^\\\\:]+\\.(gltf|glb)$",
-            "patternErrorMessage": "Should be the generated crown, a glTF from the data's root (a pack's): its nearest level the node \"lod0\", fitted to each tree's cards (its box onto theirs, +y up); \"lod1\", where it has one, in Georama's view once the crown is narrower than an eighth of its distance."
+            "patternErrorMessage": "Should be the generated crown, a glTF from the data's root (a pack's): its nearest level the node \"lod0\", fitted to each tree's cards (its box onto theirs, +y up); \"lod1\", where it has one, in Georama's view once the crown is narrower than an eighth of its distance; \"lod0_limbs\" and \"lod1_limbs\", its limbs where the tree's own trunk isn't found; \"lobe\" nodes (translation its middle, scale its size) for limbs grown from the trunk, in lod0_limbs' material. docs/VEGETATION.md."
           }
         },
         "required": [

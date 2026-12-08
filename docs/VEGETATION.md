@@ -17,6 +17,15 @@ trees' other levels of detail show. With the pack on, each is drawn with a gener
   picture is built.
 - **Fitted to each tree:** the crown model's box (each level's own, where its meshes stand) onto the tree's cards' box, so it stands where
   the game's crown stood, on the game's trunk, as wide and tall; a crown is at least half as deep as it is wide (cards all in one upright plane say nothing of its depth).
+- **Grown from the game's own trunk** (`game::crowns::Connect`, once the tree's model is built): each piece of the model's trunk on the
+  crowns' picture (its triangles that aren't cards, in other frames or the crown's own) placed where it stands in the model, and given to
+  the tree whose box its top stands under. Its tips (`Tips`: its trunk's and branches' ends, corners with nothing rising above them, each
+  with the way it grows and how thick it is) are where the crown's limbs start: limbs branch from them into the generated crown's lobes
+  (`GrowLimbs`, the model's `lobe` markers fitted with it), each lobe from the nearest point grown so far, a tip or a limb's end in another
+  lobe, so the limbs fork from lobe to lobe through the crown, carrying on each branch's way, thinner at each fork, and stopping short of
+  the lobes' middles inside the leaves; grown again into the next level's lobes as it's fitted, for Georama. Drawn with the model's bark
+  (`pack_model_draw::Extra`). A tree without a trunk found keeps the model's own limbs. Only the frames of a model being loaded
+  (`LoadMDSFile`, `BeginModel` to `Connect`) are joined so.
 - **Drawn with the piece** (`render::Draw3DStandIn`): while it draws, the piece's stood-in strips are left out and the crowns drawn at the
   piece's matrix, in its shadows too. Walking through the town, always at its nearest level; in Georama's view, a crown narrower than an
   eighth of its distance from the eye is drawn at its next level (`lod1`).
@@ -38,9 +47,11 @@ trees' other levels of detail show. With the pack on, each is drawn with a gener
   in the game's colour encoding: 0.7 darkens the light to about 0.46), lighter and yellower out on top, and each lobe its own tone, the
   higher ones lighter, for the crown's light and dark patches. Occlusion deeper in, lower down and in the creases between lobes; a tenth of
   the cards deep inside its upper part, dark, seen through its gaps. 1,000 cards (2,000 triangles) at `lod0`, 400 at `lod1`.
-- **Limbs:** tapered from a root inside the crown's lower middle, up and then out to each lobe, a twig on into it, all within the leaves;
-  bark painted ridged and mossy. Nothing hangs under the crown: the game's trunk, wherever it stands under it, reaches up into the leaves.
-- 2,880 triangles at `lod0` (a tree may take up to 3,000), 1,040 at `lod1`.
+- **Limbs** (`lodN_limbs`, where the tree's own trunk isn't found): tapered from a root inside the crown's lower middle, up and then out
+  to each lobe, a twig on into it, all within the leaves; bark painted ridged and mossy.
+- **Lobes:** each an empty node named `lobe`, its translation the lobe's middle and its scale its size, for limbs grown at run time.
+- Leaves 2,000 triangles at `lod0`, 800 at `lod1`; its own limbs 880 and 240; limbs grown from a trunk 84 triangles a lobe (840 for its ten
+  lobes). A tree may take up to 3,000.
 
 The second uv set holds each vertex's wind weights (how far it sways with its branch, how much it flutters), for swaying crowns later; the
 game doesn't move them yet.
@@ -66,7 +77,9 @@ The atlas's small flowering bush (`[0.375, 0.5, 0.625, 0.75]`) stays the game's:
 
 - `picture`: as packs name pictures (its first level's path without its extension, as `export-png` writes it).
 - `region`: u0, v0, u1, v1 of the picture, v down it; two crowns' regions of one picture don't overlap.
-- `model`: a glTF from the data's root, a pack's own: the node `lod0` at least, `lod1` if it has one, +y up.
+- `model`: a glTF from the data's root, a pack's own, +y up: the node `lod0` (its leaves) at least; `lod1` if it has one; `lod0_limbs` and
+  `lod1_limbs`, the limbs drawn where the tree's trunk isn't found; `lobe` markers for limbs grown from it, and the limbs' material that of
+  `lod0_limbs`.
 
 Read at start-up from the highest-priority pack holding one; the game ships none, so without the pack its crowns are the game's. A pack may
 make its own crowns, or other trees' rules, as one document replacing the pack's.
