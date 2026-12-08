@@ -21,14 +21,15 @@ struct PathMap {
 
 /** How far into the picture, as a share of its longer side, its edge's distance reaches 1 (green 255); out from it as far, 0. */
 inline constexpr float kPathEdgeReach = 0.1f;
-/** How far in from its edge, as a share of the picture's longer side, its ground has fallen from the grass's level to the path's. */
-inline constexpr float kPathFall = 0.06f;
-/** How high the path's ground stands where it has fallen, 0 the deepest (MeshDraw::path_map's red). */
-inline constexpr float kPathFloor = 0.5f;
+/** How far in from its edge, as a share of the picture's longer side, its bank rises from its foot to its top. */
+inline constexpr float kPathFall = 0.04f;
+/** How high its bank's foot stands, at its edge, of its top (1); 0 the deepest the map can say (MeshDraw::path_map's red). */
+inline constexpr float kPathFloor = 0.45f;
 
 /**
- * The map of a picture (RGBA, one byte each, width by height): where its alpha is at least half, the dirt. Red: 1 at its edge and outside it,
- * falling over kPathFall to kPathFloor inside, its stones and ruts (the picture's brightness, less a wide blur of it) raising and lowering it there.
+ * The map of a picture (RGBA, one byte each, width by height): where its alpha is at least half, the dirt, as a layer of earth. Red: its bank's
+ * foot (kPathFloor) at its edge and outside it, rising over kPathFall to its top (1) inside, its stones and ruts (the picture's brightness, less a
+ * wide blur of it) raising and lowering the top.
  * Green: 0.5 on the edge, 1 kPathEdgeReach inside, 0 as far out. Empty for an empty picture.
  */
 PathMap MakePathMap(std::span<const std::uint8_t> rgba, std::uint32_t width, std::uint32_t height);

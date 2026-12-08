@@ -1,6 +1,6 @@
 // A path's ground (MeshDraw::path_map), shared by the scene's draw of it (draw2d.frag, MESH) and the ground grass's map (ground_map.frag), so the
-// dirt's edge and where the grass stops are one line. The path map, at the path picture's own uvs: red how high the ground stands (1 the grass's
-// level, at the dirt's edge; less into the dirt, with its stones and ruts), green how far inside the picture's edge (0.5 on it, 1 a tenth of the
+// dirt's edge and where the grass stops are one line. The path map, at the path picture's own uvs: red how high its earth stands (1 its top, falling
+// over its bank to the floor at its edge, its stones and ruts on top), green how far inside the picture's edge (0.5 on it, 1 a tenth of the
 // picture's width in, 0 as far out).
 
 // A value noise at the picture's uvs: smooth, its lattice 1/16 of the picture, and a finer one at 1/48 for a ragged line. -1 to 1.
@@ -29,4 +29,13 @@ float PathCoverage(float edge, vec2 uv) {
     const float inside = (edge - 0.5) * 2.0;            // 0 on the edge, 1 a tenth of the picture in
     const float eaten = 0.2 + 0.2 * PathNoise(uv);      // how far in the dirt gives way to the grass: 0 to 0.4
     return smoothstep(eaten, eaten + 0.24, inside);
+}
+
+// The light on a path's earth by its height (red) and how far inside its edge (green): its bank's foot in its own shadow, a light lip where the
+// bank tops out (near the edge only, not on the stones and ruts of its top), the top as drawn.
+float PathShade(float height, float edge) {
+    const float up_the_bank = smoothstep(0.45, 0.95, height);
+    const float bank = 1.0 - smoothstep(0.72, 0.85, edge); // the bank is the picture's first 4% in, green 0.7
+    const float lip = smoothstep(0.8, 0.93, height) * (1.0 - smoothstep(0.93, 1.0, height)) * bank;
+    return mix(0.6, 1.0, up_the_bank) + 0.12 * lip;
 }

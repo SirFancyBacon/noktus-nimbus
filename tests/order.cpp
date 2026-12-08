@@ -243,6 +243,20 @@ int main() {
         tick.passes.back() = noktus::Pass::Sky;
         Check("nor past the interface's own meshes, and the sky's own never move", Order(tick) == std::vector<std::uint32_t>{0, 1, 2, 3, 4, 5});
     }
+    {
+        Tick tick;
+        Mesh(tick, DrawClass::Opaque, true, true, 1.0f); // 0 the ground
+        Mesh(tick, DrawClass::Opaque, true, true, 0.5f); // 1 a character
+        tick.passes.back() = noktus::Pass::Characters;
+        Mesh(tick, DrawClass::Cutout);                   // 2 the grass
+        tick.meshes.back().grass = true;
+        Mesh(tick, DrawClass::Decal, false);             // 3 another decal
+        Mesh(tick, DrawClass::Decal, false);             // 4 a path's ground
+        tick.meshes.back().draw.path_map = noktus::TextureId{9};
+        Mesh(tick, DrawClass::Cutout);                   // 5 a fence
+        Check("a path's ground follows the ground's own draws, before the grass and what stands on it",
+              Order(tick) == std::vector<std::uint32_t>{0, 5, 4, 1, 2, 3});
+    }
     std::puts(g_failures == 0 ? "order: passed" : "order: FAILED");
     return g_failures == 0 ? 0 : 1;
 }

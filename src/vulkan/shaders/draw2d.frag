@@ -13,6 +13,9 @@ layout(set = 0, binding = 10) uniform sampler2D detail_occlusion; // with kObjec
 layout(set = 0, binding = 12) uniform sampler2D path_map;         // with kObjectPath: a path's ground, its height and its edge (path.glsl)
 #include "path.glsl"
 #endif
+#ifdef PROJECT
+layout(set = 0, binding = 4) uniform sampler2D scene_depth; // a path's ground laid onto the ground under it: the scene's, attached read-only meanwhile
+#endif
 #ifdef REFRACT
 layout(set = 0, binding = 4) uniform sampler2D scene_depth; // the scene's, attached read-only meanwhile
 layout(set = 0, binding = 5) uniform sampler2D reflection;  // with kWaterPlanar: the scene drawn again, mirrored in the water's plane
@@ -181,27 +184,99 @@ vec3 Normal() {
     return tilted_length > 1e-6 ? tilted / tilted_length : normal;
 }
 
-// A path's ground seen with depth (kObjectPath): where the eye's ray, entering the surface at uv, meets the path map's ground below it (parallax
-// occlusion mapping), object.detail.z deep at the most (where the map's red is 0). The surface stays where it is, so feet and silhouettes don't move.
-// The tangent frame is the triangle's place and uvs across the screen, in the eye's space, as the normal map's; derivatives given before any branch.
-vec2 PathParallax(vec2 uv, vec3 place_across, vec3 place_down, vec2 uv_across, vec2 uv_down) {
+// A path's surface frame, in the eye's space: the eye's units for each unit of u and of v along it, and its normal, facing the eye. False where it
+// has none (no place in the eye's space, or a triangle seen edge on). From the triangle's place and uvs across the screen, as the normal map's;
+// derivatives given before any branch.
+bool PathFrame(vec3 place_across, vec3 place_down, vec2 uv_across, vec2 uv_down, out vec3 along_u, out vec3 along_v, out vec3 normal) {
+    along_u = vec3(0.0);
+    along_v = vec3(0.0);
+    normal = vec3(0.0);
     const float determinant = uv_across.x * uv_down.y - uv_across.y * uv_down.x;
-    if (abs(determinant) < 1e-12 || object.detail.z <= 0.0) {
-        return uv;
+    if ((object.flags & kObjectPathDepth) == 0u || abs(determinant) < 1e-12 || length(v_eye) < 1e-6) {
+        return false;
     }
-    const vec3 along_u = (place_across * uv_down.y - place_down * uv_across.y) / determinant; // the eye's units for each unit of u
-    const vec3 along_v = (place_down * uv_across.x - place_across * uv_down.x) / determinant;
-    vec3       normal = cross(along_u, along_v);
+    along_u = (place_across * uv_down.y - place_down * uv_across.y) / determinant;
+    along_v = (place_down * uv_across.x - place_across * uv_down.x) / determinant;
+    normal = cross(along_u, along_v);
     const float normal_length = length(normal);
-    const float eye_distance = length(v_eye);
-    if ((object.flags & kObjectPathDepth) == 0u || normal_length < 1e-12 || eye_distance < 1e-6) {
-        return uv;
+    if (normal_length < 1e-12) {
+        return false;
     }
     normal /= normal_length;
-    const vec3 view = v_eye / eye_distance;
-    if (dot(normal, view) > 0.0) {
+    if (dot(normal, v_eye) > 0.0) {
         normal = -normal;
     }
+    return true;
+}
+
+// How far in uvs a step along the surface is (sideways, in the eye's space).
+vec2 PathUv(vec3 sideways, vec3 along_u, vec3 along_v) {
+    const float uu = dot(along_u, along_u);
+    const float uv_ = dot(along_u, along_v);
+    const float vv = dot(along_v, along_v);
+    const float gram = uu * vv - uv_ * uv_;
+    if (abs(gram) < 1e-20) {
+        return vec2(0.0);
+    }
+    const float su = dot(sideways, along_u);
+    const float sv = dot(sideways, along_v);
+    return vec2(vv * su - uv_ * sv, uu * sv - uv_ * su) / gram;
+}
+
+#ifdef PROJECT
+// How nearly the ground under a path must face as the path does, the cosine between them: slopes under a flat piece, not walls.
+const float kPathFacing = 0.6;
+
+// The scene's depth at a pixel, in the eye's space, through the unjittered projection: true of its distance along the eye's z, its place across
+// the picture half a pixel out at most.
+vec3 PathDepthPoint(ivec2 pixel, vec2 size) {
+    const float depth = texelFetch(scene_depth, pixel, 0).r;
+    const vec4  eye = point_lights.inverse_projection * vec4((vec2(pixel) + 0.5) / size * 2.0 - 1.0, depth, 1.0);
+    return eye.xyz / eye.w;
+}
+
+// The nearer of a pixel's two neighbours' steps, one way: across the edge of something standing on the ground, the far side is the ground's.
+vec3 PathDepthStep(vec3 centre, ivec2 pixel, ivec2 way, ivec2 last, vec2 size) {
+    const vec3 ahead = PathDepthPoint(clamp(pixel + way, ivec2(0), last), size) - centre;
+    const vec3 behind = centre - PathDepthPoint(clamp(pixel - way, ivec2(0), last), size);
+    return abs(ahead.z) < abs(behind.z) ? ahead : behind;
+}
+
+// A path's ground laid onto the ground under it: the ground at this pixel is the scene's depth here, and the picture is moved to where that
+// ground lies along the path's plane, so the path lies on its bumps and slopes and never hovers over it. What stands further off the plane than
+// object.detail.w (a step, a bridge over it), or faces another way than the path (a wall, a post's side), isn't the ground under the path:
+// false, left as it is. The ground pass's own draws (the ground and the parts placed on it) are all that's in the depth when it's drawn
+// (OrderPlan), so feet, the grass and characters aren't laid over; a placed part's level face near the path's plane is.
+bool PathProject(inout vec2 uv, inout vec3 at, vec3 along_u, vec3 along_v, vec3 normal) {
+    const vec2  size = vec2(textureSize(scene_depth, 0));
+    const ivec2 pixel = ivec2(gl_FragCoord.xy);
+    const ivec2 last = ivec2(size) - 1;
+    const vec3  centre = PathDepthPoint(pixel, size);
+    // On the path's own ray (this pixel's, as it was drawn, jittered): the depth's distance along it alone, which the jitter doesn't move.
+    if (abs(at.z) < 1e-6 || any(isnan(centre)) || any(isinf(centre))) {
+        return false;
+    }
+    const vec3  ground = at * (centre.z / at.z);
+    const vec3  offset = ground - at;
+    const float off_plane = dot(offset, normal);
+    if (abs(off_plane) > object.detail.w) {
+        return false;
+    }
+    const vec3 faces = cross(PathDepthStep(centre, pixel, ivec2(1, 0), last, size), PathDepthStep(centre, pixel, ivec2(0, 1), last, size));
+    if (abs(dot(faces, normal)) < kPathFacing * length(faces)) {
+        return false;
+    }
+    uv += PathUv(offset - normal * off_plane, along_u, along_v);
+    at = ground;
+    return true;
+}
+#endif
+
+// A path's ground seen with depth (kObjectPath): where the eye's ray, entering the surface at uv (at, in the eye's space), meets the path map's
+// ground below it (parallax occlusion mapping), object.detail.z deep at the most (where the map's red is 0). The surface stays where it is, so
+// feet and silhouettes don't move.
+vec2 PathParallax(vec2 uv, vec3 at, vec3 along_u, vec3 along_v, vec3 normal, vec2 uv_across, vec2 uv_down) {
+    const vec3  view = normalize(at);
     const float facing = -dot(view, normal);
     // At a grazing look the march would stretch far across the picture: the depth fades out as the surface turns edge on.
     const float depth = object.detail.z * smoothstep(0.08, 0.3, facing);
@@ -209,17 +284,7 @@ vec2 PathParallax(vec2 uv, vec3 place_across, vec3 place_down, vec2 uv_across, v
         return uv;
     }
     // Where the ray has gone sideways, along the surface, by the time it's the full depth down, in uvs.
-    const vec3  sideways = view * (depth / facing) + normal * depth;
-    const float uu = dot(along_u, along_u);
-    const float uv_ = dot(along_u, along_v);
-    const float vv = dot(along_v, along_v);
-    const float gram = uu * vv - uv_ * uv_;
-    if (abs(gram) < 1e-20) {
-        return uv;
-    }
-    const float su = dot(sideways, along_u);
-    const float sv = dot(sideways, along_v);
-    const vec2  reach = vec2(vv * su - uv_ * sv, uu * sv - uv_ * su) / gram;
+    const vec2  reach = PathUv(view * (depth / facing) + normal * depth, along_u, along_v);
     const int   steps = int(mix(16.0, 6.0, facing));
     float       before_depth = 0.0;
     float       before_ground = 1.0 - textureGrad(path_map, uv, uv_across, uv_down).r;
@@ -702,7 +767,23 @@ void main() {
         const vec2 path_uv_down = dFdy(uv);
         const bool path = (object.flags & kObjectPath) != 0u;
         if (path) {
-            uv = PathParallax(uv, path_across, path_down, path_uv_across, path_uv_down);
+            vec3 along_u;
+            vec3 along_v;
+            vec3 path_normal;
+            if (PathFrame(path_across, path_down, path_uv_across, path_uv_down, along_u, along_v, path_normal)) {
+                vec3 at = v_eye;
+#ifdef PROJECT
+                if (!PathProject(uv, at, along_u, along_v, path_normal)) {
+                    discard;
+                }
+#endif
+                uv = PathParallax(uv, at, along_u, along_v, path_normal, path_uv_across, path_uv_down);
+            }
+#ifdef PROJECT
+            else {
+                discard; // tested against no depth: where it can't be laid on the ground, it would show through what's in front
+            }
+#endif
         }
         // Black that's clear is only black at the texture's own size: a mip level averages it into its neighbours.
         const bool keyed = (surface.flags & kNoTextureAlpha) != 0u && (surface.flags & kBlackIsClear) != 0u;
@@ -723,11 +804,12 @@ void main() {
             texel.a *= 1.0 + textureQueryLod(albedo, uv).x * 0.25;
         }
 #ifdef MESH
-        // Its edge soft and ragged, the grass's ground showing through it; deeper ground a little darker, as the sky sees less of it.
+        // Its edge soft and ragged, the grass's ground showing through it. A layer of earth with thickness: its bank darker at its foot, where it
+        // meets the grass, with a light lip where it tops out; deeper ground in it a little darker, as the sky sees less of it.
         if (path) {
             const vec2 ground = textureGrad(path_map, uv, path_uv_across, path_uv_down).rg;
             texel.a = PathCoverage(ground.g, uv);
-            texel.rgb *= mix(0.78, 1.0, ground.r);
+            texel.rgb *= PathShade(ground.r, ground.g);
         }
 #endif
         color *= texel;

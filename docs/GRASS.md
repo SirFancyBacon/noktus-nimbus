@@ -46,16 +46,29 @@ the ground's own light, with motion vectors from where the frame before drew eac
 
 ## Paths
 
-A path's ground laid over the grass (Norune's dirt patches: cutouts with ragged hard edges) is drawn with depth and a soft edge where the
-grass grows round it, in place of the game's hard cut. The pictures that are paths' ground are listed in the document below; as one loads,
-the game works out its path map from it (`render::MakePathMap`): how high its ground stands (the grass's level at its edge, falling over 6%
-of the picture to half that inside, its stones and ruts, the picture's brightness less a wide blur of it, raising and lowering it there) and
-how far inside its edge each texel is. With its draws Noktus gets the map (`MeshDraw::path_map`), and:
+A path's ground laid over the grass (the roads placed in Georama, Norune's dirt: flat cutouts with ragged hard edges, a little above the
+ground) is drawn as a layer of earth on the ground under it, with a soft edge where the grass grows round it, in place of the game's hard
+cut. The pictures that are paths' ground are listed in the document below; as one loads, the game works out its path map from it
+(`render::MakePathMap`): how high its earth stands (its bank's foot, 45% of its top, at its edge, rising over 4% of the picture to its top
+inside, its stones and ruts, the picture's brightness less a wide blur of it, raising and lowering the top) and how far inside its edge
+each texel is. With its draws Noktus gets the map (`MeshDraw::path_map`), and:
 
-- **Depth:** the dirt is seen by parallax (`path.glsl`, `draw2d.frag`'s `PathParallax`): where the eye's ray meets its ground, up to 6 cm
-  down, its sides seeming to fall away from the grass's edge and its ruts to lie lower, deeper ground a little darker. The surface itself
-  doesn't move, so feet and shadows stay as the game placed them; the depth fades as the ground turns edge on to the camera. In linear light
-  (the default) only: its place in the eye's space comes through the lit scene's projection. It's lit in linear light as the ground round it.
+- **On the ground:** the road's flat piece isn't drawn where it lies but where the ground under it is (`draw2d.frag`'s `PathProject`,
+  its `PROJECT` variant): each of its pixels reads the scene's depth there, finds the ground the eye sees along its own ray and takes the
+  road's picture at that point of it, as a decal. It's tested against no depth (it finds the ground itself), so it follows the ground's
+  rises and dips and no edge of it shows above the ground. It's drawn right after the ground pass's own draws (the town's ground and the
+  parts placed on it), before the grass, characters and everything else (`OrderPlan`), so it isn't laid over feet or blades. Where what
+  the depth holds lies more than 40 cm from the piece, or faces more than about 53° away from it (a wall, a fence post's side), it isn't
+  drawn; a placed part's nearly level face within that reach over the road's picture (a doorstep, a low step, a bridge's deck level with
+  the road) takes the road's picture too. Its pixels are the piece's own, so where the ground dips well below the piece, a strip of road just
+  beyond the piece's near edge, which the piece doesn't cover on the screen, isn't drawn. The roads drawn one after another read the
+  depth in one go; they take no motion of their own for the anti-aliasing. Their light (shadows, lamps, fog) is worked out where the
+  piece lies, which is within 40 cm of the ground it's drawn on.
+- **Thickness:** the earth is seen by parallax (`PathParallax`): its top at the ground's level, its bank's foot 4.4 cm below it, where
+  the eye's ray meets it, its ruts lying lower. Its bank is shaded by its height (`PathShade`): its foot in its own shadow, a light lip
+  where it tops out near its edge. The ground itself doesn't move, so feet and shadows stay as the game placed them; the parallax fades as the ground turns edge on to the camera. In
+  linear light (the default) only: its place in the eye's space comes through the lit scene's projection. It's lit in linear light as
+  the ground round it.
 - **A soft edge:** the dirt's edge moved inwards by a noise at its picture's uvs and softened, the grass's ground showing through it: drawn
   blended over the ground (a decal writing no depth) rather than cut. Never outwards, past the picture's own edge, whose clear texels hold
   no dirt's colour.

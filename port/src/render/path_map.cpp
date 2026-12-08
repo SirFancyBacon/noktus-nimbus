@@ -156,9 +156,9 @@ PathMap MakePathMap(std::span<const std::uint8_t> rgba, std::uint32_t width, std
     for (std::size_t i = 0; i < count; i++) {
         // Signed: past 0 inside, the edge between the last dirt texel and the first clear one.
         const float distance = dirt[i] ? inside[i] - 0.5f : 0.5f - outside[i];
-        const float fallen = dirt[i] ? Smoothstep(0.0f, fall, distance) : 0.0f;
+        const float risen = dirt[i] ? Smoothstep(0.0f, fall, distance) : 0.0f;
         const float bumps = std::clamp(relief[i] / (3.0f * spread), -1.0f, 1.0f);
-        const float ground = 1.0f - fallen * (1.0f - kPathFloor) + bumps * 0.35f * fallen;
+        const float ground = kPathFloor + risen * (1.0f - kPathFloor) + bumps * 0.25f * risen;
         first[i * 4] = Byte(ground);
         first[i * 4 + 1] = Byte(0.5f + distance / (2.0f * reach));
         first[i * 4 + 2] = 0;

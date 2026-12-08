@@ -30,9 +30,9 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
   parting where you, the villagers and monsters walk and where a sword swings through it (none in Georama for now). Dirt, paths and
   stone stay bare. Display: Grass and
   Grass Distance, set by the Quality presets (off on Low). Mods can set how tall it grows in each town (docs/GRASS.md).
-- Norune's dirt paths have depth and soft edges with the grass on: their ruts and stones lie in the ground and their sides fall away
-  from the grass, and their ragged cut edges fade into the grass ground; the grass thins and leans over every verge. Set the data up
-  again in the launcher to get it.
+- Roads placed in Georama lie on the ground with the grass on, as a layer of earth: no longer a flat piece hovering over it, they follow
+  the ground's rises and dips, their banks have a shadowed foot and a lit lip, their ruts and stones lie lower, and their ragged cut
+  edges fade into the grass ground; the grass thins and leans over every verge. Set the data up again in the launcher to get it.
 - Enhanced cloth blows in each place's own wind: the towns' as before, Queens and Muska Lacka windier and Matataki calmer, a breeze
   in Wise Owl Forest, where cloth hung still; none on the moon. Under a roof, or in the lee of a house, a wall or a cliff, it barely
   stirs. Original cloth is as it was. Mods can set each place's wind (docs/WIND.md).

@@ -41,11 +41,11 @@ TEST(RenderPathMap, EdgeDistanceIsHalfOnTheEdgeAndGrowsInwards) {
     EXPECT_LT(At(map, 40, 50, 1), At(map, 44, 50, 1));
 }
 
-TEST(RenderPathMap, GroundFallsFromTheEdgeAndTheRutLiesLower) {
+TEST(RenderPathMap, TheEarthRisesFromItsEdgeAndTheRutLiesLower) {
     const auto map = dc::render::MakePathMap(Patch(), 128, 128);
-    EXPECT_EQ(At(map, 10, 10, 0), 255); // the grass's level outside
-    EXPECT_GT(At(map, 32, 50, 0), 230); // at the edge, still about the grass's level
-    EXPECT_LT(At(map, 50, 45, 0), 170); // fallen inside
+    EXPECT_NEAR(At(map, 10, 10, 0), 115, 2); // the bank's foot outside (kPathFloor)
+    EXPECT_LT(At(map, 32, 50, 0), 130);      // at the edge, about the foot
+    EXPECT_GT(At(map, 50, 45, 0), 220);      // risen to its top inside
     EXPECT_LT(At(map, 70, 64, 0), At(map, 70, 45, 0)); // the dark rut lower than the dirt beside it
 }
 

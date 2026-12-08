@@ -21,6 +21,17 @@ bool Movable(const Tick::MeshRecord &record, bool on_screen) {
            !record.draw.refracts; // water drawn from what's behind it reads the screen, so it stays where the game drew it
 }
 
+// A path's ground laid onto the ground under it (MeshDraw::path_map): it reads the depth there to find that ground.
+bool LaidOnGround(const Tick &tick, std::uint32_t index) {
+    const auto *mesh = std::get_if<Tick::Mesh>(&tick.commands[index]);
+    return mesh != nullptr && tick.meshes[mesh->index].draw.path_map != TextureId::None;
+}
+
+// The ground pass's own solid draws (the world's ground and the parts placed on it, not its grass): what a path's ground is laid onto.
+bool OwnGround(const Tick &tick, std::uint32_t index) {
+    return tick.passes[index] == Pass::Ground && !tick.meshes[std::get<Tick::Mesh>(tick.commands[index]).index].grass;
+}
+
 DrawClass ClassOf(const Tick &tick, std::uint32_t index) {
     const Tick::Command &command = tick.commands[index];
     if (const auto *mesh = std::get_if<Tick::Mesh>(&command)) {
@@ -137,7 +148,22 @@ const std::vector<std::uint32_t> &OrderPlan::Plan(const Tick &tick) {
             }
             return first.nearness < second.nearness;
         });
-        order.insert(order.end(), moved.begin(), moved.end());
+        // A path's ground finds the ground under it in the depth, laid onto whatever's there: drawn after the ground pass's solid draws, before the grass,
+        // characters and all else that stands on it, so it isn't laid onto them. A stretch with none plays as it did.
+        const bool laying = stretch_on_screen && std::ranges::any_of(rest, [&](std::uint32_t index) { return LaidOnGround(tick, index); });
+        if (laying) {
+            const auto others = std::ranges::stable_partition(moved, [&](std::uint32_t index) { return OwnGround(tick, index); });
+            order.insert(order.end(), moved.begin(), others.begin());
+            for (const std::uint32_t index : rest) {
+                if (LaidOnGround(tick, index)) {
+                    order.push_back(index);
+                }
+            }
+            order.insert(order.end(), others.begin(), others.end());
+            std::erase_if(rest, [&](std::uint32_t index) { return LaidOnGround(tick, index); });
+        } else {
+            order.insert(order.end(), moved.begin(), moved.end());
+        }
         if (!stretch_on_screen) {
             order.insert(order.end(), rest.begin(), rest.end());
         } else {

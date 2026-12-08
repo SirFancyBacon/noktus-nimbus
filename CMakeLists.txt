@@ -94,12 +94,14 @@ add_custom_command(
     DEPENDS src/vulkan/shaders/shadow.vert)
 list(APPEND NOKTUS_SHADERS ${NOKTUS_SHADER_DIR}/shadow_vert_cut.h)
 # Meshes' own fragment shader, with and without motion: draw2d.frag lighting each pixel of a lit mesh.
-foreach(variant mesh_frag mesh_frag_motion mesh_frag_refract)
+foreach(variant mesh_frag mesh_frag_motion mesh_frag_refract mesh_frag_project)
     set(defines -DMESH)
     if(variant STREQUAL "mesh_frag_motion")
         list(APPEND defines -DMOTION)
     elseif(variant STREQUAL "mesh_frag_refract")
         list(APPEND defines -DREFRACT)
+    elseif(variant STREQUAL "mesh_frag_project")
+        list(APPEND defines -DPROJECT)
     endif()
     add_custom_command(
         OUTPUT ${NOKTUS_SHADER_DIR}/${variant}.h

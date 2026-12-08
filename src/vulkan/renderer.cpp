@@ -483,9 +483,13 @@ constexpr float HaltonMean(std::uint32_t base) {
 // which 0.8 gives back with textures' detail as drawn (measured on Queens' walls); more starts to sharpen them past it.
 constexpr float kTaaSharpness = 0.8f;
 
-// How deep a path's ground lies at its deepest (MeshDraw::path_map, where its map's red is 0), in metres: its ruts and the fall from the grass's
-// edge, seen by parallax.
-constexpr float kPathDepth = 0.06f;
+// How far below its top a path's earth would lie where its map's red is 0 (MeshDraw::path_map), in metres: its bank and ruts, seen by parallax.
+// Its bank's foot, at kPathFloor's red, lies 4.4 cm down.
+constexpr float kPathDepth = 0.08f;
+
+// How far off a path's plane the ground under it may lie, either way, in metres, for it to be laid onto it: past that, what's there isn't the
+// ground under the path (a step, a bridge over it).
+constexpr float kPathReach = 0.4f;
 
 // FSR's textures' mip bias, added to TAA's: AMD's log2(render / display) - 1, FSR's render and display being the same size. Drawn smaller than the
 // window, TAA's half step of the scale is added, as under TAA.
@@ -3243,6 +3247,7 @@ private:
                 RenderProbeFace(tick, plan);
                 Stamp(kStarting); // the first pass takes it over
             }
+            projecting_ = false;
             for (const std::uint32_t index : plan) {
                 if (early_[index] != 0) {
                     continue; // played already, before the sun's shadows
@@ -3250,14 +3255,20 @@ private:
                 if ((lean_ || screen_only_) && !RunsLean(tick.commands[index], index)) {
                     continue;
                 }
+                const auto *mesh = std::get_if<Tick::Mesh>(&tick.commands[index]);
+                if (projecting_ && (mesh == nullptr || !Pathed(tick.meshes[mesh->index].draw))) {
+                    EndProjection(); // the paths' ground laid, the depth is the scene's again
+                }
                 TimePass(tick.passes[index]);
                 playing_pass_ = tick.passes[index];
                 // Water drawn one after another reads the one copy of the screen taken before the first (BeginRefraction): anything else may change it.
-                const auto *mesh = std::get_if<Tick::Mesh>(&tick.commands[index]);
                 if (mesh == nullptr || !tick.meshes[mesh->index].draw.refracts) {
                     refraction_copy_fresh_ = false;
                 }
                 std::visit([&](const auto &step) { Run(tick, step); }, tick.commands[index]);
+            }
+            if (projecting_) {
+                EndProjection();
             }
             if (keeps_history_) {
                 KeepPoses();
@@ -5125,6 +5136,7 @@ private:
         object.detail[0] = draw.detail_strength;
         object.detail[1] = draw.detail_tiles;
         object.detail[2] = Pathed(draw) ? kPathDepth * (host_.world_units_per_metre > 0.0f ? host_.world_units_per_metre : 1.0f) : 0.0f;
+        object.detail[3] = Pathed(draw) ? kPathReach * (host_.world_units_per_metre > 0.0f ? host_.world_units_per_metre : 1.0f) : 0.0f;
         std::memcpy(static_cast<std::uint8_t *>(Objects().mapped) + index * kObjectStride, &object, sizeof(object));
         if (index < object_copies_.size()) {
             object_copies_[index] = object; // for water's reflection, which mustn't read back from memory the GPU sees
@@ -8438,13 +8450,14 @@ private:
                           : split_ && drawing_to_ == TextureId::None ? window_depth_view_
                                                                        : depth_view_;
         rendering_scene_depth_ = depth.imageView == depth_view_;
-        depth.imageLayout = refracting_ ? VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL : VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
-        depth.loadOp = clear && !interface_depth && !refracting_ ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD;
-        depth.storeOp = refracting_ ? VK_ATTACHMENT_STORE_OP_NONE : VK_ATTACHMENT_STORE_OP_STORE;
+        const bool reading_depth = refracting_ || projecting_;
+        depth.imageLayout = reading_depth ? VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL : VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+        depth.loadOp = clear && !interface_depth && !reading_depth ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD;
+        depth.storeOp = reading_depth ? VK_ATTACHMENT_STORE_OP_NONE : VK_ATTACHMENT_STORE_OP_STORE;
         depth.clearValue.depthStencil = kFrameDepthClear;
         // The screen's motion and reactive beside it: still and history counting, until something says otherwise.
         std::array<VkRenderingAttachmentInfo, 3> colors = {color, {VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO}, {VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO}};
-        const bool                               motion = MotionHere() && !refracting_; // water drawn from what's behind it writes none
+        const bool                               motion = MotionHere() && !reading_depth; // water drawn from what's behind it writes none, nor a path laid on the ground
         if (motion) {
             for (std::size_t i = 1; i < 3; i++) {
                 colors[i].imageView = i == 1 ? motion_image_.view : reactive_image_.view;
@@ -8900,7 +8913,7 @@ private:
         writes[6].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
         writes[6].pImageInfo = &environment;
         const bool          with_environment = refracting_;
-        std::uint32_t       written = object == nullptr ? 1u : with_environment ? 7u : refracting_ ? 6u : 4u;
+        std::uint32_t       written = object == nullptr ? 1u : with_environment ? 7u : refracting_ ? 6u : projecting_ ? 5u : 4u;
         // A mesh's ambient occlusion, where it's made for where the mesh is drawn; otherwise a stand-in it doesn't read.
         const bool                  occluded = object != nullptr && OcclusionHere();
         const VkDescriptorImageInfo occlusion = occluded ? VkDescriptorImageInfo{pipelines_.SamplerFor(smooth), occlusion_.view, VK_IMAGE_LAYOUT_GENERAL}
@@ -9052,7 +9065,15 @@ private:
         // only its own is. Its depth, if it writes any, is written after, by a second draw: the depth can't be written while it's read.
         const bool refract = draw.refracts && drawing_to_ == TextureId::None && !drawing_interface_ && !screen_on_interface_depth_ && !split_ &&
                              depth_read_view_ != VK_NULL_HANDLE;
+        // A path's ground laid onto the ground under it, on the scene's screen against the scene's depth, which it reads: it finds the ground there
+        // itself, so it's tested against no depth. Where its place in the eye's space isn't known, drawn where it is, as a soft decal.
+        const bool project = !refract && Pathed(draw) && drawing_to_ == TextureId::None && !drawing_interface_ && !screen_on_interface_depth_ && !split_ &&
+                             depth_read_view_ != VK_NULL_HANDLE && object < object_copies_.size() && (object_copies_[object].flags & kObjectPathDepth) != 0u;
         Material   refracted = draw.material;
+        if (project) {
+            refracted.depth_test = DepthTest::Always;
+            refracted.depth_write = false;
+        }
         // Water with a pattern of its own that can't be drawn from the screen here is its pattern, at the texture's own alpha.
         const bool pattern_alone = !refract && draw.water_pattern != TextureId::None && textures_.contains(draw.water_pattern);
         if (draw.refracts && !pattern_alone) {
@@ -9063,11 +9084,18 @@ private:
         }
         const Material &material = refracted;
         water_planar_ = refract && object < reflects_.size() && reflects_[object] != 0;
+        // Paths' ground drawn one after another (laid after the ground's own draws, OrderPlan) read the depth in one projection; anything else ends it.
+        if (projecting_ && !project) {
+            EndProjection();
+        }
         if (refract) {
             BeginRefraction();
             if (!environment_made_) {
                 MakeEnvironment(material);
             }
+        }
+        if (project && !projecting_) {
+            BeginProjection();
         }
         // Where it can't be drawn from the screen as it stands (into a surface, after the split), from the last frame's picture, as the game's fallback was;
         // water with a pattern of its own, its pattern as it is.
@@ -9084,12 +9112,13 @@ private:
         EnsureRendering();
         scene_depth_touched_ = scene_depth_touched_ || rendering_scene_depth_;
         VkDescriptorBufferInfo binding = {Objects().buffer, object * kObjectStride, sizeof(ObjectConstants)};
-        const MotionUse        motion = refract ? MotionUse{} : MotionFor(classed, material, draw.rebuilt);
+        const MotionUse        motion = refract || project ? MotionUse{} : MotionFor(classed, material, draw.rebuilt);
 
         // Ground grass's thin blades are built from their records: no streams, the records bound instead (BindSurface).
         const bool pulled = grass_blades_mesh_ != MeshId::None && draw.mesh == grass_blades_mesh_;
         vkCmdBindPipeline(frame.commands, VK_PIPELINE_BIND_POINT_GRAPHICS,
-                          pipelines_.For(material, false, true, drawing_interface_ && drawing_to_ == TextureId::None, motion.role, refract, pulled));
+                          pipelines_.For(material, false, true, drawing_interface_ && drawing_to_ == TextureId::None, motion.role, refract,
+                                         pulled, project));
         Pipelines::SetDrawState(frame.commands, material);
         const auto bind_vertices = [&](MotionRole role) {
             if (role != MotionRole::None) {
@@ -9438,6 +9467,27 @@ private:
                 VK_ACCESS_2_MEMORY_WRITE_BIT, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT,
                 VK_ACCESS_2_SHADER_SAMPLED_READ_BIT | VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT, 1, kDepthAspects);
         refracting_ = true;
+    }
+
+    // Before a path's ground laid onto the ground (MeshDraw::path_map): the scene's depth made readable, attached read-only, while it's drawn.
+    void BeginProjection() {
+        FlushFlames();
+        PauseRendering();
+        const VkCommandBuffer commands = frames_[frame_index_].commands;
+        CopiesDone(commands);
+        Barrier(commands, depth_image_, VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
+                VK_ACCESS_2_MEMORY_WRITE_BIT, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT,
+                VK_ACCESS_2_SHADER_SAMPLED_READ_BIT | VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT, 1, kDepthAspects);
+        projecting_ = true;
+    }
+
+    void EndProjection() {
+        PauseRendering();
+        Barrier(frames_[frame_index_].commands, depth_image_, VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL, VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
+                VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT,
+                VK_ACCESS_2_SHADER_SAMPLED_READ_BIT | VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
+                VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT, 1, kDepthAspects);
+        projecting_ = false;
     }
 
     void EndRefraction() {
@@ -9896,6 +9946,7 @@ private:
     const Image                          *water_pattern_ = nullptr;   // while playing: the pattern of the water being drawn from what's behind it, if it has one
     std::vector<FireConstants>            fires_placed_;               // render thread: the fires of a DrawFires being drawn
     bool                                  refracting_ = false;        // while playing: water drawn from what's behind it, the scene's depth attached read-only
+    bool                                  projecting_ = false;        // while playing: a path's ground laid onto the ground, the scene's depth attached read-only
     bool                                  refraction_copy_fresh_ = false;  // while playing: haze_copy_ holds the screen as it stands, for the next water in a run
     bool                                  refraction_copy_linear_ = false; // and whether it was copied holding linear light
     bool                                  scene_linear_ = false;      // while playing: the frame is in linear light, not yet finished (FinishScene)
