@@ -27,7 +27,10 @@ class Crown:
     inner: float = 0.1                    # the share of cards deep inside, darkening the gaps
     root: float = 0.3                     # where the limbs start, up the crown's height from its underside
     lobe_tone: tuple[float, float] = (0.7, 1.05)  # how dark and light a lobe's leaves are made
+    cone: float = 0.0                     # 0 a rounded crown; towards 1 a cone, narrowing to a point (a conifer-like shrub)
     sides: int = 6                        # a limb's sides
+    steps: int = 7                        # its rings along it, less one
+    twig_sides: int = 4                   # a twig's sides
 
 
 def _frame(direction: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -86,6 +89,19 @@ def crown(seed: int, kind: Crown, cells: list[tuple[float, float, float, float]]
         size = rng.uniform(*kind.lobe_size)
         at = np.array([0.0, centre_y, 0.0]) + direction * (radii - size) * rng.uniform(1.05, 1.25)
         lobes.append((at, size))
+    if kind.cone > 0.0:
+        # A cone: lobes drawn in towards the middle and smaller the higher they stand, to a point, a spire lobe on top.
+        tapered = []
+        for at, size in lobes:
+            up = float(np.clip((at[1] - kind.base) / kind.height, 0.0, 1.0))
+            narrow = 1.0 - kind.cone * up
+            tapered.append((np.array([at[0] * narrow, at[1], at[2] * narrow]), size * (1.0 - 0.55 * kind.cone * up)))
+        tapered.append((np.array([0.0, kind.base + 0.9 * kind.height, 0.0]), 0.18))
+        # And a ring at its foot, so its leaves come down to the ground with no stem showing.
+        for k in range(3):
+            a = 2 * math.pi * (k + rng.uniform(0.0, 0.3)) / 3
+            tapered.append((np.array([0.55 * math.cos(a), kind.base + 0.12 * kind.height, 0.55 * math.sin(a)]), 0.42))
+        lobes = tapered
     # Each lobe its own tone, the crown's light and dark patches: higher lobes lighter, lower and some at random darker.
     tones = [float(np.clip(kind.lobe_tone[0] + (kind.lobe_tone[1] - kind.lobe_tone[0]) * (0.55 * rng.random() + 0.45 * np.clip((at[1] - kind.base) / kind.height, 0, 1)),
                            kind.lobe_tone[0], kind.lobe_tone[1])) for at, _ in lobes]
@@ -99,8 +115,8 @@ def crown(seed: int, kind: Crown, cells: list[tuple[float, float, float, float]]
 
     # Limbs: from a root within the crown's lower middle up to each lobe, curving out, a smaller branch on to its far side. The root is in
     # the leaves, not at the box's foot: the game's trunk, wherever it stands under the crown, reaches up into them and carries it.
-    sides = kind.sides if level == 0 else 4
-    steps = 7 if level == 0 else 4
+    sides = kind.sides if level == 0 else min(kind.sides, 4)
+    steps = kind.steps if level == 0 else min(kind.steps, 4)
     for at, size in lobes[1:]:
         out = at.copy()
         out[1] = 0.0
@@ -123,7 +139,7 @@ def crown(seed: int, kind: Crown, cells: list[tuple[float, float, float, float]]
                     break
                 beyond = at + (beyond - at) * 0.7
             twig = [at + (beyond - at) * t for t in np.linspace(0, 1, 3)]
-            _tube(limbs, twig, [rs[-1], rs[-1] * 0.6, rs[-1] * 0.25], 4, [np.linalg.norm(p) / 1.6 for p in twig], [0.6, 0.7, 0.8])
+            _tube(limbs, twig, [rs[-1], rs[-1] * 0.6, rs[-1] * 0.25], kind.twig_sides, [np.linalg.norm(p) / 1.6 for p in twig], [0.6, 0.7, 0.8])
 
     # Leaf cards over the lobes' surfaces, where they show: a card's twig rooted inwards, its leaves reaching out; its normals the
     # crown's rounded shape, so the light falls across the crown as over a cloud, not card by card.

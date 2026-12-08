@@ -16,6 +16,11 @@
       "picture": "textures/gedit/e01/e01t01_img-441f9a83d7f9042a_16",
       "region": [0.25, 0.0, 0.5, 0.25],
       "model": "vegetation/broadleaf/crown.gltf"
+    },
+    {
+      "picture": "textures/gedit/e01/e01t01_img-441f9a83d7f9042a_16",
+      "region": [0.375, 0.5, 0.625, 0.75],
+      "model": "vegetation/shrub/crown.gltf"
     }
   ]
 }

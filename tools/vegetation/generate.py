@@ -19,9 +19,18 @@ from vegetation.tree import Crown, crown  # noqa: E402
 ROOT = Path(__file__).resolve().parents[2]
 PACK = ROOT / 'port' / 'datapacks' / 'generated_vegetation'
 
-# Each kind: its leaves, bark, crown and seeds. Norune's broad-leaved trees first.
+# Each kind: its leaves, bark, crown and seeds. Norune's broad-leaved trees, and its shrubs: a cone of smaller, darker leaves narrowing to a
+# point on thin stems from the ground, as the game's own are, under the smaller plants' 1,000 triangles (trees may take 3,000).
 KINDS = {
     'broadleaf': {'leaves': Leaves(), 'bark': Bark(), 'crown': Crown(), 'seeds': {'leaves': 7, 'bark': 3, 'crown': 11}},
+    'shrub': {
+        'leaves': Leaves(light=(62, 80, 40), dark=(18, 28, 12), vein=(76, 92, 50), length=(0.15, 0.21), width=0.48, per_twig=(13, 17),
+                     forks=(3, 4), hue_spread=0.06, micro_shadow=0.5),
+        'bark': Bark(light=(84, 72, 54), dark=(40, 33, 26), moss=(64, 76, 40), ridges=6),
+        'crown': Crown(lobes=(7, 8), lobe_size=(0.4, 0.55), height=1.6, base=0.0, cards=280, card_size=(0.3, 0.42), limb_radius=0.02,
+                       sides=4, steps=4, twig_sides=3, root=0.0, lobe_tone=(0.75, 1.0), cone=0.85),
+        'seeds': {'leaves': 21, 'bark': 5, 'crown': 33},
+    },
 }
 
 

@@ -74,10 +74,17 @@ before as it was then, for the anti-aliasing's motion. `DC_SWAY=0` holds them st
 The second uv set holds each vertex's wind weights (how far it sways with its branch, how much it flutters); the game sways the crown by
 its shape instead ("Swaying", above), so these are for a pack's own use.
 
+## The shrub
+
+`vegetation/shrub/crown.gltf`, the same generator's shrub kind (`generate.py`): Norune's shrubs are small cones of leaves standing on the
+ground, so its crown is a cone (`Crown.cone`: lobes drawn in towards the middle and smaller the higher they stand, a spire lobe on top, a
+ring of lobes at its foot so its leaves reach the ground), of smaller, darker leaves (`Leaves` with its own colours and sizes), on thin
+stems from the ground (no trunk of the game's: its own limbs). 992 triangles at `lod0` (under the smaller plants' 1,000), 512 at `lod1`.
+
 ## The document
 
 `gameplay/visuals/vegetation.json`, kind `vegetation` (schema `tools/datapacks/schema/vegetation.schema.json`), the pack's naming Norune's
-three crowns on its atlas:
+three tree crowns on its atlas and its small bush, the shrubs:
 
 ```json
 {
@@ -86,12 +93,11 @@ three crowns on its atlas:
   "crowns": [
     {"picture": "textures/gedit/e01/e01t01_img-441f9a83d7f9042a_16", "region": [0.5, 0.0, 1.0, 0.5], "model": "vegetation/broadleaf/crown.gltf"},
     {"picture": "textures/gedit/e01/e01t01_img-441f9a83d7f9042a_16", "region": [0.0, 0.0, 0.25, 0.25], "model": "vegetation/broadleaf/crown.gltf"},
-    {"picture": "textures/gedit/e01/e01t01_img-441f9a83d7f9042a_16", "region": [0.25, 0.0, 0.5, 0.25], "model": "vegetation/broadleaf/crown.gltf"}
+    {"picture": "textures/gedit/e01/e01t01_img-441f9a83d7f9042a_16", "region": [0.25, 0.0, 0.5, 0.25], "model": "vegetation/broadleaf/crown.gltf"},
+    {"picture": "textures/gedit/e01/e01t01_img-441f9a83d7f9042a_16", "region": [0.375, 0.5, 0.625, 0.75], "model": "vegetation/shrub/crown.gltf"}
   ]
 }
 ```
-
-The atlas's small flowering bush (`[0.375, 0.5, 0.625, 0.75]`) stays the game's: Norune's shrubs, for a bush generator of their own.
 
 - `picture`: as packs name pictures (its first level's path without its extension, as `export-png` writes it).
 - `region`: u0, v0, u1, v1 of the picture, v down it; two crowns' regions of one picture don't overlap.
