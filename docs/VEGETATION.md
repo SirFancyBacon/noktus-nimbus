@@ -120,12 +120,15 @@ The shrubs' leaf pictures are 512 a side (the trees' 1,024).
 ## Wise Owl Forest's floor
 
 Its plants are one atlas (`d02m01`'s, both its floors' sets, and `d02i01`'s): with the same generators, in the colours of the game's own
-pictures of them, their leaves each a shade of their own (`COLOR_0`, darker than painted, as the forest's cards are):
+pictures of them and in the shapes of the plants they replace, their leaves each a shade of their own (`COLOR_0`, darker than painted, as
+the forest's cards are):
 
-- **Fern** (`vegetation/fern/crown.gltf`): a clump of the palm's feathered fronds (`Frond`, finer and darker) arching out from the ground
-  all round and drooping to their tips (`PalmCrown` with no `hub` marker: no trunk under it). 672 triangles at `lod0`, 224 at `lod1`.
-- **Broad-leaved plant** (`vegetation/broad_leaf/crown.gltf`): a rosette (`Rosette`) of broad leaves (`paint_broad_leaf`: pointed, widest
-  two fifths along, a pale midrib and side veins), the outer ones arching out, the inner ones near upright. 312 triangles at `lod0`.
+- **Fern** (`vegetation/fern/crown.gltf`): as the game's, a loose bunch of seven to nine broad fronds standing apart, their leaflets
+  square across the rib with gaps between them (`Frond`, darker), rising steeply from the ground all round and bending a little to their
+  tips (`PalmCrown` with no `hub` marker: no trunk under it). 288 triangles at `lod0`, 96 at `lod1`.
+- **Broad-leaved plant** (`vegetation/broad_leaf/crown.gltf`): as the game's, a fan of long leaves rising near upright from the ground
+  (`Rosette`), each widest near halfway and rounding to a short point, a pale midrib, side veins and lighter patches
+  (`paint_broad_leaf`). 336 triangles at `lod0`.
 - **Bushes along its ledges** (`vegetation/forest_bush/crown.gltf`): Matataki's dome of broader leaves in the game's dark blue-green,
   each a cell of the rows along the rooms' edges. 924 triangles at `lod0`.
 

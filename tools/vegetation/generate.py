@@ -61,16 +61,16 @@ KINDS['forest_bush'] = {'leaves': Leaves(light=(70, 96, 66), dark=(10, 18, 16), 
 # leaves; in the colours of the game's own pictures of them.
 PALMS = {
     'palm': {'frond': Frond(), 'crown': PalmCrown(), 'seeds': {'frond': 5, 'crown': 9}, 'hub': True},
-    'fern': {'frond': Frond(light=(66, 88, 48), dark=(12, 26, 10), rib=(70, 84, 46), leaflets=40, leaflet_width=0.026, angle=0.45, droop=0.2),
-             'crown': PalmCrown(fronds=(18, 22), length=(0.9, 1.2), width=0.42, rise=(0.65, 1.35), droop=0.6, fold=0.2, segments=8,
+    'fern': {'frond': Frond(light=(66, 88, 48), dark=(12, 26, 10), rib=(70, 84, 46), leaflets=22, leaflet_width=0.02, angle=0.15, droop=0.08),
+             'crown': PalmCrown(fronds=(7, 9), length=(0.9, 1.15), width=0.5, rise=(1.0, 1.45), droop=0.25, fold=0.15, segments=8,
                                 shade=(0.6, 0.85)),
              'seeds': {'frond': 21, 'crown': 22}, 'hub': False},
 }
 ROSETTES = {
     'agave': {'blade': Blade(), 'rosette': Rosette(), 'seeds': {'blade': 6, 'rosette': 4}},
     'broad_leaf': {'leaf': BroadLeaf(light=(62, 102, 66), dark=(12, 28, 16), rib=(96, 128, 84)),
-                   'rosette': Rosette(blades=(10, 13), length=(0.75, 1.0), width=0.34, rise=(0.7, 1.35), curl=0.3, fold=0.25, segments=6,
-                                      shade=(0.5, 0.75)),
+                   'rosette': Rosette(blades=(11, 14), length=(0.8, 1.0), width=0.26, rise=(1.0, 1.45), curl=0.1, fold=0.3, segments=6,
+                                      shade=(0.7, 1.0)),
                    'seeds': {'blade': 31, 'rosette': 32}},
 }
 

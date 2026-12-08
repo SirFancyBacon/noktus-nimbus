@@ -147,12 +147,14 @@ def paint_blade(seed: int, kind: Blade, size: int = 256, supersample: int = 2) -
 
 @dataclass
 class BroadLeaf:
-    """A broad leaf's picture (a forest floor plant's): pointed, widest two fifths along, a pale midrib and side veins curving to its tip."""
+    """A broad leaf's picture (a forest floor plant's): widest near halfway, rounding to a short point, a pale midrib and side veins curving to
+    its tip, mottled with lighter patches."""
 
     light: tuple[int, int, int] = (82, 108, 50)
     dark: tuple[int, int, int] = (16, 28, 11)
     rib: tuple[int, int, int] = (118, 132, 70)
     veins: int = 9                # each side
+    mottle: float = 0.35          # how much lighter its light patches
     roughness: float = 0.45
 
 
@@ -164,9 +166,10 @@ def paint_broad_leaf(seed: int, kind: BroadLeaf, size: int = 256, supersample: i
     ys, xs = np.mgrid[0:h, 0:w].astype(np.float32)
     u = xs / w - 0.5
     v = 1.0 - ys / h
-    # Its outline: a short stalk, then out to its widest two fifths along and in to a drawn-out tip.
+    # Its outline: a short stalk, then out to its widest near halfway and rounding in to a short point.
     leaf_v = np.clip((v - 0.06) / 0.93, 0.0, 1.0)
-    half = 0.47 * np.where(leaf_v < 0.4, np.sin(np.minimum(leaf_v / 0.4, 1.0) * math.pi / 2) ** 0.7, ((1.0 - leaf_v) / 0.6) ** 1.3) * (v > 0.06)
+    half = 0.47 * np.where(leaf_v < 0.45, np.sin(np.minimum(leaf_v / 0.45, 1.0) * math.pi / 2) ** 0.6,
+                           np.clip(1.0 - (np.maximum(leaf_v - 0.45, 0.0) / 0.55) ** 1.8, 0.0, 1.0) ** 0.75) * (v > 0.06)
     stalk = (v <= 0.06) * 0.025
     half = np.maximum(half, stalk)
     across = np.abs(u) / np.maximum(half, 1e-4)
@@ -177,6 +180,10 @@ def paint_broad_leaf(seed: int, kind: BroadLeaf, size: int = 256, supersample: i
     # Lighter towards its edges and tip where it catches the light, darker by the midrib where it folds.
     tone = np.clip(0.3 + 0.35 * leaf_v + 0.35 * across + 0.1 * (rng.random() - 0.5), 0, 1)
     colour = dark + (light - dark) * tone[..., None]
+    # Lighter patches over it, soft-edged.
+    patches = _blur(rng.random((h, w)).astype(np.float32), max(1, w // 10))
+    patches = np.clip((patches - patches.mean()) / max(float(patches.std()), 1e-6) * 0.5 + 0.25, 0.0, 1.0)
+    colour = colour * (1.0 + kind.mottle * patches[..., None])
     height = (1.0 - across ** 2) * 0.5
     # Side veins: from the midrib out and up towards the tip, slightly sunk.
     vein = np.zeros_like(u)
