@@ -35,6 +35,8 @@ enum class AntiAliasing : std::uint8_t {
            says the geometry steps, so texture detail isn't blurred. */
   Taa,  /**< Over frames, along motion, with a light sharpen after: needs
            VulkanHost::taa_ready, or Taa at start. */
+  Fsr,  /**< Over frames, by AMD's FSR 3.1 at the picture's own size (FSR Native
+           AA): as Taa needs, and FsrAvailable; where it isn't, drawn as Taa. */
 };
 
 /** What the program hosting a renderer provides. Handles are untyped so that a game needs no Vulkan or window headers of its own. */
@@ -263,6 +265,9 @@ void SetAnisotropy(Renderer &renderer, int samples);
 
 /** How edges are smoothed from the next frame on. Either writes motion as VulkanHost::motion does (SMAA for its reactive, to leave the 2D alone), and needs it or taa_ready made at start, and a GPU that can, else it's drawn as Off. */
 void SetAntiAliasing(Renderer &renderer, AntiAliasing mode);
+
+/** Whether AntiAliasing::Fsr runs as itself: the GPU can run FSR's passes, made at start (as TAA's). Any thread. */
+bool FsrAvailable(Renderer &renderer);
 
 /** Water's reflections: planar (the scene drawn again from a camera mirrored in its plane), or, off, screen-space, where they miss the area's own
     cube map drawn by a probe at the camera. Takes effect from the next frame. */

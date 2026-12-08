@@ -204,7 +204,7 @@ key is optional; these are the defaults:
         "detail_distance": 0,       // how far full detail reaches (world units); 0: at any distance
         "shadow_distance": 0,       // how far town parts cast full shadows (world units); 0: at any distance
         "anisotropy": 16,           // anisotropic filtering of 3D textures: 0 (off), 2, 4, 8 or 16 samples
-        "anti_aliasing": "smaa",    // off, smaa (each frame alone, the default) or taa (many); before the interface goes on
+        "anti_aliasing": "smaa",    // off, smaa (each frame alone, the default), taa (many) or fsr (AMD's FSR 3.1, many, sharper); before the interface goes on
         "supersampling": 1,         // samples a pixel: 1 (off), 2 or 4, the picture drawn larger and filtered down; with any anti-aliasing
         "hdr": "off",               // off, hdr10 or scrgb; a display not in HDR stays SDR. On the Options screen on Windows only
         "hdr_paper_white": 0,       // nits SDR's white is shown at; 0 takes the system's
@@ -937,7 +937,20 @@ read and dropped.
 
 The Options screen reaches Noktus through `NoktusApply`: V-Sync, Frame Limit, Smooth Motion, Anisotropic Filter, Anti-Aliasing, HDR, Paper White and
 Peak Brightness change as the game runs. TAA's pipelines are made at start whatever the setting, so turning it on doesn't pause; `DC_NOKTUS_ANTI_ALIASING`
-overrides the setting for scripted runs. The solid world is drawn in linear light and tone-mapped (Khronos PBR Neutral) before the interface goes on; what the game blends (effects,
+overrides the setting for scripted runs.
+
+FSR is AMD's FidelityFX Super Resolution 3.1 as native anti-aliasing (FSR Native AA), at the picture's own size: its upscaler's passes, from AMD's
+GLSL (`third_party/fsr3`, MIT), built with the rest of Noktus's shaders and recorded by `src/vulkan/fsr.cpp` in place of the FidelityFX SDK's runtime,
+so it runs on Linux and Windows alike, and on any GPU with what it needs (writing storage images without a format, FSR's storage formats, quad
+subgroup operations in compute: every desktop GPU's); without them, or at a picture under 128 pixels a side, it's drawn as TAA, and so is a frame
+with no world drawn. Switching HDR on or off starts its history again. It takes the scene jittered as TAA's, its depth, motion and reactive, keeps its own history, finds its own exposure,
+and sharpens after with RCAS (half strength); the world's textures are a mip sharper under it, as AMD asks. 2D drawn on the screen before it, and the
+3 pixels round it, stay as drawn (`fsr_keep.frag`): FSR would soften them (that ring is the scene as drawn, jittered, not smoothed). Its pipelines
+are made at start, as TAA's. Measured 2026-12-07 on the RTX 3070 at 1080p: about 1.1 ms of GPU more than TAA; far sharper than TAA (Toan walking and
+the towns' walls between TAA's and SMAA's, his face standing sharper than SMAA's), and as steady as TAA's from frame to frame. `DC_FSR_DEBUG=1` shows
+FSR's own debug view in place of the picture.
+
+The solid world is drawn in linear light and tone-mapped (Khronos PBR Neutral) before the interface goes on; what the game blends (effects,
 see-through surfaces, its layers) still blends in the display's encoding. `DC_NOKTUS_LINEAR=0` draws the whole scene in the display's encoding, to compare. With it, light past white blooms (`DC_NOKTUS_BLOOM`, its strength, 1; 0 for none), and frames named self-lit and unfogged
 (night windows, lamps, torches' bodies; `FrameNameIsLight`, skies left out) give off light of their own, which blooms (`DC_NOKTUS_LIGHTS`, 1; 0 for none). The solid world is lit as modern games light (Noktus's step 7, slice 4): its ambient comes more
 from the sky above than the ground below (`DC_NOKTUS_GROUND`, the share from below, a half; 1 for the game's ambient alike from every side), except on self-lit frames,

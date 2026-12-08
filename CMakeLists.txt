@@ -44,7 +44,7 @@ find_program(GLSLANG_VALIDATOR NAMES glslangValidator REQUIRED)
 set(NOKTUS_SHADER_DIR ${CMAKE_CURRENT_BINARY_DIR}/noktus_shaders)
 file(MAKE_DIRECTORY ${NOKTUS_SHADER_DIR})
 set(NOKTUS_SHADERS)
-foreach(shader draw2d.vert draw2d.frag mesh.vert output.vert output.frag interface.frag motion_view.frag taa_resolve.frag taa_sharpen.frag
+foreach(shader draw2d.vert draw2d.frag mesh.vert output.vert output.frag interface.frag motion_view.frag taa_resolve.frag taa_sharpen.frag fsr_keep.frag
                smaa_edges.frag smaa_weights.frag smaa_blend.frag finish.comp cluster.comp sky_cube.comp skin.comp mips.comp grass.comp trail.comp ground_map.vert ground_map.frag shadow.vert shadow.frag shadow_fog.frag depth_copy.frag heat.frag focus_down.frag focus_blur.frag focus_lay.frag haze.frag
                bloom_down.frag bloom_up.frag glow.frag fire.frag occlusion.frag occlusion_blur.frag)
     string(REPLACE "." "_" symbol ${shader})
@@ -109,7 +109,33 @@ foreach(variant mesh_frag mesh_frag_motion mesh_frag_refract)
     list(APPEND NOKTUS_SHADERS ${NOKTUS_SHADER_DIR}/${variant}.h)
 endforeach()
 
-add_library(noktus_vulkan STATIC src/vulkan/renderer.cpp src/vulkan/gpu.cpp src/vulkan/vma.cpp src/vulkan/pipelines.cpp src/classes.cpp src/order.cpp src/steps.cpp src/placement.cpp src/motion.cpp src/pacing.cpp src/workers.cpp ${NOKTUS_SHADERS})
+# AMD's FSR 3.1 upscaler's passes (third_party/fsr3, MIT), built as its SDK builds them for Vulkan, for a picture at its own size: motion at its
+# size, unjittered, depth 1 nearest, sharpened after by RCAS; one set for the display's encoding and one for linear light (HDR).
+set(FSR3_DIR ${CMAKE_CURRENT_SOURCE_DIR}/third_party/fsr3)
+file(GLOB FSR3_HEADERS ${FSR3_DIR}/gpu/*.h ${FSR3_DIR}/gpu/*/*.h)
+foreach(pass prepare_inputs luma_pyramid shading_change_pyramid shading_change prepare_reactivity luma_instability accumulate rcas debug_view)
+    foreach(light sdr hdr)
+        if(light STREQUAL "hdr")
+            set(hdr_input 1)
+        else()
+            set(hdr_input 0)
+        endif()
+        add_custom_command(
+            OUTPUT ${NOKTUS_SHADER_DIR}/fsr_${pass}_${light}.h
+            COMMAND ${GLSLANG_VALIDATOR} -V --target-env vulkan1.3 --quiet -S comp -I${FSR3_DIR}/gpu -I${FSR3_DIR}/gpu/fsr3upscaler
+                    -DFFX_GPU=1 -DFFX_GLSL=1 -DFFX_HALF=0
+                    -DFFX_FSR3UPSCALER_OPTION_UPSAMPLE_SAMPLERS_USE_DATA_HALF=0 -DFFX_FSR3UPSCALER_OPTION_ACCUMULATE_SAMPLERS_USE_DATA_HALF=0
+                    -DFFX_FSR3UPSCALER_OPTION_REPROJECT_SAMPLERS_USE_DATA_HALF=1 -DFFX_FSR3UPSCALER_OPTION_POSTPROCESSLOCKSTATUS_SAMPLERS_USE_DATA_HALF=0
+                    -DFFX_FSR3UPSCALER_OPTION_UPSAMPLE_USE_LANCZOS_TYPE=2 -DFFX_FSR3UPSCALER_OPTION_REPROJECT_USE_LANCZOS_TYPE=0
+                    -DFFX_FSR3UPSCALER_OPTION_HDR_COLOR_INPUT=${hdr_input} -DFFX_FSR3UPSCALER_OPTION_LOW_RESOLUTION_MOTION_VECTORS=1
+                    -DFFX_FSR3UPSCALER_OPTION_JITTERED_MOTION_VECTORS=0 -DFFX_FSR3UPSCALER_OPTION_INVERTED_DEPTH=1 -DFFX_FSR3UPSCALER_OPTION_APPLY_SHARPENING=1
+                    --vn k_fsr_${pass}_${light} -o ${NOKTUS_SHADER_DIR}/fsr_${pass}_${light}.h ${FSR3_DIR}/shaders/ffx_fsr3upscaler_${pass}_pass.glsl
+            DEPENDS ${FSR3_DIR}/shaders/ffx_fsr3upscaler_${pass}_pass.glsl ${FSR3_HEADERS})
+        list(APPEND NOKTUS_SHADERS ${NOKTUS_SHADER_DIR}/fsr_${pass}_${light}.h)
+    endforeach()
+endforeach()
+
+add_library(noktus_vulkan STATIC src/vulkan/renderer.cpp src/vulkan/gpu.cpp src/vulkan/fsr.cpp src/vulkan/vma.cpp src/vulkan/pipelines.cpp src/classes.cpp src/order.cpp src/steps.cpp src/placement.cpp src/motion.cpp src/pacing.cpp src/workers.cpp ${NOKTUS_SHADERS})
 target_include_directories(noktus_vulkan PRIVATE src ${NOKTUS_SHADER_DIR} third_party/smaa)
 # Its own warnings aren't ours to fix.
 target_include_directories(noktus_vulkan SYSTEM PRIVATE third_party/vma)

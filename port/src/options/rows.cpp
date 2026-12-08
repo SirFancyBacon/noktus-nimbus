@@ -312,15 +312,17 @@ void SetAnisotropy(Config &config, int choice) {
     config.anisotropy = kAnisotropy[choice];
 }
 
-constexpr ConfigAntiAliasing kAntiAliasing[] = {ConfigAntiAliasing::Off, ConfigAntiAliasing::Smaa, ConfigAntiAliasing::Taa};
+constexpr ConfigAntiAliasing kAntiAliasing[] = {ConfigAntiAliasing::Off, ConfigAntiAliasing::Smaa, ConfigAntiAliasing::Taa, ConfigAntiAliasing::Fsr};
 
+// FSR, last, only where the GPU runs it.
 int AntiAliasingCount(const Config & /*config*/) {
-    return static_cast<int>(std::size(kAntiAliasing));
+    return static_cast<int>(std::size(kAntiAliasing)) - (render::NoktusFsrAvailable() ? 0 : 1);
 }
 
-// A setting the row doesn't offer is drawn as off, so the row says so.
+// A setting the row doesn't offer is drawn as what it's drawn as: FSR where the GPU can't as TAA, anything else as off.
 int AntiAliasingChoice(const Config &config) {
-    const auto found = std::ranges::find(kAntiAliasing, config.anti_aliasing);
+    const ConfigAntiAliasing drawn = config.anti_aliasing == ConfigAntiAliasing::Fsr && !render::NoktusFsrAvailable() ? ConfigAntiAliasing::Taa : config.anti_aliasing;
+    const auto found = std::ranges::find(kAntiAliasing, drawn);
     return found == std::end(kAntiAliasing) ? 0 : static_cast<int>(found - std::begin(kAntiAliasing));
 }
 
@@ -332,7 +334,8 @@ constexpr int kSupersampling[] = {1, 2, 4};
 
 // As far as the GPU's memory has room for at the window's size, with the anti-aliasing chosen: past that, more samples run it out.
 int SupersamplingCount(const Config &config) {
-    const render::NoktusAntiAliasing anti_aliasing = config.anti_aliasing == ConfigAntiAliasing::Taa    ? render::NoktusAntiAliasing::Taa
+    const render::NoktusAntiAliasing anti_aliasing = config.anti_aliasing == ConfigAntiAliasing::Fsr    ? render::NoktusAntiAliasing::Fsr
+                                                     : config.anti_aliasing == ConfigAntiAliasing::Taa  ? render::NoktusAntiAliasing::Taa
                                                      : config.anti_aliasing == ConfigAntiAliasing::Smaa ? render::NoktusAntiAliasing::Smaa
                                                                                                         : render::NoktusAntiAliasing::Off;
     const int most = render::NoktusMostSupersampling(anti_aliasing);
@@ -879,8 +882,8 @@ constexpr Row kDisplayRows[] = {
                "\"Anisotropic Filter\"\nSharper textures on\nsurfaces seen at a\nslant.", AnisotropyCount,
                AnisotropyChoice, SetAnisotropy, nullptr, "Off|2x|4x|8x|16x"),
     SettingRow("video.anti_aliasing", "Anti-Aliasing",
-               "\"Anti-Aliasing\"\nSmooths jagged edges.\nSMAA: each frame alone.\nTAA: many frames.",
-               AntiAliasingCount, AntiAliasingChoice, SetAntiAliasing, nullptr, "Off|SMAA|TAA"),
+               "\"Anti-Aliasing\"\nSmooths jagged edges.\nSMAA: each frame alone.\nTAA: many frames.\nFSR: AMD's, sharper.",
+               AntiAliasingCount, AntiAliasingChoice, SetAntiAliasing, nullptr, "Off|SMAA|TAA|FSR"),
     SettingRow("video.supersampling", "Supersampling",
                "\"Supersampling\"\nDraws the picture larger\nand shrinks it to fit.\nSmoothest, but costly.\nAs far as GPU memory allows.",
                SupersamplingCount, SupersamplingChoice, SetSupersampling, nullptr, "Off|2x|4x"),

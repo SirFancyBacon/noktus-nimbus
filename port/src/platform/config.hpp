@@ -30,6 +30,7 @@ enum class ConfigAntiAliasing {
     Off,
     Smaa,
     Taa,
+    Fsr,  /**< AMD's FSR 3.1 at the picture's own size, where the GPU runs it: TAA elsewhere. */
 };
 
 /**

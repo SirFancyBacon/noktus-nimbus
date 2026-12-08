@@ -150,7 +150,8 @@ struct Mirror {
     SDL_Window                                              *window = nullptr;
     int                                                      ticks_since_report = 0;
     int                                                      most_samples = 4;   // supersampling the GPU's memory has room for at room_width x room_height
-    int                                                      most_temporal_samples = 4; // and with anti-aliasing that keeps frames
+    int                                                      most_temporal_samples = 4; // and with TAA, which keeps frames
+    int                                                      most_fsr_samples = 4;      // and with FSR, which keeps more
     std::uint32_t                                            room_width = 0;
     std::uint32_t                                            room_height = 0;
     int                                                      drawn_samples = 0;  // what the renderer was last told
@@ -569,8 +570,9 @@ void NoteQuality(float bloom, float clarity) {
     g_real_water = clarity > 0.0f && std::isfinite(clarity);
 }
 
-bool Temporal(NoktusAntiAliasing mode) {
-    return mode == NoktusAntiAliasing::Taa;
+// The supersampling the GPU's memory has room for with this anti-aliasing, as last worked out.
+int MostSamples(const Mirror &mirror, NoktusAntiAliasing mode) {
+    return mode == NoktusAntiAliasing::Fsr ? mirror.most_fsr_samples : mode == NoktusAntiAliasing::Taa ? mirror.most_temporal_samples : mirror.most_samples;
 }
 
 // The supersampling asked for, held to what the GPU's memory has room for at the window's size. That's worked out again when the window changes size
@@ -581,10 +583,11 @@ void ApplySupersampling(Mirror &mirror, bool settings_changed) {
         mirror.room_width = room.window_width;
         mirror.room_height = room.window_height;
         const GpuRoom gpu = {.heap = room.heap, .budget = room.budget};
-        mirror.most_samples = MostSupersamplingFor(gpu, room.window_width, room.window_height, false);
-        mirror.most_temporal_samples = MostSupersamplingFor(gpu, room.window_width, room.window_height, true);
+        mirror.most_samples = MostSupersamplingFor(gpu, room.window_width, room.window_height, FramesKept::None);
+        mirror.most_temporal_samples = MostSupersamplingFor(gpu, room.window_width, room.window_height, FramesKept::Taa);
+        mirror.most_fsr_samples = MostSupersamplingFor(gpu, room.window_width, room.window_height, FramesKept::Fsr);
     }
-    const int most = Temporal(g_settings.anti_aliasing) ? mirror.most_temporal_samples : mirror.most_samples;
+    const int most = MostSamples(mirror, g_settings.anti_aliasing);
     const int samples = std::min(std::clamp(g_settings.supersampling, 1, 4), most);
     // DC_NOKTUS_RENDER_SCALE, read once: a number, or it's ignored.
     static const std::optional<float> forced = [] -> std::optional<float> {
@@ -625,14 +628,18 @@ noktus::AntiAliasing ToAntiAliasing(NoktusAntiAliasing mode) {
     if (const char *forced = std::getenv("DC_NOKTUS_ANTI_ALIASING")) {
         std::string asked = forced;
         std::ranges::transform(asked, asked.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-        mode = asked == "taa" ? NoktusAntiAliasing::Taa : asked == "smaa" ? NoktusAntiAliasing::Smaa
-                                                                          : NoktusAntiAliasing::Off;
+        mode = asked == "fsr"    ? NoktusAntiAliasing::Fsr
+               : asked == "taa"  ? NoktusAntiAliasing::Taa
+               : asked == "smaa" ? NoktusAntiAliasing::Smaa
+                                 : NoktusAntiAliasing::Off;
     }
     switch (mode) {
         case NoktusAntiAliasing::Smaa:
             return noktus::AntiAliasing::Smaa;
         case NoktusAntiAliasing::Taa:
             return noktus::AntiAliasing::Taa;
+        case NoktusAntiAliasing::Fsr:
+            return noktus::AntiAliasing::Fsr;
         case NoktusAntiAliasing::Off:
             break;
     }
@@ -1237,7 +1244,13 @@ int NoktusMostSupersampling(NoktusAntiAliasing anti_aliasing) {
         return 4;
     }
     // What the picture is held to, worked out when it last was, so the row and the picture agree.
-    return Temporal(anti_aliasing) ? mirror.most_temporal_samples : mirror.most_samples;
+    return MostSamples(mirror, anti_aliasing);
+}
+
+bool NoktusFsrAvailable() {
+    Mirror          &mirror = State();
+    std::scoped_lock guard(mirror.lock);
+    return mirror.renderer && NoktusOn() && noktus::FsrAvailable(*mirror.renderer);
 }
 
 void NoktusApply(const NoktusSettings &settings) {

@@ -403,6 +403,7 @@ public:
     /** With motion: TAA's resolve into the next history, and its sharpen from there onto the screen. Both take FullFrameLayout. */
     VkPipeline                    TaaResolve() const { return taa_resolve_; }
     VkPipeline                    TaaSharpen() const { return taa_sharpen_; }
+    VkPipeline                    FsrKeep() const { return fsr_keep_; } /**< FSR's result over the screen, keeping 2D drawn on it. */
     /** With motion: SMAA's edges, weights and blending, also taking FullFrameLayout. */
     VkPipeline                    SmaaEdges() const { return smaa_edges_; }
     VkPipeline                    SmaaWeights() const { return smaa_weights_; }
@@ -472,6 +473,7 @@ public:
     VkPipelineLayout              Layout() const { return pipeline_layout_; }
     bool                          Motion() const { return motion_; } // the screen's pipelines writing motion were made
     PFN_vkCmdPushDescriptorSetKHR PushDescriptors() const { return push_descriptors_; }
+    VkPipelineCache               Cache() const { return cache_; }
 
 private:
     // blend, writes colour, lines, mesh, the interface's target, motion, refracts, pulled (ground grass's blades built from records: mesh.vert's PULLED)
@@ -517,6 +519,7 @@ private:
     VkShaderModule                    motion_view_module_ = VK_NULL_HANDLE;
     VkShaderModule                    taa_resolve_module_ = VK_NULL_HANDLE;
     VkShaderModule                    taa_sharpen_module_ = VK_NULL_HANDLE;
+    VkShaderModule                    fsr_keep_module_ = VK_NULL_HANDLE;
     VkShaderModule                    smaa_edges_module_ = VK_NULL_HANDLE;
     VkShaderModule                    smaa_weights_module_ = VK_NULL_HANDLE;
     VkShaderModule smaa_blend_module_ = VK_NULL_HANDLE;
@@ -526,6 +529,7 @@ private:
     VkPipeline                        motion_view_ = VK_NULL_HANDLE;
     VkPipeline                        taa_resolve_ = VK_NULL_HANDLE;
     VkPipeline                        taa_sharpen_ = VK_NULL_HANDLE;
+    VkPipeline                        fsr_keep_ = VK_NULL_HANDLE;
     VkPipeline                        smaa_edges_ = VK_NULL_HANDLE;
     VkPipeline                        smaa_weights_ = VK_NULL_HANDLE;
     VkPipeline smaa_blend_ = VK_NULL_HANDLE;

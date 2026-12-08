@@ -48,6 +48,7 @@ enum class NoktusAntiAliasing : std::uint8_t {
     Off,
     Smaa,
     Taa,
+    Fsr,  /**< AMD's FSR 3.1, where NoktusFsrAvailable: TAA elsewhere. */
 };
 
 /** What the Options screen says about drawing. */
@@ -145,6 +146,9 @@ void NoktusApply(const NoktusSettings &settings);
 
 /** The most supersampling, 1, 2 or 4, the GPU's memory has room for at the window's size with this anti-aliasing: what the Options screen offers. 4 with no Noktus drawing. */
 int NoktusMostSupersampling(NoktusAntiAliasing anti_aliasing);
+
+/** Whether NoktusAntiAliasing::Fsr is FSR: the GPU can run it. False before Noktus draws. */
+bool NoktusFsrAvailable();
 
 /** Names the pass Noktus records drawing in from now on. */
 void NoktusSetPass(Pass pass);

@@ -158,6 +158,8 @@ public:
     bool                            CompressedTextures() const { return compressed_textures_; } /**< BC formats sampled as they are. */
     /** Whether attachments can blend each their own way, as drawing motion beside the scene needs. */
     bool                            IndependentBlend() const { return independent_blend_; }
+    /** Whether a compute shader can write a storage image it declares no format for (FSR's output). */
+    bool                            WritesWithoutFormat() const { return writes_without_format_; }
     /** Whether a pass can have no depth attached and still use pipelines made for depth: depth tests pass and nothing's written. */
     bool                            RendersWithoutDepth() const { return renders_without_depth_; }
     /** Whether a vertex shader can clip its triangles at a plane of its own (a caster's MeshDraw::cast_height). */
@@ -316,6 +318,7 @@ private:
     int                      most_anisotropy_ = 0;
     bool                     compressed_textures_ = false;
     bool                     independent_blend_ = false;
+    bool                     writes_without_format_ = false;
     bool                     clip_distance_ = false;
     float                    widest_line_ = 1.0f;
     std::uint32_t            timestamp_bits_ = 0;

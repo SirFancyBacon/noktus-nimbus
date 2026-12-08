@@ -222,6 +222,25 @@ int main() {
         Frame(*renderer, true);
         Check("and SMAA doesn't jitter: the next frame is the same", Read(*renderer).pixels == smaa.pixels);
 
+        // FSR: AMD's FSR 3.1 where the GPU runs it, TAA where it doesn't; either way a settled still edge is smooth and steady.
+        noktus::SetAntiAliasing(*renderer, noktus::AntiAliasing::Fsr);
+        for (int i = 0; i < 24; i++) {
+            Frame(*renderer, true);
+        }
+        const Picture fsr = Read(*renderer);
+        Frame(*renderer, true);
+        const Picture fsr_next = Read(*renderer);
+        int           fsr_shaking = 0;
+        for (std::size_t i = 0; i < fsr.pixels.size(); i += 4) {
+            fsr_shaking += std::abs(static_cast<int>(fsr.pixels[i]) - static_cast<int>(fsr_next.pixels[i])) > 16 ? 1 : 0;
+        }
+        std::printf("       FSR (%s): %d pixels between, %d shaking; inside %d, outside %d\n", noktus::FsrAvailable(*renderer) ? "AMD's" : "drawn as TAA",
+                    fsr.Between(0, 120, 640, 480), fsr_shaking, fsr.Red(320, 300), fsr.Red(600, 450));
+        Check("FSR smooths a slanted edge", fsr.Between(0, 120, 640, 480) > 300);
+        Check("and flat areas keep their colour", fsr.Red(320, 300) >= 250 && fsr.Red(600, 450) <= 5);
+        Check("and it holds steady from frame to frame", fsr_shaking <= 4);
+        Check("the interface laid over it is as drawn", fsr.Between(0, 0, 125, 110) == 0 && fsr.Red(70, 60) == 255);
+
         noktus::SetAntiAliasing(*renderer, noktus::AntiAliasing::Off);
         Frame(*renderer);
         Check("turned off, edges are as drawn again", Read(*renderer).Between(0, 0, 640, 480) == 0);

@@ -169,6 +169,8 @@ bool ReadAntiAliasing(const Json &value, ConfigAntiAliasing &out) {
         out = ConfigAntiAliasing::Smaa;
     } else if (mode == "taa") {
         out = ConfigAntiAliasing::Taa;
+    } else if (mode == "fsr") {
+        out = ConfigAntiAliasing::Fsr;
     } else {
         return false;
     }
@@ -181,6 +183,8 @@ const char *AntiAliasingName(ConfigAntiAliasing mode) {
             return "smaa";
         case ConfigAntiAliasing::Taa:
             return "taa";
+        case ConfigAntiAliasing::Fsr:
+            return "fsr";
         case ConfigAntiAliasing::Off:
             break;
     }

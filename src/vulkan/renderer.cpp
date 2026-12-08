@@ -34,6 +34,7 @@
 #include "pacing.hpp"
 #include "placement.hpp"
 #include "tick.hpp"
+#include "vulkan/fsr.hpp"
 #include "vulkan/gpu.hpp"
 #include "vulkan/pipelines.hpp"
 
@@ -436,6 +437,13 @@ constexpr float HaltonMean(std::uint32_t base) {
 // which 0.8 gives back with textures' detail as drawn (measured on Queens' walls); more starts to sharpen them past it.
 constexpr float kTaaSharpness = 0.8f;
 
+// FSR's textures' mip bias, added to TAA's: AMD's log2(render / display) - 1, FSR's render and display being the same size. Drawn smaller than the
+// window, TAA's half step of the scale is added, as under TAA.
+constexpr float kFsrMipBias = -1.0f;
+
+// How much FSR's RCAS sharpens after it, 0 to 1.
+constexpr float kFsrSharpness = 0.5f;
+
 // Scaled up to the window from half its size or less, how much of what the scaling softens is given back (output.frag, Upscaled): against the
 // filtered read, held within the texels around, so edges don't ring.
 constexpr float kUpscaleSharpen = 0.6f;
@@ -443,7 +451,7 @@ constexpr float kUpscaleSharpen = 0.6f;
 class VulkanRenderer final : public Renderer {
 public:
     explicit VulkanRenderer(const VulkanHost &host)
-        : host_(host), frame_{host.frame_width, host.frame_height}, gpu_(host), pipelines_(gpu_.Device(), gpu_.Physical(), host.pipeline_cache, (host.motion || host.taa_ready || host.anti_aliasing == AntiAliasing::Taa) && gpu_.IndependentBlend()), workers_(host.workers >= 0 ? std::min(host.workers, kMostWorkers) : DefaultWorkers(std::thread::hardware_concurrency())) {
+        : host_(host), frame_{host.frame_width, host.frame_height}, gpu_(host), pipelines_(gpu_.Device(), gpu_.Physical(), host.pipeline_cache, (host.motion || host.taa_ready || host.anti_aliasing == AntiAliasing::Taa || host.anti_aliasing == AntiAliasing::Fsr) && gpu_.IndependentBlend()), workers_(host.workers >= 0 ? std::min(host.workers, kMostWorkers) : DefaultWorkers(std::thread::hardware_concurrency())) {
         if (host.motion && !gpu_.IndependentBlend()) {
             throw std::runtime_error("motion needs a GPU that blends its attachments each their own way (independentBlend)");
         }
@@ -475,6 +483,10 @@ public:
         CreateTarget();
         CreateDrawing();
         PrepareOutputs();
+        // FSR's pipelines at start too, as TAA's, so turning it on doesn't pause.
+        if ((host.taa_ready || host.anti_aliasing == AntiAliasing::Fsr) && pipelines_.Motion()) {
+            fsr_ready_.store(fsr_.Prepare());
+        }
         if (host_.paced) {
             if (!gpu_.HasWindow()) {
                 throw std::runtime_error("pacing needs a window");
@@ -1404,8 +1416,10 @@ public:
         }
         mesh.indices = gpu_.MakeBuffer(indices.size() * sizeof(std::uint32_t), VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT, Gpu::Placement::Device);
         Fill(mesh.indices.buffer, indices.data(), indices.size() * sizeof(std::uint32_t));
-        grass_draw_ = gpu_.MakeBuffer(sizeof(VkDrawIndexedIndirectCommand), VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT,
-                                      Gpu::Placement::Device);
+        // Copied from, for DC_GRASS_TRACE's count (CollectGrassCount).
+        constexpr VkBufferUsageFlags kIndirect =
+            VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
+        grass_draw_ = gpu_.MakeBuffer(sizeof(VkDrawIndexedIndirectCommand), kIndirect, Gpu::Placement::Device);
         const auto id = static_cast<MeshId>(++next_mesh_);
         meshes_[id] = mesh;
         // Anywhere round the camera: never left out for lying outside the view.
@@ -1428,8 +1442,7 @@ public:
         }
         blades.indices = gpu_.MakeBuffer(thin.size() * sizeof(std::uint32_t), VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT, Gpu::Placement::Device);
         Fill(blades.indices.buffer, thin.data(), thin.size() * sizeof(std::uint32_t));
-        grass_blades_draw_ = gpu_.MakeBuffer(sizeof(VkDrawIndexedIndirectCommand),
-                                             VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT, Gpu::Placement::Device);
+        grass_blades_draw_ = gpu_.MakeBuffer(sizeof(VkDrawIndexedIndirectCommand), kIndirect, Gpu::Placement::Device);
         const auto thin_id = static_cast<MeshId>(++next_mesh_);
         meshes_[thin_id] = blades;
         known_meshes_[thin_id] = {kThin, 1.0f, anywhere};
@@ -1675,6 +1688,7 @@ public:
     }
     void          SetAnisotropy(int samples) { anisotropy_.store(samples); }
     void          SetAntiAliasing(AntiAliasing mode) { anti_aliasing_.store(mode); }
+    bool          FsrAvailable() const { return fsr_ready_.load(); }
     void          SetPlanarReflections(bool planar) { planar_.store(planar); }
     void          SetShadowMapSize(std::uint32_t size) { shadow_size_wanted_.store(size); }
     void          SetVegetationDistance(int distance) { vegetation_distance_.store(std::clamp(distance, 0, 2)); }
@@ -3084,9 +3098,13 @@ private:
             EnsureMotionImages();
         }
         const AntiAliasing anti_aliasing = anti_aliasing_.load();
-        taa_ = motion_ && anti_aliasing == AntiAliasing::Taa;
-        // Under TAA, the world's textures half a step of the render scale sharper: at half the window's size, half a mip.
-        taa_mip_bias_ = taa_ && scaled_ && out_width_ > 0 ? 0.5f * std::log2(std::clamp(static_cast<float>(target_width_) / static_cast<float>(out_width_), 0.25f, 1.0f)) : 0.0f;
+        // FSR wants the scene's depth, and where it can't run is drawn as TAA.
+        fsr_on_ = motion_ && anti_aliasing == AntiAliasing::Fsr && depth_read_view_ != VK_NULL_HANDLE && fsr_.RunsAt(target_width_, target_height_);
+        taa_ = motion_ && (anti_aliasing == AntiAliasing::Taa || (anti_aliasing == AntiAliasing::Fsr && !fsr_on_));
+        // Under TAA, the world's textures half a step of the render scale sharper: at half the window's size, half a mip. FSR a mip sharper again,
+        // as AMD asks: it keeps the finer texels steady.
+        taa_mip_bias_ = (taa_ || fsr_on_) && scaled_ && out_width_ > 0 ? 0.5f * std::log2(std::clamp(static_cast<float>(target_width_) / static_cast<float>(out_width_), 0.25f, 1.0f)) : 0.0f;
+        taa_mip_bias_ += fsr_on_ ? kFsrMipBias : 0.0f;
         smaa_ = motion_ && anti_aliasing == AntiAliasing::Smaa;
         keeps_history_ = motion_ && (!host_.paced || show); // paced, frames not shown don't count
         PlaceJitter();
@@ -3180,7 +3198,7 @@ private:
             history_now_ ^= 1;
             // The history is what this frame left in it, TAA's, or nothing to
             // follow.
-            history_holds_ = taa_ ? AntiAliasing::Taa : AntiAliasing::Off;
+            history_holds_ = taa_ ? AntiAliasing::Taa : fsr_on_ ? AntiAliasing::Fsr : AntiAliasing::Off;
             taa_now_ ^= taa_ ? 1u : 0u;
         }
         return true;
@@ -7040,7 +7058,12 @@ private:
     // Anti-aliasing, of the scene alone: before the interface goes on.
     void AntiAlias() {
         Frame &frame = frames_[frame_index_];
-        if (taa_ && pipelines_.TaaResolve() != VK_NULL_HANDLE) {
+        if (fsr_on_ && (pipelines_.FsrKeep() == VK_NULL_HANDLE || !scene_projection_known_)) {
+            fsr_on_ = false; // nothing of the world drawn, nothing for FSR's history: the next frame doesn't follow this one
+        }
+        if (fsr_on_) {
+            ResolveFsr(frame.commands);
+        } else if (taa_ && pipelines_.TaaResolve() != VK_NULL_HANDLE) {
             ResolveTaa(frame.commands);
         } else if (smaa_ && pipelines_.SmaaEdges() != VK_NULL_HANDLE) {
             ResolveSmaa(frame.commands);
@@ -7247,6 +7270,58 @@ private:
         }};
         const SharpenConstants sharpen = {.strength = kTaaSharpness};
         FullFramePass(commands, target_, pipelines_.TaaSharpen(), sharpen_reads, &sharpen, sizeof(sharpen));
+    }
+
+    // FSR: the screen as drawn, its depth, motion and reactive, through FSR's passes, which keep their own history; what they give back laid over
+    // the screen.
+    void ResolveFsr(VkCommandBuffer commands) {
+        PauseRendering();
+        CopiesDone(commands); // the screen, motion, reactive and depth, just drawn, are read
+        if (fsr_output_.image == VK_NULL_HANDLE) {
+            fsr_output_ = gpu_.MakeImage(target_width_, target_height_, 1, VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, kSceneFormat);
+            Barrier(commands, fsr_output_.image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, 0, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
+                    VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT);
+        }
+        constexpr VkImageLayout kAttachment = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+        constexpr VkImageLayout kReading = VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL;
+        Barrier(commands, depth_image_, kAttachment, kReading, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_WRITE_BIT, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
+                VK_ACCESS_2_SHADER_SAMPLED_READ_BIT, 1, kDepthAspects);
+        const double now = Now();
+        const double since = fsr_last_ > 0.0 ? now - fsr_last_ : 0.0;
+        fsr_last_ = now;
+        Fsr::Frame frame = {
+            .commands = commands,
+            .width = target_width_,
+            .height = target_height_,
+            .color = {target_.view, VK_IMAGE_LAYOUT_GENERAL},
+            .depth = {depth_read_view_, kReading},
+            .motion = {motion_image_.view, VK_IMAGE_LAYOUT_GENERAL},
+            .reactive = {reactive_image_.view, VK_IMAGE_LAYOUT_GENERAL},
+            .output = fsr_output_.view,
+            // The jitter in clip space, as pixels: clip's x and y run as the picture's, right and down.
+            .jitter = {jitter_[0] * 0.5f * static_cast<float>(target_width_), jitter_[1] * 0.5f * static_cast<float>(target_height_)},
+            .metres_per_unit = host_.world_units_per_metre > 0.0f ? 1.0f / host_.world_units_per_metre : 1.0f,
+            .restart = !Continues(AntiAliasing::Fsr),
+            .hdr = frame_hdr_,
+            .seconds = static_cast<float>(since),
+            .sharpness = kFsrSharpness,
+        };
+        std::ranges::copy(scene_projection_, frame.projection.begin());
+        fsr_.Run(frame);
+        Barrier(commands, depth_image_, kReading, kAttachment, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
+                VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT, 1, kDepthAspects);
+        // Fsr::Run's last barrier makes its output readable here; the screen was last read by its passes.
+        Material point;
+        point.filter = Filter::Nearest;
+        point.wrap_u = point.wrap_v = Wrap::Clamp;
+        const VkSampler                            nearest = pipelines_.SamplerFor(point);
+        const std::array<VkDescriptorImageInfo, 2> keep_reads = {{
+            {nearest, fsr_output_.view, VK_IMAGE_LAYOUT_GENERAL},
+            {nearest, reactive_image_.view, VK_IMAGE_LAYOUT_GENERAL},
+        }};
+        CopiesDone(commands);
+        constexpr float none = 0.0f; // it takes no constants
+        FramePass(commands, target_, pipelines_.FsrKeep(), keep_reads, none, true);
     }
 
     // The two images TAA keeps its history in, made when first needed.
@@ -7643,13 +7718,14 @@ private:
             motion_image_ = {};
             reactive_image_ = {};
         }
-        for (Image *image : {&taa_history_[0], &taa_history_[1], &smaa_edges_, &smaa_weights_, &smaa_result_, &focus_half_[0], &focus_half_[1], &haze_copy_, &bloom_[0], &bloom_[1], &bloom_[2], &bloom_[3], &bloom_[4], &bloom_[5], &bloom_[6], &bloom_[7], &glow_image_, &occlusion_depth_, &occlusion_mask_, &occlusion_raw_, &occlusion_}) {
+        for (Image *image : {&taa_history_[0], &taa_history_[1], &fsr_output_, &smaa_edges_, &smaa_weights_, &smaa_result_, &focus_half_[0], &focus_half_[1], &haze_copy_, &bloom_[0], &bloom_[1], &bloom_[2], &bloom_[3], &bloom_[4], &bloom_[5], &bloom_[6], &bloom_[7], &glow_image_, &occlusion_depth_, &occlusion_mask_, &occlusion_raw_, &occlusion_}) {
             if (image->image != VK_NULL_HANDLE) {
                 gpu_.DestroyImage(*image);
                 *image = {};
             }
         }
         history_holds_ = AntiAliasing::Off;
+        fsr_.Forget();
     }
 
     // Whether this frame's ambient occlusion is for what's drawn now: on the screen, before the split, outside the interface's target.
@@ -7673,7 +7749,7 @@ private:
 
     // This frame's jitter, in clip space: a new phase for a frame that counts, the last one again for one that doesn't.
     void PlaceJitter() {
-      if (!taa_) {
+      if (!taa_ && !fsr_on_) {
         jitter_ = {0.0f, 0.0f};
         return;
       }
@@ -8675,7 +8751,7 @@ private:
         vkCmdSetBlendConstants(frame.commands, factor);
 
         // The world's textures, under TAA, a little sharper than the picture's own size picks: TAA settles the detail that adds over its frames.
-        const float mip_bias = object != nullptr && taa_ && drawing_to_ == TextureId::None && !drawing_interface_ && !split_ ? taa_mip_bias_ : 0.0f;
+        const float mip_bias = object != nullptr && (taa_ || fsr_on_) && drawing_to_ == TextureId::None && !drawing_interface_ && !split_ ? taa_mip_bias_ : 0.0f;
         VkDescriptorImageInfo descriptor = {pipelines_.SamplerFor(material, object != nullptr ? std::min(anisotropy_.load(), gpu_.MostAnisotropy()) : 0, mip_bias), image.view,
                                             image.surface || refracting_ ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
         std::array<VkWriteDescriptorSet, 12> writes = {};
@@ -9496,6 +9572,11 @@ private:
     bool                                  motion_ = false;        // render thread: frames write motion
     bool                                  taa_ = false;           // render thread: this frame is resolved by TAA
     bool                                  smaa_ = false;          // render thread: this frame is anti-aliased by SMAA
+    bool                                  fsr_on_ = false;        // render thread: this frame is anti-aliased by FSR
+    Fsr                                   fsr_{gpu_, pipelines_.Cache(), pipelines_.PushDescriptors()}; // render thread, once made
+    std::atomic<bool>                     fsr_ready_ = false;     // FSR's pipelines are made and the GPU can run them
+    Image                                 fsr_output_;            // what FSR gives back, before it's laid over the screen
+    double                                fsr_last_ = 0.0;        // render thread: when FSR last ran (Now)
     Image                                 smaa_edges_;            // SMAA's images between its passes, and its result before it's copied to the screen
     Image                                 smaa_weights_;
     Image                                 smaa_result_;
@@ -9967,6 +10048,10 @@ void SetRenderScale(Renderer &renderer, float scale) {
 
 void SetAntiAliasing(Renderer &renderer, AntiAliasing mode) {
     static_cast<VulkanRenderer &>(renderer).SetAntiAliasing(mode);
+}
+
+bool FsrAvailable(Renderer &renderer) {
+    return static_cast<VulkanRenderer &>(renderer).FsrAvailable();
 }
 
 void SetPlanarReflections(Renderer &renderer, bool planar) {

@@ -37,6 +37,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
   light wrap round them and come through from behind, and they don't shade themselves black.
 - Dead Zone Size (Options, Input): how far a stick tilts before your character moves or the camera turns.
 - Locked on, Toan, Goro and Ungaga lean up or down toward a monster standing higher or lower, and their swings follow it.
+- FSR (Display, Anti-Aliasing): AMD's FSR 3.1 anti-aliasing over frames, on any recent graphics card, as smooth and steady as TAA and
+  much sharper (faces, eyes, textures, grass), for about a millisecond more a frame.
 
 ### Changed
 

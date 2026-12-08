@@ -335,7 +335,8 @@ render::NoktusSettings NoktusSettingsOf(const Config &config) {
             .present_mode = PresentMode(config.present_mode),
             .max_fps = config.max_fps,
             .anisotropy = config.anisotropy,
-            .anti_aliasing = config.anti_aliasing == ConfigAntiAliasing::Taa    ? render::NoktusAntiAliasing::Taa
+            .anti_aliasing = config.anti_aliasing == ConfigAntiAliasing::Fsr    ? render::NoktusAntiAliasing::Fsr
+                             : config.anti_aliasing == ConfigAntiAliasing::Taa  ? render::NoktusAntiAliasing::Taa
                              : config.anti_aliasing == ConfigAntiAliasing::Smaa ? render::NoktusAntiAliasing::Smaa
                                                                                 : render::NoktusAntiAliasing::Off,
             .supersampling = config.supersampling,

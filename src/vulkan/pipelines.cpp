@@ -62,6 +62,7 @@
 #include "smaa_weights_frag.h"
 #include "taa_resolve_frag.h"
 #include "taa_sharpen_frag.h"
+#include "fsr_keep_frag.h"
 #include "vulkan/gpu.hpp"
 
 namespace noktus {
@@ -88,6 +89,7 @@ Pipelines::Pipelines(VkDevice device, VkPhysicalDevice physical, std::filesystem
         motion_view_module_ = Module(k_motion_view_frag, sizeof(k_motion_view_frag));
         taa_resolve_module_ = Module(k_taa_resolve_frag, sizeof(k_taa_resolve_frag));
         taa_sharpen_module_ = Module(k_taa_sharpen_frag, sizeof(k_taa_sharpen_frag));
+        fsr_keep_module_ = Module(k_fsr_keep_frag, sizeof(k_fsr_keep_frag));
         smaa_edges_module_ = Module(k_smaa_edges_frag, sizeof(k_smaa_edges_frag));
         smaa_weights_module_ = Module(k_smaa_weights_frag, sizeof(k_smaa_weights_frag));
         smaa_blend_module_ =
@@ -363,6 +365,7 @@ Pipelines::Pipelines(VkDevice device, VkPhysicalDevice physical, std::filesystem
         motion_view_ = MakeFullFrame(motion_view_module_, pipeline_layout_, true, kSceneFormat);
         taa_resolve_ = MakeFullFrame(taa_resolve_module_, full_frame_layout_, false, kSceneFormat);
         taa_sharpen_ = MakeFullFrame(taa_sharpen_module_, full_frame_layout_, false, kSceneFormat);
+        fsr_keep_ = MakeFullFrame(fsr_keep_module_, full_frame_layout_, true, kSceneFormat);
         smaa_edges_ = MakeFullFrame(smaa_edges_module_, full_frame_layout_, false, kSmaaEdgesFormat);
         smaa_weights_ = MakeFullFrame(smaa_weights_module_, full_frame_layout_, false, kSmaaWeightsFormat);
         smaa_blend_ = MakeFullFrame(smaa_blend_module_, full_frame_layout_,
@@ -384,6 +387,7 @@ Pipelines::~Pipelines() {
     vkDestroyPipeline(device_, motion_view_, nullptr);
     vkDestroyPipeline(device_, taa_resolve_, nullptr);
     vkDestroyPipeline(device_, taa_sharpen_, nullptr);
+    vkDestroyPipeline(device_, fsr_keep_, nullptr);
     vkDestroyPipeline(device_, smaa_edges_, nullptr);
     vkDestroyPipeline(device_, smaa_weights_, nullptr);
     vkDestroyPipeline(device_, smaa_blend_, nullptr);
@@ -478,6 +482,7 @@ Pipelines::~Pipelines() {
     vkDestroyShaderModule(device_, motion_view_module_, nullptr);
     vkDestroyShaderModule(device_, taa_resolve_module_, nullptr);
     vkDestroyShaderModule(device_, taa_sharpen_module_, nullptr);
+    vkDestroyShaderModule(device_, fsr_keep_module_, nullptr);
     vkDestroyShaderModule(device_, smaa_edges_module_, nullptr);
     vkDestroyShaderModule(device_, smaa_weights_module_, nullptr);
     vkDestroyShaderModule(device_, smaa_blend_module_, nullptr);
