@@ -161,6 +161,7 @@ CASES = [
     ("dungeon_loot_patch-edit", "dungeon_loot_patch", f"{EX}/gameplay/dungeon/loot.patch.json", "loot.patch.json", setin(["dungeons", 2, "back_floor_chests", "lower"], {"append": ["vanilla:carrot"]}), "'append' is not a field here"),
     ("dungeon_loot_patch-dungeon", "dungeon_loot_patch", f"{EX}/gameplay/dungeon/loot.patch.json", "loot.patch.json", setin(["dungeons", 1, "dungeon"], "vanilla:shipwrek"), "is not valid here"),
     ("dungeon_loot_patch-twice", "dungeon_loot_patch", f"{EX}/gameplay/dungeon/loot.patch.json", "loot.patch.json", setin(["dungeons", 1, "dungeon"], 0), "is listed twice"),
+    ("grass-height", "grass", f"{GAME}/visuals/grass.json", "grass.json", setin(["towns", 0, "height"], 2.0), "is greater than the maximum of 1.5"),
     ("wind-gusts", "wind", f"{GAME}/visuals/wind.json", "wind.json", setin(["towns", 0, "gusts"], 1.5), "is greater than the maximum of 1"),
     ("wind-direction", "wind", f"{GAME}/visuals/wind.json", "wind.json", setin(["dungeons", 1, "direction"], [0.3, 0.1]), "is too short"),
     ("enemy_floors_patch-edit", "enemy_floors_patch", f"{EX}/gameplay/enemies/floors.patch.json", "floors.patch.json", setin(["dungeons", 0, "floors", "3", "add"], ["vanilla:nobody"]), "is not one of the 167 values allowed here"),

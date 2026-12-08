@@ -43,4 +43,20 @@ std::array<float, 3> Push(const std::array<float, 3> &direction, float speed, fl
  */
 void ClothPush(const void *game_wind, const float *anchor, float *out);
 
+/** The scene's wind for Noktus: its mean, along the way it blows, and how gusty it is (the tuning's gusts, 0 to 1). */
+struct SceneBlow {
+    std::array<float, 3> mean{};
+    float                gustiness = 1.0f;
+};
+
+/**
+ * The scene's wind this tick, for what Noktus moves (ground grass): a town's own mean, tuned, along the map's or the event's direction (not turned
+ * by the stick); a dungeon's from the document; still elsewhere. Its gusts and shelter are left to Noktus, which works them out where each thing
+ * stands.
+ */
+SceneBlow SceneWind();
+
+/** Gives Noktus the scene's wind for the tick being described: once a tick, before it ends. */
+void Publish();
+
 } // namespace dc::world::wind

@@ -80,6 +80,24 @@ struct DirectionalLight {
 };
 
 /**
+ * Something moving through what's drawn for show that presses it aside (Renderer::AddPush): a body, a sword's swing. A capsule, from one end to
+ * the other (the same point for a sphere), in the world. Ground grass it reaches leans away from it and springs back after.
+ */
+struct Push {
+    Vec3  from{};
+    Vec3  to{};
+    float radius = 0.0f;
+    float strength = 1.0f; /**< 0 to 1: how hard it presses; a body's foot flattens, a blade's swing parts. */
+};
+
+/** The scene's wind, which moves what's drawn for show: ground grass now (Renderer::SetWind). */
+struct Wind {
+    Vec3  toward{};      /**< The way it blows, in the world; any length. */
+    float speed = 0.0f;  /**< How hard it blows on average: the scale of a town map's wind in the game (its default 0.4). 0 still. */
+    float gustiness = 1.0f; /**< How gusty, 0 to 1: Noktus's own gusts sweep across it (its gust field), stronger the more. */
+};
+
+/**
  * The light that casts shadows in a tick, the sun's or the moon's, given in the camera whose scene it lights (as point lights are). A lit mesh of that
  * scene loses each of its lights marked shadowed where a mesh that casts a shadow stands between it and the sun, softly, out to the shadow distance;
  * its ambient and other lights stay. Without a sun, nothing is shadowed.
@@ -270,6 +288,8 @@ struct MeshDraw {
     Vec3          cast_up{};              /**< With casts_shadow: where it isn't zero (a unit direction in the world), only its parts up to cast_height along
                                                it cast, so a room's ceilings and overhangs don't shade its floor while what stands under them does. */
     float         cast_height = 0.0f;
+    float         grass_height = 0.0f;    /**< Ground grass grows on it, this tall in metres (0 none), where it lies near level and its colour is grass's:
+                                               green to yellow-green, not dirt, stone or wood. Drawn round the camera, lit as the surface is. */
     bool          shelters = false;       /**< Covers what's under it from the wind (Renderer::Shelter): the map's own surfaces, solid or cutouts, never
                                                what moves over it, whose own body would shelter it. Cut at cast_height where cast_up is given. */
     bool          shadow_only = false;    /**< Drawn into the sun's shadows alone (with casts_shadow), and nowhere else: not on the screen, in a reflection or

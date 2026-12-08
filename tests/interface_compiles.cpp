@@ -29,6 +29,9 @@ public:
     void AddFire(const noktus::Fire &) override {}
     void AddContactShadow(const noktus::ContactShadow &) override {}
     void SetSun(const noktus::Sun &) override {}
+    void SetWind(const noktus::Wind &) override {}
+    void SetPlayer(const noktus::Vec3 &) override {}
+    void AddPush(const noktus::Push &) override {}
     noktus::SurfaceId Surface(const noktus::SurfaceDesc &) override { return noktus::SurfaceId::None; }
     void DrawTo(noktus::SurfaceId) override {}
     void GrabScreen(noktus::SurfaceId) override {}

@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/SirFancyBacon/noktus-nimbus/main/tools/datapacks/schema/grass.schema.json",
+  "title": "Noktus grass",
+  "description": "gameplay/visuals/grass.json: how tall ground grass grows in each town, in metres (world::grass::Load); it grows where the ground's colour is grass's. A town left out grows it 0.25 m tall; 0 grows none. docs/GRASS.md.",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "$ref": "#/$defs/schema_version_2"
+    },
+    "kind": {
+      "description": "Must be grass (native_config::Read, ReadEach).",
+      "const": "grass"
+    },
+    "towns": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "town": {
+            "$ref": "#/$defs/georama_town",
+            "description": "Each once."
+          },
+          "height": {
+            "description": "Metres, 0 to 1.5; 0 none.",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1.5
+          }
+        },
+        "required": [
+          "town",
+          "height"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "kind"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "georama_town": {
+      "description": "A town by its ID (world::Town, georama/tables.cpp); the bare name or number earlier documents gave still reads.",
+      "anyOf": [
+        {
+          "enum": [
+            "vanilla:norune",
+            "vanilla:matataki",
+            "vanilla:queens",
+            "vanilla:muska_lacka",
+            "vanilla:yellow_drops",
+            "vanilla:dark_heaven_castle"
+          ]
+        },
+        {
+          "description": "The town's bare name, as earlier documents gave it.",
+          "enum": [
+            "norune",
+            "matataki",
+            "queens",
+            "muska_lacka",
+            "yellow_drops",
+            "dark_heaven_castle"
+          ]
+        },
+        {
+          "description": "The town's number, as earlier documents gave it.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5
+        }
+      ]
+    },
+    "schema_version_2": {
+      "description": "The kind's schema version, 2 for every kind today (native_config::Kind, port/src/platform/native_config.hpp). A document of an older version is brought up to it as it is read; one of a later version is refused, saying so, and the next document is tried (docs/DOCUMENTS.md, \"Versions\").",
+      "const": 2
+    }
+  }
+}

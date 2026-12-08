@@ -91,6 +91,8 @@ struct Config : HostSettings {
     bool              pack_textures_game_size = false; /**< video.pack_textures: a pack's textures at the detail it gives them ("full"), or at the game's own size ("game"), for less GPU memory. */
     bool               planar_reflections = true;  /**< video.reflections: water reflects the scene mirrored in it (planar), or what's on the screen (screen). */
     int                shadow_quality = 2;         /**< video.shadow_quality: the sun's shadows, 0 to 3 ("low" to "ultra"): the map's size and how far they reach. */
+    bool               grass = true;               /**< video.grass: ground grass grown on the towns' grass (roadmap GENERATED_VEGETATION); a Quality preset's (Low off). */
+    int                vegetation_distance = 1;    /**< video.vegetation_distance: 0 near, 1 medium, 2 far: how far round the player grass is whole, and how far it reaches. */
     bool               surface_detail = true;      /**< video.surface_detail: the world's surfaces drawn with their normal and occlusion maps, or flat as the PS2 drew them. Not a Quality preset's. */
     bool               ambient_occlusion = true;   /**< video.ambient_occlusion: corners and where things meet darkened. */
     int                point_lights = 256;         /**< video.lights: the most lamps and fires lighting the scene, the nearest: 32, 64, 128 or 256. */

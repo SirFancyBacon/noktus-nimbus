@@ -1,0 +1,11 @@
+{
+  "schema_version": 2,
+  "kind": "grass",
+  "towns": [
+    {"town": "vanilla:norune", "height": 0.25},
+    {"town": "vanilla:matataki", "height": 0.3},
+    {"town": "vanilla:queens", "height": 0.2},
+    {"town": "vanilla:muska_lacka", "height": 0.15},
+    {"town": "vanilla:yellow_drops", "height": 0.0}
+  ]
+}

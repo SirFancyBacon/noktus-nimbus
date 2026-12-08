@@ -272,6 +272,9 @@ void SetPlanarReflections(Renderer &renderer, bool planar);
     begins anew; the map is made again, its cascades all drawn again. */
 void SetShadowMapSize(Renderer &renderer, std::uint32_t size);
 
+/** How far ground grass reaches: 0 near (whole 20 m round the player, out to 120 m), 1 medium (30 m, 250 m), 2 far (40 m, 250 m), from the next frame. */
+void SetVegetationDistance(Renderer &renderer, int distance);
+
 /** VulkanHost::ambient_occlusion, from the next frame. */
 void SetAmbientOcclusion(Renderer &renderer, bool on);
 

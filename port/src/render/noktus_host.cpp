@@ -79,6 +79,8 @@ std::atomic<bool> g_real_water = false;
 
 // Whether the scene is outdoors (SetOutdoorLight). Game thread.
 bool g_outdoors = false;
+// How tall ground grass grows here (world::grass, NoktusSetGrassHeight). Game thread.
+float g_grass_height = 0.0f;
 // Where the map casts indoors (SetMapCastsBelow): up to this height. Game thread.
 std::optional<float> g_map_casts_below;
 
@@ -1102,6 +1104,14 @@ bool Prepare(Mirror &mirror, const gfx::MeshConstants &constants, const gfx::Tex
     // dungeons, as for the sun's shadows below, a ceiling or a canopy over every floor would still all wind: there the map covers only up to
     // the height it casts to, its walls and pillars, or nothing.
     draw.shelters = of_the_world && mirror.pass == noktus::Pass::Ground && (g_outdoors || g_map_casts_below.has_value());
+    // Ground grass on the towns' ground (roadmap GENERATED_VEGETATION, slice 2), where Noktus finds it grass's colour: the Grass row's, or
+    // DC_GRASS=0 or 1 over it, to compare.
+    static const int forced = [] {
+        const char *value = std::getenv("DC_GRASS");
+        return value == nullptr || value[0] == '\0' ? -1 : value[0] == '1' ? 1 : 0;
+    }();
+    const bool grass = forced >= 0 ? forced == 1 : g_settings.grass;
+    draw.grass_height = grass && g_outdoors && of_the_world && mirror.pass == noktus::Pass::Ground ? g_grass_height : 0.0f;
     if (mirror.sun) {
         // A draw's light that falls as the sun's does is the sun's, shadowed; the world's solid draws cast.
         const auto unit = [](const noktus::Vec3 &v) {
@@ -1244,6 +1254,7 @@ void NoktusApply(const NoktusSettings &settings) {
         noktus::SetShadowMapSize(*mirror.renderer, kShadowMapSizes[ShadowQuality(settings)]);
         noktus::SetAmbientOcclusion(*mirror.renderer, AmbientOcclusion(settings));
         noktus::SetPointLights(*mirror.renderer, PointLights(settings));
+        noktus::SetVegetationDistance(*mirror.renderer, std::clamp(settings.vegetation_distance, 0, 2));
         const float bloom = Bloom(settings);
         const float clarity = WaterClarity(settings);
         noktus::SetBloom(*mirror.renderer, bloom);
@@ -1758,6 +1769,46 @@ std::optional<float> NoktusDepthResult(std::uint32_t slot) {
     Mirror          &mirror = State();
     std::scoped_lock guard(mirror.lock);
     return mirror.renderer ? mirror.renderer->DepthResult(slot) : std::nullopt;
+}
+
+void NoktusSetWind(const std::array<float, 3> &wind, float gustiness) {
+    if (!NoktusOn()) {
+        return;
+    }
+    Mirror          &mirror = State();
+    std::scoped_lock guard(mirror.lock);
+    if (mirror.open) {
+        const float speed = std::sqrt(wind[0] * wind[0] + wind[1] * wind[1] + wind[2] * wind[2]);
+        Guarded([&] { mirror.renderer->SetWind({.toward = {wind[0], wind[1], wind[2]}, .speed = speed, .gustiness = gustiness}); });
+    }
+}
+
+void NoktusSetGrassHeight(float metres) {
+    g_grass_height = std::isfinite(metres) ? std::max(metres, 0.0f) : 0.0f;
+}
+
+void NoktusAddPush(const std::array<float, 3> &from, const std::array<float, 3> &to, float radius, float strength) {
+    if (!NoktusOn()) {
+        return;
+    }
+    Mirror          &mirror = State();
+    std::scoped_lock guard(mirror.lock);
+    if (mirror.open) {
+        Guarded([&] {
+            mirror.renderer->AddPush({.from = {from[0], from[1], from[2]}, .to = {to[0], to[1], to[2]}, .radius = radius, .strength = strength});
+        });
+    }
+}
+
+void NoktusSetPlayer(const std::array<float, 3> &place) {
+    if (!NoktusOn()) {
+        return;
+    }
+    Mirror          &mirror = State();
+    std::scoped_lock guard(mirror.lock);
+    if (mirror.open) {
+        Guarded([&] { mirror.renderer->SetPlayer({place[0], place[1], place[2]}); });
+    }
 }
 
 float NoktusShelter(const std::array<float, 3> &at, const std::array<float, 3> &toward) {

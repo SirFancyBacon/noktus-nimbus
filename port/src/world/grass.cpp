@@ -1,0 +1,71 @@
+// nlohmann/json before the game headers, whose one-letter macros it cannot stand.
+#include "world/grass.hpp"
+
+#include <nlohmann/json.hpp>
+
+#include <array>
+#include <format>
+#include <stdexcept>
+#include <string>
+#include <utility>
+
+#include "editloop.hpp"
+#include "main.hpp"
+#include "platform/native_config.hpp"
+#include "world/ids.hpp"
+
+namespace dc::world::grass {
+
+using Json = nlohmann::json;
+namespace native_config = platform::native_config;
+
+namespace {
+
+constexpr const char         *kPath = "visuals/grass.json";
+constexpr native_config::Kind kKind{.name = "grass"};
+
+std::array<float, kTowns> Defaults() {
+    std::array<float, kTowns> heights{};
+    heights.fill(kDefaultHeight);
+    return heights;
+}
+
+std::array<float, kTowns> g_heights = Defaults();
+
+} // namespace
+
+void Load() {
+    std::array<float, kTowns> heights = Defaults();
+    native_config::Read(kPath, kKind, [&](const Json &document) {
+        std::array<float, kTowns> read = Defaults();
+        std::array<bool, kTowns>  seen{};
+        if (document.contains("towns")) {
+            for (const Json &row : native_config::Array(document, "towns")) {
+                const int         town = world::Town(native_config::At(row, "town"), "town");
+                const std::string where(TownId(town));
+                if (std::exchange(seen[static_cast<std::size_t>(town)], true)) {
+                    throw std::runtime_error(std::format("{} is listed twice", where));
+                }
+                const float height = native_config::Float(native_config::At(row, "height"));
+                if (height < 0.0f || height > kMostHeight) {
+                    throw std::runtime_error(std::format("{} height must be from 0 to {}", where, kMostHeight));
+                }
+                read[static_cast<std::size_t>(town)] = height;
+                native_config::NoteUnknown(row, {"town", "height"}, "towns.");
+            }
+        }
+        native_config::NoteUnknown(document, {"schema_version", "kind", "towns"});
+        heights = read;
+    });
+    g_heights = heights;
+}
+
+float TownHeight(int town) {
+    return town >= 0 && town < kTowns ? g_heights[static_cast<std::size_t>(town)] : 0.0f;
+}
+
+float HeightHere() {
+    return game::mode == game::GAME_MODE_EDIT ? TownHeight(game::NowEditMap) : 0.0f;
+}
+
+} // namespace dc::world::grass

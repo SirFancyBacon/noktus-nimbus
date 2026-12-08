@@ -1,3 +1,4 @@
+#include <complex>
 #include <vulkan/vulkan.h>
 
 #include <algorithm>
@@ -178,6 +179,174 @@ constexpr float         kShelterLee = 5.0f;
 constexpr float         kShelterLeeHeight = 3.0f;
 constexpr float         kShelterUpwind = 0.85f;
 
+// Ground grass (roadmap GENERATED_VEGETATION, slice 2), from two levels of a ground map round the world's camera (GroundLevel, ground_): every
+// blade within kGrassWhole, then fewer and wider, so the field is as thick to see out to the far level's edge.
+constexpr float         kGrassWhole = 11.0f; // past where the camera, behind and over the player, sees the ground round them
+constexpr std::uint32_t kMostBlades = 32768;      // clumps of cards, beyond the blades
+constexpr std::uint32_t kBladeVertices = 8;       // grass.comp's: a clump of two crossed cards
+constexpr std::uint32_t kBladeIndices = 12;
+constexpr std::uint32_t kMostThinBlades = 131072; // thin blades round the player, solid
+constexpr std::uint32_t kThinVertices = 5;        // two at its foot, two at its middle, its tip
+constexpr std::uint32_t kThinIndices = 9;
+constexpr float         kGrassFull = 30.0f;       // metres round the player within which the blades are all there (the owner: always visible)
+constexpr float         kGrassCameraFull = 11.0f; // and round the camera, without a player (Georama's view)
+constexpr float         kGrassHandOver = 12.0f;   // metres beyond, over which blades leave one by one and cards come in
+// Where the grass is pressed aside (trail.comp): a map 32 m across round the player at 12.5 cm a texel, easing back with this time constant.
+constexpr std::uint32_t kTrailSize = 256;
+constexpr float         kTrailReach = 16.0f;
+constexpr float         kTrailEase = 0.6f;       // seconds
+constexpr std::size_t   kMostPushes = 128;
+constexpr float         kGrassReachUp = 0.45f;  // metres over the ground grass reaches, for what presses it
+constexpr std::uint32_t kGrassPictureSize = 256;
+
+// The grass clump's picture: thin blades of different heights, each curving a little, tapering to its tip, darker at its foot and lighter and
+// yellower towards its tip, on clear texels; a multiplier of the ground's colour (the blades' vertices carry it). Made here, the project's own,
+// the same every time.
+// The wind's gusts (grass.comp): a field of how much stronger or weaker than its mean the wind blows, 256 m square, tiling, a metre a texel, made
+// as wind engineers make synthetic turbulence: random phases under a von Karman spectrum, eddies of every size to kGustScale and few larger,
+// brought to the ground by an inverse Fourier transform. Carried across the world by the mean wind (Taylor's frozen turbulence), it makes
+// gust fronts that sweep the field with lulls between, never a repeating beat. In red, 0.5 the mean, a step of 1/6 one standard deviation.
+constexpr std::uint32_t kGustSize = 256;
+constexpr float         kGustScale = 25.0f; // metres: the turbulence's length scale
+constexpr float         kGustCarry = 7.0f;  // metres a second gusts are carried at, in the game's default wind (0.4)
+
+void Fourier(std::vector<std::complex<float>> &line, bool inverse) {
+    const std::size_t n = line.size();
+    for (std::size_t i = 1, j = 0; i < n; i++) {
+        std::size_t bit = n >> 1;
+        for (; (j & bit) != 0; bit >>= 1) {
+            j ^= bit;
+        }
+        j ^= bit;
+        if (i < j) {
+            std::swap(line[i], line[j]);
+        }
+    }
+    for (std::size_t length = 2; length <= n; length <<= 1) {
+        const float               angle = (inverse ? 2.0f : -2.0f) * std::numbers::pi_v<float> / static_cast<float>(length);
+        const std::complex<float> step(std::cos(angle), std::sin(angle));
+        for (std::size_t i = 0; i < n; i += length) {
+            std::complex<float> turn(1.0f, 0.0f);
+            for (std::size_t k = 0; k < length / 2; k++) {
+                const std::complex<float> a = line[i + k];
+                const std::complex<float> b = line[i + k + length / 2] * turn;
+                line[i + k] = a + b;
+                line[i + k + length / 2] = a - b;
+                turn *= step;
+            }
+        }
+    }
+}
+
+std::vector<std::uint8_t> GustField() {
+    constexpr std::size_t n = kGustSize;
+    std::vector<std::complex<float>> field(n * n);
+    std::uint32_t state = 0xBB67AE85u;
+    const auto    next = [&state] {
+        state ^= state << 13;
+        state ^= state >> 17;
+        state ^= state << 5;
+        return static_cast<float>(state & 0xFFFFFF) / 16777216.0f;
+    };
+    for (std::size_t y = 0; y < n; y++) {
+        for (std::size_t x = 0; x < n; x++) {
+            const float kx = 2.0f * std::numbers::pi_v<float> * static_cast<float>(x <= n / 2 ? static_cast<int>(x) : static_cast<int>(x) - static_cast<int>(n)) / static_cast<float>(n);
+            const float ky = 2.0f * std::numbers::pi_v<float> * static_cast<float>(y <= n / 2 ? static_cast<int>(y) : static_cast<int>(y) - static_cast<int>(n)) / static_cast<float>(n);
+            const float k = std::sqrt(kx * kx + ky * ky);
+            // The von Karman spectrum's amplitude (the square root of its power, (1 + (kL)^2)^(-11/6)); nothing of the mean, nor of eddies under 4 m.
+            const float amplitude = k <= 0.0f || k > 2.0f * std::numbers::pi_v<float> / 4.0f ? 0.0f : std::pow(1.0f + k * k * kGustScale * kGustScale, -11.0f / 12.0f);
+            const float phase = 2.0f * std::numbers::pi_v<float> * next();
+            field[y * n + x] = std::polar(amplitude, phase);
+        }
+    }
+    std::vector<std::complex<float>> line(n);
+    for (int pass = 0; pass < 2; pass++) {
+        for (std::size_t a = 0; a < n; a++) {
+            for (std::size_t b = 0; b < n; b++) {
+                line[b] = pass == 0 ? field[a * n + b] : field[b * n + a];
+            }
+            Fourier(line, true);
+            for (std::size_t b = 0; b < n; b++) {
+                (pass == 0 ? field[a * n + b] : field[b * n + a]) = line[b];
+            }
+        }
+    }
+    double sum = 0.0;
+    double squares = 0.0;
+    for (const std::complex<float> &value : field) {
+        sum += value.real();
+        squares += static_cast<double>(value.real()) * value.real();
+    }
+    const double mean = sum / static_cast<double>(field.size());
+    const double deviation = std::sqrt(std::max(squares / static_cast<double>(field.size()) - mean * mean, 1e-12));
+    std::vector<std::uint8_t> pixels(n * n * 4, 255);
+    for (std::size_t i = 0; i < field.size(); i++) {
+        const double unit = (field[i].real() - mean) / deviation;
+        pixels[i * 4] = static_cast<std::uint8_t>(std::lround(std::clamp(0.5 + unit / 6.0, 0.0, 1.0) * 255.0));
+        pixels[i * 4 + 1] = pixels[i * 4];
+        pixels[i * 4 + 2] = pixels[i * 4];
+    }
+    return pixels;
+}
+
+std::vector<std::uint8_t> GrassPicture() {
+    constexpr int             size = static_cast<int>(kGrassPictureSize);
+    std::vector<std::uint8_t> pixels(static_cast<std::size_t>(size) * size * 4, 0);
+    // Clear texels hold the blades' middle colour, so filtering at their edges takes no dark fringe.
+    for (std::size_t i = 0; i < pixels.size(); i += 4) {
+        pixels[i] = 205;
+        pixels[i + 1] = 215;
+        pixels[i + 2] = 180;
+    }
+    std::uint32_t state = 0x6A09E667u;
+    const auto    next = [&state] {
+        state ^= state << 13;
+        state ^= state >> 17;
+        state ^= state << 5;
+        return static_cast<float>(state & 0xFFFFFF) / 16777216.0f;
+    };
+    constexpr int kBlades = 56;
+    for (int blade = 0; blade < kBlades; blade++) {
+        const float foot_x = 10.0f + next() * (size - 20.0f);
+        const float height = (0.45f + 0.55f * next()) * (size - 4.0f);
+        const float width = 3.0f + 4.0f * next();
+        const float bend = (next() - 0.5f) * 0.9f * height * 0.35f;
+        const float light = 0.85f + 0.3f * next();
+        // Each blade's own opacity, from just over the cut-off to whole: a clump thinning with distance loses its blades one by one (grass.comp).
+        const float own = 0.52f + 0.48f * next();
+        for (int y = size - 1; y >= 0; y--) {
+            const float t = (static_cast<float>(size - 1 - y)) / height;
+            if (t > 1.0f) {
+                break;
+            }
+            const float middle = foot_x + bend * t * t;
+            const float half = 0.5f * width * std::pow(1.0f - t, 0.7f) + 0.35f;
+            const float shade = (0.58f + 0.42f * t) * light;
+            for (int x = static_cast<int>(std::floor(middle - half - 1.0f)); x <= static_cast<int>(std::ceil(middle + half + 1.0f)); x++) {
+                if (x < 0 || x >= size) {
+                    continue;
+                }
+                const float cover = std::clamp(half - std::abs(static_cast<float>(x) + 0.5f - middle) + 0.5f, 0.0f, 1.0f);
+                if (cover <= 0.0f) {
+                    continue;
+                }
+                std::uint8_t *texel = &pixels[(static_cast<std::size_t>(y) * size + static_cast<std::size_t>(x)) * 4];
+                const float   r = std::min(shade * (0.92f + 0.12f * t), 1.0f);
+                const float   g = std::min(shade, 1.0f);
+                const float   b = std::min(shade * (0.9f - 0.2f * t), 1.0f);
+                const float   a = std::max(static_cast<float>(texel[3]) / 255.0f, cover * own);
+                texel[0] = static_cast<std::uint8_t>(std::lround(255.0f * (r * cover + static_cast<float>(texel[0]) / 255.0f * (1.0f - cover))));
+                texel[1] = static_cast<std::uint8_t>(std::lround(255.0f * (g * cover + static_cast<float>(texel[1]) / 255.0f * (1.0f - cover))));
+                texel[2] = static_cast<std::uint8_t>(std::lround(255.0f * (b * cover + static_cast<float>(texel[2]) / 255.0f * (1.0f - cover))));
+                texel[3] = static_cast<std::uint8_t>(std::lround(255.0f * a));
+            }
+        }
+    }
+    return pixels;
+}
+constexpr ObjectKey     kGrassKey = static_cast<ObjectKey>(0xF7A5500000000001ull);
+constexpr ObjectKey     kThinGrassKey = static_cast<ObjectKey>(0xF7A5500000000002ull);
+
 // Where a shelter map was drawn: its middle on the ground's plane, its top and the heights its depth spans down from there, half its width.
 struct ShelterPlace {
     float x = 0.0f;
@@ -189,6 +358,27 @@ struct ShelterPlace {
     float metre = 1.0f;
     std::uint64_t generation = 0; // which drawing it was (RenderShelter): none older than what's kept, or than a forgetting, is kept
 };
+
+// A level of the ground map grass grows from (RenderGroundMap): its picture, where it was drawn, and what it grows: blades from one distance to
+// another (metres), so many a texel within kGrassWhole, at most so many (grass.comp).
+struct GroundLevel {
+    Image         color;
+    ShadowMap     depth;
+    ShelterPlace  place;
+    std::uint64_t serial = 0;
+    bool          valid = false;
+    std::uint32_t size = 512;
+    float         reach = 32.0f; // half its width
+    float         above = 40.0f; // its heights over the eye, and under
+    float         below = 40.0f;
+    float         from = 0.0f;
+    float         to = 22.0f;
+    float         per_texel = 1.0f;
+    std::uint32_t most_here = 1;
+    bool          blades = false; // its texels grow thin blades (a clump of them each), else cards
+    int           beneath = -1;   // a layer peeled under the level of this index, on its texels: the ground under an arch or a bridge
+};
+constexpr float kLayerGap = 2.0f; // metres a layer beneath lies under the one above, at least
 constexpr std::chrono::milliseconds kNothingToShowOn{5};
 
 constexpr std::uint64_t kFramesPerCheck = 64;
@@ -339,6 +529,32 @@ public:
             gpu_.DestroyShadowMap(shadow_map_); // once: it's emptied
             gpu_.DestroyShadowMap(shadow_stand_in_);
             gpu_.DestroyShadowMap(shelter_map_);
+            for (GroundLevel &level : ground_) {
+                gpu_.DestroyShadowMap(level.depth);
+                if (level.color.image != VK_NULL_HANDLE) {
+                    gpu_.DestroyImage(level.color);
+                }
+            }
+            if (frame.grass_levels.buffer != VK_NULL_HANDLE) {
+                gpu_.DestroyBuffer(frame.grass_levels);
+            }
+            if (frame.grass_count.buffer != VK_NULL_HANDLE) {
+                gpu_.DestroyBuffer(frame.grass_count);
+            }
+            if (frame.trail_pushes.buffer != VK_NULL_HANDLE) {
+                gpu_.DestroyBuffer(frame.trail_pushes);
+            }
+            for (Image &map : trail_) {
+                if (map.image != VK_NULL_HANDLE) {
+                    gpu_.DestroyImage(map);
+                }
+            }
+            if (grass_draw_.buffer != VK_NULL_HANDLE) {
+                gpu_.DestroyBuffer(grass_draw_);
+            }
+            if (grass_blades_draw_.buffer != VK_NULL_HANDLE) {
+                gpu_.DestroyBuffer(grass_blades_draw_);
+            }
             gpu_.DestroyEnvironmentMap(environment_);
             gpu_.DestroyBuffer(frame.uploads);
             if (frame.depth_reads.buffer != VK_NULL_HANDLE) {
@@ -990,6 +1206,26 @@ public:
         }
     }
 
+    void SetWind(const Wind &wind) override {
+        if (in_tick_ && std::isfinite(wind.speed) && std::isfinite(wind.toward.x) && std::isfinite(wind.toward.y) && std::isfinite(wind.toward.z)) {
+            tick_->wind = wind;
+        }
+    }
+
+    void AddPush(const Push &push) override {
+        const bool finite = std::isfinite(push.from.x) && std::isfinite(push.from.y) && std::isfinite(push.from.z) && std::isfinite(push.to.x) &&
+                            std::isfinite(push.to.y) && std::isfinite(push.to.z) && std::isfinite(push.radius) && std::isfinite(push.strength);
+        if (in_tick_ && finite && push.radius > 0.0f && tick_->pushes.size() < kMostPushes) {
+            tick_->pushes.push_back(push);
+        }
+    }
+
+    void SetPlayer(const Vec3 &place) override {
+        if (in_tick_ && std::isfinite(place.x) && std::isfinite(place.y) && std::isfinite(place.z)) {
+            tick_->player = place;
+        }
+    }
+
     void SetSun(const Sun &sun) override {
         if (!in_tick_) {
             return;
@@ -1068,6 +1304,137 @@ public:
             record.water_near = CentreDepth(Multiply(camera_.projection, EyeFrom(draw)), mesh->bounds);
         }
         AddMesh(std::move(record));
+        if (draw.grass_height > 0.0f && !grass_recorded_ && draw.mesh != grass_mesh_ && draw.mesh != grass_blades_mesh_) {
+            grass_recorded_ = true;
+            AddGrass(draw);
+        }
+    }
+
+    // The ground grass, drawn once a tick after the first surface it grows on, in that surface's light, camera and target: a mesh the GPU fills
+    // each frame (RunGrass), lit as leaves, its vertices' colours the ground's. Chronicle marks only the screen's world (outdoors, the ground
+    // pass), so that's the screen; a ground drawn into a surface first would take the grass there.
+    void AddGrass(const MeshDraw &ground) {
+        if (grass_picture_ == TextureId::None) {
+            grass_picture_ = CreateTexture({.name = "grass clump", .width = kGrassPictureSize, .height = kGrassPictureSize});
+            const std::vector<std::uint8_t> pixels = GrassPicture();
+            UpdateTexture(grass_picture_, 0, {0, 0, kGrassPictureSize, kGrassPictureSize}, pixels);
+        }
+        if (gust_field_ == TextureId::None) {
+            gust_field_ = CreateTexture({.name = "gusts", .width = kGustSize, .height = kGustSize, .has_alpha = false});
+            const std::vector<std::uint8_t> pixels = GustField();
+            UpdateTexture(gust_field_, 0, {0, 0, kGustSize, kGustSize}, pixels);
+        }
+        if (grass_mesh_ == MeshId::None) {
+            MakeGrassMesh();
+        }
+        MeshDraw grass = ground;
+        grass.mesh = grass_mesh_;
+        grass.key = kGrassKey;
+        grass.still = true;
+        grass.vertices_move = false;
+        grass.rebuilt = false;
+        grass.jump_distance = std::numeric_limits<float>::infinity();
+        grass.transform = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+        grass.local = grass.transform;
+        grass.material.albedo = grass_picture_; // its vertices' colour the ground's, times the picture's blades
+        grass.material.filter = Filter::Linear;
+        grass.material.wrap_u = Wrap::Clamp;
+        grass.material.wrap_v = Wrap::Clamp;
+        grass.material.blend = Blend::Opaque;
+        grass.material.alpha_test = AlphaTest::GreaterOrEqual; // a cutout: kept whole at a distance (kKeepCoverage)
+        grass.material.alpha_reference = 0.5f;
+        grass.material.missing_alpha = 1.0f;
+        grass.material.black_is_clear = false;
+        grass.material.ignore_texture_alpha = false;
+        grass.material.cull = Cull::None;
+        grass.material.depth_write = true;
+        grass.material.writes_color = true;
+        grass.material.shadow_volume = ShadowVolume::None;
+        grass.material.emissive = {0.0f, 0.0f, 0.0f, 0.0f};
+        grass.opacity = 1.0f;
+        grass.vertex_colors = true;
+        grass.vertex_occlusion = true;
+        grass.foliage = true;
+        grass.casts_shadow = false;
+        grass.cast_up = {};
+        grass.shelters = false;
+        grass.grass_height = 0.0f;
+        grass.shadow_only = false;
+        grass.uv_source = UvSource::Mesh;
+        grass.refracts = false;
+        grass.water_pattern = TextureId::None;
+        grass.detail_normal = TextureId::None;
+        grass.detail_occlusion = TextureId::None;
+        grass.first_index = 0;
+        grass.index_count = kMostBlades * kBladeIndices;
+        Draw(grass);
+        if (!tick_->meshes.empty() && tick_->meshes.back().draw.mesh == grass_mesh_) {
+            tick_->meshes.back().grass = true;
+        }
+        // The thin blades: solid, no picture (white, so their vertices' colour is the ground's), so what they hide isn't shaded at all.
+        MeshDraw blades = grass;
+        blades.mesh = grass_blades_mesh_;
+        blades.key = kThinGrassKey;
+        blades.material.albedo = white_;
+        blades.material.alpha_test = AlphaTest::Always;
+        blades.index_count = kMostThinBlades * kThinIndices;
+        Draw(blades);
+        if (!tick_->meshes.empty() && tick_->meshes.back().draw.mesh == grass_blades_mesh_) {
+            tick_->meshes.back().grass = true;
+        }
+    }
+
+    // The grass's mesh: its vertices and where the frame before drew them, which grass.comp writes, and its blades' indices, which don't change.
+    void MakeGrassMesh() {
+        const std::scoped_lock gpu(gpu_lock_);
+        constexpr std::uint32_t kVertices = kMostBlades * kBladeVertices;
+        Mesh mesh;
+        mesh.vertices = gpu_.MakeBuffer(static_cast<VkDeviceSize>(kVertices) * sizeof(GpuVertex3D), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
+                                        Gpu::Placement::Device);
+        mesh.previous = gpu_.MakeBuffer(static_cast<VkDeviceSize>(kVertices) * 3 * sizeof(float), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
+                                        Gpu::Placement::Device);
+        mesh.vertex_count = kVertices;
+        std::vector<std::uint32_t> indices(static_cast<std::size_t>(kMostBlades) * kBladeIndices);
+        for (std::uint32_t blade = 0; blade < kMostBlades; blade++) {
+            const std::uint32_t first = blade * kBladeVertices;
+            const std::array<std::uint32_t, kBladeIndices> one = {first, first + 1, first + 2, first + 1, first + 3, first + 2,
+                                                                  first + 4, first + 5, first + 6, first + 5, first + 7, first + 6};
+            std::ranges::copy(one, indices.begin() + static_cast<std::ptrdiff_t>(blade * kBladeIndices));
+        }
+        mesh.indices = gpu_.MakeBuffer(indices.size() * sizeof(std::uint32_t), VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT, Gpu::Placement::Device);
+        Fill(mesh.indices.buffer, indices.data(), indices.size() * sizeof(std::uint32_t));
+        grass_draw_ = gpu_.MakeBuffer(sizeof(VkDrawIndexedIndirectCommand), VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT,
+                                      Gpu::Placement::Device);
+        const auto id = static_cast<MeshId>(++next_mesh_);
+        meshes_[id] = mesh;
+        // Anywhere round the camera: never left out for lying outside the view.
+        Bounds anywhere;
+        anywhere.Add({-1e9f, -1e9f, -1e9f});
+        anywhere.Add({1e9f, 1e9f, 1e9f});
+        known_meshes_[id] = {kVertices, 1.0f, anywhere};
+        grass_mesh_ = id;
+
+        constexpr std::uint32_t kThin = kMostThinBlades * kThinVertices;
+        Mesh blades;
+        blades.vertices = gpu_.MakeBuffer(static_cast<VkDeviceSize>(kThin) * sizeof(GpuVertex3D), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
+                                          Gpu::Placement::Device);
+        blades.previous = gpu_.MakeBuffer(static_cast<VkDeviceSize>(kThin) * 3 * sizeof(float), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
+                                          Gpu::Placement::Device);
+        blades.vertex_count = kThin;
+        std::vector<std::uint32_t> thin(static_cast<std::size_t>(kMostThinBlades) * kThinIndices);
+        for (std::uint32_t blade = 0; blade < kMostThinBlades; blade++) {
+            const std::uint32_t first = blade * kThinVertices;
+            const std::array<std::uint32_t, kThinIndices> one = {first, first + 1, first + 2, first + 1, first + 3, first + 2, first + 2, first + 3, first + 4};
+            std::ranges::copy(one, thin.begin() + static_cast<std::ptrdiff_t>(blade * kThinIndices));
+        }
+        blades.indices = gpu_.MakeBuffer(thin.size() * sizeof(std::uint32_t), VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT, Gpu::Placement::Device);
+        Fill(blades.indices.buffer, thin.data(), thin.size() * sizeof(std::uint32_t));
+        grass_blades_draw_ = gpu_.MakeBuffer(sizeof(VkDrawIndexedIndirectCommand),
+                                             VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT, Gpu::Placement::Device);
+        const auto thin_id = static_cast<MeshId>(++next_mesh_);
+        meshes_[thin_id] = blades;
+        known_meshes_[thin_id] = {kThin, 1.0f, anywhere};
+        grass_blades_mesh_ = thin_id;
     }
 
     void Draw(const Draw2D &draw) override {
@@ -1170,6 +1537,7 @@ public:
         recording_to_ = TextureId::None;
         scene_ = -1;
         target_scenes_.clear();
+        grass_recorded_ = false;
         in_tick_ = true;
     }
 
@@ -1310,6 +1678,7 @@ public:
     void          SetAntiAliasing(AntiAliasing mode) { anti_aliasing_.store(mode); }
     void          SetPlanarReflections(bool planar) { planar_.store(planar); }
     void          SetShadowMapSize(std::uint32_t size) { shadow_size_wanted_.store(size); }
+    void          SetVegetationDistance(int distance) { vegetation_distance_.store(std::clamp(distance, 0, 2)); }
     void          SetAmbientOcclusion(bool on) { occlusion_wanted_.store(on); }
     void          SetBloom(float bloom) { bloom_wanted_.store(bloom); }
     void          SetWaterClarity(float clarity) { clarity_wanted_.store(clarity); }
@@ -1549,6 +1918,10 @@ private:
         Buffer          depth_reads; // made when first needed: most of the game never asks
         std::vector<DepthRead> depth_waiting;
         Buffer          shelter_read; // the wind's shelter map, read back (RenderShelter); made when first drawn
+        Buffer          grass_levels; // grass.comp's settings, a GrassLevel for each level of the ground map (RunGrass); made when first needed
+        Buffer          grass_count;  // DC_GRASS_TRACE: how many indices it drew, read back
+        Buffer          trail_pushes; // trail.comp's head and the tick's pushes (RunTrail); made when first needed
+        bool            grass_counting = false;
         std::optional<ShelterPlace> shelter_waiting;
         std::vector<Image> retired;
         std::vector<Buffer> retired_buffers;
@@ -2747,6 +3120,9 @@ private:
                 Stamp(kShadowsSpan);
                 RenderShadows(tick);
                 RenderShelter(tick);
+                RenderGroundMap(tick);
+                RunTrail(tick);
+                RunGrass(tick);
                 Stamp(kStarting);
             } else {
                 FindReflection(tick);
@@ -2754,6 +3130,9 @@ private:
                 Stamp(kShadowsSpan);
                 RenderShadows(tick);
                 RenderShelter(tick);
+                RenderGroundMap(tick);
+                RunTrail(tick);
+                RunGrass(tick);
                 Stamp(kOcclusionSpan);
                 RenderOcclusion(tick, plan);
                 Stamp(kReflectionSpan);
@@ -3379,7 +3758,7 @@ private:
     // What the mirror shows: the solid world on the screen, the sky, and nothing of the interface or water.
     static bool Reflected(const Tick::MeshRecord &record, bool sky) {
         const Material &material = record.draw.material;
-        if (record.draw.shadow_only || record.draw.refracts || record.interface_target || record.interface_depth || !material.writes_color ||
+        if (record.grass || record.draw.shadow_only || record.draw.refracts || record.interface_target || record.interface_depth || !material.writes_color ||
             material.shadow_volume != ShadowVolume::None ||
             record.draw.index_count == 0) {
             return false;
@@ -3868,6 +4247,476 @@ private:
                       VK_ACCESS_2_TRANSFER_READ_BIT, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
         frame.shelter_waiting = place;
         shelter_drawn_ = place;
+    }
+
+    // The ground grass grows from (ground_map.vert, ground_map.frag), each level of it: the map's surfaces round the world's camera from straight
+    // above, as the shelter is drawn, the highest near-level one at each texel with its colour and the grass's height there, so the dirt laid over
+    // grass, a roof's floor or a deck keeps grass off. Drawn again every tick: the game draws only the map's pieces in view.
+    void RenderGroundMap(const Tick &tick) {
+        const bool grows = std::ranges::any_of(tick.meshes, [](const Tick::MeshRecord &record) { return record.draw.grass_height > 0.0f; });
+        Mat4       world_from_eye{};
+        if (!grows || !tick.sun || tick.sun->view >= tick.views.size() || !Invert(tick.views[tick.sun->view], &world_from_eye)) {
+            return;
+        }
+        for (GroundLevel &level : ground_) {
+            RenderGroundLevel(tick, world_from_eye, level);
+        }
+    }
+
+    void RenderGroundLevel(const Tick &tick, const Mat4 &world_from_eye, GroundLevel &level) {
+        if (tick.serial == level.serial) {
+            return;
+        }
+        const float metre = host_.world_units_per_metre > 0.0f ? host_.world_units_per_metre : 1.0f;
+        const float reach = level.reach * metre;
+        const float eye_x = world_from_eye[12];
+        const float eye_y = world_from_eye[13];
+        const float eye_z = world_from_eye[14];
+        const float moved = std::max({std::abs(eye_x - level.place.x), std::abs(eye_z - level.place.z), std::abs(eye_y - level.place.eye_y)});
+        // The game draws only the map's pieces in view, and the map is drawn from them: drawn again each tick, so ground just turned into view has
+        // its grass at once, rather than popping in when the map next follows the camera.
+        (void)moved;
+        level.serial = tick.serial;
+        const float        texel = 2.0f * reach / static_cast<float>(level.size);
+        const GroundLevel *over = level.beneath >= 0 ? &ground_[static_cast<std::size_t>(level.beneath)] : nullptr;
+        if (over != nullptr && (!over->valid || over->serial != tick.serial)) {
+            return; // peeled under a layer this tick hasn't drawn
+        }
+        ShelterPlace place;
+        place.x = std::floor(eye_x / texel) * texel;
+        place.z = std::floor(eye_z / texel) * texel;
+        place.eye_y = eye_y;
+        place.top = eye_y + level.above * metre;
+        place.span = (level.above + level.below) * metre;
+        place.reach = reach;
+        place.metre = metre;
+        if (over != nullptr) {
+            place = over->place; // on the same texels
+        }
+        Mat4 clip = {};
+        clip[0] = 1.0f / reach;
+        clip[12] = -place.x / reach;
+        clip[9] = 1.0f / reach;
+        clip[13] = -place.z / reach;
+        clip[6] = -1.0f / place.span;
+        clip[14] = place.top / place.span;
+        clip[15] = 1.0f;
+
+        if (level.color.image == VK_NULL_HANDLE) {
+            level.color = gpu_.MakeImage(level.size, level.size, 1, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, kGroundFormat);
+            level.depth = gpu_.MakeShadowMap(level.size, 1);
+        }
+        PauseRendering();
+        const VkCommandBuffer commands = frames_[frame_index_].commands;
+        Barrier(commands, level.color.image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, 0,
+                VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
+        ShadowBarrier(commands, level.depth, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, 0,
+                      VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT,
+                      VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT);
+        const VkExtent2D extent = {level.size, level.size};
+        const VkViewport viewport = {0.0f, 0.0f, static_cast<float>(extent.width), static_cast<float>(extent.height), 0.0f, 1.0f};
+        const VkRect2D   scissor = {{0, 0}, extent};
+        VkRenderingAttachmentInfo color = {VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO};
+        color.imageView = level.color.view;
+        color.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+        color.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+        color.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+        color.clearValue.color = {{0.0f, 0.0f, 0.0f, 0.0f}};
+        VkRenderingAttachmentInfo depth = {VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO};
+        depth.imageView = level.depth.layers[0];
+        depth.imageLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+        depth.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+        depth.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+        depth.clearValue.depthStencil = {1.0f, 0};
+        VkRenderingInfo rendering = {VK_STRUCTURE_TYPE_RENDERING_INFO};
+        rendering.renderArea = scissor;
+        rendering.layerCount = 1;
+        rendering.colorAttachmentCount = 1;
+        rendering.pColorAttachments = &color;
+        rendering.pDepthAttachment = &depth;
+        vkCmdBeginRendering(commands, &rendering);
+        vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelines_.GroundMap());
+        vkCmdSetViewport(commands, 0, 1, &viewport);
+        vkCmdSetScissor(commands, 0, 1, &scissor);
+        vkCmdSetDepthBias(commands, 0.0f, 0.0f, 0.0f);
+        for (std::size_t index = 0; index < tick.meshes.size(); index++) {
+            const Tick::MeshRecord &record = tick.meshes[index];
+            const DrawClass         draw_class = record.classed.draw_class;
+            DepthDraw               ground;
+            if (!record.draw.shelters || index >= kMostObjects || record.draw.index_count == 0 || (draw_class != DrawClass::Opaque && draw_class != DrawClass::Cutout) ||
+                !PlaceForDepth(tick, index, &ground)) {
+                continue;
+            }
+            const Material &material = record.draw.material;
+            const bool      textured = material.albedo != TextureId::None;
+            const Image    &image = Current(textured ? material.albedo : white_);
+            GroundMapConstants constants = {};
+            const Mat4         to_map = Multiply(clip, object_worlds_[index]);
+            std::memcpy(constants.clip, to_map.data(), sizeof(constants.clip));
+            // The tint is the light's (the grass's draw keeps the ground's): left out here. Its fourth, peeled, the gap to the layer above.
+            constants.tint[0] = constants.tint[1] = constants.tint[2] = 1.0f;
+            constants.tint[3] = kLayerGap * metre / place.span;
+            constants.scale[0] = reach;
+            constants.scale[1] = place.span;
+            constants.scale[2] = record.draw.grass_height;
+            constants.scale[3] = record.classed.rule == ClassRule::SoftEdges || material.alpha_test == AlphaTest::Always ? 0.5f : material.alpha_reference;
+            constants.flags[0] = (draw_class == DrawClass::Cutout && textured ? kGroundCutout : 0u) | (record.draw.vertex_colors ? kGroundVertexColors : 0u) |
+                                 (image.has_alpha && !material.ignore_texture_alpha ? 0u : kGroundNoTextureAlpha) | (material.black_is_clear ? kGroundBlackIsClear : 0u) |
+                                 (over != nullptr ? kGroundPeel : 0u);
+            const VkDescriptorImageInfo albedo = {pipelines_.SamplerFor(material), image.view, image.surface ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+            const VkDescriptorImageInfo layer_above = {pipelines_.SamplerFor(Material{}), over != nullptr ? over->depth.layers[0] : shadow_stand_in_.layers[0],
+                                                       VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+            std::array<VkWriteDescriptorSet, 2> writes = {};
+            for (std::uint32_t i = 0; i < writes.size(); i++) {
+                writes[i] = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
+                writes[i].dstBinding = i;
+                writes[i].descriptorCount = 1;
+                writes[i].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+                writes[i].pImageInfo = i == 0 ? &albedo : &layer_above;
+            }
+            pipelines_.PushDescriptors()(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelines_.GroundMapLayout(), 0, 2, writes.data());
+            vkCmdPushConstants(commands, pipelines_.GroundMapLayout(), VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(constants), &constants);
+            vkCmdBindVertexBuffers(commands, 0, 1, &ground.vertices, &ground.vertex_offset);
+            vkCmdBindIndexBuffer(commands, ground.indices, ground.index_offset, VK_INDEX_TYPE_UINT32);
+            vkCmdDrawIndexed(commands, record.draw.index_count, 1, record.draw.first_index, 0, 0);
+        }
+        vkCmdEndRendering(commands);
+        Barrier(commands, level.color.image, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
+                VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+        ShadowBarrier(commands, level.depth, VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                      VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT, VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT,
+                      VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+        level.place = place;
+        level.valid = true;
+    }
+
+    // Where the grass is pressed aside (trail.comp), once a tick: round the player (or the camera), on texels of the world, moved from the tick
+    // before's and eased back, the tick's pushes stamped in. The tick before's is kept beside it, for where the grass stood the frame before.
+    void RunTrail(const Tick &tick) {
+        const bool drawn = std::ranges::any_of(tick.meshes, [](const Tick::MeshRecord &record) { return record.grass; });
+        if (!drawn || tick.serial == trail_serial_) {
+            return;
+        }
+        Mat4 world_from_eye{};
+        if (!tick.sun || tick.sun->view >= tick.views.size() || !Invert(tick.views[tick.sun->view], &world_from_eye)) {
+            return;
+        }
+        const float metre = host_.world_units_per_metre > 0.0f ? host_.world_units_per_metre : 1.0f;
+        const float texel = 2.0f * kTrailReach * metre / static_cast<float>(kTrailSize);
+        const float centre_x = tick.player ? tick.player->x : world_from_eye[12];
+        const float centre_z = tick.player ? tick.player->z : world_from_eye[14];
+        const float x = std::floor(centre_x / texel) * texel;
+        const float z = std::floor(centre_z / texel) * texel;
+        PauseRendering();
+        Frame                &frame = frames_[frame_index_];
+        const VkCommandBuffer commands = frame.commands;
+        if (trail_[0].image == VK_NULL_HANDLE) {
+            for (Image &map : trail_) {
+                map = gpu_.MakeImage(kTrailSize, kTrailSize, 1, VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, VK_FORMAT_R16G16B16A16_SFLOAT);
+                Barrier(commands, map.image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_2_NONE, 0, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
+                        VK_ACCESS_2_SHADER_STORAGE_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT | VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+            }
+            trail_valid_ = false;
+        }
+        if (frame.trail_pushes.buffer == VK_NULL_HANDLE) {
+            frame.trail_pushes = gpu_.MakeBuffer(sizeof(TrailHead) + kMostPushes * 32, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, Gpu::Placement::Staging);
+        }
+        const double rate = host_.tick_rate > 0.0 ? host_.tick_rate : 60.0;
+        const float  seconds = static_cast<float>(static_cast<double>(tick.serial - trail_serial_) / rate);
+        const float  moved_x = std::round((x - trail_place_[0]) / texel);
+        const float  moved_z = std::round((z - trail_place_[1]) / texel);
+        const bool   afresh = !trail_valid_ || tick.cut || tick.camera_cut || std::abs(moved_x) >= kTrailSize || std::abs(moved_z) >= kTrailSize || seconds > 1.0f;
+        TrailHead head = {};
+        head.place[0] = x;
+        head.place[1] = z;
+        head.place[2] = kTrailReach * metre;
+        head.place[3] = texel;
+        head.moved[0] = moved_x;
+        head.moved[1] = moved_z;
+        head.moved[2] = std::exp(-std::max(seconds, 0.0f) / kTrailEase);
+        head.moved[3] = afresh ? 1.0f : 0.0f;
+        const GroundLevel &ground = ground_[0];
+        head.ground[0] = ground.place.x;
+        head.ground[1] = ground.place.z;
+        head.ground[2] = ground.place.reach;
+        head.ground[3] = ground.valid ? 1.0f : 0.0f;
+        head.heights[0] = ground.place.top;
+        head.heights[1] = ground.place.span;
+        head.heights[2] = metre;
+        head.heights[3] = kGrassReachUp * metre;
+        head.counts[0] = static_cast<std::uint32_t>(std::min(tick.pushes.size(), kMostPushes));
+        auto *bytes = static_cast<std::uint8_t *>(frame.trail_pushes.mapped);
+        std::memcpy(bytes, &head, sizeof(head));
+        for (std::uint32_t i = 0; i < head.counts[0]; i++) {
+            const Push &push = tick.pushes[i];
+            const float two[8] = {push.from.x, push.from.y, push.from.z, push.radius, push.to.x, push.to.y, push.to.z, std::clamp(push.strength, 0.0f, 1.0f)};
+            std::memcpy(bytes + sizeof(head) + i * sizeof(two), two, sizeof(two));
+        }
+        const std::uint32_t earlier = trail_now_;
+        const std::uint32_t later = trail_now_ ^ 1u;
+        Material nearest;
+        nearest.filter = Filter::Nearest;
+        const VkDescriptorImageInfo before = {pipelines_.SamplerFor(nearest), trail_[earlier].view, VK_IMAGE_LAYOUT_GENERAL};
+        const VkDescriptorImageInfo now = {VK_NULL_HANDLE, trail_[later].view, VK_IMAGE_LAYOUT_GENERAL};
+        const VkDescriptorImageInfo depth = {pipelines_.SamplerFor(nearest), ground.depth.image != VK_NULL_HANDLE ? ground.depth.layers[0] : shadow_stand_in_.layers[0],
+                                             VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+        const VkDescriptorBufferInfo pushes = {frame.trail_pushes.buffer, 0, VK_WHOLE_SIZE};
+        std::array<VkWriteDescriptorSet, 4> writes = {};
+        for (std::uint32_t i = 0; i < writes.size(); i++) {
+            writes[i] = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
+            writes[i].dstBinding = i;
+            writes[i].descriptorCount = 1;
+        }
+        writes[0].descriptorType = writes[2].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+        writes[0].pImageInfo = &before;
+        writes[2].pImageInfo = &depth;
+        writes[1].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
+        writes[1].pImageInfo = &now;
+        writes[3].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+        writes[3].pBufferInfo = &pushes;
+        // The grass read both last frame: done with them before one is written.
+        VkMemoryBarrier2 barrier = {VK_STRUCTURE_TYPE_MEMORY_BARRIER_2};
+        barrier.srcStageMask = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
+        barrier.srcAccessMask = VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT;
+        barrier.dstStageMask = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
+        barrier.dstAccessMask = VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT | VK_ACCESS_2_SHADER_SAMPLED_READ_BIT;
+        VkDependencyInfo dependency = {VK_STRUCTURE_TYPE_DEPENDENCY_INFO};
+        dependency.memoryBarrierCount = 1;
+        dependency.pMemoryBarriers = &barrier;
+        vkCmdPipelineBarrier2(commands, &dependency);
+        vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_COMPUTE, pipelines_.Trail());
+        pipelines_.PushDescriptors()(commands, VK_PIPELINE_BIND_POINT_COMPUTE, pipelines_.TrailLayout(), 0, static_cast<std::uint32_t>(writes.size()), writes.data());
+        vkCmdDispatch(commands, kTrailSize / 8, kTrailSize / 8, 1);
+        barrier.srcAccessMask = VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT;
+        barrier.dstAccessMask = VK_ACCESS_2_SHADER_SAMPLED_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_READ_BIT;
+        vkCmdPipelineBarrier2(commands, &dependency);
+        trail_before_place_ = trail_place_;
+        trail_place_ = {x, z};
+        trail_before_valid_ = trail_valid_ && !afresh;
+        trail_valid_ = true;
+        trail_serial_ = tick.serial;
+        trail_now_ = later;
+    }
+
+    // Each frame, the blades round the camera from each level of the ground map (grass.comp), into the grass's mesh and its indirect draw; none
+    // where there's no map, or the tick draws no grass. The wind bends them, at this frame's time and the frame before's.
+    void RunGrass(const Tick &tick) {
+        const bool drawn = std::ranges::any_of(tick.meshes, [](const Tick::MeshRecord &record) { return record.grass; });
+        if (!drawn || grass_mesh_ == MeshId::None) {
+            return;
+        }
+        PauseRendering();
+        Frame                &frame = frames_[frame_index_];
+        const VkCommandBuffer commands = frame.commands;
+        const auto            memory = [&](VkPipelineStageFlags2 src_stage, VkAccessFlags2 src_access, VkPipelineStageFlags2 dst_stage, VkAccessFlags2 dst_access) {
+            VkMemoryBarrier2 barrier = {VK_STRUCTURE_TYPE_MEMORY_BARRIER_2};
+            barrier.srcStageMask = src_stage;
+            barrier.srcAccessMask = src_access;
+            barrier.dstStageMask = dst_stage;
+            barrier.dstAccessMask = dst_access;
+            VkDependencyInfo dependency = {VK_STRUCTURE_TYPE_DEPENDENCY_INFO};
+            dependency.memoryBarrierCount = 1;
+            dependency.pMemoryBarriers = &barrier;
+            vkCmdPipelineBarrier2(commands, &dependency);
+        };
+        // The frames before have drawn from the mesh (and DC_GRASS_TRACE copied its counts): done with it before it's written again.
+        memory(VK_PIPELINE_STAGE_2_VERTEX_ATTRIBUTE_INPUT_BIT | VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT | VK_PIPELINE_STAGE_2_TRANSFER_BIT, 0,
+               VK_PIPELINE_STAGE_2_TRANSFER_BIT | VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT | VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
+        const VkDrawIndexedIndirectCommand none = {0, 1, 0, 0, 0};
+        vkCmdUpdateBuffer(commands, grass_draw_.buffer, 0, sizeof(none), &none);
+        vkCmdUpdateBuffer(commands, grass_blades_draw_.buffer, 0, sizeof(none), &none);
+        Mat4 world_from_eye{};
+        if (!tick.sun || tick.sun->view >= tick.views.size() || !Invert(tick.views[tick.sun->view], &world_from_eye) ||
+            std::ranges::none_of(ground_, [](const GroundLevel &level) { return level.valid; })) {
+            memory(VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT, VK_ACCESS_2_INDIRECT_COMMAND_READ_BIT);
+            return;
+        }
+        memory(VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
+               VK_ACCESS_2_SHADER_STORAGE_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
+        if (frame.grass_levels.buffer == VK_NULL_HANDLE) {
+            frame.grass_levels = gpu_.MakeBuffer(kGrassLevelBytes * ground_.size(), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, Gpu::Placement::Staging);
+        }
+        // The wind's time: the tick's, at the frame's moment between it and the one before.
+        const double rate = host_.tick_rate > 0.0 ? host_.tick_rate : 60.0;
+        const double now = (static_cast<double>(tick.serial) - 1.0 + (moment_ != nullptr ? moment_->at : 1.0)) / rate;
+        const float  across = std::sqrt(tick.wind.toward.x * tick.wind.toward.x + tick.wind.toward.z * tick.wind.toward.z);
+        const float  speed = across > 1e-6f ? std::max(tick.wind.speed, 0.0f) : 0.0f;
+        if (!(grass_time_before_ <= now) || now - grass_time_before_ > 0.5) {
+            grass_time_before_ = now; // a jump: as if still the frame before
+            grass_wind_before_ = speed;
+        }
+        const Mat4  view_clip = Multiply(tick.sun->projection, tick.views[tick.sun->view]);
+        const bool  sheltered = shelter_map_.image != VK_NULL_HANDLE && shelter_serial_ != 0;
+        Material    nearest;
+        nearest.filter = Filter::Nearest;
+        const VkSampler sampler = pipelines_.SamplerFor(nearest);
+        Material    smooth;
+        const VkSampler linear = pipelines_.SamplerFor(smooth);
+        const Mesh &mesh = meshes_.at(grass_mesh_);
+        const Mesh &thin = meshes_.at(grass_blades_mesh_);
+        vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_COMPUTE, pipelines_.Grass());
+        for (std::size_t which = 0; which < ground_.size(); which++) {
+            const GroundLevel &level = ground_[which];
+            if (!level.valid) {
+                continue;
+            }
+            const ShelterPlace &place = level.place;
+            GrassLevel          constants = {};
+            std::memcpy(constants.view_clip, view_clip.data(), sizeof(constants.view_clip));
+            constants.eye[0] = world_from_eye[12];
+            constants.eye[1] = world_from_eye[13];
+            constants.eye[2] = world_from_eye[14];
+            constants.map[0] = place.x;
+            constants.map[1] = place.z;
+            constants.map[2] = place.reach;
+            constants.map[3] = 2.0f * place.reach / static_cast<float>(level.size);
+            constants.heights[0] = place.top;
+            constants.heights[1] = place.span;
+            constants.heights[2] = place.metre;
+            constants.heights[3] = kGrassWhole * place.metre;
+            constants.range[0] = level.from * place.metre;
+            constants.range[1] = level.to * place.metre;
+            // Only the far level sinks, at its edge; the near hands over to it at full height.
+            constants.range[2] = (&level == &ground_.back() ? 0.85f * level.to : 2.0f * level.to) * place.metre;
+            constants.range[3] = level.per_texel;
+            constants.wind[0] = across > 1e-6f ? tick.wind.toward.x / across : 1.0f;
+            constants.wind[1] = across > 1e-6f ? tick.wind.toward.z / across : 0.0f;
+            constants.wind[2] = speed;
+            constants.wind[3] = grass_wind_before_;
+            // Wrapped once a day of play, where a float still holds a sixtieth of a second: the gusts jump once then, for a frame.
+            constants.times[0] = static_cast<float>(std::fmod(now, 86400.0));
+            constants.times[1] = static_cast<float>(std::fmod(now, 86400.0) - (now - grass_time_before_));
+            constants.times[2] = shelter_drawn_.top;
+            constants.times[3] = shelter_drawn_.span;
+            constants.shelter[0] = shelter_drawn_.x;
+            constants.shelter[1] = shelter_drawn_.z;
+            constants.shelter[2] = shelter_drawn_.reach;
+            constants.shelter[3] = sheltered ? 1.0f : 0.0f;
+            constants.counts[0] = level.blades ? kMostThinBlades : kMostBlades;
+            constants.counts[1] = level.most_here;
+            constants.counts[2] = level.blades ? 1u : 0u;
+            if (tick.player) {
+                constants.player[0] = tick.player->x;
+                constants.player[1] = tick.player->y;
+                constants.player[2] = tick.player->z;
+                constants.player[3] = 1.0f;
+            }
+            // Near, medium and far: how far round the player the blades are all there, and how far the far level's cards reach.
+            constexpr std::array<float, 3> kFull = {20.0f, kGrassFull, 40.0f};
+            constexpr std::array<float, 3> kCardsReach = {120.0f, 250.0f, 250.0f};
+            const int distance_setting = vegetation_distance_.load();
+            constants.zones[0] = (tick.player ? kFull[static_cast<std::size_t>(distance_setting)] : kGrassCameraFull) * place.metre;
+            if (&level == &ground_[1]) {
+                const float reach = kCardsReach[static_cast<std::size_t>(distance_setting)];
+                constants.range[1] = reach * place.metre;
+                constants.range[2] = 0.85f * reach * place.metre;
+            }
+            constants.zones[1] = kGrassHandOver * place.metre;
+            // A pixel's angle on the screen: a thin blade is never narrower than a pixel, which no edge smoothing can draw.
+            const float down = tick.sun->projection[5];
+            constants.zones[2] = down != 0.0f && target_height_ > 0 ? 2.0f / (std::abs(down) * static_cast<float>(target_height_)) : 0.0f;
+            // The gusts: how strong (the wind's gustiness, a standard deviation of its mean), carried at the mean wind's speed, the field's size.
+            constants.gusts[0] = 0.2f + 0.3f * std::clamp(tick.wind.gustiness, 0.0f, 1.0f);
+            constants.gusts[1] = kGustCarry * std::max(speed, 0.05f) / 0.4f;
+            constants.gusts[2] = static_cast<float>(kGustSize);
+            const float trail_reach = kTrailReach * place.metre;
+            constants.trail[0] = trail_place_[0];
+            constants.trail[1] = trail_place_[1];
+            constants.trail[2] = trail_reach;
+            constants.trail[3] = trail_valid_ ? 1.0f : 0.0f;
+            constants.trail_before[0] = trail_before_place_[0];
+            constants.trail_before[1] = trail_before_place_[1];
+            constants.trail_before[2] = trail_reach;
+            constants.trail_before[3] = trail_before_valid_ ? 1.0f : 0.0f;
+            std::memcpy(static_cast<std::uint8_t *>(frame.grass_levels.mapped) + which * kGrassLevelBytes, &constants, sizeof(constants));
+            const VkDescriptorImageInfo color = {linear, level.color.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL}; // read between texels at each clump
+            const VkDescriptorImageInfo height = {sampler, level.depth.layers[0], VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+            const VkDescriptorImageInfo cover = {linear, sheltered ? shelter_map_.layers[0] : level.depth.layers[0], VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+            const std::array<VkDescriptorBufferInfo, 7> buffers = {{{mesh.vertices.buffer, 0, VK_WHOLE_SIZE},
+                                                                    {mesh.previous.buffer, 0, VK_WHOLE_SIZE},
+                                                                    {grass_draw_.buffer, 0, VK_WHOLE_SIZE},
+                                                                    {frame.grass_levels.buffer, which * kGrassLevelBytes, sizeof(GrassLevel)},
+                                                                    {thin.vertices.buffer, 0, VK_WHOLE_SIZE},
+                                                                    {thin.previous.buffer, 0, VK_WHOLE_SIZE},
+                                                                    {grass_blades_draw_.buffer, 0, VK_WHOLE_SIZE}}};
+            Material gusty;
+            gusty.wrap_u = gusty.wrap_v = Wrap::Repeat;
+            const VkImageView           gust_view = Current(gust_field_).view;
+            const VkDescriptorImageInfo gusts = {pipelines_.SamplerFor(gusty), gust_view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+            const bool                  trailed = trail_valid_ && trail_[0].image != VK_NULL_HANDLE;
+            const VkImageView           trail_now = trailed ? trail_[trail_now_].view : gust_view;
+            const VkImageView           trail_then = trailed ? trail_[trail_now_ ^ 1u].view : gust_view;
+            const VkImageLayout         trail_layout = trailed ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+            const VkDescriptorImageInfo pressed_now = {linear, trail_now, trail_layout};
+            const VkDescriptorImageInfo pressed_before = {linear, trail_then, trail_layout};
+            std::array<VkWriteDescriptorSet, 13> writes = {};
+            for (std::uint32_t i = 0; i < writes.size(); i++) {
+                writes[i] = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
+                writes[i].dstBinding = i;
+                writes[i].descriptorCount = 1;
+            }
+            writes[0].descriptorType = writes[1].descriptorType = writes[5].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+            writes[0].pImageInfo = &color;
+            writes[1].pImageInfo = &height;
+            writes[5].pImageInfo = &cover;
+            for (std::uint32_t i = 2; i < 5; i++) {
+                writes[i].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+                writes[i].pBufferInfo = &buffers[i - 2];
+            }
+            writes[6].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+            writes[6].pBufferInfo = &buffers[3];
+            for (std::uint32_t i = 7; i < 10; i++) {
+                writes[i].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+                writes[i].pBufferInfo = &buffers[i - 3];
+            }
+            writes[10].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+            writes[10].pImageInfo = &gusts;
+            writes[11].descriptorType = writes[12].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+            writes[11].pImageInfo = &pressed_now;
+            writes[12].pImageInfo = &pressed_before;
+            pipelines_.PushDescriptors()(commands, VK_PIPELINE_BIND_POINT_COMPUTE, pipelines_.GrassLayout(), 0, static_cast<std::uint32_t>(writes.size()), writes.data());
+            vkCmdDispatch(commands, (level.size + 7) / 8, (level.size + 7) / 8, 1);
+        }
+        grass_time_before_ = now;
+        grass_wind_before_ = speed;
+        memory(VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT,
+               VK_PIPELINE_STAGE_2_VERTEX_ATTRIBUTE_INPUT_BIT | VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT | VK_PIPELINE_STAGE_2_TRANSFER_BIT,
+               VK_ACCESS_2_VERTEX_ATTRIBUTE_READ_BIT | VK_ACCESS_2_INDIRECT_COMMAND_READ_BIT | VK_ACCESS_2_TRANSFER_READ_BIT);
+        static const bool tracing = [] {
+            const char *value = std::getenv("DC_GRASS_TRACE");
+            return value != nullptr && value[0] == '1';
+        }();
+        if (tracing) {
+            if (frame.grass_count.buffer == VK_NULL_HANDLE) {
+                frame.grass_count = gpu_.MakeBuffer(16, VK_BUFFER_USAGE_TRANSFER_DST_BIT, Gpu::Placement::Readback);
+            }
+            const VkBufferCopy copy = {0, 0, sizeof(std::uint32_t)};
+            vkCmdCopyBuffer(commands, grass_draw_.buffer, frame.grass_count.buffer, 1, &copy);
+            const VkBufferCopy thin_copy = {0, sizeof(std::uint32_t), sizeof(std::uint32_t)};
+            vkCmdCopyBuffer(commands, grass_blades_draw_.buffer, frame.grass_count.buffer, 1, &thin_copy);
+            CopiesDone(commands, VK_PIPELINE_STAGE_2_HOST_BIT, VK_ACCESS_2_HOST_READ_BIT);
+            frame.grass_counting = true;
+        }
+    }
+
+    // DC_GRASS_TRACE=1: the most clumps a frame made, against how many the mesh holds, every 300 frames counted.
+    void CollectGrassCount(Frame &frame) {
+        if (!frame.grass_counting) {
+            return;
+        }
+        frame.grass_counting = false;
+        gpu_.Invalidate(frame.grass_count);
+        const auto         *counts = static_cast<const std::uint32_t *>(frame.grass_count.mapped);
+        grass_most_counted_ = std::max(grass_most_counted_, counts[0] / kBladeIndices);
+        grass_most_thin_ = std::max(grass_most_thin_, counts[1] / kThinIndices);
+        if (++grass_frames_counted_ >= 300) {
+            std::fprintf(stderr, "grass: at most %u card clumps a frame of %u, %u thin blades of %u\n", grass_most_counted_, kMostBlades, grass_most_thin_,
+                         kMostThinBlades);
+            grass_most_counted_ = 0;
+            grass_most_thin_ = 0;
+            grass_frames_counted_ = 0;
+        }
     }
 
     // Forgets the shelter map, and any drawn before now still on its way back: everywhere open until the next is drawn.
@@ -5052,7 +5901,9 @@ private:
             const Mesh &mesh = meshes_.at(record.draw.mesh);
             // A posed mesh's previous positions are its own; one never posed stood where it is.
             const VkBuffer previous = mesh.previous.buffer != VK_NULL_HANDLE ? mesh.previous.buffer : mesh.vertices.buffer;
-            RecordMesh(record.draw, record.classed, step.index, mesh.vertices.buffer, 0, mesh.indices.buffer, 0, {previous, 0, sizeof(GpuVertex3D)});
+            // The grass's places the frame before are packed, three floats each (grass.comp).
+            const VkDeviceSize stride = record.grass ? 3 * sizeof(float) : sizeof(GpuVertex3D);
+            RecordMesh(record.draw, record.classed, step.index, mesh.vertices.buffer, 0, mesh.indices.buffer, 0, {previous, 0, stride});
             return;
         }
         Frame                    &frame = frames_[frame_index_];
@@ -5748,6 +6599,7 @@ private:
               "vkWaitForFences");
         CollectDepthReads(frame);
         CollectShelter(frame);
+        CollectGrassCount(frame);
         CollectGpuTimes(frame);
         frame.fence_wait = fence_wait; // the GPU still busy with what came before: this use of the frame's
         unused_images_.insert(unused_images_.end(), frame.retired.begin(), frame.retired.end());
@@ -8055,6 +8907,11 @@ private:
         BindSurface(frame, material, textured, image, classed, &binding, nullptr, nullptr, false, motion);
         detail_image_ = nullptr;
         occlusion_image_ = nullptr;
+        if (grass_mesh_ != MeshId::None && (draw.mesh == grass_mesh_ || draw.mesh == grass_blades_mesh_)) {
+            // As many as grass.comp made.
+            vkCmdDrawIndexedIndirect(frame.commands, draw.mesh == grass_mesh_ ? grass_draw_.buffer : grass_blades_draw_.buffer, 0, 1, sizeof(VkDrawIndexedIndirectCommand));
+            return;
+        }
         vkCmdDrawIndexed(frame.commands, draw.index_count, 1, draw.first_index, 0, 0);
         if (refract) {
             EndRefraction();
@@ -8951,6 +9808,31 @@ private:
     mutable std::vector<Mat4>             object_worlds_;      // each object's own world (FillObject, each worker its own), for the cascades
     ShadowMap                             shadow_map_;         // made when the sun first casts
     ShadowMap                             shelter_map_;        // the wind's shelter (RenderShelter), made when first drawn
+    // The near level's blades, a clump a 25 cm texel, out to 64 m from the camera (beyond where they're all there round the player, and their hand-over);
+    // the far level's cards, at a metre, out to 250 m.
+    std::array<GroundLevel, 3>            ground_ = {{{.size = 512, .reach = 64.0f, .above = 50.0f, .below = 50.0f, .from = 0.0f, .to = 60.0f, .per_texel = 1.0f, .most_here = 16, .blades = true},
+                                                      {.size = 512, .reach = 256.0f, .above = 150.0f, .below = 150.0f, .from = 0.0f, .to = 250.0f, .per_texel = 16.0f, .most_here = 4},
+                                                      {.size = 512, .reach = 64.0f, .above = 50.0f, .below = 50.0f, .from = 0.0f, .to = 60.0f, .per_texel = 1.0f, .most_here = 16, .blades = true, .beneath = 0}}};
+    std::array<Image, 2>                  trail_;              // where the grass is pressed (RunTrail): this tick's and the tick before's
+    std::uint32_t                         trail_now_ = 0;
+    std::atomic<int>                      vegetation_distance_ = 1; // SetVegetationDistance
+    std::array<float, 2>                  trail_place_ = {};   // the middle of this tick's, and the tick before's
+    std::array<float, 2>                  trail_before_place_ = {};
+    std::uint64_t                         trail_serial_ = 0;
+    bool                                  trail_valid_ = false;
+    bool                                  trail_before_valid_ = false;
+    double                                grass_time_before_ = -1.0; // the wind's time and strength the frame before drew the grass with
+    float                                 grass_wind_before_ = 0.0f;
+    std::uint32_t                         grass_most_counted_ = 0; // DC_GRASS_TRACE
+    std::uint32_t                         grass_most_thin_ = 0;
+    std::uint32_t                         grass_frames_counted_ = 0;
+    MeshId                                grass_mesh_ = MeshId::None; // the blades (MakeGrassMesh), filled each frame by grass.comp
+    TextureId                             grass_picture_ = TextureId::None; // their clumps' picture (GrassPicture)
+    TextureId                             gust_field_ = TextureId::None;    // the wind's gusts (GustField)
+    MeshId                                grass_blades_mesh_ = MeshId::None; // the thin blades round the player (MakeGrassMesh)
+    Buffer                                grass_blades_draw_;
+    Buffer                                grass_draw_;         // its indirect draw: as many blades as were made
+    bool                                  grass_recorded_ = false; // the tick being described has its grass draw
     ShelterPlace                          shelter_drawn_;      // where it was last drawn
     std::uint64_t                         shelter_serial_ = 0; // the tick it was last drawn in, 0 for never
     std::uint64_t                         shelter_generation_ = 0; // counts drawings and forgettings (ForgetShelter)
@@ -9072,6 +9954,10 @@ void SetPlanarReflections(Renderer &renderer, bool planar) {
 
 void SetShadowMapSize(Renderer &renderer, std::uint32_t size) {
     static_cast<VulkanRenderer &>(renderer).SetShadowMapSize(size);
+}
+
+void SetVegetationDistance(Renderer &renderer, int distance) {
+    static_cast<VulkanRenderer &>(renderer).SetVegetationDistance(distance);
 }
 
 void SetAmbientOcclusion(Renderer &renderer, bool on) {

@@ -349,7 +349,9 @@ render::NoktusSettings NoktusSettingsOf(const Config &config) {
             .ambient_occlusion = config.ambient_occlusion,
             .point_lights = config.point_lights,
             .real_water = config.real_water,
-            .glow = config.glow};
+            .glow = config.glow,
+            .grass = config.grass,
+            .vegetation_distance = config.vegetation_distance};
 }
 
 GamePresentSettings PresentSettings(const Config &config) {

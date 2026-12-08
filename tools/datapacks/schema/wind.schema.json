@@ -29,7 +29,7 @@
             "default": 1
           },
           "gusts": {
-            "description": "How deep its gusts go: 1 the game's, from still to full strength; 0 steady at full. 1 if left out.",
+            "description": "How gusty, 0 to 1, 1 if left out: for Enhanced cloth how deep the game's gusts go (1 from still to full, 0 steady at full); for the grass how strong Noktus's own gusts are (docs/WIND.md, \"Gusts\").",
             "type": "number",
             "minimum": 0,
             "maximum": 1,
@@ -68,7 +68,7 @@
             "maxItems": 3
           },
           "gusts": {
-            "description": "How deep its gusts go: 1 the game's, from still to full strength; 0 steady at full. 1 if left out.",
+            "description": "How gusty, 0 to 1, 1 if left out: for Enhanced cloth how deep the game's gusts go (1 from still to full, 0 steady at full); for the grass how strong Noktus's own gusts are (docs/WIND.md, \"Gusts\").",
             "type": "number",
             "minimum": 0,
             "maximum": 1,

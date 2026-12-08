@@ -462,6 +462,28 @@
           "description": "The world's surfaces drawn with their normal and occlusion maps.",
           "default": true
         },
+        "grass": {
+          "type": "boolean",
+          "description": "Ground grass on the towns' grass (docs/GRASS.md). A file without it takes the Quality preset its other rows match (ConfigParse).",
+          "default": true
+        },
+        "vegetation_distance": {
+          "description": "How far round the player the grass is full, and how far it reaches. Read in any case.",
+          "anyOf": [
+            {
+              "enum": [
+                "near",
+                "medium",
+                "far"
+              ]
+            },
+            {
+              "type": "string",
+              "pattern": "^(?:[nN][eE][aA][rR]|[mM][eE][dD][iI][uU][mM]|[fF][aA][rR])$"
+            }
+          ],
+          "default": "medium"
+        },
         "ambient_occlusion": {
           "type": "boolean",
           "default": true

@@ -1,4 +1,6 @@
+// nlohmann/json before the game headers, whose one-letter macros it cannot stand.
 #include <gtest/gtest.h>
+#include <nlohmann/json.hpp>
 
 #include <cstddef>
 #include <cstdlib>
@@ -778,6 +780,43 @@ TEST(PlatformConfig, QualityPresets) {
     ConfigApplyQualityPreset(changed, -1);
     EXPECT_EQ(changed.point_lights, 64);
     EXPECT_EQ(ConfigQualityPreset(changed), -1);
+}
+
+TEST(PlatformConfig, GrassRows) {
+    // On and medium by default, and part of the presets: Low leaves it out, Ultra reaches far.
+    const Config defaults;
+    EXPECT_TRUE(defaults.grass);
+    EXPECT_EQ(defaults.vegetation_distance, 1);
+    Config low;
+    ConfigApplyQualityPreset(low, 0);
+    EXPECT_FALSE(low.grass);
+    EXPECT_EQ(low.vegetation_distance, 0);
+    Config ultra;
+    ConfigApplyQualityPreset(ultra, 3);
+    EXPECT_TRUE(ultra.grass);
+    EXPECT_EQ(ultra.vegetation_distance, 2);
+
+    const Config read = ConfigParse(R"({"video": {"grass": false, "vegetation_distance": "Far"}})");
+    EXPECT_FALSE(read.grass);
+    EXPECT_EQ(read.vegetation_distance, 2);
+    const Config again = ConfigParse(ConfigSerialize(read));
+    EXPECT_FALSE(again.grass);
+    EXPECT_EQ(again.vegetation_distance, 2);
+
+    // A file saved before grass keeps the preset its other rows match: Low stays Low, not Custom.
+    Config saved_low;
+    ConfigApplyQualityPreset(saved_low, 0);
+    nlohmann::json older = nlohmann::json::parse(ConfigSerialize(saved_low));
+    older["video"].erase("grass");
+    older["video"].erase("vegetation_distance");
+    const Config migrated = ConfigParse(older.dump());
+    EXPECT_FALSE(migrated.grass);
+    EXPECT_EQ(ConfigQualityPreset(migrated), 0);
+    // And one whose rows match no preset takes the defaults.
+    nlohmann::json custom = nlohmann::json::parse(ConfigSerialize(Config{}));
+    custom["video"]["lights"] = 64;
+    custom["video"].erase("grass");
+    EXPECT_TRUE(ConfigParse(custom.dump()).grass);
 }
 
 TEST(PlatformConfig, QualityRows) {

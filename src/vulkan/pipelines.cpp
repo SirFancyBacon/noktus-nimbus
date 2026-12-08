@@ -51,6 +51,10 @@
 #include "shadow_vert_cut.h"
 #include "sky_cube_comp.h"
 #include "mips_comp.h"
+#include "grass_comp.h"
+#include "trail_comp.h"
+#include "ground_map_vert.h"
+#include "ground_map_frag.h"
 #include "smaa_blend_frag.h"
 #include "smaa_edges_frag.h"
 #include "smaa_weights_frag.h"
@@ -277,6 +281,49 @@ Pipelines::Pipelines(VkDevice device, VkPhysicalDevice physical, std::filesystem
     compute.stage.module = mips_module_;
     compute.layout = mips_layout_;
     Check(vkCreateComputePipelines(device_, cache_, 1, &compute, nullptr, &mips_), "vkCreateComputePipelines");
+    // Ground grass's blades (grass.comp): a level of the ground map's colour and depth, sampled; the blades' vertices, their places the frame before
+    // and the indirect draw, storage buffers; the shelter map; the level's settings.
+    std::array<VkDescriptorSetLayoutBinding, 13> grass_bindings = {};
+    for (std::uint32_t i = 0; i < grass_bindings.size(); i++) {
+        grass_bindings[i].binding = i;
+        grass_bindings[i].descriptorType = i < 2 || i == 5 || i >= 10 ? VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER
+                                         : i == 6        ? VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER
+                                                         : VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+        grass_bindings[i].descriptorCount = 1;
+        grass_bindings[i].stageFlags = VK_SHADER_STAGE_COMPUTE_BIT;
+    }
+    VkDescriptorSetLayoutCreateInfo grass_set = {VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
+    grass_set.flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR;
+    grass_set.bindingCount = static_cast<std::uint32_t>(grass_bindings.size());
+    grass_set.pBindings = grass_bindings.data();
+    Check(vkCreateDescriptorSetLayout(device_, &grass_set, nullptr, &grass_set_layout_), "vkCreateDescriptorSetLayout");
+    pipeline.pSetLayouts = &grass_set_layout_;
+    pipeline.pushConstantRangeCount = 0;
+    pipeline.pPushConstantRanges = nullptr;
+    Check(vkCreatePipelineLayout(device_, &pipeline, nullptr, &grass_layout_), "vkCreatePipelineLayout");
+    grass_module_ = Module(k_grass_comp, sizeof(k_grass_comp));
+    compute.stage.module = grass_module_;
+    compute.layout = grass_layout_;
+    Check(vkCreateComputePipelines(device_, cache_, 1, &compute, nullptr, &grass_), "vkCreateComputePipelines");
+    // Where the grass is pressed (trail.comp): the tick before's, sampled; this tick's, a storage image; the ground map's depth; the pushes.
+    std::array<VkDescriptorSetLayoutBinding, 4> trail_bindings = {};
+    for (std::uint32_t i = 0; i < trail_bindings.size(); i++) {
+        trail_bindings[i].binding = i;
+        trail_bindings[i].descriptorType = i == 1 ? VK_DESCRIPTOR_TYPE_STORAGE_IMAGE : i == 3 ? VK_DESCRIPTOR_TYPE_STORAGE_BUFFER : VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+        trail_bindings[i].descriptorCount = 1;
+        trail_bindings[i].stageFlags = VK_SHADER_STAGE_COMPUTE_BIT;
+    }
+    VkDescriptorSetLayoutCreateInfo trail_set = {VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
+    trail_set.flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR;
+    trail_set.bindingCount = static_cast<std::uint32_t>(trail_bindings.size());
+    trail_set.pBindings = trail_bindings.data();
+    Check(vkCreateDescriptorSetLayout(device_, &trail_set, nullptr, &trail_set_layout_), "vkCreateDescriptorSetLayout");
+    pipeline.pSetLayouts = &trail_set_layout_;
+    Check(vkCreatePipelineLayout(device_, &pipeline, nullptr, &trail_layout_), "vkCreatePipelineLayout");
+    trail_module_ = Module(k_trail_comp, sizeof(k_trail_comp));
+    compute.stage.module = trail_module_;
+    compute.layout = trail_layout_;
+    Check(vkCreateComputePipelines(device_, cache_, 1, &compute, nullptr, &trail_), "vkCreateComputePipelines");
     MakeShadowPipeline(physical);
     push_descriptors_ = reinterpret_cast<PFN_vkCmdPushDescriptorSetKHR>(vkGetDeviceProcAddr(device_, "vkCmdPushDescriptorSetKHR"));
     shadow_fog_module_ = Module(k_shadow_fog_frag, sizeof(k_shadow_fog_frag));
@@ -337,6 +384,19 @@ Pipelines::~Pipelines() {
     vkDestroyPipeline(device_, skin_, nullptr);
     vkDestroyPipeline(device_, sky_cube_, nullptr);
     vkDestroyPipeline(device_, mips_, nullptr);
+    vkDestroyPipeline(device_, grass_, nullptr);
+    vkDestroyPipeline(device_, trail_, nullptr);
+    vkDestroyPipelineLayout(device_, trail_layout_, nullptr);
+    vkDestroyDescriptorSetLayout(device_, trail_set_layout_, nullptr);
+    vkDestroyShaderModule(device_, trail_module_, nullptr);
+    vkDestroyPipelineLayout(device_, grass_layout_, nullptr);
+    vkDestroyDescriptorSetLayout(device_, grass_set_layout_, nullptr);
+    vkDestroyShaderModule(device_, grass_module_, nullptr);
+    vkDestroyPipeline(device_, ground_map_, nullptr);
+    vkDestroyPipelineLayout(device_, ground_map_layout_, nullptr);
+    vkDestroyDescriptorSetLayout(device_, ground_map_set_layout_, nullptr);
+    vkDestroyShaderModule(device_, ground_map_vertex_module_, nullptr);
+    vkDestroyShaderModule(device_, ground_map_fragment_module_, nullptr);
     vkDestroyPipeline(device_, shadow_, nullptr);
     vkDestroyPipeline(device_, occlusion_depth_, nullptr);
     vkDestroyPipeline(device_, occlusion_, nullptr);
@@ -515,6 +575,33 @@ void Pipelines::MakeShadowPipeline(VkPhysicalDevice physical) {
     color_blend.attachmentCount = 1;
     color_blend.pAttachments = &mask_blend;
     Check(vkCreateGraphicsPipelines(device_, cache_, 1, &info, nullptr, &occlusion_depth_), "vkCreateGraphicsPipelines");
+
+    // The ground grass grows from (ground_map.vert, ground_map.frag): the casters' vertices and albedo, the highest surface nearest, its colour beside.
+    // The albedo, and the layer above's depth for a layer peeled beneath it (kGroundPeel).
+    std::array<VkDescriptorSetLayoutBinding, 2> ground_bindings = {};
+    for (std::uint32_t i = 0; i < ground_bindings.size(); i++) {
+        ground_bindings[i].binding = i;
+        ground_bindings[i].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+        ground_bindings[i].descriptorCount = 1;
+        ground_bindings[i].stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
+    }
+    VkDescriptorSetLayoutCreateInfo ground_set = {VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
+    ground_set.flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR;
+    ground_set.bindingCount = static_cast<std::uint32_t>(ground_bindings.size());
+    ground_set.pBindings = ground_bindings.data();
+    Check(vkCreateDescriptorSetLayout(device_, &ground_set, nullptr, &ground_map_set_layout_), "vkCreateDescriptorSetLayout");
+    const VkPushConstantRange  ground_push = {VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(GroundMapConstants)};
+    layout.pSetLayouts = &ground_map_set_layout_;
+    layout.pPushConstantRanges = &ground_push;
+    Check(vkCreatePipelineLayout(device_, &layout, nullptr, &ground_map_layout_), "vkCreatePipelineLayout");
+    ground_map_vertex_module_ = Module(k_ground_map_vert, sizeof(k_ground_map_vert));
+    ground_map_fragment_module_ = Module(k_ground_map_frag, sizeof(k_ground_map_frag));
+    stages[0].module = ground_map_vertex_module_;
+    stages[1].module = ground_map_fragment_module_;
+    depth.depthCompareOp = VK_COMPARE_OP_LESS_OR_EQUAL; // ties to what's drawn later: the dirt laid over the grass
+    rendering.pColorAttachmentFormats = &kGroundFormat;
+    info.layout = ground_map_layout_;
+    Check(vkCreateGraphicsPipelines(device_, cache_, 1, &info, nullptr, &ground_map_), "vkCreateGraphicsPipelines");
 
     // Compared as it's sampled, and filtered across the four nearest texels where the GPU can filter its depth: outside the map, lit.
     VkFormatProperties format = {};

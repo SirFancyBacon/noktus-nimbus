@@ -1,0 +1,86 @@
+#version 450
+
+// Where the grass is pressed aside (roadmap GENERATED_VEGETATION, slice 2): a map round the player, each texel how far and which way the grass
+// there leans, made once a tick from the tick before's: moved with the map, eased back (grass springs up again over a second or two), and the
+// tick's pushes stamped in (Renderer::AddPush): bodies and swings, each a capsule, pressing only the grass it reaches above the ground.
+
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(set = 0, binding = 0) uniform sampler2D before;              // the tick before's, on its own texels
+layout(set = 0, binding = 1, rgba16f) uniform writeonly image2D now; // this tick's
+layout(set = 0, binding = 2) uniform sampler2D ground_depth;         // the near level of the ground map, for the ground's height
+
+struct Push {
+    vec4 from; // xyz, w its radius
+    vec4 to;   // xyz, w how hard it presses
+};
+layout(std430, set = 0, binding = 3) readonly buffer Trail {
+    vec4 place;    // the map's middle, x and z; its half width; a texel's width
+    vec4 moved;    // texels it moved by since the tick before, x and z; how much of the tick before's is kept; 1 to start afresh
+    vec4 ground;   // the ground map's middle, x and z; its half width; 1 where there's one
+    vec4 heights;  // its top, the heights its depth spans; the world's units in a metre; how high grass reaches over the ground
+    uvec4 counts;  // pushes
+    Push  pushes[];
+} trail;
+
+void main() {
+    const ivec2 size = imageSize(now);
+    const ivec2 texel = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(texel, size))) {
+        return;
+    }
+    // The tick before's at the same place in the world, eased back: nothing where the map has just come.
+    vec2 lean = vec2(0.0);
+    if (trail.moved.w < 0.5) {
+        const ivec2 earlier = texel + ivec2(trail.moved.xy);
+        if (all(greaterThanEqual(earlier, ivec2(0))) && all(lessThan(earlier, size))) {
+            lean = texelFetch(before, earlier, 0).rg * trail.moved.z;
+        }
+    }
+    const vec2 at = trail.place.xy - vec2(trail.place.z) + (vec2(texel) + 0.5) * trail.place.w;
+    // The ground here, and the grass on it, up to its height.
+    float ground = -1e30;
+    if (trail.ground.w > 0.0) {
+        const vec2 uv = (at - (trail.ground.xy - vec2(trail.ground.z))) / (2.0 * trail.ground.z);
+        if (all(greaterThanEqual(uv, vec2(0.0))) && all(lessThanEqual(uv, vec2(1.0)))) {
+            const float depth = textureLod(ground_depth, uv, 0.0).r;
+            ground = depth < 1.0 ? trail.heights.x - depth * trail.heights.y : -1e30;
+        }
+    }
+    const float reach = trail.heights.w;
+    for (uint i = 0u; i < trail.counts.x; i++) {
+        const Push push = trail.pushes[i];
+        const vec3  a = push.from.xyz;
+        const vec3  line = push.to.xyz - a;
+        const float length2 = dot(line, line);
+        // Against a stalk of grass from the ground up to its reach: the nearest of a few heights of it to the capsule's line.
+        float best = 1e30;
+        vec3  nearest = a;
+        vec3  stalk_point = vec3(at.x, ground, at.y);
+        for (int h = 0; h <= 3 && ground > -1e20; h++) {
+            const vec3  p = vec3(at.x, ground + reach * float(h) / 3.0, at.y);
+            const float t = length2 > 0.0 ? clamp(dot(p - a, line) / length2, 0.0, 1.0) : 0.0;
+            const vec3  q = a + line * t;
+            const float d = distance(p, q);
+            if (d < best) {
+                best = d;
+                nearest = q;
+                stalk_point = p;
+            }
+        }
+        const float radius = push.from.w + 0.1 * trail.heights.z;
+        if (best >= radius) {
+            continue;
+        }
+        // Away from the capsule across the ground, harder the deeper inside it; under its very middle, flattened whichever way the place says.
+        const vec2  away = stalk_point.xz - nearest.xz;
+        const float apart = length(away);
+        const float hard = (1.0 - best / radius) * push.to.w;
+        const float turn = 6.2831853 * fract(sin(dot(at, vec2(12.9898, 78.233))) * 43758.5453);
+        const vec2  way = apart > 1e-3 * trail.heights.z ? away / apart : vec2(cos(turn), sin(turn));
+        if (hard > length(lean)) {
+            lean = way * hard;
+        }
+    }
+    imageStore(now, texel, vec4(lean, 0.0, 1.0));
+}

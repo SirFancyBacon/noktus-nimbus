@@ -1365,7 +1365,7 @@ add(gameplay(
 
 # ---- wind (port/src/world/wind.cpp) ----
 
-_gusts = {"description": "How deep its gusts go: 1 the game's, from still to full strength; 0 steady at full. 1 if left out.", "type": "number", "minimum": 0, "maximum": 1, "default": 1}
+_gusts = {"description": "How gusty, 0 to 1, 1 if left out: for Enhanced cloth how deep the game's gusts go (1 from still to full, 0 steady at full); for the grass how strong Noktus's own gusts are (docs/WIND.md, \"Gusts\").", "type": "number", "minimum": 0, "maximum": 1, "default": 1}
 add(gameplay(
     "wind", "Noktus wind",
     "gameplay/visuals/wind.json: each place's wind, for what moves only for show (Enhanced cloth; world::wind::Load). In a town the game's own wind (each map's, an event's) tuned; in a dungeon, where the game blows none, the wind given here. Under cover (the map over a place) it's lessened, to a tenth under a roof. A town left out blows as the game does; a dungeon left out has none. docs/WIND.md.",
@@ -1383,6 +1383,17 @@ add(gameplay(
             "gusts": _gusts,
         }, ["dungeon"])},
     }, []))
+
+
+# ---- ground grass (port/src/world/grass.cpp) ----
+
+add(gameplay(
+    "grass", "Noktus grass",
+    "gameplay/visuals/grass.json: how tall ground grass grows in each town, in metres (world::grass::Load); it grows where the ground's colour is grass's. A town left out grows it 0.25 m tall; 0 grows none. docs/GRASS.md.",
+    {"towns": {"type": "array", "items": obj({
+        "town": {"$ref": "#/$defs/georama_town", "description": "Each once."},
+        "height": {"description": "Metres, 0 to 1.5; 0 none.", "type": "number", "minimum": 0, "maximum": 1.5},
+    }, ["town", "height"])}}, []))
 
 
 # ---- the packs' own files ----
@@ -1579,6 +1590,8 @@ config_sections = {
         "reflections": ci_enum(["screen", "planar"], "", "planar"),
         "shadow_quality": ci_enum(["low", "medium", "high", "ultra"], "", "high"),
         "surface_detail": b("The world's surfaces drawn with their normal and occlusion maps.", True),
+        "grass": b("Ground grass on the towns' grass (docs/GRASS.md). A file without it takes the Quality preset its other rows match (ConfigParse).", True),
+        "vegetation_distance": ci_enum(["near", "medium", "far"], "How far round the player the grass is full, and how far it reaches.", "medium"),
         "ambient_occlusion": b("", True),
         "lights": {"enum": [32, 64, 128, 256], "default": 256},
         "water": ci_enum(["original", "real"], "", "real"),
@@ -1792,6 +1805,7 @@ FILE_MATCH = {
     "georama_parts": [f"{G}georama/parts.json"],
     "georama_atla": [f"{G}georama/atla.json"],
     "wind": [f"{G}visuals/wind.json"],
+    "grass": [f"{G}visuals/grass.json"],
     "datapacks": ["**/datapacks/datapacks.json"],
     "modpack": ["**/modpack.json"],
     "mod_report": ["**/mod_report.json"],

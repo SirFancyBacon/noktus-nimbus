@@ -1,0 +1,78 @@
+# Ground grass
+
+Real grass on the towns' grassy ground, grown on the GPU round the camera each frame, as Ghost of Tsushima grows its grass: thin solid blades
+near the player, crossed cards of a grass picture further out, swaying in the wind (docs/WIND.md) and pressed aside by bodies and swings. Only
+for show: nothing in the game reads it. Code: Noktus's `RenderGroundMap`, `RunTrail`, `RunGrass` and `grass.comp`, `trail.comp`,
+`ground_map.vert`/`.frag` (`src/vulkan`); Chronicle's `world/grass`, `world/bending` and the host's marking of the ground.
+
+## Where it grows
+
+Chronicle marks the map's own draws of the ground pass outdoors (`MeshDraw::grass_height`, the town's height from the document below);
+Noktus draws them from straight above into a ground map round the camera: each texel's colour as the screen would take it before light, the
+grass's height, and the height of the ground. Only surfaces within about 30 degrees of level count, so walls, roofs' slopes and rock faces leave
+what's under them showing; a cutout's clear texels (the dirt laid over the grass) keep grass off.
+
+Grass grows where the ground's colour is grass's: green to yellow-green (hue 55 to 175 degrees), enough colour, and greener than red, so dirt,
+sand, rock and wood stay bare. Each blade decides from the colour where it stands, between the texels, so a path's edge is a line. Where the
+ground's height jumps more than 0.4 m within a texel (a cliff's edge, a ledge) nothing grows.
+
+Three levels of the map, drawn again every tick (the game draws only the map's pieces in view, so ground just turned into view has its grass at
+once):
+
+| Level | Across | Texel | Grows |
+|---|---|---|---|
+| Near | 128 m | 25 cm | a clump of 16 thin blades a texel |
+| Beneath | 128 m | 25 cm | the same, from the highest ground at least 2 m under the near level's: under arches, bridges, overhangs |
+| Far | 512 m | 1 m | clumps of two crossed cards of the grass picture |
+
+## Near and far
+
+- Within the full distance of the player (Grass Distance: Near 20 m, Medium 30 m, Far 40 m) all the thin blades stand, however the camera
+  moves; further from the camera a clump keeps fewer, each wider, too thin for one to be seen going (never narrower than a pixel).
+- Over the 12 m beyond it, the blades leave one by one and the far cards come in, their blades dissolving one by one (each blade of the grass
+  picture has its own alpha; the clump's vertices' alpha is the cut-off).
+- The cards thin with the camera's distance as the square of it, each wider by its root, so the field is as thick to see; they sink away at
+  the far reach (Near 120 m, Medium and Far 250 m), where the fog takes over.
+- Without a player (Georama's view) the same holds round the camera at 11 m: the town from above is cards.
+
+Every blade's place, height, turn and lean come from a hash of where it is in the world, so the grass stays put as the maps follow the camera.
+Thin blades are dark at their foot, the ground's colour at their middle, lighter and yellower at their tip; the cards' picture (`GrassPicture`,
+56 thin curved blades, made in code: the project's own) the same. Both are drawn as any lit surface of the scene, lit as leaves (foliage), in
+the ground's own light, with motion vectors from where the frame before drew each blade.
+
+## Wind and bending
+
+Each blade bends with the scene's wind (`Renderer::SetWind`): its mean from Chronicle, the gusts Noktus's own gust field (docs/WIND.md), a
+tenth under the shelter map's cover, and a flutter of its own.
+
+What presses it aside is given each tick (`Renderer::AddPush`, Chronicle's `world::bending`): the player, the villagers standing in a town and
+the monsters on a floor as bodies (capsules from their feet up), and every live hit (`NowColData`: a sword's swing, a claw, a shot) as the
+combat framework sweeps it. A map 32 m across round the player (`trail.comp`, 12.5 cm texels) keeps how far and which way the grass leans:
+each tick moved with the player, eased back (a time constant of 0.6 s: it springs up over a second or two), and the pushes stamped in, each
+pressing only the grass it reaches over the ground (a swing over the grass leaves it standing).
+
+## The document
+
+`gameplay/visuals/grass.json`, kind `grass` (schema `tools/datapacks/schema/grass.schema.json`): how tall the grass grows in each town, in metres,
+0 none. A town left out grows it 0.25 m tall. A pack replaces it whole. The game ships Norune 0.25, Matataki 0.3, Queens 0.2, Muska Lacka
+0.15, and none in Yellow Drops: it's on the moon.
+
+```json
+{"schema_version": 2, "kind": "grass", "towns": [{"town": "vanilla:matataki", "height": 0.3}]}
+```
+
+Dungeons and interiors grow none yet.
+
+## Options
+
+Display: **Grass** (On, Off) and **Grass Distance** (Near, Medium, Far); both set by the Quality presets: Low off and near, Medium and High
+medium, Ultra far. A `config.json` saved before grass takes the preset its other rows match.
+
+## Checking it
+
+- `DC_GRASS=1` or `0` over the Grass row.
+- `DC_GRASS_TRACE=1`: every 300 frames the most card clumps and thin blades a frame made.
+
+Measured 2026-12-07 on the RTX 3070 at 1080p in Matataki's field (SMAA): about 52,000 thin blades and 3,000 card clumps, about 1 ms of GPU
+(the blades' drawing 0.6, the maps and the compute 0.45, most of that writing each blade's five vertices). Thin blades want TAA or a sharp
+anti-aliasing: SMAA can't smooth what's thinner than a pixel.

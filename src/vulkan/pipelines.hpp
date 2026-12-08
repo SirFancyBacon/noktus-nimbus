@@ -154,6 +154,47 @@ constexpr std::uint32_t kShadowNoTextureAlpha = 4; // its texture's alpha doesn'
 constexpr std::uint32_t kShadowBlackIsClear = 8;   // and black texels are clear
 constexpr std::uint32_t kShadowCharacter = 16;     // ambient occlusion's depth: a character, marked in its mask
 constexpr std::uint32_t kShadowKeepCoverage = 32;  // a cutout keeps its coverage at a distance, as on the screen (kKeepCoverage)
+
+// The ground grass grows from, drawn from above (ground_map.vert, ground_map.frag): its colour, and the grass's height in alpha.
+constexpr VkFormat kGroundFormat = VK_FORMAT_R16G16B16A16_SFLOAT;
+struct GroundMapConstants {
+    float         clip[16];
+    float         tint[4];
+    float         scale[4]; // the map's half width, the heights its depth spans, the grass's height here in metres, a cutout's alpha reference
+    std::uint32_t flags[4];
+};
+constexpr std::uint32_t kGroundCutout = 1;
+constexpr std::uint32_t kGroundVertexColors = 2;
+constexpr std::uint32_t kGroundNoTextureAlpha = 4;
+constexpr std::uint32_t kGroundBlackIsClear = 8;
+constexpr std::uint32_t kGroundPeel = 16; // a layer beneath another: only what lies tint[3] (of the depth's span) below the layer above
+// Ground grass's blades from one level of that map (grass.comp's Level, std140): a uniform buffer, kGrassLevelBytes apart.
+struct GrassLevel {
+    float         view_clip[16];
+    float         eye[4];
+    float         map[4];     // the level's middle, x and z; its half width; a texel's width
+    float         heights[4]; // its top, the heights its depth spans; the world's units in a metre; how far the grass stays whole
+    float         range[4];   // blades from this distance, to this; sinking from this; blades a texel within the whole distance
+    float         wind[4];    // the way it blows, x and z; how hard now, and the frame before
+    float         times[4];   // seconds now, and the frame before; the shelter map's top and span
+    float         shelter[4]; // its middle, x and z; its half width; 1 where there's one
+    std::uint32_t counts[4];  // at most; a texel at most; 1 thin blades, 0 cards
+    float         player[4] = {}; // where the player stands; 1 where there's one
+    float         zones[4] = {};  // within this of the player (or the camera) all there; handed over to cards across this; a pixel's angle
+    float         gusts[4] = {};  // their strength (a standard deviation of the mean wind); metres a second they're carried; the field's size, metres
+    float         trail[4] = {};  // where the grass is pressed (trail.comp), this tick's: its middle, x and z; its half width; 1 where there's one
+    float         trail_before[4] = {}; // and the tick before's, for where the grass stood the frame before
+};
+constexpr VkDeviceSize kGrassLevelBytes = 512; // a multiple of minUniformBufferOffsetAlignment, which is at most 256
+static_assert(sizeof(GrassLevel) <= kGrassLevelBytes && sizeof(GroundMapConstants) <= 128);
+// Where the grass is pressed aside (trail.comp): the head of its storage buffer, the pushes after it, two vec4s each.
+struct TrailHead {
+    float         place[4];
+    float         moved[4];
+    float         ground[4];
+    float         heights[4];
+    std::uint32_t counts[4];
+};
 constexpr VkDeviceSize kPointLightsOffset = sizeof(PointLightHeader);
 constexpr VkDeviceSize kClustersOffset = kPointLightsOffset + kMostPointLights * 2 * 16;
 constexpr VkDeviceSize kContactsOffset = kClustersOffset + kClusterCount * kClusterStride * 4;
@@ -385,6 +426,18 @@ public:
     VkPipelineLayout              SkinLayout() const { return skin_layout_; }
     VkPipeline                    SkyCube() const { return sky_cube_; }
     VkPipeline                    Mips() const { return mips_; }
+    /** The ground grass grows from, from above (GroundMapConstants): the albedo at binding 0, the layer above's depth at 1 (kGroundPeel), into
+     *  kGroundFormat and a depth of kShadowFormat. */
+    VkPipeline                    GroundMap() const { return ground_map_; }
+    VkPipelineLayout              GroundMapLayout() const { return ground_map_layout_; }
+    /** Grass's blades (grass.comp): a level of the ground map's colour and depth at bindings 0 and 1, the blades' vertices, their places the frame
+     *  before and the indirect draw at 2 to 4, the shelter map at 5, the level's GrassLevel at 6. */
+    VkPipeline                    Grass() const { return grass_; }
+    /** Where the grass is pressed (trail.comp): the tick before's at binding 0, this tick's as a storage image at 1, the ground map's depth at 2,
+     *  TrailHead and the pushes at 3. */
+    VkPipeline                    Trail() const { return trail_; }
+    VkPipelineLayout              TrailLayout() const { return trail_layout_; }
+    VkPipelineLayout              GrassLayout() const { return grass_layout_; }
     VkPipelineLayout              MipsLayout() const { return mips_layout_; }
     VkPipelineLayout              SkyCubeLayout() const { return sky_cube_layout_; }
     VkPipelineLayout              FinishLayout() const { return finish_layout_; }
@@ -520,6 +573,19 @@ private:
     VkPipelineLayout                  mips_layout_ = VK_NULL_HANDLE;
     VkShaderModule                    mips_module_ = VK_NULL_HANDLE;
     VkPipeline                        mips_ = VK_NULL_HANDLE;
+    VkDescriptorSetLayout             ground_map_set_layout_ = VK_NULL_HANDLE;
+    VkPipelineLayout                  ground_map_layout_ = VK_NULL_HANDLE;
+    VkShaderModule                    ground_map_vertex_module_ = VK_NULL_HANDLE;
+    VkShaderModule                    ground_map_fragment_module_ = VK_NULL_HANDLE;
+    VkPipeline                        ground_map_ = VK_NULL_HANDLE;
+    VkDescriptorSetLayout             grass_set_layout_ = VK_NULL_HANDLE;
+    VkPipelineLayout                  grass_layout_ = VK_NULL_HANDLE;
+    VkShaderModule                    grass_module_ = VK_NULL_HANDLE;
+    VkPipeline                        grass_ = VK_NULL_HANDLE;
+    VkDescriptorSetLayout             trail_set_layout_ = VK_NULL_HANDLE;
+    VkPipelineLayout                  trail_layout_ = VK_NULL_HANDLE;
+    VkShaderModule                    trail_module_ = VK_NULL_HANDLE;
+    VkPipeline                        trail_ = VK_NULL_HANDLE;
     VkDescriptorSetLayout             finish_set_layout_ = VK_NULL_HANDLE;
     VkPipelineLayout                  finish_layout_ = VK_NULL_HANDLE;
     VkPipelineLayout                  full_frame_layout_ = VK_NULL_HANDLE;

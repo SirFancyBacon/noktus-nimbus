@@ -121,6 +121,7 @@ struct Tick {
     /** A mesh draw, and where to find what's particular to it. */
     struct MeshRecord {
         MeshDraw      draw;
+        bool          grass = false; /**< The ground grass's own draw (Renderer's AddGrass): drawn on the screen alone. */
         SceneLight    scene_light;       /**< The scene's light when it was drawn. */
         Classed       classed;           /**< What kind of surface it is, from the draw alone. */
         bool          interface_target = false; /**< 3D of the interface, drawn into its own target against its own depth. */
@@ -210,6 +211,9 @@ struct Tick {
         Mat4          projection{}; /**< Eye to clip. */
     };
     std::optional<SunRecord> sun;
+    Wind                     wind; /**< The scene's (Renderer::SetWind): still if none was given. */
+    std::optional<Vec3>      player; /**< Where the player stands (Renderer::SetPlayer). */
+    std::vector<Push>        pushes; /**< What presses the grass aside (Renderer::AddPush). */
     std::vector<Vertex3D>      vertices;
     std::vector<Mat4>          joints; /**< Skinned meshes' poses, each joint's matrix. */
     std::vector<MorphWeight>   morphs; /**< And the morph targets they weigh. */
@@ -249,6 +253,9 @@ struct Tick {
         fires.clear();
         contacts.clear();
         sun.reset();
+        wind = {};
+        player.reset();
+        pushes.clear();
         vertices.clear();
         joints.clear();
         morphs.clear();

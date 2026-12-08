@@ -10,6 +10,7 @@
 #include <cstdlib>
 #include <format>
 #include <map>
+#include <optional>
 #include <print>
 #include <random>
 #include <stdexcept>
@@ -20,6 +21,8 @@
 #include "dun/gameloop.hpp"
 #include "edit.hpp"
 #include "editloop.hpp"
+#include "editmapscript.hpp"
+#include "character.hpp"
 #include "main.hpp"
 #include "platform/native_config.hpp"
 #include "render/noktus_host.hpp"
@@ -227,6 +230,50 @@ void ClothPush(const void *game_wind, const float *anchor, float *out) {
             std::copy(push.begin(), push.end(), out);
             Trace(DungeonId(game::selectMapNo), tuning.speed, gust, shelter, out);
         }
+    }
+}
+
+SceneBlow SceneWind() {
+    // The mean wind, steady (gusts 0): Noktus sweeps gusts of its own across it, as gusty as the place's tuning says.
+    if (game::mode == game::GAME_MODE_EDIT && game::NowEditMap >= 0) {
+        const game::CWind &wind = game::EdWind;
+        const Tuning       tuning = game::NowEditMap < kTowns ? Town(game::NowEditMap) : Tuning{};
+        return {Push(TownBlowing(), wind.velocity, 1.0f, 0.0f, tuning.strength, 1.0f), tuning.gusts};
+    }
+    if (game::mode == game::GAME_MODE_DUNGEON) {
+        const Tuning &tuning = Dungeon(game::selectMapNo);
+        if (tuning.speed > 0.0f) {
+            return {Push(tuning.direction, tuning.speed, 1.0f, 0.0f, 1.0f, 1.0f), tuning.gusts};
+        }
+    }
+    return {};
+}
+
+// Where the player stands, while they walk a town or a dungeon floor: not in Georama, whose view takes in the town (the grass round its camera thins
+// to cards there).
+std::optional<std::array<float, 3>> Player() {
+    float place[4] = {};
+    if (game::mode == game::GAME_MODE_EDIT && game::NowEditMap >= 0 && game::Chara != nullptr) {
+        const int town_mode = game::GameMode;
+        if (town_mode == game::ED_MODE_GEORAMA || town_mode == game::ED_MODE_GEORAMA_MENU_INIT || town_mode == game::ED_MODE_GEORAMA_MENU ||
+            town_mode == game::ED_MODE_RETURN_MENU_GEORAMA) {
+            return std::nullopt;
+        }
+        game::Chara->GetPosition(place);
+        return std::array<float, 3>{place[0], place[1], place[2]};
+    }
+    if (game::mode == game::GAME_MODE_DUNGEON) {
+        game::CharaMain.GetPosition(place);
+        return std::array<float, 3>{place[0], place[1], place[2]};
+    }
+    return std::nullopt;
+}
+
+void Publish() {
+    const SceneBlow wind = SceneWind();
+    render::NoktusSetWind(wind.mean, wind.gustiness);
+    if (const std::optional<std::array<float, 3>> player = Player()) {
+        render::NoktusSetPlayer(*player);
     }
 }
 

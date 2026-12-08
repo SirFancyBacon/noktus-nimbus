@@ -70,6 +70,8 @@ struct NoktusSettings {
     int                point_lights = 256;        // the most a frame lights, the nearest
     bool               real_water = true;         // water as real water, or as the game drew it
     bool               glow = true;               // bloom, and the glows of flames and lamps with it
+    bool               grass = true;              // ground grass on the towns' grass
+    int                vegetation_distance = 1;   // 0 near, 1 medium, 2 far
 };
 
 /** What goes to the window, once the settings have met what the system says. */
@@ -205,6 +207,18 @@ std::optional<float> NoktusDepthResult(std::uint32_t slot);
  * stood some ticks ago (noktus::Renderer::Shelter). 1 without Noktus.
  */
 float NoktusShelter(const std::array<float, 3> &at, const std::array<float, 3> &toward);
+
+/** The scene's wind for the tick being described (world::wind::Publish): its mean, along it, as hard as it is long; how gusty, 0 to 1. */
+void NoktusSetWind(const std::array<float, 3> &wind, float gustiness);
+
+/** Where the player stands this tick (world::wind::Publish): the grass is fullest round it. */
+void NoktusSetPlayer(const std::array<float, 3> &place);
+
+/** How tall ground grass grows where the game is now, in metres, 0 for none (world::grass). */
+void NoktusSetGrassHeight(float metres);
+
+/** Something pressing the grass aside this tick (world::bending::Publish): a capsule from one end to the other, in the game's world. */
+void NoktusAddPush(const std::array<float, 3> &from, const std::array<float, 3> &to, float radius, float strength);
 /** Whether DC_NOKTUS_DEPTH_PROBE asked for a read every tick. */
 bool NoktusDepthProbe();
 

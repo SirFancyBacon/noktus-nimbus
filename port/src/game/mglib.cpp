@@ -27,6 +27,9 @@
 #include "platform/clock.hpp"
 #include "platform/hitches.hpp"
 #include "rect.hpp"
+#include "world/bending.hpp"
+#include "world/grass.hpp"
+#include "world/wind.hpp"
 #include "render/draw3d.hpp"
 #include "render/gs_state.hpp"
 #include "render/passes.hpp"
@@ -491,6 +494,9 @@ void MGEndFrame() {
         if (recording) {
             textwipe::DrawDivider();
         }
+        render::NoktusSetGrassHeight(world::grass::HeightHere());
+        world::wind::Publish();    // the scene's wind, for the grass
+        world::bending::Publish(); // and what presses it aside
         render::NoktusEndTick(); // last: the picks and the divider are part of the tick
         if (recording) {
             render::DisplayListRef list = render::EndRecording();

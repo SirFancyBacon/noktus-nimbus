@@ -89,6 +89,13 @@ public:
 
     /** Gives this tick's sun, in the scene of the camera now set, which is then the scene point lights light too: see Sun. The last given wins. */
     virtual void SetSun(const Sun &sun) = 0;
+    /** The tick's wind (Wind): none given, still. */
+    virtual void SetWind(const Wind &wind) = 0;
+    /** Where the player stands this tick, in the world: what's drawn for show (ground grass) is fullest round it. None given (Georama's view, a
+     *  menu), it's fullest round the camera alone. */
+    virtual void SetPlayer(const Vec3 &place) = 0;
+    /** Something pressing the grass aside this tick (Push): every body and swing, each tick it's there. */
+    virtual void AddPush(const Push &push) = 0;
 
     /** Makes a surface. DestroyTexture of its SurfaceTexture ends it. */
     virtual SurfaceId Surface(const SurfaceDesc &desc) = 0;

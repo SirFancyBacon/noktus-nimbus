@@ -811,6 +811,14 @@ constexpr Row kRenderScaleRow =
                RenderScaleCount, RenderScaleChoice, SetRenderScale, RenderScaleText);
 
 // The Quality page's own rows (Noktus's step 12): what the picture costs, Low to Ultra.
+int VegetationDistanceChoice(const Config &config) {
+    return std::clamp(config.vegetation_distance, 0, 2);
+}
+
+void SetVegetationDistance(Config &config, int choice) {
+    config.vegetation_distance = choice;
+}
+
 int ShadowQualityChoice(const Config &config) {
     return std::clamp(config.shadow_quality, 0, 3);
 }
@@ -934,6 +942,10 @@ constexpr Row kQualityRows[] = {
                                          "\"Ambient Occlusion\"\nDarkens corners and\nwhere things meet."),
     OnOffRow<&Config::surface_detail>("video.surface_detail", "Surface Detail",
                                       "\"Surface Detail\"\nBumps and creases from\nthe game's own art, in\ntowns and dungeons.\nOff: as the PS2 drew."),
+    OnOffRow<&Config::grass>("video.grass", "Grass", "\"Grass\"\nReal grass on the\ntowns' fields, swaying\nin the wind and parting\nwhere you walk."),
+    SettingRow("video.vegetation_distance", "Grass Distance",
+               "\"Grass Distance\"\nHow far round you the\ngrass is full, and how\nfar off it reaches.", Three, VegetationDistanceChoice,
+               SetVegetationDistance, nullptr, "Near|Medium|Far"),
     SettingRow("video.lights", "Lights", "\"Lights\"\nHow many lamps and\nfires light the scene,\nthe nearest first.", Four,
                PointLightsChoice, SetPointLights, nullptr, "32|64|128|256"),
     kDisplayRows[14], // Reflections

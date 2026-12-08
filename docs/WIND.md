@@ -1,6 +1,6 @@
 # Wind
 
-What moves only for show takes one wind: Enhanced cloth now (docs/MODEL_FRAMEWORK.md, section 8). It is the game's own wind where the game
+What moves only for show takes one wind: Enhanced cloth (docs/MODEL_FRAMEWORK.md, section 8) and ground grass (docs/GRASS.md). It is the game's own wind where the game
 blows one, tuned for the place, and a wind of the document's where it blows none, lessened where the map shelters the place. Nothing the
 wind moves decides an outcome. Code: `port/src/world/wind.cpp` (Chronicle), `Renderer::Shelter` (Noktus).
 
@@ -31,11 +31,12 @@ The game's wind is only read, never stepped: its random numbers, and Original cl
   and so do the scenes' own maps (`s01` on), sheltered as anywhere.
 - A dungeon's `speed` (0 to 4, as a town map's, whose default is 0.4) and `direction` (x, y, z in the world, any length but none) give it a
   wind; a dungeon left out, or at speed 0, has none. Its gust walks as a town's does, on numbers of its own.
-- `gusts` (0 to 1, 1 if left out) is how deep the gusts go: 1 from still to full, as the game's; 0 steady at full.
+- `gusts` (0 to 1, 1 if left out) is how gusty: for cloth how deep the game's gusts go (1 from still to full, as the game's; 0 steady at
+  full); for grass how strong Noktus's own gusts are (below).
 
-The game ships: Norune and Yellow Drops as the game blows them, Matataki a little calmer under its trees, Queens by the sea and Muska
-Lacka's open sands stronger and steadier; a breeze in Wise Owl Forest and on the Moon Sea; none in the caves, the ship, the temple, the
-gallery or the shaft.
+The game ships: Norune as the game blows it, Matataki a little calmer under its trees, Queens by the sea and Muska Lacka's open sands stronger
+and steadier; a breeze in Wise Owl Forest; none on the moon (Yellow Drops, whose own map blows none either, and the Moon Sea), nor in the
+caves, the ship, the temple, the gallery or the shaft.
 
 ## Shelter
 
@@ -52,10 +53,22 @@ with no world forgets it (everywhere open), and a map overtaken by a later one i
   blows along, it doesn't.
 - A tenth of the wind always reaches the place: the air moves under a roof too.
 
+The map is drawn from what the game draws, which is only what's in view: a roof out of the camera's sight shelters nothing until it's seen.
+
 Indoors and in the dungeons the map covers only up to where it casts the sun's shadows (`SetMapCastsBelow`: in a dungeon 2 m over the
 player's feet), so a ceiling or a canopy over every floor doesn't still all wind; a dungeon's wind is the document's.
 
 A town's lee falls along the map's or the event's wind, not the stick-turned one: running doesn't move the wind's shadows.
+
+## Gusts, for the grass
+
+The grass takes the mean wind (Chronicle's `world::wind::SceneWind`, the game's speed and the town's strength, along the map's or the event's
+direction, without the game's gust, whose random walk jitters each tick) and gusts of Noktus's own: a field made at start as wind engineers make
+synthetic turbulence (random phases under a von Karman spectrum, eddies to 25 m, an inverse Fourier transform; 256 m square, tiling). It's
+carried across the world by the mean wind (7 m/s at the game's default speed; Taylor's frozen turbulence), stretched 1.6 times along it (gusts
+streak downwind), a second copy drifting a little slower so the gusts change shape as they travel, and a third the size, quicker, for the
+flurries inside them. The strength is the mean times 1 plus the place's gustiness (0.2 to 0.5 of a standard deviation, by `gusts`) times the
+field, never under a fifth: gust fronts sweeping the field, lulls between, never a repeating beat.
 
 ## Enhanced cloth
 

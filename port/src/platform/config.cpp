@@ -156,6 +156,7 @@ const char *HdrName(ConfigHdr hdr) {
 }
 
 constexpr const char *kShadowQualityNames[] = {"low", "medium", "high", "ultra"};
+constexpr const char *kVegetationDistanceNames[] = {"near", "medium", "far"};
 
 bool ReadAntiAliasing(const Json &value, ConfigAntiAliasing &out) {
     if (!value.is_string()) {
@@ -680,6 +681,22 @@ bool Apply(Config &config, std::string_view name, const Json &value) {
     if (name == "video.reflections") {
         return ReadChoice(value, "screen", "planar", config.planar_reflections);
     }
+    if (name == "video.grass") {
+        return ReadBool(value, config.grass);
+    }
+    if (name == "video.vegetation_distance") {
+        if (!value.is_string()) {
+            return false;
+        }
+        const std::string distance = Lower(value.get<std::string>());
+        for (int level = 0; level < static_cast<int>(std::size(kVegetationDistanceNames)); level++) {
+            if (distance == kVegetationDistanceNames[level]) {
+                config.vegetation_distance = level;
+                return true;
+            }
+        }
+        return false;
+    }
     if (name == "video.shadow_quality") {
         if (!value.is_string()) {
             return false;
@@ -813,24 +830,27 @@ struct QualityPreset {
     bool               planar_reflections;
     bool               real_water;
     bool               glow;
+    bool               grass;
+    int                vegetation_distance;
 };
 
 constexpr QualityPreset kPresets[kQualityPresets] = {
-    {ConfigAntiAliasing::Off,  8,  0, false, 64,  false, false, false}, // Low
-    {ConfigAntiAliasing::Smaa, 16, 1, false, 128, false, true,  true }, // Medium
-    {ConfigAntiAliasing::Smaa, 16, 2, true,  256, true,  true,  true }, // High
-    {ConfigAntiAliasing::Smaa, 16, 3, true,  256, true,  true,  true }, // Ultra
+    {ConfigAntiAliasing::Off,  8,  0, false, 64,  false, false, false, false, 0}, // Low
+    {ConfigAntiAliasing::Smaa, 16, 1, false, 128, false, true,  true,  true,  1}, // Medium
+    {ConfigAntiAliasing::Smaa, 16, 2, true,  256, true,  true,  true,  true,  1}, // High
+    {ConfigAntiAliasing::Smaa, 16, 3, true,  256, true,  true,  true,  true,  2}, // Ultra
 };
 
 QualityPreset PresetOf(const Config &config) {
     return {config.anti_aliasing,      config.anisotropy,         config.shadow_quality, config.ambient_occlusion,
-            config.point_lights,       config.planar_reflections, config.real_water,     config.glow};
+            config.point_lights,       config.planar_reflections, config.real_water,     config.glow,
+            config.grass,              config.vegetation_distance};
 }
 
 bool operator==(const QualityPreset &a, const QualityPreset &b) {
     return a.anti_aliasing == b.anti_aliasing && a.anisotropy == b.anisotropy && a.shadow_quality == b.shadow_quality &&
            a.ambient_occlusion == b.ambient_occlusion && a.point_lights == b.point_lights && a.planar_reflections == b.planar_reflections &&
-           a.real_water == b.real_water && a.glow == b.glow;
+           a.real_water == b.real_water && a.glow == b.glow && a.grass == b.grass && a.vegetation_distance == b.vegetation_distance;
 }
 
 } // namespace
@@ -848,6 +868,8 @@ void ConfigApplyQualityPreset(Config &config, int preset) {
     config.planar_reflections = set.planar_reflections;
     config.real_water = set.real_water;
     config.glow = set.glow;
+    config.grass = set.grass;
+    config.vegetation_distance = set.vegetation_distance;
 }
 
 int ConfigQualityPreset(const Config &config) {
@@ -880,6 +902,20 @@ Config ConfigParse(std::string_view text, bool *cloth_switched) {
             std::string name = std::format("{}.{}", section, key);
             if (!Apply(config, name, value)) {
                 Ignore(name, value);
+            }
+        }
+    }
+    // Grass came after the presets were saved: a setting saved before has it as the preset its other rows match would, so Low stays Low and
+    // the rest keep their preset rather than turning Custom.
+    if (!root.contains("video") || !root["video"].is_object() || !root["video"].contains("grass")) {
+        for (const QualityPreset &preset : kPresets) {
+            QualityPreset with = PresetOf(config);
+            with.grass = preset.grass;
+            with.vegetation_distance = preset.vegetation_distance;
+            if (with == preset) {
+                config.grass = preset.grass;
+                config.vegetation_distance = preset.vegetation_distance;
+                break;
             }
         }
     }
@@ -950,6 +986,8 @@ std::string ConfigSerialize(const Config &config) {
     root["video"]["reflections"] = config.planar_reflections ? "planar" : "screen";
     root["video"]["shadow_quality"] = kShadowQualityNames[std::clamp(config.shadow_quality, 0, 3)];
     root["video"]["surface_detail"] = config.surface_detail;
+    root["video"]["grass"] = config.grass;
+    root["video"]["vegetation_distance"] = kVegetationDistanceNames[std::clamp(config.vegetation_distance, 0, 2)];
     root["video"]["ambient_occlusion"] = config.ambient_occlusion;
     root["video"]["lights"] = config.point_lights;
     root["video"]["water"] = config.real_water ? "real" : "original";
