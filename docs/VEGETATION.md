@@ -8,14 +8,18 @@ until a player turns it on), whose `gameplay/visuals/vegetation.json` says which
 ## Tree crowns
 
 Norune's trees are a trunk with a crown of flat cards showing one of three crowns on one atlas: a large one, and two small ones that the
-trees' other levels of detail show; Queens' and Muska Lacka's palms a trunk with a crown of frond cards, and Muska Lacka's spiky plants a
-star of cards on the ground. With the pack on, each is drawn with a generated crown instead, at every level of detail:
+trees' other levels of detail show; Queens' and Muska Lacka's palms a trunk with a crown of frond cards, Muska Lacka's spiky plants a
+star of cards on the ground, and Wise Owl Forest's ferns, broad-leaved plants and the bushes along its ledges crossed cards on the ground.
+With the pack on, each is drawn with a generated crown instead, at every level of detail:
 
 - **Found as a piece of the map is built** (`game::crowns::Find`, from `CVisualVu1`'s build): its triangles on a rule's picture whose
   every corner lies within one of that picture's rules' regions (a few texels' slack, the game's padding) are the crown's cards. They're
   moved into strips of their own, marked as stood in, and grouped into trees (cards whose boxes overlap, whichever crowns they show; two
   trees whose crowns touch are fitted as one), each tree the crown of the most of its cards. A model is read when the first piece
-  showing its picture is built. A group of cards lower than an eighth of its width (a star laid on the ground) is no plant, and a group
+  showing its picture is built. A group of cards covering less than half the ground its box stands on, seen from above, is rows of
+  plants meeting at their ends (Wise Owl Forest's bushes along a room's edges, all round it; an L of Matataki's hedges), not one plant
+  filling the corner between them: its cards are gathered by where they stand on a grid of cells twice its height a side, a plant to a
+  cell. A group of cards lower than an eighth of its width (a star laid on the ground) is no plant, and a group
   only of a rule marked `only_joining` (cards taken only where they join another rule's in one plant) neither: both stay the game's.
   Each plant's cards are a part of the visual's stand-in (`Draw3DStrip::stood_in_part`), so one it doesn't draw keeps the game's cards.
 - **Fitted to each tree:** the crown model's box (each level's own, where its meshes stand) onto the tree's cards' box, so it stands
@@ -113,11 +117,25 @@ The shrubs' leaf pictures are 512 a side (the trees' 1,024).
   ground, the outer ones low and long, the inner near upright and shorter (`Rosette`). 740 triangles at `lod0`, 216 at `lod1`. Muska
   Lacka's spiky plants.
 
+## Wise Owl Forest's floor
+
+Its plants are one atlas (`d02m01`'s, both its floors' sets, and `d02i01`'s): with the same generators, in the colours of the game's own
+pictures of them, their leaves each a shade of their own (`COLOR_0`, darker than painted, as the forest's cards are):
+
+- **Fern** (`vegetation/fern/crown.gltf`): a clump of the palm's feathered fronds (`Frond`, finer and darker) arching out from the ground
+  all round and drooping to their tips (`PalmCrown` with no `hub` marker: no trunk under it). 672 triangles at `lod0`, 224 at `lod1`.
+- **Broad-leaved plant** (`vegetation/broad_leaf/crown.gltf`): a rosette (`Rosette`) of broad leaves (`paint_broad_leaf`: pointed, widest
+  two fifths along, a pale midrib and side veins), the outer ones arching out, the inner ones near upright. 312 triangles at `lod0`.
+- **Bushes along its ledges** (`vegetation/forest_bush/crown.gltf`): Matataki's dome of broader leaves in the game's dark blue-green,
+  each a cell of the rows along the rooms' edges. 924 triangles at `lod0`.
+
+Not yet: its hanging moss and vines, the ivy on its trunks and the canopy overhead.
+
 ## The document
 
 `gameplay/visuals/vegetation.json`, kind `vegetation` (schema `tools/datapacks/schema/vegetation.schema.json`), the pack's naming Norune's
-three tree crowns on its atlas and its small bush, the shrubs (and Queens' and Muska Lacka's palms and spiky plants after them, the same
-way):
+three tree crowns on its atlas and its small bush, the shrubs (and Queens', Muska Lacka's, Matataki's and Wise Owl Forest's plants after
+them, the same way):
 
 ```json
 {

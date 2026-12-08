@@ -14,7 +14,7 @@ Needs Python 3.10+, numpy and Pillow.
 | `generate.py` | The kinds and their seeds; writes each kind's glTF, buffer and pictures. |
 | `vegetation/paint.py` | Pictures: leaf clusters (`Leaves`) and bark (`Bark`), as base colour, a normal map (glTF's, green up) and occlusion-roughness-metal. |
 | `vegetation/tree.py` | A crown (`Crown`): lobes (rounded, or a cone), leaf cards, limbs; level 0 and level 1. The broad-leaved trees' and the shrubs' alike. |
-| `vegetation/palm.py` | Palms and rosettes: fronds (`Frond`) and blades (`Blade`) painted, a palm's crown of fronds from its hub (`PalmCrown`), a rosette of blades (`Rosette`). |
+| `vegetation/palm.py` | Palms, ferns and rosettes: fronds (`Frond`), blades (`Blade`) and broad leaves (`BroadLeaf`) painted, a crown of fronds from its hub (`PalmCrown`: a palm's, or a fern's on the ground), a rosette of blades or leaves (`Rosette`), each frond or blade its own shade. |
 | `vegetation/mesh.py` | The meshes' attributes: wind weights in the second uv set, occlusion as `_OCCLUSION`. |
 | `vegetation/gltf.py` | glTF 2.0 out, metallic-roughness materials, each level a node (`lod0`, `lod1`). |
 | `vegetation/preview.py` | A plain CPU drawing of a plant for the gallery; the game draws them with Noktus's own light. |

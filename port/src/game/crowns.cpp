@@ -593,6 +593,55 @@ std::vector<Rule> Rules() {
     return g_rules;
 }
 
+// A group of cards covering less than this share of its own footprint (seen from above) is rows of plants meeting at their ends (an L of
+// them, a room's edges all round), not one plant (Regroup).
+constexpr float kRowsCover = 0.5f;
+
+// Groups of cards (each card's group, by index) that are rows meeting at their ends, cut into plants: each such group's cards gathered by
+// where their middles stand on a grid of cells twice its height a side, a plant to a cell, so a corner's rows aren't fitted as one plant
+// filling the room between them. A group whose cards cover its footprint (a crown, a hedge) stays whole.
+void Regroup(std::span<const Box> cards, std::vector<int> &group) {
+    constexpr int                           kGrid = 16;
+    std::map<int, Box>                      boxes;
+    std::map<int, std::vector<std::size_t>> members;
+    for (std::size_t c = 0; c < cards.size(); c++) {
+        boxes[group[c]].Merge(cards[c]);
+        members[group[c]].push_back(c);
+    }
+    int next = static_cast<int>(cards.size()); // new groups' numbers past every card's
+    for (const auto &[g, box] : boxes) {
+        const float wide_x = box.high[0] - box.low[0];
+        const float wide_z = box.high[2] - box.low[2];
+        const float tall = box.high[1] - box.low[1];
+        if (members[g].size() < 2 || !(wide_x > 0.0f) || !(wide_z > 0.0f) || !(tall > 0.0f)) {
+            continue;
+        }
+        std::array<bool, kGrid * kGrid> covered{};
+        for (const std::size_t c : members[g]) {
+            const auto cell = [&](float at, int axis, float wide) {
+                return std::clamp(static_cast<int>((at - box.low[static_cast<std::size_t>(axis)]) / wide * kGrid), 0, kGrid - 1);
+            };
+            for (int x = cell(cards[c].low[0], 0, wide_x); x <= cell(cards[c].high[0], 0, wide_x); x++) {
+                for (int z = cell(cards[c].low[2], 2, wide_z); z <= cell(cards[c].high[2], 2, wide_z); z++) {
+                    covered[static_cast<std::size_t>(x * kGrid + z)] = true;
+                }
+            }
+        }
+        if (static_cast<float>(std::ranges::count(covered, true)) >= kRowsCover * kGrid * kGrid) {
+            continue;
+        }
+        const float        side = 2.0f * tall;
+        std::map<std::pair<int, int>, int> cell_group;
+        for (const std::size_t c : members[g]) {
+            const int x = static_cast<int>(std::floor((0.5f * (cards[c].low[0] + cards[c].high[0]) - box.low[0]) / side));
+            const int z = static_cast<int>(std::floor((0.5f * (cards[c].low[2] + cards[c].high[2]) - box.low[2]) / side));
+            const auto [found, made] = cell_group.try_emplace({x, z}, next);
+            next += made ? 1 : 0;
+            group[c] = found->second;
+        }
+    }
+}
+
 std::vector<Tree> SplitCards(render::Draw3DVisual &visual, std::span<const Rule> rules, const std::function<std::string(int)> &picture_of) {
     if (rules.empty() || visual.immediate || visual.strips.empty() || visual.indices.empty()) {
         return {};
@@ -673,11 +722,16 @@ std::vector<Tree> SplitCards(render::Draw3DVisual &visual, std::span<const Rule>
             }
         }
     }
+    std::vector<int> group(cards.size());
+    for (std::size_t c = 0; c < cards.size(); c++) {
+        group[c] = root(static_cast<int>(c));
+    }
+    Regroup(cards, group);
     std::map<int, Tree>               trees;
     std::map<int, std::map<int, int>> votes; // each tree's cards by their crown
     for (std::size_t c = 0; c < cards.size(); c++) {
-        Tree &tree = trees[root(static_cast<int>(c))];
-        votes[root(static_cast<int>(c))][card_rule[c]]++;
+        Tree &tree = trees[group[c]];
+        votes[group[c]][card_rule[c]]++;
         if (tree.rule < 0) {
             tree.low = cards[c].low;
             tree.high = cards[c].high;
@@ -721,8 +775,9 @@ std::vector<Tree> SplitCards(render::Draw3DVisual &visual, std::span<const Rule>
         for (std::uint32_t i = strip.first_index; i + 2 < strip.first_index + strip.index_count; i += 3, t++) {
             const std::uint32_t corner[3] = {visual.indices[i], visual.indices[i + 1], visual.indices[i + 2]};
             const int           card = card_of[s][t];
-            if (card >= 0 && !flat.contains(root(card))) {
-                crowns[part_of.at(root(card))].insert(crowns[part_of.at(root(card))].end(), corner, corner + 3);
+            if (card >= 0 && !flat.contains(group[static_cast<std::size_t>(card)])) {
+                std::vector<std::uint32_t> &crown = crowns[part_of.at(group[static_cast<std::size_t>(card)])];
+                crown.insert(crown.end(), corner, corner + 3);
             } else {
                 indices.insert(indices.end(), corner, corner + 3);
             }

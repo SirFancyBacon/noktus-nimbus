@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from vegetation import gltf  # noqa: E402
 from vegetation.paint import Bark, Leaves, bark, leaf_clusters  # noqa: E402
-from vegetation.palm import Blade, Frond, PalmCrown, Rosette, paint_blade, paint_frond, palm_crown, rosette  # noqa: E402
+from vegetation.palm import Blade, BroadLeaf, Frond, PalmCrown, Rosette, paint_blade, paint_broad_leaf, paint_frond, palm_crown, rosette  # noqa: E402
 from vegetation.tree import Crown, crown  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -49,14 +49,29 @@ KINDS['hedge'] = {'leaves': Leaves(light=(104, 116, 58), dark=(36, 46, 22), vein
 KINDS['dark_bush'] = {'leaves': Leaves(light=(54, 70, 38), dark=(14, 22, 12), vein=(66, 80, 46), **_SMALL_LEAVES),
                       'bark': Bark(light=(84, 72, 54), dark=(40, 33, 26), moss=(64, 76, 40), ridges=6), 'crown': Crown(**_DOME),
                       'seeds': {'leaves': 61, 'bark': 5, 'crown': 63}, 'leaf_size': 512}
+# Wise Owl Forest's bushes along its ledges: the same domes, of broader leaves, in the game's own dark blue-green.
+KINDS['forest_bush'] = {'leaves': Leaves(light=(70, 96, 66), dark=(10, 18, 16), vein=(84, 108, 76), length=(0.22, 0.3), width=0.5,
+                                         per_twig=(9, 12), forks=(3, 4), hue_spread=0.05, micro_shadow=0.5),
+                        'bark': Bark(light=(84, 72, 54), dark=(40, 33, 26), moss=(64, 76, 40), ridges=6), 'crown': Crown(**_DOME),
+                        'seeds': {'leaves': 71, 'bark': 5, 'crown': 73}, 'leaf_size': 512}
 
 
 # The desert towns' plants: a palm's crown of feathered fronds from a hub set on its trunk's top, and a rosette of stiff blades on the ground.
+# Wise Owl Forest's floor: a fern's clump of the same fronds arching from the ground (no hub: no trunk under it), and a rosette of broad
+# leaves; in the colours of the game's own pictures of them.
 PALMS = {
-    'palm': {'frond': Frond(), 'crown': PalmCrown(), 'seeds': {'frond': 5, 'crown': 9}},
+    'palm': {'frond': Frond(), 'crown': PalmCrown(), 'seeds': {'frond': 5, 'crown': 9}, 'hub': True},
+    'fern': {'frond': Frond(light=(66, 88, 48), dark=(12, 26, 10), rib=(70, 84, 46), leaflets=40, leaflet_width=0.026, angle=0.45, droop=0.2),
+             'crown': PalmCrown(fronds=(18, 22), length=(0.9, 1.2), width=0.42, rise=(0.65, 1.35), droop=0.6, fold=0.2, segments=8,
+                                shade=(0.6, 0.85)),
+             'seeds': {'frond': 21, 'crown': 22}, 'hub': False},
 }
 ROSETTES = {
     'agave': {'blade': Blade(), 'rosette': Rosette(), 'seeds': {'blade': 6, 'rosette': 4}},
+    'broad_leaf': {'leaf': BroadLeaf(light=(62, 102, 66), dark=(12, 28, 16), rib=(96, 128, 84)),
+                   'rosette': Rosette(blades=(10, 13), length=(0.75, 1.0), width=0.34, rise=(0.7, 1.35), curl=0.3, fold=0.25, segments=6,
+                                      shade=(0.5, 0.75)),
+                   'seeds': {'blade': 31, 'rosette': 32}},
 }
 
 
@@ -70,14 +85,14 @@ def make_palm(name: str, kind: dict, out: Path) -> dict:
         mesh, note = palm_crown(kind['seeds']['crown'], kind['crown'], level)
         levels.append(gltf.Level(f'lod{level}', [(mesh.arrays(), 0)]))
         notes[f'lod{level}'] = {'leaf_triangles': note['triangles']}
-    gltf.write(folder / 'crown.gltf', materials, levels, markers=[('hub', [0.0, 0.0, 0.0], 1.0)])
+    gltf.write(folder / 'crown.gltf', materials, levels, markers=[('hub', [0.0, 0.0, 0.0], 1.0)] if kind['hub'] else [])
     return notes
 
 
 def make_rosette(name: str, kind: dict, out: Path) -> dict:
     folder = out / 'vegetation' / name
     folder.mkdir(parents=True, exist_ok=True)
-    blade = paint_blade(kind['seeds']['blade'], kind['blade'], size=128)
+    blade = paint_broad_leaf(kind['seeds']['blade'], kind['leaf'], size=128) if 'leaf' in kind else paint_blade(kind['seeds']['blade'], kind['blade'], size=128)
     materials = [gltf.Material('blades', blade, cutout=True, double_sided=True, foliage=True, transmission=0.25)]
     levels, notes = [], {}
     for level in (0, 1):

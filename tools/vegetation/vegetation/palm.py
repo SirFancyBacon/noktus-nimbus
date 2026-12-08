@@ -1,5 +1,6 @@
-"""Palms and rosettes: a palm's crown of feathered fronds arching out from a hub on its trunk's top, and a rosette of stiff blade-like leaves
-on the ground (the desert towns' spiky plants). Fronds and blades are folded strips along curves, their pictures painted here."""
+"""Palms and rosettes: a palm's crown of feathered fronds arching out from a hub on its trunk's top (and a fern's from the ground), and a
+rosette of stiff blade-like leaves on the ground (the desert towns' spiky plants) or of broad leaves (the forest floor's). Fronds, blades and
+leaves are folded strips along curves, their pictures painted here."""
 
 from __future__ import annotations
 
@@ -144,9 +145,67 @@ def paint_blade(seed: int, kind: Blade, size: int = 256, supersample: int = 2) -
     return Picture(color_out, normal_out, orm)
 
 
-def _strip(mesh: Mesh, points: list[np.ndarray], widths: list[float], fold: float, up_hint: np.ndarray, sway: list[float], occlusion: list[float]) -> None:
+@dataclass
+class BroadLeaf:
+    """A broad leaf's picture (a forest floor plant's): pointed, widest two fifths along, a pale midrib and side veins curving to its tip."""
+
+    light: tuple[int, int, int] = (82, 108, 50)
+    dark: tuple[int, int, int] = (16, 28, 11)
+    rib: tuple[int, int, int] = (118, 132, 70)
+    veins: int = 9                # each side
+    roughness: float = 0.45
+
+
+def paint_broad_leaf(seed: int, kind: BroadLeaf, size: int = 256, supersample: int = 2) -> Picture:
+    """A leaf up the picture (its stalk at the bottom), three times as tall as wide."""
+    rng = np.random.default_rng(seed)
+    big = size * supersample
+    h, w = big * 3, big
+    ys, xs = np.mgrid[0:h, 0:w].astype(np.float32)
+    u = xs / w - 0.5
+    v = 1.0 - ys / h
+    # Its outline: a short stalk, then out to its widest two fifths along and in to a drawn-out tip.
+    leaf_v = np.clip((v - 0.06) / 0.93, 0.0, 1.0)
+    half = 0.47 * np.where(leaf_v < 0.4, np.sin(np.minimum(leaf_v / 0.4, 1.0) * math.pi / 2) ** 0.7, ((1.0 - leaf_v) / 0.6) ** 1.3) * (v > 0.06)
+    stalk = (v <= 0.06) * 0.025
+    half = np.maximum(half, stalk)
+    across = np.abs(u) / np.maximum(half, 1e-4)
+    alpha = np.clip((half - np.abs(u)) * w + 0.5, 0.0, 1.0) * (v < 0.995)
+    light = srgb_to_linear(np.array(kind.light) / 255.0)
+    dark = srgb_to_linear(np.array(kind.dark) / 255.0)
+    rib = srgb_to_linear(np.array(kind.rib) / 255.0)
+    # Lighter towards its edges and tip where it catches the light, darker by the midrib where it folds.
+    tone = np.clip(0.3 + 0.35 * leaf_v + 0.35 * across + 0.1 * (rng.random() - 0.5), 0, 1)
+    colour = dark + (light - dark) * tone[..., None]
+    height = (1.0 - across ** 2) * 0.5
+    # Side veins: from the midrib out and up towards the tip, slightly sunk.
+    vein = np.zeros_like(u)
+    for n in range(kind.veins):
+        start = 0.08 + 0.8 * (n + rng.uniform(0.2, 0.6)) / kind.veins
+        along = v - start - np.abs(u) * 1.6 * (1.0 - 0.4 * across)   # rising from the rib as it goes out
+        vein = np.maximum(vein, np.clip(1.0 - np.abs(along) * h / 3.0, 0, 1) * (across < 0.92))
+    on_rib = np.clip(0.012 * w * (1.2 - v) - np.abs(u) * w + 0.5, 0, 1) * (v < 0.97)
+    colour = colour * (1.0 - 0.35 * vein[..., None])
+    colour = colour + (rib - colour) * on_rib[..., None]
+    height = height - 0.15 * vein + 0.2 * on_rib
+    normal = normal_from_height(height * alpha, alpha, strength=w / 20.0)
+    occlusion = np.clip(0.65 + 0.35 * leaf_v - 0.15 * vein, 0, 1)
+    colour = _downsample(colour, supersample)
+    alpha = _downsample(alpha, supersample)
+    normal = _downsample(normal, supersample)
+    normal /= np.maximum(np.linalg.norm(normal, axis=-1, keepdims=True), 1e-6)
+    occlusion = _downsample(occlusion, supersample)
+    color_out = np.concatenate([linear_to_srgb(np.clip(colour, 0, 1)), alpha[..., None]], -1)
+    normal_out = np.concatenate([normal * 0.5 + 0.5, np.ones_like(alpha)[..., None]], -1)
+    orm = np.stack([occlusion, np.full_like(alpha, kind.roughness), np.zeros_like(alpha), np.ones_like(alpha)], -1)
+    return Picture(color_out, normal_out, orm)
+
+
+def _strip(mesh: Mesh, points: list[np.ndarray], widths: list[float], fold: float, up_hint: np.ndarray, sway: list[float], occlusion: list[float],
+           shade: float = 1.0) -> None:
     """A folded strip along points: three corners across it at each (an edge, the middle, the other edge), the edges raised by fold of its
-    width (a V, its leaflets angled up from the midrib); uvs across 0 to 1, up its length 0 (base) to 1 (tip) as the picture runs (v down)."""
+    width (a V, its leaflets angled up from the midrib); uvs across 0 to 1, up its length 0 (base) to 1 (tip) as the picture runs (v down);
+    shade its colour (COLOR_0, 1 as painted)."""
     rows = []
     count = len(points)
     for i, p in enumerate(points):
@@ -167,7 +226,7 @@ def _strip(mesh: Mesh, points: list[np.ndarray], widths: list[float], fold: floa
             q = p + side * a * half + face * abs(a) * fold * half
             normal = face * 0.85 + side * a * 0.35
             normal /= np.linalg.norm(normal)
-            row.append(mesh.add(q, normal, ((a + 1.0) * 0.5, 1.0 - t), (sway[i], t), occlusion[i]))
+            row.append(mesh.add(q, normal, ((a + 1.0) * 0.5, 1.0 - t), (sway[i], t), occlusion[i], (shade, shade, shade)))
         rows.append(row)
     for i in range(count - 1):
         for k in range(2):
@@ -185,12 +244,14 @@ class PalmCrown:
     droop: float = 0.7                           # how far a frond's tip falls under its own weight, of its length
     fold: float = 0.35                           # how deep its V
     segments: int = 10
+    shade: tuple[float, float] = (1.0, 1.0)      # each frond's colour, between these (COLOR_0)
 
 
 def palm_crown(seed: int, kind: PalmCrown, level: int = 0) -> tuple[Mesh, dict]:
     """A palm's crown: fronds arching out from the hub (the origin, the trunk's top), all round, the higher ones younger and more upright, each
     drooping to its tip. Returns the fronds' mesh and notes (its hub and box)."""
     rng = np.random.default_rng(seed)
+    shades = np.random.default_rng(seed + 1000)   # apart, so a kind without shades draws as it did
     fronds = Mesh()
     count = int(rng.integers(kind.fronds[0], kind.fronds[1] + 1))
     if level > 0:
@@ -213,7 +274,7 @@ def palm_crown(seed: int, kind: PalmCrown, level: int = 0) -> tuple[Mesh, dict]:
             widths.append(kind.width * length * (math.sin(math.pi * min(t * 1.3 + 0.05, 1.0)) ** 0.6) * (1.0 - 0.5 * t))
             sway.append(t)
             occlusion.append(0.55 + 0.45 * t)
-        _strip(fronds, points, widths, kind.fold, np.array([0.0, 1.0, 0.0]), sway, occlusion)
+        _strip(fronds, points, widths, kind.fold, np.array([0.0, 1.0, 0.0]), sway, occlusion, float(shades.uniform(*kind.shade)))
     everything = np.array(fronds.positions)
     return fronds, {'triangles': fronds.triangles, 'fronds': count, 'low': everything.min(0).tolist(), 'high': everything.max(0).tolist()}
 
@@ -227,11 +288,13 @@ class Rosette:
     curl: float = 0.08                          # how far a blade bends out and down near its tip, of its length
     fold: float = 0.5
     segments: int = 5
+    shade: tuple[float, float] = (1.0, 1.0)     # each blade's colour, between these (COLOR_0)
 
 
 def rosette(seed: int, kind: Rosette, level: int = 0) -> tuple[Mesh, dict]:
     """A rosette of stiff blades from its heart (the origin, on the ground), outer ones low and long, inner ones upright and shorter."""
     rng = np.random.default_rng(seed)
+    shades = np.random.default_rng(seed + 1000)   # apart, so a kind without shades draws as it did
     blades = Mesh()
     count = int(rng.integers(kind.blades[0], kind.blades[1] + 1))
     if level > 0:
@@ -253,6 +316,6 @@ def rosette(seed: int, kind: Rosette, level: int = 0) -> tuple[Mesh, dict]:
             widths.append(kind.width * length * (1.0 - 0.2 * t))
             sway.append(t * 0.5)
             occlusion.append(0.5 + 0.5 * t)
-        _strip(blades, points, widths, kind.fold, np.array([0.0, 1.0, 0.0]), sway, occlusion)
+        _strip(blades, points, widths, kind.fold, np.array([0.0, 1.0, 0.0]), sway, occlusion, float(shades.uniform(*kind.shade)))
     everything = np.array(blades.positions)
     return blades, {'triangles': blades.triangles, 'blades': count, 'low': everything.min(0).tolist(), 'high': everything.max(0).tolist()}

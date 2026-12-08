@@ -260,6 +260,49 @@ TEST(Crowns, JoiningCardsAndFlatLiesAreLeft) {
     EXPECT_FALSE(flat.strips[0].stood_in);
 }
 
+// An upright card from (x, 0, z) along (dx, 0, dz), 1.5 high, on the atlas's crown.
+void Upright(dc::render::Draw3DVisual &visual, float x, float z, float dx, float dz) {
+    const auto first = static_cast<std::uint32_t>(visual.vertices.size());
+    const std::array<std::array<float, 3>, 3> corners = {{{x, 0.0f, z}, {x + dx, 0.0f, z + dz}, {x, 1.5f, z}}};
+    for (std::size_t c = 0; c < 3; c++) {
+        gfx::Vertex3D vertex{};
+        for (std::size_t a = 0; a < 3; a++) {
+            vertex.position[a] = corners[c][a];
+        }
+        vertex.uv[0] = 0.6f + 0.1f * static_cast<float>(c == 1);
+        vertex.uv[1] = 0.1f * static_cast<float>(c == 2);
+        visual.vertices.push_back(vertex);
+    }
+    visual.indices.insert(visual.indices.end(), {first, first + 1, first + 2});
+}
+
+// Rows of bushes meeting at a corner (Wise Owl Forest's along its rooms' edges) touch at their ends: they're cut into plants along the rows,
+// not fitted as one filling the corner between them; a straight row stays whole (cut into lengths later, as a hedge).
+TEST(Crowns, RowsMeetingAtACornerAreCutIntoPlants) {
+    dc::render::Draw3DVisual corner;
+    for (int k = 0; k < 10; k++) {
+        Upright(corner, static_cast<float>(k), 0.0f, 2.0f, 0.0f);   // a row along x
+        Upright(corner, 0.0f, static_cast<float>(k), 0.0f, 2.0f);   // and one along z, from the same corner
+    }
+    corner.strips = {Strip(5, 0, static_cast<std::uint32_t>(corner.indices.size()))};
+    const auto plants = SplitCards(corner, kRules, Picture);
+    ASSERT_GT(plants.size(), 2u);
+    for (const auto &plant : plants) {
+        EXPECT_FALSE(plant.high[0] - plant.low[0] > 6.0f && plant.high[2] - plant.low[2] > 6.0f) << "none filling the corner";
+    }
+    for (const auto &strip : corner.strips) {
+        EXPECT_TRUE(strip.stood_in);
+    }
+    EXPECT_EQ(corner.strips.size(), plants.size()) << "a part for each";
+
+    dc::render::Draw3DVisual row;
+    for (int k = 0; k < 10; k++) {
+        Upright(row, static_cast<float>(k), 0.0f, 2.0f, 0.0f);
+    }
+    row.strips = {Strip(5, 0, static_cast<std::uint32_t>(row.indices.size()))};
+    ASSERT_EQ(SplitCards(row, kRules, Picture).size(), 1u);
+}
+
 TEST(Crowns, APieceWithoutCardsIsLeftAsItIs) {
     dc::render::Draw3DVisual visual;
     Triangle(visual, 0.0f, 0.0f, 0.1f);
