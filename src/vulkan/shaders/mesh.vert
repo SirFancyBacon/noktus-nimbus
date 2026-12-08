@@ -80,6 +80,7 @@ layout(location = 4) in vec3 a_previous_position; // where this frame's frame be
 #endif
 
 #include "object.glsl"
+#include "sway.glsl"
 #define POINT_LIGHTS_READ
 #include "lights.glsl"
 
@@ -109,12 +110,19 @@ void main() {
 #ifdef PULLED
     Pull();
 #endif
-    vec4 position = vec4(a_position, 1.0);
+    const bool swayed = (object.flags & kObjectSway) != 0u;
+    const vec3 placed = swayed ? Swayed(a_position, object.sway_now.w, object.sway_before.w, object.sway_now.xyz, object.sway_more.z, object.sway_more.x)
+                               : a_position;
+    vec4 position = vec4(placed, 1.0);
     vec4 clip = object.mvp * position;
     v_clip = (object.flags & kObjectClipped) != 0u ? dot(object.previous_mvp[0], position) : 1.0;
 #ifdef MOTION
     v_current = clip;
-    v_previous = object.previous_mvp * vec4(a_previous_position, 1.0);
+    // Where the frame before drew it: swayed as it was then.
+    const vec3 placed_before = swayed ? Swayed(a_previous_position, object.sway_now.w, object.sway_before.w, object.sway_before.xyz, object.sway_more.w,
+                                               object.sway_more.y)
+                                      : a_previous_position;
+    v_previous = object.previous_mvp * vec4(placed_before, 1.0);
 #endif
     // Lit by the point lights, its place in the eye's space comes from where it lands, through the projection it was drawn with: that already holds
     // whatever flattened it onto a plane.
@@ -150,7 +158,7 @@ void main() {
         mat3 axes = mat3(object.normal_axes[0].xyz, object.normal_axes[1].xyz, object.normal_axes[2].xyz);
         v_normal = axes * a_normal;
         color = vec3(1.0);
-        v_place = (object.flags & kObjectDetail) != 0u ? axes * a_position : vec3(0.0);
+        v_place = (object.flags & kObjectDetail) != 0u ? axes * placed : vec3(0.0);
         v_occlusion = (object.flags & kObjectVertexOcclusion) != 0u ? a_occlusion : 1.0;
     } else {
         v_place = vec3(0.0);
@@ -158,7 +166,7 @@ void main() {
         // Water's waves are laid where it is in the world, in metres, so they stay put as the camera moves, or as the water's object is moved
         // (the dungeons' moves to the nearest pool): draw2d.frag with REFRACT.
         const mat3 world = mat3(object.normal_axes[0].xyz, object.normal_axes[1].xyz, object.normal_axes[2].xyz);
-        v_normal = (object.flags & kObjectWater) != 0u ? world * a_position + object.world_u.yzw : vec3(0.0);
+        v_normal = (object.flags & kObjectWater) != 0u ? world * placed + object.world_u.yzw : vec3(0.0);
     }
     if ((object.flags & kObjectVertexColors) != 0u) {
         color *= a_color.rgb;

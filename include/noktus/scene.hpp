@@ -267,6 +267,18 @@ enum class UvSource : std::uint8_t {
     World,  /**< Its world position, across map cells: see MeshDraw::world_u and world_v. */
 };
 
+/**
+ * A plant swaying in the wind (MeshDraw::sway), in its object's own space: from its base up, by the square of how far up it is, firm at its
+ * foot and freest at its top, with the scene's wind (Tick::wind) and its gusts where it stands, a little flutter on top.
+ */
+struct Sway {
+    bool  on = false;
+    Vec3  base{};          /**< Where it sways from: nothing at or below this height (+y up in its object). */
+    float height = 0.0f;   /**< How tall it is above that, in its object's units: its top sways the most. */
+    float bend = 0.0f;     /**< How far its top goes along the wind at its strongest, a share of its height. */
+    float flutter = 0.0f;  /**< How far its parts flutter of themselves, a share of its height. */
+};
+
 /** One object drawn this tick. Lights can differ from object to object, so each draw carries the light it's in. */
 struct MeshDraw {
     MeshId        mesh = MeshId::None;
@@ -325,6 +337,8 @@ struct MeshDraw {
      * closes them in darkens them less than a wall, so a plant of solid leaves doesn't shade itself black.
      */
     bool                 foliage = false;
+    /** Its vertices swayed by the wind, as a plant's (Sway); none unless on. Its shadow sways with it. */
+    Sway                 sway;
     std::array<float, 4> world_u{};
     std::array<float, 4> world_v{};
     std::uint32_t first_index = 0;

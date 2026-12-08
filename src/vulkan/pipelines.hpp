@@ -82,6 +82,9 @@ struct ObjectConstants {
     float         linear_ambient[4];   // the ambient in linear light (the mesh fragment shader's LinearLight), worked out once per draw
     float         linear_light[4][4];  // each light's intensity in linear light, likewise
     float         detail[4];           // with kObjectDetail: the normal map's strength, then how many times it repeats over the uvs
+    float         sway_now[4];         // with kObjectSway: how far its top goes now, in the object; the height it sways from
+    float         sway_before[4];      // the frame before's; how tall it is above that
+    float         sway_more[4];        // the wind's time now and the frame before, seconds; its flutter now and the frame before, in the object
 };
 static_assert(sizeof(ObjectConstants) <= kObjectStride);
 
@@ -91,6 +94,7 @@ constexpr std::uint32_t kObjectFogged = 4;
 constexpr std::uint32_t kObjectTextured = 8;
 constexpr std::uint32_t kObjectScreenUv = 16;
 constexpr std::uint32_t kObjectWorldUv = 32;
+constexpr std::uint32_t kObjectSway = 524288;            // swayed by the wind (MeshDraw::sway, mesh.vert's Swayed)
 constexpr std::uint32_t kObjectPathDepth = 262144;       // and its place in the eye's space is known (mesh.vert's v_eye): seen with depth
 constexpr std::uint32_t kObjectPath = 131072;            // a path's ground (MeshDraw::path_map, binding 12): seen with depth, its edge soft
 constexpr std::uint32_t kObjectFoliage = 65536;          // lit, a plant's leaves (MeshDraw::foliage): light wraps round and through them
@@ -149,13 +153,17 @@ struct ShadowConstants {
     float         missing_alpha; // the alpha that stands in where the texture's doesn't count, as on the screen
     float         opacity;       // the draw's own
     float         cut[4];        // with clip distances (shadow.vert's CUT): in the object, the plane above which nothing casts; zero, none
+    float         sway[4];       // with kShadowSway: how far its top goes, in the object; the height it sways from
+    float         sway_shape[4]; // how tall it is above that; its flutter; the wind's time, seconds
 };
+static_assert(sizeof(ShadowConstants) <= 128); // the push constants every GPU has
 constexpr std::uint32_t kShadowCutout = 1;         // casts only where its alpha passes
 constexpr std::uint32_t kShadowVertexAlpha = 2;    // its vertices' alpha counts
 constexpr std::uint32_t kShadowNoTextureAlpha = 4; // its texture's alpha doesn't: missing_alpha stands in
 constexpr std::uint32_t kShadowBlackIsClear = 8;   // and black texels are clear
 constexpr std::uint32_t kShadowCharacter = 16;     // ambient occlusion's depth: a character, marked in its mask
 constexpr std::uint32_t kShadowKeepCoverage = 32;  // a cutout keeps its coverage at a distance, as on the screen (kKeepCoverage)
+constexpr std::uint32_t kShadowSway = 64;          // swayed by the wind, as on the screen (kObjectSway)
 
 // The ground grass grows from, drawn from above (ground_map.vert, ground_map.frag): its colour, and the grass's height in alpha.
 constexpr VkFormat kGroundFormat = VK_FORMAT_R16G16B16A16_SFLOAT;

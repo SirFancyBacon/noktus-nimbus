@@ -21,6 +21,7 @@
 #include "data/pack_models.hpp"
 #include "pack_model_draw.hpp"
 #include "render/draw3d.hpp"
+#include "render/sway.hpp"
 #include "render/texture_registry.hpp"
 #include "renderinfo.hpp"
 #include "world/georama_view.hpp"
@@ -126,7 +127,28 @@ struct Placed {
     std::array<float, 3>                             high{};
     std::shared_ptr<const render::Draw3DReplacement> limbs;
     std::shared_ptr<const render::Draw3DReplacement> far_limbs; // into the next level's lobes, as it's fitted
+    float                                            sway_from = 0.0f; // the height it sways from, in the piece: its trunk's lowest tip, else its foot
 };
+
+// How far a crown's top goes along the wind at the strongest, and how much its leaves flutter, shares of its height.
+constexpr float kSwayBend = 0.12f;
+constexpr float kSwayFlutter = 0.02f;
+
+// A crown's sway (render::sway) in a draw's own space: the piece's (fit none) or its model's as fitted (fit): from sway_from up to its top.
+// Its leaves flutter; its limbs only bend (each draw's flutter takes its phase from its own space, so limbs fluttering with leaves would part).
+render::sway::Shape SwayShape(const Placed &tree, const Matrix *fit, bool leaves) {
+    const float from = tree.sway_from;
+    const float top = tree.high[1];
+    render::sway::Shape shape{.base = tree.middle, .height = top - from, .bend = kSwayBend, .flutter = leaves ? kSwayFlutter : 0.0f};
+    shape.base[1] = from;
+    if (fit != nullptr) {
+        // The fit only scales and moves: into the model, each way at a time.
+        const Matrix &m = *fit;
+        shape.base = {(tree.middle[0] - m[12]) / m[0], (from - m[13]) / m[5], (tree.middle[2] - m[14]) / m[10]};
+        shape.height = (top - from) / m[5];
+    }
+    return shape;
+}
 
 // In Georama, a crown narrower than this share of its distance from the eye is drawn at its next level (lod1), where the model has one;
 // walking through the town, always at its nearest (the owner, 2026-12-08: the change showed too close).
@@ -150,13 +172,19 @@ public:
             const float dy = drawing[1] * m[0] + drawing[5] * m[1] + drawing[9] * m[2] + drawing[13] - info.view_position[1];
             const float dz = drawing[2] * m[0] + drawing[6] * m[1] + drawing[10] * m[2] + drawing[14] - info.view_position[2];
             const bool   near = !georama || tree.width >= kNearShare * std::sqrt(dx * dx + dy * dy + dz * dz) || !tree.made->far;
-            const Matrix at = data::pack_models::Multiply(drawing, near ? tree.fit : tree.far_fit);
-            float        placed[4][4];
+            const Matrix &fit = near ? tree.fit : tree.far_fit;
+            const Matrix  at = data::pack_models::Multiply(drawing, fit);
+            float         placed[4][4];
             std::memcpy(placed, at.data(), sizeof(placed));
-            (near ? tree.made->near : tree.made->far)->Draw(placed, info, program);
+            {
+                const render::sway::Scope swaying(SwayShape(tree, &fit, true)); // the leaves, in the model as fitted
+                (near ? tree.made->near : tree.made->far)->Draw(placed, info, program);
+            }
             if (const auto &grown = near ? tree.limbs : tree.far_limbs) {
+                const render::sway::Scope swaying(SwayShape(tree, nullptr, false)); // in the piece, bent as the leaves are: they bend as one
                 grown->Draw(model, info, program);
             } else if (const auto &limbs = near ? tree.made->near_limbs : tree.made->far_limbs) {
+                const render::sway::Scope swaying(SwayShape(tree, &fit, false));
                 limbs->Draw(placed, info, program);
             }
         }
@@ -699,7 +727,8 @@ void Find(render::Draw3DVisual &visual) {
                                  .middle = {0.5f * (box.low[0] + box.high[0]), 0.5f * (box.low[1] + box.high[1]), 0.5f * (box.low[2] + box.high[2])},
                                  .width = std::max(box.high[0] - box.low[0], box.high[2] - box.low[2]),
                                  .low = box.low,
-                                 .high = box.high});
+                                 .high = box.high,
+                                 .sway_from = box.low[1]});
         if (Tracing()) {
             std::println(stderr, "crowns: a tree of {} ({:.2f} {:.2f} {:.2f} {:.2f}) at ({:.1f} {:.1f} {:.1f}) to ({:.1f} {:.1f} {:.1f})", rule.picture, rule.region[0],
                          rule.region[1], rule.region[2], rule.region[3], box.low[0], box.low[1], box.low[2], box.high[0], box.high[1], box.high[2]);
@@ -850,6 +879,8 @@ void Connect(std::span<const Framed> frames) {
                     return game::pack_model_draw::Extra(tree.made->near, std::move(limbs), bark != nullptr ? std::optional<std::string>(bark->texture) : std::nullopt);
                 };
                 tree.limbs = grow(tree.fit, 6, 7);
+                // Swaying from its trunk's lowest tip up, so where the limbs leave the game's trunk, which doesn't sway, they don't either.
+                tree.sway_from = std::ranges::min(tips, {}, [](const Tip &tip) { return tip.at[1]; }).at[1];
                 if (tree.made->far) {
                     tree.far_limbs = grow(tree.far_fit, 4, 4);
                 }

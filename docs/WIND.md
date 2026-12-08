@@ -1,8 +1,9 @@
 # Wind
 
-What moves only for show takes one wind: Enhanced cloth (docs/MODEL_FRAMEWORK.md, section 8) and ground grass (docs/GRASS.md). It is the game's own wind where the game
-blows one, tuned for the place, and a wind of the document's where it blows none, lessened where the map shelters the place. Nothing the
-wind moves decides an outcome. Code: `port/src/world/wind.cpp` (Chronicle), `Renderer::Shelter` (Noktus).
+What moves only for show takes one wind: Enhanced cloth (docs/MODEL_FRAMEWORK.md, section 8), ground grass (docs/GRASS.md) and generated trees' crowns
+(docs/VEGETATION.md, "Swaying"). It is the game's own wind where the game blows one, tuned for the place, and a wind of the document's where it blows
+none, lessened where the map shelters the place. Nothing the wind moves decides an outcome. Code: `port/src/world/wind.cpp` (Chronicle),
+`Renderer::Shelter` (Noktus).
 
 ## The game's wind
 

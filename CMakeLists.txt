@@ -53,7 +53,7 @@ foreach(shader draw2d.vert draw2d.frag mesh.vert output.vert output.frag interfa
         COMMAND ${GLSLANG_VALIDATOR} -V --target-env vulkan1.3 --quiet -I${CMAKE_CURRENT_SOURCE_DIR}/third_party/smaa --vn k_${symbol}
                 -o ${NOKTUS_SHADER_DIR}/${symbol}.h ${CMAKE_CURRENT_SOURCE_DIR}/src/vulkan/shaders/${shader}
         DEPENDS src/vulkan/shaders/${shader} src/vulkan/shaders/smaa_settings.glsl src/vulkan/shaders/colour.glsl src/vulkan/shaders/focus.glsl src/vulkan/shaders/bloom.glsl
-                src/vulkan/shaders/object.glsl src/vulkan/shaders/lights.glsl src/vulkan/shaders/path.glsl third_party/smaa/SMAA.hlsl)
+                src/vulkan/shaders/object.glsl src/vulkan/shaders/sway.glsl src/vulkan/shaders/lights.glsl src/vulkan/shaders/path.glsl third_party/smaa/SMAA.hlsl)
     list(APPEND NOKTUS_SHADERS ${NOKTUS_SHADER_DIR}/${symbol}.h)
 endforeach()
 # The same shaders writing motion as well, for drawing on the screen when motion is asked for.
@@ -63,7 +63,7 @@ foreach(shader draw2d.vert draw2d.frag mesh.vert interface.frag)
         OUTPUT ${NOKTUS_SHADER_DIR}/${symbol}_motion.h
         COMMAND ${GLSLANG_VALIDATOR} -V --target-env vulkan1.3 --quiet -DMOTION --vn k_${symbol}_motion -o ${NOKTUS_SHADER_DIR}/${symbol}_motion.h
                 ${CMAKE_CURRENT_SOURCE_DIR}/src/vulkan/shaders/${shader}
-        DEPENDS src/vulkan/shaders/${shader} src/vulkan/shaders/colour.glsl src/vulkan/shaders/object.glsl src/vulkan/shaders/lights.glsl)
+        DEPENDS src/vulkan/shaders/${shader} src/vulkan/shaders/colour.glsl src/vulkan/shaders/object.glsl src/vulkan/shaders/sway.glsl src/vulkan/shaders/lights.glsl)
     list(APPEND NOKTUS_SHADERS ${NOKTUS_SHADER_DIR}/${symbol}_motion.h)
 endforeach()
 # Meshes' vertex shader building ground grass's thin blades from their records (PULLED), with and without motion.
@@ -76,7 +76,7 @@ foreach(variant mesh_vert_pulled mesh_vert_pulled_motion)
         OUTPUT ${NOKTUS_SHADER_DIR}/${variant}.h
         COMMAND ${GLSLANG_VALIDATOR} -V --target-env vulkan1.3 --quiet ${defines} --vn k_${variant} -o ${NOKTUS_SHADER_DIR}/${variant}.h
                 ${CMAKE_CURRENT_SOURCE_DIR}/src/vulkan/shaders/mesh.vert
-        DEPENDS src/vulkan/shaders/mesh.vert src/vulkan/shaders/colour.glsl src/vulkan/shaders/object.glsl src/vulkan/shaders/lights.glsl)
+        DEPENDS src/vulkan/shaders/mesh.vert src/vulkan/shaders/colour.glsl src/vulkan/shaders/object.glsl src/vulkan/shaders/sway.glsl src/vulkan/shaders/lights.glsl)
     list(APPEND NOKTUS_SHADERS ${NOKTUS_SHADER_DIR}/${variant}.h)
 endforeach()
 # The shadow's fragment shader writing ambient occlusion's mask of characters as well.
@@ -91,7 +91,7 @@ add_custom_command(
     OUTPUT ${NOKTUS_SHADER_DIR}/shadow_vert_cut.h
     COMMAND ${GLSLANG_VALIDATOR} -V --target-env vulkan1.3 --quiet -DCUT --vn k_shadow_vert_cut -o ${NOKTUS_SHADER_DIR}/shadow_vert_cut.h
             ${CMAKE_CURRENT_SOURCE_DIR}/src/vulkan/shaders/shadow.vert
-    DEPENDS src/vulkan/shaders/shadow.vert)
+    DEPENDS src/vulkan/shaders/shadow.vert src/vulkan/shaders/sway.glsl)
 list(APPEND NOKTUS_SHADERS ${NOKTUS_SHADER_DIR}/shadow_vert_cut.h)
 # Meshes' own fragment shader, with and without motion: draw2d.frag lighting each pixel of a lit mesh.
 foreach(variant mesh_frag mesh_frag_motion mesh_frag_refract mesh_frag_project)
@@ -107,7 +107,7 @@ foreach(variant mesh_frag mesh_frag_motion mesh_frag_refract mesh_frag_project)
         OUTPUT ${NOKTUS_SHADER_DIR}/${variant}.h
         COMMAND ${GLSLANG_VALIDATOR} -V --target-env vulkan1.3 --quiet ${defines} --vn k_${variant} -o ${NOKTUS_SHADER_DIR}/${variant}.h
                 ${CMAKE_CURRENT_SOURCE_DIR}/src/vulkan/shaders/draw2d.frag
-        DEPENDS src/vulkan/shaders/draw2d.frag src/vulkan/shaders/colour.glsl src/vulkan/shaders/object.glsl src/vulkan/shaders/lights.glsl src/vulkan/shaders/path.glsl)
+        DEPENDS src/vulkan/shaders/draw2d.frag src/vulkan/shaders/colour.glsl src/vulkan/shaders/object.glsl src/vulkan/shaders/sway.glsl src/vulkan/shaders/lights.glsl src/vulkan/shaders/path.glsl)
     list(APPEND NOKTUS_SHADERS ${NOKTUS_SHADER_DIR}/${variant}.h)
 endforeach()
 

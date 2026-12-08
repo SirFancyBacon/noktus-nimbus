@@ -1385,6 +1385,9 @@ public:
     }
 
     void Draw(const MeshDraw &given) override {
+        if (given.sway.on) {
+            GustPixels(); // made here, on the game's thread, for the render thread's SwayFor to read
+        }
         const MeshDraw   draw = PathDraw(given);
         const MeshFacts *mesh = LiveMesh(draw.mesh);
         if (!in_tick_ || mesh == nullptr || draw.index_count == 0) {
@@ -4025,6 +4028,16 @@ private:
                           (cutout && CoverageOn() ? kShadowKeepCoverage : 0u);
         constants.missing_alpha = material.missing_alpha;
         constants.opacity = record.draw.opacity;
+        if (const std::optional<SwayNow> sway = SwayFor(tick, record.draw, record.draw.transform)) {
+            constants.flags |= kShadowSway;
+            constants.sway[0] = sway->bend_now.x;
+            constants.sway[1] = sway->bend_now.y;
+            constants.sway[2] = sway->bend_now.z;
+            constants.sway[3] = record.draw.sway.base.y;
+            constants.sway_shape[0] = record.draw.sway.height;
+            constants.sway_shape[1] = sway->flutter_now;
+            constants.sway_shape[2] = sway->time_now;
+        }
         const Vec3 &up = record.draw.cast_up;
         if (object_world != nullptr && (up.x != 0.0f || up.y != 0.0f || up.z != 0.0f)) {
             // The world's plane up . x - height = 0 in the object: (up, -height) through each of the object's columns.
@@ -4897,6 +4910,13 @@ private:
 
     void PrepareObjects(const Tick &tick) {
         PrepareLights(tick);
+        // The wind's time for swaying plants (SwayFor): the tick's, at the frame's moment between it and the one before, as the grass's.
+        {
+            const double rate = host_.tick_rate > 0.0 ? host_.tick_rate : 60.0;
+            const double now = tick.wind_time - (moment_ != nullptr ? 1.0 - moment_->at : 0.0) / rate;
+            sway_time_before_ = sway_time_ <= now && now - sway_time_ <= 0.5 ? sway_time_ : now; // a jump: as if still the frame before
+            sway_time_ = now;
+        }
         occluding_ = false;
         if (occlusion_now_ && host_.linear && lights_on_) {
             occlusion_view_ = light_view_;
@@ -5137,10 +5157,73 @@ private:
         object.detail[1] = draw.detail_tiles;
         object.detail[2] = Pathed(draw) ? kPathDepth * (host_.world_units_per_metre > 0.0f ? host_.world_units_per_metre : 1.0f) : 0.0f;
         object.detail[3] = Pathed(draw) ? kPathReach * (host_.world_units_per_metre > 0.0f ? host_.world_units_per_metre : 1.0f) : 0.0f;
+        if (const std::optional<SwayNow> sway = SwayFor(tick, draw, transform)) {
+            object.flags |= kObjectSway;
+            object.sway_now[0] = sway->bend_now.x;
+            object.sway_now[1] = sway->bend_now.y;
+            object.sway_now[2] = sway->bend_now.z;
+            object.sway_now[3] = draw.sway.base.y;
+            object.sway_before[0] = sway->bend_before.x;
+            object.sway_before[1] = sway->bend_before.y;
+            object.sway_before[2] = sway->bend_before.z;
+            object.sway_before[3] = draw.sway.height;
+            object.sway_more[0] = sway->time_now;
+            object.sway_more[1] = sway->time_before;
+            object.sway_more[2] = sway->flutter_now;
+            object.sway_more[3] = sway->flutter_before;
+        }
         std::memcpy(static_cast<std::uint8_t *>(Objects().mapped) + index * kObjectStride, &object, sizeof(object));
         if (index < object_copies_.size()) {
             object_copies_[index] = object; // for water's reflection, which mustn't read back from memory the GPU sees
         }
+    }
+
+    // A swaying plant's bend (MeshDraw::sway), now and the frame before, in its object: how far its top goes along the wind, the share of its
+    // height Sway::bend at the strongest, by the scene's wind and its gusts where its base stands (as the grass takes them, at the same times),
+    // and its flutter. Nothing unless it sways; nothing moves it in still air.
+    struct SwayNow {
+        Vec3  bend_now{};
+        Vec3  bend_before{};
+        float flutter_now = 0.0f;
+        float flutter_before = 0.0f;
+        float time_now = 0.0f;
+        float time_before = 0.0f;
+    };
+    std::optional<SwayNow> SwayFor(const Tick &tick, const MeshDraw &draw, const Mat4 &transform) const {
+        if (!draw.sway.on || !(draw.sway.height > 0.0f) || gust_pixels_.empty()) {
+            return std::nullopt;
+        }
+        const float across = std::sqrt(tick.wind.toward.x * tick.wind.toward.x + tick.wind.toward.z * tick.wind.toward.z);
+        const float speed = across > 1e-6f ? std::max(tick.wind.speed, 0.0f) : 0.0f;
+        const Mat4  m = Multiply(transform, draw.local);
+        const float height = draw.sway.height * std::sqrt(m[4] * m[4] + m[5] * m[5] + m[6] * m[6]); // in the world
+        const Vec3  base = {m[0] * draw.sway.base.x + m[4] * draw.sway.base.y + m[8] * draw.sway.base.z + m[12],
+                            m[1] * draw.sway.base.x + m[5] * draw.sway.base.y + m[9] * draw.sway.base.z + m[13],
+                            m[2] * draw.sway.base.x + m[6] * draw.sway.base.y + m[10] * draw.sway.base.z + m[14]};
+        const float metre = host_.world_units_per_metre > 0.0f && std::isfinite(host_.world_units_per_metre) ? host_.world_units_per_metre : 1.0f;
+        // The object's axes inverted, to take a way in the world into the object.
+        const float a = m[0], b = m[4], c = m[8], d = m[1], e = m[5], f = m[9], g = m[2], h = m[6], i = m[10];
+        const float det = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
+        if (!(std::abs(det) > 1e-20f) || !std::isfinite(height)) {
+            return std::nullopt;
+        }
+        const auto into_object = [&](float x, float y, float z) {
+            return Vec3{((e * i - f * h) * x + (c * h - b * i) * y + (b * f - c * e) * z) / det, ((f * g - d * i) * x + (a * i - c * g) * y + (c * d - a * f) * z) / det,
+                        ((d * h - e * g) * x + (b * g - a * h) * y + (a * e - b * d) * z) / det};
+        };
+        const auto at = [&](double time, Vec3 &bend, float &flutter) {
+            const float strength = speed > 0.0f ? std::clamp(speed * 0.9f * GustShare(gust_pixels_, base, tick.wind, time, metre), 0.0f, 0.6f) : 0.0f;
+            const float reach = height * draw.sway.bend * strength;
+            bend = into_object(tick.wind.toward.x / std::max(across, 1e-6f) * reach, 0.0f, tick.wind.toward.z / std::max(across, 1e-6f) * reach);
+            flutter = speed > 0.0f ? draw.sway.height * draw.sway.flutter * (0.3f + strength) : 0.0f;
+        };
+        SwayNow sway;
+        at(sway_time_, sway.bend_now, sway.flutter_now);
+        at(sway_time_before_, sway.bend_before, sway.flutter_before);
+        // Wrapped once a day of play, as the grass's.
+        sway.time_now = static_cast<float>(std::fmod(sway_time_, 86400.0));
+        sway.time_before = static_cast<float>(std::fmod(sway_time_, 86400.0) - (sway_time_ - sway_time_before_));
+        return sway;
     }
 
     // A lit mesh with a normal map that's there.
@@ -10081,6 +10164,8 @@ private:
     std::uint64_t                         trail_serial_ = 0;
     bool                                  trail_valid_ = false;
     bool                                  trail_before_valid_ = false;
+    double                                sway_time_ = -1.0;        // the wind's time this frame draws swaying plants at, and the frame before's
+    double                                sway_time_before_ = -1.0;
     double                                grass_time_before_ = -1.0; // the wind's time and strength the frame before drew the grass with
     float                                 grass_wind_before_ = 0.0f;
     std::uint32_t                         grass_most_counted_ = 0; // DC_GRASS_TRACE

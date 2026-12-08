@@ -38,6 +38,20 @@ trees' other levels of detail show. With the pack on, each is drawn with a gener
 
 `DC_CROWNS=0` draws the game's crowns with the pack on, for comparing; `DC_CROWNS_TRACE=1` logs each tree found.
 
+## Swaying
+
+The crowns sway in the wind (docs/WIND.md), the grass's wind and gusts: each tree as its gust where it stands, now and the frame before,
+as the grass takes them. A crown is bent from the height its trunk's lowest tip stands at (else its foot) up to its top, by the square of
+how far up a part is, so it stays fixed where it leaves the game's trunk, which doesn't sway, and its top goes furthest: along the wind,
+12% of the crown's height in the strongest wind; its parts flutter of themselves, each at its own phase, by 2% of it at the top
+(`kSwayBend`, `kSwayFlutter`). The leaves and the limbs grown from the trunk are bent by where they are, not by which mesh they're in, so
+they bend as one; only the leaves flutter, the limbs deep in them. Their shadows sway with them. Still air, none.
+
+Chronicle says how a draw sways (`render::sway::Scope`, in the draw's own space: where from, how tall, how far, how much flutter) and
+Noktus bends it (`MeshDraw::sway`): the gust where its base stands, from its gust field at the frame's wind time (`SwayFor`), into the
+object's constants, and the vertex shader moves each vertex by it (`sway.glsl`, `mesh.vert`, `shadow.vert`), where it was the frame
+before as it was then, for the anti-aliasing's motion. `DC_SWAY=0` holds them still, for comparing.
+
 ## The broad-leaved crown
 
 `vegetation/broadleaf/crown.gltf`, made by `tools/vegetation/generate.py`:
@@ -57,8 +71,8 @@ trees' other levels of detail show. With the pack on, each is drawn with a gener
 - Leaves 2,000 triangles at `lod0`, 800 at `lod1`; its own limbs 880 and 240; limbs grown from a trunk 84 triangles a lobe (840 for its ten
   lobes). A tree may take up to 3,000.
 
-The second uv set holds each vertex's wind weights (how far it sways with its branch, how much it flutters), for swaying crowns later; the
-game doesn't move them yet.
+The second uv set holds each vertex's wind weights (how far it sways with its branch, how much it flutters); the game sways the crown by
+its shape instead ("Swaying", above), so these are for a pack's own use.
 
 ## The document
 

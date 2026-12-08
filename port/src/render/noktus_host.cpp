@@ -43,6 +43,7 @@
 #include "render/renderer_calls.hpp"
 #include "render/supersampling.hpp"
 #include "render/foliage.hpp"
+#include "render/sway.hpp"
 #include "render/surface_detail.hpp"
 #include "render/texture_registry.hpp"
 #include "platform/png_image.hpp"
@@ -1088,6 +1089,13 @@ bool Prepare(Mirror &mirror, const gfx::MeshConstants &constants, const gfx::Tex
     }
     if (scene.draw.material.lit && foliage::Wanted()) {
         scene.draw.foliage = true;
+    }
+    if (const std::optional<sway::Shape> shape = sway::Wanted()) {
+        scene.draw.sway = {.on = true,
+                           .base = {shape->base[0], shape->base[1], shape->base[2]},
+                           .height = shape->height,
+                           .bend = shape->bend,
+                           .flutter = shape->flutter};
     }
     // The scene's light falls on what's lit, not on what shows its own colour.
     const noktus::SceneLight wanted = Draw3DSelfLit() ? noktus::SceneLight{} : SceneLightOfTheWorld();
