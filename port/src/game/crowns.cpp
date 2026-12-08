@@ -133,6 +133,7 @@ struct Placed {
     std::shared_ptr<const render::Draw3DReplacement> limbs;
     std::shared_ptr<const render::Draw3DReplacement> far_limbs; // into the next level's lobes, as it's fitted
     bool                                             shown = true; // false: its cards stay the game's (a hub's crown with no trunk under it)
+    std::int32_t                                     part = -1;    // which of SplitCards' plants it is (a long one cut into several)
     float                                            sway_from = 0.0f; // the height it sways from, in the piece: its trunk's lowest tip, else its foot
 };
 
@@ -170,7 +171,7 @@ public:
     }
 
     bool Covers(std::int32_t part) const override {
-        return part >= 0 && static_cast<std::size_t>(part) < trees.size() && trees[static_cast<std::size_t>(part)].shown;
+        return std::ranges::any_of(trees, [&](const Placed &tree) { return tree.part == part && tree.shown; });
     }
 
     void Draw(const float model[4][4], const RenderInfo &info, int program) const override {
@@ -238,6 +239,29 @@ struct Box {
     }
 };
 
+// A plant's box, or a long, thin, low one (a hedge, a row of bushes) cut into lengths about as long as it's deep (or high), each a plant of
+// its own: one model stretched along it would smear its leaves into streaks.
+std::vector<Box> Segments(const Box &box) {
+    const float along_x = box.high[0] - box.low[0];
+    const float along_z = box.high[2] - box.low[2];
+    const float tall = box.high[1] - box.low[1];
+    const int   axis = along_x >= along_z ? 0 : 2;
+    const float length = std::max(along_x, along_z);
+    const float piece = 1.5f * std::max(std::min(along_x, along_z), tall);
+    if (!(piece > 0.0f) || length <= 2.0f * piece) {
+        return {box};
+    }
+    const int        count = std::min(static_cast<int>(std::ceil(length / piece)), 32);
+    std::vector<Box> pieces;
+    for (int k = 0; k < count; k++) {
+        Box part = box;
+        part.low[static_cast<std::size_t>(axis)] = box.low[static_cast<std::size_t>(axis)] + length * static_cast<float>(k) / static_cast<float>(count);
+        part.high[static_cast<std::size_t>(axis)] = box.low[static_cast<std::size_t>(axis)] + length * static_cast<float>(k + 1) / static_cast<float>(count);
+        pieces.push_back(part);
+    }
+    return pieces;
+}
+
 // A box's eight corners moved by a matrix, their box.
 Box PlacedBounds(const Box &box, const Matrix &m) {
     Box out;
@@ -253,13 +277,16 @@ Box PlacedBounds(const Box &box, const Matrix &m) {
 // From the model's own space to the piece's (both +y up): its box onto the tree's cards' box.
 Matrix Fit(const std::array<float, 3> &model_low, const std::array<float, 3> &model_high, const Box &tree) {
     const Box made{model_low, model_high};
-    float sx = (tree.high[0] - tree.low[0]) / (made.high[0] - made.low[0]);
-    const float sy = (tree.high[1] - tree.low[1]) / (made.high[1] - made.low[1]);
-    float sz = (tree.high[2] - tree.low[2]) / (made.high[2] - made.low[2]);
-    // Cards all in one upright plane say nothing of the crown's depth across it: a crown at least half as deep as it is wide (an oval one as
-    // the game's cards make it).
-    sx = std::max(sx, 0.5f * sz);
-    sz = std::max(sz, 0.5f * sx);
+    // Cards all in one upright plane say nothing of the plant's depth across it: at least half as deep as the less of its width the other way
+    // and twice its height (a crown or a palm about as round as it's wide, a long low hedge no fatter than it's high).
+    const float tall = tree.high[1] - tree.low[1];
+    const float across_x = tree.high[0] - tree.low[0];
+    const float across_z = tree.high[2] - tree.low[2];
+    const float wide_x = std::max(across_x, 0.5f * std::min(across_z, 2.0f * tall));
+    const float wide_z = std::max(across_z, 0.5f * std::min(across_x, 2.0f * tall));
+    const float sx = wide_x / (made.high[0] - made.low[0]);
+    const float sy = tall / (made.high[1] - made.low[1]);
+    const float sz = wide_z / (made.high[2] - made.low[2]);
     const float mx = 0.5f * (made.low[0] + made.high[0]);
     const float mz = 0.5f * (made.low[2] + made.high[2]);
     const float tx = 0.5f * (tree.low[0] + tree.high[0]);
@@ -796,20 +823,24 @@ void Find(render::Draw3DVisual &visual) {
         return;
     }
     auto crowns = std::make_shared<Crowns>();
-    for (const Tree &tree : trees) {
+    for (std::size_t t = 0; t < trees.size(); t++) {
+        const Tree &tree = trees[t];
         const Rule &rule = usable[static_cast<std::size_t>(tree.rule)];
-        const Box   box{tree.low, tree.high};
-        crowns->trees.push_back({.made = MadeFor(rule.model),
-                                 .fit = Fit(MadeFor(rule.model)->low, MadeFor(rule.model)->high, box),
-                                 .far_fit = Fit(MadeFor(rule.model)->far_low, MadeFor(rule.model)->far_high, box),
-                                 .middle = {0.5f * (box.low[0] + box.high[0]), 0.5f * (box.low[1] + box.high[1]), 0.5f * (box.low[2] + box.high[2])},
-                                 .width = std::max(box.high[0] - box.low[0], box.high[2] - box.low[2]),
-                                 .low = box.low,
-                                 .high = box.high,
-                                 .sway_from = box.low[1]});
-        if (Tracing()) {
-            std::println(stderr, "crowns: a tree of {} ({:.2f} {:.2f} {:.2f} {:.2f}) at ({:.1f} {:.1f} {:.1f}) to ({:.1f} {:.1f} {:.1f})", rule.picture, rule.region[0],
-                         rule.region[1], rule.region[2], rule.region[3], box.low[0], box.low[1], box.low[2], box.high[0], box.high[1], box.high[2]);
+        for (const Box &box : Segments(Box{tree.low, tree.high})) {
+            crowns->trees.push_back({.made = MadeFor(rule.model),
+                                     .fit = Fit(MadeFor(rule.model)->low, MadeFor(rule.model)->high, box),
+                                     .far_fit = Fit(MadeFor(rule.model)->far_low, MadeFor(rule.model)->far_high, box),
+                                     .middle = {0.5f * (box.low[0] + box.high[0]), 0.5f * (box.low[1] + box.high[1]), 0.5f * (box.low[2] + box.high[2])},
+                                     .width = std::max(box.high[0] - box.low[0], box.high[2] - box.low[2]),
+                                     .low = box.low,
+                                     .high = box.high,
+                                     .sway_from = box.low[1],
+                                     .part = static_cast<std::int32_t>(t)});
+            if (Tracing()) {
+                std::println(stderr, "crowns: a tree of {} ({:.2f} {:.2f} {:.2f} {:.2f}) at ({:.1f} {:.1f} {:.1f}) to ({:.1f} {:.1f} {:.1f})", rule.picture,
+                             rule.region[0], rule.region[1], rule.region[2], rule.region[3], box.low[0], box.low[1], box.low[2], box.high[0], box.high[1],
+                             box.high[2]);
+            }
         }
     }
     if (g_loading) {

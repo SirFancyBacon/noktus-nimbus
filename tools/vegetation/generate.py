@@ -31,8 +31,24 @@ KINDS = {
         'crown': Crown(lobes=(7, 8), lobe_size=(0.4, 0.55), height=1.6, base=0.0, cards=280, card_size=(0.3, 0.42), limb_radius=0.02,
                        sides=4, steps=4, twig_sides=3, root=0.0, lobe_tone=(0.75, 1.0), cone=0.85),
         'seeds': {'leaves': 21, 'bark': 5, 'crown': 33},
+        'leaf_size': 512,
     },
 }
+
+# Matataki's bushes: rounded domes of the game's own colours (its yellow-olive bushes, its olive hedges, its few dark ones), on stems from
+# the ground.
+_DOME = dict(lobes=(7, 9), lobe_size=(0.42, 0.6), height=0.85, base=0.0, cards=300, card_size=(0.32, 0.44), limb_radius=0.02, sides=4,
+             steps=4, twig_sides=3, root=0.0, lobe_tone=(0.75, 1.0))
+_SMALL_LEAVES = dict(length=(0.15, 0.21), width=0.48, per_twig=(13, 17), forks=(3, 4), hue_spread=0.06, micro_shadow=0.5)
+KINDS['jungle_shrub'] = {'leaves': Leaves(light=(122, 122, 52), dark=(38, 36, 12), vein=(146, 140, 72), **_SMALL_LEAVES),
+                         'bark': Bark(light=(84, 72, 54), dark=(40, 33, 26), moss=(64, 76, 40), ridges=6), 'crown': Crown(**_DOME),
+                         'seeds': {'leaves': 41, 'bark': 5, 'crown': 43}, 'leaf_size': 512}
+KINDS['hedge'] = {'leaves': Leaves(light=(104, 116, 58), dark=(36, 46, 22), vein=(128, 136, 80), **_SMALL_LEAVES),
+                  'bark': Bark(light=(84, 72, 54), dark=(40, 33, 26), moss=(64, 76, 40), ridges=6), 'crown': Crown(**_DOME),
+                  'seeds': {'leaves': 51, 'bark': 5, 'crown': 53}, 'leaf_size': 512}
+KINDS['dark_bush'] = {'leaves': Leaves(light=(54, 70, 38), dark=(14, 22, 12), vein=(66, 80, 46), **_SMALL_LEAVES),
+                      'bark': Bark(light=(84, 72, 54), dark=(40, 33, 26), moss=(64, 76, 40), ridges=6), 'crown': Crown(**_DOME),
+                      'seeds': {'leaves': 61, 'bark': 5, 'crown': 63}, 'leaf_size': 512}
 
 
 # The desert towns' plants: a palm's crown of feathered fronds from a hub set on its trunk's top, and a rosette of stiff blades on the ground.
@@ -75,7 +91,7 @@ def make_rosette(name: str, kind: dict, out: Path) -> dict:
 def make(name: str, kind: dict, out: Path) -> dict:
     folder = out / 'vegetation' / name
     folder.mkdir(parents=True, exist_ok=True)
-    leaves = leaf_clusters(kind['seeds']['leaves'], kind['leaves'], size=1024)
+    leaves = leaf_clusters(kind['seeds']['leaves'], kind['leaves'], size=kind.get('leaf_size', 1024))
     wood = bark(kind['seeds']['bark'], kind['bark'], size=512)
     materials = [
         gltf.Material('leaves', leaves, cutout=True, double_sided=True, foliage=True, transmission=0.35),

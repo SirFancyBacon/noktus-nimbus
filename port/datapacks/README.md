@@ -27,8 +27,8 @@ A folder of the same name in `datapacks/` is used instead of the game's, for try
 
 ## Generated vegetation
 
-`generated_vegetation/`: Norune's trees and shrubs, and Queens' and Muska Lacka's palms and spiky plants, generated in place of the
-game's flat cutout cards
+`generated_vegetation/`: Norune's trees and shrubs, Matataki's bushes and hedges, and Queens' and Muska Lacka's palms and spiky plants,
+generated in place of the game's flat cutout cards
 (docs/VEGETATION.md). Off until a player turns it on; with Quality of Life, name both:
 
 ```sh

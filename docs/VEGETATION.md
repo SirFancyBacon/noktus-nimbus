@@ -18,8 +18,11 @@ star of cards on the ground. With the pack on, each is drawn with a generated cr
   showing its picture is built. A group of cards lower than an eighth of its width (a star laid on the ground) is no plant, and a group
   only of a rule marked `only_joining` (cards taken only where they join another rule's in one plant) neither: both stay the game's.
   Each plant's cards are a part of the visual's stand-in (`Draw3DStrip::stood_in_part`), so one it doesn't draw keeps the game's cards.
-- **Fitted to each tree:** the crown model's box (each level's own, where its meshes stand) onto the tree's cards' box, so it stands where
-  the game's crown stood, on the game's trunk, as wide and tall; a crown is at least half as deep as it is wide (cards all in one upright plane say nothing of its depth).
+- **Fitted to each tree:** the crown model's box (each level's own, where its meshes stand) onto the tree's cards' box, so it stands
+  where the game's crown stood, on the game's trunk, as wide and tall; a plant is at least half as deep as the less of its width the
+  other way and twice its height (cards all in one upright plane say nothing of its depth: a crown or a palm comes out about as round as
+  it's wide, a long low hedge no fatter than it's high). A long, thin, low plant (a hedge, a row of bushes) is cut into lengths about
+  one and a half times as long as it's deep or high, each a plant of its own, so its leaves keep their shape.
 - **Grown from the game's own trunk** (`game::crowns::Connect`, once the tree's model is built): each piece of the model's trunk (its
   textured triangles that aren't cards, of any picture, in other frames or the crown's own) placed where it stands in the model, and
   given to the tree whose box its top stands under, where it rises into it from at least a quarter of the crown's height below its foot
@@ -88,6 +91,10 @@ its shape instead ("Swaying", above), so these are for a pack's own use.
 ground, so its crown is a cone (`Crown.cone`: lobes drawn in towards the middle and smaller the higher they stand, a spire lobe on top, a
 ring of lobes at its foot so its leaves reach the ground), of smaller, darker leaves (`Leaves` with its own colours and sizes), on thin
 stems from the ground (no trunk of the game's: its own limbs). 992 triangles at `lod0` (under the smaller plants' 1,000), 512 at `lod1`.
+
+Matataki's bushes are rounder: the same generator's domes (no cone) in the game's own colours, `jungle_shrub` (its yellow-olive bushes),
+`hedge` (its olive hedge bands, fitted along them, thin as they're low) and `dark_bush` (its few dark ones), each under 1,000 triangles.
+The shrubs' leaf pictures are 512 a side (the trees' 1,024).
 
 ## Palms and rosettes
 
