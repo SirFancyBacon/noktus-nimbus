@@ -10,6 +10,7 @@
 #include "platform/datapacks.hpp"
 #include "platform/native_config.hpp"
 #include "tests/platform_fixture.hpp"
+#include "render/path_map.hpp"
 #include "world/grass.hpp"
 
 namespace dc::test {
@@ -37,14 +38,18 @@ protected:
         fs::remove_all(directory);
     }
 
-    void Use(const nlohmann::json &towns) const {
+    void Use(const nlohmann::json &towns, const nlohmann::json &paths = nullptr) const {
         const fs::path file = directory / "datapacks/test/gameplay/visuals/grass.json";
         fs::create_directories(file.parent_path());
-        std::ofstream(file) << nlohmann::json{
+        nlohmann::json document = {
             {"schema_version", native_config::kBaseVersion},
             {"kind",           "grass"                    },
             {"towns",          towns                      }
-        }.dump();
+        };
+        if (!paths.is_null()) {
+            document["paths"] = paths;
+        }
+        std::ofstream(file) << document.dump();
         std::ofstream(directory / "datapacks/datapacks.json") << R"({"schema_version":1,"load_order":["test"]})";
         datapacks::Load(data);
         grass::Load();
@@ -84,6 +89,16 @@ TEST_F(WorldGrass, ADocumentOutOfRangeOrTwiceIsRefusedWhole) {
         {{"town", "norune"}, {"height", 0.2}}
     }));
     EXPECT_EQ(grass::TownHeight(0), grass::kDefaultHeight);
+}
+
+// The pictures that are paths' ground: those listed, by their first level's path; a list with a name twice is refused whole, as a bad document is.
+TEST_F(WorldGrass, ADocumentListsPathsPictures) {
+    Use(nlohmann::json::array(), nlohmann::json::array({"textures/gedit/e01/e01b01_img-a8548cbda15461d4_23", "textures/gedit/e01/e01b01_img-a8548cbda15461d4_26"}));
+    EXPECT_TRUE(dc::render::IsPathPicture("textures/gedit/e01/e01b01_img-a8548cbda15461d4_23"));
+    EXPECT_TRUE(dc::render::IsPathPicture("textures/gedit/e01/e01b01_img-a8548cbda15461d4_26"));
+    EXPECT_FALSE(dc::render::IsPathPicture("textures/gedit/e01/e01b01_img-a8548cbda15461d4_1"));
+    Use(nlohmann::json::array(), nlohmann::json::array({"textures/a", "textures/a"}));
+    EXPECT_FALSE(dc::render::IsPathPicture("textures/a"));
 }
 
 } // namespace dc::test

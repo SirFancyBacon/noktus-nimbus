@@ -483,6 +483,10 @@ constexpr float HaltonMean(std::uint32_t base) {
 // which 0.8 gives back with textures' detail as drawn (measured on Queens' walls); more starts to sharpen them past it.
 constexpr float kTaaSharpness = 0.8f;
 
+// How deep a path's ground lies at its deepest (MeshDraw::path_map, where its map's red is 0), in metres: its ruts and the fall from the grass's
+// edge, seen by parallax.
+constexpr float kPathDepth = 0.06f;
+
 // FSR's textures' mip bias, added to TAA's: AMD's log2(render / display) - 1, FSR's render and display being the same size. Drawn smaller than the
 // window, TAA's half step of the scale is added, as under TAA.
 constexpr float kFsrMipBias = -1.0f;
@@ -1357,7 +1361,27 @@ public:
         }
     }
 
-    void Draw(const MeshDraw &draw) override {
+    // A path's ground (MeshDraw::path_map) laid softly over the ground under it, as a decal, in place of a hard cutout: blended by the coverage
+    // draw2d.frag works out, writing no depth. Anything else as given.
+    MeshDraw PathDraw(const MeshDraw &given) const {
+        MeshDraw draw = given;
+        if (!Pathed(draw)) {
+            draw.path_map = TextureId::None;
+            return draw;
+        }
+        draw.material.blend = Blend::Alpha;
+        draw.material.alpha_test = AlphaTest::Always;
+        draw.material.depth_write = false;
+        return draw;
+    }
+
+    // A path's draw with its map there.
+    bool Pathed(const MeshDraw &draw) const {
+        return draw.path_map != TextureId::None && draw.material.albedo != TextureId::None && textures_.contains(draw.path_map);
+    }
+
+    void Draw(const MeshDraw &given) override {
+        const MeshDraw   draw = PathDraw(given);
         const MeshFacts *mesh = LiveMesh(draw.mesh);
         if (!in_tick_ || mesh == nullptr || draw.index_count == 0) {
             return;
@@ -1546,7 +1570,8 @@ public:
         tick_->Record(Tick::Flat{static_cast<std::uint32_t>(tick_->flats.size() - 1)}, PassNow());
     }
 
-    void Draw(std::span<const Vertex3D> vertices, std::span<const std::uint32_t> indices, const MeshDraw &draw) override {
+    void Draw(std::span<const Vertex3D> vertices, std::span<const std::uint32_t> indices, const MeshDraw &given) override {
+        const MeshDraw draw = PathDraw(given);
         if (!in_tick_ || draw.index_count == 0) {
             return;
         }
@@ -4420,8 +4445,9 @@ private:
             const Tick::MeshRecord &record = tick.meshes[index];
             const DrawClass         draw_class = record.classed.draw_class;
             DepthDraw               ground;
-            if (!record.draw.shelters || index >= kMostObjects || record.draw.index_count == 0 || (draw_class != DrawClass::Opaque && draw_class != DrawClass::Cutout) ||
-                !PlaceForDepth(tick, index, &ground)) {
+            const bool              path = Pathed(record.draw);
+            if (!record.draw.shelters || index >= kMostObjects || record.draw.index_count == 0 ||
+                (draw_class != DrawClass::Opaque && draw_class != DrawClass::Cutout && !path) || !PlaceForDepth(tick, index, &ground)) {
                 continue;
             }
             const Material &material = record.draw.material;
@@ -4439,19 +4465,23 @@ private:
             constants.scale[3] = record.classed.rule == ClassRule::SoftEdges || material.alpha_test == AlphaTest::Always ? 0.5f : material.alpha_reference;
             constants.flags[0] = (draw_class == DrawClass::Cutout && textured ? kGroundCutout : 0u) | (record.draw.vertex_colors ? kGroundVertexColors : 0u) |
                                  (image.has_alpha && !material.ignore_texture_alpha ? 0u : kGroundNoTextureAlpha) | (material.black_is_clear ? kGroundBlackIsClear : 0u) |
-                                 (over != nullptr ? kGroundPeel : 0u);
+                                 (over != nullptr ? kGroundPeel : 0u) | (path ? kGroundPath : 0u);
             const VkDescriptorImageInfo albedo = {pipelines_.SamplerFor(material), image.view, image.surface ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
             const VkDescriptorImageInfo layer_above = {pipelines_.SamplerFor(Material{}), over != nullptr ? over->depth.layers[0] : shadow_stand_in_.layers[0],
                                                        VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
-            std::array<VkWriteDescriptorSet, 2> writes = {};
+            Material                    clamped;
+            const VkDescriptorImageInfo path_ground = {pipelines_.SamplerFor(clamped), path ? Current(record.draw.path_map).view : Current(white_).view,
+                                                       VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+            const std::array<const VkDescriptorImageInfo *, 3> images = {&albedo, &layer_above, &path_ground};
+            std::array<VkWriteDescriptorSet, 3>                 writes = {};
             for (std::uint32_t i = 0; i < writes.size(); i++) {
                 writes[i] = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
                 writes[i].dstBinding = i;
                 writes[i].descriptorCount = 1;
                 writes[i].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-                writes[i].pImageInfo = i == 0 ? &albedo : &layer_above;
+                writes[i].pImageInfo = images[i];
             }
-            pipelines_.PushDescriptors()(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelines_.GroundMapLayout(), 0, 2, writes.data());
+            pipelines_.PushDescriptors()(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelines_.GroundMapLayout(), 0, 3, writes.data());
             vkCmdPushConstants(commands, pipelines_.GroundMapLayout(), VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(constants), &constants);
             vkCmdBindVertexBuffers(commands, 0, 1, &ground.vertices, &ground.vertex_offset);
             vkCmdBindIndexBuffer(commands, ground.indices, ground.index_offset, VK_INDEX_TYPE_UINT32);
@@ -5086,12 +5116,15 @@ private:
                        (in_scene && material.lit && mesh_character_[index] == 0 ? kObjectContact : 0u) | (patterned ? kObjectWaterPattern : 0u) |
                        (Detailed(draw) ? kObjectDetail : 0u) | (Occluded(draw) ? kObjectDetailOcclusion : 0u) |
                        (material.lit && draw.vertex_occlusion && occlusion_now_ ? kObjectVertexOcclusion : 0u) |
-                       (material.lit && draw.foliage ? kObjectFoliage : 0u) |
+                       (material.lit && draw.foliage ? kObjectFoliage : 0u) | (Pathed(draw) ? kObjectPath : 0u) |
+                       // Lit or not (the towns' baked ground is unlit), its place in the eye's space through the scene's projection, for its depth.
+                       (Pathed(draw) && lights_on_ && record.view == light_view_ && record.projection == light_projection_ ? kObjectPathDepth : 0u) |
                        (occluding_ && material.lit && record.view == occlusion_view_ && record.projection == occlusion_projection_
                             ? kObjectOccluded
                             : 0u);
         object.detail[0] = draw.detail_strength;
         object.detail[1] = draw.detail_tiles;
+        object.detail[2] = Pathed(draw) ? kPathDepth * (host_.world_units_per_metre > 0.0f ? host_.world_units_per_metre : 1.0f) : 0.0f;
         std::memcpy(static_cast<std::uint8_t *>(Objects().mapped) + index * kObjectStride, &object, sizeof(object));
         if (index < object_copies_.size()) {
             object_copies_[index] = object; // for water's reflection, which mustn't read back from memory the GPU sees
@@ -5970,7 +6003,7 @@ private:
                 SplitForPass(record.classed.draw_class == DrawClass::Interface);
                 LayInterface();
                 CoverFlames(record.draw.material);
-                FollowKind(record.classed, record.draw.material);
+                FollowKind(record.classed, record.draw.material, Pathed(record.draw));
                 ScreenDepth(record.interface_depth);
                 NoteSceneFog(record);
             }
@@ -8000,11 +8033,12 @@ private:
     // in it (the depth of field's blur, the frame's finish): each conversion is a pass over the whole screen, and a town switching for every solid draw
     // after an effect spent several milliseconds a frame at 4K on them. A cutout whose edges blend (soft edges: fences, leaves, a speech bubble's
     // outline) is the game's blending at its edges, and goes with its blends, so its edges look as drawn whatever came before.
-    void FollowKind(const Classed &classed, const Material &material) {
+    // A path's ground (MeshDraw::path_map) is ground, blended only at its soft edge: it stays in linear light, as the ground round it.
+    void FollowKind(const Classed &classed, const Material &material, bool path = false) {
         if (!material.writes_color) {
             return;
         }
-        const bool layered = classed.draw_class == DrawClass::Decal && material.blend != Blend::Opaque; // the sky's, water's and the opening's layers
+        const bool layered = classed.draw_class == DrawClass::Decal && material.blend != Blend::Opaque && !path; // the sky's, water's and the opening's layers
         const bool soft_edges = classed.rule == ClassRule::SoftEdges;
         if (classed.draw_class == DrawClass::Effect || classed.draw_class == DrawClass::Transparent || classed.draw_class == DrawClass::ShadowVolume ||
             classed.draw_class == DrawClass::Screen || layered || soft_edges) {
@@ -8814,7 +8848,7 @@ private:
         const float mip_bias = object != nullptr && (taa_ || fsr_on_) && drawing_to_ == TextureId::None && !drawing_interface_ && !split_ ? taa_mip_bias_ : 0.0f;
         VkDescriptorImageInfo descriptor = {pipelines_.SamplerFor(material, object != nullptr ? std::min(anisotropy_.load(), gpu_.MostAnisotropy()) : 0, mip_bias), image.view,
                                             image.surface || refracting_ ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
-        std::array<VkWriteDescriptorSet, 12> writes = {};
+        std::array<VkWriteDescriptorSet, 13> writes = {};
         writes[0] = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
         writes[0].descriptorCount = 1;
         writes[0].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
@@ -8918,6 +8952,18 @@ private:
             writes[written].pImageInfo = &occluding;
             written++;
         }
+        // A path's map (RecordMesh's), clamped at the picture's edge; otherwise white, which isn't read.
+        Material path_sampling = smooth;
+        const Image                &path_map = path_image_ != nullptr ? *path_image_ : Current(white_);
+        const VkDescriptorImageInfo path_ground = {pipelines_.SamplerFor(path_sampling), path_map.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+        if (object != nullptr) {
+            writes[written] = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
+            writes[written].dstBinding = 12;
+            writes[written].descriptorCount = 1;
+            writes[written].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+            writes[written].pImageInfo = &path_ground;
+            written++;
+        }
         const VkDescriptorBufferInfo records = {pulled_records_, 0, VK_WHOLE_SIZE};
         if (pulled_records_ != VK_NULL_HANDLE) {
             writes[written] = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
@@ -8948,7 +8994,7 @@ private:
         // ones (a trunk and its leaves, a body and its hair) are lit alike. A solid one keeps its light past white, for the tone map to ease; what blends
         // keeps the game's clamp, which its blends were made for; what's unlit keeps the colour the game drew it.
         const bool solid = classed.draw_class == DrawClass::Opaque || (classed.draw_class == DrawClass::Cutout && classed.rule != ClassRule::SoftEdges) ||
-                           (classed.draw_class == DrawClass::Decal && material.blend == Blend::Opaque);
+                           (classed.draw_class == DrawClass::Decal && material.blend == Blend::Opaque) || path_image_ != nullptr;
         if (object != nullptr && material.lit && scene_linear_ && drawing_to_ == TextureId::None && !drawing_interface_) {
             constants.flags |= kLinearLight | (solid ? kUnclipped : 0u) | (occluded ? kOccluded : 0u);
         }
@@ -9031,6 +9077,7 @@ private:
         water_pattern_ = refract && patterned ? &Current(draw.water_pattern) : nullptr;
         detail_image_ = Detailed(draw) ? &Current(draw.detail_normal) : nullptr;
         occlusion_image_ = Occluded(draw) ? &Current(draw.detail_occlusion) : nullptr;
+        path_image_ = Pathed(draw) ? &Current(draw.path_map) : nullptr;
         if (material.writes_color) {
             BeforeWrite(false);
         }
@@ -9063,6 +9110,7 @@ private:
         pulled_records_ = VK_NULL_HANDLE;
         detail_image_ = nullptr;
         occlusion_image_ = nullptr;
+        path_image_ = nullptr;
         if (grass_mesh_ != MeshId::None && (draw.mesh == grass_mesh_ || draw.mesh == grass_blades_mesh_)) {
             // As many as grass.comp made.
             vkCmdDrawIndexedIndirect(frame.commands, draw.mesh == grass_mesh_ ? grass_draw_.buffer : grass_blades_draw_.buffer, 0, 1, sizeof(VkDrawIndexedIndirectCommand));
@@ -10029,6 +10077,7 @@ private:
     TextureId                             flat_ = TextureId::None;
     const Image                          *detail_image_ = nullptr; // while playing: the normal map of the mesh being drawn
     const Image                          *occlusion_image_ = nullptr; // and its occlusion map
+    const Image                          *path_image_ = nullptr;      // and a path's map (MeshDraw::path_map)
 };
 
 } // namespace

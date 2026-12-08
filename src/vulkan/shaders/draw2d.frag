@@ -10,6 +10,8 @@ layout(set = 0, binding = 3) uniform sampler2DArrayShadow shadow_map; // the sun
 layout(set = 0, binding = 7) uniform sampler2D occlusion; // with kOccluded: ambient occlusion at half the screen's size, r reaching, g eye distance
 layout(set = 0, binding = 9) uniform sampler2D detail_normal; // with kObjectDetail: a normal map tilting the normal at each pixel
 layout(set = 0, binding = 10) uniform sampler2D detail_occlusion; // with kObjectDetailOcclusion: how much of the ambient reaches each texel
+layout(set = 0, binding = 12) uniform sampler2D path_map;         // with kObjectPath: a path's ground, its height and its edge (path.glsl)
+#include "path.glsl"
 #endif
 #ifdef REFRACT
 layout(set = 0, binding = 4) uniform sampler2D scene_depth; // the scene's, attached read-only meanwhile
@@ -177,6 +179,64 @@ vec3 Normal() {
     const vec3 tilted = mat3(tangent * scale, bitangent * scale, normal) * tilt;
     const float tilted_length = length(tilted);
     return tilted_length > 1e-6 ? tilted / tilted_length : normal;
+}
+
+// A path's ground seen with depth (kObjectPath): where the eye's ray, entering the surface at uv, meets the path map's ground below it (parallax
+// occlusion mapping), object.detail.z deep at the most (where the map's red is 0). The surface stays where it is, so feet and silhouettes don't move.
+// The tangent frame is the triangle's place and uvs across the screen, in the eye's space, as the normal map's; derivatives given before any branch.
+vec2 PathParallax(vec2 uv, vec3 place_across, vec3 place_down, vec2 uv_across, vec2 uv_down) {
+    const float determinant = uv_across.x * uv_down.y - uv_across.y * uv_down.x;
+    if (abs(determinant) < 1e-12 || object.detail.z <= 0.0) {
+        return uv;
+    }
+    const vec3 along_u = (place_across * uv_down.y - place_down * uv_across.y) / determinant; // the eye's units for each unit of u
+    const vec3 along_v = (place_down * uv_across.x - place_across * uv_down.x) / determinant;
+    vec3       normal = cross(along_u, along_v);
+    const float normal_length = length(normal);
+    const float eye_distance = length(v_eye);
+    if ((object.flags & kObjectPathDepth) == 0u || normal_length < 1e-12 || eye_distance < 1e-6) {
+        return uv;
+    }
+    normal /= normal_length;
+    const vec3 view = v_eye / eye_distance;
+    if (dot(normal, view) > 0.0) {
+        normal = -normal;
+    }
+    const float facing = -dot(view, normal);
+    // At a grazing look the march would stretch far across the picture: the depth fades out as the surface turns edge on.
+    const float depth = object.detail.z * smoothstep(0.08, 0.3, facing);
+    if (depth <= 0.0) {
+        return uv;
+    }
+    // Where the ray has gone sideways, along the surface, by the time it's the full depth down, in uvs.
+    const vec3  sideways = view * (depth / facing) + normal * depth;
+    const float uu = dot(along_u, along_u);
+    const float uv_ = dot(along_u, along_v);
+    const float vv = dot(along_v, along_v);
+    const float gram = uu * vv - uv_ * uv_;
+    if (abs(gram) < 1e-20) {
+        return uv;
+    }
+    const float su = dot(sideways, along_u);
+    const float sv = dot(sideways, along_v);
+    const vec2  reach = vec2(vv * su - uv_ * sv, uu * sv - uv_ * su) / gram;
+    const int   steps = int(mix(16.0, 6.0, facing));
+    float       before_depth = 0.0;
+    float       before_ground = 1.0 - textureGrad(path_map, uv, uv_across, uv_down).r;
+    for (int step = 1; step <= steps; step++) {
+        const float now = float(step) / float(steps);
+        const float ground = 1.0 - textureGrad(path_map, uv + reach * now, uv_across, uv_down).r;
+        if (now >= ground) {
+            // Between the last step above the ground and this one below, where the ray crossed it.
+            const float above = before_ground - before_depth;
+            const float below = now - ground;
+            const float crossed = mix(before_depth, now, above / max(above + below, 1e-6));
+            return uv + reach * crossed;
+        }
+        before_depth = now;
+        before_ground = ground;
+    }
+    return uv + reach;
 }
 
 // How much of the ambient its occlusion map lets reach this pixel (kObjectDetailOcclusion), 1 without one. Its derivatives are taken where every
@@ -635,9 +695,18 @@ void main() {
         }
 #endif
 #ifdef MESH
+        // A path: seen with depth, the picture read where the eye's ray meets its ground, at the surface's own derivatives (the shift would jump them).
+        const vec3 path_across = dFdx(v_eye);
+        const vec3 path_down = dFdy(v_eye);
+        const vec2 path_uv_across = dFdx(uv);
+        const vec2 path_uv_down = dFdy(uv);
+        const bool path = (object.flags & kObjectPath) != 0u;
+        if (path) {
+            uv = PathParallax(uv, path_across, path_down, path_uv_across, path_uv_down);
+        }
         // Black that's clear is only black at the texture's own size: a mip level averages it into its neighbours.
         const bool keyed = (surface.flags & kNoTextureAlpha) != 0u && (surface.flags & kBlackIsClear) != 0u;
-        vec4       texel = keyed ? textureLod(albedo, uv, 0.0) : texture(albedo, uv);
+        vec4       texel = keyed ? textureLod(albedo, uv, 0.0) : path ? textureGrad(albedo, uv, path_uv_across, path_uv_down) : texture(albedo, uv);
 #else
         // Flat, at the texture's own size, as the game drew it: a smaller level would blur its art and bleed an atlas's neighbours together.
         vec4 texel = textureLod(albedo, uv, 0.0);
@@ -653,6 +722,14 @@ void main() {
             // more alpha a level read keeps about as much of it as its own picture covers (a texture with one level reads level 0, unchanged).
             texel.a *= 1.0 + textureQueryLod(albedo, uv).x * 0.25;
         }
+#ifdef MESH
+        // Its edge soft and ragged, the grass's ground showing through it; deeper ground a little darker, as the sky sees less of it.
+        if (path) {
+            const vec2 ground = textureGrad(path_map, uv, path_uv_across, path_uv_down).rg;
+            texel.a = PathCoverage(ground.g, uv);
+            texel.rgb *= mix(0.78, 1.0, ground.r);
+        }
+#endif
         color *= texel;
 #ifdef REFRACT
         // As real water, wherever its clarity is given; with none, as the game drew it.

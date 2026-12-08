@@ -257,6 +257,12 @@ void NoktusDestroyTexture(gfx::TextureHandle texture);
 /** A texture's surface-detail maps (render/surface_detail.hpp): read for it now, and gone with it. */
 void NoktusTextureSurfaceMaps(gfx::TextureHandle texture, std::shared_ptr<const PortSurfaceMaps> maps);
 
+/**
+ * A texture that's a path's ground (render::IsPathPicture), its first level's pixels (RGBA, width by height): its map is worked out now
+ * (render::MakePathMap) and handed to Noktus with its draws while grass grows (noktus::MeshDraw::path_map), gone with the texture.
+ */
+void NoktusTexturePath(gfx::TextureHandle texture, std::span<const std::uint8_t> rgba, std::uint32_t width, std::uint32_t height);
+
 void NoktusCopyTexture(gfx::TextureHandle from, gfx::Rect rect, gfx::TextureHandle to, std::int32_t x, std::int32_t y);
 void NoktusClear(bool color, const std::uint8_t *rgba, bool depth, float depth_value, const gfx::LogicalRect *rect);
 void NoktusClearStencil();

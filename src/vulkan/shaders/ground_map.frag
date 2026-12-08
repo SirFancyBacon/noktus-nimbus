@@ -1,10 +1,14 @@
 #version 450
+#extension GL_GOOGLE_include_directive : require
 
 // The ground's colour where it lies near level, the grass's height there in alpha (0 none); a wall or a roof's slope leaves what's under it
 // showing, and a cutout's clear texels (the dirt laid over the grass) nothing.
 
 layout(set = 0, binding = 0) uniform sampler2D albedo;
 layout(set = 0, binding = 1) uniform sampler2D above; // with kGroundPeel: the layer above's depth, on the same texels
+layout(set = 0, binding = 2) uniform sampler2D path_map; // with kGroundPath: a path's ground (path.glsl)
+
+#include "path.glsl"
 
 layout(push_constant) uniform Ground {
     mat4  clip;
@@ -23,6 +27,7 @@ const uint  kGroundCutout = 1u;
 const uint  kGroundNoTextureAlpha = 4u;
 const uint  kGroundBlackIsClear = 8u;
 const uint  kGroundPeel = 16u;
+const uint  kGroundPath = 32u; // a path: the dirt where it covers at least half, as the scene draws its soft edge, the grass's ground elsewhere
 const float kLeastLevel = 0.86; // the most a surface may slope to count as ground: about 30 degrees, rock faces' facets left out
 
 void main() {
@@ -32,6 +37,9 @@ void main() {
         alpha = 0.0;
     }
     if ((ground.flags.x & kGroundCutout) != 0u && alpha < ground.scale.w) {
+        discard;
+    }
+    if ((ground.flags.x & kGroundPath) != 0u && PathCoverage(texture(path_map, v_uv).g, v_uv) < 0.5) {
         discard;
     }
     // A layer beneath: under an arch, a bridge or an overhang, the ground the layer above hides, and nothing where it hides none.

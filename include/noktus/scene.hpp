@@ -308,6 +308,13 @@ struct MeshDraw {
     TextureId            detail_normal = TextureId::None;
     /** Lit: a map of how much of the ambient light reaches each texel (red, 1 all of it), at the same uvs: creases and the gaps between boards. */
     TextureId            detail_occlusion = TextureId::None;
+    /**
+     * A path's ground laid over other ground (a dirt patch over the grass), with its path map at the albedo's uvs: red how high its ground stands (1
+     * the level of the ground round it, at its edge), green how far inside the albedo's edge (0.5 on it, 1 a tenth of the picture's side in, 0 as
+     * far out). Drawn with depth (parallax, the surface itself staying where it is) and a soft, ragged edge over what's under it, in place of its
+     * cutout's hard one; the ground grass stops where it covers. None: as its material says.
+     */
+    TextureId            path_map = TextureId::None;
     float                detail_strength = 1.0f;
     float                detail_tiles = 1.0f;
     /** Lit: its vertices' occlusion (Vertex3D::occlusion) takes its ambient down, with VulkanHost::ambient_occlusion on. */

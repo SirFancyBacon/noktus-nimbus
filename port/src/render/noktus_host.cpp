@@ -1,4 +1,5 @@
 #include "render/noktus_host.hpp"
+#include "render/path_map.hpp"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_vulkan.h>
@@ -143,7 +144,14 @@ struct Detailed {
     noktus::TextureId                      occlusion = noktus::TextureId::None;
 };
 
+// A path's map (NoktusTexturePath), made in Noktus the first time it's drawn.
+struct PathGround {
+    PathMap           map;
+    noktus::TextureId id = noktus::TextureId::None;
+};
+
 struct Mirror {
+    std::unordered_map<gfx::TextureHandle, PathGround>       paths;       // the textures that are paths' ground
     std::unordered_map<std::string, DetailMap>               detail_maps; // by their first level's path
     std::unordered_map<gfx::TextureHandle, Detailed>         detailed;    // the textures that have maps
     std::string                                              path;
@@ -369,6 +377,9 @@ void WriteLastPicture() {
         mirror.frame_images.clear();
         mirror.detailed.clear();
         mirror.detail_maps.clear();
+        for (auto &[texture, path] : mirror.paths) {
+            path.id = noktus::TextureId::None; // the renderer's gone with it; made again in the next one when drawn
+        }
         mirror.frames_at_rate = 0;
         mirror.frames_per_second = 0.0;
         mirror.rate_since = std::chrono::steady_clock::now();
@@ -1119,6 +1130,22 @@ bool Prepare(Mirror &mirror, const gfx::MeshConstants &constants, const gfx::Tex
     }();
     const bool grass = forced >= 0 ? forced == 1 : g_settings.grass;
     draw.grass_height = grass && g_outdoors && of_the_world && mirror.pass == noktus::Pass::Ground ? g_grass_height : 0.0f;
+    // A path's ground drawn with depth and a soft edge where the grass grows round it, its map made in Noktus the first time; elsewhere its cutout,
+    // as the game drew it.
+    if (draw.grass_height > 0.0f && texture.texture != gfx::kNullTexture) {
+        if (const auto path = mirror.paths.find(texture.texture); path != mirror.paths.end()) {
+            if (path->second.id == noktus::TextureId::None && mirror.renderer && !path->second.map.levels.empty()) {
+                const PathMap &map = path->second.map;
+                path->second.id = mirror.renderer->CreateTexture(
+                    {.name = "path", .width = map.width, .height = map.height, .levels = static_cast<std::uint32_t>(map.levels.size()), .has_alpha = false});
+                for (std::size_t level = 0; level < map.levels.size(); level++) {
+                    mirror.renderer->UpdateTexture(path->second.id, static_cast<std::uint32_t>(level),
+                                                   {0, 0, std::max(map.width >> level, 1u), std::max(map.height >> level, 1u)}, map.levels[level]);
+                }
+            }
+            draw.path_map = path->second.id;
+        }
+    }
     if (mirror.sun) {
         // A draw's light that falls as the sun's does is the sun's, shadowed; the world's solid draws cast.
         const auto unit = [](const noktus::Vec3 &v) {
@@ -2134,11 +2161,31 @@ void NoktusDestroyTexture(gfx::TextureHandle texture) {
         ReleaseMaps(mirror, detailed->second);
         mirror.detailed.erase(detailed);
     }
+    if (const auto path = mirror.paths.find(texture); path != mirror.paths.end()) {
+        if (mirror.renderer && path->second.id != noktus::TextureId::None) {
+            mirror.renderer->DestroyTexture(path->second.id);
+        }
+        mirror.paths.erase(path);
+    }
     const auto found = mirror.textures.find(texture);
     if (found != mirror.textures.end() && mirror.renderer) {
         mirror.renderer->DestroyTexture(found->second);
         mirror.textures.erase(found);
     }
+}
+
+void NoktusTexturePath(gfx::TextureHandle texture, std::span<const std::uint8_t> rgba, std::uint32_t width, std::uint32_t height) {
+    if (!NoktusOn() || texture == gfx::kNullTexture) {
+        return;
+    }
+    PathMap          map = MakePathMap(rgba, width, height); // before the lock: a picture's worth of work
+    Mirror          &mirror = State();
+    std::scoped_lock guard(mirror.lock);
+    PathGround      &path = mirror.paths[texture];
+    if (mirror.renderer && path.id != noktus::TextureId::None) {
+        mirror.renderer->DestroyTexture(path.id);
+    }
+    path = {.map = std::move(map)};
 }
 
 void NoktusTextureSurfaceMaps(gfx::TextureHandle texture, std::shared_ptr<const PortSurfaceMaps> maps) {

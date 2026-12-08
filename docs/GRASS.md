@@ -1,8 +1,8 @@
 # Ground grass
 
 Real grass on the towns' grassy ground, grown on the GPU round the camera each frame, as Ghost of Tsushima grows its grass: thin solid blades
-near the player, crossed cards of a grass picture further out, swaying in the wind (docs/WIND.md) and pressed aside by bodies and swings. Only
-for show: nothing in the game reads it. Code: Noktus's `RenderGroundMap`, `RunTrail`, `RunGrass` and `grass.comp`, `trail.comp`,
+near the player, crossed cards of a grass picture further out, swaying in the wind (docs/WIND.md) and pressed aside by bodies and swings,
+thinning at the verges; and the dirt paths over it drawn with depth and soft edges. Only for show: nothing in the game reads it. Code: Noktus's `RenderGroundMap`, `RunTrail`, `RunGrass` and `grass.comp`, `trail.comp`,
 `ground_map.vert`/`.frag` (`src/vulkan`); Chronicle's `world/grass`, `world/bending` and the host's marking of the ground.
 
 ## Where it grows
@@ -44,6 +44,29 @@ Thin blades are dark at their foot, the ground's colour at their middle, lighter
 56 thin curved blades, made in code: the project's own) the same. Both are drawn as any lit surface of the scene, lit as leaves (foliage), in
 the ground's own light, with motion vectors from where the frame before drew each blade.
 
+## Paths
+
+A path's ground laid over the grass (Norune's dirt patches: cutouts with ragged hard edges) is drawn with depth and a soft edge where the
+grass grows round it, in place of the game's hard cut. The pictures that are paths' ground are listed in the document below; as one loads,
+the game works out its path map from it (`render::MakePathMap`): how high its ground stands (the grass's level at its edge, falling over 6%
+of the picture to half that inside, its stones and ruts, the picture's brightness less a wide blur of it, raising and lowering it there) and
+how far inside its edge each texel is. With its draws Noktus gets the map (`MeshDraw::path_map`), and:
+
+- **Depth:** the dirt is seen by parallax (`path.glsl`, `draw2d.frag`'s `PathParallax`): where the eye's ray meets its ground, up to 6 cm
+  down, its sides seeming to fall away from the grass's edge and its ruts to lie lower, deeper ground a little darker. The surface itself
+  doesn't move, so feet and shadows stay as the game placed them; the depth fades as the ground turns edge on to the camera. In linear light
+  (the default) only: its place in the eye's space comes through the lit scene's projection. It's lit in linear light as the ground round it.
+- **A soft edge:** the dirt's edge moved inwards by a noise at its picture's uvs and softened, the grass's ground showing through it: drawn
+  blended over the ground (a decal writing no depth) rather than cut. Never outwards, past the picture's own edge, whose clear texels hold
+  no dirt's colour.
+- **Where the grass stops:** the ground map takes the dirt where it covers at least half, the same line, so the grass meets the soft edge.
+
+With the Grass row off, or where no grass grows, the dirt is drawn as the game drew it.
+
+Wherever grass meets ground that isn't grass (a path's dirt, sand, bare earth), the verge thins: looking half a metre away from each texel,
+four ways (a texel away on the far level), up to 55% of the blades are left out and the rest are up to 35% shorter, the more of that ground there is, and thin blades lean out over it by
+up to 70% of their height.
+
 ## Wind and bending
 
 Each blade bends with the scene's wind (`Renderer::SetWind`): its mean from Chronicle, the gusts Noktus's own gust field (docs/WIND.md), a
@@ -59,11 +82,15 @@ pressing only the grass it reaches over the ground (a swing over the grass leave
 
 `gameplay/visuals/grass.json`, kind `grass` (schema `tools/datapacks/schema/grass.schema.json`): how tall the grass grows in each town, in metres,
 0 none. A town left out grows it 0.25 m tall. A pack replaces it whole. The game ships Norune 0.25, Matataki 0.3, Queens 0.2, Muska Lacka
-0.15, and none in Yellow Drops: it's on the moon.
+0.15, and none in Yellow Drops: it's on the moon. And `paths`, the pictures that are paths' ground (above), each by its first level's path
+without its extension, as export-png and packs name pictures: the game ships Norune's six dirt patches.
 
 ```json
-{"schema_version": 2, "kind": "grass", "towns": [{"town": "vanilla:matataki", "height": 0.3}]}
+{"schema_version": 2, "kind": "grass", "towns": [{"town": "vanilla:matataki", "height": 0.3}],
+ "paths": ["textures/gedit/e01/e01b01_img-a8548cbda15461d4_23"]}
 ```
+
+The data's own copy is made as it's set up: data set up before a change to the document keeps the old one until it's set up again.
 
 Dungeons and interiors grow none yet.
 

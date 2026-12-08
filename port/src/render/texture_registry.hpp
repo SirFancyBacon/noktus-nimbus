@@ -98,6 +98,8 @@ struct PortDecodedTexture {
     bool                              four_bit = false;
     /** Its surface-detail maps, where its document gives them (only the world's pictures): made with the texture, gone with it. */
     std::shared_ptr<const PortSurfaceMaps> surface_maps;
+    /** Its first level's path without its extension, as packs name pictures (render::IsPathPicture): empty where it has none. */
+    std::string                       picture;
 };
 
 /**

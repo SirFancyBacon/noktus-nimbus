@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/SirFancyBacon/noktus-nimbus/main/tools/datapacks/schema/grass.schema.json",
   "title": "Noktus grass",
-  "description": "gameplay/visuals/grass.json: how tall ground grass grows in each town, in metres (world::grass::Load); it grows where the ground's colour is grass's. A town left out grows it 0.25 m tall; 0 grows none. docs/GRASS.md.",
+  "description": "gameplay/visuals/grass.json: how tall ground grass grows in each town, in metres (world::grass::Load); it grows where the ground's colour is grass's. A town left out grows it 0.25 m tall; 0 grows none. And the pictures that are paths' ground laid over the grass, drawn with depth and a soft edge. docs/GRASS.md.",
   "type": "object",
   "properties": {
     "schema_version": {
@@ -33,6 +33,16 @@
           "height"
         ],
         "additionalProperties": false
+      }
+    },
+    "paths": {
+      "description": "Pictures that are paths' ground (a dirt patch laid over the grass, its edge its alpha), by their first level's path without its extension, as packs name pictures (export-png). Each once.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[^\\\\:]+$",
+        "minLength": 1
       }
     }
   },

@@ -2,7 +2,7 @@
 
 /**
  * Ground grass's document (docs/GRASS.md): how tall the grass grows in each town, gameplay/visuals/grass.json. Noktus grows it where the
- * ground's colour is grass's; this says how tall, or none.
+ * ground's colour is grass's; this says how tall, or none. And the pictures that are paths' ground over it (render::SetPathPictures).
  */
 namespace dc::world::grass {
 

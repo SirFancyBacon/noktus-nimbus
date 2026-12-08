@@ -7,5 +7,13 @@
     {"town": "vanilla:queens", "height": 0.2},
     {"town": "vanilla:muska_lacka", "height": 0.15},
     {"town": "vanilla:yellow_drops", "height": 0.0}
+  ],
+  "paths": [
+    "textures/gedit/e01/e01b01_img-a8548cbda15461d4_23",
+    "textures/gedit/e01/e01b01_img-a8548cbda15461d4_26",
+    "textures/gedit/e01/e01b01_img-a8548cbda15461d4_29",
+    "textures/gedit/e01/e01b01_img-a8548cbda15461d4_32",
+    "textures/gedit/e01/e01b01_img-a8548cbda15461d4_35",
+    "textures/gedit/e01/e01b01_img-a8548cbda15461d4_38"
   ]
 }

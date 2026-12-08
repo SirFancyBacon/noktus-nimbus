@@ -94,6 +94,13 @@ float Unit(uint x) {
     return float(Hash(x) & 0xffffffu) / 16777216.0;
 }
 
+// The verge where grass meets what isn't (a path's dirt): looked for this far away each way; there, up to this share of the
+// blades left out and this much shorter, and the thin blades leaning out over it by up to this share of their height.
+const float kVergeReach = 0.5; // metres
+const float kVergeThinning = 0.55;
+const float kVergeShortening = 0.35;
+const float kVergeLean = 0.7;
+
 // How much like grass a ground's colour is: green to yellow-green, enough colour in it, greener than red; dirt, sand, rock and wood none.
 float Grassy(vec3 color) {
     const float high = max(color.r, max(color.g, color.b));
@@ -190,13 +197,20 @@ float HandedOver(vec2 at, float height_at) {
     return clamp((within - level.zones.x) / max(level.zones.y, 1.0), 0.0, 1.0);
 }
 
-// One thin blade: tapering from its foot, its middle bent a little less than its tip.
-void ThinBlade(uint slot, vec3 foot, float height, float width, vec3 shade, uint seed) {
+// One thin blade: tapering from its foot, its middle bent a little less than its tip; at a verge, leaning out over what isn't grass (verge, a
+// share of its height along the ground).
+void ThinBlade(uint slot, vec3 foot, float height, float width, vec3 shade, uint seed, vec2 verge) {
     const float turn = 6.2831853 * Unit(seed + 5u);
-    const vec3  facing = vec3(cos(turn), 0.0, sin(turn));
+    vec3        facing = vec3(cos(turn), 0.0, sin(turn));
+    float       lean = 0.3 * height * Unit(seed + 7u);
+    const vec3  outward = vec3(verge.x, 0.0, verge.y) * height + facing * lean;
+    const float outward_length = length(outward);
+    if (outward_length > 1e-6) {
+        facing = outward / outward_length;
+        lean = outward_length;
+    }
     const vec3  side = vec3(-facing.z, 0.0, facing.x);
     const vec3  up = vec3(0.0, 1.0, 0.0);
-    const float lean = 0.3 * height * Unit(seed + 7u);
     const float open = Open(foot);
     const float now = Bend(foot, height, level.times.x, level.wind.z, open, seed);
     const float before = Bend(foot, height, level.times.y, level.wind.w, open, seed);
@@ -284,6 +298,8 @@ void main() {
     bool  growing = all(lessThan(texel, size)) && flat_distance <= level.range.y + texel_width;
     float centre_height = 0.0;
     float grassy = 0.0;
+    float verge_bare = 0.0;
+    vec2  verge_way = vec2(0.0);
     uint  seed = 0u;
     vec2  clump = vec2(0.0);
     ivec2 cell = ivec2(0);
@@ -298,6 +314,15 @@ void main() {
             grassy = max(grassy, Grassy(texelFetch(ground_color, beside, 0).rgb));
         }
         growing = growing && grassy > 0.0;
+        // The verge: how much of the ground half a metre away, each of four ways, isn't grass (a path, dirt), and which way it lies.
+        const int verge_texels = max(1, int(round(kVergeReach * metre / texel_width)));
+        for (int i = 0; growing && i < 4; i++) {
+            const ivec2 way = ivec2(i == 0 ? 1 : i == 1 ? -1 : 0, i == 2 ? 1 : i == 3 ? -1 : 0);
+            const ivec2 out_there = clamp(texel + way * verge_texels, ivec2(0), size - 1);
+            const float bare = 1.0 - Grassy(texelFetch(ground_color, out_there, 0).rgb);
+            verge_bare += 0.25 * bare;
+            verge_way += vec2(way) * bare;
+        }
         centre_height = level.heights.x - depth * level.heights.y;
         // The hand-over at the texel's middle: thin blades only short of its far side, cards only past its near.
         const float handed = HandedOver(middle, centre_height);
@@ -365,7 +390,12 @@ void main() {
             const float sinking = level.range.z < level.range.y ? 1.0 - smoothstep(level.range.z, level.range.y, distance) : 1.0;
             // A far card clump stands for many blades: a little taller as it's wider, so they still overlap where they stand apart.
             const float tufted = thin ? 1.0 : min(1.0 + 0.35 * log2(max(sqrt(1.0 / thinning), 1.0)), 2.0);
-            const float height = here.a * metre * (0.55 + 0.6 * Unit(blade_seed + 4u)) * (0.6 + 0.4 * grassy_here) * sinking * tufted;
+            // At a verge, sparser and shorter towards what isn't grass.
+            if (Unit(blade_seed + 12u) < kVergeThinning * verge_bare) {
+                continue;
+            }
+            const float height = here.a * metre * (0.55 + 0.6 * Unit(blade_seed + 4u)) * (0.6 + 0.4 * grassy_here) * sinking * tufted *
+                                 (1.0 - kVergeShortening * verge_bare);
             if (height <= 0.02 * metre) {
                 continue;
             }
@@ -381,7 +411,9 @@ void main() {
             const vec3 foot = vec3(at.x, under, at.y);
             const vec3 shade = here.rgb * (0.88 + 0.24 * Unit(blade_seed + 8u));
             if (thin) {
-                ThinBlade(slot, foot, height, width, shade, blade_seed);
+                const float way_length = length(verge_way);
+                const vec2  lean_out = way_length > 1e-3 ? verge_way / way_length * (kVergeLean * verge_bare * Unit(blade_seed + 13u)) : vec2(0.0);
+                ThinBlade(slot, foot, height, width, shade, blade_seed, lean_out);
             } else {
                 CardClump(slot, foot, height, width, shade, shown, blade_seed);
             }

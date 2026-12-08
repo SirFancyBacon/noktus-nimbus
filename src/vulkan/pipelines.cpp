@@ -96,7 +96,7 @@ Pipelines::Pipelines(VkDevice device, VkPhysicalDevice physical, std::filesystem
             Module(k_smaa_blend_frag, sizeof(k_smaa_blend_frag));
     }
 
-    std::array<VkDescriptorSetLayoutBinding, 12> bindings = {};
+    std::array<VkDescriptorSetLayoutBinding, 13> bindings = {};
     bindings[0].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
     bindings[0].descriptorCount = 1;
     bindings[0].stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
@@ -144,6 +144,10 @@ Pipelines::Pipelines(VkDevice device, VkPhysicalDevice physical, std::filesystem
     bindings[11].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
     bindings[11].descriptorCount = 1;
     bindings[11].stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
+    bindings[12].binding = 12; // a path's map (MeshDraw::path_map)
+    bindings[12].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+    bindings[12].descriptorCount = 1;
+    bindings[12].stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
     VkDescriptorSetLayoutCreateInfo layout = {VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
     layout.flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR;
     layout.bindingCount = static_cast<std::uint32_t>(bindings.size());
@@ -592,8 +596,8 @@ void Pipelines::MakeShadowPipeline(VkPhysicalDevice physical) {
     Check(vkCreateGraphicsPipelines(device_, cache_, 1, &info, nullptr, &occlusion_depth_), "vkCreateGraphicsPipelines");
 
     // The ground grass grows from (ground_map.vert, ground_map.frag): the casters' vertices and albedo, the highest surface nearest, its colour beside.
-    // The albedo, and the layer above's depth for a layer peeled beneath it (kGroundPeel).
-    std::array<VkDescriptorSetLayoutBinding, 2> ground_bindings = {};
+    // The albedo, the layer above's depth for a layer peeled beneath it (kGroundPeel), and a path's map (kGroundPath).
+    std::array<VkDescriptorSetLayoutBinding, 3> ground_bindings = {};
     for (std::uint32_t i = 0; i < ground_bindings.size(); i++) {
         ground_bindings[i].binding = i;
         ground_bindings[i].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;

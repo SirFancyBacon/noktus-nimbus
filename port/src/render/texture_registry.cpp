@@ -4,6 +4,7 @@
 // clang-format on
 
 #include "render/texture_registry.hpp"
+#include "render/path_map.hpp"
 
 #include <algorithm>
 #include <array>
@@ -736,6 +737,11 @@ bool PortLoadBakedTexture(std::string_view document, std::string_view name, unsi
             return false;
         }
         const std::string relative = level_path.get<std::string>();
+        if (level == 0) {
+            const std::string first = parent + relative;
+            const std::size_t dot = first.rfind('.');
+            out.picture = dot != std::string::npos && first.find('/', dot) == std::string::npos ? first.substr(0, dot) : first;
+        }
         if (relative.empty() || relative.front() == '/' || relative.contains('\\') || relative.contains(':') ||
             relative.contains("../") || relative == ".." || relative.starts_with("./")) {
             error = "unsafe baked level path " + relative;
@@ -996,6 +1002,11 @@ unsigned PortCreateTexture(const PortDecodedTexture &decoded, PortTextureOwner o
         }
         if (decoded.surface_maps && entry.texture != gfx::kNullTexture) {
             NoktusTextureSurfaceMaps(entry.texture, decoded.surface_maps);
+        }
+        // A path's ground (world::grass's document): its map worked out from its first level, for Noktus to draw it with depth and a soft edge.
+        if (entry.texture != gfx::kNullTexture && decoded.format == gfx::TextureFormat::Rgba8 && !decoded.levels.empty() && !decoded.picture.empty() &&
+            render::IsPathPicture(decoded.picture)) {
+            NoktusTexturePath(entry.texture, decoded.levels[0], desc.width, desc.height);
         }
     }
     if (decoded.format == gfx::TextureFormat::Index8) {

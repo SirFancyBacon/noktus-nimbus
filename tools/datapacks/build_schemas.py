@@ -1389,11 +1389,13 @@ add(gameplay(
 
 add(gameplay(
     "grass", "Noktus grass",
-    "gameplay/visuals/grass.json: how tall ground grass grows in each town, in metres (world::grass::Load); it grows where the ground's colour is grass's. A town left out grows it 0.25 m tall; 0 grows none. docs/GRASS.md.",
+    "gameplay/visuals/grass.json: how tall ground grass grows in each town, in metres (world::grass::Load); it grows where the ground's colour is grass's. A town left out grows it 0.25 m tall; 0 grows none. And the pictures that are paths' ground laid over the grass, drawn with depth and a soft edge. docs/GRASS.md.",
     {"towns": {"type": "array", "items": obj({
         "town": {"$ref": "#/$defs/georama_town", "description": "Each once."},
         "height": {"description": "Metres, 0 to 1.5; 0 none.", "type": "number", "minimum": 0, "maximum": 1.5},
-    }, ["town", "height"])}}, []))
+    }, ["town", "height"])},
+     "paths": {"description": "Pictures that are paths' ground (a dirt patch laid over the grass, its edge its alpha), by their first level's path without its extension, as packs name pictures (export-png). Each once.", "type": "array", "uniqueItems": True,
+               "items": {"type": "string", "pattern": "^[^\\\\:]+$", "minLength": 1}}}, []))
 
 
 # ---- the packs' own files ----

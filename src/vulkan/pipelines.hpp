@@ -91,6 +91,8 @@ constexpr std::uint32_t kObjectFogged = 4;
 constexpr std::uint32_t kObjectTextured = 8;
 constexpr std::uint32_t kObjectScreenUv = 16;
 constexpr std::uint32_t kObjectWorldUv = 32;
+constexpr std::uint32_t kObjectPathDepth = 262144;       // and its place in the eye's space is known (mesh.vert's v_eye): seen with depth
+constexpr std::uint32_t kObjectPath = 131072;            // a path's ground (MeshDraw::path_map, binding 12): seen with depth, its edge soft
 constexpr std::uint32_t kObjectFoliage = 65536;          // lit, a plant's leaves (MeshDraw::foliage): light wraps round and through them
 constexpr std::uint32_t kObjectVertexOcclusion = 32768; // lit, its vertices' baked occlusion (MeshDraw::vertex_occlusion) taking its ambient down
 constexpr std::uint32_t kObjectDetailOcclusion = 16384; // lit, with an occlusion map (MeshDraw::detail_occlusion, binding 10) taking its ambient down
@@ -167,6 +169,7 @@ constexpr std::uint32_t kGroundCutout = 1;
 constexpr std::uint32_t kGroundVertexColors = 2;
 constexpr std::uint32_t kGroundNoTextureAlpha = 4;
 constexpr std::uint32_t kGroundBlackIsClear = 8;
+constexpr std::uint32_t kGroundPath = 32; // a path (MeshDraw::path_map, binding 2): its dirt where it covers at least half (path.glsl)
 constexpr std::uint32_t kGroundPeel = 16; // a layer beneath another: only what lies tint[3] (of the depth's span) below the layer above
 // Ground grass's blades from one level of that map (grass.comp's Level, std140): a uniform buffer, kGrassLevelBytes apart.
 struct GrassLevel {
