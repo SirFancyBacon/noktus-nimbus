@@ -187,9 +187,10 @@ constexpr std::uint32_t kBladeVertices = 8;       // grass.comp's: a clump of tw
 constexpr std::uint32_t kBladeIndices = 12;
 constexpr std::uint32_t kMostThinBlades = 131072; // thin blades round the player, solid
 constexpr std::uint32_t kThinVertices = 5;        // two at its foot, two at its middle, its tip
+constexpr VkDeviceSize  kThinRecordBytes = 48;    // a thin blade's record (grass.comp, mesh.vert's Blade)
 constexpr std::uint32_t kThinIndices = 9;
 constexpr float         kGrassFull = 30.0f;       // metres round the player within which the blades are all there (the owner: always visible)
-constexpr float         kGrassCameraFull = 11.0f; // and round the camera, without a player (Georama's view)
+constexpr float         kGrassCameraFull = 11.0f; // and round the camera, where there's no player (Georama grows none: world::grass)
 constexpr float         kGrassHandOver = 12.0f;   // metres beyond, over which blades leave one by one and cards come in
 // Where the grass is pressed aside (trail.comp): a map 32 m across round the player at 12.5 cm a texel, easing back with this time constant.
 constexpr std::uint32_t kTrailSize = 256;
@@ -1414,12 +1415,10 @@ public:
         known_meshes_[id] = {kVertices, 1.0f, anywhere};
         grass_mesh_ = id;
 
+        // The thin blades' records (mesh.vert's PULLED builds each blade's five corners from its own), not their vertices.
         constexpr std::uint32_t kThin = kMostThinBlades * kThinVertices;
         Mesh blades;
-        blades.vertices = gpu_.MakeBuffer(static_cast<VkDeviceSize>(kThin) * sizeof(GpuVertex3D), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
-                                          Gpu::Placement::Device);
-        blades.previous = gpu_.MakeBuffer(static_cast<VkDeviceSize>(kThin) * 3 * sizeof(float), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
-                                          Gpu::Placement::Device);
+        blades.vertices = gpu_.MakeBuffer(static_cast<VkDeviceSize>(kMostThinBlades) * kThinRecordBytes, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, Gpu::Placement::Device);
         blades.vertex_count = kThin;
         std::vector<std::uint32_t> thin(static_cast<std::size_t>(kMostThinBlades) * kThinIndices);
         for (std::uint32_t blade = 0; blade < kMostThinBlades; blade++) {
@@ -4520,8 +4519,11 @@ private:
             dependency.pMemoryBarriers = &barrier;
             vkCmdPipelineBarrier2(commands, &dependency);
         };
-        // The frames before have drawn from the mesh (and DC_GRASS_TRACE copied its counts): done with it before it's written again.
-        memory(VK_PIPELINE_STAGE_2_VERTEX_ATTRIBUTE_INPUT_BIT | VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT | VK_PIPELINE_STAGE_2_TRANSFER_BIT, 0,
+        // The frames before have drawn from the meshes (the cards' streams, the thin blades' records in the vertex shader) and DC_GRASS_TRACE
+        // copied their counts: done with them before they're written again.
+        memory(VK_PIPELINE_STAGE_2_VERTEX_ATTRIBUTE_INPUT_BIT | VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT |
+                   VK_PIPELINE_STAGE_2_TRANSFER_BIT,
+               0,
                VK_PIPELINE_STAGE_2_TRANSFER_BIT | VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT | VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
         const VkDrawIndexedIndirectCommand none = {0, 1, 0, 0, 0};
         vkCmdUpdateBuffer(commands, grass_draw_.buffer, 0, sizeof(none), &none);
@@ -4638,7 +4640,7 @@ private:
                                                                     {grass_draw_.buffer, 0, VK_WHOLE_SIZE},
                                                                     {frame.grass_levels.buffer, which * kGrassLevelBytes, sizeof(GrassLevel)},
                                                                     {thin.vertices.buffer, 0, VK_WHOLE_SIZE},
-                                                                    {thin.previous.buffer, 0, VK_WHOLE_SIZE},
+                                                                    {thin.vertices.buffer, 0, VK_WHOLE_SIZE}, // binding 8, which the blades' records leave unread
                                                                     {grass_blades_draw_.buffer, 0, VK_WHOLE_SIZE}}};
             Material gusty;
             gusty.wrap_u = gusty.wrap_v = Wrap::Repeat;
@@ -4680,9 +4682,12 @@ private:
         }
         grass_time_before_ = now;
         grass_wind_before_ = speed;
+        // Made for the draws: the cards' streams, the thin blades' records (read by the vertex shader), the indirect counts and their trace's copy.
         memory(VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT,
-               VK_PIPELINE_STAGE_2_VERTEX_ATTRIBUTE_INPUT_BIT | VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT | VK_PIPELINE_STAGE_2_TRANSFER_BIT,
-               VK_ACCESS_2_VERTEX_ATTRIBUTE_READ_BIT | VK_ACCESS_2_INDIRECT_COMMAND_READ_BIT | VK_ACCESS_2_TRANSFER_READ_BIT);
+               VK_PIPELINE_STAGE_2_VERTEX_ATTRIBUTE_INPUT_BIT | VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT |
+                   VK_PIPELINE_STAGE_2_TRANSFER_BIT,
+               VK_ACCESS_2_VERTEX_ATTRIBUTE_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_READ_BIT | VK_ACCESS_2_INDIRECT_COMMAND_READ_BIT |
+                   VK_ACCESS_2_TRANSFER_READ_BIT);
         static const bool tracing = [] {
             const char *value = std::getenv("DC_GRASS_TRACE");
             return value != nullptr && value[0] == '1';
@@ -8673,7 +8678,7 @@ private:
         const float mip_bias = object != nullptr && taa_ && drawing_to_ == TextureId::None && !drawing_interface_ && !split_ ? taa_mip_bias_ : 0.0f;
         VkDescriptorImageInfo descriptor = {pipelines_.SamplerFor(material, object != nullptr ? std::min(anisotropy_.load(), gpu_.MostAnisotropy()) : 0, mip_bias), image.view,
                                             image.surface || refracting_ ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
-        std::array<VkWriteDescriptorSet, 11> writes = {};
+        std::array<VkWriteDescriptorSet, 12> writes = {};
         writes[0] = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
         writes[0].descriptorCount = 1;
         writes[0].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
@@ -8775,6 +8780,15 @@ private:
             writes[written].descriptorCount = 1;
             writes[written].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
             writes[written].pImageInfo = &occluding;
+            written++;
+        }
+        const VkDescriptorBufferInfo records = {pulled_records_, 0, VK_WHOLE_SIZE};
+        if (pulled_records_ != VK_NULL_HANDLE) {
+            writes[written] = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
+            writes[written].dstBinding = 11;
+            writes[written].descriptorCount = 1;
+            writes[written].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+            writes[written].pBufferInfo = &records;
             written++;
         }
         pipelines_.PushDescriptors()(frame.commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelines_.Layout(), 0, written, writes.data());
@@ -8889,8 +8903,10 @@ private:
         VkDescriptorBufferInfo binding = {Objects().buffer, object * kObjectStride, sizeof(ObjectConstants)};
         const MotionUse        motion = refract ? MotionUse{} : MotionFor(classed, material, draw.rebuilt);
 
+        // Ground grass's thin blades are built from their records: no streams, the records bound instead (BindSurface).
+        const bool pulled = grass_blades_mesh_ != MeshId::None && draw.mesh == grass_blades_mesh_;
         vkCmdBindPipeline(frame.commands, VK_PIPELINE_BIND_POINT_GRAPHICS,
-                          pipelines_.For(material, false, true, drawing_interface_ && drawing_to_ == TextureId::None, motion.role, refract));
+                          pipelines_.For(material, false, true, drawing_interface_ && drawing_to_ == TextureId::None, motion.role, refract, pulled));
         Pipelines::SetDrawState(frame.commands, material);
         const auto bind_vertices = [&](MotionRole role) {
             if (role != MotionRole::None) {
@@ -8902,9 +8918,13 @@ private:
                 vkCmdBindVertexBuffers(frame.commands, 0, 1, &vertices, &vertex_offset);
             }
         };
-        bind_vertices(motion.role);
+        if (!pulled) {
+            bind_vertices(motion.role);
+        }
         vkCmdBindIndexBuffer(frame.commands, indices, index_offset, VK_INDEX_TYPE_UINT32);
+        pulled_records_ = pulled ? vertices : VK_NULL_HANDLE;
         BindSurface(frame, material, textured, image, classed, &binding, nullptr, nullptr, false, motion);
+        pulled_records_ = VK_NULL_HANDLE;
         detail_image_ = nullptr;
         occlusion_image_ = nullptr;
         if (grass_mesh_ != MeshId::None && (draw.mesh == grass_mesh_ || draw.mesh == grass_blades_mesh_)) {
@@ -9810,9 +9830,9 @@ private:
     ShadowMap                             shelter_map_;        // the wind's shelter (RenderShelter), made when first drawn
     // The near level's blades, a clump a 25 cm texel, out to 64 m from the camera (beyond where they're all there round the player, and their hand-over);
     // the far level's cards, at a metre, out to 250 m.
-    std::array<GroundLevel, 3>            ground_ = {{{.size = 512, .reach = 64.0f, .above = 50.0f, .below = 50.0f, .from = 0.0f, .to = 60.0f, .per_texel = 1.0f, .most_here = 16, .blades = true},
+    std::array<GroundLevel, 3>            ground_ = {{{.size = 512, .reach = 64.0f, .above = 50.0f, .below = 50.0f, .from = 0.0f, .to = 60.0f, .per_texel = 1.0f, .most_here = 12, .blades = true},
                                                       {.size = 512, .reach = 256.0f, .above = 150.0f, .below = 150.0f, .from = 0.0f, .to = 250.0f, .per_texel = 16.0f, .most_here = 4},
-                                                      {.size = 512, .reach = 64.0f, .above = 50.0f, .below = 50.0f, .from = 0.0f, .to = 60.0f, .per_texel = 1.0f, .most_here = 16, .blades = true, .beneath = 0}}};
+                                                      {.size = 512, .reach = 64.0f, .above = 50.0f, .below = 50.0f, .from = 0.0f, .to = 60.0f, .per_texel = 1.0f, .most_here = 12, .blades = true, .beneath = 0}}};
     std::array<Image, 2>                  trail_;              // where the grass is pressed (RunTrail): this tick's and the tick before's
     std::uint32_t                         trail_now_ = 0;
     std::atomic<int>                      vegetation_distance_ = 1; // SetVegetationDistance
@@ -9831,6 +9851,7 @@ private:
     TextureId                             gust_field_ = TextureId::None;    // the wind's gusts (GustField)
     MeshId                                grass_blades_mesh_ = MeshId::None; // the thin blades round the player (MakeGrassMesh)
     Buffer                                grass_blades_draw_;
+    VkBuffer                              pulled_records_ = VK_NULL_HANDLE; // RecordMesh's thin grass blades' records, for BindSurface
     Buffer                                grass_draw_;         // its indirect draw: as many blades as were made
     bool                                  grass_recorded_ = false; // the tick being described has its grass draw
     ShelterPlace                          shelter_drawn_;      // where it was last drawn

@@ -393,7 +393,8 @@ public:
      * Depth, culling and the stencil come from the material with each draw: see SetDrawState. In the interface's target (interface) alpha adds up as
      * coverage, so that the target can be laid over the scene; only the blends InterfaceHolds says can go there.
      */
-    VkPipeline                    For(const Material &material, bool lines, bool mesh, bool interface = false, MotionRole motion = MotionRole::None, bool refracts = false);
+    VkPipeline                    For(const Material &material, bool lines, bool mesh, bool interface = false, MotionRole motion = MotionRole::None, bool refracts = false,
+                                      bool pulled = false);
     /** Whether a blend can be drawn into the interface's target and give, laid over the scene, what drawing onto the scene gives. */
     static bool                   InterfaceHolds(Blend blend);
     /** Lays the interface's target over the scene, leaving the scene's alpha; with motion, raising reactive where it covers. */
@@ -473,7 +474,8 @@ public:
     PFN_vkCmdPushDescriptorSetKHR PushDescriptors() const { return push_descriptors_; }
 
 private:
-    using PipelineKey = std::tuple<Blend, bool, bool, bool, bool, MotionRole, bool>; // blend, writes colour, lines, mesh, the interface's target, motion, refracts
+    // blend, writes colour, lines, mesh, the interface's target, motion, refracts, pulled (ground grass's blades built from records: mesh.vert's PULLED)
+    using PipelineKey = std::tuple<Blend, bool, bool, bool, bool, MotionRole, bool, bool>;
     static constexpr unsigned kMostMakers = 8;
     using SamplerKey = std::tuple<Filter, Wrap, Wrap, int, int>; // and the mip bias, in eighths
 
@@ -506,6 +508,8 @@ private:
     VkShaderModule                    interface_module_ = VK_NULL_HANDLE;
     VkShaderModule                    vertex_motion_module_ = VK_NULL_HANDLE; // the same, writing motion
     VkShaderModule                    mesh_motion_module_ = VK_NULL_HANDLE;
+    VkShaderModule                    mesh_pulled_module_ = VK_NULL_HANDLE;
+    VkShaderModule                    mesh_pulled_motion_module_ = VK_NULL_HANDLE;
     VkShaderModule                    fragment_motion_module_ = VK_NULL_HANDLE;
     VkShaderModule                    mesh_fragment_motion_module_ = VK_NULL_HANDLE;
     VkShaderModule                    mesh_fragment_refract_module_ = VK_NULL_HANDLE; // water's: draw2d.frag drawing from what's behind it (MeshDraw::refracts)

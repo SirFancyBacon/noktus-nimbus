@@ -27,7 +27,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 - Mods can give characters' and monsters' attacks, and monsters' bodies, capsules as well as spheres: a hit along a blade or a limb,
   between two of its model's points.
 - Real grass on the towns' fields: thin blades round you, a field of it out to the horizon, swaying in gusts that sweep across it and
-  parting where you, the villagers and monsters walk and where a sword swings through it. Dirt, paths and stone stay bare. Display: Grass and
+  parting where you, the villagers and monsters walk and where a sword swings through it (none in Georama for now). Dirt, paths and
+  stone stay bare. Display: Grass and
   Grass Distance, set by the Quality presets (off on Low). Mods can set how tall it grows in each town (docs/GRASS.md).
 - Enhanced cloth blows in each place's own wind: the towns' as before, Queens and Muska Lacka windier and Matataki calmer, a breeze
   in Wise Owl Forest, where cloth hung still; none on the moon. Under a roof, or in the lee of a house, a wall or a cliff, it barely

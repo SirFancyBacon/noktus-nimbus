@@ -17,7 +17,7 @@ void Load();
 /** A town's grass height in metres, by the Georama's number; 0 for none. */
 float TownHeight(int town);
 
-/** The grass height where the game is now, in metres: a town's, or 0 (dungeons and interiors grow none yet). */
+/** The grass height where the game is now, in metres: a town's, or 0 (Georama's view, dungeons and interiors grow none yet). */
 float HeightHere();
 
 } // namespace dc::world::grass

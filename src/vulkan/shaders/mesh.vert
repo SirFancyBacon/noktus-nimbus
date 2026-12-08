@@ -1,6 +1,74 @@
 #version 450
 #extension GL_GOOGLE_include_directive : require
 
+#ifdef PULLED
+// Ground grass's thin blades (grass.comp): no vertex streams, each blade a record its five corners are built from, as Ghost of Tsushima draws its
+// grass: five times less for the GPU to write and read than the corners themselves.
+struct Blade {
+    vec4 foot_width;  // its foot in the world; its width there
+    uint side;        // across it, x and z, as halves
+    uint color;       // its colour at its middle, halved, as unorm bytes
+    uint tip_now;     // where its tip stands from its foot, now: x and y as halves
+    uint tip_now_z;   // and z, and the frame before's x
+    uint tip_before;  // the frame before's y and z
+    uint mid_now;     // its middle, likewise
+    uint mid_now_z;
+    uint mid_before;
+};
+layout(std430, set = 0, binding = 11) readonly buffer Blades {
+    Blade blades[];
+};
+vec3  a_position;
+vec3  a_normal;
+vec2  a_uv;
+vec4  a_color;
+float a_occlusion;
+#ifdef MOTION
+vec3 a_previous_position;
+#endif
+
+// A corner of its blade (0 and 1 the foot, 2 and 3 the middle, 4 the tip), and where the frame before drew it.
+void Pull() {
+    const uint  index = uint(gl_VertexIndex);
+    const Blade blade = blades[index / 5u];
+    const uint  corner = index % 5u;
+    const vec3  foot = blade.foot_width.xyz;
+    const vec2  across = unpackHalf2x16(blade.side);
+    const vec3  side = vec3(across.x, 0.0, across.y) * (0.5 * blade.foot_width.w);
+    const vec2  tip_xy = unpackHalf2x16(blade.tip_now);
+    const vec2  tip_z = unpackHalf2x16(blade.tip_now_z);
+    const vec2  tip_before_yz = unpackHalf2x16(blade.tip_before);
+    const vec2  mid_xy = unpackHalf2x16(blade.mid_now);
+    const vec2  mid_z = unpackHalf2x16(blade.mid_now_z);
+    const vec2  mid_before_yz = unpackHalf2x16(blade.mid_before);
+    const vec3  tip = foot + vec3(tip_xy, tip_z.x);
+    const vec3  tip_before = foot + vec3(tip_z.y, tip_before_yz);
+    const vec3  mid = foot + vec3(mid_xy, mid_z.x);
+    const vec3  mid_before = foot + vec3(mid_z.y, mid_before_yz);
+    const float sign = (corner & 1u) == 0u ? -1.0 : 1.0;
+    vec3        before;
+    if (corner < 2u) {
+        a_position = foot + side * sign;
+        before = a_position;
+    } else if (corner < 4u) {
+        a_position = mid + side * (0.64 * sign);
+        before = mid_before + side * (0.64 * sign);
+    } else {
+        a_position = tip;
+        before = tip_before;
+    }
+    // Mostly up, as the ground under it is lit, turned a little the way the blade faces (square to its side).
+    a_normal = normalize(vec3(0.0, 1.0, 0.0) + 0.4 * vec3(across.y, 0.0, -across.x));
+    a_uv = vec2(0.5);
+    // Dark at its foot, its colour at its middle, lighter and yellower at its tip.
+    const vec3 middle = unpackUnorm4x8(blade.color).rgb * 2.0;
+    a_color = vec4(corner < 2u ? middle * 0.74 : corner < 4u ? middle : middle * vec3(1.28, 1.26, 1.05), 1.0);
+    a_occlusion = corner < 2u ? 0.7 : corner < 4u ? 0.9 : 1.0;
+#ifdef MOTION
+    a_previous_position = before;
+#endif
+}
+#else
 layout(location = 0) in vec3 a_position;
 layout(location = 1) in vec3 a_normal;
 layout(location = 2) in vec2 a_uv;
@@ -8,6 +76,7 @@ layout(location = 3) in vec4 a_color;
 layout(location = 5) in float a_occlusion; // baked from its surroundings, 1 open
 #ifdef MOTION
 layout(location = 4) in vec3 a_previous_position; // where this frame's frame before drew the vertex, in the object
+#endif
 #endif
 
 #include "object.glsl"
@@ -37,6 +106,9 @@ layout(location = 4) out vec4 v_previous; // the frame before's clip
 #endif
 
 void main() {
+#ifdef PULLED
+    Pull();
+#endif
     vec4 position = vec4(a_position, 1.0);
     vec4 clip = object.mvp * position;
     v_clip = (object.flags & kObjectClipped) != 0u ? dot(object.previous_mvp[0], position) : 1.0;

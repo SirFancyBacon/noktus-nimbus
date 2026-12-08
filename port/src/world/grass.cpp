@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "editloop.hpp"
+#include "editmapscript.hpp"
 #include "main.hpp"
 #include "platform/native_config.hpp"
 #include "world/ids.hpp"
@@ -65,7 +66,16 @@ float TownHeight(int town) {
 }
 
 float HeightHere() {
-    return game::mode == game::GAME_MODE_EDIT ? TownHeight(game::NowEditMap) : 0.0f;
+    if (game::mode != game::GAME_MODE_EDIT) {
+        return 0.0f;
+    }
+    // None in Georama for now (the owner, 2026-12-07: it doesn't look right from its view), nor its menus.
+    const int town_mode = game::GameMode;
+    if (town_mode == game::ED_MODE_GEORAMA || town_mode == game::ED_MODE_GEORAMA_MENU_INIT || town_mode == game::ED_MODE_GEORAMA_MENU ||
+        town_mode == game::ED_MODE_RETURN_MENU_GEORAMA) {
+        return 0.0f;
+    }
+    return TownHeight(game::NowEditMap);
 }
 
 } // namespace dc::world::grass

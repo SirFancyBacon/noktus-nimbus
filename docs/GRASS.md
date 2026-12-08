@@ -21,21 +21,25 @@ once):
 
 | Level | Across | Texel | Grows |
 |---|---|---|---|
-| Near | 128 m | 25 cm | a clump of 16 thin blades a texel |
+| Near | 128 m | 25 cm | a clump of 12 thin blades a texel |
 | Beneath | 128 m | 25 cm | the same, from the highest ground at least 2 m under the near level's: under arches, bridges, overhangs |
 | Far | 512 m | 1 m | clumps of two crossed cards of the grass picture |
 
 ## Near and far
 
 - Within the full distance of the player (Grass Distance: Near 20 m, Medium 30 m, Far 40 m) all the thin blades stand, however the camera
-  moves; further from the camera a clump keeps fewer, each wider, too thin for one to be seen going (never narrower than a pixel).
+  moves; past 8 m from the camera a clump keeps fewer, each wider, too thin for one to be seen going, and never narrower than two pixels: a
+  sliver of a pixel costs a whole 2x2 block of the GPU's shading for little drawn.
 - Over the 12 m beyond it, the blades leave one by one and the far cards come in, their blades dissolving one by one (each blade of the grass
   picture has its own alpha; the clump's vertices' alpha is the cut-off).
 - The cards thin with the camera's distance as the square of it, each wider by its root, so the field is as thick to see; they sink away at
   the far reach (Near 120 m, Medium and Far 250 m), where the fog takes over.
-- Without a player (Georama's view) the same holds round the camera at 11 m: the town from above is cards.
+- Without a player the same holds round the camera at 11 m. Georama grows none for now (`world::grass::HeightHere`): from its view it
+  doesn't look right yet.
 
 Every blade's place, height, turn and lean come from a hash of where it is in the world, so the grass stays put as the maps follow the camera.
+A thin blade is written as a 48-byte record (its foot, width, side, colour, and its bent middle and tip, now and the frame before, as halves),
+which the screen's vertex shader builds its five corners from (`mesh.vert`'s PULLED), as Ghost of Tsushima draws its grass.
 Thin blades are dark at their foot, the ground's colour at their middle, lighter and yellower at their tip; the cards' picture (`GrassPicture`,
 56 thin curved blades, made in code: the project's own) the same. Both are drawn as any lit surface of the scene, lit as leaves (foliage), in
 the ground's own light, with motion vectors from where the frame before drew each blade.
@@ -73,6 +77,7 @@ medium, Ultra far. A `config.json` saved before grass takes the preset its other
 - `DC_GRASS=1` or `0` over the Grass row.
 - `DC_GRASS_TRACE=1`: every 300 frames the most card clumps and thin blades a frame made.
 
-Measured 2026-12-07 on the RTX 3070 at 1080p in Matataki's field (SMAA): about 52,000 thin blades and 3,000 card clumps, about 1 ms of GPU
-(the blades' drawing 0.6, the maps and the compute 0.45, most of that writing each blade's five vertices). Thin blades want TAA or a sharp
-anti-aliasing: SMAA can't smooth what's thinner than a pixel.
+Measured 2026-12-07 on the RTX 3070 at 1080p in Matataki's field (SMAA): about 21,500 thin blades and 3,200 card clumps, about 0.55 ms of
+GPU (the maps and the compute about 0.1, the blades' drawing the rest, nearly all of it their pixels' shading: with no pixels, their drawing
+costs about 0.15). Before records and the thinning from 8 m, 52,000 blades took 1.15 ms. Thin blades want TAA or a sharp anti-aliasing: SMAA
+can't smooth what's thinner than a pixel.

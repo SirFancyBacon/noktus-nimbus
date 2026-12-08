@@ -34,8 +34,19 @@ struct Indirect {
 layout(std430, set = 0, binding = 2) writeonly buffer CardVertices { Vertex card_vertices[]; };
 layout(std430, set = 0, binding = 3) writeonly buffer CardPrevious { float card_previous[]; };
 layout(std430, set = 0, binding = 4) buffer CardDraw { Indirect card_draw; };
-layout(std430, set = 0, binding = 7) writeonly buffer ThinVertices { Vertex thin_vertices[]; };
-layout(std430, set = 0, binding = 8) writeonly buffer ThinPrevious { float thin_previous[]; };
+// A thin blade's record, which the screen builds its five corners from (mesh.vert's PULLED, the same layout): 48 bytes, not 320 of corners.
+struct Blade {
+    vec4 foot_width;
+    uint side;       // across it, x and z, as halves
+    uint color;      // at its middle, halved, as unorm bytes
+    uint tip_now;    // its tip from its foot, now: x, y
+    uint tip_now_z;  // z; the frame before's x
+    uint tip_before; // the frame before's y, z
+    uint mid_now;    // its middle, likewise
+    uint mid_now_z;
+    uint mid_before;
+};
+layout(std430, set = 0, binding = 7) writeonly buffer ThinBlades { Blade thin_blades[]; };
 layout(std430, set = 0, binding = 9) buffer ThinDraw { Indirect thin_draw; };
 
 layout(std140, set = 0, binding = 6) uniform Level {
@@ -57,7 +68,6 @@ layout(std140, set = 0, binding = 6) uniform Level {
 
 const uint  kCardVertices = 8u;   // a clump: two crossed cards of the grass picture
 const uint  kCardIndices = 12u;
-const uint  kThinVertices = 5u;   // a thin blade: two at its foot, two at its middle, its tip
 const uint  kThinIndices = 9u;
 const float kCardWidth = 0.26;    // metres across a clump's card, near
 const float kThinWidth = 0.02;    // metres across a thin blade at its foot, near
@@ -67,6 +77,7 @@ const float kMostBend = 0.6;      // the most of its height the wind takes a bla
 const float kCovered = 0.5;       // metres over its foot that a surface shelters grass from
 const float kWideAtMost = 24.0;   // times as wide as near, a far card at most
 const float kThinWideAtMost = 3.0; // and a thin blade
+const float kThinWhole = 8.0;     // metres from the camera within which a clump keeps all its thin blades
 const float kGrow = 0.25;         // of its share, over which a far clump's blades come in as the camera nears
 const float kStep = 0.4;          // metres the ground may change within a texel before it's a cliff's edge, where nothing grows
 
@@ -179,13 +190,6 @@ float HandedOver(vec2 at, float height_at) {
     return clamp((within - level.zones.x) / max(level.zones.y, 1.0), 0.0, 1.0);
 }
 
-void ThinPut(uint index, vec3 at, vec3 before, vec3 normal, vec3 color, float occlusion) {
-    thin_vertices[index] = Vertex(at.x, at.y, at.z, normal.x, normal.y, normal.z, 0.5, 0.5, color.r, color.g, color.b, 1.0, occlusion);
-    thin_previous[index * 3u] = before.x;
-    thin_previous[index * 3u + 1u] = before.y;
-    thin_previous[index * 3u + 2u] = before.z;
-}
-
 // One thin blade: tapering from its foot, its middle bent a little less than its tip.
 void ThinBlade(uint slot, vec3 foot, float height, float width, vec3 shade, uint seed) {
     const float turn = 6.2831853 * Unit(seed + 5u);
@@ -200,19 +204,14 @@ void ThinBlade(uint slot, vec3 foot, float height, float width, vec3 shade, uint
     const vec3  mid = foot + up * (0.5 * height) + facing * (0.22 * lean);
     const vec2  over_now = Over(now, Pressed(pressed, level.trail, foot), height);
     const vec2  over_before = Over(before, Pressed(pressed_before, level.trail_before, foot), height);
-    const vec3  tip_now = Tip(tip, height, over_now);
-    const vec3  tip_before = Tip(tip, height, over_before);
-    const vec3  mid_now = Tip(mid, height, 0.35 * over_now);
-    const vec3  mid_before = Tip(mid, height, 0.35 * over_before);
-    const vec3  normal = normalize(up + 0.4 * facing);
-    // Dark at its foot, the ground's colour at its middle, lighter and yellower at its tip.
-    const vec3 tip_color = shade * vec3(1.22, 1.2, 1.0);
-    const uint first = slot * kThinVertices;
-    ThinPut(first, foot - side * (0.5 * width), foot - side * (0.5 * width), normal, shade * 0.7, 0.7);
-    ThinPut(first + 1u, foot + side * (0.5 * width), foot + side * (0.5 * width), normal, shade * 0.7, 0.7);
-    ThinPut(first + 2u, mid_now - side * (0.32 * width), mid_before - side * (0.32 * width), normal, shade * 0.95, 0.9);
-    ThinPut(first + 3u, mid_now + side * (0.32 * width), mid_before + side * (0.32 * width), normal, shade * 0.95, 0.9);
-    ThinPut(first + 4u, tip_now, tip_before, normal, tip_color, 1.0);
+    const vec3  tip_now = Tip(tip, height, over_now) - foot;
+    const vec3  tip_before = Tip(tip, height, over_before) - foot;
+    const vec3  mid_now = Tip(mid, height, 0.35 * over_now) - foot;
+    const vec3  mid_before = Tip(mid, height, 0.35 * over_before) - foot;
+    // Its colour at its middle: the screen darkens its foot and lightens and yellows its tip from it.
+    thin_blades[slot] = Blade(vec4(foot, width), packHalf2x16(side.xz), packUnorm4x8(vec4(clamp(shade * 0.95 * 0.5, 0.0, 1.0), 1.0)),
+                              packHalf2x16(tip_now.xy), packHalf2x16(vec2(tip_now.z, tip_before.x)), packHalf2x16(tip_before.yz),
+                              packHalf2x16(mid_now.xy), packHalf2x16(vec2(mid_now.z, mid_before.x)), packHalf2x16(mid_before.yz));
 }
 
 void Card(uint first, vec3 foot, vec3 side, vec3 top_now, vec3 top_before, vec3 normal, vec3 shade, float shown) {
@@ -330,7 +329,9 @@ void main() {
             }
             const float handed_here = HandedOver(at, centre_height);
             // Fewer further from the camera, as the square of the distance past its whole, each wider by the root.
-            const float thinning = distance <= whole ? 1.0 : (whole * whole) / (distance * distance);
+            // The thin blades from nearer: each costs its pixels' shading.
+            const float from = thin ? kThinWhole * metre : whole;
+            const float thinning = distance <= from ? 1.0 : (from * from) / (distance * distance);
             float       width;
             float       shown = 1.0;
             if (thin) {
@@ -340,8 +341,9 @@ void main() {
                     continue;
                 }
                 width = kThinWidth * metre * (0.7 + 0.6 * Unit(blade_seed + 6u)) * min(sqrt(1.0 / max(thinning, 1e-4)), kThinWideAtMost);
-                // Never narrower than a pixel: thinner, no edge smoothing (SMAA least of all) keeps it from flickering.
-                width = max(width, level.zones.z * distance);
+                // Never narrower than two pixels: thinner, no edge smoothing (SMAA least of all) keeps it from flickering, and a sliver of a pixel costs
+                // the GPU a whole 2x2 block of its shading for little of it drawn.
+                width = max(width, 2.0 * level.zones.z * distance);
             } else {
                 // Cards: come in across the hand-over, their blades one by one; fewer and wider with the camera's distance.
                 const float share = level.range.w * thinning - float(k);

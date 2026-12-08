@@ -66,6 +66,19 @@ foreach(shader draw2d.vert draw2d.frag mesh.vert interface.frag)
         DEPENDS src/vulkan/shaders/${shader} src/vulkan/shaders/colour.glsl src/vulkan/shaders/object.glsl src/vulkan/shaders/lights.glsl)
     list(APPEND NOKTUS_SHADERS ${NOKTUS_SHADER_DIR}/${symbol}_motion.h)
 endforeach()
+# Meshes' vertex shader building ground grass's thin blades from their records (PULLED), with and without motion.
+foreach(variant mesh_vert_pulled mesh_vert_pulled_motion)
+    set(defines -DPULLED)
+    if(variant STREQUAL "mesh_vert_pulled_motion")
+        list(APPEND defines -DMOTION)
+    endif()
+    add_custom_command(
+        OUTPUT ${NOKTUS_SHADER_DIR}/${variant}.h
+        COMMAND ${GLSLANG_VALIDATOR} -V --target-env vulkan1.3 --quiet ${defines} --vn k_${variant} -o ${NOKTUS_SHADER_DIR}/${variant}.h
+                ${CMAKE_CURRENT_SOURCE_DIR}/src/vulkan/shaders/mesh.vert
+        DEPENDS src/vulkan/shaders/mesh.vert src/vulkan/shaders/colour.glsl src/vulkan/shaders/object.glsl src/vulkan/shaders/lights.glsl)
+    list(APPEND NOKTUS_SHADERS ${NOKTUS_SHADER_DIR}/${variant}.h)
+endforeach()
 # The shadow's fragment shader writing ambient occlusion's mask of characters as well.
 add_custom_command(
     OUTPUT ${NOKTUS_SHADER_DIR}/shadow_frag_mask.h
