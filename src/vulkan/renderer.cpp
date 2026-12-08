@@ -199,6 +199,8 @@ constexpr float         kTrailReach = 16.0f;
 constexpr float         kTrailEase = 0.6f;       // seconds
 constexpr std::size_t   kMostPushes = 128;
 constexpr float         kGrassReachUp = 0.45f;  // metres over the ground grass reaches, for what presses it
+constexpr float         kGrassRoughness = 0.7f;  // the blades' surface and how much of a highlight they take (MeshDraw::roughness,
+constexpr float         kGrassSpecular = 0.25f;  // specular): a soft sheen, never washing them white at a grazing look
 constexpr std::uint32_t kGrassPictureSize = 256;
 
 // The grass clump's picture: thin blades of different heights, each curving a little, tapering to its tip, darker at its foot and lighter and
@@ -1468,6 +1470,9 @@ public:
         grass.water_pattern = TextureId::None;
         grass.detail_normal = TextureId::None;
         grass.detail_occlusion = TextureId::None;
+        grass.specular = kGrassSpecular;
+        grass.roughness = kGrassRoughness;
+        grass.roughness_map = false;
         grass.first_index = 0;
         grass.index_count = kMostBlades * kBladeIndices;
         Draw(grass);
@@ -5150,6 +5155,8 @@ private:
                        (Detailed(draw) ? kObjectDetail : 0u) | (Occluded(draw) ? kObjectDetailOcclusion : 0u) |
                        (material.lit && draw.vertex_occlusion && occlusion_now_ ? kObjectVertexOcclusion : 0u) |
                        (material.lit && draw.foliage ? kObjectFoliage : 0u) | (material.lit && draw.foliage && draw.volume ? kObjectVolume : 0u) |
+                       (in_scene && material.lit && draw.specular > 0.0f ? kObjectSpecular : 0u) |
+                       (in_scene && material.lit && draw.specular > 0.0f && draw.roughness_map && Occluded(draw) ? kObjectRoughnessMap : 0u) |
                        (Pathed(draw) ? kObjectPath : 0u) |
                        // Lit or not (the towns' baked ground is unlit), its place in the eye's space through the scene's projection, for its depth.
                        (Pathed(draw) && lights_on_ && record.view == light_view_ && record.projection == light_projection_ ? kObjectPathDepth : 0u) |
@@ -5160,6 +5167,8 @@ private:
         object.detail[1] = draw.detail_tiles;
         object.detail[2] = Pathed(draw) ? kPathDepth * (host_.world_units_per_metre > 0.0f ? host_.world_units_per_metre : 1.0f) : 0.0f;
         object.detail[3] = Pathed(draw) ? kPathReach * (host_.world_units_per_metre > 0.0f ? host_.world_units_per_metre : 1.0f) : 0.0f;
+        object.surface[0] = draw.specular;
+        object.surface[1] = std::clamp(draw.roughness, 0.0f, 1.0f);
         if (const std::optional<SwayNow> sway = SwayFor(tick, draw, transform)) {
             object.flags |= kObjectSway;
             object.sway_now[0] = sway->bend_now.x;

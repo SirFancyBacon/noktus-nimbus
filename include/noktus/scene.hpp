@@ -343,6 +343,15 @@ struct MeshDraw {
      * does, its cards cut by their alpha, and, lit as foliage, takes more of the occlusion, its own and the frame's, the sun's light too.
      */
     bool                 volume = false;
+    /**
+     * Lit, in the scene: how much of each light's highlight off its surface it shows (0 none, 1 a non-metal's, as glTF's metallic-roughness
+     * model has it: a sheen on a leaf, a blade of grass), at its roughness, where the light reaches it.
+     */
+    float                specular = 0.0f;
+    /** How rough its surface (glTF's roughness: 0 a mirror, 1 matte), times the occlusion map's green where roughness_map. */
+    float                roughness = 1.0f;
+    /** With detail_occlusion: its green is the surface's roughness (glTF's occlusion, roughness and metal in one picture). */
+    bool                 roughness_map = false;
     /** Its vertices swayed by the wind, as a plant's (Sway); none unless on. Its shadow sways with it. */
     Sway                 sway;
     std::array<float, 4> world_u{};

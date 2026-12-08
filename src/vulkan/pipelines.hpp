@@ -85,6 +85,7 @@ struct ObjectConstants {
     float         sway_now[4];         // with kObjectSway: how far its top goes now, in the object; the height it sways from
     float         sway_before[4];      // the frame before's; how tall it is above that
     float         sway_more[4];        // the wind's time now and the frame before, seconds; its flutter now and the frame before, in the object
+    float         surface[4];          // with kObjectSpecular: its highlights' strength, its roughness
 };
 static_assert(sizeof(ObjectConstants) <= kObjectStride);
 
@@ -95,6 +96,8 @@ constexpr std::uint32_t kObjectTextured = 8;
 constexpr std::uint32_t kObjectScreenUv = 16;
 constexpr std::uint32_t kObjectWorldUv = 32;
 constexpr std::uint32_t kObjectSway = 524288;            // swayed by the wind (MeshDraw::sway, mesh.vert's Swayed)
+constexpr std::uint32_t kObjectSpecular = 2097152;        // lit, in the scene: each light's highlight off it (MeshDraw::specular)
+constexpr std::uint32_t kObjectRoughnessMap = 4194304;    // and its occlusion map's green is its roughness (MeshDraw::roughness_map)
 constexpr std::uint32_t kObjectVolume = 1048576;         // lit as foliage, a volume of leaves (MeshDraw::volume): more of the occlusion
 constexpr std::uint32_t kObjectPathDepth = 262144;       // and its place in the eye's space is known (mesh.vert's v_eye): seen with depth
 constexpr std::uint32_t kObjectPath = 131072;            // a path's ground (MeshDraw::path_map, binding 12): seen with depth, its edge soft

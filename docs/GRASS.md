@@ -42,7 +42,8 @@ A thin blade is written as a 48-byte record (its foot, width, side, colour, and 
 which the screen's vertex shader builds its five corners from (`mesh.vert`'s PULLED), as Ghost of Tsushima draws its grass.
 Thin blades are dark at their foot, the ground's colour at their middle, lighter and yellower at their tip; the cards' picture (`GrassPicture`,
 56 thin curved blades, made in code: the project's own) the same. Both are drawn as any lit surface of the scene, lit as leaves (foliage), in
-the ground's own light, with motion vectors from where the frame before drew each blade.
+the ground's own light, with a soft sheen of the scene's directional lights' highlights (the sun's; a quarter of a leaf's, rough:
+`kGrassSpecular`, `kGrassRoughness`, as a leaf's washed them white at a grazing look), with motion vectors from where the frame before drew each blade.
 
 ## Paths
 

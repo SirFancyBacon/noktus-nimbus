@@ -22,6 +22,7 @@ layout(set = 0, binding = 1) uniform Object {
     vec4 sway_now;        // with kObjectSway: how far its top goes now, in the object; the height it sways from
     vec4 sway_before;     // the frame before's; how tall it is above that
     vec4 sway_more;       // the wind's time now and the frame before, seconds; its flutter now and the frame before, in the object
+    vec4 surface;         // with kObjectSpecular: its highlights' strength, its roughness
 } object;
 
 const uint kObjectLit = 1u;
@@ -33,6 +34,8 @@ const uint kObjectWorldUv = 32u;
 const uint kObjectPath = 131072u;            // lit or not, a path's ground (binding 12, path.glsl): its edge soft, seen with depth (object.detail.z deep)
 const uint kObjectSway = 524288u;            // swayed by the wind (mesh.vert's Swayed)
 const uint kObjectVolume = 1048576u;         // lit as foliage, a volume of leaves: more of the occlusion (draw2d.frag's LinearLight)
+const uint kObjectSpecular = 2097152u;       // lit, in the scene: each light's highlight off it (object.surface)
+const uint kObjectRoughnessMap = 4194304u;   // and its occlusion map's green (binding 10) is its roughness
 const uint kObjectPathDepth = 262144u;       // where its place in the eye's space is known (v_eye), through the scene's projection
 const uint kObjectFoliage = 65536u;           // lit, a plant's leaves: light wraps round and passes through them (draw2d.frag, LinearLight)
 const uint kObjectVertexOcclusion = 32768u; // lit, its vertices' occlusion baked from its shape (a_occlusion) taking its ambient down

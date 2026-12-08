@@ -445,6 +445,10 @@ std::shared_ptr<const Model> Read(std::span<const std::uint8_t> file, std::strin
         if (material.occlusionTexture) {
             read.occlusion = picture_of(material.occlusionTexture->textureIndex);
         }
+        if (material.pbrData.metallicRoughnessTexture) {
+            read.roughness = picture_of(material.pbrData.metallicRoughnessTexture->textureIndex);
+        }
+        read.roughness_factor = static_cast<float>(material.pbrData.roughnessFactor);
         model->materials.push_back(std::move(read));
     }
     return model;

@@ -49,10 +49,12 @@ KINDS['hedge'] = {'leaves': Leaves(light=(104, 116, 58), dark=(36, 46, 22), vein
 KINDS['dark_bush'] = {'leaves': Leaves(light=(54, 70, 38), dark=(14, 22, 12), vein=(66, 80, 46), **_SMALL_LEAVES),
                       'bark': Bark(light=(84, 72, 54), dark=(40, 33, 26), moss=(64, 76, 40), ridges=6), 'crown': Crown(**_DOME),
                       'seeds': {'leaves': 61, 'bark': 5, 'crown': 63}, 'leaf_size': 512}
-# Wise Owl Forest's bushes along its ledges: the same domes, of broader leaves, in the game's own dark blue-green.
-KINDS['forest_bush'] = {'leaves': Leaves(light=(70, 96, 66), dark=(10, 18, 16), vein=(84, 108, 76), length=(0.22, 0.3), width=0.5,
+# Wise Owl Forest's bushes along its ledges: the same domes, of broader leaves, in the game's own dark blue-green (darker lobes, as the
+# forest's light is bright on them).
+KINDS['forest_bush'] = {'leaves': Leaves(light=(44, 78, 72), dark=(6, 16, 18), vein=(60, 90, 80), length=(0.22, 0.3), width=0.5,
                                          per_twig=(9, 12), forks=(3, 4), hue_spread=0.05, micro_shadow=0.5),
-                        'bark': Bark(light=(84, 72, 54), dark=(40, 33, 26), moss=(64, 76, 40), ridges=6), 'crown': Crown(**_DOME),
+                        'bark': Bark(light=(84, 72, 54), dark=(40, 33, 26), moss=(64, 76, 40), ridges=6),
+                        'crown': Crown(**{**_DOME, 'lobe_tone': (0.55, 0.85)}),
                         'seeds': {'leaves': 71, 'bark': 5, 'crown': 73}, 'leaf_size': 512}
 
 

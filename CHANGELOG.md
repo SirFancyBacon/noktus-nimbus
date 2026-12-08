@@ -14,8 +14,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
   cones of real leaves, Matataki's bushes and hedges domes of real leaves, Queens' and Muska Lacka's palms crowns of feathered
   fronds on their trunks, Muska Lacka's spiky plants rosettes of stiff blades, and Wise Owl Forest's ferns, broad-leaved plants
   and bushes real leaves too, in place of the game's flat cutouts, lit as leaves (shading each other deep in a crown, glowing with
-  the sun behind them), swaying in the wind's gusts with the grass and casting their shadows. Turn it on in the launcher's Mods
-  page.
+  the sun behind them, catching the light's highlights), swaying in the wind's gusts with the grass and casting their shadows.
+  Turn it on in the launcher's Mods page.
 - The launcher's Mods page says what's wrong with the packs switched on, as you switch and order them: a pack that needs
   one that isn't on, or can't run with one that is, isn't loaded, and one that should come after another, or was made for
   a later version of the game, is pointed out. The game does and says the same as it starts.
@@ -33,8 +33,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 - Mods can give characters' and monsters' attacks, and monsters' bodies, capsules as well as spheres: a hit along a blade or a limb,
   between two of its model's points.
 - Real grass on the towns' fields: thin blades round you, a field of it out to the horizon, swaying in gusts that sweep across it and
-  parting where you, the villagers and monsters walk and where a sword swings through it (none in Georama for now). Dirt, paths and
-  stone stay bare. Display: Grass and
+  parting where you, the villagers and monsters walk and where a sword swings through it (none in Georama for now), a soft sheen where
+  the light catches it. Dirt, paths and stone stay bare. Display: Grass and
   Grass Distance, set by the Quality presets (off on Low). Mods can set how tall it grows in each town (docs/GRASS.md).
 - Roads placed in Georama lie on the ground with the grass on, as a layer of earth: no longer a flat piece hovering over it, they follow
   the ground's rises and dips, their banks have a shadowed foot and a lit lip, their ruts and stones lie lower, and their ragged cut

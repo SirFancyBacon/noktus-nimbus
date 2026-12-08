@@ -332,7 +332,13 @@ std::shared_ptr<Pictures> MakePictures(const Model &model) {
                 return map && *map < model.pictures.size() && !model.pictures[*map].path.empty() ? std::vector<std::string>{model.pictures[*map].path}
                                                                                                 : std::vector<std::string>{};
             };
-            render::PortSurfaceMaps maps{.normal = map_path(taking->normal), .occlusion = map_path(taking->occlusion), .green_up = true};
+            // Its roughness where it's packed with its occlusion in one picture (glTF's usual way, and the generated plants'), which the occlusion
+            // map's texture already holds.
+            render::PortSurfaceMaps maps{.normal = map_path(taking->normal),
+                                         .occlusion = map_path(taking->occlusion),
+                                         .green_up = true,
+                                         .roughness_in_occlusion = taking->roughness && taking->roughness == taking->occlusion,
+                                         .roughness = taking->roughness_factor};
             if (!maps.normal.empty() || !maps.occlusion.empty()) {
                 decoded.surface_maps = std::make_shared<const render::PortSurfaceMaps>(std::move(maps));
             }

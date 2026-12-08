@@ -1085,6 +1085,11 @@ bool Prepare(Mirror &mirror, const gfx::MeshConstants &constants, const gfx::Tex
             scene.draw.detail_occlusion = detailed->second.occlusion;
             scene.draw.detail_strength = surface_detail::kStrength;
             scene.draw.detail_tiles = surface_detail::kTiles;
+            if (detailed->second.maps->roughness_in_occlusion) {
+                scene.draw.specular = 1.0f;
+                scene.draw.roughness = detailed->second.maps->roughness;
+                scene.draw.roughness_map = true;
+            }
         }
     }
     if (scene.draw.material.lit && foliage::Wanted()) {

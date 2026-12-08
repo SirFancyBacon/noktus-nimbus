@@ -84,7 +84,8 @@ struct Fixture {
     }
 };
 
-// A model drawn on its own (generated vegetation): its pictures beside it, the leaves' normal and occlusion maps named by their paths.
+// A model drawn on its own (generated vegetation): its pictures beside it, the leaves' normal and occlusion maps named by their paths, and its
+// roughness map (packed with the occlusion, as glTF packs them) and factor.
 TEST(PackModels, MaterialsKeepTheirNormalAndOcclusionMaps) {
     const std::filesystem::path png = std::filesystem::temp_directory_path() / std::format("dc_pack_models_{}.png", dc::test::ProcessId());
     const std::array<std::uint8_t, 4> pixel = {128, 128, 255, 255};
@@ -111,7 +112,8 @@ TEST(PackModels, MaterialsKeepTheirNormalAndOcclusionMaps) {
                 {{"bufferView": 2, "componentType": 5123, "count": 6, "type": "SCALAR"}}],
   "images": [{{"uri": "leaves_color.png"}}, {{"uri": "leaves_normal.png"}}, {{"uri": "../shared/leaves_orm.png"}}],
   "textures": [{{"source": 0}}, {{"source": 1}}, {{"source": 2}}],
-  "materials": [{{"pbrMetallicRoughness": {{"baseColorTexture": {{"index": 0}}}}, "normalTexture": {{"index": 1}}, "occlusionTexture": {{"index": 2}}}}],
+  "materials": [{{"pbrMetallicRoughness": {{"baseColorTexture": {{"index": 0}}, "metallicRoughnessTexture": {{"index": 2}}, "roughnessFactor": 0.8}},
+                  "normalTexture": {{"index": 1}}, "occlusionTexture": {{"index": 2}}}}],
   "meshes": [{{"primitives": [{{"attributes": {{"POSITION": 0, "NORMAL": 1}}, "indices": 2, "material": 0}}]}}],
   "nodes": [{{"name": "lod0", "mesh": 0}}],
   "scenes": [{{"nodes": [0]}}], "scene": 0
@@ -135,6 +137,8 @@ TEST(PackModels, MaterialsKeepTheirNormalAndOcclusionMaps) {
     EXPECT_EQ(model->materials[0].picture, 0u);
     EXPECT_EQ(model->materials[0].normal, 1u);
     EXPECT_EQ(model->materials[0].occlusion, 2u);
+    EXPECT_EQ(model->materials[0].roughness, 2u) << "its roughness packed with its occlusion, glTF's way";
+    EXPECT_FLOAT_EQ(model->materials[0].roughness_factor, 0.8f);
     ASSERT_EQ(model->pictures.size(), 3u);
     EXPECT_EQ(model->pictures[1].path, "vegetation/tree/leaves_normal.png");
     EXPECT_EQ(model->pictures[2].path, "vegetation/shared/leaves_orm.png") << "from the data's root";

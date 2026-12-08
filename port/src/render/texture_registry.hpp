@@ -88,6 +88,12 @@ struct PortSurfaceMaps {
     std::vector<std::string> normal;
     std::vector<std::string> occlusion;
     bool                     green_up = false; /**< The normal map's green points up the picture (glTF's), not down it (the baked maps'). */
+    /**
+     * The occlusion map's green is the surface's roughness (glTF's occlusion, roughness and metal in one picture): drawn with each light's
+     * highlight off it (Noktus's MeshDraw::specular), at this roughness times the green.
+     */
+    bool                     roughness_in_occlusion = false;
+    float                    roughness = 1.0f;
 };
 
 struct PortDecodedTexture {

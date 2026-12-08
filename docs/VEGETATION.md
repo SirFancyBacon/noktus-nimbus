@@ -53,7 +53,9 @@ With the pack on, each is drawn with a generated crown instead, at every level o
   (other cutouts don't), its leaves shading each other between its lobes, and takes three fifths of that occlusion where other leaves take a
   third; its leaves' place in it darkens the sun's light on them by half as much as the sky's, the shade within a crown that the sun's
   shadow map is too coarse to cast (both with the Ambient Occlusion option on, as the leaves' own occlusion is). Looking through it into the
-  sun, its sunlit rim glows, as any leaves do.
+  sun, its sunlit rim glows, as any leaves do. The scene's directional lights' highlights (the sun's; lamps and fires make none) shine off
+  its leaves, with the Surface Detail option on, at the roughness their material map holds (glTF's metallic-roughness model,
+  docs/MODEL_FRAMEWORK.md), a sheen along a leaf, a glint where one faces the light.
 
 `DC_CROWNS=0` draws the game's crowns with the pack on, for comparing; `DC_CROWNS_TRACE=1` logs each tree found.
 
