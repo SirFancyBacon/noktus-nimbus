@@ -98,6 +98,7 @@ constexpr std::uint32_t kObjectWorldUv = 32;
 constexpr std::uint32_t kObjectSway = 524288;            // swayed by the wind (MeshDraw::sway, mesh.vert's Swayed)
 constexpr std::uint32_t kObjectSpecular = 2097152;        // lit, in the scene: each light's highlight off it (MeshDraw::specular)
 constexpr std::uint32_t kObjectRoughnessMap = 4194304;    // and its occlusion map's green is its roughness (MeshDraw::roughness_map)
+constexpr std::uint32_t kObjectSwayLeaves = 8388608;      // swayed, its leaves strips each moving of themselves (MeshDraw::Sway::leaves)
 constexpr std::uint32_t kObjectVolume = 1048576;         // lit as foliage, a volume of leaves (MeshDraw::volume): more of the occlusion
 constexpr std::uint32_t kObjectPathDepth = 262144;       // and its place in the eye's space is known (mesh.vert's v_eye): seen with depth
 constexpr std::uint32_t kObjectPath = 131072;            // a path's ground (MeshDraw::path_map, binding 12): seen with depth, its edge soft
@@ -168,6 +169,7 @@ constexpr std::uint32_t kShadowBlackIsClear = 8;   // and black texels are clear
 constexpr std::uint32_t kShadowCharacter = 16;     // ambient occlusion's depth: a character, marked in its mask
 constexpr std::uint32_t kShadowKeepCoverage = 32;  // a cutout keeps its coverage at a distance, as on the screen (kKeepCoverage)
 constexpr std::uint32_t kShadowSway = 64;          // swayed by the wind, as on the screen (kObjectSway)
+constexpr std::uint32_t kShadowSwayLeaves = 128;   // its leaves each moving of themselves, as on the screen (kObjectSwayLeaves)
 
 // The ground grass grows from, drawn from above (ground_map.vert, ground_map.frag): its colour, and the grass's height in alpha.
 constexpr VkFormat kGroundFormat = VK_FORMAT_R16G16B16A16_SFLOAT;

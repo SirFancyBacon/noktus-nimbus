@@ -14,8 +14,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
   cones of real leaves, Matataki's bushes and hedges domes of real leaves, Queens' and Muska Lacka's palms crowns of feathered
   fronds on their trunks, Muska Lacka's spiky plants rosettes of stiff blades, and Wise Owl Forest's ferns, broad-leaved plants
   and bushes real leaves too, in place of the game's flat cutouts, lit as leaves (shading each other deep in a crown, glowing with
-  the sun behind them, catching the light's highlights), swaying in the wind's gusts with the grass and casting their shadows.
-  Turn it on in the launcher's Mods page.
+  the sun behind them, catching the light's highlights), swaying in the wind's gusts with the grass, their large leaves leaf by
+  leaf, and casting their shadows. Turn it on in the launcher's Mods page.
 - The launcher's Mods page says what's wrong with the packs switched on, as you switch and order them: a pack that needs
   one that isn't on, or can't run with one that is, isn't loaded, and one that should come after another, or was made for
   a later version of the game, is pointed out. The game does and says the same as it starts.
@@ -39,9 +39,9 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 - Roads placed in Georama lie on the ground with the grass on, as a layer of earth: no longer a flat piece hovering over it, they follow
   the ground's rises and dips, their banks have a shadowed foot and a lit lip, their ruts and stones lie lower, and their ragged cut
   edges fade into the grass ground; the grass thins and leans over every verge. Set the data up again in the launcher to get it.
-- Enhanced cloth blows in each place's own wind: the towns' as before, Queens and Muska Lacka windier and Matataki calmer, a breeze
-  in Wise Owl Forest, where cloth hung still; none on the moon. Under a roof, or in the lee of a house, a wall or a cliff, it barely
-  stirs. Original cloth is as it was. Mods can set each place's wind (docs/WIND.md).
+- Enhanced cloth blows in each place's own wind: the towns' as before, Queens and Muska Lacka windier and Matataki calmer, a
+  light, steady breeze in Wise Owl Forest, where cloth hung still; none on the moon. Under a roof, or in the lee of a house, a
+  wall or a cliff, it barely stirs. Original cloth is as it was. Mods can set each place's wind (docs/WIND.md).
 - Mods: a pack model's material can be marked foliage (`"extras": {"foliage": true}`), lit as a plant's leaves: the sky's and the sun's
   light wrap round them and come through from behind, and they don't shade themselves black.
 - Dead Zone Size (Options, Input): how far a stick tilts before your character moves or the camera turns.

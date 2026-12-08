@@ -488,13 +488,17 @@ const float kFoliageScatter = 0.6;
 const float kFoliageScatterFocus = 6.0;
 // A non-metal's reflectance looking straight at it (glTF's metallic-roughness model: 4%), more at a grazing angle.
 const float kSpecularReflectance = 0.04;
+// A leaf's highlight: how much of a smooth non-metal's, and how much of its rise at a grazing look.
+const float kLeafSheen = 0.6;
+const float kLeafTint = 0.7;
+const float kLeafGrazing = 0.2;
 // The least spread a highlight takes (GGX's alpha, roughness squared): a map's near-mirror texels would flicker as single bright pixels.
 const float kLeastSpread = 0.03;
 
 // A directional light's highlight off a surface (kObjectSpecular; lamps and fires make none): GGX, as glTF's metallic-roughness model lights a non-metal, for its normal facing the eye,
 // the way the eye looks at it and the way to the light. In the units the diffuse light is in here (the art's colour times a light's intensity
 // times its cosine, with no 1/pi), so the distribution leaves out its pi.
-float Highlight(vec3 normal, vec3 from_eye, vec3 to_light, float roughness) {
+float Highlight(vec3 normal, vec3 from_eye, vec3 to_light, float roughness, bool leaf) {
     const vec3  to_eye = -from_eye;
     const float n_l = dot(normal, to_light);
     const float n_v = dot(normal, to_eye);
@@ -509,15 +513,25 @@ float Highlight(vec3 normal, vec3 from_eye, vec3 to_light, float roughness) {
     const float distribution = a2 / (spread * spread);
     const float k = 0.5 * a;
     const float visibility = 0.25 / ((n_l * (1.0 - k) + k) * (n_v * (1.0 - k) + k));
-    const float fresnel = kSpecularReflectance + (1.0 - kSpecularReflectance) * pow(1.0 - max(dot(halfway, to_eye), 0.0), 5.0);
+    const float grazing = (1.0 - kSpecularReflectance) * pow(1.0 - max(dot(halfway, to_eye), 0.0), 5.0);
+    const float fresnel = kSpecularReflectance + (leaf ? kLeafGrazing : 1.0) * grazing;
     return distribution * visibility * fresnel * n_l;
 }
 
 vec3 LinearLight(out vec3 highlight) {
     // The ambient and each light's intensity come worked out for the draw (ObjectConstants), the same for all its pixels.
-    const vec3 normal = Normal();
     const vec2 map = MapSurface();
     const bool foliage = (object.flags & kObjectFoliage) != 0u;
+    // Which way the eye looks at the pixel, in the light's space, for leaves' sides, the light passing through them and the highlights (only where
+    // its place is known).
+    const bool placed = (object.flags & kObjectInScene) != 0u && dot(v_eye, v_eye) > 0.0;
+    const vec3 from_eye = placed ? normalize(transpose(mat3(point_lights.view)) * v_eye) : vec3(0.0);
+    // A generated plant's leaf (a volume's) is seen from either side, each lit as the side it is: its normal turned to the eye. Else a leaf seen
+    // from behind, lit from the eye's side, took that light as passing through it, dim, under a highlight as bright as its front's. Grass keeps
+    // its blades' own normals, which it's lit by.
+    const vec3 surface_normal = Normal();
+    const bool two_sided = foliage && (object.flags & kObjectVolume) != 0u;
+    const vec3 normal = two_sided && placed && dot(surface_normal, from_eye) > 0.0 ? -surface_normal : surface_normal;
     // Each light the sun's (marked shadowed) reaches the pixel only as much as the sun's shadow map lets it.
     const uint  shadowed = object.light_count >> 8;
     const bool  any_shadowed = shadowed != 0u && (object.flags & kObjectInScene) != 0u;
@@ -534,16 +548,15 @@ vec3 LinearLight(out vec3 highlight) {
     const float occluded = foliage ? mix(1.0, min(OcclusionReaches(), v_occlusion), volume ? kVolumeOcclusion : kFoliageOcclusion)
                                    : min(OcclusionReaches(), v_occlusion);
     const float self_shade = volume ? mix(1.0, v_occlusion, kVolumeSelfShade) : 1.0;
-    // Which way the eye looks at the pixel, in the light's space, for the light passing through leaves and the highlights (only where its place is
-    // known).
-    const bool placed = (object.flags & kObjectInScene) != 0u && dot(v_eye, v_eye) > 0.0;
-    const vec3 from_eye = placed ? normalize(transpose(mat3(point_lights.view)) * v_eye) : vec3(0.0);
     const bool scatters = foliage && placed;
     // Its highlights: off the side facing the eye (a leaf's either side), at its roughness.
     const bool  shines = placed && (object.flags & kObjectSpecular) != 0u && dot(normal, normal) > 0.0;
     const vec3  shining = dot(normal, from_eye) > 0.0 ? -normal : normal;
     const float roughness = clamp(object.surface.y * map.y, 0.0, 1.0);
     highlight = vec3(0.0);
+    // A generated plant's leaf's sheen: weaker than a smooth non-metal's at a grazing look (its waxy, uneven skin), less where its picture's
+    // creases close it in. Grass keeps its own (kGrassSpecular).
+    const float sheen = two_sided ? kLeafSheen * map.x : 1.0;
     const float sky = foliage ? mix(Hemisphere(normal), Hemisphere(-normal), kFoliageThrough) : Hemisphere(normal);
     vec3        light = object.linear_ambient.rgb * sky * occluded * contact * map.x;
     // The sun's light, where its shadow map shades it and the world's own surfaces cast in it, takes only its shadow; past it, or where only what
@@ -560,7 +573,8 @@ vec3 LinearLight(out vec3 highlight) {
         }
         light += lit * object.linear_light[i].rgb * reaches;
         if (shines) {
-            highlight += object.surface.x * Highlight(shining, from_eye, -object.light_direction[i].xyz, roughness) * object.linear_light[i].rgb * reaches;
+            highlight += sheen * object.surface.x * Highlight(shining, from_eye, -object.light_direction[i].xyz, roughness, two_sided) *
+                         object.linear_light[i].rgb * reaches;
         }
     }
     return light + PointLight(normal) * occluded;
@@ -901,7 +915,11 @@ void main() {
     if (linear_light) {
         vec3       highlight;
         const vec3 light = LinearLight(highlight);
-        color.rgb = Encode(Decode(max(color.rgb, 0.0)) * light + highlight);
+        // A leaf's highlight in its own colour as much as the light's: light through its waxy skin and back out of the leaf under it.
+        const vec3 albedo = Decode(max(color.rgb, 0.0));
+        const vec3 tint = (object.flags & (kObjectFoliage | kObjectVolume)) == (kObjectFoliage | kObjectVolume) ? mix(vec3(1.0), albedo / max(max(albedo.r, max(albedo.g, albedo.b)), 1e-4), kLeafTint)
+                                                                : vec3(1.0);
+        color.rgb = Encode(albedo * light + highlight * tint);
     }
 #endif
     if (!Passes(color.a)) {

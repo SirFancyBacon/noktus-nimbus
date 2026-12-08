@@ -111,7 +111,9 @@ void main() {
     Pull();
 #endif
     const bool swayed = (object.flags & kObjectSway) != 0u;
-    const vec3 placed = swayed ? Swayed(a_position, object.sway_now.w, object.sway_before.w, object.sway_now.xyz, object.sway_more.z, object.sway_more.x)
+    const bool leaves = (object.flags & kObjectSwayLeaves) != 0u;
+    const vec3 placed = swayed ? Swayed(a_position, a_uv, a_color.r, leaves, object.sway_now.w, object.sway_before.w, object.sway_now.xyz, object.sway_more.z,
+                                        object.sway_more.x)
                                : a_position;
     vec4 position = vec4(placed, 1.0);
     vec4 clip = object.mvp * position;
@@ -119,8 +121,8 @@ void main() {
 #ifdef MOTION
     v_current = clip;
     // Where the frame before drew it: swayed as it was then.
-    const vec3 placed_before = swayed ? Swayed(a_previous_position, object.sway_now.w, object.sway_before.w, object.sway_before.xyz, object.sway_more.w,
-                                               object.sway_more.y)
+    const vec3 placed_before = swayed ? Swayed(a_previous_position, a_uv, a_color.r, leaves, object.sway_now.w, object.sway_before.w, object.sway_before.xyz,
+                                               object.sway_more.w, object.sway_more.y)
                                       : a_previous_position;
     v_previous = object.previous_mvp * vec4(placed_before, 1.0);
 #endif

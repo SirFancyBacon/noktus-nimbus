@@ -36,6 +36,7 @@ const uint kObjectSway = 524288u;            // swayed by the wind (mesh.vert's 
 const uint kObjectVolume = 1048576u;         // lit as foliage, a volume of leaves: more of the occlusion (draw2d.frag's LinearLight)
 const uint kObjectSpecular = 2097152u;       // lit, in the scene: each light's highlight off it (object.surface)
 const uint kObjectRoughnessMap = 4194304u;   // and its occlusion map's green (binding 10) is its roughness
+const uint kObjectSwayLeaves = 8388608u;     // swayed, its leaves strips each moving of themselves (sway.glsl's LeafMoved)
 const uint kObjectPathDepth = 262144u;       // where its place in the eye's space is known (v_eye), through the scene's projection
 const uint kObjectFoliage = 65536u;           // lit, a plant's leaves: light wraps round and passes through them (draw2d.frag, LinearLight)
 const uint kObjectVertexOcclusion = 32768u; // lit, its vertices' occlusion baked from its shape (a_occlusion) taking its ambient down

@@ -10,7 +10,7 @@
   ],
   "dungeons": [
     {"dungeon": "vanilla:divine_beast_cave", "speed": 0.0},
-    {"dungeon": "vanilla:wise_owl_forest", "speed": 0.25, "direction": [0.3, 0.0, 0.1], "gusts": 1.0},
+    {"dungeon": "vanilla:wise_owl_forest", "speed": 0.12, "direction": [0.3, 0.0, 0.1], "gusts": 0.0},
     {"dungeon": "vanilla:shipwreck", "speed": 0.0},
     {"dungeon": "vanilla:sun_and_moon_temple", "speed": 0.0},
     {"dungeon": "vanilla:moon_sea", "speed": 0.0},

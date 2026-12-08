@@ -4034,7 +4034,7 @@ private:
         constants.missing_alpha = material.missing_alpha;
         constants.opacity = record.draw.opacity;
         if (const std::optional<SwayNow> sway = SwayFor(tick, record.draw, record.draw.transform)) {
-            constants.flags |= kShadowSway;
+            constants.flags |= kShadowSway | (record.draw.sway.leaves ? kShadowSwayLeaves : 0u);
             constants.sway[0] = sway->bend_now.x;
             constants.sway[1] = sway->bend_now.y;
             constants.sway[2] = sway->bend_now.z;
@@ -5170,7 +5170,7 @@ private:
         object.surface[0] = draw.specular;
         object.surface[1] = std::clamp(draw.roughness, 0.0f, 1.0f);
         if (const std::optional<SwayNow> sway = SwayFor(tick, draw, transform)) {
-            object.flags |= kObjectSway;
+            object.flags |= kObjectSway | (draw.sway.leaves ? kObjectSwayLeaves : 0u);
             object.sway_now[0] = sway->bend_now.x;
             object.sway_now[1] = sway->bend_now.y;
             object.sway_now[2] = sway->bend_now.z;

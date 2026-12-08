@@ -1101,7 +1101,8 @@ bool Prepare(Mirror &mirror, const gfx::MeshConstants &constants, const gfx::Tex
                            .base = {shape->base[0], shape->base[1], shape->base[2]},
                            .height = shape->height,
                            .bend = shape->bend,
-                           .flutter = shape->flutter};
+                           .flutter = shape->flutter,
+                           .leaves = shape->leaves};
     }
     // The scene's light falls on what's lit, not on what shows its own colour.
     const noktus::SceneLight wanted = Draw3DSelfLit() ? noktus::SceneLight{} : SceneLightOfTheWorld();

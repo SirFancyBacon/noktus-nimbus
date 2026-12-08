@@ -18,6 +18,7 @@ struct Shape {
     float                height = 0.0f;
     float                bend = 0.0f;
     float                flutter = 0.0f;
+    bool                 leaves = false; /**< Its leaves are strips radiating from its y axis, each moving of itself (Noktus's Sway::leaves). */
 };
 
 /** Whether plants sway at all: never with DC_SWAY=0, for comparing. */

@@ -69,6 +69,7 @@ struct Made {
     std::vector<std::array<float, 4>>                lobes; // each "lobe" marker's middle and size
     std::optional<std::size_t>                       limb_material;
     std::optional<std::array<float, 3>>              hub; // its "hub" marker: where it grows from (a palm's fronds), set on its trunk's top
+    bool leaves = false; // its "leaves" marker: its leaves are strips radiating from its y axis, each swaying of itself (render::sway::Shape)
 };
 std::map<std::string, std::shared_ptr<const Made>> g_made;
 
@@ -89,6 +90,9 @@ std::shared_ptr<const Made> MadeFor(const std::string &file) {
         made->near_limbs = drawings[2];
         made->far_limbs = drawings[3];
         for (const data::pack_models::Node &node : model->nodes) {
+            if (node.name == "leaves") {
+                made->leaves = true;
+            }
             if (node.name == "hub") {
                 made->hub = std::array<float, 3>{node.local[12], node.local[13], node.local[14]};
             }
@@ -193,7 +197,9 @@ public:
             float         placed[4][4];
             std::memcpy(placed, at.data(), sizeof(placed));
             {
-                const render::sway::Scope swaying(SwayShape(tree, &fit, true)); // the leaves, in the model as fitted
+                render::sway::Shape leaves = SwayShape(tree, &fit, true); // the leaves, in the model as fitted
+                leaves.leaves = tree.made->leaves;
+                const render::sway::Scope swaying(leaves);
                 const render::foliage::Volume volume;                             // a volume of cards: occluding, occluded, as a crown is
                 (near ? tree.made->near : tree.made->far)->Draw(placed, info, program);
             }

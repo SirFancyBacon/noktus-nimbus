@@ -57,7 +57,9 @@ With the pack on, each is drawn with a generated crown instead, at every level o
   shadow map is too coarse to cast (both with the Ambient Occlusion option on, as the leaves' own occlusion is). Looking through it into the
   sun, its sunlit rim glows, as any leaves do. The scene's directional lights' highlights (the sun's; lamps and fires make none) shine off
   its leaves, with the Surface Detail option on, at the roughness their material map holds (glTF's metallic-roughness model,
-  docs/MODEL_FRAMEWORK.md), a sheen along a leaf, a glint where one faces the light.
+  docs/MODEL_FRAMEWORK.md), a sheen along a leaf, a glint where one faces the light: weaker than a smooth surface's, rising little at a
+  grazing look, less in the picture's creases, and in the leaf's own colour as much as the light's. Each leaf is lit as the side of it the
+  eye sees (its normal turned to the eye), so one seen from behind, lit from the eye's side, isn't taken for lit through.
 
 `DC_CROWNS=0` draws the game's crowns with the pack on, for comparing; `DC_CROWNS_TRACE=1` logs each tree found.
 
@@ -70,6 +72,15 @@ square of how far up or down from there a part is, so it stays fixed where it le
 themselves, each at its own phase, by 2% of it at the top (`kSwayBend`, `kSwayFlutter`). The leaves and the limbs grown from the trunk
 are bent by where they are, not by which mesh they're in, so they bend as one; only the leaves flutter, the limbs deep in them. Their
 shadows sway with them. Still air, none.
+
+A plant of leaves as strips (its model's `leaves` marker: the palms' fronds, the agaves' blades, the forest's ferns and broad leaves)
+moves leaf by leaf instead of fluttering by its parts, as leaves move (the owner, 2026-12-08: the large leaves wiggled rather than waved):
+the whole plant bends as before, firm at its base, and each leaf moves of itself out of its face, firm at the thick base it grows from
+and bending as one by the square of how far along it a point is, twisting a little about its length a moment before (by how far across
+it), with a slight ripple running along it (`sway.glsl`'s `LeafMoved`), out of its face (its way from the plant's heart, the model's y
+axis). Which leaf a point is on is told by its shade (its vertex colour, the same at every corner of a leaf and differing from leaf to
+leaf: the generator gives every frond and blade one), so each leaf keeps one phase all over; how far along and across, its uvs (u across a
+strip, v from its tip to its base, as the generator lays them).
 
 Chronicle says how a draw sways (`render::sway::Scope`, in the draw's own space: where from, how tall, how far, how much flutter) and
 Noktus bends it (`MeshDraw::sway`): the gust where its base stands, from its gust field at the frame's wind time (`SwayFor`), into the
@@ -115,11 +126,11 @@ The shrubs' leaf pictures are 512 a side (the trees' 1,024).
 
 - **Palm:** a crown of feathered fronds (`paint_frond`: narrow leaflets angled up from a midrib both ways, shorter towards the tip) as
   folded strips (a V, the leaflets angled up from the midrib), 20 to 24 of them arching out from the hub all round, the later ones younger
-  and more upright, each drooping to its tip under its own weight (`PalmCrown`). Its `hub` marker at its origin. 880 triangles at
-  `lod0`, 280 at `lod1`. Queens' and Muska Lacka's palms.
+  and more upright, each drooping to its tip under its own weight (`PalmCrown`), each its own shade. Its `hub` marker at its origin. 880
+  triangles at `lod0`, 280 at `lod1`. Queens' and Muska Lacka's palms.
 - **Rosette** (the agave): stiff blades (`paint_blade`: pointed, a pale edge and a darker heart) as folded strips from its heart on the
-  ground, the outer ones low and long, the inner near upright and shorter (`Rosette`). 740 triangles at `lod0`, 216 at `lod1`. Muska
-  Lacka's spiky plants.
+  ground, the outer ones low and long, the inner near upright and shorter (`Rosette`), each its own shade. 740 triangles at `lod0`, 216 at
+  `lod1`. Muska Lacka's spiky plants.
 
 ## Wise Owl Forest's floor
 
@@ -164,7 +175,8 @@ them, the same way):
   game's. Muska Lacka's curling frond, which its palms' crowns and its ground ferns both show, is so.
 - `model`: a glTF from the data's root, a pack's own, +y up: the node `lod0` (its leaves) at least; `lod1` if it has one; `lod0_limbs` and
   `lod1_limbs`, the limbs drawn where the tree's trunk isn't found; `lobe` markers for limbs grown from it, and the limbs' material that of
-  `lod0_limbs`; a `hub` marker for a crown set on its trunk's top.
+  `lod0_limbs`; a `hub` marker for a crown set on its trunk's top; a `leaves` marker for leaves that are strips radiating from its y axis
+  (u across, v from tip to base), each swaying of itself ("Swaying").
 
 Read at start-up from the highest-priority pack holding one; the game ships none, so without the pack its crowns are the game's. A pack may
 make its own crowns, or other trees' rules, as one document replacing the pack's.

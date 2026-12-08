@@ -24,7 +24,7 @@ The game's wind is only read, never stepped: its random numbers, and Original cl
   "schema_version": 2,
   "kind": "wind",
   "towns": [{"town": "vanilla:queens", "strength": 1.3, "gusts": 0.8}],
-  "dungeons": [{"dungeon": "vanilla:wise_owl_forest", "speed": 0.25, "direction": [0.3, 0.0, 0.1], "gusts": 1.0}]
+  "dungeons": [{"dungeon": "vanilla:wise_owl_forest", "speed": 0.12, "direction": [0.3, 0.0, 0.1], "gusts": 0.0}]
 }
 ```
 
@@ -36,7 +36,8 @@ The game's wind is only read, never stepped: its random numbers, and Original cl
   full); for grass how strong Noktus's own gusts are (below).
 
 The game ships: Norune as the game blows it, Matataki a little calmer under its trees, Queens by the sea and Muska Lacka's open sands stronger
-and steadier; a breeze in Wise Owl Forest; none on the moon (Yellow Drops, whose own map blows none either, and the Moon Sea), nor in the
+and steadier; a light, steady breeze in Wise Owl Forest, under its canopy (no gusts sweeping through: the owner, 2026-12-08, the waves didn't
+look right in the forest); none on the moon (Yellow Drops, whose own map blows none either, and the Moon Sea), nor in the
 caves, the ship, the temple, the gallery or the shaft.
 
 ## Shelter

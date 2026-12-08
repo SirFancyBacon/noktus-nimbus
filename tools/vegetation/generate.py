@@ -59,17 +59,18 @@ KINDS['forest_bush'] = {'leaves': Leaves(light=(44, 78, 72), dark=(6, 16, 18), v
 
 
 # The desert towns' plants: a palm's crown of feathered fronds from a hub set on its trunk's top, and a rosette of stiff blades on the ground.
+# Each frond or blade a shade of its own, which also tells it apart as it sways (sway.glsl's LeafMoved).
 # Wise Owl Forest's floor: a fern's clump of the same fronds arching from the ground (no hub: no trunk under it), and a rosette of broad
 # leaves; in the colours of the game's own pictures of them.
 PALMS = {
-    'palm': {'frond': Frond(), 'crown': PalmCrown(), 'seeds': {'frond': 5, 'crown': 9}, 'hub': True},
+    'palm': {'frond': Frond(), 'crown': PalmCrown(shade=(0.75, 1.0)), 'seeds': {'frond': 5, 'crown': 9}, 'hub': True},
     'fern': {'frond': Frond(light=(66, 88, 48), dark=(12, 26, 10), rib=(70, 84, 46), leaflets=22, leaflet_width=0.02, angle=0.15, droop=0.08),
              'crown': PalmCrown(fronds=(7, 9), length=(0.9, 1.15), width=0.5, rise=(0.45, 0.95), droop=0.3, fold=0.15, segments=8,
                                 shade=(0.6, 0.85)),
              'seeds': {'frond': 21, 'crown': 22}, 'hub': False},
 }
 ROSETTES = {
-    'agave': {'blade': Blade(), 'rosette': Rosette(), 'seeds': {'blade': 6, 'rosette': 4}},
+    'agave': {'blade': Blade(), 'rosette': Rosette(shade=(0.75, 1.0)), 'seeds': {'blade': 6, 'rosette': 4}},
     'broad_leaf': {'leaf': BroadLeaf(light=(62, 102, 66), dark=(12, 28, 16), rib=(96, 128, 84)),
                    'rosette': Rosette(blades=(11, 14), length=(0.8, 1.0), width=0.26, rise=(1.0, 1.45), curl=0.1, fold=0.3, segments=6,
                                       shade=(0.7, 1.0)),
@@ -87,7 +88,9 @@ def make_palm(name: str, kind: dict, out: Path) -> dict:
         mesh, note = palm_crown(kind['seeds']['crown'], kind['crown'], level)
         levels.append(gltf.Level(f'lod{level}', [(mesh.arrays(), 0)]))
         notes[f'lod{level}'] = {'leaf_triangles': note['triangles']}
-    gltf.write(folder / 'crown.gltf', materials, levels, markers=[('hub', [0.0, 0.0, 0.0], 1.0)] if kind['hub'] else [])
+    # Its fronds are strips from its origin, each swaying of itself ("leaves").
+    gltf.write(folder / 'crown.gltf', materials, levels,
+               markers=([('hub', [0.0, 0.0, 0.0], 1.0)] if kind['hub'] else []) + [('leaves', [0.0, 0.0, 0.0], 1.0)])
     return notes
 
 
@@ -101,7 +104,7 @@ def make_rosette(name: str, kind: dict, out: Path) -> dict:
         mesh, note = rosette(kind['seeds']['rosette'], kind['rosette'], level)
         levels.append(gltf.Level(f'lod{level}', [(mesh.arrays(), 0)]))
         notes[f'lod{level}'] = {'leaf_triangles': note['triangles']}
-    gltf.write(folder / 'crown.gltf', materials, levels)
+    gltf.write(folder / 'crown.gltf', materials, levels, markers=[('leaves', [0.0, 0.0, 0.0], 1.0)])
     return notes
 
 

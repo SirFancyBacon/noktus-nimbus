@@ -278,6 +278,11 @@ struct Sway {
     float height = 0.0f;   /**< How far from that its furthest part is, in its object's units: that sways the most. */
     float bend = 0.0f;     /**< How far its top goes along the wind at its strongest, a share of its height. */
     float flutter = 0.0f;  /**< How far its parts flutter of themselves, a share of its height. */
+    /**
+     * Its leaves are strips radiating from its object's y axis (u across a leaf, v from its tip, 0, to its base, 1): each moves as one leaf of
+     * itself, firm at its base, by flutter, in place of its parts' fluttering apart.
+     */
+    bool  leaves = false;
 };
 
 /** One object drawn this tick. Lights can differ from object to object, so each draw carries the light it's in. */

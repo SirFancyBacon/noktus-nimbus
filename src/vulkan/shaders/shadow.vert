@@ -32,10 +32,11 @@ layout(location = 1) out float v_alpha;
 
 const uint kVertexAlpha = 2u;
 const uint kSway = 64u;
+const uint kSwayLeaves = 128u;
 
 void main() {
-    const vec3 placed = (caster.flags & kSway) != 0u ? Swayed(a_position, caster.sway.w, caster.sway_shape.x, caster.sway.xyz, caster.sway_shape.y,
-                                                              caster.sway_shape.z)
+    const vec3 placed = (caster.flags & kSway) != 0u ? Swayed(a_position, a_uv, a_color.r, (caster.flags & kSwayLeaves) != 0u, caster.sway.w, caster.sway_shape.x,
+                                                              caster.sway.xyz, caster.sway_shape.y, caster.sway_shape.z)
                                                      : a_position;
     gl_Position = caster.clip * vec4(placed, 1.0);
 #ifdef CUT
