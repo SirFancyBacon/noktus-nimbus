@@ -1,0 +1,91 @@
+// nlohmann/json before the game headers, whose one-letter macros it cannot stand.
+#include <gtest/gtest.h>
+#include <nlohmann/json.hpp>
+
+#include <filesystem>
+#include <format>
+#include <fstream>
+#include <string>
+
+#include "crowns.hpp"
+#include "platform/datapacks.hpp"
+#include "platform/native_config.hpp"
+#include "tests/platform_fixture.hpp"
+#include "world/vegetation.hpp"
+
+// The vegetation document (world/vegetation.hpp): its crowns' rules handed to game::crowns, a bad document refused whole.
+namespace dc::test {
+
+using namespace dc::platform;
+namespace vegetation = dc::world::vegetation;
+namespace crowns = dc::game::crowns;
+
+namespace {
+
+namespace fs = std::filesystem;
+
+class WorldVegetation : public ::testing::Test {
+protected:
+    fs::path directory = fs::canonical(fs::temp_directory_path()) / std::format("dc_world_vegetation_{}", ProcessId());
+    fs::path data = directory / "data";
+
+    void SetUp() override {
+        fs::remove_all(directory);
+        fs::create_directories(data);
+    }
+
+    void TearDown() override {
+        datapacks::Clear();
+        vegetation::Load();
+        fs::remove_all(directory);
+    }
+
+    void Use(const nlohmann::json &crown_rows) const {
+        const fs::path file = directory / "datapacks/test/gameplay/visuals/vegetation.json";
+        fs::create_directories(file.parent_path());
+        const nlohmann::json document = {
+            {"schema_version", native_config::kBaseVersion},
+            {"kind",           "vegetation"               },
+            {"crowns",         crown_rows                 }
+        };
+        std::ofstream(file) << document.dump();
+        std::ofstream(directory / "datapacks/datapacks.json") << R"({"schema_version":1,"load_order":["test"]})";
+        datapacks::Load(data);
+        vegetation::Load();
+    }
+};
+
+nlohmann::json Crown(const std::string &picture, const nlohmann::json &region) {
+    return {{"picture", picture}, {"region", region}, {"model", "vegetation/broadleaf/crown.gltf"}};
+}
+
+} // namespace
+
+TEST_F(WorldVegetation, WithoutADocumentTheCrownsAreTheGames) {
+    datapacks::Clear();
+    vegetation::Load();
+    EXPECT_TRUE(crowns::Rules().empty());
+}
+
+TEST_F(WorldVegetation, ADocumentNamesCrowns) {
+    Use(nlohmann::json::array({Crown("textures/atlas", {0.5, 0.0, 1.0, 0.5}), Crown("textures/atlas", {0.0, 0.5, 0.5, 1.0})}));
+    const auto rules = crowns::Rules();
+    ASSERT_EQ(rules.size(), 2u);
+    EXPECT_EQ(rules[0].picture, "textures/atlas");
+    EXPECT_FLOAT_EQ(rules[0].region[0], 0.5f);
+    EXPECT_FLOAT_EQ(rules[1].region[3], 1.0f);
+    EXPECT_EQ(rules[1].model, "vegetation/broadleaf/crown.gltf");
+}
+
+TEST_F(WorldVegetation, ABadRegionOrOverlappingRegionsAreRefusedWhole) {
+    Use(nlohmann::json::array({Crown("textures/atlas", {0.5, 0.0, 0.4, 0.5})}));
+    EXPECT_TRUE(crowns::Rules().empty()) << "its corners out of order";
+    Use(nlohmann::json::array({Crown("textures/atlas", {0.5, 0.0, 1.2, 0.5})}));
+    EXPECT_TRUE(crowns::Rules().empty()) << "past the picture";
+    Use(nlohmann::json::array({Crown("textures/atlas", {0.5, 0.0, 1.0, 0.5}), Crown("textures/atlas", {0.6, 0.1, 0.9, 0.4})}));
+    EXPECT_TRUE(crowns::Rules().empty()) << "two crowns' regions overlap";
+    Use(nlohmann::json::array({Crown("textures/atlas", {0.5, 0.0, 1.0}), Crown("textures/other", {0.0, 0.0, 1.0, 1.0})}));
+    EXPECT_TRUE(crowns::Rules().empty()) << "three numbers";
+}
+
+} // namespace dc::test

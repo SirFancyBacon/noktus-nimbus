@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <cmath>
 #include <cstring>
+#include <limits>
 #include <memory>
 #include <print>
 #include <string>
@@ -159,7 +160,9 @@ std::vector<Matrix> RestWorlds(const Model &model) {
     return worlds;
 }
 
-enum class Kind { Rigid, Skinned, Carried };
+// Rigid: on a frame of the game's model. Skinned and carried: moved by its frames. Placed: a model drawn on its own, each mesh where its node
+// stands in the model at rest.
+enum class Kind { Rigid, Skinned, Carried, Placed };
 
 // A game texture's coordinates as the game scales them (visualvu1.cpp's UvScale): to its own size from the power of two the GS samples.
 void UvScale(const render::Draw3DStrip &strip, float &su, float &sv) {
@@ -200,6 +203,8 @@ std::unique_ptr<Piece> Build(const Model &model, std::size_t m, Kind kind, const
         }
         piece->joints = {above >= 0 ? *model.nodes[static_cast<std::size_t>(above)].frame : 0};
         binds = {above >= 0 ? data::pack_models::Inverse(rest[static_cast<std::size_t>(above)]).value_or(kIdentity) : kIdentity};
+    } else if (kind == Kind::Placed) {
+        carry = rest[mesh.node];
     }
     std::vector<VisualTextureRun> runs;
     for (const data::pack_models::Primitive &primitive : mesh.primitives) {
@@ -243,8 +248,9 @@ std::unique_ptr<Piece> Build(const Model &model, std::size_t m, Kind kind, const
         }
         for (std::size_t v = 0; v < primitive.positions.size(); v++) {
             render::Vertex3D vertex = {};
-            const auto       position = kind == Kind::Carried ? Place(carry, primitive.positions[v]) : primitive.positions[v];
-            const auto       normal = kind == Kind::Carried ? Turn(carry, primitive.normals[v]) : primitive.normals[v];
+            const bool       placed = kind == Kind::Carried || kind == Kind::Placed;
+            const auto       position = placed ? Place(carry, primitive.positions[v]) : primitive.positions[v];
+            const auto       normal = placed ? Turn(carry, primitive.normals[v]) : primitive.normals[v];
             std::memcpy(vertex.position, position.data(), sizeof(vertex.position));
             std::memcpy(vertex.normal, normal.data(), sizeof(vertex.normal));
             vertex.uv[0] = primitive.uvs[v][0] * su;
@@ -303,7 +309,101 @@ std::unique_ptr<Piece> Build(const Model &model, std::size_t m, Kind kind, const
     return piece;
 }
 
+// The model's own pictures as textures: those its materials take as base colour, each with the normal and occlusion maps of the first material
+// taking it (surface detail, read by their paths), where those are files beside the model. Pictures only ever maps aren't made: Noktus reads
+// those itself.
+std::shared_ptr<Pictures> MakePictures(const Model &model) {
+    auto pictures = std::make_shared<Pictures>();
+    for (std::size_t p = 0; p < model.pictures.size(); p++) {
+        const data::pack_models::Picture &picture = model.pictures[p];
+        unsigned                          key = 0;
+        const auto taking = std::ranges::find_if(model.materials, [&](const data::pack_models::Material &material) { return material.picture == p; });
+        if (!picture.game_texture && taking != model.materials.end()) {
+            PortDecodedTexture decoded;
+            decoded.width = picture.width;
+            decoded.height = picture.height;
+            decoded.format = render::TextureFormat::Rgba8;
+            decoded.has_alpha = true;
+            decoded.levels.push_back(picture.rgba);
+            const auto map_path = [&](const std::optional<std::size_t> &map) {
+                return map && *map < model.pictures.size() && !model.pictures[*map].path.empty() ? std::vector<std::string>{model.pictures[*map].path}
+                                                                                                : std::vector<std::string>{};
+            };
+            render::PortSurfaceMaps maps{.normal = map_path(taking->normal), .occlusion = map_path(taking->occlusion), .green_up = true};
+            if (!maps.normal.empty() || !maps.occlusion.empty()) {
+                decoded.surface_maps = std::make_shared<const render::PortSurfaceMaps>(std::move(maps));
+            }
+            key = PortCreateTexture(decoded, PortTextureOwner::Other, nullptr);
+        }
+        pictures->keys.push_back(key);
+    }
+    return pictures;
+}
+
+// A model drawn on its own (Standalone): its meshes on the nodes asked for, where they stand in it at rest.
+class Placed final : public render::Draw3DReplacement {
+public:
+    Placed(std::shared_ptr<const Model> model, std::shared_ptr<const Pictures> pictures) : model_(std::move(model)), pictures_(std::move(pictures)) {}
+
+    std::vector<std::unique_ptr<Piece>> pieces;
+
+    void Draw(const float model[4][4], const RenderInfo &info, int program) const override {
+        for (const std::unique_ptr<Piece> &piece : pieces) {
+            render::Draw3DDrawVisual(piece->visual, model, info, program);
+        }
+    }
+
+private:
+    std::shared_ptr<const Model>    model_;
+    std::shared_ptr<const Pictures> pictures_;
+};
+
 } // namespace
+
+std::vector<std::shared_ptr<const render::Draw3DReplacement>> Standalone(std::shared_ptr<const Model> model, std::span<const std::string> nodes) {
+    std::vector<std::shared_ptr<const render::Draw3DReplacement>> drawings(nodes.size());
+    if (!model) {
+        return drawings;
+    }
+    static const bool registered = [] { return std::atexit([] { g_exiting = true; }) == 0; }();
+    (void)registered;
+    const std::shared_ptr<Pictures> pictures = MakePictures(*model); // one set for all the drawings
+    const std::vector<Matrix>       rest = RestWorlds(*model);
+    for (std::size_t n = 0; n < nodes.size(); n++) {
+        auto placed = std::make_shared<Placed>(model, pictures);
+        for (std::size_t m = 0; m < model->meshes.size(); m++) {
+            const data::pack_models::Mesh &mesh = model->meshes[m];
+            if (!mesh.skin && model->nodes[mesh.node].name == nodes[n]) {
+                placed->pieces.push_back(Build(*model, m, Kind::Placed, rest, *pictures, nullptr, 0));
+            }
+        }
+        if (!placed->pieces.empty()) {
+            drawings[n] = std::move(placed);
+        }
+    }
+    return drawings;
+}
+
+std::array<std::array<float, 3>, 2> PlacedBox(const Model &model, std::string_view node) {
+    const std::vector<Matrix>           rest = RestWorlds(model);
+    std::array<std::array<float, 3>, 2> box = {{{std::numeric_limits<float>::max(), std::numeric_limits<float>::max(), std::numeric_limits<float>::max()},
+                                                {std::numeric_limits<float>::lowest(), std::numeric_limits<float>::lowest(), std::numeric_limits<float>::lowest()}}};
+    for (const data::pack_models::Mesh &mesh : model.meshes) {
+        if (mesh.skin || model.nodes[mesh.node].name != node) {
+            continue;
+        }
+        for (const data::pack_models::Primitive &primitive : mesh.primitives) {
+            for (const auto &position : primitive.positions) {
+                const std::array<float, 3> p = Place(rest[mesh.node], position);
+                for (std::size_t a = 0; a < 3; a++) {
+                    box[0][a] = std::min(box[0][a], p[a]);
+                    box[1][a] = std::max(box[1][a], p[a]);
+                }
+            }
+        }
+    }
+    return box;
+}
 
 std::optional<FrameMesh> LoneMesh(const void *block) {
     const render::Draw3DVisual *visual = render::Draw3DFindVisual(block);
@@ -358,20 +458,7 @@ void Attach(const data::pack_models::Identity &identity, CFrameVu1 *frames, std:
     }
     const auto root = static_cast<std::size_t>(first_mesh - blocks.begin());
 
-    auto pictures = std::make_shared<Pictures>();
-    for (const data::pack_models::Picture &picture : model->pictures) {
-        unsigned key = 0;
-        if (!picture.game_texture) {
-            PortDecodedTexture decoded;
-            decoded.width = picture.width;
-            decoded.height = picture.height;
-            decoded.format = gfx::TextureFormat::Rgba8;
-            decoded.has_alpha = true;
-            decoded.levels.push_back(picture.rgba);
-            key = PortCreateTexture(decoded, PortTextureOwner::Other, nullptr);
-        }
-        pictures->keys.push_back(key);
-    }
+    const std::shared_ptr<Pictures> pictures = MakePictures(*model);
 
     const std::vector<Matrix> rest = RestWorlds(*model);
     std::vector<std::shared_ptr<Replacement>> replacements(blocks.size());

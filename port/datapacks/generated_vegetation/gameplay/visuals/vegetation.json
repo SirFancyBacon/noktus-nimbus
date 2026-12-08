@@ -1,0 +1,11 @@
+{
+  "schema_version": 2,
+  "kind": "vegetation",
+  "crowns": [
+    {
+      "picture": "textures/gedit/e01/e01t01_img-441f9a83d7f9042a_16",
+      "region": [0.5, 0.0, 1.0, 0.5],
+      "model": "vegetation/broadleaf/crown.gltf"
+    }
+  ]
+}

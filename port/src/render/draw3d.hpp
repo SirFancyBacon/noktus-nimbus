@@ -289,6 +289,7 @@ inline constexpr unsigned kDraw3DBlockQuads = 4;
  */
 struct Draw3DStrip {
     uint32_t first_index = 0;                        /**< First index into the visual's indices. */
+    bool     stood_in = false;                       /**< Left out while the visual's stand-in draws (Draw3DStandIn). */
     uint32_t index_count = 0;                        /**< Number of indices. */
     float    diffuse[4] = {1.0f, 1.0f, 1.0f, 1.0f};  /**< Diffuse colour, alpha in w. */
     float    ambient[4] = {1.0f, 1.0f, 1.0f, 1.0f};  /**< Ambient colour. */
@@ -331,6 +332,16 @@ struct Draw3DReplacement {
 };
 
 /**
+ * What draws in place of some of a visual's strips (those stood_in), where it wants to: generated vegetation in place of the game's cutout
+ * cards (game/crowns.hpp). Asked each draw, the visual's own draw as it comes, at the frame's matrix; drawn after the visual's other strips.
+ */
+struct Draw3DStandIn {
+    virtual ~Draw3DStandIn() = default;
+    virtual bool Drawing(const float model[4][4], const game::RenderInfo &info) const = 0;
+    virtual void Draw(const float model[4][4], const game::RenderInfo &info, int program) const = 0;
+};
+
+/**
  * A built visual: the mesh, strips and geometry a tagged vu_data block stands for.
  */
 struct Draw3DVisual {
@@ -365,6 +376,8 @@ struct Draw3DVisual {
     std::vector<int32_t>                 mdt_materials;
     /** Drawn instead of the visual, where a pack replaces its model; it goes with the visual. */
     std::shared_ptr<const Draw3DReplacement> replacement;
+    /** Drawn in place of its strips marked stood_in, when it wants to be; it goes with the visual. */
+    std::shared_ptr<const Draw3DStandIn>     stand_in;
 };
 
 /**

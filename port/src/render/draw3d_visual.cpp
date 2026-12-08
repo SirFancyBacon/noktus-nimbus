@@ -49,7 +49,7 @@ bool SameMaterial(const Draw3DStrip &a, const Draw3DStrip &b) {
            std::memcmp(a.specular, b.specular, sizeof(a.specular)) == 0 &&
            a.ground_transition == b.ground_transition && a.ground_world_uv == b.ground_world_uv &&
            a.ground_uv_period == b.ground_uv_period && a.ground_uv_flip_v == b.ground_uv_flip_v && a.look == b.look &&
-           a.own_texture == b.own_texture;
+           a.own_texture == b.own_texture && a.stood_in == b.stood_in;
 }
 
 void BuildStripRuns(Draw3DVisual &visual) {
@@ -341,6 +341,7 @@ void Draw3DDrawVisual(const Draw3DVisual &visual, const float model[4][4], const
 
     static const float kWhite[4] = {1.0f, 1.0f, 1.0f, 1.0f};
     uint32_t           base_flags = constants.flags;
+    const bool         stood_in = visual.stand_in && visual.stand_in->Drawing(model, info);
     size_t             strip_run_index = 0;
     for (size_t strip_index = 0; strip_index < visual.strips.size();) {
         const Draw3DStrip *strip_ptr = nullptr;
@@ -363,7 +364,7 @@ void Draw3DDrawVisual(const Draw3DVisual &visual, const float model[4][4], const
             }
         }
         const Draw3DStrip &strip = *strip_ptr;
-        if (index_count == 0) {
+        if (index_count == 0 || (stood_in && strip.stood_in)) {
             continue;
         }
         if (projected && strip.ground_transition) {
@@ -441,6 +442,9 @@ void Draw3DDrawVisual(const Draw3DVisual &visual, const float model[4][4], const
             render::DrawMesh(visual.mesh, strip.first_index, index_count, constants, binding, strip_state,
                           &transform);
         }
+    }
+    if (stood_in) {
+        visual.stand_in->Draw(model, info, program);
     }
     if (unkeyed) {
         render::SetInterpKey(0);

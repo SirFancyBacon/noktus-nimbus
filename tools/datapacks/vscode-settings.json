@@ -206,6 +206,12 @@
     },
     {
       "fileMatch": [
+        "**/gameplay/visuals/vegetation.json"
+      ],
+      "url": "https://raw.githubusercontent.com/SirFancyBacon/noktus-nimbus/main/tools/datapacks/schema/vegetation.schema.json"
+    },
+    {
+      "fileMatch": [
         "**/datapacks/datapacks.json"
       ],
       "url": "https://raw.githubusercontent.com/SirFancyBacon/noktus-nimbus/main/tools/datapacks/schema/datapacks.schema.json"

@@ -9,10 +9,12 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <iterator>
 #include <string>
 #include <vector>
 
 #include "data/pack_models.hpp"
+#include "gfx/gfx.hpp"
 #include "platform/datapacks.hpp"
 #include "tests/platform_fixture.hpp"
 
@@ -81,6 +83,63 @@ struct Fixture {
         return dc::data::pack_models::Read(file, "chara/c01d/c01d.gltf", frames, neighbour, why);
     }
 };
+
+// A model drawn on its own (generated vegetation): its pictures beside it, the leaves' normal and occlusion maps named by their paths.
+TEST(PackModels, MaterialsKeepTheirNormalAndOcclusionMaps) {
+    const std::filesystem::path png = std::filesystem::temp_directory_path() / std::format("dc_pack_models_{}.png", dc::test::ProcessId());
+    const std::array<std::uint8_t, 4> pixel = {128, 128, 255, 255};
+    ASSERT_TRUE(gfx::WritePng(png, pixel.data(), 1, 1));
+    std::ifstream                   in(png, std::ios::binary);
+    const std::vector<std::uint8_t> picture((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    in.close();
+    std::filesystem::remove(png);
+
+    std::vector<std::uint8_t> bin(96 + 6 * 2);
+    const std::array<float, 12> positions = {0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0};
+    const std::array<float, 12> normals = {0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1};
+    const std::array<std::uint16_t, 6> indices = {0, 1, 2, 0, 2, 3};
+    std::memcpy(bin.data(), positions.data(), 48);
+    std::memcpy(bin.data() + 48, normals.data(), 48);
+    std::memcpy(bin.data() + 96, indices.data(), 12);
+    const std::string gltf = std::format(R"({{
+  "asset": {{"version": "2.0"}},
+  "buffers": [{{"uri": "crown.bin", "byteLength": {}}}],
+  "bufferViews": [{{"buffer": 0, "byteOffset": 0, "byteLength": 48}}, {{"buffer": 0, "byteOffset": 48, "byteLength": 48}},
+                  {{"buffer": 0, "byteOffset": 96, "byteLength": 12}}],
+  "accessors": [{{"bufferView": 0, "componentType": 5126, "count": 4, "type": "VEC3", "min": [0, 0, 0], "max": [1, 1, 0]}},
+                {{"bufferView": 1, "componentType": 5126, "count": 4, "type": "VEC3"}},
+                {{"bufferView": 2, "componentType": 5123, "count": 6, "type": "SCALAR"}}],
+  "images": [{{"uri": "leaves_color.png"}}, {{"uri": "leaves_normal.png"}}, {{"uri": "../shared/leaves_orm.png"}}],
+  "textures": [{{"source": 0}}, {{"source": 1}}, {{"source": 2}}],
+  "materials": [{{"pbrMetallicRoughness": {{"baseColorTexture": {{"index": 0}}}}, "normalTexture": {{"index": 1}}, "occlusionTexture": {{"index": 2}}}}],
+  "meshes": [{{"primitives": [{{"attributes": {{"POSITION": 0, "NORMAL": 1}}, "indices": 2, "material": 0}}]}}],
+  "nodes": [{{"name": "lod0", "mesh": 0}}],
+  "scenes": [{{"nodes": [0]}}], "scene": 0
+}})",
+                                         bin.size());
+    const auto neighbour = [&](std::string_view path, std::vector<std::uint8_t> &bytes) {
+        if (path == "vegetation/tree/crown.bin") {
+            bytes = bin;
+            return true;
+        }
+        if (path == "vegetation/tree/leaves_color.png" || path == "vegetation/tree/leaves_normal.png" || path == "vegetation/shared/leaves_orm.png") {
+            bytes = picture;
+            return true;
+        }
+        return false;
+    };
+    std::string why;
+    const auto  model = Read(std::span(reinterpret_cast<const std::uint8_t *>(gltf.data()), gltf.size()), "vegetation/tree/crown.gltf", {}, neighbour, why);
+    ASSERT_NE(model, nullptr) << why;
+    ASSERT_EQ(model->materials.size(), 1u);
+    EXPECT_EQ(model->materials[0].picture, 0u);
+    EXPECT_EQ(model->materials[0].normal, 1u);
+    EXPECT_EQ(model->materials[0].occlusion, 2u);
+    ASSERT_EQ(model->pictures.size(), 3u);
+    EXPECT_EQ(model->pictures[1].path, "vegetation/tree/leaves_normal.png");
+    EXPECT_EQ(model->pictures[2].path, "vegetation/shared/leaves_orm.png") << "from the data's root";
+    EXPECT_FALSE(model->nodes[0].frame.has_value()) << "read with no frames";
+}
 
 TEST(PackModels, AModelIsReadAgainstTheFrames) {
     std::string why;

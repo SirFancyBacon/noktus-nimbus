@@ -1,0 +1,72 @@
+// nlohmann/json before the game headers, whose one-letter macros it cannot stand.
+#include "world/vegetation.hpp"
+
+#include <nlohmann/json.hpp>
+
+#include <algorithm>
+#include <format>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "crowns.hpp"
+#include "platform/native_config.hpp"
+
+namespace dc::world::vegetation {
+
+using Json = nlohmann::json;
+namespace native_config = platform::native_config;
+
+namespace {
+
+constexpr const char         *kPath = "visuals/vegetation.json";
+constexpr native_config::Kind kKind{.name = "vegetation"};
+
+std::string Text(const Json &row, const char *key) {
+    const Json &value = native_config::At(row, key);
+    if (!value.is_string() || value.get<std::string>().empty()) {
+        throw std::runtime_error(std::format("{} must be a name", key));
+    }
+    return value.get<std::string>();
+}
+
+} // namespace
+
+void Load() {
+    std::vector<game::crowns::Rule> crowns;
+    native_config::Read(kPath, kKind, [&](const Json &document) {
+        std::vector<game::crowns::Rule> read;
+        if (document.contains("crowns")) {
+            for (const Json &row : native_config::Array(document, "crowns")) {
+                game::crowns::Rule rule;
+                rule.picture = Text(row, "picture");
+                rule.model = Text(row, "model");
+                const Json &region = native_config::At(row, "region");
+                if (!region.is_array() || region.size() != 4) {
+                    throw std::runtime_error(std::format("{}: region must be four numbers, u0, v0, u1, v1", rule.picture));
+                }
+                for (std::size_t i = 0; i < 4; i++) {
+                    rule.region[i] = native_config::Float(region[i]);
+                }
+                if (!(rule.region[0] >= 0.0f && rule.region[0] < rule.region[2] && rule.region[2] <= 1.0f && rule.region[1] >= 0.0f &&
+                      rule.region[1] < rule.region[3] && rule.region[3] <= 1.0f)) {
+                    throw std::runtime_error(std::format("{}: region must lie within the picture, its first corner before its second", rule.picture));
+                }
+                if (std::ranges::any_of(read, [&](const game::crowns::Rule &other) {
+                        return other.picture == rule.picture && other.region[0] < rule.region[2] && rule.region[0] < other.region[2] &&
+                               other.region[1] < rule.region[3] && rule.region[1] < other.region[3];
+                    })) {
+                    throw std::runtime_error(std::format("{}: two crowns' regions overlap", rule.picture));
+                }
+                native_config::NoteUnknown(row, {"picture", "region", "model"}, "crowns.");
+                read.push_back(std::move(rule));
+            }
+        }
+        native_config::NoteUnknown(document, {"schema_version", "kind", "crowns"});
+        crowns = std::move(read);
+    });
+    game::crowns::SetRules(std::move(crowns));
+}
+
+} // namespace dc::world::vegetation

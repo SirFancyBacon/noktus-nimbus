@@ -981,7 +981,7 @@ CustomIcon &LoadCustomIcon(const std::string &path) {
         icon.picture.width = 32;
         icon.picture.height = 32;
         icon.picture.scale = static_cast<unsigned>(width / 32);
-        icon.picture.format = gfx::TextureFormat::Rgba8;
+        icon.picture.format = render::TextureFormat::Rgba8;
         icon.picture.has_alpha = true;
         icon.picture.levels.push_back(std::move(rgba));
         if (icon.picture.scale > 1 && platform::ConfigGet().pack_textures_game_size) {

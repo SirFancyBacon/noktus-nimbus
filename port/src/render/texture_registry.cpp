@@ -185,6 +185,7 @@ struct Entry {
     // palette it's drawn with is picked when it's drawn.
     std::array<float, 3>                       glow = {};
     std::unique_ptr<std::array<uint32_t, 256>> index_counts;
+    std::string                                picture; // PortDecodedTexture::picture, as it was made
 };
 
 struct Registry {
@@ -979,6 +980,7 @@ unsigned PortCreateTexture(const PortDecodedTexture &decoded, PortTextureOwner o
     entry.height = decoded.height;
     entry.format = decoded.format;
     entry.has_alpha = decoded.has_alpha;
+    entry.picture = decoded.picture;
     NoteGlow(entry, decoded);
     if (RendererUp()) {
         // At its pixels, addressed at the game's size: a pack's picture at higher detail takes the game's draws and copies as they are.
@@ -1151,6 +1153,15 @@ PortTextureRef PortTextureFromTex0(const sceGsTex0 &tex0, u_long tex1) {
 
 PortTextureRef PortTextureFromHandle(int handle) {
     return PortTextureFromCTexture(TexManager.GetTexture(handle));
+}
+
+std::string PortTexturePicture(int handle) {
+    const CTexture *texture = TexManager.GetTexture(handle);
+    if (texture == nullptr) {
+        return {};
+    }
+    const Entry *entry = Live(static_cast<unsigned>(texture->tex0 & 0x3FFF)); // TBP0, the registry's key
+    return entry != nullptr && entry->kind == EntryKind::Image ? entry->picture : std::string{};
 }
 
 PortTextureRef PortTextureFromCTexture(const CTexture *texture) {

@@ -47,6 +47,9 @@ PortTextureRef PortTextureFromTex0(const sceGsTex0 &tex0, u_long tex1 = 0);
 PortTextureRef PortTextureFromHandle(int handle);
 PortTextureRef PortTextureFromCTexture(const game::CTexture *texture);
 
+/** The picture a texture handle's image was made from (PortDecodedTexture::picture, as packs name pictures); empty where it has none. */
+std::string PortTexturePicture(int handle);
+
 /**
  * The colour a texture lends what it's drawn on by adding (as the game's fire and candle sprites are): its texels' colour in linear light, each
  * weighed by its alpha and brightness, with the palette it'd be drawn with now. Taken from its first level as it was loaded; nothing where it has no
@@ -77,10 +80,14 @@ enum class PortTextureOwner : uint8_t {
  * A TIM2 picture decoded into what the renderer takes. RGBA levels are r,g,b,a bytes with alpha
  * already in renderer units; the palette is in index order (the CSM1 order the GS reads applied).
  */
-/** A baked texture's surface-detail maps: its picture's normal (BC5) and occlusion (BC4) levels, each a path from the data's root. */
+/**
+ * A texture's surface-detail maps: its picture's normal (BC5) and occlusion (BC4) levels, each a path from the data's root, or a pack's own
+ * picture of each (KTX2 or PNG, its first level alone).
+ */
 struct PortSurfaceMaps {
     std::vector<std::string> normal;
     std::vector<std::string> occlusion;
+    bool                     green_up = false; /**< The normal map's green points up the picture (glTF's), not down it (the baked maps'). */
 };
 
 struct PortDecodedTexture {

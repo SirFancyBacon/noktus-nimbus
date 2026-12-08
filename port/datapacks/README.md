@@ -25,6 +25,17 @@ game's fishing; a save holding Ruty's rods keeps them as unknown items until it 
 
 A folder of the same name in `datapacks/` is used instead of the game's, for trying changes to it.
 
+## Generated vegetation
+
+`generated_vegetation/`: Norune's trees with generated crowns of real leaves in place of the game's flat cutout cards
+(docs/VEGETATION.md). Off until a player turns it on; with Quality of Life, name both:
+
+```sh
+echo '{ "schema_version": 1, "load_order": ["generated_vegetation", "qol"] }' > "$packs/datapacks.json"
+```
+
+Its models and pictures are made by `tools/vegetation/generate.py`; run it again after changing the generators.
+
 ## Quality of Life
 
 `qol/`: healing water restores the whole party, an Auto Repair Powder in the bag saves a breaking

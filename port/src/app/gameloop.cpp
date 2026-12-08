@@ -84,6 +84,7 @@
 #include "title/title.hpp"
 #include "wind.hpp"
 #include "world/grass.hpp"
+#include "world/vegetation.hpp"
 #include "world/wind.hpp"
 
 namespace dc::app {
@@ -1029,6 +1030,7 @@ int RunGame([[maybe_unused]] int argc, [[maybe_unused]] char **argv) {
     enemies::LoadFloors();
     world::wind::Load();
     world::grass::Load();
+    world::vegetation::Load();
     georama::Load();
     qol::Load();
     // After the items and fishing: a quest document names items, and counts catches.

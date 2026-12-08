@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""Generates the Generated Vegetation pack's plants (docs/VEGETATION.md): every picture and model from the parameters and seeds here, so the
+same run makes the same files. Writes into the pack's folder (port/datapacks/generated_vegetation by default) and, with --gallery, a
+preview of each plant beside the given folder."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from vegetation import gltf  # noqa: E402
+from vegetation.paint import Bark, Leaves, bark, leaf_clusters  # noqa: E402
+from vegetation.tree import Crown, crown  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[2]
+PACK = ROOT / 'port' / 'datapacks' / 'generated_vegetation'
+
+# Each kind: its leaves, bark, crown and seeds. Norune's broad-leaved trees first.
+KINDS = {
+    'broadleaf': {'leaves': Leaves(), 'bark': Bark(), 'crown': Crown(), 'seeds': {'leaves': 7, 'bark': 3, 'crown': 11}},
+}
+
+
+def make(name: str, kind: dict, out: Path) -> dict:
+    folder = out / 'vegetation' / name
+    folder.mkdir(parents=True, exist_ok=True)
+    leaves = leaf_clusters(kind['seeds']['leaves'], kind['leaves'], size=1024)
+    wood = bark(kind['seeds']['bark'], kind['bark'], size=512)
+    materials = [
+        gltf.Material('leaves', leaves, cutout=True, double_sided=True, foliage=True, transmission=0.35),
+        gltf.Material('bark', wood, cutout=False, double_sided=False),
+    ]
+    levels = []
+    notes = {}
+    for level in (0, 1):
+        leaf_mesh, limb_mesh, note = crown(kind['seeds']['crown'], kind['crown'], leaves.notes['rects'], level)
+        levels.append(gltf.Level(f'lod{level}', [(leaf_mesh.arrays(), 0), (limb_mesh.arrays(), 1)]))
+        notes[f'lod{level}'] = note
+    gltf.write(folder / 'crown.gltf', materials, levels)
+    return notes
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--out', type=Path, default=PACK, help='the pack folder to write into')
+    parser.add_argument('--gallery', type=Path, help='a folder for preview pictures of each plant')
+    args = parser.parse_args()
+    for name, kind in KINDS.items():
+        notes = make(name, kind, args.out)
+        print(name, json.dumps({level: {k: v for k, v in note.items() if 'triangles' in k} for level, note in notes.items()}))
+        if args.gallery:
+            from vegetation.preview import render
+            from PIL import Image
+            args.gallery.mkdir(parents=True, exist_ok=True)
+            leaves = leaf_clusters(kind['seeds']['leaves'], kind['leaves'], size=512)
+            wood = bark(kind['seeds']['bark'], kind['bark'], size=256)
+            leaf_mesh, limb_mesh, _ = crown(kind['seeds']['crown'], kind['crown'], leaves.notes['rects'], 0)
+            parts = [(leaf_mesh.arrays(), leaves.color, leaves.normal, True), (limb_mesh.arrays(), wood.color, None, False)]
+            Image.fromarray(render(parts, [0, 1.2, 4.6], [0, 1.0, 0])).save(args.gallery / f'{name}.png')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

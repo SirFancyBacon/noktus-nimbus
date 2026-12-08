@@ -1,0 +1,19 @@
+# Vegetation generators
+
+Make the Generated Vegetation pack's plants (docs/VEGETATION.md): every picture and model from parameters and seeds, the same files each run.
+
+```sh
+python3 tools/vegetation/generate.py                   # into port/datapacks/generated_vegetation
+python3 tools/vegetation/generate.py --gallery DIR     # and a preview of each plant into DIR
+```
+
+Needs Python 3.10+, numpy and Pillow.
+
+| File | What |
+|---|---|
+| `generate.py` | The kinds and their seeds; writes each kind's glTF, buffer and pictures. |
+| `vegetation/paint.py` | Pictures: leaf clusters (`Leaves`) and bark (`Bark`), as base colour, a normal map (glTF's, green up) and occlusion-roughness-metal. |
+| `vegetation/tree.py` | A broad-leaved crown (`Crown`): lobes, leaf cards, limbs; level 0 and level 1. |
+| `vegetation/mesh.py` | The meshes' attributes: wind weights in the second uv set, occlusion as `_OCCLUSION`. |
+| `vegetation/gltf.py` | glTF 2.0 out, metallic-roughness materials, each level a node (`lod0`, `lod1`). |
+| `vegetation/preview.py` | A plain CPU drawing of a plant for the gallery; the game draws them with Noktus's own light. |

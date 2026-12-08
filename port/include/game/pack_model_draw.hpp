@@ -16,6 +16,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "data/pack_models.hpp"
@@ -56,6 +57,17 @@ struct FrameMesh {
     std::shared_ptr<const render::Draw3DReplacement> drawing;
 };
 std::optional<FrameMesh> LoneMesh(const void *block);
+
+/**
+ * A model drawn on its own (generated vegetation, game/crowns.hpp), read with no frames: for each node name, its unskinned meshes on the nodes
+ * so named, each where its node stands in the model at rest, drawn by that drawing at the matrix it's given (null where it has no such mesh);
+ * all sharing one set of the model's pictures. Its materials' normal and occlusion maps are its base colour's surface detail.
+ */
+std::vector<std::shared_ptr<const render::Draw3DReplacement>> Standalone(std::shared_ptr<const data::pack_models::Model> model,
+                                                                          std::span<const std::string> nodes);
+
+/** The box (low, high) of a model's unskinned meshes on the nodes named `node`, where they stand at rest; low above high where it has none. */
+std::array<std::array<float, 3>, 2> PlacedBox(const data::pack_models::Model &model, std::string_view node);
 
 } // namespace pack_model_draw
 

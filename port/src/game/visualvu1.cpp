@@ -13,6 +13,7 @@
 #include <utility>
 #include <vector>
 
+#include "crowns.hpp"
 #include "data/model_meshes.hpp"
 #include "dataalloc.hpp"
 #include "dataset.hpp"
@@ -827,6 +828,7 @@ bool BuildFromGltf(Draw3DVisual &visual, const MdtView &view, const data::model_
 }
 
 void FinishBuild(Draw3DVisual &visual, std::span<const TextureRun> runs) {
+    crowns::Find(visual); // generated vegetation in place of its cutout crowns, where vegetation.json's rules name them
     FinishVisualAsGame(visual, runs, true);
     visual.cache_strip_runs_on_finish = true;
     visual.keep_indices = skin_draw::KeepingIndices();

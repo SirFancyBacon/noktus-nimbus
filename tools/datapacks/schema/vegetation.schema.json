@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/SirFancyBacon/noktus-nimbus/main/tools/datapacks/schema/vegetation.schema.json",
+  "title": "Noktus generated vegetation",
+  "description": "gameplay/visuals/vegetation.json: which of the game's cutout pictures are what plants, and the generated models drawn in their place (world::vegetation::Load, game::crowns). The game ships none; the Generated Vegetation pack holds one. docs/VEGETATION.md.",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "$ref": "#/$defs/schema_version_2"
+    },
+    "kind": {
+      "description": "Must be vegetation (native_config::Read, ReadEach).",
+      "const": "vegetation"
+    },
+    "crowns": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "picture": {
+            "description": "The picture the crown's cards show, by its first level's path without its extension, as packs name pictures (export-png).",
+            "type": "string",
+            "pattern": "^[^\\\\:]+$",
+            "minLength": 1,
+            "patternErrorMessage": "Should be the picture the crown's cards show, by its first level's path without its extension, as packs name pictures (export-png)."
+          },
+          "region": {
+            "description": "The crown's region of the picture, u0, v0, u1, v1 from 0 to 1 (v down the picture), its first corner before its second: a card whose every corner lies within it is the crown's. Two crowns' regions of one picture don't overlap.",
+            "type": "array",
+            "minItems": 4,
+            "maxItems": 4,
+            "items": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          },
+          "model": {
+            "description": "The generated crown, a glTF from the data's root (a pack's): its nearest level the node \"lod0\", fitted to each tree's cards (its box onto theirs, +y up); \"lod1\", where it has one, once the crown is narrower than an eighth of its distance.",
+            "type": "string",
+            "pattern": "^[^\\\\:]+\\.(gltf|glb)$",
+            "patternErrorMessage": "Should be the generated crown, a glTF from the data's root (a pack's): its nearest level the node \"lod0\", fitted to each tree's cards (its box onto theirs, +y up); \"lod1\", where it has one, once the crown is narrower than an eighth of its distance."
+          }
+        },
+        "required": [
+          "picture",
+          "region",
+          "model"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "kind"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "schema_version_2": {
+      "description": "The kind's schema version, 2 for every kind today (native_config::Kind, port/src/platform/native_config.hpp). A document of an older version is brought up to it as it is read; one of a later version is refused, saying so, and the next document is tried (docs/DOCUMENTS.md, \"Versions\").",
+      "const": 2
+    }
+  }
+}

@@ -93,12 +93,15 @@ struct Picture {
     std::uint32_t               width = 0;
     std::uint32_t               height = 0;
     std::vector<std::uint8_t>   rgba;
+    std::string                 path; /**< Its file's path from the data's root, where it's a file beside the model; empty where it's within it. */
 };
 
 struct Material {
     model_meshes::Look         look;
     std::array<float, 4>       colour{1.0f, 1.0f, 1.0f, 1.0f}; /**< Its base colour factor. */
     std::optional<std::size_t> picture;                         /**< Its base colour's. */
+    std::optional<std::size_t> normal;                          /**< Its normal map's (glTF's: green up the picture). */
+    std::optional<std::size_t> occlusion;                       /**< Its occlusion map's (red). */
 };
 
 /** A pack's model, read and checked against the model it replaces. */

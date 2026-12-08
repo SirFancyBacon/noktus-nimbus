@@ -917,12 +917,13 @@ std::vector<std::uint8_t> HalveMap(const std::vector<std::uint8_t> &above, int w
 
 // A surface-detail map (render/surface_detail.hpp), made once: from a pack, its picture at the first level's path (a PNG or an RGBA KTX2, any
 // size, its levels made here); otherwise the data's levels as they are, BC5 for a normal map, BC4 for occlusion. None if neither can be read.
-noktus::TextureId MapTexture(Mirror &mirror, const std::vector<std::string> &levels, bool normal) {
+noktus::TextureId MapTexture(Mirror &mirror, const std::vector<std::string> &levels, bool normal, bool green_up) {
     if (levels.empty()) {
         return noktus::TextureId::None;
     }
     noktus::TextureId made = noktus::TextureId::None;
-    const std::string base = levels.front().substr(0, levels.front().size() - 5);
+    const std::size_t dot = levels.front().rfind('.');
+    const std::string base = dot != std::string::npos && levels.front().find('/', dot) == std::string::npos ? levels.front().substr(0, dot) : levels.front();
     const std::array<std::string, 2> alternatives = {base + ".ktx2", base + ".png"};
     std::vector<std::uint8_t>        bytes;
     if (const vfs::Ref picture = platform::datapacks::FindFirst(alternatives); picture && vfs::Read(picture, bytes)) {
@@ -940,6 +941,11 @@ noktus::TextureId MapTexture(Mirror &mirror, const std::vector<std::string> &lev
             read = platform::PngDecodeRgba(bytes, width, height, rgba);
         }
         if (read && width > 0 && height > 0) {
+            if (normal && green_up) {
+                for (std::size_t i = 1; i < rgba.size(); i += 4) {
+                    rgba[i] = static_cast<std::uint8_t>(255 - rgba[i]); // to the baked maps' green, down the picture, as the shader reads it
+                }
+            }
             std::vector<std::vector<std::uint8_t>> chain = {std::move(rgba)};
             std::vector<std::pair<int, int>>        sizes = {{width, height}};
             while (sizes.back().first > 1 || sizes.back().second > 1) {
@@ -993,7 +999,7 @@ noktus::TextureId MapTexture(Mirror &mirror, const std::vector<std::string> &lev
 
 // A texture's map, shared with the others whose maps are the same bake: read the first time (as the texture's made, or as it's first drawn
 // when surface detail was off then).
-noktus::TextureId AcquireMap(Mirror &mirror, const std::vector<std::string> &levels, bool normal) {
+noktus::TextureId AcquireMap(Mirror &mirror, const std::vector<std::string> &levels, bool normal, bool green_up) {
     if (levels.empty()) {
         return noktus::TextureId::None;
     }
@@ -1001,7 +1007,7 @@ noktus::TextureId AcquireMap(Mirror &mirror, const std::vector<std::string> &lev
         found->second.users++;
         return found->second.id;
     }
-    const noktus::TextureId made = MapTexture(mirror, levels, normal);
+    const noktus::TextureId made = MapTexture(mirror, levels, normal, green_up);
     mirror.detail_maps[levels.front()] = {.id = made, .users = 1};
     return made;
 }
@@ -1022,8 +1028,8 @@ void ReleaseMap(Mirror &mirror, const std::vector<std::string> &levels) {
 
 void MakeMaps(Mirror &mirror, Detailed &detailed) {
     if (!detailed.made && mirror.renderer) {
-        detailed.normal = AcquireMap(mirror, detailed.maps->normal, true);
-        detailed.occlusion = AcquireMap(mirror, detailed.maps->occlusion, false);
+        detailed.normal = AcquireMap(mirror, detailed.maps->normal, true, detailed.maps->green_up);
+        detailed.occlusion = AcquireMap(mirror, detailed.maps->occlusion, false, false);
         detailed.made = true;
     }
 }

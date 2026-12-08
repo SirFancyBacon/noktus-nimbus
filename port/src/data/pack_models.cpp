@@ -380,7 +380,12 @@ std::shared_ptr<const Model> Read(std::span<const std::uint8_t> file, std::strin
                                                            reinterpret_cast<const std::uint8_t *>(data.data()) + data.size());
                                               return true;
                                           },
-                                          [&](const fastgltf::sources::URI &uri) { return beside(uri.uri, bytes); },
+                                          [&](const fastgltf::sources::URI &uri) {
+                                              if (uri.uri.isLocalPath()) {
+                                                  picture.path = std::filesystem::path(folder + std::string(uri.uri.path())).lexically_normal().generic_string();
+                                              }
+                                              return beside(uri.uri, bytes);
+                                          },
                                           [&](const fastgltf::sources::Array &array) {
                                               bytes.assign(reinterpret_cast<const std::uint8_t *>(array.bytes.data()),
                                                            reinterpret_cast<const std::uint8_t *>(array.bytes.data()) + array.bytes.size());
@@ -425,11 +430,20 @@ std::shared_ptr<const Model> Read(std::span<const std::uint8_t> file, std::strin
         read.look.foliage = extras.foliage.contains(m);
         const auto &factor = material.pbrData.baseColorFactor;
         read.colour = {factor[0], factor[1], factor[2], factor[3]};
-        if (material.pbrData.baseColorTexture && material.pbrData.baseColorTexture->textureIndex < asset.textures.size()) {
-            const fastgltf::Texture &texture = asset.textures[material.pbrData.baseColorTexture->textureIndex];
-            if (texture.imageIndex && *texture.imageIndex < model->pictures.size()) {
-                read.picture = *texture.imageIndex;
+        const auto picture_of = [&](std::size_t index) -> std::optional<std::size_t> {
+            if (index >= asset.textures.size() || !asset.textures[index].imageIndex || *asset.textures[index].imageIndex >= model->pictures.size()) {
+                return std::nullopt;
             }
+            return *asset.textures[index].imageIndex;
+        };
+        if (material.pbrData.baseColorTexture) {
+            read.picture = picture_of(material.pbrData.baseColorTexture->textureIndex);
+        }
+        if (material.normalTexture) {
+            read.normal = picture_of(material.normalTexture->textureIndex);
+        }
+        if (material.occlusionTexture) {
+            read.occlusion = picture_of(material.occlusionTexture->textureIndex);
         }
         model->materials.push_back(std::move(read));
     }
