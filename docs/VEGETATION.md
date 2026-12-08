@@ -15,7 +15,7 @@ trees' other levels of detail show. With the pack on, each is drawn with a gener
   into strips of their own, marked as stood in, and grouped into trees (cards whose boxes overlap, whichever crowns they show; two trees
   whose crowns touch are fitted as one), each tree the crown of the most of its cards. A model is read when the first piece showing its
   picture is built.
-- **Fitted to each tree:** the crown model's box (its level `lod0`, where its meshes stand) onto the tree's cards' box, so it stands where
+- **Fitted to each tree:** the crown model's box (each level's own, where its meshes stand) onto the tree's cards' box, so it stands where
   the game's crown stood, on the game's trunk, as wide and tall; a crown is at least half as deep as it is wide (cards all in one upright plane say nothing of its depth).
 - **Drawn with the piece** (`render::Draw3DStandIn`): while it draws, the piece's stood-in strips are left out and the crowns drawn at the
   piece's matrix, in its shadows too. Walking through the town, always at its nearest level; in Georama's view, a crown narrower than an
@@ -30,16 +30,16 @@ trees' other levels of detail show. With the pack on, each is drawn with a gener
 `vegetation/broadleaf/crown.gltf`, made by `tools/vegetation/generate.py`:
 
 - **Leaves:** four painted twigs (`paint.leaf_clusters`), each with a dozen or so ovate leaves on forking shoots, veined, folded along the
-  midrib (the normal map), shading the leaves they cover (the occlusion map); colour bled under the clear texels so mipmaps keep the leaves'
-  colour. 1024 a side.
+  midrib (the normal map), shading the leaves they cover (the occlusion map, and mildly their colour: the sun's shadow map is far too
+  coarse to cast one leaf's shadow on the next); colour bled under the clear texels so mipmaps keep the leaves' colour. 1024 a side.
 - **Crown:** a cloud of rounded lobes standing out from it, leaf cards over their surfaces with the twig rooted inwards. A card's normals
   are mostly its lobe's rounded shape, some the crown's and some its own facing, so light falls across the crown as over a cloud while
-  neighbouring clusters catch it differently; each card its own shade (`COLOR_0`, at most 1, multiplied as a model's vertex colours are,
-in the game's colour encoding: 0.7 darkens the light to about 0.46), lighter and yellower out on top. Occlusion deeper in,
-  lower down and in the creases between lobes; a tenth of the cards deep inside its upper part, dark, seen through its gaps. 1,000 cards
-  (2,000 triangles) at `lod0`, 400 at `lod1`.
-- **Limbs:** tapered from the trunk's top, up the middle and then out to each lobe, a twig on into it, all ending inside the leaves; bark
-  painted ridged and mossy.
+  neighbouring clusters catch it differently. Each card its own shade (`COLOR_0`, at most 1, multiplied as a model's vertex colours are,
+  in the game's colour encoding: 0.7 darkens the light to about 0.46), lighter and yellower out on top, and each lobe its own tone, the
+  higher ones lighter, for the crown's light and dark patches. Occlusion deeper in, lower down and in the creases between lobes; a tenth of
+  the cards deep inside its upper part, dark, seen through its gaps. 1,000 cards (2,000 triangles) at `lod0`, 400 at `lod1`.
+- **Limbs:** tapered from a root inside the crown's lower middle, up and then out to each lobe, a twig on into it, all within the leaves;
+  bark painted ridged and mossy. Nothing hangs under the crown: the game's trunk, wherever it stands under it, reaches up into the leaves.
 - 2,880 triangles at `lod0` (a tree may take up to 3,000), 1,040 at `lod1`.
 
 The second uv set holds each vertex's wind weights (how far it sways with its branch, how much it flutters), for swaying crowns later; the

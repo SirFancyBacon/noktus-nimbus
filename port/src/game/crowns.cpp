@@ -50,12 +50,14 @@ bool Wanted() {
 std::mutex        g_lock;
 std::vector<Rule> g_rules;
 
-// A rule's model, read once: its levels' drawings and its nearest level's box, in its own space (+y up, metres).
+// A rule's model, read once: its levels' drawings and each level's box, in its own space (+y up, metres).
 struct Made {
     std::shared_ptr<const render::Draw3DReplacement> near;
     std::shared_ptr<const render::Draw3DReplacement> far;
     std::array<float, 3>                             low{};
     std::array<float, 3>                             high{};
+    std::array<float, 3>                             far_low{};
+    std::array<float, 3>                             far_high{};
 };
 std::map<std::string, std::shared_ptr<const Made>> g_made;
 
@@ -76,6 +78,12 @@ std::shared_ptr<const Made> MadeFor(const std::string &file) {
         const auto box = game::pack_model_draw::PlacedBox(*model, "lod0");
         made->low = box[0];
         made->high = box[1];
+        const auto far_box = game::pack_model_draw::PlacedBox(*model, "lod1");
+        made->far_low = far_box[0];
+        made->far_high = far_box[1];
+        if (made->far && (made->far_high[0] <= made->far_low[0] || made->far_high[1] <= made->far_low[1] || made->far_high[2] <= made->far_low[2])) {
+            made->far.reset();
+        }
         if (!made->near || made->high[0] <= made->low[0] || made->high[1] <= made->low[1] || made->high[2] <= made->low[2]) {
             std::println(stderr, "vegetation: {}: no level \"lod0\" to draw; the game's crowns are drawn", file);
             made.reset();
@@ -90,6 +98,7 @@ std::shared_ptr<const Made> MadeFor(const std::string &file) {
 struct Placed {
     std::shared_ptr<const Made> made;
     Matrix                      fit{};
+    Matrix                      far_fit{}; // its next level's, fitted by its own box
     std::array<float, 3>        middle{};
     float                       width = 0.0f;
 };
@@ -111,14 +120,14 @@ public:
         std::memcpy(drawing.data(), model, sizeof(drawing));
         const bool georama = world::InGeorama();
         for (const Placed &tree : trees) {
-            const Matrix at = data::pack_models::Multiply(drawing, tree.fit);
-            float        placed[4][4];
-            std::memcpy(placed, at.data(), sizeof(placed));
             const std::array<float, 3> &m = tree.middle;
             const float dx = drawing[0] * m[0] + drawing[4] * m[1] + drawing[8] * m[2] + drawing[12] - info.view_position[0];
             const float dy = drawing[1] * m[0] + drawing[5] * m[1] + drawing[9] * m[2] + drawing[13] - info.view_position[1];
             const float dz = drawing[2] * m[0] + drawing[6] * m[1] + drawing[10] * m[2] + drawing[14] - info.view_position[2];
-            const bool  near = !georama || tree.width >= kNearShare * std::sqrt(dx * dx + dy * dy + dz * dz) || !tree.made->far;
+            const bool   near = !georama || tree.width >= kNearShare * std::sqrt(dx * dx + dy * dy + dz * dz) || !tree.made->far;
+            const Matrix at = data::pack_models::Multiply(drawing, near ? tree.fit : tree.far_fit);
+            float        placed[4][4];
+            std::memcpy(placed, at.data(), sizeof(placed));
             (near ? tree.made->near : tree.made->far)->Draw(placed, info, program);
         }
     }
@@ -155,7 +164,8 @@ struct Box {
 };
 
 // From the model's own space to the piece's (both +y up): its box onto the tree's cards' box.
-Matrix Fit(const Made &made, const Box &tree) {
+Matrix Fit(const std::array<float, 3> &model_low, const std::array<float, 3> &model_high, const Box &tree) {
+    const Box made{model_low, model_high};
     float sx = (tree.high[0] - tree.low[0]) / (made.high[0] - made.low[0]);
     const float sy = (tree.high[1] - tree.low[1]) / (made.high[1] - made.low[1]);
     float sz = (tree.high[2] - tree.low[2]) / (made.high[2] - made.low[2]);
@@ -351,7 +361,8 @@ void Find(render::Draw3DVisual &visual) {
         const Rule &rule = usable[static_cast<std::size_t>(tree.rule)];
         const Box   box{tree.low, tree.high};
         crowns->trees.push_back({.made = MadeFor(rule.model),
-                                 .fit = Fit(*MadeFor(rule.model), box),
+                                 .fit = Fit(MadeFor(rule.model)->low, MadeFor(rule.model)->high, box),
+                                 .far_fit = Fit(MadeFor(rule.model)->far_low, MadeFor(rule.model)->far_high, box),
                                  .middle = {0.5f * (box.low[0] + box.high[0]), 0.5f * (box.low[1] + box.high[1]), 0.5f * (box.low[2] + box.high[2])},
                                  .width = std::max(box.high[0] - box.low[0], box.high[2] - box.low[2])});
         if (Tracing()) {

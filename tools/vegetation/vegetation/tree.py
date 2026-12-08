@@ -25,6 +25,8 @@ class Crown:
     crown_normal: float = 0.15            # the whole crown's,
     card_normal: float = 0.3              # and its own facing
     inner: float = 0.1                    # the share of cards deep inside, darkening the gaps
+    root: float = 0.3                     # where the limbs start, up the crown's height from its underside
+    lobe_tone: tuple[float, float] = (0.7, 1.05)  # how dark and light a lobe's leaves are made
     sides: int = 6                        # a limb's sides
 
 
@@ -84,6 +86,9 @@ def crown(seed: int, kind: Crown, cells: list[tuple[float, float, float, float]]
         size = rng.uniform(*kind.lobe_size)
         at = np.array([0.0, centre_y, 0.0]) + direction * (radii - size) * rng.uniform(1.05, 1.25)
         lobes.append((at, size))
+    # Each lobe its own tone, the crown's light and dark patches: higher lobes lighter, lower and some at random darker.
+    tones = [float(np.clip(kind.lobe_tone[0] + (kind.lobe_tone[1] - kind.lobe_tone[0]) * (0.55 * rng.random() + 0.45 * np.clip((at[1] - kind.base) / kind.height, 0, 1)),
+                           kind.lobe_tone[0], kind.lobe_tone[1])) for at, _ in lobes]
 
     def coverage_depth(p: np.ndarray) -> float:
         """How far inside the crown's surface a place is (negative outside)."""
@@ -92,15 +97,16 @@ def crown(seed: int, kind: Crown, cells: list[tuple[float, float, float, float]]
     leaves = Mesh()
     limbs = Mesh()
 
-    # Limbs: from the trunk's top up to each lobe, curving out, a smaller branch on to its far side.
+    # Limbs: from a root within the crown's lower middle up to each lobe, curving out, a smaller branch on to its far side. The root is in
+    # the leaves, not at the box's foot: the game's trunk, wherever it stands under the crown, reaches up into them and carries it.
     sides = kind.sides if level == 0 else 4
     steps = 7 if level == 0 else 4
     for at, size in lobes[1:]:
         out = at.copy()
         out[1] = 0.0
-        p0 = np.array([0.0, 0.0, 0.0])
+        p0 = np.array([0.0, kind.base + kind.root * kind.height, 0.0])
         # Up the middle first, then out: the limbs stay within the leaves, not a funnel under them.
-        p1 = np.array([0.0, centre_y * 0.85, 0.0]) + out * 0.05
+        p1 = np.array([0.0, centre_y, 0.0]) + out * 0.05
         p2 = at * np.array([0.45, 0.9, 0.45]) + np.array([0.0, centre_y * 0.15, 0.0])
         p3 = at
         points = [_bezier(p0, p1, p2, p3, t) for t in np.linspace(0, 1, steps)]
@@ -155,7 +161,7 @@ def crown(seed: int, kind: Crown, cells: list[tuple[float, float, float, float]]
         u0, v0, u1, v1 = cells[int(rng.integers(len(cells)))]
         # Each cluster its own shade: brighter and yellower out on top, where it grows in the sun, a little darker and bluer within.
         sunny = np.clip(0.5 + 0.5 * outward[1], 0.0, 1.0) * np.clip((np.linalg.norm(point - np.array([0.0, centre_y, 0.0])) / 1.0), 0.0, 1.0)
-        shade = rng.uniform(0.7, 0.95) * (0.88 + 0.2 * sunny)
+        shade = rng.uniform(0.7, 0.95) * (0.85 + 0.25 * sunny) * tones[lobe]
         # In the game's encoding, as the game multiplies a model's vertex colours (export-model's too): 0.7 darkens the light to about 0.46.
         colour = tuple(min(c, 1.0) for c in (shade * (1.0 + 0.1 * sunny), shade * (1.0 + 0.04 * sunny), shade * (0.92 - 0.04 * sunny + 0.08 * (1.0 - sunny))))
         # Its own facing, so neighbouring clusters catch the light differently rather than the lobe shading as one smooth ball.
@@ -173,12 +179,12 @@ def crown(seed: int, kind: Crown, cells: list[tuple[float, float, float, float]]
             v = v1 - cy * (v1 - v0)
             # Occlusion: deeper in the crown and lower down, darker.
             radial = np.linalg.norm((p - np.array([0.0, centre_y, 0.0])) / radii)
-            occlusion = np.clip(0.12 + 0.88 * radial ** 2.5, 0.12, 1.0) * (0.65 + 0.35 * np.clip((p[1] - kind.base) / kind.height, 0, 1))
+            occlusion = np.clip(0.08 + 0.92 * radial ** 2.5, 0.08, 1.0) * (0.6 + 0.4 * np.clip((p[1] - kind.base) / kind.height, 0, 1))
             # In the crease between lobes, in their shadow.
             crease = max((s_ - np.linalg.norm(p - c_)) / s_ for k, (c_, s_) in enumerate(lobes) if k != lobe)
-            occlusion *= 1.0 - 0.8 * np.clip(crease * 3.0, 0.0, 1.0)
+            occlusion *= 1.0 - 0.85 * np.clip(crease * 3.0, 0.0, 1.0)
             if inner:
-                occlusion *= 0.35                       # the crown's dark inside, seen through its gaps
+                occlusion *= 0.25                       # the crown's dark inside, seen through its gaps
             sway = np.linalg.norm(p) / 1.6
             indices.append(leaves.add(p, normal, (u, v), (sway, cy), occlusion, colour))
         leaves.triangle(indices[0], indices[1], indices[2])

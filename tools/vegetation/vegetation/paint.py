@@ -16,8 +16,8 @@ from .colour import linear_to_srgb, srgb_to_linear
 class Leaves:
     """A kind of leaf and how a twig carries it. Colours are sRGB, as painted; lengths are shares of a cluster's cell."""
 
-    light: tuple[int, int, int] = (62, 86, 38)    # a leaf in its full colour
-    dark: tuple[int, int, int] = (26, 40, 20)       # the darkest a leaf is painted
+    light: tuple[int, int, int] = (72, 100, 42)    # a leaf in its full colour
+    dark: tuple[int, int, int] = (20, 32, 16)       # the darkest a leaf is painted
     vein: tuple[int, int, int] = (82, 100, 52)     # its midrib and veins
     twig: tuple[int, int, int] = (70, 54, 38)
     length: tuple[float, float] = (0.2, 0.27)      # a leaf's length, smallest to largest
@@ -29,6 +29,7 @@ class Leaves:
     hue_spread: float = 0.08                        # how much leaves differ in colour
     roughness: float = 0.55
     fold: float = 0.55                              # how sharply each leaf is folded along its midrib (normal map)
+    micro_shadow: float = 0.4                       # how much of a leaf's shadow on the leaf under it is painted into its colour
 
 
 @dataclass
@@ -160,10 +161,10 @@ def paint_twig(rng: np.random.Generator, kind: Leaves, size: int) -> dict[str, n
             continue
         # Its shadow on what's under it, before it's painted.
         cast = _blur(inside, max(1, size // 96))
-        occlusion = occlusion * (1.0 - 0.35 * np.roll(np.roll(cast, size // 128, 0), size // 160, 1) * (alpha > 0))
+        occlusion = occlusion * (1.0 - 0.55 * np.roll(np.roll(cast, size // 128, 0), size // 160, 1) * (alpha > 0))
         across_share = np.clip(np.abs(side) / np.maximum(half, 1e-4), 0, 1)
         # Colour: lighter at its tip and along the middle, darker at its base and edges; veins lighter lines.
-        tone = np.clip(0.45 + 0.4 * along - 0.25 * across_share ** 2 + 0.25 * (shade - 0.5), 0.0, 1.0)
+        tone = np.clip(0.4 + 0.45 * along - 0.3 * across_share ** 2 + 0.45 * (shade - 0.5), 0.0, 1.0)
         leaf = dark + (light - dark) * tone[..., None]
         leaf = leaf * np.array([1.0 + hue * 0.6, 1.0, 1.0 - hue])  # warmer or cooler
         midrib = np.clip(1.0 - np.abs(side) * size * length / (0.9 + 1.4 * (1 - along)), 0, 1) * (along < 0.95)
@@ -222,6 +223,8 @@ def leaf_clusters(seed: int, kind: Leaves, size: int = 1024, cells: int = 2, sup
     # A little mottling, no two places of a leaf quite the same.
     mottle = _value_noise(rng, big, 64)
     colour *= (0.9 + 0.2 * mottle)[..., None]
+    # A leaf's shadow on the leaf under it, in its colour too, mildly (micro-shadow): the sun's shadow map is far too coarse to cast it.
+    colour *= (1.0 - kind.micro_shadow * (1.0 - occlusion))[..., None]
     normal = normal_from_height(height * supersample, alpha, strength=big / 64.0)
 
     colour = _downsample(colour, supersample)
