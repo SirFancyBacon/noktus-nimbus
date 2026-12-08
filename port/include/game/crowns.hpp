@@ -48,6 +48,9 @@ struct Tree {
  */
 std::vector<Tree> SplitCards(render::Draw3DVisual &visual, std::span<const Rule> rules, const std::function<std::string(int)> &picture_of);
 
+/** A triangle's corners. */
+using Triangle = std::array<std::array<float, 3>, 3>;
+
 /** The end of a trunk or branch: where it ends, which way it grows there, and how thick it is. */
 struct Tip {
     std::array<float, 3> at{};
@@ -56,20 +59,32 @@ struct Tip {
 };
 
 /**
- * The ends of a tree's trunk and branches, from their triangles' corners (in one space, +y up): corners of its upper part with nothing rising
- * in the cone over them, one for each end, each growing the way it rises from the corners a little below it, as thick as it is there. None for
- * too few corners.
+ * The ends of a tree's trunk and branches, from their triangles (in one space, +y up): corners of its upper part that no corner sharing an
+ * edge with them rises above, one for each end (a fork's branch as well as its trunk), each growing the way it rises from the corners a
+ * little below it, as thick as it is there. None for too few corners.
  */
-std::vector<Tip> Tips(std::span<const std::array<float, 3>> corners);
+std::vector<Tip> Tips(std::span<const Triangle> triangles);
+
+/** A trunk's bark: its texture (the game's name for it), the box of its uvs as the game draws them (u0, v0, u1, v1), how far v goes
+ *  along it per unit of its length and which way, and its vertices' colour, which limbs in it take. */
+struct Bark {
+    std::string          texture;
+    std::array<float, 4> uv{};
+    float                v_per_unit = 0.0f;
+    bool                 v_up = false;                        /**< Its v grows as it rises (else falls). */
+    std::array<float, 4> colour{1.0f, 1.0f, 1.0f, 1.0f};      /**< Its vertices' colour, in the game's units (1 as the art). */
+};
 
 /**
  * Limbs grown from a tree's tips into its crown's lobes (middle and size, in the same space), branching: each lobe in turn, the nearest to
  * what's grown so far, a limb from the nearest point of it (a tip, or a limb's end in another lobe; up rather than down), carrying on the
  * way that point grows and curving most of the way to the lobe's middle, narrowing to half; the first from a point nearly as thick as it,
  * the rest thinner.
- * Positions, normals, bark uvs (around and along it) and occlusion; no material set.
+ * Positions, normals, uvs and occlusion; no material set. Its uvs: with a bark, within the trunk's box of it (round each limb across its
+ * width, along at the trunk's density, there and back), else round it 0 to 1 and along it in its own circumferences.
  */
-data::pack_models::Primitive GrowLimbs(std::span<const Tip> tips, std::span<const std::array<float, 4>> lobes, int sides, int steps);
+data::pack_models::Primitive GrowLimbs(std::span<const Tip> tips, std::span<const std::array<float, 4>> lobes, int sides, int steps,
+                                       const Bark *bark = nullptr);
 
 /**
  * Marks a visual's crown cards (its triangles on a rule's picture, every corner within the region) as stood in, in strips of their own, and

@@ -182,8 +182,9 @@ void UvScale(const render::Draw3DStrip &strip, float &su, float &sv) {
     }
 }
 
+// uvs_as_drawn: a game texture's uvs given as the game draws them (a game mesh's own), not as its model holds them, to be scaled.
 std::unique_ptr<Piece> Build(const Model &model, std::size_t m, Kind kind, const std::vector<Matrix> &rest, const Pictures &pictures,
-                             CFrameVu1 *frames, std::size_t frame_count) {
+                             CFrameVu1 *frames, std::size_t frame_count, bool uvs_as_drawn = false) {
     const data::pack_models::Mesh &mesh = model.meshes[m];
     auto                           piece = std::make_unique<Piece>();
     render::Draw3DVisual          &visual = piece->visual;
@@ -228,7 +229,9 @@ std::unique_ptr<Piece> Build(const Model &model, std::size_t m, Kind kind, const
                         strip.texture_name = TexManager.GetTexture(handle)->name;
                         strip.tex0 = TexManager.GetTexture(handle)->tex0;
                         strip.tex1 = TexManager.GetTexture(handle)->tex1;
-                        UvScale(strip, su, sv);
+                        if (!uvs_as_drawn) {
+                            UvScale(strip, su, sv);
+                        }
                     }
                 } else if (pictures.keys[*material.picture] != 0) {
                     strip.own_texture = true;
@@ -388,7 +391,7 @@ std::vector<std::shared_ptr<const render::Draw3DReplacement>> Standalone(std::sh
 }
 
 std::shared_ptr<const render::Draw3DReplacement> Extra(const std::shared_ptr<const render::Draw3DReplacement> &sibling,
-                                                       data::pack_models::Primitive primitive) {
+                                                       data::pack_models::Primitive primitive, const std::optional<std::string> &game_texture) {
     const auto *placed = dynamic_cast<const Placed *>(sibling.get());
     if (placed == nullptr || primitive.positions.empty() || primitive.indices.empty()) {
         return nullptr;
@@ -405,6 +408,18 @@ std::shared_ptr<const render::Draw3DReplacement> Extra(const std::shared_ptr<con
         named.path = picture.path;
         model.pictures.push_back(std::move(named));
     }
+    // In the game's own texture: the material's copy taking it, its uvs the game's (no maps of the model's: the texture's own are its).
+    if (game_texture && primitive.material && *primitive.material < model.materials.size()) {
+        data::pack_models::Picture named;
+        named.game_texture = *game_texture;
+        model.pictures.push_back(std::move(named));
+        data::pack_models::Material material = model.materials[*primitive.material];
+        material.picture = model.pictures.size() - 1;
+        material.normal.reset();
+        material.occlusion.reset();
+        model.materials.push_back(material);
+        primitive.material = model.materials.size() - 1;
+    }
     data::pack_models::Node node;
     node.local = kIdentity;
     model.nodes.push_back(node);
@@ -413,7 +428,7 @@ std::shared_ptr<const render::Draw3DReplacement> Extra(const std::shared_ptr<con
     mesh.primitives.push_back(std::move(primitive));
     model.meshes.push_back(std::move(mesh));
     auto drawing = std::make_shared<Placed>(placed->model(), placed->pictures());
-    drawing->pieces.push_back(Build(model, 0, Kind::Placed, {kIdentity}, *placed->pictures(), nullptr, 0));
+    drawing->pieces.push_back(Build(model, 0, Kind::Placed, {kIdentity}, *placed->pictures(), nullptr, 0, game_texture.has_value()));
     return drawing;
 }
 

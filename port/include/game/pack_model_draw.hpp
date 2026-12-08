@@ -68,10 +68,12 @@ std::vector<std::shared_ptr<const render::Draw3DReplacement>> Standalone(std::sh
 
 /**
  * A mesh made at run time (generated vegetation's limbs, grown from a tree's own trunk) drawn as one of a Standalone model's: its primitive's
- * material one of that model's, sharing its pictures; drawn at the matrix it's given. Null for a drawing not Standalone's, or an empty mesh.
+ * material one of that model's, sharing its pictures; drawn at the matrix it's given. With game_texture, in that texture of the game's (by
+ * its name) in place of the material's picture, its uvs as the game draws them: a pack replacing the texture changes it too. Null for a
+ * drawing not Standalone's, or an empty mesh.
  */
 std::shared_ptr<const render::Draw3DReplacement> Extra(const std::shared_ptr<const render::Draw3DReplacement> &sibling,
-                                                       data::pack_models::Primitive primitive);
+                                                       data::pack_models::Primitive primitive, const std::optional<std::string> &game_texture = std::nullopt);
 
 /** The box (low, high) of a model's unskinned meshes on the nodes named `node`, where they stand at rest; low above high where it has none. */
 std::array<std::array<float, 3>, 2> PlacedBox(const data::pack_models::Model &model, std::string_view node);

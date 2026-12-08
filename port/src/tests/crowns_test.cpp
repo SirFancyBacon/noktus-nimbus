@@ -105,31 +105,49 @@ float Distance(const std::array<float, 3> &a, const std::array<float, 3> &b) {
     return std::sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]));
 }
 
-// A ring of corners round a point, as a trunk's or branch's cross-section.
-void Ring(std::vector<std::array<float, 3>> &corners, float x, float y, float z, float radius) {
+// A tube between two rings of six corners round two points: a piece of trunk or branch.
+void Tube(std::vector<dc::game::crowns::Triangle> &triangles, std::array<float, 3> from, float from_radius, std::array<float, 3> to, float to_radius) {
+    const auto corner = [](const std::array<float, 3> &at, float radius, int k) {
+        const float angle = 6.2831853f * static_cast<float>(k % 6) / 6.0f;
+        return std::array<float, 3>{at[0] + radius * std::cos(angle), at[1], at[2] + radius * std::sin(angle)};
+    };
     for (int k = 0; k < 6; k++) {
-        const float angle = 6.2831853f * static_cast<float>(k) / 6.0f;
-        corners.push_back({x + radius * std::cos(angle), y, z + radius * std::sin(angle)});
+        const auto a = corner(from, from_radius, k);
+        const auto b = corner(from, from_radius, k + 1);
+        const auto c = corner(to, to_radius, k);
+        const auto d = corner(to, to_radius, k + 1);
+        triangles.push_back({a, c, b});
+        triangles.push_back({b, c, d});
     }
 }
 
-// A trunk 10 tall, 1 thick, and a branch off it ending higher, beside it: two tips, the branch's first, each its own way and thickness.
+// A trunk 10 tall, 1 thick, its rings at 0, 5 and 10, and a branch forking off it lower down, ending higher, beside it: two tips (a fork's
+// branch's end as well as its trunk's top), the branch's first, each its own way and thickness; no ring partway up.
 TEST(Crowns, ATreesTipsAreItsTrunksAndBranchesEnds) {
-    std::vector<std::array<float, 3>> corners;
-    Ring(corners, 0.0f, 0.0f, 0.0f, 1.0f);
-    Ring(corners, 0.0f, 5.0f, 0.0f, 0.9f);
-    Ring(corners, 0.0f, 10.0f, 0.0f, 0.8f);
-    Ring(corners, 1.5f, 7.0f, 0.0f, 0.5f);
-    Ring(corners, 5.0f, 11.0f, 0.0f, 0.4f);
-    const auto tips = dc::game::crowns::Tips(corners);
+    std::vector<dc::game::crowns::Triangle> triangles;
+    Tube(triangles, {0, 0, 0}, 1.0f, {0, 5, 0}, 0.9f);
+    Tube(triangles, {0, 5, 0}, 0.9f, {0, 10, 0}, 0.8f);
+    Tube(triangles, {0, 5, 0}, 0.9f, {1.5f, 7, 0}, 0.5f);
+    Tube(triangles, {1.5f, 7, 0}, 0.5f, {3.5f, 9.5f, 0}, 0.4f);
+    const auto tips = dc::game::crowns::Tips(triangles);
     ASSERT_EQ(tips.size(), 2u);
-    EXPECT_NEAR(tips[0].at[1], 11.0f, 1e-4f) << "the branch's end, the highest";
-    EXPECT_GT(tips[0].at[0], 4.0f);
-    EXPECT_GT(tips[0].toward[0], 0.3f) << "growing out the way the branch leans";
-    EXPECT_NEAR(tips[1].at[1], 10.0f, 1e-4f) << "the trunk's top";
-    EXPECT_GT(tips[1].toward[1], 0.9f) << "growing up";
-    EXPECT_GT(tips[1].thickness, tips[0].thickness) << "the trunk thicker than the branch";
-    EXPECT_TRUE(dc::game::crowns::Tips(std::vector<std::array<float, 3>>(3, {0, 0, 0})).empty()) << "too few corners";
+    EXPECT_NEAR(tips[0].at[1], 10.0f, 1e-4f) << "the trunk's top, the highest";
+    EXPECT_NEAR(tips[0].at[0], 0.0f, 0.05f) << "its ring's middle";
+    EXPECT_GT(tips[0].toward[1], 0.9f) << "growing up";
+    EXPECT_NEAR(tips[1].at[1], 9.5f, 1e-4f) << "the fork's branch's end, though lower and near the trunk";
+    EXPECT_NEAR(tips[1].at[0], 3.5f, 0.05f) << "its ring's middle";
+    EXPECT_NEAR(tips[0].thickness, 0.8f, 0.05f);
+    EXPECT_NEAR(tips[1].thickness, 0.4f, 0.05f);
+    EXPECT_GT(tips[1].toward[0], 0.3f) << "growing out the way the branch leans";
+    EXPECT_GT(tips[0].thickness, tips[1].thickness) << "the trunk thicker than the branch";
+    EXPECT_TRUE(dc::game::crowns::Tips(std::vector<dc::game::crowns::Triangle>(1)).empty()) << "no height";
+    // A flat card of a trunk (the game's farther trees): its top edge's middle, growing up.
+    const std::vector<dc::game::crowns::Triangle> card = {{{{-1, 0, 0}, {1, 0, 0}, {1, 10, 0}}}, {{{-1, 0, 0}, {1, 10, 0}, {-1, 10, 0}}}};
+    const auto card_tips = dc::game::crowns::Tips(card);
+    ASSERT_EQ(card_tips.size(), 1u);
+    EXPECT_NEAR(card_tips[0].at[0], 0.0f, 1e-4f);
+    EXPECT_NEAR(card_tips[0].at[1], 10.0f, 1e-4f);
+    EXPECT_GT(card_tips[0].toward[1], 0.99f);
 }
 
 // Limbs from a tip into each lobe, branching: the nearer lobe's limb from the tip, the farther one's forking from the end of that limb (it's
@@ -168,6 +186,34 @@ TEST(Crowns, LimbsBranchFromTheTipsIntoTheLobes) {
     const auto &rim = limbs.positions[8u * 7u];
     EXPECT_LT(Distance(rim, ring_middle(1, 0)), 0.5f) << "thinner than the trunk's limb";
     EXPECT_TRUE(dc::game::crowns::GrowLimbs({}, lobes, 6, 7).positions.empty());
+}
+
+// In the trunk's own bark: every uv within the trunk's box of its picture, round each limb across its width, along it there and back.
+TEST(Crowns, LimbsTakeTheTrunksBark) {
+    const std::vector<dc::game::crowns::Tip> tips = {{.at = {0, 10, 0}, .toward = {0, 1, 0}, .thickness = 1.0f}};
+    const std::vector<std::array<float, 4>>  lobes = {{4, 26, 0, 2}};
+    const dc::game::crowns::Bark             bark{.texture = "e01t01", .uv = {0.1f, 0.5f, 0.2f, 1.0f}, .v_per_unit = 0.05f};
+    const auto limbs = dc::game::crowns::GrowLimbs(tips, lobes, 6, 7, &bark);
+    ASSERT_FALSE(limbs.uvs.empty());
+    float lowest_v = 1.0f;
+    for (const auto &uv : limbs.uvs) {
+        EXPECT_GE(uv[0], 0.1f - 1e-5f);
+        EXPECT_LE(uv[0], 0.2f + 1e-5f);
+        EXPECT_GE(uv[1], 0.5f - 1e-5f);
+        EXPECT_LE(uv[1], 1.0f + 1e-5f);
+        lowest_v = std::min(lowest_v, uv[1]);
+    }
+    EXPECT_FLOAT_EQ(limbs.uvs[0][0], 0.1f) << "round it from the box's one side";
+    EXPECT_FLOAT_EQ(limbs.uvs[6][0], 0.2f) << "to its other";
+    EXPECT_FLOAT_EQ(limbs.uvs[0][1], 1.0f) << "starting at the box's foot (v falling as it rises)";
+    ASSERT_EQ(limbs.colours.size(), limbs.positions.size()) << "the trunk's colour";
+    dc::game::crowns::Bark rising = bark;
+    rising.v_up = true;
+    rising.colour = {0.8f, 0.7f, 0.6f, 1.0f};
+    const auto up = dc::game::crowns::GrowLimbs(tips, lobes, 6, 7, &rising);
+    EXPECT_FLOAT_EQ(up.uvs[0][1], 0.5f) << "v rising as it rises: from the box's other end";
+    EXPECT_FLOAT_EQ(up.colours[0][0], 0.8f);
+    EXPECT_LT(lowest_v, 0.75f) << "a limb some 13 long goes about 0.65 of v at 0.05 a unit, turning back at the box's top";
 }
 
 TEST(Crowns, APieceWithoutCardsIsLeftAsItIs) {

@@ -18,14 +18,18 @@ trees' other levels of detail show. With the pack on, each is drawn with a gener
 - **Fitted to each tree:** the crown model's box (each level's own, where its meshes stand) onto the tree's cards' box, so it stands where
   the game's crown stood, on the game's trunk, as wide and tall; a crown is at least half as deep as it is wide (cards all in one upright plane say nothing of its depth).
 - **Grown from the game's own trunk** (`game::crowns::Connect`, once the tree's model is built): each piece of the model's trunk on the
-  crowns' picture (its triangles that aren't cards, in other frames or the crown's own) placed where it stands in the model, and given to
-  the tree whose box its top stands under. Its tips (`Tips`: its trunk's and branches' ends, corners with nothing rising above them, each
-  with the way it grows and how thick it is) are where the crown's limbs start: limbs branch from them into the generated crown's lobes
-  (`GrowLimbs`, the model's `lobe` markers fitted with it), each lobe from the nearest point grown so far, a tip or a limb's end in another
-  lobe, so the limbs fork from lobe to lobe through the crown, carrying on each branch's way, thinner at each fork, and stopping short of
-  the lobes' middles inside the leaves; grown again into the next level's lobes as it's fitted, for Georama. Drawn with the model's bark
-  (`pack_model_draw::Extra`). A tree without a trunk found keeps the model's own limbs. Only the frames of a model being loaded
-  (`LoadMDSFile`, `BeginModel` to `Connect`) are joined so.
+  crowns' picture (its triangles that aren't cards, in other frames or the crown's own) placed where it stands in the model, and given
+  to the tree whose box its top stands under. Its tips (`Tips`: its trunk's and branches' ends, each with the way it grows and how thick
+  it is: the corners its own mesh has nothing joined above, a fork's branch as well as the trunk, and a flat card of a trunk, as the
+  farther trees have, its top edge) are where the crown's limbs start: limbs branch from them into the generated crown's lobes
+  (`GrowLimbs`, the model's `lobe` markers fitted with it), each lobe from the nearest point grown so far, a tip or a limb's end in
+  another lobe, so the limbs fork from lobe to lobe through the crown, carrying on each branch's way, thinner at each fork, and stopping
+  short of the lobes' middles inside the leaves; grown again into the next level's lobes as it's fitted, for Georama. Drawn in the
+  game's own bark: the trunk's texture and the box of it the trunk's largest piece takes, a little inside it (round each limb across it,
+  along at the trunk's density the way the trunk's bark runs up it, there and back within it), in the trunk's vertices' colour, so they
+  meet as one, and so a pack replacing that texture changes the limbs too (`pack_model_draw::Extra` with the game's texture). A tree
+  without a trunk found keeps the model's own limbs. Only the frames of a model being loaded (`LoadMDSFile`, `BeginModel` to `Connect`)
+  are joined so.
 - **Drawn with the piece** (`render::Draw3DStandIn`): while it draws, the piece's stood-in strips are left out and the crowns drawn at the
   piece's matrix, in its shadows too. Walking through the town, always at its nearest level; in Georama's view, a crown narrower than an
   eighth of its distance from the eye is drawn at its next level (`lod1`).

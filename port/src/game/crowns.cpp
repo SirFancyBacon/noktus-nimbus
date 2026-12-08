@@ -14,6 +14,7 @@
 #include <optional>
 #include <print>
 #include <span>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -220,8 +221,14 @@ Matrix Fit(const std::array<float, 3> &model_low, const std::array<float, 3> &mo
 
 // A trunk's triangles, in its piece's space: the triangles on a rule's picture that aren't its cards, gathered as each piece is built and
 // joined to the crowns once its model's frames are (Connect).
-using Triangle = std::array<std::array<float, 3>, 3>;
-std::map<const render::Draw3DVisual *, std::vector<Triangle>>          g_trunks;
+struct Trunk {
+    std::vector<Triangle>             triangles;
+    std::vector<std::array<float, 4>> uvs;      // each triangle's uvs' box, as the game draws them (u0, v0, u1, v1)
+    std::vector<std::array<float, 3>> vs;       // each corner's v, as the game draws it
+    std::vector<std::array<float, 4>> colours;  // each triangle's corners' colour, in the game's units (1 as the art)
+    std::vector<std::string>          textures; // each triangle's texture, by the game's name for it
+};
+std::map<const render::Draw3DVisual *, Trunk>                           g_trunks;
 std::map<const render::Draw3DVisual *, std::shared_ptr<Crowns>>         g_waiting;
 bool                                                                   g_loading = false; // between BeginModel and Connect
 
@@ -239,7 +246,7 @@ std::array<float, 3> Unit(const std::array<float, 3> &v, const std::array<float,
 }
 
 // Triangles joined where they share a corner: each piece of trunk or branch.
-std::vector<std::vector<Triangle>> Pieces(const std::vector<Triangle> &triangles) {
+std::vector<std::vector<std::size_t>> Pieces(const std::vector<Triangle> &triangles) {
     std::vector<int> of(triangles.size());
     std::iota(of.begin(), of.end(), 0);
     const auto root = [&](int t) {
@@ -258,22 +265,43 @@ std::vector<std::vector<Triangle>> Pieces(const std::vector<Triangle> &triangles
             }
         }
     }
-    std::map<int, std::vector<Triangle>> pieces;
+    std::map<int, std::vector<std::size_t>> pieces;
     for (std::size_t t = 0; t < triangles.size(); t++) {
-        pieces[root(static_cast<int>(t))].push_back(triangles[t]);
+        pieces[root(static_cast<int>(t))].push_back(t);
     }
-    std::vector<std::vector<Triangle>> out;
+    std::vector<std::vector<std::size_t>> out;
     for (auto &[r, piece] : pieces) {
         out.push_back(std::move(piece));
     }
     return out;
 }
 
+
 } // namespace
 
-std::vector<Tip> Tips(std::span<const std::array<float, 3>> corners) {
-    if (corners.size() < 6) {
-        return {};
+std::vector<Tip> Tips(std::span<const Triangle> triangles) {
+    // Its corners, each once, and which corners each shares an edge with.
+    std::vector<std::array<float, 3>>            corners;
+    std::vector<std::vector<std::size_t>>        next_to;
+    std::map<std::array<std::int64_t, 3>, std::size_t> index_of;
+    const auto corner_index = [&](const std::array<float, 3> &p) {
+        const std::array<std::int64_t, 3> key = {std::llround(p[0] * 64.0f), std::llround(p[1] * 64.0f), std::llround(p[2] * 64.0f)};
+        const auto [at, added] = index_of.emplace(key, corners.size());
+        if (added) {
+            corners.push_back(p);
+            next_to.emplace_back();
+        }
+        return at->second;
+    };
+    for (const Triangle &triangle : triangles) {
+        const std::array<std::size_t, 3> c = {corner_index(triangle[0]), corner_index(triangle[1]), corner_index(triangle[2])};
+        for (std::size_t e = 0; e < 3; e++) {
+            next_to[c[e]].push_back(c[(e + 1) % 3]);
+            next_to[c[(e + 1) % 3]].push_back(c[e]);
+        }
+    }
+    if (corners.size() < 3) {
+        return {}; // a flat card of a trunk, as the game's farther trees are, is four: its top edge's middle its tip
     }
     float bottom = std::numeric_limits<float>::max();
     float top = std::numeric_limits<float>::lowest();
@@ -302,56 +330,57 @@ std::vector<Tip> Tips(std::span<const std::array<float, 3>> corners) {
         }
     }
     thickness = std::max(thickness, 0.02f * height);
-    // Its ends: corners of its upper part with nothing rising above them (no corner in the cone over each, widening as it rises: a trunk's
-    // middle has its top over it, a branch's foot the branch), one for each end.
-    std::vector<std::array<float, 3>> upper;
-    for (const auto &p : corners) {
-        if (p[1] >= bottom + 0.45f * height) {
-            upper.push_back(p);
+    // Its ends: corners of its upper part that no corner joined to them rises above (a trunk's or branch's top ring; a ring partway up has
+    // the next ring over it), one for each end, a fork's branch as well as the trunk it forks from.
+    std::vector<std::size_t> ends;
+    for (std::size_t c = 0; c < corners.size(); c++) {
+        if (corners[c][1] >= bottom + 0.45f * height &&
+            std::ranges::none_of(next_to[c], [&](std::size_t n) { return corners[n][1] > corners[c][1] + 1e-4f * height; })) {
+            ends.push_back(c);
         }
     }
-    std::ranges::sort(upper, std::greater<>{}, [](const auto &p) { return p[1]; });
-    const float reach = std::max(3.0f * thickness, 0.12f * height);
+    std::ranges::sort(ends, std::greater<>{}, [&](std::size_t c) { return corners[c][1]; });
+    const float ring = 2.2f * thickness; // the corners of one end's ring lie within this of each other (its width, and a little)
     std::vector<Tip> tips;
-    for (const auto &p : upper) {
-        if (std::ranges::any_of(tips, [&](const Tip &tip) { return Distance(tip.at, p) < reach; })) {
+    for (const std::size_t c : ends) {
+        const std::array<float, 3> &p = corners[c];
+        if (std::ranges::any_of(tips, [&](const Tip &tip) { return Distance(tip.at, p) < ring; })) {
             continue;
         }
-        const bool covered = std::ranges::any_of(corners, [&](const auto &q) {
-            const float rise = q[1] - p[1];
-            return rise > 0.02f * height && std::hypot(q[0] - p[0], q[2] - p[2]) < 1.5f * rise + 2.0f * thickness;
-        });
-        if (covered) {
-            continue;
-        }
-        // Which way it grows there: from the middle of the nearest corners below it (about a ring of them), however far apart its rings are.
-        std::vector<std::pair<float, std::array<float, 3>>> lower;
-        for (const auto &q : corners) {
-            if (q[1] < p[1] - 0.02f * height && Distance(q, p) < 0.5f * height) {
-                lower.emplace_back(Distance(q, p), q);
+        // Its end's ring: the corners round it at about its height. Where it stands is the ring's middle, how thick it is the ring's width,
+        // and which way it grows from the middle of the ring joined to it below, along its own trunk or branch (never a neighbour's).
+        std::vector<std::size_t> ring_of;
+        std::array<float, 3>     middle{};
+        for (std::size_t q = 0; q < corners.size(); q++) {
+            if (Distance(corners[q], p) < ring && corners[q][1] >= p[1] - ring) {
+                ring_of.push_back(q);
+                middle = {middle[0] + corners[q][0], middle[1] + corners[q][1], middle[2] + corners[q][2]};
             }
         }
-        std::ranges::sort(lower, {}, [](const auto &entry) { return entry.first; });
+        const auto n = static_cast<float>(ring_of.size());
+        middle = {middle[0] / n, middle[1] / n, middle[2] / n};
         std::array<float, 3> below{};
         std::size_t          count = 0;
-        float                spread = 0.0f;
-        for (std::size_t i = 0; i < std::min<std::size_t>(lower.size(), 6); i++) {
-            below = {below[0] + lower[i].second[0], below[1] + lower[i].second[1], below[2] + lower[i].second[2]};
-            count++;
+        for (const std::size_t r : ring_of) {
+            for (const std::size_t q : next_to[r]) {
+                if (corners[q][1] < middle[1] - 1e-3f * height && std::ranges::find(ring_of, q) == ring_of.end()) {
+                    below = {below[0] + corners[q][0], below[1] + corners[q][1], below[2] + corners[q][2]};
+                    count++;
+                }
+            }
         }
         Tip tip;
-        tip.at = p;
+        tip.at = middle;
         tip.toward = {0.0f, 1.0f, 0.0f};
         if (count > 0) {
             below = {below[0] / static_cast<float>(count), below[1] / static_cast<float>(count), below[2] / static_cast<float>(count)};
-            tip.toward = Unit({p[0] - below[0], p[1] - below[1], p[2] - below[2]}, tip.toward);
+            tip.toward = Unit({middle[0] - below[0], middle[1] - below[1], middle[2] - below[2]}, tip.toward);
         }
-        for (const auto &q : corners) {
-            if (q[1] > p[1] - 0.06f * height && Distance(q, p) < reach) {
-                spread = std::max(spread, std::hypot(q[0] - p[0], q[2] - p[2]));
-            }
+        float width = 0.0f;
+        for (const std::size_t r : ring_of) {
+            width = std::max(width, Distance(corners[r], middle));
         }
-        tip.thickness = std::clamp(0.5f * spread, 0.25f * thickness, thickness);
+        tip.thickness = std::clamp(width, 0.25f * thickness, thickness);
         tips.push_back(tip);
     }
     return tips;
@@ -360,7 +389,7 @@ std::vector<Tip> Tips(std::span<const std::array<float, 3>> corners) {
 // How far a limb reaches from its tip towards its lobe's middle.
 constexpr float kLimbReach = 0.8f;
 
-data::pack_models::Primitive GrowLimbs(std::span<const Tip> tips, std::span<const std::array<float, 4>> lobes, int sides, int steps) {
+data::pack_models::Primitive GrowLimbs(std::span<const Tip> tips, std::span<const std::array<float, 4>> lobes, int sides, int steps, const Bark *bark) {
     data::pack_models::Primitive limbs;
     if (tips.empty() || lobes.empty()) {
         return limbs;
@@ -405,6 +434,7 @@ data::pack_models::Primitive GrowLimbs(std::span<const Tip> tips, std::span<cons
         forks.push_back(0);
         std::array<float, 3> last_side = {1.0f, 0.0f, 0.0f};
         float                along = 0.0f;
+        float                travelled = 0.0f; // along it, in its own units
         std::array<float, 3> before = p0;
         const auto           first = static_cast<std::uint32_t>(limbs.positions.size());
         for (int i = 0; i <= steps; i++) {
@@ -425,6 +455,7 @@ data::pack_models::Primitive GrowLimbs(std::span<const Tip> tips, std::span<cons
             last_side = side;
             const std::array<float, 3> up = {ahead[1] * side[2] - ahead[2] * side[1], ahead[2] * side[0] - ahead[0] * side[2], ahead[0] * side[1] - ahead[1] * side[0]};
             along += Distance(before, at) / std::max(2.0f * 3.14159265f * r0, 1e-4f);
+            travelled += Distance(before, at);
             before = at;
             const float radius = r0 * (1.0f - 0.5f * t);
             for (int k = 0; k <= sides; k++) {
@@ -433,7 +464,17 @@ data::pack_models::Primitive GrowLimbs(std::span<const Tip> tips, std::span<cons
                                                 side[2] * std::cos(angle) + up[2] * std::sin(angle)};
                 limbs.positions.push_back({at[0] + n[0] * radius, at[1] + n[1] * radius, at[2] + n[2] * radius});
                 limbs.normals.push_back(n);
-                limbs.uvs.push_back({static_cast<float>(k) / static_cast<float>(sides), along});
+                if (bark != nullptr) {
+                    // Round it across the trunk's region; along it as densely as the trunk, there and back within the region, never past it.
+                    const float span = bark->uv[3] - bark->uv[1];
+                    const float gone = span > 0.0f ? std::fmod(travelled * bark->v_per_unit, 2.0f * span) : 0.0f;
+                    const float up = gone < span ? gone : 2.0f * span - gone;
+                    limbs.uvs.push_back({bark->uv[0] + (bark->uv[2] - bark->uv[0]) * static_cast<float>(k) / static_cast<float>(sides),
+                                         bark->v_up ? bark->uv[1] + up : bark->uv[3] - up});
+                    limbs.colours.push_back({bark->colour[0], bark->colour[1], bark->colour[2], 1.0f}); // the trunk's shading, so they meet as one
+                } else {
+                    limbs.uvs.push_back({static_cast<float>(k) / static_cast<float>(sides), along});
+                }
                 limbs.occlusion.push_back(0.45f + 0.35f * t); // deeper in the leaves towards the lobe
             }
         }
@@ -614,22 +655,35 @@ void Find(render::Draw3DVisual &visual) {
     }
     const std::vector<Tree> trees = SplitCards(visual, usable, [&](int texture) { return pictures.at(texture); });
     // Its triangles on the crowns' pictures that aren't cards: a tree's trunk and branches, joined to its crown once the model is built.
-    std::vector<Triangle> trunk;
+    Trunk trunk;
     for (const render::Draw3DStrip &strip : visual.strips) {
         if (strip.stood_in || strip.texture < 0 || strip.own_texture ||
             std::ranges::none_of(usable, [&](const Rule &rule) { return rule.picture == pictures.at(strip.texture); })) {
             continue;
         }
         for (std::uint32_t i = strip.first_index; i + 2 < strip.first_index + strip.index_count; i += 3) {
-            Triangle triangle{};
+            Triangle             triangle{};
+            std::array<float, 3> vs{};
+            std::array<float, 4> colour{};
+            std::array<float, 4> uv = {std::numeric_limits<float>::max(), std::numeric_limits<float>::max(), std::numeric_limits<float>::lowest(),
+                                       std::numeric_limits<float>::lowest()};
             for (int c = 0; c < 3; c++) {
-                const float *p = visual.vertices[visual.indices[i + static_cast<std::uint32_t>(c)]].position;
-                triangle[static_cast<std::size_t>(c)] = {p[0], p[1], p[2]};
+                const auto &vertex = visual.vertices[visual.indices[i + static_cast<std::uint32_t>(c)]];
+                triangle[static_cast<std::size_t>(c)] = {vertex.position[0], vertex.position[1], vertex.position[2]};
+                uv = {std::min(uv[0], vertex.uv[0]), std::min(uv[1], vertex.uv[1]), std::max(uv[2], vertex.uv[0]), std::max(uv[3], vertex.uv[1])};
+                vs[static_cast<std::size_t>(c)] = vertex.uv[1];
+                for (std::size_t k = 0; k < 4; k++) {
+                    colour[k] += (visual.vertex_colour ? static_cast<float>(vertex.color[k]) : 128.0f) / (3.0f * 128.0f);
+                }
             }
-            trunk.push_back(triangle);
+            trunk.triangles.push_back(triangle);
+            trunk.uvs.push_back(uv);
+            trunk.vs.push_back(vs);
+            trunk.colours.push_back(colour);
+            trunk.textures.push_back(strip.texture_name);
         }
     }
-    if (!trunk.empty() && g_loading) {
+    if (!trunk.triangles.empty() && g_loading) {
         g_trunks[&visual] = std::move(trunk);
     }
     if (trees.empty()) {
@@ -671,13 +725,33 @@ void Connect(std::span<const Framed> frames) {
         struct Piece {
             std::vector<Triangle> triangles;
             Matrix                world;
+            std::array<float, 4>  uv{};    // its uvs' box
+            std::string           texture; // its most triangles'
+            std::array<float, 4>  colour{}; // its corners' mean colour
+            std::vector<std::array<float, 3>> vs; // each triangle's corners' v
         };
         std::vector<Piece> pieces;
         for (const Framed &frame : frames) {
             const render::Draw3DVisual *visual = render::Draw3DFindVisual(frame.block);
             if (const auto found = g_trunks.find(visual); visual != nullptr && found != g_trunks.end()) {
-                for (std::vector<Triangle> &piece : Pieces(found->second)) {
-                    pieces.push_back({std::move(piece), frame.world});
+                const Trunk &trunk = found->second;
+                for (const std::vector<std::size_t> &indices : Pieces(trunk.triangles)) {
+                    Piece                      piece{.world = frame.world};
+                    std::map<std::string, int> by_texture;
+                    piece.uv = {std::numeric_limits<float>::max(), std::numeric_limits<float>::max(), std::numeric_limits<float>::lowest(),
+                                std::numeric_limits<float>::lowest()};
+                    for (const std::size_t t : indices) {
+                        piece.triangles.push_back(trunk.triangles[t]);
+                        piece.vs.push_back(trunk.vs[t]);
+                        for (std::size_t k = 0; k < 4; k++) {
+                            piece.colour[k] += trunk.colours[t][k] / static_cast<float>(indices.size());
+                        }
+                        piece.uv = {std::min(piece.uv[0], trunk.uvs[t][0]), std::min(piece.uv[1], trunk.uvs[t][1]), std::max(piece.uv[2], trunk.uvs[t][2]),
+                                    std::max(piece.uv[3], trunk.uvs[t][3])};
+                        by_texture[trunk.textures[t]]++;
+                    }
+                    piece.texture = std::ranges::max_element(by_texture, {}, [](const auto &entry) { return entry.second; })->first;
+                    pieces.push_back(std::move(piece));
                 }
             }
         }
@@ -692,18 +766,22 @@ void Connect(std::span<const Framed> frames) {
                 continue;
             }
             // Each piece of trunk the tree's whose box its top stands in, nearest the box's middle: in the crown's frame's space.
-            std::vector<std::vector<std::array<float, 3>>> corners(waiting->second->trees.size());
+            std::vector<std::vector<Triangle>> trunk_of(waiting->second->trees.size());
+            std::vector<Bark>                  bark_of(waiting->second->trees.size()); // the tree's largest piece's bark, its limbs' too
+            std::vector<std::size_t>           largest(waiting->second->trees.size(), 0);
             for (const Piece &piece : pieces) {
                 const Matrix          to_crown = data::pack_models::Multiply(*back, piece.world);
-                std::vector<std::array<float, 3>> placed;
-                std::array<float, 3> top{0.0f, std::numeric_limits<float>::lowest(), 0.0f};
+                std::vector<Triangle> placed;
+                std::array<float, 3>  top{0.0f, std::numeric_limits<float>::lowest(), 0.0f};
                 for (const Triangle &triangle : piece.triangles) {
-                    for (const auto &corner : triangle) {
-                        placed.push_back(Apply(to_crown, corner));
-                        if (placed.back()[1] > top[1]) {
-                            top = placed.back();
+                    Triangle moved{};
+                    for (std::size_t c = 0; c < 3; c++) {
+                        moved[c] = Apply(to_crown, triangle[c]);
+                        if (moved[c][1] > top[1]) {
+                            top = moved[c];
                         }
                     }
+                    placed.push_back(moved);
                 }
                 int   owner = -1;
                 float nearest = std::numeric_limits<float>::max();
@@ -721,12 +799,40 @@ void Connect(std::span<const Framed> frames) {
                     }
                 }
                 if (owner >= 0) {
-                    corners[static_cast<std::size_t>(owner)].insert(corners[static_cast<std::size_t>(owner)].end(), placed.begin(), placed.end());
+                    const auto o = static_cast<std::size_t>(owner);
+                    if (placed.size() > largest[o] && !piece.texture.empty()) {
+                        float low = std::numeric_limits<float>::max();
+                        for (const Triangle &triangle : placed) {
+                            for (const auto &corner : triangle) {
+                                low = std::min(low, corner[1]);
+                            }
+                        }
+                        largest[o] = placed.size();
+                        // Which way its bark runs up it: v against height over its corners.
+                        float lean = 0.0f;
+                        for (std::size_t t = 0; t < placed.size(); t++) {
+                            for (std::size_t c = 0; c < 3; c++) {
+                                lean += (placed[t][c][1] - 0.5f * (top[1] + low)) * (piece.vs[t][c] - 0.5f * (piece.uv[1] + piece.uv[3]));
+                            }
+                        }
+                        // Inside its box by a little, so filtering never reaches the atlas's texels beside it.
+                        const float inset_u = 0.02f * (piece.uv[2] - piece.uv[0]);
+                        const float inset_v = 0.02f * (piece.uv[3] - piece.uv[1]);
+                        bark_of[o] = {.texture = piece.texture,
+                                      .uv = {piece.uv[0] + inset_u, piece.uv[1] + inset_v, piece.uv[2] - inset_u, piece.uv[3] - inset_v},
+                                      .v_per_unit = top[1] - low > 1e-4f ? (piece.uv[3] - piece.uv[1]) / (top[1] - low) : 0.0f,
+                                      .v_up = lean > 0.0f,
+                                      .colour = piece.colour};
+                    }
+                    trunk_of[static_cast<std::size_t>(owner)].insert(trunk_of[static_cast<std::size_t>(owner)].end(), placed.begin(), placed.end());
                 }
             }
             for (std::size_t t = 0; t < waiting->second->trees.size(); t++) {
                 Placed &tree = waiting->second->trees[t];
-                const std::vector<Tip> tips = Tips(corners[t]);
+                const std::vector<Tip> tips = Tips(trunk_of[t]);
+                if (tips.empty() && Tracing()) {
+                    std::println(stderr, "crowns: a tree with no trunk's tips found ({} triangles of trunk); its model's own limbs", trunk_of[t].size());
+                }
                 if (tips.empty() || !tree.made->limb_material || tree.made->lobes.empty()) {
                     continue;
                 }
@@ -737,9 +843,11 @@ void Connect(std::span<const Framed> frames) {
                         const std::array<float, 3> at = Apply(fit, {lobe[0], lobe[1], lobe[2]});
                         lobes.push_back({at[0], at[1], at[2], lobe[3]});
                     }
-                    data::pack_models::Primitive limbs = GrowLimbs(tips, lobes, sides, steps);
+                    // In the game's own bark, the trunk's, so a pack replacing its picture changes the limbs grown from it too.
+                    const Bark *bark = bark_of[t].texture.empty() || bark_of[t].v_per_unit <= 0.0f ? nullptr : &bark_of[t];
+                    data::pack_models::Primitive limbs = GrowLimbs(tips, lobes, sides, steps, bark);
                     limbs.material = tree.made->limb_material;
-                    return game::pack_model_draw::Extra(tree.made->near, std::move(limbs));
+                    return game::pack_model_draw::Extra(tree.made->near, std::move(limbs), bark != nullptr ? std::optional<std::string>(bark->texture) : std::nullopt);
                 };
                 tree.limbs = grow(tree.fit, 6, 7);
                 if (tree.made->far) {
