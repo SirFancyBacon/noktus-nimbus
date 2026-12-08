@@ -140,6 +140,18 @@ void Trace(std::string_view place, float speed, float gust, float shelter, const
     std::println(stderr, "wind {} speed {:.3f} gust {:.3f} shelter {:.3f} push {:.4f} {:.4f} {:.4f}", place, speed, gust, shelter, out[0], out[1], out[2]);
 }
 
+// Noktus's gust at the anchor (render::NoktusGust), where the grass there takes it, as the game's own gust (a walk from still to full): its mean
+// at a half, spread about as widely as the walk, at most full. The cloth and the grass sway in the same gusts. Nothing without Noktus, or where
+// the scene blows no wind of its own (the game's gust then).
+std::optional<float> FieldGust(const float *anchor) {
+    const SceneBlow blow = SceneWind();
+    if (blow.mean[0] == 0.0f && blow.mean[1] == 0.0f && blow.mean[2] == 0.0f) {
+        return std::nullopt;
+    }
+    const std::optional<float> share = render::NoktusGust({anchor[0], anchor[1], anchor[2]}, blow.mean, blow.gustiness);
+    return share ? std::optional<float>(std::clamp(0.5f + 0.8f * (*share - 1.0f), 0.0f, 1.0f)) : std::nullopt;
+}
+
 } // namespace
 
 void Load() {
@@ -214,9 +226,10 @@ void ClothPush(const void *game_wind, const float *anchor, float *out) {
         const bool         town = game::mode == game::GAME_MODE_EDIT && game::NowEditMap >= 0 && game::NowEditMap < kTowns;
         const Tuning       tuning = town ? Town(game::NowEditMap) : Tuning{};
         const float        shelter = ShelterAt(anchor, TownBlowing());
-        const auto push = Push({wind.dir[0], wind.dir[1], wind.dir[2]}, wind.velocity, wind.gust, tuning.gusts, tuning.strength, shelter);
+        const float        gust = FieldGust(anchor).value_or(wind.gust);
+        const auto push = Push({wind.dir[0], wind.dir[1], wind.dir[2]}, wind.velocity, gust, tuning.gusts, tuning.strength, shelter);
         std::copy(push.begin(), push.end(), out);
-        Trace(town ? TownId(game::NowEditMap) : "scene", wind.velocity * tuning.strength, wind.gust, shelter, out);
+        Trace(town ? TownId(game::NowEditMap) : "scene", wind.velocity * tuning.strength, gust, shelter, out);
     } else if (game_wind != nullptr) {
         // The title's, the opening's: scenes of their own, as the game blows them.
         static_cast<game::CWind *>(const_cast<void *>(game_wind))->GetWindNoise(out);
@@ -224,7 +237,8 @@ void ClothPush(const void *game_wind, const float *anchor, float *out) {
     } else if (game::mode == game::GAME_MODE_DUNGEON) {
         const Tuning &tuning = Dungeon(game::selectMapNo);
         if (tuning.speed > 0.0f) {
-            const float gust = DungeonGust();
+            const std::optional<float> field = FieldGust(anchor);
+            const float                gust = field ? *field : DungeonGust();
             const float shelter = ShelterAt(anchor, tuning.direction);
             const auto  push = Push(tuning.direction, tuning.speed, gust, tuning.gusts, 1.0f, shelter);
             std::copy(push.begin(), push.end(), out);

@@ -152,6 +152,13 @@ public:
      */
     virtual float Shelter(const Vec3 &at, const Vec3 &toward) const = 0;
 
+    /**
+     * How hard a wind (as SetWind takes it) blows at a place this tick, a share of its mean, as the ground grass bends to it in that wind: Noktus's
+     * gusts carried across the place by it, 1 on average, never under a fifth; 1 where it's still. Not lessened by shelter (Shelter). For what's
+     * moved on the CPU in the same wind (cloth), asked before the tick's wind is given. At the latest tick's time. The game's thread.
+     */
+    virtual float Gust(const Vec3 &at, const Wind &wind) const = 0;
+
     /** Draws lost so far because a tick asked for more than the renderer holds. */
     virtual std::uint64_t DroppedDraws() const = 0;
 };

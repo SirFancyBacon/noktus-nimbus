@@ -42,6 +42,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Changed
 
+- Enhanced cloth sways in the same gusts as the grass: a gust sweeping across a field lifts the laundry and the cloaks it passes as it
+  bends the grass, and a lull stills them together, in place of the gusts flickering on their own.
 - Textures seen from afar shimmer less: the game's textures get mip levels, kept up as they animate. Leaves, grass and fences keep
   their shape at a distance instead of thinning away, in their shadows too.
 - Toan's sword hits along its blade, from the hilt to the tip, where it hit only at the tip before: a swing hits monsters the

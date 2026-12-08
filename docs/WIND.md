@@ -68,18 +68,24 @@ synthetic turbulence (random phases under a von Karman spectrum, eddies to 25 m,
 carried across the world by the mean wind (7 m/s at the game's default speed; Taylor's frozen turbulence), stretched 1.6 times along it (gusts
 streak downwind), a second copy drifting a little slower so the gusts change shape as they travel, and a third the size, quicker, for the
 flurries inside them. The strength is the mean times 1 plus the place's gustiness (0.2 to 0.5 of a standard deviation, by `gusts`) times the
-field, never under a fifth: gust fronts sweeping the field, lulls between, never a repeating beat.
+field, never under a fifth: gust fronts sweeping the field, lulls between, never a repeating beat. The gusts' clock is the ticks the game has
+described (each tick's `wind_time`), so the grass and Enhanced cloth, which asks for the same gusts on the CPU, keep together.
 
 ## Enhanced cloth
 
 `CCloth::Step` takes `world::wind::ClothPush` for its anchor (`last_position`) in place of the game's push, then scales it by the cloth's
 `wind_effect` as the game does:
 
-- the town loop's wind (`EdWind`): its own direction, speed and gust, by the town's `strength` and `gusts`, by the shelter;
+- the town loop's wind (`EdWind`): its own direction and speed, by the town's `strength` and `gusts`, by the shelter;
 - another wind the game gives (the title's, the opening's): as the game blows it;
 - no wind from the game, in a dungeon: the document's, by the shelter; elsewhere (interiors) none.
 
-Untuned and in the open, the push is the game's own to the float (tested: `WorldWindPush`).
+In a town or a dungeon its gust is the grass's: Noktus's gust field where the anchor hangs, at the tick's time, as the grass there bends to
+it (`Renderer::Gust`, the scene's wind as the grass takes it), as the game's own gust: its mean at a half and spread about as widely as the
+game's walk from still to full, at most full. So a gust sweeping across a field lifts the laundry and the cloaks it passes as it bends the grass, and a lull stills
+them together. Without Noktus, or where the scene blows no wind of its own, the game's gust (a town's) or a walk of the same kind (a dungeon's).
+
+Untuned, in the open and with the game's gust, the push is the game's own to the float (tested: `WorldWindPush`).
 
 ## Checking it
 

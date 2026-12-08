@@ -291,6 +291,52 @@ std::vector<std::uint8_t> GustField() {
     return pixels;
 }
 
+// A texel of the gust field, as the grass's sampler reads it: red, repeated across the world.
+float GustTexel(const std::vector<std::uint8_t> &pixels, int x, int y) {
+    constexpr int n = static_cast<int>(kGustSize);
+    const int     wrapped_x = ((x % n) + n) % n;
+    const int     wrapped_y = ((y % n) + n) % n;
+    return static_cast<float>(pixels[(static_cast<std::size_t>(wrapped_y) * kGustSize + static_cast<std::size_t>(wrapped_x)) * 4]) / 255.0f;
+}
+
+// The field filtered between texels at a place in texels, as the GPU's linear sampler filters it.
+float GustSample(const std::vector<std::uint8_t> &pixels, float u, float v) {
+    const float x = u - 0.5f;
+    const float y = v - 0.5f;
+    const float left = std::floor(x);
+    const float top = std::floor(y);
+    const float across = x - left;
+    const float down = y - top;
+    const int   column = static_cast<int>(left);
+    const int   row = static_cast<int>(top);
+    const float upper = GustTexel(pixels, column, row) * (1.0f - across) + GustTexel(pixels, column + 1, row) * across;
+    const float lower = GustTexel(pixels, column, row + 1) * (1.0f - across) + GustTexel(pixels, column + 1, row + 1) * across;
+    return upper * (1.0f - down) + lower * down;
+}
+
+// grass.comp's Gust on the CPU, from the same field (kGustCarry, kGustStretch and the copies' offsets as it has them).
+constexpr float kGustStretch = 1.6f;
+float GustShare(const std::vector<std::uint8_t> &pixels, const Vec3 &at, const Wind &wind, double time, float metre) {
+    const float across_length = std::sqrt(wind.toward.x * wind.toward.x + wind.toward.z * wind.toward.z);
+    const float speed = across_length > 1e-6f ? std::max(wind.speed, 0.0f) : 0.0f;
+    if (!(speed > 0.0f) || pixels.empty() || !std::isfinite(at.x) || !std::isfinite(at.z)) {
+        return 1.0f;
+    }
+    const float way_x = wind.toward.x / across_length;
+    const float way_z = wind.toward.z / across_length;
+    const float x = at.x / metre;
+    const float z = at.z / metre;
+    const float along = x * way_x + z * way_z;
+    const float across = -x * way_z + z * way_x;
+    const float carried = kGustCarry * std::max(speed, 0.05f) / 0.4f * static_cast<float>(std::fmod(time, 86400.0));
+    const float one = GustSample(pixels, (along - carried) / kGustStretch, across);
+    const float two = GustSample(pixels, (along - 0.75f * carried) / kGustStretch + 97.0f, across + 41.0f);
+    const float small = GustSample(pixels, (along - 1.3f * carried) / kGustStretch * 3.0f + 13.0f, across * 3.0f + 177.0f);
+    const float deviations = ((one - 0.5f) * 0.75f + (two - 0.5f) * 0.55f + (small - 0.5f) * 0.35f) * 6.0f;
+    const float strength = 0.2f + 0.3f * std::clamp(wind.gustiness, 0.0f, 1.0f);
+    return std::max(1.0f + strength * deviations, 0.2f);
+}
+
 std::vector<std::uint8_t> GrassPicture() {
     constexpr int             size = static_cast<int>(kGrassPictureSize);
     std::vector<std::uint8_t> pixels(static_cast<std::size_t>(size) * size * 4, 0);
@@ -1045,6 +1091,20 @@ public:
     // Two ways the map takes the wind away. Over the place: the share of the texels within kShelterSpread whose highest surface stands over it, the
     // nearer counting more, so a roof's edge or a canopy shelters by half. Upwind: what stands higher than the place casts a lee behind it, as a
     // wall or a cliff does, out to kShelterLee times its height over the place, weaker with distance (kShelterUpwind at most).
+    float Gust(const Vec3 &at, const Wind &wind) const override {
+        const float metre = host_.world_units_per_metre > 0.0f && std::isfinite(host_.world_units_per_metre) ? host_.world_units_per_metre : 1.0f;
+        // The latest tick's time, in a tick or between ticks.
+        return GustShare(GustPixels(), at, wind, static_cast<double>(wind_ticks_) / (host_.tick_rate > 0.0 ? host_.tick_rate : 60.0), metre);
+    }
+
+    // The gust field, made the first time it's wanted: the game's thread.
+    const std::vector<std::uint8_t> &GustPixels() const {
+        if (gust_pixels_.empty()) {
+            gust_pixels_ = GustField();
+        }
+        return gust_pixels_;
+    }
+
     float Shelter(const Vec3 &at, const Vec3 &toward) const override {
         const std::scoped_lock known(shelter_lock_);
         const ShelterPlace    &place = shelter_known_;
@@ -1334,8 +1394,7 @@ public:
         }
         if (gust_field_ == TextureId::None) {
             gust_field_ = CreateTexture({.name = "gusts", .width = kGustSize, .height = kGustSize, .has_alpha = false});
-            const std::vector<std::uint8_t> pixels = GustField();
-            UpdateTexture(gust_field_, 0, {0, 0, kGustSize, kGustSize}, pixels);
+            UpdateTexture(gust_field_, 0, {0, 0, kGustSize, kGustSize}, GustPixels());
         }
         if (grass_mesh_ == MeshId::None) {
             MakeGrassMesh();
@@ -1551,6 +1610,7 @@ public:
         target_scenes_.clear();
         grass_recorded_ = false;
         in_tick_ = true;
+        tick_->wind_time = static_cast<double>(++wind_ticks_) / (host_.tick_rate > 0.0 ? host_.tick_rate : 60.0);
     }
 
     void EndTick() override {
@@ -4559,7 +4619,7 @@ private:
         }
         // The wind's time: the tick's, at the frame's moment between it and the one before.
         const double rate = host_.tick_rate > 0.0 ? host_.tick_rate : 60.0;
-        const double now = (static_cast<double>(tick.serial) - 1.0 + (moment_ != nullptr ? moment_->at : 1.0)) / rate;
+        const double now = tick.wind_time - (moment_ != nullptr ? 1.0 - moment_->at : 0.0) / rate;
         const float  across = std::sqrt(tick.wind.toward.x * tick.wind.toward.x + tick.wind.toward.z * tick.wind.toward.z);
         const float  speed = across > 1e-6f ? std::max(tick.wind.speed, 0.0f) : 0.0f;
         if (!(grass_time_before_ <= now) || now - grass_time_before_ > 0.5) {
@@ -9930,6 +9990,8 @@ private:
     MeshId                                grass_mesh_ = MeshId::None; // the blades (MakeGrassMesh), filled each frame by grass.comp
     TextureId                             grass_picture_ = TextureId::None; // their clumps' picture (GrassPicture)
     TextureId                             gust_field_ = TextureId::None;    // the wind's gusts (GustField)
+    mutable std::vector<std::uint8_t>     gust_pixels_;                     // the game's thread: the field, for Gust and the texture
+    std::uint64_t                         wind_ticks_ = 0;                  // the game's thread: ticks described, the gusts' clock
     MeshId                                grass_blades_mesh_ = MeshId::None; // the thin blades round the player (MakeGrassMesh)
     Buffer                                grass_blades_draw_;
     VkBuffer                              pulled_records_ = VK_NULL_HANDLE; // RecordMesh's thin grass blades' records, for BindSurface

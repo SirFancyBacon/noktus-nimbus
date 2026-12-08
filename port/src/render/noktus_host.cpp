@@ -1830,6 +1830,16 @@ float NoktusShelter(const std::array<float, 3> &at, const std::array<float, 3> &
     return mirror.renderer ? mirror.renderer->Shelter({at[0], at[1], at[2]}, {toward[0], toward[1], toward[2]}) : 1.0f;
 }
 
+std::optional<float> NoktusGust(const std::array<float, 3> &at, const std::array<float, 3> &wind, float gustiness) {
+    Mirror          &mirror = State();
+    std::scoped_lock guard(mirror.lock);
+    if (!mirror.renderer || !NoktusOn()) {
+        return std::nullopt;
+    }
+    const float speed = std::sqrt(wind[0] * wind[0] + wind[1] * wind[1] + wind[2] * wind[2]);
+    return mirror.renderer->Gust({at[0], at[1], at[2]}, {.toward = {wind[0], wind[1], wind[2]}, .speed = speed, .gustiness = gustiness});
+}
+
 double NoktusFramesPerSecond() {
     Mirror          &mirror = State();
     std::scoped_lock guard(mirror.lock);

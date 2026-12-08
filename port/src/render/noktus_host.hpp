@@ -212,6 +212,12 @@ std::optional<float> NoktusDepthResult(std::uint32_t slot);
  */
 float NoktusShelter(const std::array<float, 3> &at, const std::array<float, 3> &toward);
 
+/**
+ * How hard the scene's wind (as NoktusSetWind takes it) blows at a place this tick, a share of its mean, as the grass bends to it there
+ * (noktus::Renderer::Gust): about 1, from a fifth up. Nothing without Noktus.
+ */
+std::optional<float> NoktusGust(const std::array<float, 3> &at, const std::array<float, 3> &wind, float gustiness);
+
 /** The scene's wind for the tick being described (world::wind::Publish): its mean, along it, as hard as it is long; how gusty, 0 to 1. */
 void NoktusSetWind(const std::array<float, 3> &wind, float gustiness);
 

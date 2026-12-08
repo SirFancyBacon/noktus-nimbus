@@ -50,6 +50,7 @@ public:
     void ReadDepth(std::uint32_t, const noktus::Rect &) override {}
     std::optional<float> DepthResult(std::uint32_t) const override { return std::nullopt; }
     float                Shelter(const noktus::Vec3 &, const noktus::Vec3 &) const override { return 1.0f; }
+    float                Gust(const noktus::Vec3 &, const noktus::Wind &) const override { return 1.0f; }
     std::uint64_t DroppedDraws() const override { return 0; }
     void Draw(const noktus::MeshDraw &) override {}
     void Draw(const noktus::Draw2D &) override {}
