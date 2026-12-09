@@ -8,6 +8,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ## Unreleased
 
+## 1.0.0-rc.5 (2026-12-09)
+
 ### Added
 
 - A Generated Vegetation pack: Norune's trees get crowns of real leaves on branches grown from the trees' own trunks, its shrubs cones
