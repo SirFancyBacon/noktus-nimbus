@@ -11,7 +11,7 @@ import numpy as np
 
 from .colour import linear_to_srgb, srgb_to_linear
 from .mesh import Mesh
-from .paint import Picture, _blur, _downsample, normal_from_height
+from .paint import Picture, _blur, _downsample, normal_from_height, painterly
 from .palm import _strip
 
 
@@ -175,7 +175,7 @@ def paint_ivy_leaf(seed: int, kind: IvyLeaf, size: int = 256, supersample: int =
     height = (1.0 - np.clip(r / np.maximum(reach, 1e-3), 0.0, 1.0) ** 2) * 0.4 - 0.15 * veins
     normal = normal_from_height(height * alpha, alpha, strength=big / 24.0)
     occlusion = np.clip(0.75 + 0.25 * r / np.maximum(reach, 1e-3) - 0.1 * veins, 0.0, 1.0)
-    colour = _downsample(colour, supersample)
+    colour = painterly(_downsample(colour, supersample), seed)
     alpha = _downsample(alpha, supersample)
     normal = _downsample(normal, supersample)
     normal /= np.maximum(np.linalg.norm(normal, axis=-1, keepdims=True), 1e-6)
@@ -311,7 +311,7 @@ def paint_moss_tuft(seed: int, kind: MossTuft, size: int = 128, supersample: int
     height = _blur(alpha, 2) * 0.6
     normal = normal_from_height(height, alpha, strength=big / 32.0)
     occlusion = np.clip(0.55 + 0.45 * (1.0 - ys / big), 0.0, 1.0)
-    colour = _downsample(colour, supersample)
+    colour = painterly(_downsample(colour, supersample), seed)
     alpha = _downsample(alpha, supersample)
     normal = _downsample(normal, supersample)
     normal /= np.maximum(np.linalg.norm(normal, axis=-1, keepdims=True), 1e-6)

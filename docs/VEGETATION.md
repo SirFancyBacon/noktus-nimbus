@@ -1,6 +1,8 @@
 # Generated vegetation
 
-Plants made by the game's own generators (`tools/vegetation`), drawn in place of the game's flat cutout cards. The generators paint every
+Plants made by the game's own generators (`tools/vegetation`), drawn in place of the game's flat cutout cards: high-resolution complements to
+Dark Cloud's art, every picture painted with the variation its own textures have (`paint.painterly`: broad patches lighter and warmer or
+darker and cooler, a middle mottling and a fine grain, never a flat gradient; the owner, 2026-12-08). The generators paint every
 leaf and piece of bark and build every model from parameters and seeds, so the results are this project's art; only where they stand is the
 game's, worked out from its maps as they load. They come in the **Generated Vegetation** pack (`port/datapacks/generated_vegetation`, off
 until a player turns it on), whose `gameplay/visuals/vegetation.json` says which of the game's pictures are what plants.

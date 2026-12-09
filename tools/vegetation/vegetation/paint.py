@@ -78,6 +78,29 @@ def _blur(image: np.ndarray, radius: int) -> np.ndarray:
     return out
 
 
+def _field(rng: np.random.Generator, h: int, w: int, radius: float, tiling: bool = False) -> np.ndarray:
+    """Smooth noise of about radius pixels' grain, mean 0 and one standard deviation 1; tiling, seamless across its edges."""
+    noise = rng.random((h, w)).astype(np.float32)
+    if tiling:
+        noise = _blur(np.tile(noise, (3, 3)), max(1, int(radius)))[h:2 * h, w:2 * w]
+    else:
+        noise = _blur(noise, max(1, int(radius)))
+    return (noise - noise.mean()) / max(float(noise.std()), 1e-6)
+
+
+def painterly(colour: np.ndarray, seed: int, strength: float = 1.0, tiling: bool = False) -> np.ndarray:
+    """Dark Cloud's painted look over a picture's colour (linear light): broad patches lighter and a little warmer or darker and cooler, a
+    middle scale of mottling and a fine grain, as its own textures are painted, never a flat gradient (the owner, 2026-12-08). Its own random
+    numbers (from seed), so a painter's shapes stay as they were; tiling, seamless (bark wrapping round a branch)."""
+    rng = np.random.default_rng(seed + 2000)
+    h, w = colour.shape[:2]
+    broad, mid, fine = (_field(rng, h, w, w / 6, tiling), _field(rng, h, w, w / 24, tiling), _field(rng, h, w, 1, tiling))
+    light = 1.0 + strength * (0.22 * broad + 0.12 * mid + 0.06 * fine)
+    warm = strength * 0.07 * (broad + 0.5 * mid)
+    tint = np.stack([1.0 + warm, 1.0 + 0.4 * warm, 1.0 - warm], -1)
+    return np.clip(colour * light[..., None] * tint, 0.0, None)
+
+
 def paint_twig(rng: np.random.Generator, kind: Leaves, size: int) -> dict[str, np.ndarray]:
     """One cluster: a twig from the cell's lower middle up across it, leaves on stalks along both sides, painted at size by size.
     Returns linear colour, alpha, height (for the normal map) and occlusion, all floats."""
@@ -228,6 +251,7 @@ def leaf_clusters(seed: int, kind: Leaves, size: int = 1024, cells: int = 2, sup
     normal = normal_from_height(height * supersample, alpha, strength=big / 64.0)
 
     colour = _downsample(colour, supersample)
+    colour = painterly(colour, seed)
     alpha = _downsample(alpha, supersample)
     normal = _downsample(normal, supersample)
     normal /= np.maximum(np.linalg.norm(normal, axis=-1, keepdims=True), 1e-6)
@@ -298,6 +322,7 @@ def bark(seed: int, kind: Bark, size: int = 512) -> Picture:
     alpha = np.ones((size, size), np.float32)
     normal = normal_from_height(height, alpha, strength=size / 40.0)
     occlusion = np.clip(0.55 + 0.45 * ridge, 0, 1)
+    colour = painterly(colour, seed, 0.7, tiling=True)
     color_out = np.concatenate([linear_to_srgb(np.clip(colour, 0, 1)), alpha[..., None]], -1)
     normal_out = np.concatenate([normal * 0.5 + 0.5, alpha[..., None]], -1)
     orm = np.stack([occlusion, np.full_like(alpha, kind.roughness), np.zeros_like(alpha), alpha], -1)

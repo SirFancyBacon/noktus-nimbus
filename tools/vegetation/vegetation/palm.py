@@ -11,7 +11,7 @@ import numpy as np
 
 from .colour import linear_to_srgb, srgb_to_linear
 from .mesh import Mesh
-from .paint import Picture, _blur, _downsample, normal_from_height
+from .paint import Picture, _blur, _downsample, normal_from_height, painterly
 
 
 @dataclass
@@ -209,7 +209,7 @@ def paint_frond(seed: int, kind: Frond, size: int = 512, supersample: int = 2) -
     normal = normal_from_height(height, alpha, strength=w / 48.0)
     # Its sheen following its shape: a little rougher off the crowns of its leaflets and lobes (never smoother than its own).
     roughness = _downsample(np.clip(kind.roughness + 0.1 * np.maximum(0.6 - height, 0.0), 0.2, 1.0), supersample)
-    colour = _downsample(colour, supersample)
+    colour = painterly(_downsample(colour, supersample), seed)
     alpha = _downsample(alpha, supersample)
     normal = _downsample(normal, supersample)
     normal /= np.maximum(np.linalg.norm(normal, axis=-1, keepdims=True), 1e-6)
@@ -267,7 +267,7 @@ def paint_blade(seed: int, kind: Blade, size: int = 256, supersample: int = 2) -
     height = (1.0 - across ** 2) * 0.8  # its fold: a groove down its middle seen from the inside is the shape's; here a ridge
     normal = normal_from_height(height * alpha, alpha, strength=w / 16.0)
     occlusion = np.clip(0.7 + 0.3 * v, 0, 1)
-    colour = _downsample(colour, supersample)
+    colour = painterly(_downsample(colour, supersample), seed)
     alpha = _downsample(alpha, supersample)
     normal = _downsample(normal, supersample)
     normal /= np.maximum(np.linalg.norm(normal, axis=-1, keepdims=True), 1e-6)
@@ -369,7 +369,7 @@ def paint_broad_leaf(seed: int, kind: BroadLeaf, size: int = 256, supersample: i
     occlusion = np.clip(0.65 + 0.35 * leaf_v - 0.15 * vein - 0.1 * net - 0.06 * areole, 0, 1)
     # Its sheen broken up: rougher in the veins and the patches, smoother on the rib and the cells' domes.
     roughness = np.clip(kind.roughness + 0.1 * veins + 0.08 * broad - 0.06 * dome - 0.1 * on_rib, 0.2, 1.0)
-    colour = _downsample(colour, supersample)
+    colour = painterly(_downsample(colour, supersample), seed)
     alpha = _downsample(alpha, supersample)
     normal = _downsample(normal, supersample)
     normal /= np.maximum(np.linalg.norm(normal, axis=-1, keepdims=True), 1e-6)

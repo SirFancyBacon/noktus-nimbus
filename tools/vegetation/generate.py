@@ -109,12 +109,12 @@ def make_strand(name: str, kind: dict, out: Path, ivy: bool = False) -> dict:
     folder = out / 'vegetation' / name
     folder.mkdir(parents=True, exist_ok=True)
     if ivy:
-        leaf = paint_ivy_leaf(kind['seeds']['leaf'], kind['leaf'], size=128)
+        leaf = paint_ivy_leaf(kind['seeds']['leaf'], kind['leaf'], size=256)
         leaves, stems, note = ivy_patch(kind['seeds']['patch'], kind['patch'])
     else:
-        leaf = paint_broad_leaf(kind['seeds']['leaf'], kind['leaf'], size=128)
+        leaf = paint_broad_leaf(kind['seeds']['leaf'], kind['leaf'], size=256)
         leaves, stems, note = strand(kind['seeds']['strand'], kind['strand'])
-    wood = bark(5, STEM_BARK, size=128)
+    wood = bark(5, STEM_BARK, size=256)
     baked_occlusion(leaves, leaf)
     materials = [gltf.Material('leaves', leaf, cutout=True, double_sided=True, foliage=True, transmission=0.3),
                  gltf.Material('stem', wood, cutout=False, double_sided=False)]
@@ -125,9 +125,9 @@ def make_strand(name: str, kind: dict, out: Path, ivy: bool = False) -> dict:
 def make_mossy(name: str, kind: dict, out: Path) -> dict:
     folder = out / 'vegetation' / name
     folder.mkdir(parents=True, exist_ok=True)
-    tuft = paint_moss_tuft(kind['seeds']['tuft'], kind['tuft'])
-    sprig = paint_frond(kind['seeds']['sprig'], kind['sprig'], size=128)
-    wood = bark(kind['seeds']['vine'], kind['bark'], size=128)
+    tuft = paint_moss_tuft(kind['seeds']['tuft'], kind['tuft'], size=256)
+    sprig = paint_frond(kind['seeds']['sprig'], kind['sprig'], size=256)
+    wood = bark(kind['seeds']['vine'], kind['bark'], size=256)
     stems, tufts, sprigs, note = mossy_vine(kind['seeds']['vine'], kind['vine'])
     baked_occlusion(tufts, tuft)
     materials = [gltf.Material('moss', tuft, cutout=True, double_sided=True, foliage=True, transmission=0.2),
@@ -164,7 +164,7 @@ def make_palm(name: str, kind: dict, out: Path) -> dict:
 def make_rosette(name: str, kind: dict, out: Path) -> dict:
     folder = out / 'vegetation' / name
     folder.mkdir(parents=True, exist_ok=True)
-    blade = paint_broad_leaf(kind['seeds']['blade'], kind['leaf'], size=512) if 'leaf' in kind else paint_blade(kind['seeds']['blade'], kind['blade'], size=128)
+    blade = paint_broad_leaf(kind['seeds']['blade'], kind['leaf'], size=512) if 'leaf' in kind else paint_blade(kind['seeds']['blade'], kind['blade'], size=256)
     materials = [gltf.Material('blades', blade, cutout=True, double_sided=True, foliage=True, transmission=0.25)]
     levels, notes = [], {}
     for level in (0, 1):
