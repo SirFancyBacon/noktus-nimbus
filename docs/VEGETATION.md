@@ -124,7 +124,8 @@ The shrubs' leaf pictures are 512 a side (the trees' 1,024).
 
 `vegetation/palm/crown.gltf` and `vegetation/agave/crown.gltf`, made by `tools/vegetation/vegetation/palm.py`:
 
-- **Palm:** a crown of feathered fronds (`paint_frond`: narrow leaflets angled up from a midrib both ways, shorter towards the tip) as
+- **Palm:** a crown of feathered fronds (`paint_frond`: narrow leaflets angled up from a midrib both ways, shorter towards the tip, each one
+  smooth shape round its own line, broad, its width reaching twice as far up and down the picture as across it, folded along its midvein) as
   folded strips (a V, the leaflets angled up from the midrib), 20 to 24 of them arching out from the hub all round, the later ones younger
   and more upright, each drooping to its tip under its own weight (`PalmCrown`), each its own shade. Its `hub` marker at its origin. 880
   triangles at `lod0`, 280 at `lod1`. Queens' and Muska Lacka's palms.
@@ -138,10 +139,13 @@ Its plants are one atlas (`d02m01`'s, both its floors' sets, and `d02i01`'s): wi
 pictures of them and in the shapes of the plants they replace, their leaves each a shade of their own (`COLOR_0`, darker than painted, as
 the forest's cards are):
 
-- **Fern** (`vegetation/fern/crown.gltf`): as the game's, a loose bunch of seven to nine broad fronds standing apart, their leaflets square
-  across the rib with gaps between them (`Frond`, darker), spreading low from the ground all round (a third as high as wide, as the game's
-  cards stand) and bending a little to their tips (`PalmCrown` with no `hub` marker: no trunk under it). 288 triangles at `lod0`, 96 at
-  `lod1`.
+- **Fern** (`vegetation/fern/crown.gltf`): as the game's, a loose bunch of seven to nine broad fronds standing apart, each divided twice as
+  a fern's frond is (`Frond.pinnules`, `Frond.triangular`): its segments (pinnae) longest just above its base and shorter to its tip, angled
+  up towards it, each a thin rib of its own lined both sides with small rounded lobes (pinnules) leaning to its tip, a gap between each
+  (`_pinna`); darker, spreading low from the ground all round (a third as high as wide, as the game's cards stand) and bending a little to
+  their tips (`PalmCrown` with no `hub` marker, no trunk under it, each strip as wide as its frond's outline and taking only that share of
+  its picture across, so its lobes keep their shape; a short segment's lobes fewer and a little shorter, so they still read as lobes). 288
+  triangles at `lod0`, 96 at `lod1`.
 - **Broad-leaved plant** (`vegetation/broad_leaf/crown.gltf`): as the game's, a fan of long leaves rising near upright from the ground
   (`Rosette`), each widest near halfway and rounding to a short point, veined as a leaf is: a pale midrib, sunk side veins curving towards
   its tip, a coarser net of smaller veins between them and, in each of its meshes, small polygonal cells (areoles) bounded by the finest

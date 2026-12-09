@@ -25,7 +25,97 @@ class Frond:
     leaflet_width: float = 0.018  # of the picture's width, at a leaflet's widest
     angle: float = 0.55          # how far a leaflet leans towards the tip, radians from square across
     droop: float = 0.18          # how much a leaflet's tip curves back down
+    leaflet_tip: float = 0.5     # how sharply a leaflet narrows to its tip (lower, rounder)
+    leaflet_stretch: float = 2.0 # how much further a leaflet's width reaches up and down the picture than across it (a palm's, broad)
+    pinnules: int = 0            # a fern's: each leaflet (pinna) a rib lined with this many small rounded lobes each side; 0, one blade
+    triangular: bool = False     # a fern's outline: its leaflets longest at its base, shorter to its tip (a palm's longest midway)
+    leaflet_jitter: float = 0.5  # how unevenly its leaflets are spaced, of the space between them
+    lobes_full: float = 0.3      # a fern's pinna this long (of the picture's width) or longer has all its pinnules; a shorter, fewer
     roughness: float = 0.5
+
+
+def frond_taper(t: float) -> float:
+    """A fern frond's outline (Frond.triangular, PalmCrown.triangular): how long its leaflets are at t up it, 1 at its base, to none at its tip."""
+    return min(t * 6.0 + 0.3, 1.0) * max(1.0 - t, 0.0) ** 0.9
+
+
+def _capsule(px: np.ndarray, py: np.ndarray, a: np.ndarray, b: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Each pixel's distance from the segment a to b, and how far along it its nearest point lies (0 to 1)."""
+    ab = b - a
+    q = np.clip(((px - a[0]) * ab[0] + (py - a[1]) * ab[1]) / max(float(ab @ ab), 1e-6), 0.0, 1.0)
+    return np.hypot(px - (a[0] + q * ab[0]), py - (a[1] + q * ab[1])), q
+
+
+def _pinna(line: np.ndarray, kind: "Frond", widest: float, shade: float, rng: np.random.Generator, colour: np.ndarray, alpha: np.ndarray,
+           height: np.ndarray, light: np.ndarray, dark: np.ndarray, rib: np.ndarray, xs: np.ndarray, ys: np.ndarray) -> None:
+    """A fern's leaflet (pinna) along line (pixels, from the frond's rib out): a thin rib of its own lined each side with small oblong lobes
+    (pinnules), rounded at their tips, leaning towards its tip, shorter towards it, a gap between each, each folded along its middle."""
+    h, w = alpha.shape
+    steps = len(line) - 1
+    total = float(np.sum(np.linalg.norm(np.diff(line, axis=0), axis=1)))
+
+    def at(f: float) -> tuple[np.ndarray, np.ndarray]:
+        k = min(int(f * steps), steps - 1)
+        q = f * steps - k
+        point = line[k] + (line[k + 1] - line[k]) * q
+        way = line[k + 1] - line[k]
+        return point, way / max(float(np.linalg.norm(way)), 1e-6)
+
+    def paint(a: np.ndarray, b: np.ndarray, radius: float, tone_base: float, tone_tip: float, lift: float) -> None:
+        x0, x1 = max(int(min(a[0], b[0]) - radius - 2), 0), min(int(max(a[0], b[0]) + radius + 3), w)
+        y0, y1 = max(int(min(a[1], b[1]) - radius - 2), 0), min(int(max(a[1], b[1]) + radius + 3), h)
+        if x0 >= x1 or y0 >= y1:
+            return
+        sl = (slice(y0, y1), slice(x0, x1))
+        d, q = _capsule(xs[sl], ys[sl], a, b)
+        inside = np.clip(radius - d + 0.5, 0.0, 1.0)
+        if not inside.any():
+            return
+        tone = np.clip(tone_base + (tone_tip - tone_base) * q, 0.0, 1.0)
+        leaf = dark + (light - dark) * tone[..., None]
+        take = inside > alpha[sl]
+        colour[sl] = np.where(take[..., None], leaf, colour[sl])
+        alpha[sl] = np.maximum(alpha[sl], inside)
+        dome = (1.0 - np.clip(d / max(radius, 1e-3), 0.0, 1.0) ** 2) * lift * inside
+        height[sl] = np.where(take, np.maximum(height[sl], dome), height[sl])
+
+    # A short pinna has fewer lobes, about as large as a long one's, so they still read as lobes (as a fern's upper pinnae have).
+    count = max(3, min(kind.pinnules, round(kind.pinnules * total / max(kind.lobes_full * w, 1e-6))))
+    spacing = total * 0.9 / count
+    for j in range(count):
+        f = 0.06 + 0.9 * (j + 0.5) / count
+        point, way = at(f)
+        across = np.array([-way[1], way[0]], np.float32)
+        length = widest * min(f * 6.0 + 0.4, 1.0) * (1.0 - f) ** 0.55
+        if length < 1.5:
+            continue
+        radius = min(length * 0.38, spacing * 0.33)
+        for side in (-1.0, 1.0):
+            lean = 0.55 + rng.uniform(-0.08, 0.08)
+            out = across * side * math.cos(lean) + way * math.sin(lean)
+            a = point + out * radius * 0.4
+            b = point + out * max(length - radius, radius * 0.5)
+            tone = 0.4 + 0.3 * (shade - 0.5) + rng.uniform(-0.06, 0.06)
+            paint(a, b, radius, tone, tone + 0.2, 0.6)
+    # Its rib, over the lobes' bases.
+    rib_width = max(0.07 * widest, 0.8)
+    x0, x1 = max(int(line[:, 0].min() - 3), 0), min(int(line[:, 0].max() + 4), w)
+    y0, y1 = max(int(line[:, 1].min() - 3), 0), min(int(line[:, 1].max() + 4), h)
+    if x0 < x1 and y0 < y1:
+        sl = (slice(y0, y1), slice(x0, x1))
+        nearest = np.full(xs[sl].shape, np.inf, np.float32)
+        along = np.zeros(xs[sl].shape, np.float32)
+        for k in range(steps):
+            d, q = _capsule(xs[sl], ys[sl], line[k], line[k + 1])
+            closer = d < nearest
+            nearest = np.where(closer, d, nearest)
+            along = np.where(closer, (k + q) / steps, along)
+        on = np.clip(rib_width * (1.0 - 0.7 * along) - nearest + 0.5, 0.0, 1.0)
+        # Over a lobe, mostly the rib's colour; where nothing's under it (between lobes, past the last), all of it.
+        share = np.where(alpha[sl] > 0.01, 0.7, 1.0) * on
+        colour[sl] = colour[sl] + (rib - colour[sl]) * share[..., None]
+        alpha[sl] = np.maximum(alpha[sl], on)
+        height[sl] = np.maximum(height[sl], 0.7 * on)
 
 
 def paint_frond(seed: int, kind: Frond, size: int = 512, supersample: int = 2) -> Picture:
@@ -44,34 +134,68 @@ def paint_frond(seed: int, kind: Frond, size: int = 512, supersample: int = 2) -
     rib = srgb_to_linear(np.array(kind.rib) / 255.0)
     for side in (-1.0, 1.0):
         for n in range(kind.leaflets):
-            t = 0.05 + 0.93 * (n + rng.uniform(0.0, 0.5)) / kind.leaflets   # where along the rib it leaves
-            reach = 0.48 * math.sin(math.pi * min(t * 1.15, 1.0)) ** 0.6 * rng.uniform(0.85, 1.05)  # its length, of the width
+            t = 0.05 + 0.93 * (n + rng.uniform(0.0, kind.leaflet_jitter)) / kind.leaflets   # where along the rib it leaves
+            if kind.triangular:
+                reach = 0.5 * frond_taper(t) * rng.uniform(0.9, 1.0)   # inside its strip, as a leaflet angled up reaches a narrower row
+            else:
+                reach = 0.48 * math.sin(math.pi * min(t * 1.15, 1.0)) ** 0.6 * rng.uniform(0.85, 1.05)  # its length, of the width
             lean = kind.angle + rng.uniform(-0.1, 0.1)
-            # A leaflet: from (0, t) out along (side*cos lean, sin lean), curving back by droop; a narrow blade, widest a third along.
-            length_steps = 48
             shade = rng.uniform(0.0, 1.0)
-            for s in range(length_steps):
-                f = s / (length_steps - 1)
+            # A leaflet: its middle line from (0, t) out along (side*cos lean, sin lean), curving back by droop, in pixels; one smooth shape round
+            # it, quickly to its widest and narrowing to its tip, folded along its own midvein.
+            steps = 12
+            line = []
+            for s_ in range(steps + 1):
+                f = s_ / steps
                 cx = side * reach * f * math.cos(lean)
                 cy = t + reach * f * math.sin(lean) * 0.5 - kind.droop * reach * f * f * 0.5
-                width = kind.leaflet_width * min(1.0, f * 10.0) * (1.0 - f) ** 0.5   # quickly to its widest, then narrowing to a point
-                # Only the pixels near this step of it.
-                px, py = (cx + 0.5) * w, (1.0 - cy) * h
-                r = width * w + 2.0
-                x0, x1 = max(int(px - r), 0), min(int(px + r) + 1, w)
-                y0, y1 = max(int(py - 2 * r), 0), min(int(py + 2 * r) + 1, h)
-                if x0 >= x1 or y0 >= y1:
-                    continue
-                sl = (slice(y0, y1), slice(x0, x1))
-                d = np.hypot((u[sl] - cx) * w, (v[sl] - cy) * h * 0.5)
-                inside = np.clip(width * w - d + 0.5, 0.0, 1.0)
-                if not inside.any():
-                    continue
-                tone = np.clip(0.35 + 0.45 * f + 0.3 * (shade - 0.5), 0, 1)
-                leaf = dark + (light - dark) * tone
-                colour[sl] = np.where(inside[..., None] > alpha[sl][..., None], leaf, colour[sl])
-                alpha[sl] = np.maximum(alpha[sl], inside)
-                height[sl] = np.maximum(height[sl], inside * (1.0 - np.clip(d / max(width * w, 1e-3), 0, 1)) * 0.6)
+                line.append(((cx + 0.5) * w, (1.0 - cy) * h))
+            line = np.array(line, np.float32)
+            if reach < 0.02:
+                continue   # none to speak of, at the frond's very tip
+            widest = kind.leaflet_width * w
+            tall = widest * kind.leaflet_stretch
+            x0, x1 = max(int(line[:, 0].min() - widest - 2), 0), min(int(line[:, 0].max() + widest + 3), w)
+            y0, y1 = max(int(line[:, 1].min() - tall - 2), 0), min(int(line[:, 1].max() + tall + 3), h)
+            if x0 >= x1 or y0 >= y1:
+                continue
+            if kind.pinnules > 0:
+                # Its lobes as long as its own length allows: a short pinna's shorter, keeping their shape.
+                _pinna(line, kind, widest * min(1.0, reach / 0.3) ** 0.5, shade, rng, colour, alpha, height, light, dark, rib, xs, ys)
+                continue
+            sl = (slice(y0, y1), slice(x0, x1))
+            px, py = xs[sl], ys[sl]
+            # Each pixel's nearest point on the line: how far from it, and how far along (0 at the rib, 1 at the tip).
+            distance = np.full(px.shape, np.inf, np.float32)
+            along = np.zeros(px.shape, np.float32)
+            # Measured with the picture's height shrunk by the stretch, so the shape is broader up and down it.
+            squeezed = line / np.array([1.0, kind.leaflet_stretch], np.float32)
+            sy = py / kind.leaflet_stretch
+            for k in range(steps):
+                a, b = squeezed[k], squeezed[k + 1]
+                ab = b - a
+                length2 = max(float(ab @ ab), 1e-6)
+                q = np.clip(((px - a[0]) * ab[0] + (sy - a[1]) * ab[1]) / length2, 0.0, 1.0)
+                d = np.hypot(px - (a[0] + q * ab[0]), sy - (a[1] + q * ab[1]))
+                nearer = d < distance
+                distance = np.where(nearer, d, distance)
+                along = np.where(nearer, (k + q) / steps, along)
+            width = widest * np.clip(along * 10.0, 0.0, 1.0) * np.clip(1.0 - along, 0.0, 1.0) ** kind.leaflet_tip
+            inside = np.clip(width - distance + 0.5, 0.0, 1.0) * (along < 0.999)
+            if not inside.any():
+                continue
+            across = np.clip(distance / np.maximum(width, 1e-3), 0.0, 1.0)
+            # Its own shade, darker by the rib, a little lighter to its edges; its midvein lighter.
+            tone = np.clip(0.45 + 0.3 * (shade - 0.5) + 0.25 * along + 0.1 * across, 0, 1)
+            leaf = dark + (light - dark) * tone[..., None]
+            midvein = np.clip(1.0 - distance / max(0.12 * widest, 0.8), 0.0, 1.0) * (along > 0.05)
+            leaf = leaf + (rib - leaf) * (0.45 * midvein)[..., None]
+            take = inside > alpha[sl]
+            colour[sl] = np.where(take[..., None], leaf, colour[sl])
+            alpha[sl] = np.maximum(alpha[sl], inside)
+            # Folded along its midvein: highest there, down to its edges.
+            fold = (1.0 - across ** 2) * 0.6 * inside
+            height[sl] = np.where(take, fold, height[sl])
     # The midrib over them, tapering to the tip.
     rib_width = (0.012 * (1.0 - v) + 0.003) * w
     on_rib = np.clip(rib_width - np.abs(u) * w + 0.5, 0, 1) * (v > 0.0) * (v < 0.99)
@@ -249,10 +373,11 @@ def paint_broad_leaf(seed: int, kind: BroadLeaf, size: int = 256, supersample: i
 
 
 def _strip(mesh: Mesh, points: list[np.ndarray], widths: list[float], fold: float, up_hint: np.ndarray, sway: list[float], occlusion: list[float],
-           shade: float = 1.0) -> None:
+           shade: float = 1.0, spans: list[float] | None = None) -> None:
     """A folded strip along points: three corners across it at each (an edge, the middle, the other edge), the edges raised by fold of its
     width (a V, its leaflets angled up from the midrib); uvs across 0 to 1, up its length 0 (base) to 1 (tip) as the picture runs (v down);
-    shade its colour (COLOR_0, 1 as painted)."""
+    shade its colour (COLOR_0, 1 as painted); spans, each row's share of the picture's width across it about its middle (all of it without):
+    a picture as narrow as the strip, its texels kept square."""
     rows = []
     count = len(points)
     for i, p in enumerate(points):
@@ -273,7 +398,8 @@ def _strip(mesh: Mesh, points: list[np.ndarray], widths: list[float], fold: floa
             q = p + side * a * half + face * abs(a) * fold * half
             normal = face * 0.85 + side * a * 0.35
             normal /= np.linalg.norm(normal)
-            row.append(mesh.add(q, normal, ((a + 1.0) * 0.5, 1.0 - t), (sway[i], t), occlusion[i], (shade, shade, shade)))
+            span = 1.0 if spans is None else spans[i]
+            row.append(mesh.add(q, normal, (0.5 + 0.5 * a * span, 1.0 - t), (sway[i], t), occlusion[i], (shade, shade, shade)))
         rows.append(row)
     for i in range(count - 1):
         for k in range(2):
@@ -292,6 +418,7 @@ class PalmCrown:
     fold: float = 0.35                           # how deep its V
     segments: int = 10
     shade: tuple[float, float] = (1.0, 1.0)      # each frond's colour, between these (COLOR_0)
+    triangular: bool = False                     # a fern's: each frond widest at its base, to a point (frond_taper, as its picture)
 
 
 def palm_crown(seed: int, kind: PalmCrown, level: int = 0) -> tuple[Mesh, dict]:
@@ -312,16 +439,22 @@ def palm_crown(seed: int, kind: PalmCrown, level: int = 0) -> tuple[Mesh, dict]:
         length = rng.uniform(*kind.length) * (1.0 - 0.35 * young)
         out = np.array([math.cos(heading), 0.0, math.sin(heading)])
         start = np.array([0.0, 0.03 * young, 0.0])
-        points, widths, sway, occlusion = [], [], [], []
+        points, widths, spans, sway, occlusion = [], [], [], [], []
         for s in range(segments + 1):
             t = s / segments
             along = length * t
             p = start + out * along * math.cos(rise) + np.array([0.0, along * math.sin(rise) - kind.droop * length * t * t * (1.0 - 0.6 * young), 0.0])
             points.append(p)
-            widths.append(kind.width * length * (math.sin(math.pi * min(t * 1.3 + 0.05, 1.0)) ** 0.6) * (1.0 - 0.5 * t))
+            if kind.triangular:
+                # As wide as the frond's outline, taking only that share of its picture across, so its lobes keep their shape.
+                widths.append(kind.width * length * max(frond_taper(t), 0.04))
+                spans.append(max(frond_taper(t), 0.04))
+            else:
+                widths.append(kind.width * length * (math.sin(math.pi * min(t * 1.3 + 0.05, 1.0)) ** 0.6) * (1.0 - 0.5 * t))
             sway.append(t)
             occlusion.append(0.55 + 0.45 * t)
-        _strip(fronds, points, widths, kind.fold, np.array([0.0, 1.0, 0.0]), sway, occlusion, float(shades.uniform(*kind.shade)))
+        _strip(fronds, points, widths, kind.fold, np.array([0.0, 1.0, 0.0]), sway, occlusion, float(shades.uniform(*kind.shade)),
+               spans if kind.triangular else None)
     everything = np.array(fronds.positions)
     return fronds, {'triangles': fronds.triangles, 'fronds': count, 'low': everything.min(0).tolist(), 'high': everything.max(0).tolist()}
 
