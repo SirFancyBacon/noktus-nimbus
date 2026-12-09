@@ -77,6 +77,9 @@ struct Made {
     std::optional<std::array<float, 3>>              hub; // its "hub" marker: where it grows from (a palm's fronds), set on its trunk's top
     bool leaves = false; // its "leaves" marker: its leaves are strips radiating from its y axis, each swaying of itself (render::sway::Shape)
     bool hangs = false;  // its "hangs" marker: laid along a card (Strands), its +x is the world's down, so what hangs from it hangs straight
+    // Its "strand_sway" marker: its leaves sway, each of itself (render::sway::Shape::strand_cells), by this share of its card's length (the
+    // marker's x), its leaves' picture of this many cells each way (the marker's size).
+    std::optional<std::pair<float, int>> strand_sway;
 };
 std::map<std::string, std::shared_ptr<const Made>> g_made;
 
@@ -103,6 +106,10 @@ std::shared_ptr<const Made> MadeFor(const std::string &file) {
             }
             if (node.name == "hangs") {
                 made->hangs = true;
+            }
+            if (node.name == "strand_sway") {
+                const float size = std::sqrt(node.local[0] * node.local[0] + node.local[1] * node.local[1] + node.local[2] * node.local[2]);
+                made->strand_sway = std::pair{node.local[12], std::max(1, static_cast<int>(std::lround(size)))};
             }
             if (node.name == "hub") {
                 made->hub = std::array<float, 3>{node.local[12], node.local[13], node.local[14]};
@@ -136,6 +143,12 @@ std::shared_ptr<const Made> MadeFor(const std::string &file) {
     return g_made[file] = made;
 }
 
+// One of a strand rule's draws in a piece: a primitive's mesh along all its cards, and whether it's leaves (its material foliage), which sway.
+struct StrandDraw {
+    std::shared_ptr<const render::Draw3DReplacement> drawing;
+    bool                                             leaves = false;
+};
+
 // One tree's crown: where its model stands in the piece (from its own space to the piece's), and its middle and width there; its limbs
 // grown from its own trunk's tips, in the piece's space, where the tree has one (else the model's own limbs).
 struct Placed {
@@ -150,7 +163,8 @@ struct Placed {
     std::shared_ptr<const render::Draw3DReplacement> far_limbs; // into the next level's lobes, as it's fitted
     bool                                             shown = true; // false: its cards stay the game's (a hub's crown with no trunk under it)
     std::int32_t                                     part = -1;    // which of SplitCards' plants it is (a long one cut into several)
-    std::vector<std::shared_ptr<const render::Draw3DReplacement>> strands; // an each_card rule's: its model along each card, one mesh a primitive
+    std::vector<StrandDraw> strands; // an each_card rule's: its model along each card, one mesh a primitive
+    float strand_flutter = 0.0f;     // and its leaves' flutter (StrandFlutter), in the piece's units
     bool strand = false; // an each_card rule's: no trunk, no limbs, no hub (Connect leaves it), shown only with strands made
     float                                            sway_from = 0.0f; // the height it sways from, in the piece: its trunk's lowest tip, else its foot
 };
@@ -162,8 +176,8 @@ constexpr float kSwayFlutter = 0.02f;
 // An each_card rule's model laid along each of its cards (FrameOf), scaled alike by the card's length, bent along the chain's curve through its
 // joints (ChainTangents, AlongCurve), so a chain of cards end to end is one strand, curving as a vine does, and a leaf keeps its shape. All the cards' in one mesh for each of lod0's primitives (its leaves, its stem): a piece's strands of a
 // kind drawn at once, not a draw a card.
-std::vector<std::shared_ptr<const render::Draw3DReplacement>> Strands(const Made &made, std::span<const Card> cards) {
-    std::vector<std::shared_ptr<const render::Draw3DReplacement>> out;
+std::vector<StrandDraw> Strands(const Made &made, std::span<const Card> cards) {
+    std::vector<StrandDraw> out;
     if (!made.model) {
         return out;
     }
@@ -253,12 +267,29 @@ std::vector<std::shared_ptr<const render::Draw3DReplacement>> Strands(const Made
                     merged.indices.push_back(base + index);
                 }
             }
+            const bool leaves = primitive.material && *primitive.material < made.model->materials.size() &&
+                                made.model->materials[*primitive.material].look.foliage;
             if (auto drawing = game::pack_model_draw::Extra(made.near, std::move(merged))) {
-                out.push_back(std::move(drawing));
+                out.push_back({.drawing = std::move(drawing), .leaves = leaves});
             }
         }
     }
     return out;
+}
+
+// A strand rule's leaves' flutter in a piece: the model's share (its "strand_sway" marker) of its cards' middle length, so a piece of long
+// garland cards flutters as far, for its size, as one of short ivy cards. None without the marker.
+float StrandFlutter(const Made &made, std::span<const Card> cards) {
+    if (!made.strand_sway || cards.empty()) {
+        return 0.0f;
+    }
+    std::vector<float> lengths;
+    for (const Card &card : cards) {
+        const float dx = card.to[0] - card.from[0], dy = card.to[1] - card.from[1], dz = card.to[2] - card.from[2];
+        lengths.push_back(std::sqrt(dx * dx + dy * dy + dz * dz));
+    }
+    std::ranges::nth_element(lengths, lengths.begin() + static_cast<std::ptrdiff_t>(lengths.size() / 2));
+    return made.strand_sway->first * lengths[lengths.size() / 2];
 }
 
 // A crown's sway (render::sway) in a draw's own space: the piece's (fit none) or its model's as fitted (fit): from sway_from out to its top or
@@ -305,8 +336,16 @@ public:
             }
             if (tree.strand) {
                 const render::foliage::Volume volume; // leaves seen from either side, in the occlusion as a crown's
-                for (const auto &strands : tree.strands) {
-                    strands->Draw(model, info, program);
+                for (const StrandDraw &strand : tree.strands) {
+                    // Its leaves each flutter of themselves in the wind, its stems still (fixed to the trunks and lines the game's cards are).
+                    std::optional<render::sway::Shape> shape;
+                    if (strand.leaves && tree.strand_flutter > 0.0f && tree.made->strand_sway) {
+                        // Its gust taken where its strands are (their middle), not at the piece's origin.
+                        shape = render::sway::Shape{.base = tree.middle, .height = 1.0f, .flutter = tree.strand_flutter,
+                                                    .strand_cells = tree.made->strand_sway->second};
+                    }
+                    const render::sway::Scope sway(shape);
+                    strand.drawing->Draw(model, info, program);
                 }
                 continue;
             }
@@ -1272,7 +1311,8 @@ void Find(render::Draw3DVisual &visual) {
                                      .low = tree.low,
                                      .high = tree.high,
                                      .part = static_cast<std::int32_t>(t),
-                                     .strands = Strands(*MadeFor(rule.model), tree.cards)});
+                                     .strands = Strands(*MadeFor(rule.model), tree.cards),
+                                     .strand_flutter = StrandFlutter(*MadeFor(rule.model), tree.cards)});
             crowns->trees.back().strand = true;
             crowns->trees.back().shown = !crowns->trees.back().strands.empty(); // none made: the game's cards stay
             if (Tracing()) {

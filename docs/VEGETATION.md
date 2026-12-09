@@ -93,6 +93,14 @@ axis). Which leaf a point is on is told by its shade (its vertex colour, the sam
 leaf: the generator gives every frond and blade one), so each leaf keeps one phase all over; how far along and across, its uvs (u across a
 strip, v from its tip to its base, as the generator lays them).
 
+The strands' and the canopy's leaves (an `each_card` model with a `strand_sway` marker) sway too, each of itself as a crown's leaf does,
+firm at its base, bending, twisting a moment before and rippling, but out of its own face (its normal), there being no heart for a strand's
+leaves to radiate from; its stems stay still, fixed to the trunks and lines the game's cards hang on, and only the leaves' draws sway
+(their material foliage). How far: the marker's share of the piece's middle card length (a moss garland's and a leafy vine's 2%, a twisted
+vine's 1.5%, ivy's and the canopy's 1.2%), by the wind and its gusts as the crowns'. Its leaves' picture may be an atlas (the marker's
+size, its cells each way: ivy's and the canopy's 2): a leaf's base and tip are read within its cell (`Sway::strand_cells`,
+`sway.glsl`'s `StrandSwayed`).
+
 Chronicle says how a draw sways (`render::sway::Scope`, in the draw's own space: where from, how tall, how far, how much flutter) and
 Noktus bends it (`MeshDraw::sway`): the gust where its base stands, from its gust field at the frame's wind time (`SwayFor`), into the
 object's constants, and the vertex shader moves each vertex by it (`sway.glsl`, `mesh.vert`, `shadow.vert`), where it was the frame
@@ -224,13 +232,14 @@ them, the same way):
   the card against the way u grows, z = x cross y out of the face the card's picture reads from) laid along the card from its low v's end to
   its high v's, scaled alike by the card's length and bent along the curve through its chain's joints: a strand (a vine, a moss garland), a
   chain of cards end to end one strand, or a patch lying on a surface. A piece's cards of the rule drawn as one mesh, not grouped into
-  plants nor fitted to a box; no level of detail, no limbs, no sway.
+  plants nor fitted to a box; no level of detail, no limbs; its leaves sway with a `strand_sway` marker ("Swaying").
 - `model`: a glTF from the data's root, a pack's own, +y up: the node `lod0` (its leaves) at least; `lod1` if it has one; `lod0_limbs` and
   `lod1_limbs`, the limbs drawn where the tree's trunk isn't found; `lobe` markers for limbs grown from it, and the limbs' material that of
   `lod0_limbs`; a `hub` marker for a crown set on its trunk's top; a `leaves` marker for leaves that are strips radiating from its y axis
   (u across, v from tip to base), each swaying of itself ("Swaying"); a `hangs` marker for an `each_card` model whose +x is laid straight
   down the world (the piece's -y) rather than across the card, so what hangs from a strand hangs as it would (turning to the card's own
-  across only as the card nears upright).
+  across only as the card nears upright); a `strand_sway` marker for an `each_card` model's leaves swaying, each of itself, by its x (a
+  share of its card's length), its picture of its size's cells each way.
 
 Read at start-up from the highest-priority pack holding one; the game ships none, so without the pack its crowns are the game's. A pack may
 make its own crowns, or other trees' rules, as one document replacing the pack's.

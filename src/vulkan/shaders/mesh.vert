@@ -112,18 +112,21 @@ void main() {
 #endif
     const bool swayed = (object.flags & kObjectSway) != 0u;
     const bool leaves = (object.flags & kObjectSwayLeaves) != 0u;
-    const vec3 placed = swayed ? Swayed(a_position, a_uv, a_color.r, leaves, object.sway_now.w, object.sway_before.w, object.sway_now.xyz, object.sway_more.z,
-                                        object.sway_more.x)
-                               : a_position;
+    const bool strands = (object.flags & kObjectSwayStrands) != 0u; // its picture's cells where the others' base is (sway_now.w)
+    const vec3 placed = !swayed  ? a_position
+                        : strands ? StrandSwayed(a_position, a_normal, a_uv, a_color.r, object.sway_now.w, object.sway_more.z, object.sway_more.x)
+                                  : Swayed(a_position, a_uv, a_color.r, leaves, object.sway_now.w, object.sway_before.w, object.sway_now.xyz, object.sway_more.z,
+                                           object.sway_more.x);
     vec4 position = vec4(placed, 1.0);
     vec4 clip = object.mvp * position;
     v_clip = (object.flags & kObjectClipped) != 0u ? dot(object.previous_mvp[0], position) : 1.0;
 #ifdef MOTION
     v_current = clip;
     // Where the frame before drew it: swayed as it was then.
-    const vec3 placed_before = swayed ? Swayed(a_previous_position, a_uv, a_color.r, leaves, object.sway_now.w, object.sway_before.w, object.sway_before.xyz,
-                                               object.sway_more.w, object.sway_more.y)
-                                      : a_previous_position;
+    const vec3 placed_before = !swayed  ? a_previous_position
+                               : strands ? StrandSwayed(a_previous_position, a_normal, a_uv, a_color.r, object.sway_now.w, object.sway_more.w, object.sway_more.y)
+                                         : Swayed(a_previous_position, a_uv, a_color.r, leaves, object.sway_now.w, object.sway_before.w, object.sway_before.xyz,
+                                                  object.sway_more.w, object.sway_more.y);
     v_previous = object.previous_mvp * vec4(placed_before, 1.0);
 #endif
     // Lit by the point lights, its place in the eye's space comes from where it lands, through the projection it was drawn with: that already holds

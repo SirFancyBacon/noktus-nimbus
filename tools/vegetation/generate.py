@@ -93,20 +93,22 @@ STRANDS = {
     'moss_strand': {'build': lambda seed: hanging_moss(seed, HangingMoss(shade=(0.6, 0.95))),
                     'leaf': lambda seed: paint_moss_tress(seed, MossTress(), size=256),
                     'seeds': {'leaf': 81, 'strand': 82}, 'bark': Bark(light=(52, 50, 24), dark=(18, 16, 6), moss=(46, 52, 20), ridges=3),
-                    'hangs': True},
+                    'hangs': True, 'sway': (0.02, 1)},
     'leafy_vine': {'build': lambda seed: spray(seed, Spray(leaves=18, leaf_length=(0.2, 0.34), leaf_width=0.4, angle=0.95, shade=(0.45, 0.85))),
                    'leaf': lambda seed: paint_broad_leaf(seed, BroadLeaf(light=(62, 112, 86), dark=(14, 34, 24), rib=(96, 140, 110), veins=6,
                                                                          pointed=0.85),
                                                          size=256),
-                   'seeds': {'leaf': 83, 'strand': 84}, 'bark': Bark(light=(96, 86, 52), dark=(36, 30, 18), moss=(70, 84, 44), ridges=3)},
+                   'seeds': {'leaf': 83, 'strand': 84}, 'bark': Bark(light=(96, 86, 52), dark=(36, 30, 18), moss=(70, 84, 44), ridges=3),
+                   'sway': (0.02, 1)},
     # In the forest's dark, moody tones (the owner, 2026-12-09): a dark woody stem with a mossy green one wound round it.
     'twisted_vine': {'build': lambda seed: twisted_vine(seed, TwistedVine()),
                      'leaf': lambda seed: paint_blade(seed, Blade(light=(40, 98, 78), dark=(8, 28, 22), edge=(64, 120, 96)), size=128),
                      'seeds': {'leaf': 85, 'strand': 86}, 'bark': Bark(light=(84, 60, 42), dark=(26, 18, 12), moss=(52, 66, 30), ridges=3),
-                     'bark2': Bark(light=(62, 92, 40), dark=(16, 30, 12), moss=(74, 104, 44), ridges=4)},
+                     'bark2': Bark(light=(62, 92, 40), dark=(16, 30, 12), moss=(74, 104, 44), ridges=4), 'sway': (0.015, 1)},
     'ivy': {'build': lambda seed: ivy_patch(seed, IvyPatch(leaves=40, leaf_length=(0.15, 0.27), shade=(0.5, 0.9))),
             'leaf': lambda seed: paint_ivy_leaves(seed, IvyLeaf(light=(92, 118, 46), dark=(20, 34, 10), vein=(128, 146, 76)), size=256),
-            'seeds': {'leaf': 87, 'strand': 88}, 'bark': Bark(light=(70, 62, 40), dark=(28, 24, 16), moss=(56, 70, 34), ridges=4)},
+            'seeds': {'leaf': 87, 'strand': 88}, 'bark': Bark(light=(70, 62, 40), dark=(28, 24, 16), moss=(56, 70, 34), ridges=4),
+            'sway': (0.012, 2)},
 }
 
 
@@ -116,7 +118,7 @@ CANOPIES = {
     'canopy': {'leaves': Leaves(light=(56, 100, 34), dark=(8, 22, 8), vein=(70, 110, 46), length=(0.13, 0.17), width=0.62, widest=0.45, tip=1.1,
                                 per_twig=(18, 23), forks=(4, 5), hue_spread=0.07, micro_shadow=0.55),
                'patch': CanopyPatch(cards=260, card_size=(0.09, 0.13), lobe_tone=(0.65, 1.0)),
-               'seeds': {'leaves': 91, 'patch': 92}, 'leaf_size': 512},
+               'seeds': {'leaves': 91, 'patch': 92}, 'leaf_size': 512, 'sway': (0.012, 2)},
 }
 
 
@@ -127,7 +129,8 @@ def make_canopy(name: str, kind: dict, out: Path) -> dict:
     mesh, note = canopy_patch(kind['seeds']['patch'], kind['patch'], leaves.notes['rects'])
     baked_occlusion(mesh, leaves, keep_darker=True)
     materials = [gltf.Material('leaves', leaves, cutout=True, double_sided=True, foliage=True, transmission=0.35)]
-    gltf.write(folder / 'crown.gltf', materials, [gltf.Level('lod0', [(mesh.arrays(), 0)])])
+    gltf.write(folder / 'crown.gltf', materials, [gltf.Level('lod0', [(mesh.arrays(), 0)])],
+               markers=[('strand_sway', [kind['sway'][0], 0.0, 0.0], float(kind['sway'][1]))])
     return {'lod0': note}
 
 
@@ -142,9 +145,12 @@ def make_strand(name: str, kind: dict, out: Path) -> dict:
     materials = [gltf.Material('leaves', leaf, cutout=True, double_sided=True, foliage=True, transmission=0.3)]
     materials += [gltf.Material('stem' if i == 0 else f'stem{i + 1}', bark(kind['seeds']['strand'] + i, barks[min(i, len(barks) - 1)], size=256), cutout=False,
                                 double_sided=False) for i in range(len(stems))]
-    # A garland's moss hangs straight down the world however its card lies ("hangs").
+    # A garland's moss hangs straight down the world however its card lies ("hangs"); its leaves sway, each of itself, by a share of its
+    # card's length, its picture of so many cells each way ("strand_sway").
+    markers = [('hangs', [0.0, 0.0, 0.0], 1.0)] if kind.get('hangs') else []
+    markers += [('strand_sway', [kind['sway'][0], 0.0, 0.0], float(kind['sway'][1]))] if 'sway' in kind else []
     gltf.write(folder / 'crown.gltf', materials, [gltf.Level('lod0', [(leaves.arrays(), 0)] + [(s.arrays(), i + 1) for i, s in enumerate(stems)])],
-               markers=[('hangs', [0.0, 0.0, 0.0], 1.0)] if kind.get('hangs') else None)
+               markers=markers or None)
     return {'lod0': {'triangles': note['triangles']}}
 
 

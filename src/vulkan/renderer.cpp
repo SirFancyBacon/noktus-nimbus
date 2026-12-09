@@ -4040,11 +4040,11 @@ private:
         constants.missing_alpha = material.missing_alpha;
         constants.opacity = record.draw.opacity;
         if (const std::optional<SwayNow> sway = SwayFor(tick, record.draw, record.draw.transform)) {
-            constants.flags |= kShadowSway | (record.draw.sway.leaves ? kShadowSwayLeaves : 0u);
+            constants.flags |= kShadowSway | (record.draw.sway.leaves ? kShadowSwayLeaves : 0u) | (record.draw.sway.strand_cells > 0 ? kShadowSwayStrands : 0u);
             constants.sway[0] = sway->bend_now.x;
             constants.sway[1] = sway->bend_now.y;
             constants.sway[2] = sway->bend_now.z;
-            constants.sway[3] = record.draw.sway.base.y;
+            constants.sway[3] = record.draw.sway.strand_cells > 0 ? static_cast<float>(record.draw.sway.strand_cells) : record.draw.sway.base.y;
             constants.sway_shape[0] = record.draw.sway.height;
             constants.sway_shape[1] = sway->flutter_now;
             constants.sway_shape[2] = sway->time_now;
@@ -5176,11 +5176,11 @@ private:
         object.surface[0] = draw.specular;
         object.surface[1] = std::clamp(draw.roughness, 0.0f, 1.0f);
         if (const std::optional<SwayNow> sway = SwayFor(tick, draw, transform)) {
-            object.flags |= kObjectSway | (draw.sway.leaves ? kObjectSwayLeaves : 0u);
+            object.flags |= kObjectSway | (draw.sway.leaves ? kObjectSwayLeaves : 0u) | (draw.sway.strand_cells > 0 ? kObjectSwayStrands : 0u);
             object.sway_now[0] = sway->bend_now.x;
             object.sway_now[1] = sway->bend_now.y;
             object.sway_now[2] = sway->bend_now.z;
-            object.sway_now[3] = draw.sway.base.y;
+            object.sway_now[3] = draw.sway.strand_cells > 0 ? static_cast<float>(draw.sway.strand_cells) : draw.sway.base.y;
             object.sway_before[0] = sway->bend_before.x;
             object.sway_before[1] = sway->bend_before.y;
             object.sway_before[2] = sway->bend_before.z;

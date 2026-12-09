@@ -8,7 +8,8 @@
   {
    "nodes": [
     0,
-    1
+    1,
+    2
    ]
   }
  ],
@@ -21,6 +22,19 @@
    "name": "hangs",
    "translation": [
     0.0,
+    0.0,
+    0.0
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  {
+   "name": "strand_sway",
+   "translation": [
+    0.02,
     0.0,
     0.0
    ],

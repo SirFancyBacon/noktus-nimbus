@@ -285,6 +285,12 @@ struct Sway {
      * itself, firm at its base, by flutter, in place of its parts' fluttering apart.
      */
     bool  leaves = false;
+    /**
+     * A strand's leaves (a vine's, hanging moss's, ivy's, a canopy's clusters), each a strip of its own lying any way: each moves of itself
+     * along its own normal, firm at its base, by flutter in its object's units (height 1); its uv v from its tip, 0, to its base, 1, within
+     * one of strand_cells by strand_cells cells of its picture (an atlas of leaves). 0: not a strand's.
+     */
+    int   strand_cells = 0;
 };
 
 /** One object drawn this tick. Lights can differ from object to object, so each draw carries the light it's in. */

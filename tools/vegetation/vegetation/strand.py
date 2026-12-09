@@ -96,7 +96,8 @@ def ivy_patch(seed: int, kind: IvyPatch) -> tuple[Mesh, Mesh, dict]:
         right /= np.linalg.norm(right)
         row, col = (int(v) for v in divmod(int(rng.integers(kind.variants * kind.variants)), kind.variants))
         def uv(u: float, v: float) -> tuple[float, float]:
-            return ((col + u) * cell, (row + v) * cell)
+            # A hair inside its cell, so no corner lies on a cell's edge, where the sway couldn't tell which cell it's of.
+            return ((col + 0.01 + 0.98 * u) * cell, (row + 0.01 + 0.98 * v) * cell)
         # u grows against side here, as the tip hangs down: the picture unmirrored, wound counter-clockwise from +z.
         corners = [(base + side * half - back, left, uv(0.0, 1.0)), (base, face, uv(0.5, 1.0)), (base - side * half - back, right, uv(1.0, 1.0)),
                    (tip + side * half - back, left, uv(0.0, 0.0)), (tip, face, uv(0.5, 0.0)), (tip - side * half - back, right, uv(1.0, 0.0))]
