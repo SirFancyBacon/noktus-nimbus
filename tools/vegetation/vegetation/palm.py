@@ -311,6 +311,7 @@ class BroadLeaf:
     vein_light: float = 0.35      # how far its veins go towards the rib's colour
     net_cells: float = 9.0        # the coarser net of veins: meshes across its width
     areoles: float = 30.0         # the small cells inside them, across its width
+    pointed: float = 0.0          # 0 rounding to a short point, 1 narrowing straight to a long one (a vine's leaf)
     roughness: float = 0.45
 
 
@@ -324,8 +325,9 @@ def paint_broad_leaf(seed: int, kind: BroadLeaf, size: int = 256, supersample: i
     v = 1.0 - ys / h
     # Its outline: a short stalk, then out to its widest near halfway and rounding in to a short point.
     leaf_v = np.clip((v - 0.06) / 0.93, 0.0, 1.0)
-    half = 0.47 * np.where(leaf_v < 0.45, np.sin(np.minimum(leaf_v / 0.45, 1.0) * math.pi / 2) ** 0.6,
-                           np.clip(1.0 - (np.maximum(leaf_v - 0.45, 0.0) / 0.55) ** 1.8, 0.0, 1.0) ** 0.75) * (v > 0.06)
+    upper = np.maximum(leaf_v - 0.45, 0.0) / 0.55
+    tip = (1.0 - kind.pointed) * np.clip(1.0 - upper ** 1.8, 0.0, 1.0) ** 0.75 + kind.pointed * np.clip(1.0 - upper, 0.0, 1.0) ** 1.2
+    half = 0.47 * np.where(leaf_v < 0.45, np.sin(np.minimum(leaf_v / 0.45, 1.0) * math.pi / 2) ** 0.6, tip) * (v > 0.06)
     stalk = (v <= 0.06) * 0.025
     half = np.maximum(half, stalk)
     across = np.abs(u) / np.maximum(half, 1e-4)

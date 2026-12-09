@@ -162,15 +162,17 @@ the forest's cards are):
 - **Bushes along its ledges** (`vegetation/forest_bush/crown.gltf`): Matataki's dome of broader leaves in the game's dark blue-green,
   each a cell of the rows along the rooms' edges. 924 triangles at `lod0`.
 
-- **Strands** (each card of the rule its own, `each_card`): its garlands strung across its rooms, mossy vines (`vegetation/moss_strand`,
-  `MossyVine`: a thick vine in mossy bark, wandering a little but straight out of its ends, furred all round with moss, a few fern sprigs
-  and thin tendrils curling off; the owner, 2026-12-08: "mossy over just leafy"), the leafy vines along its ledges (`leafy_vine`) and the
-  twisted vines climbing its trunks (`twisted_vine`, `Strand`: a stem from end to end, or two twisting round each other, leaves all round
-  it), each card a length of the strand (`tools/vegetation/vegetation/strand.py`), round its own axis so it reads the same whichever way its
-  card faced, laid along the card from its low v's end to its high v's, so the game's chains of cards are strands; and the ivy on its trunks
-  (`ivy`), a patch of five-lobed leaves on a wandering stem, lying on each card's face. All a piece's of a kind drawn as one mesh
-  (`Strands`, `pack_model_draw::Extra`): on floor 1 about 1,800 moss cards, 500 of twisted vine, 160 of ivy and 36 of leafy vine, the frame
-  about 0.2 ms more of GPU on the RTX 3070.
+- **Strands** (each card of the rule its own, `each_card`), each a higher-resolution, higher-poly version of the game's own card, its look
+  kept (the owner, 2026-12-08): its garlands strung across its rooms (`vegetation/moss_strand`, `HangingMoss`: a thin stem with wisps of
+  beard moss hanging below it, gathered in clumps, each wisp two crossed strips of fine fibres, as the game's cards hang their fringe from
+  the low-u side, downward), the leafy vines along its ledges (`leafy_vine`, `Spray`: pointed leaves alternating along a zigzag stem,
+  loosely, angled out and up) and the twisted vines climbing its trunks (`twisted_vine`, `TwistedVine`: thin stems twisting round each
+  other, a third of a turn more than a whole one so each stem ends where the next card's begins, a rosette of narrow leaves on them), each
+  card a length of the strand (`tools/vegetation/vegetation/strand.py`) laid along the card from its low v's end to its high v's, so the
+  game's chains of cards are strands; and the ivy on its trunks (`ivy`, `IvyPatch`), many small leaves of ivy's shape (a long pointed middle
+  lobe, shorter ones beside it, a heart's notch at the stalk) overlapping on a wandering stem, hanging tip down, lying on each card's face.
+  All a piece's of a kind drawn as one mesh (`Strands`, `pack_model_draw::Extra`): on floor 1 about 1,800 garland cards, 500 of twisted
+  vine, 160 of ivy and 36 of leafy vine, the frame about 0.25 ms more of GPU on the RTX 3070 (the whole pack, 0.75 ms).
 
 Not yet: the canopy overhead.
 
