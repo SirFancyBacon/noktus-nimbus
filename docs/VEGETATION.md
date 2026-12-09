@@ -52,7 +52,12 @@ With the pack on, each is drawn with a generated crown instead, at every level o
   piece's matrix, in its shadows too. Walking through the town, always at its nearest level; in Georama's view, a crown narrower than an
   eighth of its distance from the eye is drawn at its next level (`lod1`).
 - **Lit as leaves:** the leaves' material is foliage (`extras.foliage`), its normal and occlusion maps read as the picture's surface detail
-  (with the Surface Detail option on), the leaves' place in the crown darkening the sky's light on them (`_OCCLUSION`). A crown is a volume
+  (with the Surface Detail option on), the leaves' place in the crown darkening the sky's light on them (`_OCCLUSION`: baked by rays cast
+  out over the hemisphere about each leaf's normal against the crown's own leaves where their picture is solid, each leaf a ray passes
+  taking 60% of its light as a thin leaf lets the rest through; or the generator's estimate of how deep in the crown a leaf is where that
+  is darker, its heart seen through its gaps). Its material map's blue is each texel's thickness (docs/MODEL_FRAMEWORK.md):
+  a leaf's blade thin, its veins and midrib less so, a twig or a stalk thick, so light through the leaves and their glow against the sun
+  come through the blades and not the twigs; every generated plant's leaves, fronds, blades, ivy and moss are painted so. A crown is a volume
   of leaves (`render::foliage::Volume`, Noktus's `MeshDraw::volume`), not a sheet: it stands in the screen's ambient occlusion's depth
   (other cutouts don't), its leaves shading each other between its lobes, and takes three fifths of that occlusion where other leaves take a
   third; its leaves' place in it darkens the sun's light on them by half as much as the sky's, the shade within a crown that the sun's

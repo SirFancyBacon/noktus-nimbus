@@ -11,7 +11,7 @@ import numpy as np
 
 from .colour import linear_to_srgb, srgb_to_linear
 from .mesh import Mesh
-from .paint import Picture, _blur, _downsample, normal_from_height, painterly
+from .paint import THIN, VEINED, WOODY, Picture, _blur, _downsample, normal_from_height, painterly
 
 
 @dataclass
@@ -47,7 +47,7 @@ def _capsule(px: np.ndarray, py: np.ndarray, a: np.ndarray, b: np.ndarray) -> tu
 
 
 def _pinna(line: np.ndarray, kind: "Frond", widest: float, shade: float, rng: np.random.Generator, colour: np.ndarray, alpha: np.ndarray,
-           height: np.ndarray, light: np.ndarray, dark: np.ndarray, rib: np.ndarray, xs: np.ndarray, ys: np.ndarray) -> None:
+           height: np.ndarray, thickness: np.ndarray, light: np.ndarray, dark: np.ndarray, rib: np.ndarray, xs: np.ndarray, ys: np.ndarray) -> None:
     """A fern's leaflet (pinna) along line (pixels, from the frond's rib out): a thin rib of its own lined each side with small oblong lobes
     (pinnules), rounded at their tips, leaning towards its tip, shorter towards it, a gap between each, each folded along its middle."""
     h, w = alpha.shape
@@ -76,6 +76,7 @@ def _pinna(line: np.ndarray, kind: "Frond", widest: float, shade: float, rng: np
         take = inside > alpha[sl]
         colour[sl] = np.where(take[..., None], leaf, colour[sl])
         alpha[sl] = np.maximum(alpha[sl], inside)
+        thickness[sl] = np.where(take, THIN, thickness[sl])
         dome = (1.0 - np.clip(d / max(radius, 1e-3), 0.0, 1.0) ** 2) * lift * inside
         height[sl] = np.where(take, np.maximum(height[sl], dome), height[sl])
 
@@ -116,6 +117,7 @@ def _pinna(line: np.ndarray, kind: "Frond", widest: float, shade: float, rng: np
         colour[sl] = colour[sl] + (rib - colour[sl]) * share[..., None]
         alpha[sl] = np.maximum(alpha[sl], on)
         height[sl] = np.maximum(height[sl], 0.7 * on)
+        thickness[sl] = np.maximum(thickness[sl], VEINED * on)
 
 
 def paint_frond(seed: int, kind: Frond, size: int = 512, supersample: int = 2) -> Picture:
@@ -129,6 +131,7 @@ def paint_frond(seed: int, kind: Frond, size: int = 512, supersample: int = 2) -
     colour = np.zeros((h, w, 3), np.float32)
     alpha = np.zeros((h, w), np.float32)
     height = np.zeros((h, w), np.float32)
+    thickness = np.zeros((h, w), np.float32)
     light = srgb_to_linear(np.array(kind.light) / 255.0)
     dark = srgb_to_linear(np.array(kind.dark) / 255.0)
     rib = srgb_to_linear(np.array(kind.rib) / 255.0)
@@ -163,7 +166,7 @@ def paint_frond(seed: int, kind: Frond, size: int = 512, supersample: int = 2) -
                 continue
             if kind.pinnules > 0:
                 # Its lobes as long as its own length allows: a short pinna's shorter, keeping their shape.
-                _pinna(line, kind, widest * min(1.0, reach / 0.3) ** 0.5, shade, rng, colour, alpha, height, light, dark, rib, xs, ys)
+                _pinna(line, kind, widest * min(1.0, reach / 0.3) ** 0.5, shade, rng, colour, alpha, height, thickness, light, dark, rib, xs, ys)
                 continue
             sl = (slice(y0, y1), slice(x0, x1))
             px, py = xs[sl], ys[sl]
@@ -195,6 +198,7 @@ def paint_frond(seed: int, kind: Frond, size: int = 512, supersample: int = 2) -
             take = inside > alpha[sl]
             colour[sl] = np.where(take[..., None], leaf, colour[sl])
             alpha[sl] = np.maximum(alpha[sl], inside)
+            thickness[sl] = np.where(take, THIN + (VEINED - THIN) * midvein, thickness[sl])
             # Folded along its midvein: highest there, down to its edges.
             fold = (1.0 - across ** 2) * 0.6 * inside
             height[sl] = np.where(take, fold, height[sl])
@@ -205,6 +209,7 @@ def paint_frond(seed: int, kind: Frond, size: int = 512, supersample: int = 2) -
     colour = colour * (1 - on_rib[..., None]) + rib * on_rib[..., None]
     alpha = np.maximum(alpha, on_rib)
     height = np.maximum(height, on_rib)
+    thickness = np.maximum(thickness, WOODY * on_rib)
     occlusion = np.clip(1.0 - 0.4 * _blur(alpha, max(1, w // 200)) * (1.0 - height), 0.5, 1.0)
     normal = normal_from_height(height, alpha, strength=w / 48.0)
     # Its sheen following its shape: a little rougher off the crowns of its leaflets and lobes (never smoother than its own).
@@ -214,6 +219,7 @@ def paint_frond(seed: int, kind: Frond, size: int = 512, supersample: int = 2) -
     normal = _downsample(normal, supersample)
     normal /= np.maximum(np.linalg.norm(normal, axis=-1, keepdims=True), 1e-6)
     occlusion = _downsample(occlusion, supersample)
+    thickness = _downsample(thickness, supersample)
     # Colour under the clear texels, so mips keep the frond's.
     covered = alpha > 0.02
     filled = colour * covered[..., None]
@@ -230,7 +236,7 @@ def paint_frond(seed: int, kind: Frond, size: int = 512, supersample: int = 2) -
     filled = np.where((weight < 0.5)[..., None], mean, filled)
     color_out = np.concatenate([linear_to_srgb(np.clip(filled, 0, 1)), alpha[..., None]], -1)
     normal_out = np.concatenate([normal * 0.5 + 0.5, np.ones_like(alpha)[..., None]], -1)
-    orm = np.stack([occlusion, roughness, np.zeros_like(alpha), np.ones_like(alpha)], -1)
+    orm = np.stack([occlusion, roughness, thickness, np.ones_like(alpha)], -1)
     return Picture(color_out, normal_out, orm, {'coverage': float(alpha.mean())})
 
 
@@ -267,6 +273,9 @@ def paint_blade(seed: int, kind: Blade, size: int = 256, supersample: int = 2) -
     height = (1.0 - across ** 2) * 0.8  # its fold: a groove down its middle seen from the inside is the shape's; here a ridge
     normal = normal_from_height(height * alpha, alpha, strength=w / 16.0)
     occlusion = np.clip(0.7 + 0.3 * v, 0, 1)
+    # Thin, thicker down its fold and towards its base.
+    thickness = (THIN + (VEINED - THIN) * np.clip(1.0 - across * 4.0, 0.0, 1.0) + 0.15 * np.clip(0.3 - v, 0.0, 0.3) / 0.3) * alpha
+    thickness = _downsample(thickness, supersample)
     colour = painterly(_downsample(colour, supersample), seed)
     alpha = _downsample(alpha, supersample)
     normal = _downsample(normal, supersample)
@@ -274,7 +283,7 @@ def paint_blade(seed: int, kind: Blade, size: int = 256, supersample: int = 2) -
     occlusion = _downsample(occlusion, supersample)
     color_out = np.concatenate([linear_to_srgb(np.clip(colour, 0, 1)), alpha[..., None]], -1)
     normal_out = np.concatenate([normal * 0.5 + 0.5, np.ones_like(alpha)[..., None]], -1)
-    orm = np.stack([occlusion, np.full_like(alpha, kind.roughness), np.zeros_like(alpha), np.ones_like(alpha)], -1)
+    orm = np.stack([occlusion, np.full_like(alpha, kind.roughness), thickness, np.ones_like(alpha)], -1)
     return Picture(color_out, normal_out, orm)
 
 
@@ -371,6 +380,8 @@ def paint_broad_leaf(seed: int, kind: BroadLeaf, size: int = 256, supersample: i
     occlusion = np.clip(0.65 + 0.35 * leaf_v - 0.15 * vein - 0.1 * net - 0.06 * areole, 0, 1)
     # Its sheen broken up: rougher in the veins and the patches, smoother on the rib and the cells' domes.
     roughness = np.clip(kind.roughness + 0.1 * veins + 0.08 * broad - 0.06 * dome - 0.1 * on_rib, 0.2, 1.0)
+    thickness = np.clip(THIN + (VEINED - THIN) * np.maximum(vein, 0.5 * net) + (WOODY - THIN) * on_rib + (WOODY - THIN) * (v <= 0.06), 0.0, 1.0)
+    thickness = _downsample(thickness * alpha, supersample)
     colour = painterly(_downsample(colour, supersample), seed)
     alpha = _downsample(alpha, supersample)
     normal = _downsample(normal, supersample)
@@ -379,7 +390,7 @@ def paint_broad_leaf(seed: int, kind: BroadLeaf, size: int = 256, supersample: i
     roughness = _downsample(roughness, supersample)
     color_out = np.concatenate([linear_to_srgb(np.clip(colour, 0, 1)), alpha[..., None]], -1)
     normal_out = np.concatenate([normal * 0.5 + 0.5, np.ones_like(alpha)[..., None]], -1)
-    orm = np.stack([occlusion, roughness, np.zeros_like(alpha), np.ones_like(alpha)], -1)
+    orm = np.stack([occlusion, roughness, thickness, np.ones_like(alpha)], -1)
     return Picture(color_out, normal_out, orm)
 
 

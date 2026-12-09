@@ -20,9 +20,12 @@ def _sky_rays(count: int) -> np.ndarray:
     return np.stack([x, y, z], -1).astype(np.float32)
 
 
-def bake(positions: np.ndarray, indices: np.ndarray, uvs: np.ndarray, alpha: np.ndarray | None, rays: int = 64, floor: float = 0.35) -> np.ndarray:
+def bake(positions: np.ndarray, indices: np.ndarray, uvs: np.ndarray, alpha: np.ndarray | None, rays: int = 64, floor: float = 0.35,
+         normals: np.ndarray | None = None, opacity: float = 1.0) -> np.ndarray:
     """Each vertex's share of the sky it sees (floor to 1): positions (N, 3), indices (T*3), uvs (N, 2, v down the picture) and the leaves'
-    picture's alpha (rows, columns; None: every triangle solid)."""
+    picture's alpha (rows, columns; None: every triangle solid). With normals (N, 3), the rays spread about each vertex's own (a crown's leaf
+    facing out of it sees the light beside it, as a dome's side does), else about +y. Each leaf a ray passes takes opacity of what reaches
+    along it (below 1, leaves letting light through, as a crown's thin ones do: a ray through two passes (1 - opacity) squared)."""
     positions = np.asarray(positions, np.float32).reshape(-1, 3)
     tris = np.asarray(indices, np.int64).reshape(-1, 3)
     uvs = np.asarray(uvs, np.float32).reshape(-1, 2)
@@ -32,8 +35,20 @@ def bake(positions: np.ndarray, indices: np.ndarray, uvs: np.ndarray, alpha: np.
     size = float(np.linalg.norm(positions.max(0) - positions.min(0)))
     lift = 1e-3 * max(size, 1e-6)          # off the vertex's own triangles
     directions = _sky_rays(rays)
-    origins = np.repeat(positions + np.array([0.0, lift, 0.0], np.float32), rays, axis=0)
-    ways = np.tile(directions, (len(positions), 1))
+    if normals is None:
+        origins = np.repeat(positions + np.array([0.0, lift, 0.0], np.float32), rays, axis=0)
+        ways = np.tile(directions, (len(positions), 1))
+    else:
+        # Each vertex's rays turned from +y onto its normal: a frame (side, normal, other) at each, the sky's directions in it.
+        up = np.asarray(normals, np.float32).reshape(-1, 3)
+        up = up / np.maximum(np.linalg.norm(up, axis=1, keepdims=True), 1e-6)
+        hint = np.where(np.abs(up[:, 1:2]) < 0.9, np.array([[0.0, 1.0, 0.0]], np.float32), np.array([[1.0, 0.0, 0.0]], np.float32))
+        side = np.cross(hint, up)
+        side /= np.maximum(np.linalg.norm(side, axis=1, keepdims=True), 1e-6)
+        other = np.cross(up, side)
+        ways = (side[:, None, :] * directions[None, :, 0:1] + up[:, None, :] * directions[None, :, 1:2] +
+                other[:, None, :] * directions[None, :, 2:3]).reshape(-1, 3).astype(np.float32)
+        origins = np.repeat(positions, rays, axis=0) + ways * lift
     vertex_of = np.repeat(np.arange(len(positions)), rays)
     seen = np.ones(len(origins), np.float32)
     chunk = max(64, 1_500_000 // max(len(tris), 1))   # rays at a time: every one against every triangle, in a few hundred MB
@@ -61,6 +76,6 @@ def bake(positions: np.ndarray, indices: np.ndarray, uvs: np.ndarray, alpha: np.
             y = np.clip(at[:, 1] * rows, 0, rows - 1).astype(np.int64)
             solid = alpha[y, x] >= 0.5
             hit[r_i[~solid], t_i[~solid]] = False
-        seen[start:start + chunk] = np.where(hit.any(axis=1), 0.0, 1.0)
+        seen[start:start + chunk] = (1.0 - opacity) ** hit.sum(axis=1)
     visible = seen.reshape(len(positions), rays).mean(axis=1)
     return (floor + (1.0 - floor) * visible).astype(np.float32)

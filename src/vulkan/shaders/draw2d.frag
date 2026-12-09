@@ -309,13 +309,16 @@ vec2 PathParallax(vec2 uv, vec3 at, vec3 along_u, vec3 along_v, vec3 normal, vec
 }
 
 // How much of the ambient its occlusion map lets reach this pixel (kObjectDetailOcclusion), then its roughness's share there where the map's green
-// holds it (kObjectRoughnessMap): 1 without. Its derivatives are taken where every pixel of the quad runs this.
-vec2 MapSurface() {
+// holds it (kObjectRoughnessMap): 1 without; then, in such a map (glTF's occlusion, roughness and metal in one picture), its blue: a leaf's
+// thickness where a plant has it in place of the metal plants never are (0, thin, without). Its derivatives are taken where every pixel of the
+// quad runs this.
+vec3 MapSurface() {
     const vec2 uv = v_uv * object.detail.y;
     const vec2 across = dFdx(uv);
     const vec2 down = dFdy(uv);
-    const vec2 map = (object.flags & kObjectDetailOcclusion) != 0u ? textureGrad(detail_occlusion, uv, across, down).rg : vec2(1.0);
-    return vec2(map.r, (object.flags & kObjectRoughnessMap) != 0u ? map.g : 1.0);
+    const vec3 map = (object.flags & kObjectDetailOcclusion) != 0u ? textureGrad(detail_occlusion, uv, across, down).rgb : vec3(1.0, 1.0, 0.0);
+    const bool packed = (object.flags & kObjectRoughnessMap) != 0u;
+    return vec3(map.r, packed ? map.g : 1.0, packed ? map.b : 0.0);
 }
 
 float MapOcclusion() {
@@ -525,8 +528,10 @@ float Highlight(vec3 normal, vec3 from_eye, vec3 to_light, float roughness, bool
 
 vec3 LinearLight(out vec3 highlight) {
     // The ambient and each light's intensity come worked out for the draw (ObjectConstants), the same for all its pixels.
-    const vec2 map = MapSurface();
+    const vec3 map = MapSurface();
     const bool foliage = (object.flags & kObjectFoliage) != 0u;
+    // Light through a leaf, as much as its thickness lets: a thin blade's glows, its midrib's and a twig's hardly (the plant's map's blue).
+    const float through = kFoliageThrough * (1.0 - map.z);
     // Which way the eye looks at the pixel, in the light's space, for leaves' sides, the light passing through them and the highlights (only where
     // its place is known).
     const bool placed = (object.flags & kObjectInScene) != 0u && dot(v_eye, v_eye) > 0.0;
@@ -562,7 +567,7 @@ vec3 LinearLight(out vec3 highlight) {
     // A generated plant's leaf's sheen: weaker than a smooth non-metal's at a grazing look (its waxy, uneven skin), less where its picture's
     // creases close it in. Grass keeps its own (kGrassSpecular).
     const float sheen = two_sided ? kLeafSheen * map.x : 1.0;
-    const float sky = foliage ? mix(Hemisphere(normal), Hemisphere(-normal), kFoliageThrough) : Hemisphere(normal);
+    const float sky = foliage ? mix(Hemisphere(normal), Hemisphere(-normal), through) : Hemisphere(normal);
     vec3        light = object.linear_ambient.rgb * sky * occluded * contact * map.x;
     // The sun's light, where its shadow map shades it and the world's own surfaces cast in it, takes only its shadow; past it, or where only what
     // stands and moves casts (a room, its stools and counter casting nothing), the occlusion as other lights do.
@@ -572,9 +577,9 @@ vec3 LinearLight(out vec3 highlight) {
         const float reaches = ((shadowed >> i) & 1u) != 0u ? sun_occluded * mix(1.0, self_shade, point_lights.world_casts != 0u ? covered : 0.0)
                                                            : contact * occluded;
         const float facing = dot(normal, -object.light_direction[i].xyz);
-        float       lit = foliage ? max((facing + kFoliageWrap) / (1.0 + kFoliageWrap), 0.0) + kFoliageThrough * max(-facing, 0.0) : max(facing, 0.0);
+        float       lit = foliage ? max((facing + kFoliageWrap) / (1.0 + kFoliageWrap), 0.0) + through * max(-facing, 0.0) : max(facing, 0.0);
         if (scatters) {
-            lit += kFoliageScatter * pow(max(dot(from_eye, -object.light_direction[i].xyz), 0.0), kFoliageScatterFocus);
+            lit += kFoliageScatter * (1.0 - map.z) * pow(max(dot(from_eye, -object.light_direction[i].xyz), 0.0), kFoliageScatterFocus);
         }
         light += lit * object.linear_light[i].rgb * reaches;
         if (shines) {

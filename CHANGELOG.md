@@ -14,7 +14,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
   cones of real leaves, Matataki's bushes and hedges domes of real leaves, Queens' and Muska Lacka's palms crowns of feathered
   fronds on their trunks, Muska Lacka's spiky plants rosettes of stiff blades, and Wise Owl Forest's ferns, broad-leaved plants,
   bushes, moss garlands, vines and ivy real leaves too, in place of the game's flat cutouts, lit as leaves (shading each other
-  deep in a crown, glowing with the sun behind them, catching the light's highlights), swaying in the wind's gusts with the grass,
+  deep in a crown, glowing with the sun behind them through their thin blades but not their stalks and twigs, catching the light's
+  highlights), swaying in the wind's gusts with the grass,
   their large leaves leaf by leaf, the forest's vines and ivy still, and casting their shadows. Turn it on in the launcher's Mods
   page.
 - The launcher's Mods page says what's wrong with the packs switched on, as you switch and order them: a pack that needs
@@ -52,6 +53,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Changed
 
+- For modders: in a mod model's leaf material (`extras.foliage`), the blue of its occlusion-roughness-metal picture is now the leaf's
+  thickness, how little light passes through it (0 thin, 1 none), in place of its metal, which leaves were never drawn with.
 - Enhanced cloth sways in the same gusts as the grass: a gust sweeping across a field lifts the laundry and the cloaks it passes as it
   bends the grass, and a lull stills them together, in place of the gusts flickering on their own.
 - Textures seen from afar shimmer less: the game's textures get mip levels, kept up as they animate. Leaves, grass and fences keep

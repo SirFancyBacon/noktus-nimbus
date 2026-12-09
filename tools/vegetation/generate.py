@@ -122,11 +122,22 @@ def make_strand(name: str, kind: dict, out: Path) -> dict:
     return {'lod0': {'triangles': note['triangles']}}
 
 
-def baked_occlusion(mesh, picture) -> None:
-    """Its vertices' occlusion baked from its own leaves (vegetation/occlusion.py), in place of the generator's estimate."""
+# How much of the light a crown's leaf takes where a ray of its bake passes it: a crown's leaves are thin, and a crown baked as solid
+# turned dull and dark on the outside (the forest's bushes, 2026-12-09).
+CROWN_LEAF_OPACITY = 0.6
+
+
+def baked_occlusion(mesh, picture, keep_darker: bool = False) -> None:
+    """Its vertices' occlusion baked from its own leaves (vegetation/occlusion.py), in place of the generator's estimate; keep_darker, the
+    darker of the two (a crown's estimate keeps its heart darker than any ray sees it, its depth seen through its gaps)."""
     arrays = mesh.arrays()
     alpha = np.asarray(picture.color)[..., 3]
-    mesh.occlusion = [float(o) for o in bake(arrays['POSITION'], arrays['indices'], arrays['TEXCOORD_0'], alpha)]
+    # A crown's rays about each leaf's normal (out of the crown), its thin leaves letting some light through; the strip plants' up into the sky.
+    baked = bake(arrays['POSITION'], arrays['indices'], arrays['TEXCOORD_0'], alpha, normals=arrays['NORMAL'] if keep_darker else None,
+                 opacity=CROWN_LEAF_OPACITY if keep_darker else 1.0)
+    if keep_darker:
+        baked = np.minimum(baked, np.asarray(mesh.occlusion, np.float32))
+    mesh.occlusion = [float(o) for o in baked]
 
 
 def make_palm(name: str, kind: dict, out: Path) -> dict:
@@ -176,6 +187,7 @@ def make(name: str, kind: dict, out: Path) -> dict:
     notes = {}
     for level in (0, 1):
         leaf_mesh, limb_mesh, note = crown(kind['seeds']['crown'], kind['crown'], leaves.notes['rects'], level)
+        baked_occlusion(leaf_mesh, leaves, keep_darker=True)
         levels.append(gltf.Level(f'lod{level}', [(leaf_mesh.arrays(), 0)]))
         levels.append(gltf.Level(f'lod{level}_limbs', [(limb_mesh.arrays(), 1)]))
         notes[f'lod{level}'] = note

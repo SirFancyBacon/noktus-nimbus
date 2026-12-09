@@ -12,7 +12,7 @@ import numpy as np
 
 from .colour import linear_to_srgb, srgb_to_linear
 from .mesh import Mesh
-from .paint import Picture, _blur, _downsample, normal_from_height, painterly
+from .paint import THIN, VEINED, WOODY, Picture, _blur, _downsample, normal_from_height, painterly
 from .palm import _cells, _strip
 
 
@@ -195,7 +195,8 @@ def _ivy_leaf(rng: np.random.Generator, kind: IvyLeaf, variant: dict, big: int) 
     height = (1.0 - inside ** 2) * 0.35 - 0.2 * main - 0.12 * side - 0.07 * net - 0.04 * areole + 0.05 * dome + 0.015 * fine
     occlusion = np.clip(0.78 + 0.2 * inside - 0.1 * main - 0.06 * net + 0.04 * dome, 0.0, 1.0)
     roughness = np.clip(kind.roughness + 0.1 * broad * 0.5 + 0.12 * veins - 0.08 * dome, 0.25, 1.0)
-    return colour, alpha, height, occlusion, roughness
+    thickness = np.clip(THIN + (VEINED - THIN) * np.maximum(main, 0.6 * side) + 0.1 * net + (WOODY - THIN) * stalk * (inside >= 0.999), 0, 1) * alpha
+    return colour, alpha, height, occlusion, roughness, thickness
 
 
 def paint_ivy_leaves(seed: int, kind: IvyLeaf, size: int = 256, supersample: int = 2) -> Picture:
@@ -206,7 +207,7 @@ def paint_ivy_leaves(seed: int, kind: IvyLeaf, size: int = 256, supersample: int
     parts = [_ivy_leaf(rng, kind, variant, big) for variant in IVY_VARIANTS]
     def tiled(i: int) -> np.ndarray:
         return np.concatenate([np.concatenate([parts[0][i], parts[1][i]], 1), np.concatenate([parts[2][i], parts[3][i]], 1)], 0)
-    colour, alpha, height, occlusion, roughness = (tiled(i) for i in range(5))
+    colour, alpha, height, occlusion, roughness, thickness = (tiled(i) for i in range(6))
     normal = normal_from_height(height * alpha, alpha, strength=big / 16.0)
     colour = painterly(_downsample(colour, supersample), seed)
     alpha = _downsample(alpha, supersample)
@@ -214,13 +215,14 @@ def paint_ivy_leaves(seed: int, kind: IvyLeaf, size: int = 256, supersample: int
     normal /= np.maximum(np.linalg.norm(normal, axis=-1, keepdims=True), 1e-6)
     occlusion = _downsample(occlusion, supersample)
     roughness = _downsample(roughness, supersample)
+    thickness = _downsample(thickness, supersample)
     covered = alpha > 0.5
     mean = colour[covered].mean(axis=0) if covered.any() else np.zeros(3, np.float32)
     filled = np.where((alpha > 0.02)[..., None], colour, _blur(colour * alpha[..., None], 4) / np.maximum(_blur(alpha, 4), 1e-3)[..., None])
     filled = np.where((_blur(alpha, 4) < 1e-3)[..., None], mean, filled)
     color_out = np.concatenate([linear_to_srgb(np.clip(filled, 0, 1)), alpha[..., None]], -1)
     normal_out = np.concatenate([normal * 0.5 + 0.5, np.ones_like(alpha)[..., None]], -1)
-    orm = np.stack([occlusion, roughness, np.zeros_like(alpha), np.ones_like(alpha)], -1)
+    orm = np.stack([occlusion, roughness, thickness, np.ones_like(alpha)], -1)
     return Picture(color_out, normal_out, orm)
 
 
@@ -376,7 +378,8 @@ def paint_moss_tress(seed: int, kind: MossTress, size: int = 256, supersample: i
     filled = np.where((alpha > 0.02)[..., None], colour, mean)
     color_out = np.concatenate([linear_to_srgb(np.clip(filled, 0, 1)), alpha[..., None]], -1)
     normal_out = np.concatenate([normal * 0.5 + 0.5, np.ones_like(alpha)[..., None]], -1)
-    orm = np.stack([occlusion, np.full_like(alpha, kind.roughness), np.zeros_like(alpha), np.ones_like(alpha)], -1)
+    # Thin as a leaf (THIN): light comes through a tress between its fine strands as through a leaf, as the owner saw it lit (2026-12-09).
+    orm = np.stack([occlusion, np.full_like(alpha, kind.roughness), np.full_like(alpha, THIN), np.ones_like(alpha)], -1)
     return Picture(color_out, normal_out, orm)
 
 

@@ -42,6 +42,14 @@ class Picture:
     notes: dict = field(default_factory=dict)
 
 
+# A leaf's thickness, as a plant's material map holds it in its blue (glTF's metal, which plants never are): how little light passes through.
+# A blade's thin (0: as much as the foliage light lets through any leaf, as it was tuned), its veins and midrib less so, a stalk or a twig
+# hardly lets any through.
+THIN = 0.0
+VEINED = 0.35
+WOODY = 0.85
+
+
 def _leaf_half_width(along: np.ndarray, kind: Leaves) -> np.ndarray:
     """A leaf's half width at a place along it (0 its stalk, 1 its tip), of its length: ovate, its tip drawn out."""
     t = np.clip(along, 0.0, 1.0)
@@ -107,6 +115,7 @@ def paint_twig(rng: np.random.Generator, kind: Leaves, size: int) -> dict[str, n
     colour = np.zeros((size, size, 3), np.float32)
     alpha = np.zeros((size, size), np.float32)
     height = np.zeros((size, size), np.float32)
+    thickness = np.zeros((size, size), np.float32)
     occlusion = np.ones((size, size), np.float32)
     ys, xs = np.mgrid[0:size, 0:size].astype(np.float32) / size
 
@@ -163,6 +172,7 @@ def paint_twig(rng: np.random.Generator, kind: Leaves, size: int) -> dict[str, n
             colour = colour * (1 - inside[..., None]) + twig_colour * inside[..., None]
             alpha = np.maximum(alpha, inside)
             height = np.maximum(height, inside * 0.3)
+            thickness = np.maximum(thickness, inside * WOODY)
 
     # Leaves lower on the twig lie under the ones above: painted from the base up, each shading what it covers a little.
     for t, at, angle, length, hue, shade in leaves:
@@ -201,13 +211,15 @@ def paint_twig(rng: np.random.Generator, kind: Leaves, size: int) -> dict[str, n
         mask = np.maximum(inside, stalk_in)
         colour = colour * (1 - mask[..., None]) + np.where(stalk_in[..., None] > inside[..., None], twig_colour, leaf) * mask[..., None]
         alpha = np.maximum(alpha, mask)
+        thickness = np.where(stalk_in > inside, np.maximum(thickness, WOODY * stalk_in),
+                             np.where(inside > 0.5, THIN + (VEINED - THIN) * np.clip(midrib + 0.3 * veins, 0.0, 1.0), thickness))
         # Height: folded along its midrib, its tip bending down a little, laid above what's under it.
         fold = (1.0 - across_share) * kind.fold
         droop = -0.25 * np.clip(along - 0.6, 0, 1)
         leaf_height = 1.0 + fold + droop + 0.5 * t
         height = np.where(inside > 0.5, leaf_height, height)
         occlusion = np.where(inside > 0.5, np.maximum(occlusion, 0.92 + 0.08 * (1 - across_share)), occlusion)
-    return {'colour': colour, 'alpha': alpha, 'height': height, 'occlusion': occlusion}
+    return {'colour': colour, 'alpha': alpha, 'height': height, 'occlusion': occlusion, 'thickness': thickness}
 
 
 def normal_from_height(height: np.ndarray, alpha: np.ndarray, strength: float) -> np.ndarray:
@@ -235,6 +247,7 @@ def leaf_clusters(seed: int, kind: Leaves, size: int = 1024, cells: int = 2, sup
     alpha = np.zeros((big, big), np.float32)
     height = np.zeros((big, big), np.float32)
     occlusion = np.ones((big, big), np.float32)
+    thickness = np.zeros((big, big), np.float32)
     for row in range(cells):
         for col in range(cells):
             twig = paint_twig(rng, kind, cell)
@@ -243,6 +256,7 @@ def leaf_clusters(seed: int, kind: Leaves, size: int = 1024, cells: int = 2, sup
             alpha[sl] = twig['alpha']
             height[sl] = twig['height']
             occlusion[sl] = twig['occlusion']
+            thickness[sl] = twig['thickness']
     # A little mottling, no two places of a leaf quite the same.
     mottle = _value_noise(rng, big, 64)
     colour *= (0.9 + 0.2 * mottle)[..., None]
@@ -256,6 +270,7 @@ def leaf_clusters(seed: int, kind: Leaves, size: int = 1024, cells: int = 2, sup
     normal = _downsample(normal, supersample)
     normal /= np.maximum(np.linalg.norm(normal, axis=-1, keepdims=True), 1e-6)
     occlusion = _downsample(occlusion, supersample)
+    thickness = _downsample(thickness, supersample)
 
     # Colour bled out under clear texels, so filtering and mips at the cutout's edge take leaf colour, not black.
     covered = alpha > 0.02
@@ -274,7 +289,7 @@ def leaf_clusters(seed: int, kind: Leaves, size: int = 1024, cells: int = 2, sup
 
     color_out = np.concatenate([linear_to_srgb(np.clip(filled, 0, 1)), alpha[..., None]], -1)
     normal_out = np.concatenate([normal * 0.5 + 0.5, np.ones_like(alpha)[..., None]], -1)
-    orm = np.stack([occlusion, np.full_like(alpha, kind.roughness), np.zeros_like(alpha), np.ones_like(alpha)], -1)
+    orm = np.stack([occlusion, np.full_like(alpha, kind.roughness), thickness, np.ones_like(alpha)], -1)
     # Each cluster's own rectangle, in uvs, its twig's base at the middle of its lower edge: what a leaf card shows.
     rects = []
     step = size // cells

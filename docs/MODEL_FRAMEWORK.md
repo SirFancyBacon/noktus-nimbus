@@ -520,7 +520,11 @@ shadow models stay the game's; the pack's model is drawn on them.
   no specks came back. A material whose metallic-roughness picture is its occlusion picture (glTF's usual packing of occlusion, roughness
   and metal in one) catches the scene's directional lights' highlights (not lamps' and fires') (Noktus's `MeshDraw::specular`: GGX, as
   glTF's model lights a non-metal; its metal isn't drawn), at its roughness factor times the picture's green, where the light reaches it,
-  with the Surface Detail option on, as its other maps are; a roughness picture of its own isn't read. Its normal map tilts the surface as
+  with the Surface Detail option on, as its other maps are; a roughness picture of its own isn't read. In a foliage material that picture's
+  blue is the leaf's thickness rather than its metal (plants never are), read with the Surface Detail option on as the picture's green is
+  (off, every leaf is lit as thin): 0 thin, light passing through it from behind and glowing through
+  it as a leaf's does, 1 letting none through (a stalk, a twig), between them as much less as it says; a picture with no blue (0) lights
+  every leaf as thin. Its normal map tilts the surface as
   far as its glTF scale says (1 if left out), where the maps worked out from the game's own textures tilt it half as far. A picture keeping
   export-model's `extras.game_texture` is the game's texture of that name, with its animation (blinking eyes) and any texture pack over it;
   any other picture is the pack's own pixels, repeating beyond 0 to 1 as glTF's default sampler does. `KHR_texture_transform` isn't read.
