@@ -20,6 +20,7 @@ from vegetation.paint import Bark, Leaves, bark, leaf_clusters  # noqa: E402
 from vegetation.palm import Blade, BroadLeaf, Frond, PalmCrown, Rosette, paint_blade, paint_broad_leaf, paint_frond, palm_crown, rosette  # noqa: E402
 from vegetation.strand import (HangingMoss, IvyLeaf, IvyPatch, MossTress, Spray, TwistedVine, hanging_moss, ivy_patch,  # noqa: E402
                                paint_ivy_leaves, paint_moss_tress, spray, twisted_vine)
+from vegetation.canopy import CanopyPatch, canopy_patch  # noqa: E402
 from vegetation.tree import Crown, crown  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -105,6 +106,27 @@ STRANDS = {
             'leaf': lambda seed: paint_ivy_leaves(seed, IvyLeaf(light=(92, 118, 46), dark=(20, 34, 10), vein=(128, 146, 76)), size=256),
             'seeds': {'leaf': 87, 'strand': 88}, 'bark': Bark(light=(70, 62, 40), dark=(28, 24, 16), moss=(56, 70, 34), ridges=4)},
 }
+
+
+# Wise Owl Forest's canopy overhead: each of the game's round cards of small bright leaves a rounded mass of them the card's size
+# (vegetation/canopy.py), laid on it as a strand is (each_card), in the colours of the game's picture of it.
+CANOPIES = {
+    'canopy': {'leaves': Leaves(light=(56, 100, 34), dark=(8, 22, 8), vein=(70, 110, 46), length=(0.13, 0.17), width=0.62, widest=0.45, tip=1.1,
+                                per_twig=(18, 23), forks=(4, 5), hue_spread=0.07, micro_shadow=0.55),
+               'patch': CanopyPatch(cards=260, card_size=(0.09, 0.13), lobe_tone=(0.65, 1.0)),
+               'seeds': {'leaves': 91, 'patch': 92}, 'leaf_size': 512},
+}
+
+
+def make_canopy(name: str, kind: dict, out: Path) -> dict:
+    folder = out / 'vegetation' / name
+    folder.mkdir(parents=True, exist_ok=True)
+    leaves = leaf_clusters(kind['seeds']['leaves'], kind['leaves'], size=kind['leaf_size'])
+    mesh, note = canopy_patch(kind['seeds']['patch'], kind['patch'], leaves.notes['rects'])
+    baked_occlusion(mesh, leaves, keep_darker=True)
+    materials = [gltf.Material('leaves', leaves, cutout=True, double_sided=True, foliage=True, transmission=0.35)]
+    gltf.write(folder / 'crown.gltf', materials, [gltf.Level('lod0', [(mesh.arrays(), 0)])])
+    return {'lod0': note}
 
 
 def make_strand(name: str, kind: dict, out: Path) -> dict:
@@ -213,6 +235,9 @@ def main() -> int:
     for name, kind in STRANDS.items():
         if chosen(name):
             print(name, make_strand(name, kind, args.out))
+    for name, kind in CANOPIES.items():
+        if chosen(name):
+            print(name, make_canopy(name, kind, args.out))
     for name, kind in KINDS.items():
         if not chosen(name):
             continue
