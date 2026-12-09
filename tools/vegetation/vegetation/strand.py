@@ -293,10 +293,10 @@ def hanging_moss(seed: int, kind: HangingMoss) -> tuple[Mesh, Mesh, dict]:
 class MossTress:
     """A tress of Spanish moss's picture: many fine curly strands falling from its root (the bottom middle, as a strip's base is), kinked and
     branching, tangled thick and full near the root, hanging in locks that taper into single strands of all lengths below; the strands behind darker than those in
-    front, sage green."""
+    front, a dark, cool moss green."""
 
-    light: tuple[int, int, int] = (104, 118, 62)
-    dark: tuple[int, int, int] = (26, 32, 12)
+    light: tuple[int, int, int] = (62, 82, 44)       # as dark as the game's own garland, cooler (the owner, 2026-12-09)
+    dark: tuple[int, int, int] = (14, 22, 12)
     strands: int = 130
     locks: int = 4              # the bundles its strands hang in, gaps between them (kept as the picture shrinks, so it never turns solid)
     branching: float = 0.1      # the chance a step sprouts a side strand
