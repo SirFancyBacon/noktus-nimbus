@@ -15,6 +15,7 @@ Needs Python 3.10+, numpy and Pillow.
 | `vegetation/paint.py` | Pictures: leaf clusters (`Leaves`) and bark (`Bark`), as base colour, a normal map (glTF's, green up) and occlusion-roughness-metal. |
 | `vegetation/tree.py` | A crown (`Crown`): lobes (rounded, or a cone), leaf cards, limbs; level 0 and level 1. The broad-leaved trees' and the shrubs' alike. |
 | `vegetation/palm.py` | Palms, ferns and rosettes: fronds (`Frond`, a fern's divided twice: pinnae of pinnules), blades (`Blade`) and broad leaves (`BroadLeaf`, veined to its areoles) painted, a crown of fronds from its hub (`PalmCrown`: a palm's, or a fern's on the ground), a rosette of blades or leaves (`Rosette`), each frond or blade its own shade. |
+| `vegetation/occlusion.py` | Ambient occlusion baked into a plant's vertices: rays up through the sky against its own leaves, a leaf counted where its picture is solid (the palms', rosettes' and ferns'). |
 | `vegetation/mesh.py` | The meshes' attributes: wind weights in the second uv set, occlusion as `_OCCLUSION`. |
 | `vegetation/gltf.py` | glTF 2.0 out, metallic-roughness materials, each level a node (`lod0`, `lod1`). |
 | `vegetation/preview.py` | A plain CPU drawing of a plant for the gallery; the game draws them with Noktus's own light. |

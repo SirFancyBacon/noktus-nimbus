@@ -12,7 +12,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import numpy as np  # noqa: E402
+
 from vegetation import gltf  # noqa: E402
+from vegetation.occlusion import bake  # noqa: E402
 from vegetation.paint import Bark, Leaves, bark, leaf_clusters  # noqa: E402
 from vegetation.palm import Blade, BroadLeaf, Frond, PalmCrown, Rosette, paint_blade, paint_broad_leaf, paint_frond, palm_crown, rosette  # noqa: E402
 from vegetation.tree import Crown, crown  # noqa: E402
@@ -79,6 +82,13 @@ ROSETTES = {
 }
 
 
+def baked_occlusion(mesh, picture) -> None:
+    """Its vertices' occlusion baked from its own leaves (vegetation/occlusion.py), in place of the generator's estimate."""
+    arrays = mesh.arrays()
+    alpha = np.asarray(picture.color)[..., 3]
+    mesh.occlusion = [float(o) for o in bake(arrays['POSITION'], arrays['indices'], arrays['TEXCOORD_0'], alpha)]
+
+
 def make_palm(name: str, kind: dict, out: Path) -> dict:
     folder = out / 'vegetation' / name
     folder.mkdir(parents=True, exist_ok=True)
@@ -87,6 +97,7 @@ def make_palm(name: str, kind: dict, out: Path) -> dict:
     levels, notes = [], {}
     for level in (0, 1):
         mesh, note = palm_crown(kind['seeds']['crown'], kind['crown'], level)
+        baked_occlusion(mesh, frond)
         levels.append(gltf.Level(f'lod{level}', [(mesh.arrays(), 0)]))
         notes[f'lod{level}'] = {'leaf_triangles': note['triangles']}
     # Its fronds are strips from its origin, each swaying of itself ("leaves").
@@ -103,6 +114,7 @@ def make_rosette(name: str, kind: dict, out: Path) -> dict:
     levels, notes = [], {}
     for level in (0, 1):
         mesh, note = rosette(kind['seeds']['rosette'], kind['rosette'], level)
+        baked_occlusion(mesh, blade)
         levels.append(gltf.Level(f'lod{level}', [(mesh.arrays(), 0)]))
         notes[f'lod{level}'] = {'leaf_triangles': note['triangles']}
     gltf.write(folder / 'crown.gltf', materials, levels, markers=[('leaves', [0.0, 0.0, 0.0], 1.0)])

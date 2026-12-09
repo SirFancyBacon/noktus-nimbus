@@ -133,6 +133,11 @@ The shrubs' leaf pictures are 512 a side (the trees' 1,024).
   ground, the outer ones low and long, the inner near upright and shorter (`Rosette`), each its own shade. 740 triangles at `lod0`, 216 at
   `lod1`. Muska Lacka's spiky plants.
 
+Their vertices' occlusion (`_OCCLUSION`) is baked from their own leaves (`vegetation/occlusion.py`): from each vertex, 64 rays up through the
+sky's hemisphere, more overhead as the sky's light falls, against the plant's other triangles, a leaf counted only where its picture is solid (light
+between leaflets gets by); the share that reach the sky, from 0.35 up. A leaf deep in a rosette's heart or under a palm's other fronds is
+darker for it, one standing clear lit. The Wise Owl Forest's ferns and broad-leaved plants are baked so too.
+
 ## Wise Owl Forest's floor
 
 Its plants are one atlas (`d02m01`'s, both its floors' sets, and `d02i01`'s): with the same generators, in the colours of the game's own
