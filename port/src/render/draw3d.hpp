@@ -312,6 +312,9 @@ struct Draw3DStrip {
     std::optional<data::model_meshes::Look> look;
     /** tex0's TBP0 is a texture of its own in the registry (a pack's model's picture, PortCreateTexture), not a TexManager handle's. */
     bool own_texture = false;
+    /** Its triangles' box in the visual's space (low x y z, high x y z), worked out as the visual is finished (Draw3DFinishVisual), for a
+     *  forest's trunk casting whole (MapCastsWhole). */
+    std::optional<std::array<float, 6>> box;
 };
 
 /**

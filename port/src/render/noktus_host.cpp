@@ -57,8 +57,11 @@ namespace {
 
 // The way the shadows fall: the main light's, but never from lower than kLowestSun above the horizon (decision 3), y being up, as the towns' sun is held
 // (EdLimitShadowLight): a dungeon's or an interior's main light can come in low, which would stretch a character's shadow across the room.
+// The lowest the sun's shadows fall from, in degrees (SetMapCastsTallWhole): 27, or a forest's higher. Game thread.
+float g_lowest_sun = 27.0f;
+
 noktus::Vec3 ShadowsFallingFrom(const noktus::Vec3 &falling) {
-    constexpr float kLowestSun = 27.0f * std::numbers::pi_v<float> / 180.0f;
+    const float     kLowestSun = g_lowest_sun * std::numbers::pi_v<float> / 180.0f;
     const float     length = std::sqrt(falling.x * falling.x + falling.y * falling.y + falling.z * falling.z);
     const float     across = std::sqrt(falling.x * falling.x + falling.z * falling.z);
     if (!(length > 1e-6f)) {
@@ -85,6 +88,10 @@ bool g_outdoors = false;
 float g_grass_height = 0.0f;
 // Where the map casts indoors (SetMapCastsBelow): up to this height. Game thread.
 std::optional<float> g_map_casts_below;
+// Whether the map's parts standing on the floor and rising past it cast their whole height (SetMapCastsTallWhole); and whether the draw being
+// made is one (CastsWholeScope). Game thread.
+bool g_tall_cast_whole = false;
+bool g_casts_whole = false;
 
 // Whether point lights reach the meshes drawn now (SetPointLit). Game thread.
 bool g_point_lit = true;
@@ -192,6 +199,7 @@ struct Mirror {
     std::optional<noktus::Camera>                            camera;       // the camera last given, put back after a point light's
     float                                                                           sun_distance = 0.0f; // this tick's sun's shadow distance (SetSunShadows), 0 for no sun
     std::optional<noktus::Vec3>                                                     sun;                 // its direction, once the first lit draw of the world has given it
+    std::optional<noktus::Vec3>                                                     sun_falling;         // the way its shadows fall, as given to Noktus then (ShadowsFallingFrom under that moment's lowest sun)
     bool                                                                            linear_ended = false; // EndLinearLight was asked this tick: a glow given after it would come too late for bloom
     bool                                                                            sun_before = false;  // the tick before had a sun: the game's shadows stay given way
     std::optional<noktus::Vec3>                                                     sun_falling_before;  // the way the tick before's sun's shadows fell (SunFalling)
@@ -1136,8 +1144,9 @@ bool Prepare(Mirror &mirror, const gfx::MeshConstants &constants, const gfx::Tex
         // A draw whose main light is switched off (Georama's dimmed cursor) can't say where the sun is.
         if (towards.x * towards.x + towards.y * towards.y + towards.z * towards.z > 1e-6f) {
             mirror.sun = towards;
+            mirror.sun_falling = ShadowsFallingFrom(towards);
             // Indoors and in the dungeons the map casts nothing (below), so ambient occlusion takes the main light there too.
-            mirror.renderer->SetSun({.direction = ShadowsFallingFrom(towards), .distance = mirror.sun_distance, .world_casts = g_outdoors});
+            mirror.renderer->SetSun({.direction = *mirror.sun_falling, .distance = mirror.sun_distance, .world_casts = g_outdoors});
         }
     }
     draw = std::move(scene.draw);
@@ -1186,7 +1195,7 @@ bool Prepare(Mirror &mirror, const gfx::MeshConstants &constants, const gfx::Tex
         // to a height below its ceilings (SetMapCastsBelow).
         const bool map_indoors = !g_outdoors && mirror.pass == noktus::Pass::Ground;
         draw.casts_shadow = of_the_world && (!map_indoors || g_map_casts_below.has_value());
-        if (draw.casts_shadow && map_indoors) {
+        if (draw.casts_shadow && map_indoors && !g_casts_whole) {
             draw.cast_up = {0.0f, 1.0f, 0.0f};
             draw.cast_height = *g_map_casts_below;
         }
@@ -1422,8 +1431,8 @@ bool SunFalling(float falling[3], float *distance) {
     std::scoped_lock            guard(mirror.lock);
     std::optional<noktus::Vec3> way = mirror.sun_falling_before;
     float                       reach = mirror.sun_distance_before;
-    if (mirror.sun) {
-        way = ShadowsFallingFrom(*mirror.sun);
+    if (mirror.sun_falling) {
+        way = mirror.sun_falling; // as the shadows were given to fall, not under whatever lowest sun holds now
         reach = mirror.sun_distance;
     }
     const float length = way ? std::sqrt(way->x * way->x + way->y * way->y + way->z * way->z) : 0.0f;
@@ -1449,6 +1458,23 @@ bool SunShadows() {
 
 void SetPointLit(bool on) {
     g_point_lit = on;
+}
+
+void SetMapCastsTallWhole(bool on, float lowest_sun) {
+    g_tall_cast_whole = on;
+    g_lowest_sun = on ? lowest_sun : 27.0f;
+}
+
+bool MapCastsWhole(float low, float high) {
+    return g_tall_cast_whole && g_map_casts_below && low < *g_map_casts_below && high > *g_map_casts_below;
+}
+
+CastsWholeScope::CastsWholeScope(bool whole) : previous(g_casts_whole) {
+    g_casts_whole = whole;
+}
+
+CastsWholeScope::~CastsWholeScope() {
+    g_casts_whole = previous;
 }
 
 void SetMapCastsBelow(std::optional<float> height) {
@@ -2005,15 +2031,13 @@ void NoktusEndTick() {
         mirror.contacts_waiting.clear();
         mirror.contact_keys.clear();
         mirror.world_camera.reset();
-        mirror.sun_falling_before.reset();
-        if (mirror.sun) {
-            mirror.sun_falling_before = ShadowsFallingFrom(*mirror.sun);
-        }
+        mirror.sun_falling_before = mirror.sun_falling;
         mirror.sun_distance_before = mirror.sun_distance;
         mirror.sun_distance = 0.0f;
         mirror.linear_ended = false;
         mirror.sun_before = mirror.sun.has_value();
         mirror.sun.reset();
+        mirror.sun_falling.reset();
         Guarded([&] { mirror.renderer->EndTick(); });
         mirror.open = false;
         mirror.draws_last_tick = mirror.drawn + mirror.meshes_drawn - mirror.draws_at_tick_end;

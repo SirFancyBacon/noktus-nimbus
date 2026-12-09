@@ -1,6 +1,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <format>
+#include <limits>
 #include <memory>
 #include <tuple>
 #include <print>
@@ -145,6 +146,24 @@ void Draw3DFinishVisual(Draw3DVisual &visual) {
     }
     if (visual.vertices.empty() || visual.indices.empty()) {
         return;
+    }
+    // Each strip's box, while its indices are here (a forest's trunk casting whole, MapCastsWhole).
+    for (Draw3DStrip &strip : visual.strips) {
+        std::array<float, 6> box{std::numeric_limits<float>::max(), std::numeric_limits<float>::max(), std::numeric_limits<float>::max(),
+                                 std::numeric_limits<float>::lowest(), std::numeric_limits<float>::lowest(), std::numeric_limits<float>::lowest()};
+        for (uint32_t i = strip.first_index; i < strip.first_index + strip.index_count && i < visual.indices.size(); i++) {
+            if (visual.indices[i] >= visual.vertices.size()) {
+                continue;
+            }
+            const float *p = visual.vertices[visual.indices[i]].position;
+            for (std::size_t a = 0; a < 3; a++) {
+                box[a] = std::min(box[a], p[a]);
+                box[a + 3] = std::max(box[a + 3], p[a]);
+            }
+        }
+        if (box[0] <= box[3]) {
+            strip.box = box;
+        }
     }
     visual.mesh = gfx::CreateMesh(visual.vertices, visual.indices);
     NoktusCreateMesh(visual.mesh, visual.vertices, visual.indices, visual.occlusion);
@@ -430,6 +449,42 @@ void Draw3DDrawVisual(const Draw3DVisual &visual, const float model[4][4], const
                 strip_state = looked;
             }
         }
+
+        // A forest's trunk, standing on the floor and rising past the height the map casts to, casts its whole height (MapCastsWhole): this run's
+        // height in the world, from its strips' boxes (Draw3DFinishVisual).
+        bool       casts_whole = false;
+        // Only what's solid: a trunk's bark, a rock; never a card of leaves or the canopy (cut out, blended, or a plant's foliage).
+        // (an alpha test cuts nothing only at Always, or at or above 0, as Noktus's adapter takes them)
+        const bool solid = !strip_state.blend &&
+                           (!strip_state.alpha_test || strip_state.alpha_func == gfx::AlphaFunc::Always ||
+                            (strip_state.alpha_func == gfx::AlphaFunc::GEqual && strip_state.alpha_ref == 0)) &&
+                           !(strip.look && strip.look->foliage);
+        if (info.shadow_pass == 0 && !projected && solid) {
+            std::array<float, 6> run{std::numeric_limits<float>::max(), std::numeric_limits<float>::max(), std::numeric_limits<float>::max(),
+                                     std::numeric_limits<float>::lowest(), std::numeric_limits<float>::lowest(), std::numeric_limits<float>::lowest()};
+            // The run's strips: from its first, those whose indices it takes.
+            const Draw3DStrip *const strips_end = visual.strips.data() + visual.strips.size();
+            for (const Draw3DStrip *each = strip_ptr; each < strips_end && (each == strip_ptr || each->first_index < strip.first_index + index_count); each++) {
+                if (!each->box) {
+                    continue; // none worked out (Draw3DFinishVisual): cut as before
+                }
+                for (std::size_t a = 0; a < 3; a++) {
+                    run[a] = std::min(run[a], (*each->box)[a]);
+                    run[a + 3] = std::max(run[a + 3], (*each->box)[a + 3]);
+                }
+            }
+            if (run[0] <= run[3]) {
+                // Its height in the world: the box's middle and half-size through the matrix's row for y.
+                float middle = model[3][1];
+                float half = 0.0f;
+                for (std::size_t a = 0; a < 3; a++) {
+                    middle += model[a][1] * 0.5f * (run[a] + run[a + 3]);
+                    half += std::abs(model[a][1]) * 0.5f * (run[a + 3] - run[a]);
+                }
+                casts_whole = render::MapCastsWhole(middle - half, middle + half);
+            }
+        }
+        const render::CastsWholeScope whole(casts_whole);
 
         // Surface detail's maps, where the texture has them (render/surface_detail.hpp).
         const surface_detail::Scope detail(lit && !projected);

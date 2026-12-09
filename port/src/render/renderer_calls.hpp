@@ -108,6 +108,27 @@ bool PaintedLit();
  * indoors (what stands and moves still does). None unless given. */
 void SetMapCastsBelow(std::optional<float> height);
 
+/** Where the map's parts that stand on the floor and rise past that height (SetMapCastsBelow) cast their whole height there (a forest's
+ * trunks, the owner's choice of 2026-12-09), the parts wholly overhead still none, and the shadows fall from no lower than lowest_sun degrees
+ * above the horizon (shorter, so sun still reaches the floor between them); else the height cuts every part (and the sun no lower than the
+ * usual 27 degrees). Off unless switched on. */
+void SetMapCastsTallWhole(bool on, float lowest_sun = 27.0f);
+
+/** Whether a part of the map spanning these heights in the world, drawn now, casts its whole height (SetMapCastsTallWhole). */
+bool MapCastsWhole(float low, float high);
+
+/** Around a draw of the map that casts its whole height (MapCastsWhole). Restored after. */
+class CastsWholeScope {
+public:
+    explicit CastsWholeScope(bool whole);
+    ~CastsWholeScope();
+    CastsWholeScope(const CastsWholeScope &) = delete;
+    CastsWholeScope &operator=(const CastsWholeScope &) = delete;
+
+private:
+    bool previous;
+};
+
 /** A soft darkening on the ground under something standing there: see AddContactShadow. */
 struct ContactShadowGiven {
     std::uint64_t key = 0;          // who this is from tick to tick, so it moves between ticks: 0 for none

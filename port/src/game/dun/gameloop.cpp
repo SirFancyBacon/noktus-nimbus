@@ -1991,6 +1991,8 @@ constexpr float kDungeonShadowDistance = 800.0f;
 // How far above the player's feet the map, its chests and Atla cast real shadows: pillars, walls and chests, not ceilings and overhangs (the
 // owner's decision of 2026-11-21). Just above Toan's head: in Divine Beast Cave the walls lean in from about 30 up and shade the whole floor by 60.
 constexpr float kMapCastsAbovePlayer = 20.0f;
+constexpr int   kWiseOwlForest = 1; // selectMapNo's
+constexpr float kForestLowestSun = 45.0f;
 
 void Draw_MainUnitShadow() {
     float light[4][4];
@@ -2264,6 +2266,9 @@ void DunMainDraw() {
     render::SetSunShadows(kDungeonShadowDistance);
     render::SetPaintedLit(true);
     render::SetMapCastsBelow(CharaFrame->position[1] + kMapCastsAbovePlayer);
+    // In Wise Owl Forest its trunks, standing on the floor and rising past that height, cast their whole height, under a sun no lower than
+    // 45 degrees so their shadows leave sun on the floor between them (the owner's choice of 2026-12-09); its canopy, overhead, still none.
+    render::SetMapCastsTallWhole(selectMapNo == kWiseOwlForest, kForestLowestSun);
     if (NowDngMap->map_type == 1) {
         NowDngMap->DrawMap(NowCamera__3, CharaFrame);
     } else {
@@ -2303,6 +2308,7 @@ void DunMainDraw() {
         NowDngMap->DrawAtraBoll(atra_pos);
     }
     render::SetMapCastsBelow(std::nullopt);
+    render::SetMapCastsTallWhole(false);
 
     render::SetPass(render::Pass::Shadows);
     Draw_MainUnitShadow();

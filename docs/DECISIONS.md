@@ -222,6 +222,10 @@ someone to add later, but don't cater to them.
     faces): the maps' smoothed normals light a ledge's face as if it faced the sun, and its shadow lookup ran back through rock that, above
     the cut, casts nothing, finding the plants standing behind it. Characters keep their own shadow past their shadow line (draw2d.frag,
     LinearLight).
+    In Wise Owl Forest (the owner, 2026-12-09, seeing its trunks' shadows end square at the cut): a solid run of its map (one material's
+    strips) reaching from below the cut to above it casts its whole height (`render::SetMapCastsTallWhole`, `MapCastsWhole`, each strip's box worked out as
+    the visual is finished), under a sun no lower than 45 degrees there (not 27), so the trunks' shadows are whole and shorter and sun still
+    reaches the floor between them; cards of leaves and the canopy, cut out or foliage, still cast nothing above the cut.
 13. **Dungeons' and interiors' painted surfaces are lit by real light** (the owner, 2026-11-16, choosing "Light the painted surfaces" over darkening
     them by a fixed share), so real shadows fall on them as in the towns. This replaces decision 1's "real light only on characters and moving
     things" for interiors, and the dungeons' self-lit (`__C`) floors are lit too. Their look changes more: what's painted (interiors' furniture
