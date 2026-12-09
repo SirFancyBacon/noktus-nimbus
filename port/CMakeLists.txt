@@ -250,8 +250,8 @@ add_dependencies(darkcloud dc_glyphs)
 install(DIRECTORY glyphs/ DESTINATION ${CMAKE_INSTALL_BINDIR}/glyphs)
 
 # The packs the game ships (port/datapacks/README.md): assets/datapacks beside the executable, with the list of
-# those on until a player chooses in datapacks/datapacks.json (Quality of Life; Enhanced fishing and Generated
-# vegetation are off). The
+# those on until a player chooses in datapacks/datapacks.json (Quality of Life and Generated vegetation; Enhanced
+# fishing is off). The
 # packages carry assets/ already.
 add_custom_target(dc_datapacks
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/datapacks/enhanced_fishing

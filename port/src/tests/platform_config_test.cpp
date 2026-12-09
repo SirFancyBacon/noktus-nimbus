@@ -876,4 +876,15 @@ TEST(PlatformConfig, TextFontIsNoLongerWritten) {
     ASSERT_EQ(ConfigSerialize(config).find("text_font"), std::string::npos);
 }
 
+// Vegetation: Generated unless the file says Original, and saved as it's set.
+TEST(PlatformConfig, VegetationIsGeneratedUnlessOriginal) {
+    EXPECT_TRUE(ConfigParse("{}").generated_vegetation);
+    EXPECT_FALSE(ConfigParse(R"({"video": {"vegetation": "original"}})").generated_vegetation);
+    EXPECT_TRUE(ConfigParse(R"({"video": {"vegetation": "generated"}})").generated_vegetation);
+    Config config = ConfigParse("{}");
+    config.generated_vegetation = false;
+    EXPECT_FALSE(ConfigParse(ConfigSerialize(config)).generated_vegetation);
+}
+
 } // namespace dc::test
+

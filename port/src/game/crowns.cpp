@@ -21,6 +21,7 @@
 
 #include "data/pack_models.hpp"
 #include "pack_model_draw.hpp"
+#include "platform/config.hpp"
 #include "render/draw3d.hpp"
 #include "render/foliage.hpp"
 #include "render/sway.hpp"
@@ -286,7 +287,8 @@ public:
     std::vector<Placed> trees;
 
     bool Drawing(const float[4][4], const RenderInfo &) const override {
-        return Wanted();
+        // Options, Display, Vegetation: Original draws the game's own cards in their place, at once.
+        return Wanted() && platform::ConfigGet().generated_vegetation;
     }
 
     bool Covers(std::int32_t part) const override {

@@ -4,8 +4,12 @@ Plants made by the game's own generators (`tools/vegetation`), drawn in place of
 Dark Cloud's art, every picture painted with the variation its own textures have (`paint.painterly`: broad patches lighter and warmer or
 darker and cooler, a middle mottling and a fine grain, never a flat gradient; the owner, 2026-12-08). The generators paint every
 leaf and piece of bark and build every model from parameters and seeds, so the results are this project's art; only where they stand is the
-game's, worked out from its maps as they load. They come in the **Generated Vegetation** pack (`port/datapacks/generated_vegetation`, off
-until a player turns it on), whose `gameplay/visuals/vegetation.json` says which of the game's pictures are what plants.
+game's, worked out from its maps as they load. They come in the **Generated Vegetation** pack (`port/datapacks/generated_vegetation`, on
+by default since 2026-12-09, the owner's choice), whose `gameplay/visuals/vegetation.json` says which of the game's pictures are what plants.
+
+Options, Display, **Vegetation** switches between them at once: Generated (the default) draws the pack's plants, Original the game's own
+flat cards in their place (`video.vegetation`; the plants stay made, so switching back costs nothing). The grass has its own rows on
+Quality. With the pack off in the launcher's Mods page, the row changes nothing.
 
 ## Tree crowns
 

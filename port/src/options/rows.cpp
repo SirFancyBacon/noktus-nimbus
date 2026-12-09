@@ -924,6 +924,9 @@ constexpr Row kDesktopDisplayRows[] = {
     kDisplayRows[8],  // FPS Counter
     kDisplayRows[9],  // FPS Info
     kDisplayRows[15], // Cloth
+    NamedRow<&Config::generated_vegetation>("video.vegetation", "Vegetation",
+                                            "\"Vegetation\"\nOriginal: the PS2's\nflat plants. Generated:\nplants of real leaves,\nswaying in the wind.",
+                                            "Original|Generated"),
     kDisplayRows[16], // Pack Textures
     kDisplayRows[17], // HDR
     kDisplayRows[18], // Calibrate HDR

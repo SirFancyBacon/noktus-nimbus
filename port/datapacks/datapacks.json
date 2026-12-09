@@ -1,4 +1,7 @@
 {
   "schema_version": 1,
-  "load_order": ["qol"]
+  "load_order": [
+    "qol",
+    "generated_vegetation"
+  ]
 }

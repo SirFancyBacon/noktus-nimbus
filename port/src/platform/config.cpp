@@ -676,6 +676,9 @@ bool Apply(Config &config, std::string_view name, const Json &value) {
     if (name == "video.cloth") {
         return ReadChoice(value, "original", "enhanced", config.enhanced_cloth);
     }
+    if (name == "video.vegetation") {
+        return ReadChoice(value, "original", "generated", config.generated_vegetation);
+    }
     if (name == "video.cloth_enhanced_once") {
         return true; // read by ConfigParse itself
     }
@@ -985,6 +988,7 @@ std::string ConfigSerialize(const Config &config) {
     root["video"]["hdr_peak"] = config.hdr_peak;
     root["video"]["soft_focus"] = options.soft_focus;
     root["video"]["cloth"] = config.enhanced_cloth ? "enhanced" : "original";
+    root["video"]["vegetation"] = config.generated_vegetation ? "generated" : "original";
     root["video"]["cloth_enhanced_once"] = true;
     root["video"]["pack_textures"] = config.pack_textures_game_size ? "game" : "full";
     root["video"]["reflections"] = config.planar_reflections ? "planar" : "screen";

@@ -29,11 +29,8 @@ A folder of the same name in `datapacks/` is used instead of the game's, for try
 
 `generated_vegetation/`: Norune's trees and shrubs, Matataki's bushes and hedges, and Queens' and Muska Lacka's palms and spiky plants,
 generated in place of the game's flat cutout cards
-(docs/VEGETATION.md). Off until a player turns it on; with Quality of Life, name both:
-
-```sh
-echo '{ "schema_version": 1, "load_order": ["generated_vegetation", "qol"] }' > "$packs/datapacks.json"
-```
+(docs/VEGETATION.md). On by default, with Quality of Life; Options, Display, Vegetation switches to the game's own cards without
+turning it off.
 
 Its models and pictures are made by `tools/vegetation/generate.py`; run it again after changing the generators.
 
