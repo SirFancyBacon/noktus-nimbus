@@ -454,6 +454,40 @@ TEST(Crowns, AChainOfStrandCardsCurvesThroughItsJoints) {
     EXPECT_NEAR(past.at[0], 10.0f + 5.0f * ends[0].to[0], 1e-3f) << "straight on beyond its end";
 }
 
+// A plant of one upright card (a tuft) knows the card's width across, whichever way the card faces; crossed cards don't.
+TEST(Crowns, AOneCardPlantKnowsItsCardsWidth) {
+    const auto card = [](dc::render::Draw3DVisual &visual, float ax, float az, float bx, float bz) {
+        const auto first = static_cast<std::uint32_t>(visual.vertices.size());
+        const std::array<std::array<float, 5>, 4> corners = {
+            {{ax, 0.0f, az, 0.6f, 0.4f}, {bx, 0.0f, bz, 0.7f, 0.4f}, {bx, 6.0f, bz, 0.7f, 0.1f}, {ax, 6.0f, az, 0.6f, 0.1f}}};
+        for (const auto &c : corners) {
+            gfx::Vertex3D vertex{};
+            vertex.position[0] = c[0];
+            vertex.position[1] = c[1];
+            vertex.position[2] = c[2];
+            vertex.uv[0] = c[3];
+            vertex.uv[1] = c[4];
+            visual.vertices.push_back(vertex);
+        }
+        visual.indices.insert(visual.indices.end(), {first, first + 1, first + 2, first, first + 2, first + 3});
+    };
+    const float r = 3.0f * std::sqrt(0.5f);
+    dc::render::Draw3DVisual turned;
+    card(turned, -r, -r, r, r); // 6 wide, turned 45 degrees
+    turned.strips = {Strip(5, 0, static_cast<std::uint32_t>(turned.indices.size()))};
+    auto trees = SplitCards(turned, kRules, Picture);
+    ASSERT_EQ(trees.size(), 1u);
+    EXPECT_NEAR(trees[0].flat_width, 6.0f, 1e-3f) << "the card's width, not its box's side";
+
+    dc::render::Draw3DVisual crossed;
+    card(crossed, -3.0f, 0.0f, 3.0f, 0.0f);
+    card(crossed, 0.0f, -3.0f, 0.0f, 3.0f);
+    crossed.strips = {Strip(5, 0, static_cast<std::uint32_t>(crossed.indices.size()))};
+    trees = SplitCards(crossed, kRules, Picture);
+    ASSERT_EQ(trees.size(), 1u);
+    EXPECT_EQ(trees[0].flat_width, 0.0f) << "crossed cards say how far the plant spreads themselves";
+}
+
 TEST(Crowns, APieceWithoutCardsIsLeftAsItIs) {
     dc::render::Draw3DVisual visual;
     Triangle(visual, 0.0f, 0.0f, 0.1f);

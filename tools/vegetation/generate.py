@@ -78,6 +78,11 @@ PALMS = {
 }
 ROSETTES = {
     'agave': {'blade': Blade(), 'rosette': Rosette(shade=(0.75, 1.0)), 'seeds': {'blade': 6, 'rosette': 4}},
+    # Wise Owl Forest's tufts of grass on its floors: narrow blades fanning up from the ground, their tips curling over, in the game's own dark
+    # grass green (its picture's blades average sRGB 58/70/40).
+    'grass_tuft': {'blade': Blade(light=(96, 112, 70), dark=(12, 20, 9), edge=(110, 126, 80)),
+                   'rosette': Rosette(blades=(16, 22), length=(0.7, 1.0), width=0.07, rise=(0.95, 1.45), curl=0.22, fold=0.4, shade=(0.7, 1.0)),
+                   'seeds': {'blade': 21, 'rosette': 22}},
     'broad_leaf': {'leaf': BroadLeaf(light=(52, 88, 58), dark=(9, 22, 13), rib=(86, 116, 76)),
                    'rosette': Rosette(blades=(11, 14), length=(0.8, 1.0), width=0.26, rise=(1.0, 1.45), curl=0.1, fold=0.3, segments=6,
                                       shade=(0.7, 1.0)),

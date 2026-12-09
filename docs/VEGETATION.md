@@ -33,7 +33,9 @@ With the pack on, each is drawn with a generated crown instead, at every level o
   twice its height (cards all in one upright plane say nothing of its depth: a crown or a palm comes out about as round as it's wide, a long
   low hedge no fatter than it's high). A clump (its cards spread no more than half as far again one way as the other) is scaled alike both
   ways across, keeping its own shape: crossed cards say how far a plant spreads, not that its leaves are wider one way; a row is fitted
-  along it. A long, thin, low plant (a hedge, a row of bushes) is cut into lengths about one and a half times as long as it's deep or high,
+  along it. A round plant (a model with the `leaves` marker) standing on one upright card, a tuft of one card, is as wide both ways as the
+  card is across, whichever way the card faces (`Tree::flat_width`: the box alone would flatten one along an axis and shrink one turned 45
+  degrees). A long, thin, low plant (a hedge, a row of bushes) is cut into lengths about one and a half times as long as it's deep or high,
   each a plant of its own, so its leaves keep their shape.
 - **Grown from the game's own trunk** (`game::crowns::Connect`, once the tree's model is built): each piece of the model's trunk (its
   textured triangles that aren't cards, of any picture, in other frames or the crown's own) placed where it stands in the model, and
@@ -176,6 +178,9 @@ the forest's cards are):
   (`_cells`: a jittered grid's Voronoi cells, two sizes), each a little domed, the veins a little lighter than the blade; lighter patches
   broad and fine, a darker rim, rougher in its veins and patches so its highlight breaks up (`paint_broad_leaf`, 512 wide). 336 triangles
   at `lod0`.
+- **Grass tufts on its floors** (`vegetation/grass_tuft/crown.gltf`, a rosette): the three tufts of the forest's picture of them, single
+  upright cards about as tall as wide (45 on floor 1), each a clump of narrow blades fanning up from the ground, their tips curling over,
+  in the game's dark grass green. 420 triangles at `lod0`.
 - **Bushes along its ledges** (`vegetation/forest_bush/crown.gltf`): Matataki's dome of broader leaves in the game's dark blue-green,
   each a cell of the rows along the rooms' edges. 924 triangles at `lod0`.
 

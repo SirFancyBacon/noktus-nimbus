@@ -1034,6 +1034,59 @@ std::vector<Card> CardFrames(const render::Draw3DVisual &visual, std::span<const
     return out;
 }
 
+// A plant whose cards all lie in one upright plane (a tuft of one card): its spread along the ground in that plane, so a round plant stands as wide as the card whichever way the card faces (Fit takes only the box,
+// which a card turned 45 degrees shrinks and one along an axis flattens). 0 for crossed or spread cards, or a plane lying down.
+float FlatWidth(const render::Draw3DVisual &visual, std::span<const std::array<std::uint32_t, 3>> corners, std::span<const std::size_t> members,
+                const Tree &tree) {
+    std::optional<std::array<float, 3>> plane;
+    std::array<float, 3>                on{};
+    const float                         tall = std::max(tree.high[1] - tree.low[1], 1e-3f);
+    for (const std::size_t c : members) {
+        const float *a = visual.vertices[corners[c][0]].position;
+        const float *b = visual.vertices[corners[c][1]].position;
+        const float *d = visual.vertices[corners[c][2]].position;
+        const std::array<float, 3> n = Cross({b[0] - a[0], b[1] - a[1], b[2] - a[2]}, {d[0] - a[0], d[1] - a[1], d[2] - a[2]});
+        const float                l = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+        if (!(l > 1e-6f)) {
+            continue;
+        }
+        const std::array<float, 3> unit = {n[0] / l, n[1] / l, n[2] / l};
+        if (!plane) {
+            if (std::abs(unit[1]) > 0.3f) {
+                return 0.0f; // not upright
+            }
+            plane = unit;
+            on = {a[0], a[1], a[2]};
+        } else if (std::abs(unit[0] * (*plane)[0] + unit[1] * (*plane)[1] + unit[2] * (*plane)[2]) < 0.98f) {
+            return 0.0f; // turned another way: crossed cards
+        }
+        for (const float *p : {a, b, d}) {
+            const float off = (p[0] - on[0]) * (*plane)[0] + (p[1] - on[1]) * (*plane)[1] + (p[2] - on[2]) * (*plane)[2];
+            if (std::abs(off) > 0.05f * tall) {
+                return 0.0f; // parallel but apart
+            }
+        }
+    }
+    if (!plane) {
+        return 0.0f;
+    }
+    // Along the ground in its plane (its normal across the up), a lean of the card adding nothing.
+    const float gx = -(*plane)[2];
+    const float gz = (*plane)[0];
+    const float gl = std::hypot(gx, gz);
+    float       least = std::numeric_limits<float>::max();
+    float       most = std::numeric_limits<float>::lowest();
+    for (const std::size_t c : members) {
+        for (const std::uint32_t v : corners[c]) {
+            const float *p = visual.vertices[v].position;
+            const float  along = (p[0] * gx + p[2] * gz) / gl;
+            least = std::min(least, along);
+            most = std::max(most, along);
+        }
+    }
+    return most - least;
+}
+
 std::vector<Tree> SplitCards(render::Draw3DVisual &visual, std::span<const Rule> rules, const std::function<std::string(int)> &picture_of) {
     if (rules.empty() || visual.immediate || visual.strips.empty() || visual.indices.empty()) {
         return {};
@@ -1235,6 +1288,8 @@ std::vector<Tree> SplitCards(render::Draw3DVisual &visual, std::span<const Rule>
         tree.rule = best;
         if (best >= 0 && rules[static_cast<std::size_t>(best)].each_card) {
             tree.cards = CardFrames(visual, card_corners, members_of[r]);
+        } else {
+            tree.flat_width = FlatWidth(visual, card_corners, members_of[r], tree);
         }
         found.push_back(tree);
     }
@@ -1321,7 +1376,15 @@ void Find(render::Draw3DVisual &visual) {
             }
             continue;
         }
-        for (const Box &box : Segments(Box{tree.low, tree.high})) {
+        // A round plant (strips radiating from its heart) on one card stands as wide as the card both ways across, whichever way it faces.
+        Box whole{tree.low, tree.high};
+        if (tree.flat_width > 0.0f && MadeFor(rule.model)->leaves) {
+            const float half = 0.5f * tree.flat_width;
+            const float mx = 0.5f * (tree.low[0] + tree.high[0]);
+            const float mz = 0.5f * (tree.low[2] + tree.high[2]);
+            whole = Box{{mx - half, tree.low[1], mz - half}, {mx + half, tree.high[1], mz + half}};
+        }
+        for (const Box &box : Segments(whole)) {
             crowns->trees.push_back({.made = MadeFor(rule.model),
                                      .fit = Fit(MadeFor(rule.model)->low, MadeFor(rule.model)->high, box),
                                      .far_fit = Fit(MadeFor(rule.model)->far_low, MadeFor(rule.model)->far_high, box),

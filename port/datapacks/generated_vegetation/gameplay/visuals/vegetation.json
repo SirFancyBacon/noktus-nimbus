@@ -192,6 +192,51 @@
       "region": [0.0, 0.5, 0.5, 1.0],
       "model": "vegetation/canopy/crown.gltf",
       "each_card": true
+    },
+    {
+      "picture": "textures/dun/mpd_pack/d02m01_img-efb6252437819f79_9",
+      "region": [0.5, 0.5, 0.75, 0.75],
+      "model": "vegetation/grass_tuft/crown.gltf"
+    },
+    {
+      "picture": "textures/dun/mpd_pack/d02m01_img-efb6252437819f79_9",
+      "region": [0.5, 0.75, 0.75, 1.0],
+      "model": "vegetation/grass_tuft/crown.gltf"
+    },
+    {
+      "picture": "textures/dun/mpd_pack/d02m01_img-efb6252437819f79_9",
+      "region": [0.75, 0.75, 1.0, 1.0],
+      "model": "vegetation/grass_tuft/crown.gltf"
+    },
+    {
+      "picture": "textures/dun/mpd_pack/d02m01_img-678d9355db0e736e_9",
+      "region": [0.5, 0.5, 0.75, 0.75],
+      "model": "vegetation/grass_tuft/crown.gltf"
+    },
+    {
+      "picture": "textures/dun/mpd_pack/d02m01_img-678d9355db0e736e_9",
+      "region": [0.5, 0.75, 0.75, 1.0],
+      "model": "vegetation/grass_tuft/crown.gltf"
+    },
+    {
+      "picture": "textures/dun/mpd_pack/d02m01_img-678d9355db0e736e_9",
+      "region": [0.75, 0.75, 1.0, 1.0],
+      "model": "vegetation/grass_tuft/crown.gltf"
+    },
+    {
+      "picture": "textures/dun/mpd_pack/d02i01_img-b6c89b01041a4096_9",
+      "region": [0.5, 0.5, 0.75, 0.75],
+      "model": "vegetation/grass_tuft/crown.gltf"
+    },
+    {
+      "picture": "textures/dun/mpd_pack/d02i01_img-b6c89b01041a4096_9",
+      "region": [0.5, 0.75, 0.75, 1.0],
+      "model": "vegetation/grass_tuft/crown.gltf"
+    },
+    {
+      "picture": "textures/dun/mpd_pack/d02i01_img-b6c89b01041a4096_9",
+      "region": [0.75, 0.75, 1.0, 1.0],
+      "model": "vegetation/grass_tuft/crown.gltf"
     }
   ]
 }

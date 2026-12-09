@@ -83,6 +83,7 @@ struct Tree {
     std::array<float, 3> high{};
     int                  rule = -1;
     std::vector<Card>    cards;
+    float                flat_width = 0.0f; /**< All its cards in one upright plane (a tuft's single card): that plane's width across; else 0. */
 };
 
 /**
