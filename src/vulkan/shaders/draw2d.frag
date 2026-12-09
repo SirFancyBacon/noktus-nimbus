@@ -377,10 +377,30 @@ vec3 PointLight(vec3 normal) {
     return light * object.tint.rgb;
 }
 
+// One cascade's say for a pixel: the share of the sun reaching it, or a negative where the cascade doesn't cover it.
+float CascadeReaches(int cascade, vec3 facing) {
+    const vec4 at = point_lights.shadow[cascade] * vec4(v_eye + facing * (point_lights.shadow_texel[cascade] * 1.5), 1.0);
+    const vec2 uv = at.xy * 0.5 + 0.5;
+    if (!(all(greaterThanEqual(uv, vec2(0.0))) && all(lessThanEqual(uv, vec2(1.0))) && at.z <= 1.0)) {
+        return -1.0;
+    }
+    const float step_ = 1.0 / float(textureSize(shadow_map, 0).x);
+    float       reached = 0.0;
+    for (int y = -1; y <= 1; y++) {
+        for (int x = -1; x <= 1; x++) {
+            reached += texture(shadow_map, vec4(uv + vec2(x, y) * step_, float(cascade), at.z));
+        }
+    }
+    return reached / 9.0;
+}
+
 // How much of the sun's light reaches this pixel, 0 to 1: its cascade's shadow map compared across nine places a texel apart, each filtered between
 // its four nearest texels, so a shadow's edge is soft. The pixel is moved a texel or so off its surface first, so a surface doesn't shadow itself.
-// Past the shadow distance, and outside the scene, all of it; shadows fade out over the last tenth. Covered says how far the shadow map speaks for the
-// pixel, 0 to 1: none where it gives all of it for want of a shadow map there, easing to none over that last tenth.
+// Over the last part of a cascade it fades into the next one out, so a small shadow sharp in the near cascade and lost in the coarser one doesn't
+// appear all at once as the eye comes near (the owner, 2026-12-09: the forest's ivy's shadows popped in). Past the shadow distance, and outside the
+// scene, all of it; shadows fade out over the last tenth. Covered says how far the shadow map speaks for the pixel, 0 to 1: none where it gives all
+// of it for want of a shadow map there, easing to none over that last tenth.
+const float kCascadeBlend = 0.2; // the share of a cascade, at its far end, over which it fades into the next
 float SunReaches(vec3 facing, out float covered) {
     covered = 0.0;
     if ((object.flags & kObjectInScene) == 0u || point_lights.shadows == 0u) {
@@ -392,28 +412,28 @@ float SunReaches(vec3 facing, out float covered) {
     }
     // Its slice's cascade, or where that doesn't reach it (a far cascade kept from the tick's first playing, the camera moved since), the next out.
     int   cascade = distance_ <= point_lights.shadow_far.x ? 0 : distance_ <= point_lights.shadow_far.y ? 1 : 2;
-    vec4  at;
-    vec2  uv;
-    bool  inside = false;
+    float reached = -1.0;
     for (; cascade < 3; cascade++) {
-        at = point_lights.shadow[cascade] * vec4(v_eye + facing * (point_lights.shadow_texel[cascade] * 1.5), 1.0);
-        uv = at.xy * 0.5 + 0.5;
-        inside = all(greaterThanEqual(uv, vec2(0.0))) && all(lessThanEqual(uv, vec2(1.0))) && at.z <= 1.0;
-        if (inside) {
+        reached = CascadeReaches(cascade, facing);
+        if (reached >= 0.0) {
             break;
         }
     }
-    if (!inside) {
+    if (reached < 0.0) {
         return 1.0;
     }
-    const float step_ = 1.0 / float(textureSize(shadow_map, 0).x);
-    float       reached = 0.0;
-    for (int y = -1; y <= 1; y++) {
-        for (int x = -1; x <= 1; x++) {
-            reached += texture(shadow_map, vec4(uv + vec2(x, y) * step_, float(cascade), at.z));
+    // Near a cascade's far end, the next one out's say blended in.
+    if (cascade < 2) {
+        const float end = cascade == 0 ? point_lights.shadow_far.x : point_lights.shadow_far.y;
+        const float begin = cascade == 0 ? 0.0 : point_lights.shadow_far.x;
+        const float into = smoothstep(end - kCascadeBlend * (end - begin), end, distance_);
+        if (into > 0.0) {
+            const float next = CascadeReaches(cascade + 1, facing);
+            if (next >= 0.0) {
+                reached = mix(reached, next, into);
+            }
         }
     }
-    reached /= 9.0;
     const float fade = smoothstep(point_lights.shadow_far.w * 0.9, point_lights.shadow_far.w, distance_);
     covered = 1.0 - fade;
     return mix(reached, 1.0, fade);

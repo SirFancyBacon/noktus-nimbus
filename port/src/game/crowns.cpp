@@ -80,6 +80,7 @@ struct Made {
     // Its "strand_sway" marker: its leaves sway, each of itself (render::sway::Shape::strand_cells), by this share of its card's length (the
     // marker's x), its leaves' picture of this many cells each way (the marker's size).
     std::optional<std::pair<float, int>> strand_sway;
+    bool thin = false; // its "thin" marker: a strand thin as it is (a vine, moss, ivy), kept out of ambient occlusion's depth (render::foliage::Thin)
 };
 std::map<std::string, std::shared_ptr<const Made>> g_made;
 
@@ -106,6 +107,9 @@ std::shared_ptr<const Made> MadeFor(const std::string &file) {
             }
             if (node.name == "hangs") {
                 made->hangs = true;
+            }
+            if (node.name == "thin") {
+                made->thin = true;
             }
             if (node.name == "strand_sway") {
                 const float size = std::sqrt(node.local[0] * node.local[0] + node.local[1] * node.local[1] + node.local[2] * node.local[2]);
@@ -319,7 +323,7 @@ public:
 
     bool Drawing(const float[4][4], const RenderInfo &) const override {
         // Options, Display, Vegetation: Original draws the game's own cards in their place, at once.
-        return Wanted() && platform::ConfigGet().generated_vegetation;
+        return Wanted() && platform::ConfigGet().enhanced_vegetation;
     }
 
     bool Covers(std::int32_t part) const override {
@@ -336,6 +340,10 @@ public:
             }
             if (tree.strand) {
                 const render::foliage::Volume volume; // leaves seen from either side, in the occlusion as a crown's
+                std::optional<render::foliage::Thin> thin;
+                if (tree.made->thin) {
+                    thin.emplace(); // a vine or moss in the occlusion's depth darkened the rock behind it in blocks (the owner, 2026-12-09)
+                }
                 for (const StrandDraw &strand : tree.strands) {
                     // Its leaves each flutter of themselves in the wind, its stems still (fixed to the trunks and lines the game's cards are).
                     std::optional<render::sway::Shape> shape;

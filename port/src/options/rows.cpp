@@ -891,8 +891,8 @@ constexpr Row kDisplayRows[] = {
     NamedRow<&Config::planar_reflections>("video.reflections", "Reflections",
                                           "\"Reflections\"\nOn water. Planar: the\nscene seen in it, at a\ncost. Screen: what's on\nthe screen, cheaper.",
                                           "Screen|Planar"),
-    NamedRow<&Config::enhanced_cloth>("video.cloth", "Cloth",
-                                      "\"Cloth\"\nOriginal: the PS2's.\nEnhanced: the body no\nlonger passes through.",
+    NamedRow<&Config::enhanced_cloth>("video.cloth", "Physics",
+                                      "\"Physics\"\nOriginal: the PS2's.\nEnhanced: cloth sways\nin the wind, and no\nbody passes through.",
                                       "Original|Enhanced"),
     NamedRow<&Config::pack_textures_game_size>("video.pack_textures", "Pack Textures",
                                                "\"Pack Textures\"\nFull: a mod's textures\nin all their detail.\nGame Size: the PS2's,\nfor less GPU memory.\nFrom the next area.",
@@ -924,9 +924,9 @@ constexpr Row kDesktopDisplayRows[] = {
     kDisplayRows[8],  // FPS Counter
     kDisplayRows[9],  // FPS Info
     kDisplayRows[15], // Cloth
-    NamedRow<&Config::generated_vegetation>("video.vegetation", "Vegetation",
-                                            "\"Vegetation\"\nOriginal: the PS2's\nflat plants. Generated:\nplants of real leaves,\nswaying in the wind.",
-                                            "Original|Generated"),
+    NamedRow<&Config::enhanced_vegetation>("video.vegetation", "Vegetation",
+                                            "\"Vegetation\"\nOriginal: the PS2's\nflat plants. Enhanced:\nplants of real leaves,\nswaying in the wind.",
+                                            "Original|Enhanced"),
     kDisplayRows[16], // Pack Textures
     kDisplayRows[17], // HDR
     kDisplayRows[18], // Calibrate HDR

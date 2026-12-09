@@ -8,7 +8,8 @@
   {
    "nodes": [
     0,
-    1
+    1,
+    2
    ]
   }
  ],
@@ -16,6 +17,19 @@
   {
    "name": "lod0",
    "mesh": 0
+  },
+  {
+   "name": "thin",
+   "translation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "scale": [
+    1.0,
+    1.0,
+    1.0
+   ]
   },
   {
    "name": "strand_sway",

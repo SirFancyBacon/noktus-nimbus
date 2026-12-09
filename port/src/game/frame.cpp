@@ -850,11 +850,17 @@ int CFrameVu1::DrawVu1(unsigned int *packet, RenderInfo *info) {
     sceGsTest     test = mgPixelTest;
     sceGsZbuf     zbuf = mgZBuffer;
     sceGsAlpha    alpha;
+    // A billboard's stand-in (a generated plant in place of its card) stands as the frame does, not turned to the eye as the card is: the frame's
+    // own matrix, for its visual's draw alone (not its children's, drawn after).
+    sceVu0FMATRIX unturned_matrix;
+    bool          unturned = false;
 
     if (attr.billboard) {
         world_valid = false;
         GetWorldPosition(world_position, origin);
         GetLWMatrix(world_matrix);
+        sceVu0CopyMatrix(unturned_matrix, world_matrix);
+        unturned = true;
         float axis_x = DistVector(world_matrix[0]);
         float axis_y = DistVector(world_matrix[1]);
         float axis_z = DistVector(world_matrix[2]);
@@ -1115,6 +1121,10 @@ int CFrameVu1::DrawVu1(unsigned int *packet, RenderInfo *info) {
             std::optional<render::Draw3DFrameScope> materials;
             if (look != nullptr) {
                 materials.emplace(owns, name, &named_look);
+            }
+            std::optional<render::StandInMatrixScope> stand_in_matrix;
+            if (unturned) {
+                stand_in_matrix.emplace(unturned_matrix);
             }
             visual->DrawVu1(packet, matrix, info, VU1_PROGRAM_UNKNOWN6, nullptr, 0, 0);
         }

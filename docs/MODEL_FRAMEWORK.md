@@ -663,7 +663,7 @@ stretches and jitters.
 
 Both keep the vertices, speeds and normals in `CCloth`, so drawing is unchanged and the two can be
 switched at any time. The cloth draws from a mesh of its own (M3): the grid welded, a vertex a point, the triangles as the PS2's strips, made
-once its grid is known; each draw hands Noktus the points' places and normals when they've moved, and Noktus blends them between ticks. The Options screen's Display page has the Cloth row (Original, Enhanced);
+once its grid is known; each draw hands Noktus the points' places and normals when they've moved, and Noktus blends them between ticks. The Options screen's Display page has the Physics row (Original, Enhanced; Cloth before 2026-12-09, renamed as it covers the wind too);
 Enhanced is the default (the owner, 2026-12-02). Every earlier build saved "original" on its first start, so a setting saved before turns
 to Enhanced once, saved with the marker `video.cloth_enhanced_once`; Original chosen after that stays.
 

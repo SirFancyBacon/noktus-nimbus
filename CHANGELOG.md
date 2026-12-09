@@ -53,6 +53,7 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Changed
 
+- Options, Display: Cloth is now Physics (it covers how cloth moves in the wind too), and Vegetation's choices are Original and Enhanced.
 - For modders: in a mod model's leaf material (`extras.foliage`), the blue of its occlusion-roughness-metal picture is now the leaf's
   thickness, how little light passes through it (0 thin, 1 none), in place of its metal, which leaves were never drawn with.
 - Enhanced cloth sways in the same gusts as the grass: a gust sweeping across a field lifts the laundry and the cloaks it passes as it
@@ -83,6 +84,10 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Fixed
 
+- Small shadows (the forest's ivy's) no longer pop in as you come near: the sun's sharper near shadows fade in over a stretch.
+- Generated plants standing in for the game's billboards (the forest's grass tufts) no longer turn to face the camera as you walk round
+  them; and the forest's vines, moss and ivy no longer darken the rock behind them in blocky smudges (ambient occlusion took the thin
+  vines for walls).
 - In Wise Owl Forest the trees' trunks cast their whole shadows, a little shorter, rather than shadows cut off square partway up; the
   canopy still leaves the floor its sun.
 - In the dungeons, plants' shadows no longer show on the faces of ledges they stand behind, as stripes running down into the floor (Wise

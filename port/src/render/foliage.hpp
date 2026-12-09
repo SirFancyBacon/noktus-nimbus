@@ -42,4 +42,19 @@ private:
 /** Whether the surface being drawn is a volume of leaves (Volume). */
 bool InVolume();
 
+/** Around a strand's draws (a vine, moss, ivy): thin as they are, so never in ambient occlusion's depth (Noktus's MeshDraw::thin). Restored after. */
+class Thin {
+public:
+    Thin();
+    ~Thin();
+    Thin(const Thin &) = delete;
+    Thin &operator=(const Thin &) = delete;
+
+private:
+    bool previous;
+};
+
+/** Whether the surface being drawn is thin (Thin). */
+bool InThin();
+
 } // namespace dc::render::foliage

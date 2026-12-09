@@ -153,6 +153,8 @@ def make_strand(name: str, kind: dict, out: Path) -> dict:
     # A garland's moss hangs straight down the world however its card lies ("hangs"); its leaves sway, each of itself, by a share of its
     # card's length, its picture of so many cells each way ("strand_sway").
     markers = [('hangs', [0.0, 0.0, 0.0], 1.0)] if kind.get('hangs') else []
+    # Thin as it is: kept out of ambient occlusion's depth, which takes it for a wall ("thin").
+    markers += [('thin', [0.0, 0.0, 0.0], 1.0)]
     markers += [('strand_sway', [kind['sway'][0], 0.0, 0.0], float(kind['sway'][1]))] if 'sway' in kind else []
     gltf.write(folder / 'crown.gltf', materials, [gltf.Level('lod0', [(leaves.arrays(), 0)] + [(s.arrays(), i + 1) for i, s in enumerate(stems)])],
                markers=markers or None)

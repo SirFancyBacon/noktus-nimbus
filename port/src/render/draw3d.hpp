@@ -336,6 +336,22 @@ struct Draw3DReplacement {
 };
 
 /**
+ * Around a billboard frame's draw: the matrix its visual's stand-in draws with (Draw3DStandIn), the frame's own, not the one turned to the eye
+ * that its card is drawn with, so a model in a card's place doesn't turn as the camera goes round it. Restored after.
+ */
+class StandInMatrixScope {
+public:
+    explicit StandInMatrixScope(const float model[4][4]);
+    ~StandInMatrixScope();
+    StandInMatrixScope(const StandInMatrixScope &) = delete;
+    StandInMatrixScope &operator=(const StandInMatrixScope &) = delete;
+
+private:
+    const float (*previous)[4];
+    float matrix[4][4];
+};
+
+/**
  * What draws in place of some of a visual's strips (those stood_in), where it wants to: generated vegetation in place of the game's cutout
  * cards (game/crowns.hpp). Asked each draw, the visual's own draw as it comes, at the frame's matrix; drawn after the visual's other strips.
  */

@@ -313,6 +313,20 @@ void Draw3DCheckFrameLighting(const char *name, bool attr_use_color, bool attr_b
 
 // The VU1 header's PRMODE: TME only when lit (not on shadow passes, not with unlit), IIP off on
 // shadow passes, FGE when the frame takes fog and it is not a shadow pass, ABE always.
+namespace {
+// The matrix a stand-in draws with in place of its visual's (StandInMatrixScope); none, the visual's. Game thread.
+const float (*g_stand_in_matrix)[4] = nullptr;
+} // namespace
+
+StandInMatrixScope::StandInMatrixScope(const float model[4][4]) : previous(g_stand_in_matrix) {
+    std::memcpy(matrix, model, sizeof(matrix));
+    g_stand_in_matrix = matrix;
+}
+
+StandInMatrixScope::~StandInMatrixScope() {
+    g_stand_in_matrix = previous;
+}
+
 void Draw3DDrawVisual(const Draw3DVisual &visual, const float model[4][4], const RenderInfo &info,
                       [[maybe_unused]] int program) {
     if (visual.replacement) {
@@ -360,7 +374,9 @@ void Draw3DDrawVisual(const Draw3DVisual &visual, const float model[4][4], const
 
     static const float kWhite[4] = {1.0f, 1.0f, 1.0f, 1.0f};
     uint32_t           base_flags = constants.flags;
-    const bool         stood_in = visual.stand_in && visual.stand_in->Drawing(model, info);
+    // A billboard's stand-in stands as its frame does (StandInMatrixScope), not turned to the eye.
+    const float(*const stand_model)[4] = g_stand_in_matrix != nullptr ? g_stand_in_matrix : model;
+    const bool         stood_in = visual.stand_in && visual.stand_in->Drawing(stand_model, info);
     size_t             strip_run_index = 0;
     for (size_t strip_index = 0; strip_index < visual.strips.size();) {
         const Draw3DStrip *strip_ptr = nullptr;
@@ -499,7 +515,7 @@ void Draw3DDrawVisual(const Draw3DVisual &visual, const float model[4][4], const
         }
     }
     if (stood_in) {
-        visual.stand_in->Draw(model, info, program);
+        visual.stand_in->Draw(stand_model, info, program);
     }
     if (unkeyed) {
         render::SetInterpKey(0);

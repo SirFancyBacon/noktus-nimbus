@@ -7,7 +7,7 @@ leaf and piece of bark and build every model from parameters and seeds, so the r
 game's, worked out from its maps as they load. They come in the **Generated Vegetation** pack (`port/datapacks/generated_vegetation`, on
 by default since 2026-12-09, the owner's choice), whose `gameplay/visuals/vegetation.json` says which of the game's pictures are what plants.
 
-Options, Display, **Vegetation** switches between them at once: Generated (the default) draws the pack's plants, Original the game's own
+Options, Display, **Vegetation** switches between them at once: Enhanced (the default) draws the pack's plants, Original the game's own
 flat cards in their place (`video.vegetation`; the plants stay made, so switching back costs nothing). The grass has its own rows on
 Quality. With the pack off in the launcher's Mods page, the row changes nothing.
 
@@ -244,7 +244,10 @@ them, the same way):
   (u across, v from tip to base), each swaying of itself ("Swaying"); a `hangs` marker for an `each_card` model whose +x is laid straight
   down the world (the piece's -y) rather than across the card, so what hangs from a strand hangs as it would (turning to the card's own
   across only as the card nears upright); a `strand_sway` marker for an `each_card` model's leaves swaying, each of itself, by its x (a
-  share of its card's length), its picture of its size's cells each way.
+  share of its card's length), its picture of its size's cells each way; a `thin` marker for a strand thin as it is (a vine, moss, ivy),
+  kept out of ambient occlusion's depth, which took a vine for a wall and darkened the rock behind it (`render::foliage::Thin`,
+  `MeshDraw::thin`). A plant standing in for one of the game's billboards (a card turned to face the eye) stands as its frame does, never
+  turning with the camera (`render::StandInMatrixScope`).
 
 Read at start-up from the highest-priority pack holding one; the game ships none, so without the pack its crowns are the game's. A pack may
 make its own crowns, or other trees' rules, as one document replacing the pack's.

@@ -1105,6 +1105,7 @@ bool Prepare(Mirror &mirror, const gfx::MeshConstants &constants, const gfx::Tex
         scene.draw.foliage = true;
         scene.draw.volume = foliage::InVolume();
     }
+    scene.draw.thin = foliage::InThin();
     if (const std::optional<sway::Shape> shape = sway::Wanted()) {
         scene.draw.sway = {.on = true,
                            .base = {shape->base[0], shape->base[1], shape->base[2]},

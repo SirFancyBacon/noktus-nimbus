@@ -357,6 +357,12 @@ struct MeshDraw {
      */
     bool                 volume = false;
     /**
+     * Thin as it is (a vine's stem, a strand of moss, a leaf of ivy): never in ambient occlusion's depth, solid or a volume, which takes what's
+     * in it for a wall as thick as it's deep and darkens what's behind it within its radius, a dark halo on the rock behind a vine; it still
+     * takes the occlusion of what's around it.
+     */
+    bool                 thin = false;
+    /**
      * Lit, in the scene: how much of each light's highlight off its surface it shows (0 none, 1 a non-metal's, as glTF's metallic-roughness
      * model has it: a sheen on a leaf, a blade of grass), at its roughness, where the light reaches it.
      */

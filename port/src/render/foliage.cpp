@@ -9,6 +9,7 @@ namespace {
 
 bool g_foliage = false; // game thread
 bool g_volume = false;  // game thread
+bool g_thin = false;    // game thread
 
 } // namespace
 
@@ -42,6 +43,18 @@ Volume::~Volume() {
 
 bool InVolume() {
     return g_volume;
+}
+
+Thin::Thin() : previous(g_thin) {
+    g_thin = true;
+}
+
+Thin::~Thin() {
+    g_thin = previous;
+}
+
+bool InThin() {
+    return g_thin;
 }
 
 } // namespace dc::render::foliage

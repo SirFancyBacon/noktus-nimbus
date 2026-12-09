@@ -876,14 +876,15 @@ TEST(PlatformConfig, TextFontIsNoLongerWritten) {
     ASSERT_EQ(ConfigSerialize(config).find("text_font"), std::string::npos);
 }
 
-// Vegetation: Generated unless the file says Original, and saved as it's set.
-TEST(PlatformConfig, VegetationIsGeneratedUnlessOriginal) {
-    EXPECT_TRUE(ConfigParse("{}").generated_vegetation);
-    EXPECT_FALSE(ConfigParse(R"({"video": {"vegetation": "original"}})").generated_vegetation);
-    EXPECT_TRUE(ConfigParse(R"({"video": {"vegetation": "generated"}})").generated_vegetation);
+// Vegetation: Enhanced unless the file says Original, and saved as it's set.
+TEST(PlatformConfig, VegetationIsEnhancedUnlessOriginal) {
+    EXPECT_TRUE(ConfigParse("{}").enhanced_vegetation);
+    EXPECT_FALSE(ConfigParse(R"({"video": {"vegetation": "original"}})").enhanced_vegetation);
+    EXPECT_TRUE(ConfigParse(R"({"video": {"vegetation": "enhanced"}})").enhanced_vegetation);
+    EXPECT_TRUE(ConfigParse(R"({"video": {"vegetation": "generated"}})").enhanced_vegetation) << "as earlier builds wrote it";
     Config config = ConfigParse("{}");
-    config.generated_vegetation = false;
-    EXPECT_FALSE(ConfigParse(ConfigSerialize(config)).generated_vegetation);
+    config.enhanced_vegetation = false;
+    EXPECT_FALSE(ConfigParse(ConfigSerialize(config)).enhanced_vegetation);
 }
 
 } // namespace dc::test

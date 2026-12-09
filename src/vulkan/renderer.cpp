@@ -4088,7 +4088,7 @@ private:
     bool Occludes(const Tick &tick, std::uint32_t command, std::size_t index) const {
         const Tick::MeshRecord &record = tick.meshes[index];
         return occluding_ && index < kMostObjects && tick.passes[command] != Pass::Sky && Reflected(record, false) &&
-               (record.classed.draw_class != DrawClass::Cutout || record.draw.volume) && record.view == occlusion_view_ &&
+               (record.classed.draw_class != DrawClass::Cutout || record.draw.volume) && !record.draw.thin && record.view == occlusion_view_ &&
                record.projection == occlusion_projection_;
     }
 
