@@ -145,6 +145,26 @@ def paint_blade(seed: int, kind: Blade, size: int = 256, supersample: int = 2) -
     return Picture(color_out, normal_out, orm)
 
 
+def _cells(h: int, w: int, size: float, rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray]:
+    """Polygonal cells over h by w pixels, about size pixels across (a jittered grid's Voronoi cells, as a leaf's veins net it into areoles):
+    for each pixel, how far it lies inside its cell from the nearest edge, in pixels, and how far from its cell's own point."""
+    rows, cols = int(np.ceil(h / size)) + 4, int(np.ceil(w / size)) + 4
+    points = rng.random((rows, cols, 2)).astype(np.float32)
+    ys, xs = np.mgrid[0:h, 0:w].astype(np.float32)
+    row, col = np.floor(ys / size).astype(np.int32), np.floor(xs / size).astype(np.int32)
+    first = np.full((h, w), np.inf, np.float32)
+    second = np.full((h, w), np.inf, np.float32)
+    # Five cells each way: a point jittered over its whole cell can be nearer, as the second nearest, from two cells away.
+    for dy in (-2, -1, 0, 1, 2):
+        for dx in (-2, -1, 0, 1, 2):
+            r, c = row + dy, col + dx
+            point = points[np.clip(r + 2, 0, rows - 1), np.clip(c + 2, 0, cols - 1)]
+            d = np.hypot(xs - (c + point[..., 1]) * size, ys - (r + point[..., 0]) * size)
+            second = np.where(d < first, first, np.minimum(second, d))
+            first = np.minimum(first, d)
+    return 0.5 * (second - first), first
+
+
 @dataclass
 class BroadLeaf:
     """A broad leaf's picture (a forest floor plant's): widest near halfway, rounding to a short point, a pale midrib and side veins curving to
@@ -155,7 +175,9 @@ class BroadLeaf:
     rib: tuple[int, int, int] = (118, 132, 70)
     veins: int = 9                # each side
     mottle: float = 0.45          # how much lighter its light patches
-    vein_depth: float = 0.45      # how much darker its side veins
+    vein_light: float = 0.35      # how far its veins go towards the rib's colour
+    net_cells: float = 9.0        # the coarser net of veins: meshes across its width
+    areoles: float = 30.0         # the small cells inside them, across its width
     roughness: float = 0.45
 
 
@@ -188,24 +210,32 @@ def paint_broad_leaf(seed: int, kind: BroadLeaf, size: int = 256, supersample: i
     broad, fine = field(w // 10), field(w // 40)
     patches = np.clip(0.5 * broad + 0.25, 0.0, 1.0)
     colour = colour * (1.0 + kind.mottle * patches[..., None]) * (1.0 + 0.14 * fine[..., None])
-    height = (1.0 - across ** 2) * 0.5 + 0.03 * fine          # its blade a little uneven between the veins
-    # Side veins: from the midrib out and up towards the tip, sunk; finer ones netted between them.
+    height = (1.0 - across ** 2) * 0.5 + 0.02 * fine          # its blade a little uneven
+    # Its veins, as a leaf's are: side veins from the midrib out and up towards the tip; between them a coarser net of smaller veins, and in
+    # each mesh of that net small polygonal cells (areoles) bounded by the finest; each cell a little domed between its sunk veins.
     vein = np.zeros_like(u)
     for n in range(kind.veins):
         start = 0.08 + 0.8 * (n + rng.uniform(0.2, 0.6)) / kind.veins
         along = v - start - np.abs(u) * 1.6 * (1.0 - 0.4 * across)   # rising from the rib as it goes out
-        vein = np.maximum(vein, np.clip(1.0 - np.abs(along) * h / 4.0, 0, 1) * (across < 0.92))
-    net = np.clip(1.0 - np.abs(field(max(1, w // 64))) * 3.0, 0.0, 1.0) * (across < 0.9)
+        vein = np.maximum(vein, np.clip(1.5 - np.abs(along) * h / 3.0, 0, 1) * (across < 0.94))
+    inside = (across < 0.95) * (v > 0.07)
+    coarse_edge, _ = _cells(h, w, w / kind.net_cells, rng)
+    fine_edge, fine_middle = _cells(h, w, w / kind.areoles, rng)
+    net = np.clip(1.0 - coarse_edge / (0.006 * w), 0.0, 1.0) * inside
+    areole = np.clip(1.0 - fine_edge / (0.0035 * w), 0.0, 1.0) * inside
+    dome = np.clip(fine_edge / (0.012 * w), 0.0, 1.0) * inside
     on_rib = np.clip(0.012 * w * (1.2 - v) - np.abs(u) * w + 0.5, 0, 1) * (v < 0.97)
-    # Darker at its rim, where the blade thins.
+    veins = np.maximum(vein, np.maximum(0.75 * net, 0.5 * areole))
+    # Darker at its rim, where the blade thins; its veins a little lighter than the blade, its cells a little lighter in their middles.
     rim = np.clip((across - 0.8) * 5.0, 0.0, 1.0)
-    colour = colour * (1.0 - kind.vein_depth * vein[..., None]) * (1.0 - 0.12 * net[..., None]) * (1.0 - 0.3 * rim[..., None])
+    colour = colour * (1.0 + 0.06 * dome[..., None]) * (1.0 - 0.3 * rim[..., None])
+    colour = colour + (rib - colour) * (kind.vein_light * veins)[..., None]
     colour = colour + (rib - colour) * on_rib[..., None]
-    height = height - 0.25 * vein - 0.06 * net + 0.25 * on_rib
+    height = height - 0.32 * vein - 0.12 * net - 0.06 * areole + 0.04 * dome + 0.25 * on_rib
     normal = normal_from_height(height * alpha, alpha, strength=w / 14.0)
-    occlusion = np.clip(0.65 + 0.35 * leaf_v - 0.2 * vein - 0.08 * net, 0, 1)
-    # Its sheen broken up: rougher in the veins and the patches, smoother on the rib.
-    roughness = np.clip(kind.roughness + 0.12 * vein + 0.06 * net + 0.08 * broad - 0.1 * on_rib, 0.2, 1.0)
+    occlusion = np.clip(0.65 + 0.35 * leaf_v - 0.15 * vein - 0.1 * net - 0.06 * areole, 0, 1)
+    # Its sheen broken up: rougher in the veins and the patches, smoother on the rib and the cells' domes.
+    roughness = np.clip(kind.roughness + 0.1 * veins + 0.08 * broad - 0.06 * dome - 0.1 * on_rib, 0.2, 1.0)
     colour = _downsample(colour, supersample)
     alpha = _downsample(alpha, supersample)
     normal = _downsample(normal, supersample)

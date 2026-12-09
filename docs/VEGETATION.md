@@ -143,9 +143,11 @@ the forest's cards are):
   cards stand) and bending a little to their tips (`PalmCrown` with no `hub` marker: no trunk under it). 288 triangles at `lod0`, 96 at
   `lod1`.
 - **Broad-leaved plant** (`vegetation/broad_leaf/crown.gltf`): as the game's, a fan of long leaves rising near upright from the ground
-  (`Rosette`), each widest near halfway and rounding to a short point: a pale midrib, sunk side veins with a fine net between them, lighter
-  patches broad and fine, a darker rim, its blade a little uneven, rougher in its veins and patches so its highlight breaks up
-  (`paint_broad_leaf`, 256 a side). 336 triangles at `lod0`.
+  (`Rosette`), each widest near halfway and rounding to a short point, veined as a leaf is: a pale midrib, sunk side veins curving towards
+  its tip, a coarser net of smaller veins between them and, in each of its meshes, small polygonal cells (areoles) bounded by the finest
+  (`_cells`: a jittered grid's Voronoi cells, two sizes), each a little domed, the veins a little lighter than the blade; lighter patches
+  broad and fine, a darker rim, rougher in its veins and patches so its highlight breaks up (`paint_broad_leaf`, 512 wide). 336 triangles
+  at `lod0`.
 - **Bushes along its ledges** (`vegetation/forest_bush/crown.gltf`): Matataki's dome of broader leaves in the game's dark blue-green,
   each a cell of the rows along the rooms' edges. 924 triangles at `lod0`.
 

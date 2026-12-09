@@ -97,7 +97,7 @@ def make_palm(name: str, kind: dict, out: Path) -> dict:
 def make_rosette(name: str, kind: dict, out: Path) -> dict:
     folder = out / 'vegetation' / name
     folder.mkdir(parents=True, exist_ok=True)
-    blade = paint_broad_leaf(kind['seeds']['blade'], kind['leaf'], size=256) if 'leaf' in kind else paint_blade(kind['seeds']['blade'], kind['blade'], size=128)
+    blade = paint_broad_leaf(kind['seeds']['blade'], kind['leaf'], size=512) if 'leaf' in kind else paint_blade(kind['seeds']['blade'], kind['blade'], size=128)
     materials = [gltf.Material('blades', blade, cutout=True, double_sided=True, foliage=True, transmission=0.25)]
     levels, notes = [], {}
     for level in (0, 1):
