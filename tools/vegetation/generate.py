@@ -99,9 +99,11 @@ STRANDS = {
                                                                          pointed=0.85),
                                                          size=256),
                    'seeds': {'leaf': 83, 'strand': 84}, 'bark': Bark(light=(96, 86, 52), dark=(36, 30, 18), moss=(70, 84, 44), ridges=3)},
+    # In the forest's dark, moody tones (the owner, 2026-12-09): a dark woody stem with a mossy green one wound round it.
     'twisted_vine': {'build': lambda seed: twisted_vine(seed, TwistedVine()),
-                     'leaf': lambda seed: paint_blade(seed, Blade(light=(70, 150, 120), dark=(14, 40, 30), edge=(110, 170, 140)), size=128),
-                     'seeds': {'leaf': 85, 'strand': 86}, 'bark': Bark(light=(176, 146, 72), dark=(70, 52, 22), moss=(150, 126, 60), ridges=3)},
+                     'leaf': lambda seed: paint_blade(seed, Blade(light=(40, 98, 78), dark=(8, 28, 22), edge=(64, 120, 96)), size=128),
+                     'seeds': {'leaf': 85, 'strand': 86}, 'bark': Bark(light=(84, 60, 42), dark=(26, 18, 12), moss=(52, 66, 30), ridges=3),
+                     'bark2': Bark(light=(62, 92, 40), dark=(16, 30, 12), moss=(74, 104, 44), ridges=4)},
     'ivy': {'build': lambda seed: ivy_patch(seed, IvyPatch(leaves=40, leaf_length=(0.15, 0.27), shade=(0.5, 0.9))),
             'leaf': lambda seed: paint_ivy_leaves(seed, IvyLeaf(light=(92, 118, 46), dark=(20, 34, 10), vein=(128, 146, 76)), size=256),
             'seeds': {'leaf': 87, 'strand': 88}, 'bark': Bark(light=(70, 62, 40), dark=(28, 24, 16), moss=(56, 70, 34), ridges=4)},
@@ -134,12 +136,14 @@ def make_strand(name: str, kind: dict, out: Path) -> dict:
     folder.mkdir(parents=True, exist_ok=True)
     leaf = kind['leaf'](kind['seeds']['leaf'])
     leaves, stems, note = kind['build'](kind['seeds']['strand'])
-    wood = bark(kind['seeds']['strand'], kind['bark'], size=256)
+    stems = stems if isinstance(stems, list) else [stems]
+    barks = [kind['bark']] + ([kind['bark2']] if 'bark2' in kind else [])
     baked_occlusion(leaves, leaf)
-    materials = [gltf.Material('leaves', leaf, cutout=True, double_sided=True, foliage=True, transmission=0.3),
-                 gltf.Material('stem', wood, cutout=False, double_sided=False)]
+    materials = [gltf.Material('leaves', leaf, cutout=True, double_sided=True, foliage=True, transmission=0.3)]
+    materials += [gltf.Material('stem' if i == 0 else f'stem{i + 1}', bark(kind['seeds']['strand'] + i, barks[min(i, len(barks) - 1)], size=256), cutout=False,
+                                double_sided=False) for i in range(len(stems))]
     # A garland's moss hangs straight down the world however its card lies ("hangs").
-    gltf.write(folder / 'crown.gltf', materials, [gltf.Level('lod0', [(leaves.arrays(), 0), (stems.arrays(), 1)])],
+    gltf.write(folder / 'crown.gltf', materials, [gltf.Level('lod0', [(leaves.arrays(), 0)] + [(s.arrays(), i + 1) for i, s in enumerate(stems)])],
                markers=[('hangs', [0.0, 0.0, 0.0], 1.0)] if kind.get('hangs') else None)
     return {'lod0': {'triangles': note['triangles']}}
 

@@ -82,6 +82,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Fixed
 
+- In the dungeons, plants' shadows no longer show on the faces of ledges they stand behind, as stripes running down into the floor (Wise
+  Owl Forest's vines, the game's own and the Generated Vegetation pack's).
 - Grass no longer shines pale in the colour of the sky under a low sun (Matataki's misty dusk): its sheen keeps the blades' colour and
   barely rises at a glancing look. It also stands twice as far round you before thinning out, so it no longer pops in close where it's
   sparse.

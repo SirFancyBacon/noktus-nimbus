@@ -17,7 +17,9 @@ from .palm import _cells, _strip
 
 
 def _tube(mesh: Mesh, centre, radius: float, rings: int, sides: int) -> None:
-    """A tube along centre(t) (t 0 to 1), its uvs round it and along it."""
+    """A tube along centre(t) (t 0 to 1), its uvs round it once and along it as many times as its length is round it (a whole number, so a
+    strand's lengths join): its bark keeps its proportions, its ridges and cracks as fine along it as round it."""
+    repeats = max(1, round(1.0 / (2.0 * math.pi * radius)))
     rows = []
     for r in range(rings + 1):
         t = r / rings
@@ -33,7 +35,7 @@ def _tube(mesh: Mesh, centre, radius: float, rings: int, sides: int) -> None:
         for k in range(sides + 1):
             a = 2.0 * math.pi * k / sides
             n = side * math.cos(a) + other * math.sin(a)
-            row.append(mesh.add(c + n * radius, n, (k / sides, t), (t, 0.0), 1.0))
+            row.append(mesh.add(c + n * radius, n, (k / sides, t * repeats), (t, 0.0), 1.0))
         rows.append(row)
     for r in range(rings):
         for k in range(sides):
@@ -425,16 +427,17 @@ def spray(seed: int, kind: Spray) -> tuple[Mesh, Mesh, dict]:
 
 @dataclass
 class TwistedVine:
-    """A length of the game's twisted vine: two thin stems twisting loosely round each other up y, unevenly, crossing and parting, the pair
-    wandering a little; now and then a burst of narrow spiky leaves springing from them, fanning up and down. Each stem ends where the other
-    begins, at the same distance apart and the same way, so lengths join."""
+    """A length of the game's twisted vine: two stems twisting loosely round each other up y, unevenly, crossing and parting, the pair
+    wandering a little, a woody one and a thinner mossy one wound round it; now and then a burst of narrow spiky leaves springing from them,
+    fanning up and down. Each stem ends where it began, at the same distance apart and the same way, so lengths join, each stem its own."""
 
     stems: int = 2
-    turns: float = 1.5         # a multiple of a half: each stem ends where the other begins (two stems)
+    turns: float = 1.0         # whole turns: each stem ends where it began, so the woody one runs on as itself
     gap: float = 0.022         # how far apart they twist, on average
     part: float = 0.6          # how much the gap opens and closes along a length
     wander: float = 0.025      # how far the pair strays from the card's middle line
     stem_radius: float = 0.0115
+    mossy_radius: float = 0.0085   # the mossy stem's
     rosettes: int = 2
     rosette_leaves: tuple[int, int] = (12, 15)
     leaf_length: tuple[float, float] = (0.13, 0.24)
@@ -442,11 +445,11 @@ class TwistedVine:
     shade: tuple[float, float] = (0.65, 1.0)
 
 
-def twisted_vine(seed: int, kind: TwistedVine) -> tuple[Mesh, Mesh, dict]:
-    """A length of twisted vine: its leaves' mesh and its stems'."""
+def twisted_vine(seed: int, kind: TwistedVine) -> tuple[Mesh, list[Mesh], dict]:
+    """A length of twisted vine: its leaves' mesh and its stems' (the woody one's, the mossy one's)."""
     rng = np.random.default_rng(seed)
     shades = np.random.default_rng(seed + 1000)
-    leaves, stems = Mesh(), Mesh()
+    leaves, woody, mossy = Mesh(), Mesh(), Mesh()
     # Each a whole number of waves over the length, so every length's ends are alike and a chain runs on without a step; the gap and the
     # wander level at the ends, so a card whose v runs the other way joins as smoothly.
     swirl = rng.uniform(0.0, 2.0 * math.pi)
@@ -461,9 +464,9 @@ def twisted_vine(seed: int, kind: TwistedVine) -> tuple[Mesh, Mesh, dict]:
         gap = kind.gap * (1.0 - kind.part * math.cos(4.0 * math.pi * t))
         return middle(t) + gap * np.array([math.cos(phase + turn), 0.0, math.sin(phase + turn)])
 
-    for s_ in range(kind.stems):
+    for s_, (mesh, radius) in enumerate(((woody, kind.stem_radius), (mossy, kind.mossy_radius))):
         phase = 2.0 * math.pi * s_ / kind.stems
-        _tube(stems, lambda t, phase=phase: stem_at(t, phase), kind.stem_radius, 16, 4)
+        _tube(mesh, lambda t, phase=phase: stem_at(t, phase), radius, 16, 4)
     # Bursts at uneven heights, one in each half.
     heights = [rng.uniform(0.12 + 0.5 * r, 0.38 + 0.5 * r) for r in range(kind.rosettes)]
     for t in heights:
@@ -478,4 +481,4 @@ def twisted_vine(seed: int, kind: TwistedVine) -> tuple[Mesh, Mesh, dict]:
             out = np.array([math.cos(heading), 0.0, math.sin(heading)])
             w = kind.leaf_width * length
             _strip(leaves, points, [w, 0.9 * w, 0.2 * w], 0.3, out, [0.3, 0.6, 1.0], [0.6, 0.8, 1.0], float(shades.uniform(*kind.shade)))
-    return leaves, stems, {'triangles': leaves.triangles + stems.triangles}
+    return leaves, [woody, mossy], {'triangles': leaves.triangles + woody.triangles + mossy.triangles}

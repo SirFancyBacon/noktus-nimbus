@@ -218,6 +218,10 @@ someone to add later, but don't cater to them.
 12. **Dungeon map parts cast shadows,** with a check that rooms don't go too dark. **Only up to a height** (the owner, 2026-11-21, seeing only
     Toan cast: "chests and pillars ... keeping ceilings and overhangs out"): pillars, walls, chests and Atla cast below a height just above the
     player's head, and nothing above it does, so ceilings and overhangs never shade the floor (`MeshDraw::cast_up`, `cast_height`).
+    A surface turned away from the sun takes none of its shadow there (the owner, 2026-12-09: plants' shadows striped Wise Owl Forest's ledge
+    faces): the maps' smoothed normals light a ledge's face as if it faced the sun, and its shadow lookup ran back through rock that, above
+    the cut, casts nothing, finding the plants standing behind it. Characters keep their own shadow past their shadow line (draw2d.frag,
+    LinearLight).
 13. **Dungeons' and interiors' painted surfaces are lit by real light** (the owner, 2026-11-16, choosing "Light the painted surfaces" over darkening
     them by a fixed share), so real shadows fall on them as in the towns. This replaces decision 1's "real light only on characters and moving
     things" for interiors, and the dungeons' self-lit (`__C`) floors are lit too. Their look changes more: what's painted (interiors' furniture

@@ -529,6 +529,8 @@ float Highlight(vec3 normal, vec3 from_eye, vec3 to_light, float roughness, bool
 vec3 LinearLight(out vec3 highlight) {
     // The ambient and each light's intensity come worked out for the draw (ObjectConstants), the same for all its pixels.
     const vec3 map = MapSurface();
+    // The surface's own facing, from its place across the screen (its derivatives here, while every pixel of the quad runs this).
+    const vec3 face_eye = cross(dFdx(v_eye), dFdy(v_eye));
     const bool foliage = (object.flags & kObjectFoliage) != 0u;
     // Light through a leaf, as much as its thickness lets: a thin blade's glows, its midrib's and a twig's hardly (the plant's map's blue).
     const float through = kFoliageThrough * (1.0 - map.z);
@@ -546,7 +548,18 @@ vec3 LinearLight(out vec3 highlight) {
     const uint  shadowed = object.light_count >> 8;
     const bool  any_shadowed = shadowed != 0u && (object.flags & kObjectInScene) != 0u;
     float       covered = 0.0;
-    const float sun = any_shadowed ? SunReaches(mat3(point_lights.view) * normal, covered) : 1.0;
+    float       sun = any_shadowed ? SunReaches(mat3(point_lights.view) * normal, covered) : 1.0;
+    // A surface turned away from the sun (its own face, whatever its smoothed normals say: the game's maps round a ledge's edge into its face)
+    // takes no shadow where the world doesn't cast its own (the dungeons' maps cast only below a height): its shadow map lookup runs back
+    // through the solid ground behind it and finds what stands there, vines rooted behind a ledge striping its face (the owner, 2026-12-09,
+    // with the game's own cards as with the pack's).
+    // Not a character's (kObjectContact): a coarse model's smoothed normals past its shadow line want its own shadow.
+    if (any_shadowed && placed && !foliage && (object.flags & kObjectContact) != 0u && point_lights.world_casts == 0u && dot(face_eye, face_eye) > 1e-20) {
+        const vec3  facing_eye = dot(face_eye, v_eye) > 0.0 ? -face_eye : face_eye;
+        const vec3  face = normalize(transpose(mat3(point_lights.view)) * facing_eye);
+        const float to_sun = dot(face, -object.light_direction[findLSB(shadowed)].xyz);
+        sun = mix(1.0, sun, smoothstep(-0.05, 0.05, to_sun));
+    }
     // The contact shadows hold what stands there to the ground only where the sun's shadow map doesn't: past the shadow distance, or with no shadow
     // map. Where it reaches, what stands there casts its real shadow, and a contact shadow beside it read as a dark disc round the feet, in full sun
     // (taking the sun's light) and at dawn and night (the sky's ambient then most of the light) alike (the owner's looks, 2026-11-16). They take from
