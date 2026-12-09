@@ -28,13 +28,14 @@ house's sets for the times of day share their maps ("../" naming another set's f
 
 ## Drawn by the game
 
-A texture's maps go with it: its document names them as it loads (`PortDecodedTexture::surface_maps`), and they're read into Noktus as
-the texture is made, while the scene loads (`NoktusTextureSurfaceMaps`), shared by every texture of the same bake and gone with the last of
+A texture's maps go with it: its document names them as it loads (`PortDecodedTexture::surface_maps`), and they're read into Noktus as the
+texture is made, while the scene loads (`NoktusTextureSurfaceMaps`), shared by every texture of the same bake and gone with the last of
 them. A lit strip's draw hands Noktus its texture's maps (`render/surface_detail.hpp`, `noktus::MeshDraw::detail_normal`,
 `detail_occlusion`). With surface detail off as a texture is made, its maps are read the first time it's drawn with it on. Noktus tilts the
 surface's light by the normal map at strength 0.5, its tangent frame taken from the triangle's place and uvs across the screen (no tangents
-stored), and takes the ambient down by the occlusion map, in the game's lighting and in linear light alike. BC4 and BC5 are drawn as they
-are where the GPU has BC formats; elsewhere Noktus unpacks them as they come.
+stored) and turned to run along u and v whichever way the surface faces the screen, and takes the ambient down by the occlusion map, in the
+game's lighting and in linear light alike. BC4 and BC5 are drawn as they are where the GPU has BC formats; elsewhere Noktus unpacks them as
+they come.
 
 Options, Quality, **Surface Detail** turns it on or off (`video.surface_detail`, on by default, not one of the Quality presets'), at once.
 `DC_SURFACE_DETAIL=0` turns it off whatever the Options say, for comparing. Data set up before it has no maps, and draws as before.

@@ -79,6 +79,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Fixed
 
+- Surface Detail's relief is no longer drawn inside out: stones, boards and plaster now stand out where their pictures are bright and sink
+  where dark, catching the light on the sunny side, as do the bumps of mods' models' normal maps.
 - The grass and plants no longer blow in the wind while the game is paused or in its menus; they go on from where they stopped.
 - Mods: a model's normal map is drawn as strong as its maker set it (glTF's scale), no longer at half strength.
 - Mods: a dungeon's map pieces replaced by a pack's models draw as the game's own: they kept losing Wise Owl Forest's ground transitions

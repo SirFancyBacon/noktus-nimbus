@@ -168,8 +168,12 @@ vec3 Normal() {
     }
     const vec3  down_side = cross(down, normal);
     const vec3  across_side = cross(normal, across);
-    const vec3  tangent = down_side * uv_across.x + across_side * uv_down.x;
-    const vec3  bitangent = down_side * uv_across.y + across_side * uv_down.y;
+    // The frame comes out as the screen's axes turn round the surface: on a surface facing the eye, with the screen's rows running down, it points
+    // against u and v, which drew every map's bumps as dents (the owner, 2026-12-08: "the normals are being rendered inverted"). Turned to point
+    // along them, whichever way the surface faces.
+    const float handed = dot(normal, cross(across, down)) < 0.0 ? -1.0 : 1.0;
+    const vec3  tangent = (down_side * uv_across.x + across_side * uv_down.x) * handed;
+    const vec3  bitangent = (down_side * uv_across.y + across_side * uv_down.y) * handed;
     const float largest = max(dot(tangent, tangent), dot(bitangent, bitangent));
     if (largest <= 1e-20) {
         return normal;
