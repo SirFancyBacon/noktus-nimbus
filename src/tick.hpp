@@ -298,11 +298,19 @@ struct Tick {
     std::span<const Vertex2D> FlatVertices(const FlatRecord &record) const { return std::span(flat_vertices).subspan(record.first_vertex, record.vertex_count); }
 };
 
-/** A tick's draws and blits as runs in one pass each, in order, into stretches. What was given between ticks isn't counted. */
+/**
+ * A tick's draws and blits as runs in one pass each, in order, into stretches. What was given between ticks isn't counted, nor the ground grass's
+ * draws, which the renderer adds of itself rather than being given.
+ */
 inline void PassStretches(const Tick &tick, std::vector<PassStretch> &stretches) {
     stretches.clear();
+    const auto own = [&](const Tick::Command &command) {
+        const Tick::Mesh *mesh = std::get_if<Tick::Mesh>(&command);
+        return mesh != nullptr && mesh->index < tick.meshes.size() && tick.meshes[mesh->index].grass;
+    };
     for (std::size_t i = 0; i < tick.commands.size(); i++) {
-        const bool draw = std::holds_alternative<Tick::Mesh>(tick.commands[i]) || std::holds_alternative<Tick::Flat>(tick.commands[i]);
+        const bool draw = (std::holds_alternative<Tick::Mesh>(tick.commands[i]) && !own(tick.commands[i])) ||
+                          std::holds_alternative<Tick::Flat>(tick.commands[i]);
         const bool copy = std::holds_alternative<Tick::Blit>(tick.commands[i]);
         if ((!draw && !copy) || !tick.passes[i]) {
             continue;

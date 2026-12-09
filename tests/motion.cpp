@@ -461,6 +461,17 @@ void Passes() {
     Check("a tick's passes run in order, with draws and blits counted", stretches.size() == 4 && is(0, noktus::Pass::TextureAnimation, 0, 1) &&
                                                                             is(1, noktus::Pass::Ground, 2, 0) && is(2, noktus::Pass::Characters, 1, 1) && is(3, noktus::Pass::Ground, 1, 0));
     Check("each command keeps its pass beside it, and one given between ticks has none", tick.passes.size() == tick.commands.size() && !tick.passes[0]);
+
+    // The ground grass's draws, which the renderer adds itself, are no draws given to it.
+    Tick grown;
+    grown.meshes.resize(3);
+    grown.meshes[1].grass = true;
+    grown.meshes[2].grass = true;
+    grown.Record(Tick::Mesh{0}, noktus::Pass::Ground);
+    grown.Record(Tick::Mesh{1}, noktus::Pass::Ground);
+    grown.Record(Tick::Mesh{2}, noktus::Pass::Ground);
+    noktus::PassStretches(grown, stretches);
+    Check("the grass's own draws aren't counted", stretches.size() == 1 && is(0, noktus::Pass::Ground, 1, 0));
 }
 
 int main() {
