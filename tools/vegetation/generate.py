@@ -65,7 +65,7 @@ KINDS['forest_bush'] = {'leaves': Leaves(light=(44, 78, 72), dark=(6, 16, 18), v
 PALMS = {
     'palm': {'frond': Frond(), 'crown': PalmCrown(shade=(0.75, 1.0)), 'seeds': {'frond': 5, 'crown': 9}, 'hub': True},
     'fern': {'frond': Frond(light=(66, 88, 48), dark=(12, 26, 10), rib=(84, 100, 54), leaflets=20, leaflet_width=0.045, angle=0.65, droop=0.06,
-                            pinnules=14, triangular=True, leaflet_jitter=0.12),
+                            pinnules=14, triangular=True, leaflet_jitter=0.12, roughness=0.8),
              'crown': PalmCrown(fronds=(7, 9), length=(0.9, 1.15), width=0.5, rise=(0.45, 0.95), droop=0.3, fold=0.15, segments=8, triangular=True,
                                 shade=(0.6, 0.85)),
              'seeds': {'frond': 21, 'crown': 22}, 'hub': False},

@@ -243,6 +243,10 @@ def leaf_clusters(seed: int, kind: Leaves, size: int = 1024, cells: int = 2, sup
         need = weight < 0.5
         filled = np.where(need[..., None], spread / np.maximum(spread_w, 1e-6)[..., None] * (spread_w > 1e-4)[..., None], filled)
         weight = np.where(need, (spread_w > 1e-4).astype(np.float32), weight)
+    # Further out, its mean colour: never black, which a far level's raised coverage would show as specks.
+    solid = alpha > 0.5
+    mean = colour[solid].mean(axis=0) if solid.any() else np.zeros(3, np.float32)
+    filled = np.where((weight < 0.5)[..., None], mean, filled)
 
     color_out = np.concatenate([linear_to_srgb(np.clip(filled, 0, 1)), alpha[..., None]], -1)
     normal_out = np.concatenate([normal * 0.5 + 0.5, np.ones_like(alpha)[..., None]], -1)

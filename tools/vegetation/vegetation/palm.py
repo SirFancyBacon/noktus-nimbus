@@ -31,7 +31,7 @@ class Frond:
     triangular: bool = False     # a fern's outline: its leaflets longest at its base, shorter to its tip (a palm's longest midway)
     leaflet_jitter: float = 0.5  # how unevenly its leaflets are spaced, of the space between them
     lobes_full: float = 0.3      # a fern's pinna this long (of the picture's width) or longer has all its pinnules; a shorter, fewer
-    roughness: float = 0.5
+    roughness: float = 0.5       # a fern's matte, a palm's waxier
 
 
 def frond_taper(t: float) -> float:
@@ -137,6 +137,8 @@ def paint_frond(seed: int, kind: Frond, size: int = 512, supersample: int = 2) -
             t = 0.05 + 0.93 * (n + rng.uniform(0.0, kind.leaflet_jitter)) / kind.leaflets   # where along the rib it leaves
             if kind.triangular:
                 reach = 0.5 * frond_taper(t) * rng.uniform(0.9, 1.0)   # inside its strip, as a leaflet angled up reaches a narrower row
+                if t > 0.9:
+                    continue   # its tip a bare point: segments there come out as specks on so narrow a strip
             else:
                 reach = 0.48 * math.sin(math.pi * min(t * 1.15, 1.0)) ** 0.6 * rng.uniform(0.85, 1.05)  # its length, of the width
             lean = kind.angle + rng.uniform(-0.1, 0.1)
@@ -198,12 +200,15 @@ def paint_frond(seed: int, kind: Frond, size: int = 512, supersample: int = 2) -
             height[sl] = np.where(take, fold, height[sl])
     # The midrib over them, tapering to the tip.
     rib_width = (0.012 * (1.0 - v) + 0.003) * w
-    on_rib = np.clip(rib_width - np.abs(u) * w + 0.5, 0, 1) * (v > 0.0) * (v < 0.99)
+    # A fern's ends where its last segments do: past them, its strip is so narrow the rib would show as specks.
+    on_rib = np.clip(rib_width - np.abs(u) * w + 0.5, 0, 1) * (v > 0.0) * (v < (0.9 if kind.triangular else 0.99))
     colour = colour * (1 - on_rib[..., None]) + rib * on_rib[..., None]
     alpha = np.maximum(alpha, on_rib)
     height = np.maximum(height, on_rib)
     occlusion = np.clip(1.0 - 0.4 * _blur(alpha, max(1, w // 200)) * (1.0 - height), 0.5, 1.0)
     normal = normal_from_height(height, alpha, strength=w / 48.0)
+    # Its sheen following its shape: a little rougher off the crowns of its leaflets and lobes (never smoother than its own).
+    roughness = _downsample(np.clip(kind.roughness + 0.1 * np.maximum(0.6 - height, 0.0), 0.2, 1.0), supersample)
     colour = _downsample(colour, supersample)
     alpha = _downsample(alpha, supersample)
     normal = _downsample(normal, supersample)
@@ -219,9 +224,13 @@ def paint_frond(seed: int, kind: Frond, size: int = 512, supersample: int = 2) -
         need = weight < 0.5
         filled = np.where(need[..., None], spread / np.maximum(spread_w, 1e-6)[..., None] * (spread_w > 1e-4)[..., None], filled)
         weight = np.where(need, (spread_w > 1e-4).astype(np.float32), weight)
+    # Further out, its mean colour: never black, which a far level's raised coverage would show (specks at a fern frond's tip).
+    solid = alpha > 0.5
+    mean = colour[solid].mean(axis=0) if solid.any() else np.zeros(3, np.float32)
+    filled = np.where((weight < 0.5)[..., None], mean, filled)
     color_out = np.concatenate([linear_to_srgb(np.clip(filled, 0, 1)), alpha[..., None]], -1)
     normal_out = np.concatenate([normal * 0.5 + 0.5, np.ones_like(alpha)[..., None]], -1)
-    orm = np.stack([occlusion, np.full_like(alpha, kind.roughness), np.zeros_like(alpha), np.ones_like(alpha)], -1)
+    orm = np.stack([occlusion, roughness, np.zeros_like(alpha), np.ones_like(alpha)], -1)
     return Picture(color_out, normal_out, orm, {'coverage': float(alpha.mean())})
 
 
