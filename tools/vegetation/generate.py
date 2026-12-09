@@ -101,7 +101,7 @@ STRANDS = {
                    'seeds': {'leaf': 83, 'strand': 84}, 'bark': Bark(light=(96, 86, 52), dark=(36, 30, 18), moss=(70, 84, 44), ridges=3)},
     'twisted_vine': {'build': lambda seed: twisted_vine(seed, TwistedVine()),
                      'leaf': lambda seed: paint_blade(seed, Blade(light=(70, 150, 120), dark=(14, 40, 30), edge=(110, 170, 140)), size=128),
-                     'seeds': {'leaf': 85, 'strand': 86}, 'bark': Bark(light=(134, 120, 60), dark=(52, 46, 20), moss=(96, 104, 44), ridges=3)},
+                     'seeds': {'leaf': 85, 'strand': 86}, 'bark': Bark(light=(176, 146, 72), dark=(70, 52, 22), moss=(150, 126, 60), ridges=3)},
     'ivy': {'build': lambda seed: ivy_patch(seed, IvyPatch(leaves=40, leaf_length=(0.15, 0.27), shade=(0.5, 0.9))),
             'leaf': lambda seed: paint_ivy_leaves(seed, IvyLeaf(light=(92, 118, 46), dark=(20, 34, 10), vein=(128, 146, 76)), size=256),
             'seeds': {'leaf': 87, 'strand': 88}, 'bark': Bark(light=(70, 62, 40), dark=(28, 24, 16), moss=(56, 70, 34), ridges=4)},

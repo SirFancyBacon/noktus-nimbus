@@ -425,39 +425,57 @@ def spray(seed: int, kind: Spray) -> tuple[Mesh, Mesh, dict]:
 
 @dataclass
 class TwistedVine:
-    """A length of the game's twisted vine: thin stems twisting round each other up y, now and then a rosette of narrow pointed leaves
-    springing from them."""
+    """A length of the game's twisted vine: two thin stems twisting loosely round each other up y, unevenly, crossing and parting, the pair
+    wandering a little; now and then a burst of narrow spiky leaves springing from them, fanning up and down. Each stem ends where the other
+    begins, at the same distance apart and the same way, so lengths join."""
 
-    stems: int = 3
-    turns: float = 4.0 / 3.0   # a multiple of a third: each stem ends where another begins, so lengths join (three stems)
-    gap: float = 0.018
+    stems: int = 2
+    turns: float = 1.5         # a multiple of a half: each stem ends where the other begins (two stems)
+    gap: float = 0.022         # how far apart they twist, on average
+    part: float = 0.6          # how much the gap opens and closes along a length
+    wander: float = 0.025      # how far the pair strays from the card's middle line
     stem_radius: float = 0.0115
-    rosettes: int = 1
-    rosette_leaves: int = 9
-    leaf_length: tuple[float, float] = (0.1, 0.16)
+    rosettes: int = 2
+    rosette_leaves: tuple[int, int] = (12, 15)
+    leaf_length: tuple[float, float] = (0.13, 0.24)
+    leaf_width: float = 0.2   # of its length
     shade: tuple[float, float] = (0.65, 1.0)
 
 
 def twisted_vine(seed: int, kind: TwistedVine) -> tuple[Mesh, Mesh, dict]:
-    """A length of twisted vine: its rosettes' leaves' mesh and its stems'."""
+    """A length of twisted vine: its leaves' mesh and its stems'."""
     rng = np.random.default_rng(seed)
     shades = np.random.default_rng(seed + 1000)
     leaves, stems = Mesh(), Mesh()
+    # Each a whole number of waves over the length, so every length's ends are alike and a chain runs on without a step; the gap and the
+    # wander level at the ends, so a card whose v runs the other way joins as smoothly.
+    swirl = rng.uniform(0.0, 2.0 * math.pi)
+    lean = rng.uniform(0.0, 2.0 * math.pi)
+
+    def middle(t: float) -> np.ndarray:
+        stray = kind.wander * math.sin(math.pi * t) ** 2
+        return np.array([stray * math.cos(lean), t, stray * math.sin(lean)])
+
+    def stem_at(t: float, phase: float) -> np.ndarray:
+        turn = 2.0 * math.pi * kind.turns * (t + 0.06 * math.sin(2.0 * math.pi * t + swirl) - 0.06 * math.sin(swirl))
+        gap = kind.gap * (1.0 - kind.part * math.cos(4.0 * math.pi * t))
+        return middle(t) + gap * np.array([math.cos(phase + turn), 0.0, math.sin(phase + turn)])
+
     for s_ in range(kind.stems):
         phase = 2.0 * math.pi * s_ / kind.stems
-        _tube(stems, lambda t, phase=phase: (kind.gap * math.cos(phase + 2.0 * math.pi * kind.turns * t), t,
-                                             kind.gap * math.sin(phase + 2.0 * math.pi * kind.turns * t)),
-              kind.stem_radius, 12, 4)
-    for r in range(kind.rosettes):
-        t = rng.uniform(0.25, 0.75)
-        heart = np.array([0.0, t, 0.0])
-        for i in range(kind.rosette_leaves):
-            heading = 2.0 * math.pi * i / kind.rosette_leaves + rng.uniform(-0.3, 0.3)
-            rise = rng.uniform(0.35, 1.0)                 # out and up the stem
+        _tube(stems, lambda t, phase=phase: stem_at(t, phase), kind.stem_radius, 16, 4)
+    # Bursts at uneven heights, one in each half.
+    heights = [rng.uniform(0.12 + 0.5 * r, 0.38 + 0.5 * r) for r in range(kind.rosettes)]
+    for t in heights:
+        heart = middle(t)
+        count = int(rng.integers(kind.rosette_leaves[0], kind.rosette_leaves[1] + 1))
+        for i in range(count):
+            heading = 2.0 * math.pi * i / count + rng.uniform(-0.35, 0.35)
+            rise = rng.uniform(-0.45, 0.95)             # out, most up the stem, some down
             way = np.array([math.cos(heading) * math.cos(rise), math.sin(rise), math.sin(heading) * math.cos(rise)])
             length = rng.uniform(*kind.leaf_length)
-            points = [heart + way * length * f + np.array([0.0, -0.25 * length * f * f, 0.0]) for f in (0.0, 0.5, 1.0)]
+            points = [heart + way * length * f + np.array([0.0, -0.3 * length * f * f, 0.0]) for f in (0.0, 0.5, 1.0)]
             out = np.array([math.cos(heading), 0.0, math.sin(heading)])
-            _strip(leaves, points, [0.22 * length, 0.2 * length, 0.05 * length], 0.3, out, [0.3, 0.6, 1.0], [0.6, 0.8, 1.0],
-                   float(shades.uniform(*kind.shade)))
+            w = kind.leaf_width * length
+            _strip(leaves, points, [w, 0.9 * w, 0.2 * w], 0.3, out, [0.3, 0.6, 1.0], [0.6, 0.8, 1.0], float(shades.uniform(*kind.shade)))
     return leaves, stems, {'triangles': leaves.triangles + stems.triangles}
