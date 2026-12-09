@@ -160,7 +160,17 @@ the forest's cards are):
 - **Bushes along its ledges** (`vegetation/forest_bush/crown.gltf`): Matataki's dome of broader leaves in the game's dark blue-green,
   each a cell of the rows along the rooms' edges. 924 triangles at `lod0`.
 
-Not yet: its hanging moss and vines, the ivy on its trunks and the canopy overhead.
+- **Strands** (each card of the rule its own, `each_card`): its garlands strung across its rooms, mossy vines (`vegetation/moss_strand`,
+  `MossyVine`: a thick vine in mossy bark, wandering a little but straight out of its ends, furred all round with moss, a few fern sprigs
+  and thin tendrils curling off; the owner, 2026-12-08: "mossy over just leafy"), the leafy vines along its ledges (`leafy_vine`) and the
+  twisted vines climbing its trunks (`twisted_vine`, `Strand`: a stem from end to end, or two twisting round each other, leaves all round
+  it), each card a length of the strand (`tools/vegetation/vegetation/strand.py`), round its own axis so it reads the same whichever way its
+  card faced, laid along the card from its low v's end to its high v's, so the game's chains of cards are strands; and the ivy on its trunks
+  (`ivy`), a patch of five-lobed leaves on a wandering stem, lying on each card's face. All a piece's of a kind drawn as one mesh
+  (`Strands`, `pack_model_draw::Extra`): on floor 1 about 1,800 moss cards, 500 of twisted vine, 160 of ivy and 36 of leafy vine, the frame
+  about 0.2 ms more of GPU on the RTX 3070.
+
+Not yet: the canopy overhead.
 
 ## The document
 
@@ -185,6 +195,11 @@ them, the same way):
 - `region`: u0, v0, u1, v1 of the picture, v down it; two crowns' regions of one picture don't overlap.
 - `only_joining` (false if left out): its cards taken only where they join another rule's in one plant; a plant only of them stays the
   game's. Muska Lacka's curling frond, which its palms' crowns and its ground ferns both show, is so.
+- `each_card` (false if left out): each of its cards a plant of its own, the model (its own unit up y from 0 to 1 from its origin, x across
+  the card against the way u grows, z = x cross y out of the face the card's picture reads from) laid along the card from its low v's end to
+  its high v's, scaled alike by the card's length: a strand (a vine, a moss garland), a chain of cards end to end one strand, or a patch
+  lying on a surface. A piece's cards of the rule drawn as one mesh, not grouped into plants nor fitted to a box; no level of detail, no
+  limbs, no sway.
 - `model`: a glTF from the data's root, a pack's own, +y up: the node `lod0` (its leaves) at least; `lod1` if it has one; `lod0_limbs` and
   `lod1_limbs`, the limbs drawn where the tree's trunk isn't found; `lobe` markers for limbs grown from it, and the limbs' material that of
   `lod0_limbs`; a `hub` marker for a crown set on its trunk's top; a `leaves` marker for leaves that are strips radiating from its y axis

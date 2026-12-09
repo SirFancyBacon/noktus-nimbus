@@ -68,6 +68,7 @@ struct Made {
     std::array<float, 3>                             far_high{};
     std::vector<std::array<float, 4>>                lobes; // each "lobe" marker's middle and size
     std::optional<std::size_t>                       limb_material;
+    std::shared_ptr<const data::pack_models::Model>  model; // as read: an each_card rule's laid along its cards (Strands)
     std::optional<std::array<float, 3>>              hub; // its "hub" marker: where it grows from (a palm's fronds), set on its trunk's top
     bool leaves = false; // its "leaves" marker: its leaves are strips radiating from its y axis, each swaying of itself (render::sway::Shape)
 };
@@ -83,6 +84,7 @@ std::shared_ptr<const Made> MadeFor(const std::string &file) {
     std::shared_ptr<Made> made;
     if (model) {
         made = std::make_shared<Made>();
+        made->model = model;
         const std::array<std::string, 4> levels = {"lod0", "lod1", "lod0_limbs", "lod1_limbs"};
         const auto drawings = game::pack_model_draw::Standalone(model, levels);
         made->near = drawings[0];
@@ -139,12 +141,97 @@ struct Placed {
     std::shared_ptr<const render::Draw3DReplacement> far_limbs; // into the next level's lobes, as it's fitted
     bool                                             shown = true; // false: its cards stay the game's (a hub's crown with no trunk under it)
     std::int32_t                                     part = -1;    // which of SplitCards' plants it is (a long one cut into several)
+    std::vector<std::shared_ptr<const render::Draw3DReplacement>> strands; // an each_card rule's: its model along each card, one mesh a primitive
+    bool strand = false; // an each_card rule's: no trunk, no limbs, no hub (Connect leaves it), shown only with strands made
     float                                            sway_from = 0.0f; // the height it sways from, in the piece: its trunk's lowest tip, else its foot
 };
 
 // How far a crown's top goes along the wind at the strongest, and how much its leaves flutter, shares of its height.
 constexpr float kSwayBend = 0.12f;
 constexpr float kSwayFlutter = 0.02f;
+
+// An each_card rule's model laid along each of its cards: its own unit up y (0 to 1, its origin on the card) from the card's low v's end to its
+// high v's, its x across the card (against the way u grows), its z = x cross y out of the face the picture reads from, scaled alike by the
+// card's length, so a chain of cards end to end is one strand
+// and a leaf keeps its shape. All the cards' in one mesh for each of lod0's primitives (its leaves, its stem): a piece's strands of a kind
+// drawn at once, not a draw a card.
+std::vector<std::shared_ptr<const render::Draw3DReplacement>> Strands(const Made &made, std::span<const Card> cards) {
+    std::vector<std::shared_ptr<const render::Draw3DReplacement>> out;
+    if (!made.model) {
+        return out;
+    }
+    const auto  unit = [](std::array<float, 3> v) {
+        const float l = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+        return l > 1e-6f ? std::array<float, 3>{v[0] / l, v[1] / l, v[2] / l} : std::array<float, 3>{};
+    };
+    for (const data::pack_models::Mesh &mesh : made.model->meshes) {
+        if (mesh.skin || made.model->nodes[mesh.node].name != "lod0") {
+            continue;
+        }
+        // Where its node stands in the model at rest.
+        Matrix rest{};
+        rest[0] = rest[5] = rest[10] = rest[15] = 1.0f;
+        for (int n = static_cast<int>(mesh.node); n >= 0; n = made.model->nodes[static_cast<std::size_t>(n)].parent) {
+            rest = data::pack_models::Multiply(made.model->nodes[static_cast<std::size_t>(n)].local, rest);
+        }
+        for (const data::pack_models::Primitive &primitive : mesh.primitives) {
+            data::pack_models::Primitive merged;
+            merged.material = primitive.material;
+            for (const Card &card : cards) {
+                const std::array<float, 3> along = {card.to[0] - card.from[0], card.to[1] - card.from[1], card.to[2] - card.from[2]};
+                const float                length = std::sqrt(along[0] * along[0] + along[1] * along[1] + along[2] * along[2]);
+                if (!(length > 1e-6f)) {
+                    continue;
+                }
+                const float                scale = length; // the model's unit, y 0 to 1, onto the card's length
+                const std::array<float, 3> y = unit(along);
+                const float                lean = card.across[0] * y[0] + card.across[1] * y[1] + card.across[2] * y[2];
+                const std::array<float, 3> square = {card.across[0] - y[0] * lean, card.across[1] - y[1] * lean, card.across[2] - y[2] * lean};
+                std::array<float, 3>       x = unit(square);
+                if (square[0] * square[0] + square[1] * square[1] + square[2] * square[2] < 1e-6f) {
+                    // Its u along its length: any way across it.
+                    x = unit(std::abs(y[1]) < 0.9f ? std::array<float, 3>{y[2], 0.0f, -y[0]} : std::array<float, 3>{0.0f, -y[2], y[1]});
+                }
+                // x against u, so z = x cross y comes out of the face the card's picture reads from (seen against the forest's ivy: the
+                // other way its leaves lay inside the trunk).
+                x = {-x[0], -x[1], -x[2]};
+                const std::array<float, 3> z = {x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]};
+                const auto base = static_cast<std::uint32_t>(merged.positions.size());
+                for (std::size_t v = 0; v < primitive.positions.size(); v++) {
+                    const auto &raw = primitive.positions[v];
+                    const auto &raw_n = primitive.normals[v];
+                    const std::array<float, 3> p = {rest[0] * raw[0] + rest[4] * raw[1] + rest[8] * raw[2] + rest[12],
+                                                    rest[1] * raw[0] + rest[5] * raw[1] + rest[9] * raw[2] + rest[13],
+                                                    rest[2] * raw[0] + rest[6] * raw[1] + rest[10] * raw[2] + rest[14]};
+                    const std::array<float, 3> n = unit({rest[0] * raw_n[0] + rest[4] * raw_n[1] + rest[8] * raw_n[2],
+                                                         rest[1] * raw_n[0] + rest[5] * raw_n[1] + rest[9] * raw_n[2],
+                                                         rest[2] * raw_n[0] + rest[6] * raw_n[1] + rest[10] * raw_n[2]});
+                    const float px = p[0] * scale;
+                    const float py = p[1] * scale;
+                    const float pz = p[2] * scale;
+                    merged.positions.push_back({card.from[0] + x[0] * px + y[0] * py + z[0] * pz, card.from[1] + x[1] * px + y[1] * py + z[1] * pz,
+                                                card.from[2] + x[2] * px + y[2] * py + z[2] * pz});
+                    merged.normals.push_back({x[0] * n[0] + y[0] * n[1] + z[0] * n[2], x[1] * n[0] + y[1] * n[1] + z[1] * n[2],
+                                              x[2] * n[0] + y[2] * n[1] + z[2] * n[2]});
+                    merged.uvs.push_back(primitive.uvs[v]);
+                    if (!primitive.colours.empty()) {
+                        merged.colours.push_back(primitive.colours[v]);
+                    }
+                    if (!primitive.occlusion.empty()) {
+                        merged.occlusion.push_back(primitive.occlusion[v]);
+                    }
+                }
+                for (const std::uint32_t index : primitive.indices) {
+                    merged.indices.push_back(base + index);
+                }
+            }
+            if (auto drawing = game::pack_model_draw::Extra(made.near, std::move(merged))) {
+                out.push_back(std::move(drawing));
+            }
+        }
+    }
+    return out;
+}
 
 // A crown's sway (render::sway) in a draw's own space: the piece's (fit none) or its model's as fitted (fit): from sway_from out to its top or
 // its foot, whichever is further (a palm's fronds hang below their hub).
@@ -185,6 +272,13 @@ public:
         const bool georama = world::InGeorama();
         for (const Placed &tree : trees) {
             if (!tree.shown) {
+                continue;
+            }
+            if (tree.strand) {
+                const render::foliage::Volume volume; // leaves seen from either side, in the occlusion as a crown's
+                for (const auto &strands : tree.strands) {
+                    strands->Draw(model, info, program);
+                }
                 continue;
             }
             const std::array<float, 3> &m = tree.middle;
@@ -613,8 +707,9 @@ constexpr float kRowsCover = 0.5f;
 
 // Groups of cards (each card's group, by index) that are rows meeting at their ends, cut into plants: each such group's cards gathered by
 // where their middles stand on a grid of cells twice its height a side, a plant to a cell, so a corner's rows aren't fitted as one plant
-// filling the room between them. A group whose cards cover its footprint (a crown, a hedge) stays whole.
-void Regroup(std::span<const Box> cards, std::vector<int> &group) {
+// filling the room between them. A group whose cards cover its footprint (a crown, a hedge) stays whole, and so does one kept (an each_card
+// rule's).
+void Regroup(std::span<const Box> cards, std::vector<int> &group, const std::vector<bool> &keep) {
     constexpr int                           kGrid = 16;
     std::map<int, Box>                      boxes;
     std::map<int, std::vector<std::size_t>> members;
@@ -627,7 +722,7 @@ void Regroup(std::span<const Box> cards, std::vector<int> &group) {
         const float wide_x = box.high[0] - box.low[0];
         const float wide_z = box.high[2] - box.low[2];
         const float tall = box.high[1] - box.low[1];
-        if (members[g].size() < 2 || !(wide_x > 0.0f) || !(wide_z > 0.0f) || !(tall > 0.0f)) {
+        if (members[g].size() < 2 || keep[members[g].front()] || !(wide_x > 0.0f) || !(wide_z > 0.0f) || !(tall > 0.0f)) {
             continue;
         }
         std::array<bool, kGrid * kGrid> covered{};
@@ -654,6 +749,92 @@ void Regroup(std::span<const Box> cards, std::vector<int> &group) {
             group[c] = found->second;
         }
     }
+}
+
+// An each_card rule's cards, from their triangles: two sharing an edge one card (a quad), else a triangle alone. Each card's ends the middles of
+// its corners at its lowest v and at its highest; across, the way u grows along an end.
+std::vector<Card> CardFrames(const render::Draw3DVisual &visual, std::span<const std::array<std::uint32_t, 3>> corners, std::span<const std::size_t> members) {
+    const auto same = [&](std::uint32_t a, std::uint32_t b) {
+        const float *p = visual.vertices[a].position;
+        const float *q = visual.vertices[b].position;
+        return a == b || std::abs(p[0] - q[0]) + std::abs(p[1] - q[1]) + std::abs(p[2] - q[2]) < 1e-4f;
+    };
+    std::vector<Card> out;
+    std::vector<bool> used(members.size());
+    for (std::size_t i = 0; i < members.size(); i++) {
+        if (used[i]) {
+            continue;
+        }
+        used[i] = true;
+        std::vector<std::uint32_t> quad(corners[members[i]].begin(), corners[members[i]].end());
+        for (std::size_t j = i + 1; j < members.size(); j++) {
+            if (used[j]) {
+                continue;
+            }
+            int                          shared = 0;
+            std::uint32_t                other = 0;
+            std::array<float, 2>         shared_v{};
+            for (const std::uint32_t v : corners[members[j]]) {
+                if (std::ranges::any_of(quad, [&](std::uint32_t q) { return same(q, v); })) {
+                    if (shared < 2) {
+                        shared_v[static_cast<std::size_t>(shared)] = visual.vertices[v].uv[1];
+                    }
+                    shared++;
+                } else {
+                    other = v;
+                }
+            }
+            // Its own other half shares the card's diagonal (two corners at different v); the next card of a chain shares an end (the same v,
+            // give or take a twentieth of the card's span of v, for a card mapped with a little shear).
+            float low_v = std::numeric_limits<float>::max();
+            float high_v = std::numeric_limits<float>::lowest();
+            for (const std::uint32_t q : quad) {
+                low_v = std::min(low_v, visual.vertices[q].uv[1]);
+                high_v = std::max(high_v, visual.vertices[q].uv[1]);
+            }
+            if (shared == 2 && std::abs(shared_v[0] - shared_v[1]) > 0.05f * (high_v - low_v)) {
+                quad.push_back(other);
+                used[j] = true;
+                break;
+            }
+        }
+        std::ranges::sort(quad, {}, [&](std::uint32_t v) { return visual.vertices[v].uv[1]; });
+        // A quad's two lowest; a lone triangle's end with two corners, low or high, whichever pair lies nearer in v.
+        std::size_t low_count = quad.size() / 2;
+        if (quad.size() == 3) {
+            const float v0 = visual.vertices[quad[0]].uv[1];
+            const float v1 = visual.vertices[quad[1]].uv[1];
+            const float v2 = visual.vertices[quad[2]].uv[1];
+            low_count = v1 - v0 < v2 - v1 ? 2 : 1;
+        }
+        Card              card;
+        std::array<float, 3> from{};
+        std::array<float, 3> to{};
+        for (std::size_t k = 0; k < quad.size(); k++) {
+            std::array<float, 3> &end = k < low_count ? from : to;
+            const float           share = 1.0f / static_cast<float>(k < low_count ? low_count : quad.size() - low_count);
+            for (int a = 0; a < 3; a++) {
+                end[static_cast<std::size_t>(a)] += visual.vertices[quad[k]].position[a] * share;
+            }
+        }
+        card.from = from;
+        card.to = to;
+        // Across: along the end with two corners, from its lower u to its higher.
+        const std::size_t e0 = low_count == 2 ? 0 : 1;
+        const auto       &a = visual.vertices[quad[e0]];
+        const auto       &b = visual.vertices[quad[e0 + 1]];
+        const bool        rising = b.uv[0] >= a.uv[0];
+        std::array<float, 3> across = {b.position[0] - a.position[0], b.position[1] - a.position[1], b.position[2] - a.position[2]};
+        if (!rising) {
+            across = {-across[0], -across[1], -across[2]};
+        }
+        const float length = std::sqrt(across[0] * across[0] + across[1] * across[1] + across[2] * across[2]);
+        if (length > 1e-6f) {
+            card.across = {across[0] / length, across[1] / length, across[2] / length};
+        }
+        out.push_back(card);
+    }
+    return out;
 }
 
 std::vector<Tree> SplitCards(render::Draw3DVisual &visual, std::span<const Rule> rules, const std::function<std::string(int)> &picture_of) {
@@ -690,6 +871,7 @@ std::vector<Tree> SplitCards(render::Draw3DVisual &visual, std::span<const Rule>
     std::vector<std::vector<int>> card_of(visual.strips.size()); // per strip, per triangle: its index among the cards, or -1
     std::vector<Box>              cards;
     std::vector<int>              card_rule;
+    std::vector<std::array<std::uint32_t, 3>> card_corners; // its vertices
     for (std::size_t s = 0; s < visual.strips.size(); s++) {
         const render::Draw3DStrip &strip = visual.strips[s];
         for (std::uint32_t i = strip.first_index; i + 2 < strip.first_index + strip.index_count; i += 3) {
@@ -714,6 +896,7 @@ std::vector<Tree> SplitCards(render::Draw3DVisual &visual, std::span<const Rule>
             card_of[s].push_back(static_cast<int>(cards.size()));
             cards.push_back(box);
             card_rule.push_back(rule);
+            card_corners.push_back({corner[0], corner[1], corner[2]});
         }
     }
     if (cards.empty()) {
@@ -729,9 +912,23 @@ std::vector<Tree> SplitCards(render::Draw3DVisual &visual, std::span<const Rule>
         }
         return c;
     };
+    // An each_card rule's cards are one group, apart from every other rule's: each is laid along by itself, all drawn together.
+    const auto each = [&](std::size_t c) { return rules[static_cast<std::size_t>(card_rule[c])].each_card; };
+    std::map<int, int> first_of_rule;
+    for (std::size_t c = 0; c < cards.size(); c++) {
+        if (each(c)) {
+            const auto [found, made] = first_of_rule.try_emplace(card_rule[c], static_cast<int>(c));
+            if (!made) {
+                tree_of[static_cast<std::size_t>(root(static_cast<int>(c)))] = root(found->second);
+            }
+        }
+    }
     for (std::size_t a = 0; a < cards.size(); a++) {
+        if (each(a)) {
+            continue;
+        }
         for (std::size_t b = a + 1; b < cards.size(); b++) {
-            if (cards[a].Overlaps(cards[b])) {
+            if (!each(b) && cards[a].Overlaps(cards[b])) {
                 tree_of[static_cast<std::size_t>(root(static_cast<int>(a)))] = root(static_cast<int>(b));
             }
         }
@@ -740,11 +937,17 @@ std::vector<Tree> SplitCards(render::Draw3DVisual &visual, std::span<const Rule>
     for (std::size_t c = 0; c < cards.size(); c++) {
         group[c] = root(static_cast<int>(c));
     }
-    Regroup(cards, group);
+    std::vector<bool> keep(cards.size());
+    for (std::size_t c = 0; c < cards.size(); c++) {
+        keep[c] = each(c);
+    }
+    Regroup(cards, group, keep);
     std::map<int, Tree>               trees;
     std::map<int, std::map<int, int>> votes; // each tree's cards by their crown
+    std::map<int, std::vector<std::size_t>> members_of;
     for (std::size_t c = 0; c < cards.size(); c++) {
         Tree &tree = trees[group[c]];
+        members_of[group[c]].push_back(c);
         votes[group[c]][card_rule[c]]++;
         if (tree.rule < 0) {
             tree.low = cards[c].low;
@@ -762,7 +965,7 @@ std::vector<Tree> SplitCards(render::Draw3DVisual &visual, std::span<const Rule>
     for (const auto &[r, tree] : trees) {
         const float wide = std::max(tree.high[0] - tree.low[0], tree.high[2] - tree.low[2]);
         const bool  joined = std::ranges::any_of(votes[r], [&](const auto &vote) { return !rules[static_cast<std::size_t>(vote.first)].only_joining; });
-        if (tree.high[1] - tree.low[1] < kFlatShare * wide || !joined) {
+        if (!rules[static_cast<std::size_t>(tree.rule)].each_card && (tree.high[1] - tree.low[1] < kFlatShare * wide || !joined)) {
             flat.insert(r);
         }
     }
@@ -833,6 +1036,9 @@ std::vector<Tree> SplitCards(render::Draw3DVisual &visual, std::span<const Rule>
             }
         }
         tree.rule = best;
+        if (best >= 0 && rules[static_cast<std::size_t>(best)].each_card) {
+            tree.cards = CardFrames(visual, card_corners, members_of[r]);
+        }
         found.push_back(tree);
     }
     return found;
@@ -897,6 +1103,26 @@ void Find(render::Draw3DVisual &visual) {
     for (std::size_t t = 0; t < trees.size(); t++) {
         const Tree &tree = trees[t];
         const Rule &rule = usable[static_cast<std::size_t>(tree.rule)];
+        if (!tree.cards.empty()) {
+            Matrix identity{};
+            identity[0] = identity[5] = identity[10] = identity[15] = 1.0f;
+            crowns->trees.push_back({.made = MadeFor(rule.model),
+                                     .fit = identity,
+                                     .far_fit = identity,
+                                     .middle = {0.5f * (tree.low[0] + tree.high[0]), 0.5f * (tree.low[1] + tree.high[1]), 0.5f * (tree.low[2] + tree.high[2])},
+                                     .width = std::max(tree.high[0] - tree.low[0], tree.high[2] - tree.low[2]),
+                                     .low = tree.low,
+                                     .high = tree.high,
+                                     .part = static_cast<std::int32_t>(t),
+                                     .strands = Strands(*MadeFor(rule.model), tree.cards)});
+            crowns->trees.back().strand = true;
+            crowns->trees.back().shown = !crowns->trees.back().strands.empty(); // none made: the game's cards stay
+            if (Tracing()) {
+                std::println(stderr, "crowns: {} strand cards of {} ({:.2f} {:.2f} {:.2f} {:.2f})", tree.cards.size(), rule.picture, rule.region[0],
+                             rule.region[1], rule.region[2], rule.region[3]);
+            }
+            continue;
+        }
         for (const Box &box : Segments(Box{tree.low, tree.high})) {
             crowns->trees.push_back({.made = MadeFor(rule.model),
                                      .fit = Fit(MadeFor(rule.model)->low, MadeFor(rule.model)->high, box),
@@ -905,8 +1131,8 @@ void Find(render::Draw3DVisual &visual) {
                                      .width = std::max(box.high[0] - box.low[0], box.high[2] - box.low[2]),
                                      .low = box.low,
                                      .high = box.high,
-                                     .sway_from = box.low[1],
-                                     .part = static_cast<std::int32_t>(t)});
+                                     .part = static_cast<std::int32_t>(t),
+                                     .sway_from = box.low[1]});
             if (Tracing()) {
                 std::println(stderr, "crowns: a tree of {} ({:.2f} {:.2f} {:.2f} {:.2f}) at ({:.1f} {:.1f} {:.1f}) to ({:.1f} {:.1f} {:.1f})", rule.picture,
                              rule.region[0], rule.region[1], rule.region[2], rule.region[3], box.low[0], box.low[1], box.low[2], box.high[0], box.high[1],
@@ -987,6 +1213,9 @@ void Connect(std::span<const Framed> frames) {
             // test before a piece is placed: it holds every piece the test below can take.
             Box near;
             for (const Placed &tree : waiting->second->trees) {
+                if (tree.strand) {
+                    continue; // strands grow from no trunk
+                }
                 const float tall = tree.high[1] - tree.low[1];
                 const float margin = 0.1f * tree.width;
                 near.Merge(Box{{tree.low[0] - margin, tree.low[1] - 2.0f * tall, tree.low[2] - margin}, {tree.high[0] + margin, tree.high[1], tree.high[2] + margin}});
@@ -1021,6 +1250,9 @@ void Connect(std::span<const Framed> frames) {
                 float nearest = std::numeric_limits<float>::max();
                 for (std::size_t t = 0; t < waiting->second->trees.size(); t++) {
                     const Placed &tree = waiting->second->trees[t];
+                    if (tree.strand) {
+                        continue;
+                    }
                     const float   margin = 0.1f * tree.width;
                     // A trunk rises into its crown from well below it (a post beside a shrub on the ground doesn't).
                     const float tall = tree.high[1] - tree.low[1];
@@ -1067,6 +1299,9 @@ void Connect(std::span<const Framed> frames) {
             }
             for (std::size_t t = 0; t < waiting->second->trees.size(); t++) {
                 Placed &tree = waiting->second->trees[t];
+                if (tree.strand) {
+                    continue;
+                }
                 const std::vector<Tip> tips = Tips(trunk_of[t]);
                 if (tips.empty() && Tracing()) {
                     std::println(stderr, "crowns: a tree with no trunk's tips found ({} triangles of trunk); {}", trunk_of[t].size(),

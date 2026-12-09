@@ -77,6 +77,20 @@ TEST_F(WorldVegetation, ADocumentNamesCrowns) {
     EXPECT_EQ(rules[1].model, "vegetation/broadleaf/crown.gltf");
 }
 
+// A strand's rule: each of its cards a plant of its own (each_card), false where left out; anything but true or false refused.
+TEST_F(WorldVegetation, ARuleMayLayItsModelAlongEachCard) {
+    nlohmann::json strand = Crown("textures/atlas", {0.5, 0.0, 1.0, 0.5});
+    strand["each_card"] = true;
+    Use(nlohmann::json::array({strand, Crown("textures/atlas", {0.0, 0.5, 0.5, 1.0})}));
+    auto rules = crowns::Rules();
+    ASSERT_EQ(rules.size(), 2u);
+    EXPECT_TRUE(rules[0].each_card);
+    EXPECT_FALSE(rules[1].each_card) << "false where left out";
+    strand["each_card"] = "yes";
+    Use(nlohmann::json::array({strand}));
+    EXPECT_TRUE(crowns::Rules().empty()) << "not true or false";
+}
+
 TEST_F(WorldVegetation, ABadRegionOrOverlappingRegionsAreRefusedWhole) {
     Use(nlohmann::json::array({Crown("textures/atlas", {0.5, 0.0, 0.4, 0.5})}));
     EXPECT_TRUE(crowns::Rules().empty()) << "its corners out of order";

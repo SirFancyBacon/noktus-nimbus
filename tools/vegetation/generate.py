@@ -18,6 +18,7 @@ from vegetation import gltf  # noqa: E402
 from vegetation.occlusion import bake  # noqa: E402
 from vegetation.paint import Bark, Leaves, bark, leaf_clusters  # noqa: E402
 from vegetation.palm import Blade, BroadLeaf, Frond, PalmCrown, Rosette, paint_blade, paint_broad_leaf, paint_frond, palm_crown, rosette  # noqa: E402
+from vegetation.strand import IvyLeaf, IvyPatch, MossTuft, MossyVine, Strand, ivy_patch, mossy_vine, paint_ivy_leaf, paint_moss_tuft, strand  # noqa: E402
 from vegetation.tree import Crown, crown  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -80,6 +81,60 @@ ROSETTES = {
                                       shade=(0.7, 1.0)),
                    'seeds': {'blade': 31, 'rosette': 32}},
 }
+
+
+# Wise Owl Forest's strands, each a length laid along one of the game's strand cards (a rule's `each_card`), chains of them reading as one:
+# its moss garlands strung across its rooms, the leafy vines and the twisted vines climbing its trunks; and the ivy on its trunks, a patch a
+# card. In the colours of the game's own pictures of them.
+STRANDS = {
+    'leafy_vine': {'strand': Strand(leaves=26, leaf_length=(0.3, 0.44), leaf_width=0.58, spread=1.35, stem_radius=0.02, shade=(0.6, 0.95)),
+                   'leaf': BroadLeaf(light=(80, 132, 90), dark=(30, 44, 30), rib=(104, 150, 110)), 'seeds': {'leaf': 83, 'strand': 84}},
+    'twisted_vine': {'strand': Strand(stems=2, twist=1.0, stem_radius=0.035, leaves=3, leaf_length=(0.14, 0.2), spread=1.0),
+                     'leaf': BroadLeaf(light=(104, 124, 68), dark=(14, 20, 8), rib=(120, 136, 80)), 'seeds': {'leaf': 85, 'strand': 86}},
+}
+# The garlands: mossy vines (the owner, 2026-12-08: "mossy over just leafy"), furred all round with moss, a few fern sprigs and tendrils.
+MOSSY = {
+    'moss_strand': {'vine': MossyVine(tufts=60, tuft_size=(0.045, 0.075), radius=0.018, sprig_length=(0.12, 0.18)),
+                    'tuft': MossTuft(light=(72, 88, 30), dark=(14, 22, 5)),
+                    'sprig': Frond(light=(100, 124, 52), dark=(30, 46, 14), rib=(110, 130, 60), leaflets=18, leaflet_width=0.03),
+                    'bark': Bark(light=(56, 70, 26), dark=(18, 26, 8), moss=(50, 72, 22), ridges=3), 'seeds': {'tuft': 91, 'sprig': 92, 'vine': 93}},
+}
+IVY = {
+    'ivy': {'patch': IvyPatch(), 'leaf': IvyLeaf(light=(80, 102, 42), dark=(10, 24, 7)), 'seeds': {'leaf': 87, 'patch': 88}},
+}
+STEM_BARK = Bark(light=(70, 62, 40), dark=(28, 24, 16), moss=(56, 70, 34), ridges=4)
+
+
+def make_strand(name: str, kind: dict, out: Path, ivy: bool = False) -> dict:
+    folder = out / 'vegetation' / name
+    folder.mkdir(parents=True, exist_ok=True)
+    if ivy:
+        leaf = paint_ivy_leaf(kind['seeds']['leaf'], kind['leaf'], size=128)
+        leaves, stems, note = ivy_patch(kind['seeds']['patch'], kind['patch'])
+    else:
+        leaf = paint_broad_leaf(kind['seeds']['leaf'], kind['leaf'], size=128)
+        leaves, stems, note = strand(kind['seeds']['strand'], kind['strand'])
+    wood = bark(5, STEM_BARK, size=128)
+    baked_occlusion(leaves, leaf)
+    materials = [gltf.Material('leaves', leaf, cutout=True, double_sided=True, foliage=True, transmission=0.3),
+                 gltf.Material('stem', wood, cutout=False, double_sided=False)]
+    gltf.write(folder / 'crown.gltf', materials, [gltf.Level('lod0', [(leaves.arrays(), 0), (stems.arrays(), 1)])])
+    return {'lod0': {'triangles': note['triangles']}}
+
+
+def make_mossy(name: str, kind: dict, out: Path) -> dict:
+    folder = out / 'vegetation' / name
+    folder.mkdir(parents=True, exist_ok=True)
+    tuft = paint_moss_tuft(kind['seeds']['tuft'], kind['tuft'])
+    sprig = paint_frond(kind['seeds']['sprig'], kind['sprig'], size=128)
+    wood = bark(kind['seeds']['vine'], kind['bark'], size=128)
+    stems, tufts, sprigs, note = mossy_vine(kind['seeds']['vine'], kind['vine'])
+    baked_occlusion(tufts, tuft)
+    materials = [gltf.Material('moss', tuft, cutout=True, double_sided=True, foliage=True, transmission=0.2),
+                 gltf.Material('sprigs', sprig, cutout=True, double_sided=True, foliage=True, transmission=0.3),
+                 gltf.Material('vine', wood, cutout=False, double_sided=False)]
+    gltf.write(folder / 'crown.gltf', materials, [gltf.Level('lod0', [(tufts.arrays(), 0), (sprigs.arrays(), 1), (stems.arrays(), 2)])])
+    return {'lod0': {'triangles': note['triangles']}}
 
 
 def baked_occlusion(mesh, picture) -> None:
@@ -148,12 +203,28 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out', type=Path, default=PACK, help='the pack folder to write into')
     parser.add_argument('--gallery', type=Path, help='a folder for preview pictures of each plant')
+    parser.add_argument('--only', help='only these kinds, by name, comma between (to remake a few without the rest)')
     args = parser.parse_args()
+    wanted = set(args.only.split(',')) if args.only else None
+    chosen = lambda name: wanted is None or name in wanted  # noqa: E731
     for name, kind in PALMS.items():
-        print(name, make_palm(name, kind, args.out))
+        if chosen(name):
+            print(name, make_palm(name, kind, args.out))
     for name, kind in ROSETTES.items():
-        print(name, make_rosette(name, kind, args.out))
+        if chosen(name):
+            print(name, make_rosette(name, kind, args.out))
+    for name, kind in STRANDS.items():
+        if chosen(name):
+            print(name, make_strand(name, kind, args.out))
+    for name, kind in MOSSY.items():
+        if chosen(name):
+            print(name, make_mossy(name, kind, args.out))
+    for name, kind in IVY.items():
+        if chosen(name):
+            print(name, make_strand(name, kind, args.out, ivy=True))
     for name, kind in KINDS.items():
+        if not chosen(name):
+            continue
         notes = make(name, kind, args.out)
         print(name, json.dumps({level: {k: v for k, v in note.items() if 'triangles' in k} for level, note in notes.items()}), len(notes['lod0']['lobes']), 'lobes')
         if args.gallery:

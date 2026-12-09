@@ -12,10 +12,11 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 - A Generated Vegetation pack: Norune's trees get crowns of real leaves on branches grown from the trees' own trunks, its shrubs
   cones of real leaves, Matataki's bushes and hedges domes of real leaves, Queens' and Muska Lacka's palms crowns of feathered
-  fronds on their trunks, Muska Lacka's spiky plants rosettes of stiff blades, and Wise Owl Forest's ferns, broad-leaved plants
-  and bushes real leaves too, in place of the game's flat cutouts, lit as leaves (shading each other deep in a crown, glowing with
-  the sun behind them, catching the light's highlights), swaying in the wind's gusts with the grass, their large leaves leaf by
-  leaf, and casting their shadows. Turn it on in the launcher's Mods page.
+  fronds on their trunks, Muska Lacka's spiky plants rosettes of stiff blades, and Wise Owl Forest's ferns, broad-leaved plants,
+  bushes, moss garlands, vines and ivy real leaves too, in place of the game's flat cutouts, lit as leaves (shading each other
+  deep in a crown, glowing with the sun behind them, catching the light's highlights), swaying in the wind's gusts with the grass,
+  their large leaves leaf by leaf, the forest's vines and ivy still, and casting their shadows. Turn it on in the launcher's Mods
+  page.
 - The launcher's Mods page says what's wrong with the packs switched on, as you switch and order them: a pack that needs
   one that isn't on, or can't run with one that is, isn't loaded, and one that should come after another, or was made for
   a later version of the game, is pointed out. The game does and says the same as it starts.

@@ -28,6 +28,9 @@ struct Rule {
     std::string          model; /**< A glTF from the data's root (a pack's), its nearest level the node "lod0", the next "lod1". */
     bool                 only_joining = false; /**< Its cards taken only where they join another rule's in one plant (a palm's curling
                                                     fronds, not the ground fern the same picture also makes). */
+    bool                 each_card = false;    /**< Each of its cards a plant of its own, its model (one unit up y from 0 to 1) laid along
+                                                    the card (a strand: a vine, a moss garland, an ivy patch; a chain of cards a strand), all
+                                                    of a piece's drawn as one mesh. */
 };
 
 /** The rules, from vegetation.json (world::vegetation); none: the game's crowns as it drew them. Pieces built after take them. */
@@ -36,11 +39,20 @@ void SetRules(std::vector<Rule> rules);
 /** The rules as set. */
 std::vector<Rule> Rules();
 
-/** A tree's crown cards' box, in the piece's space, and the rule they're of. */
+/** One card of an each_card rule, in the piece's space: the middles of its two ends, the low v's and the high v's, and which way u runs
+ *  across it (unit). */
+struct Card {
+    std::array<float, 3> from{};
+    std::array<float, 3> to{};
+    std::array<float, 3> across{1.0f, 0.0f, 0.0f};
+};
+
+/** A tree's crown cards' box, in the piece's space, and the rule they're of; for an each_card rule, all its cards in the piece, each. */
 struct Tree {
     std::array<float, 3> low{};
     std::array<float, 3> high{};
     int                  rule = -1;
+    std::vector<Card>    cards;
 };
 
 /**

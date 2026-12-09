@@ -303,6 +303,83 @@ TEST(Crowns, RowsMeetingAtACornerAreCutIntoPlants) {
     ASSERT_EQ(SplitCards(row, kRules, Picture).size(), 1u);
 }
 
+// A card as two triangles sharing an edge: from (x, y0) to (x, y1) in the xy plane, 2 wide; its v rising with y (the picture runs up it), u
+// with x.
+void Card(dc::render::Draw3DVisual &visual, float x, float y0, float y1) {
+    const auto first = static_cast<std::uint32_t>(visual.vertices.size());
+    const std::array<std::array<float, 4>, 4> corners = {{{x, y0, 0.6f, 0.1f}, {x + 2.0f, y0, 0.7f, 0.1f}, {x + 2.0f, y1, 0.7f, 0.4f}, {x, y1, 0.6f, 0.4f}}};
+    for (const auto &c : corners) {
+        gfx::Vertex3D vertex{};
+        vertex.position[0] = c[0];
+        vertex.position[1] = c[1];
+        vertex.uv[0] = c[2];
+        vertex.uv[1] = c[3];
+        visual.vertices.push_back(vertex);
+    }
+    visual.indices.insert(visual.indices.end(), {first, first + 1, first + 2, first, first + 2, first + 3});
+}
+
+// A strand's cards (each_card) are one plant however far apart, each card its own: its two triangles one card, its ends the middles of its low
+// v's edge and its high v's, across the way u grows.
+TEST(Crowns, EachCardIsLaidAlongItself) {
+    std::vector<Rule> rules = kRules;
+    rules[0].each_card = true;
+    dc::render::Draw3DVisual visual;
+    Card(visual, 0.0f, 0.0f, 10.0f);
+    Card(visual, 0.0f, 10.0f, 20.0f);   // the next card of its chain
+    Card(visual, 50.0f, 0.0f, 10.0f);   // a strand far off: the same plant
+    visual.strips = {Strip(5, 0, static_cast<std::uint32_t>(visual.indices.size()))};
+    const auto trees = SplitCards(visual, rules, Picture);
+    ASSERT_EQ(trees.size(), 1u);
+    ASSERT_EQ(trees[0].cards.size(), 3u);
+    const auto &card = trees[0].cards[0];
+    EXPECT_FLOAT_EQ(card.from[0], 1.0f);
+    EXPECT_FLOAT_EQ(card.from[1], 0.0f);
+    EXPECT_FLOAT_EQ(card.to[1], 10.0f) << "from its low v's end to its high v's";
+    EXPECT_FLOAT_EQ(card.across[0], 1.0f) << "the way u grows";
+    EXPECT_FLOAT_EQ(trees[0].cards[1].from[1], 10.0f) << "a chain's next card starts where the last ends";
+    ASSERT_EQ(visual.strips.size(), 1u);
+    EXPECT_TRUE(visual.strips[0].stood_in);
+}
+
+// A chain's next card shares an end with a card (the same v), never its diagonal: whatever order their triangles come in, each card keeps
+// its own two. A lone triangle's end with two corners is its end.
+TEST(Crowns, StrandCardsPairAcrossTheirDiagonalAndLoneTrianglesKeepTheirEnds) {
+    std::vector<Rule> rules = kRules;
+    rules[0].each_card = true;
+    dc::render::Draw3DVisual visual;
+    Card(visual, 0.0f, 0.0f, 10.0f);
+    Card(visual, 0.0f, 10.0f, 20.0f);
+    // The first card's second triangle first, the next card's first triangle before the first card's first.
+    visual.indices = {0, 2, 3, 4, 5, 6, 0, 1, 2, 4, 6, 7};
+    visual.strips = {Strip(5, 0, static_cast<std::uint32_t>(visual.indices.size()))};
+    auto trees = SplitCards(visual, rules, Picture);
+    ASSERT_EQ(trees.size(), 1u);
+    ASSERT_EQ(trees[0].cards.size(), 2u);
+    for (const auto &card : trees[0].cards) {
+        EXPECT_FLOAT_EQ(card.to[1] - card.from[1], 10.0f) << "each card its own length, not paired across the joint";
+    }
+
+    dc::render::Draw3DVisual lone;
+    const std::array<std::array<float, 4>, 3> corners = {{{0.0f, 0.0f, 0.6f, 0.1f}, {2.0f, 0.0f, 0.7f, 0.1f}, {1.0f, 10.0f, 0.65f, 0.4f}}};
+    for (const auto &c : corners) {
+        gfx::Vertex3D vertex{};
+        vertex.position[0] = c[0];
+        vertex.position[1] = c[1];
+        vertex.uv[0] = c[2];
+        vertex.uv[1] = c[3];
+        lone.vertices.push_back(vertex);
+    }
+    lone.indices = {0, 1, 2};
+    lone.strips = {Strip(5, 0, 3)};
+    trees = SplitCards(lone, rules, Picture);
+    ASSERT_EQ(trees.size(), 1u);
+    ASSERT_EQ(trees[0].cards.size(), 1u);
+    EXPECT_FLOAT_EQ(trees[0].cards[0].from[0], 1.0f) << "its two low corners' middle";
+    EXPECT_FLOAT_EQ(trees[0].cards[0].from[1], 0.0f);
+    EXPECT_FLOAT_EQ(trees[0].cards[0].to[1], 10.0f);
+}
+
 TEST(Crowns, APieceWithoutCardsIsLeftAsItIs) {
     dc::render::Draw3DVisual visual;
     Triangle(visual, 0.0f, 0.0f, 0.1f);
