@@ -13,6 +13,8 @@
 
 namespace {
 
+using dc::game::crowns::CardFrame;
+using dc::game::crowns::FrameOf;
 using dc::game::crowns::Rule;
 using dc::game::crowns::SplitCards;
 
@@ -378,6 +380,45 @@ TEST(Crowns, StrandCardsPairAcrossTheirDiagonalAndLoneTrianglesKeepTheirEnds) {
     EXPECT_FLOAT_EQ(trees[0].cards[0].from[0], 1.0f) << "its two low corners' middle";
     EXPECT_FLOAT_EQ(trees[0].cards[0].from[1], 0.0f);
     EXPECT_FLOAT_EQ(trees[0].cards[0].to[1], 10.0f);
+}
+
+// A strand's model lies along its card, x against u; a hanging one's x is straight down whichever way the card slopes, turning to the
+// card's own x as it nears upright; every frame right-handed, so a tube never turns inside out.
+TEST(Crowns, AHangingStrandsXIsStraightDown) {
+    const auto det = [](const CardFrame &f) {
+        const auto &[x, y, z] = f.axes;
+        return x[0] * (y[1] * z[2] - y[2] * z[1]) + x[1] * (y[2] * z[0] - y[0] * z[2]) + x[2] * (y[0] * z[1] - y[1] * z[0]);
+    };
+    const float slope = std::sqrt(0.5f);
+    const dc::game::crowns::Card sloping{.from = {0.0f, 0.0f, 0.0f}, .to = {2.0f, 2.0f, 0.0f}, .across = {slope, -slope, 0.0f}};
+    const auto plain = FrameOf(sloping, false);
+    ASSERT_TRUE(plain);
+    EXPECT_FLOAT_EQ(plain->length, 2.0f * std::sqrt(2.0f));
+    EXPECT_NEAR(plain->axes[0][0], -slope, 1e-5f) << "against u";
+    EXPECT_NEAR(plain->axes[0][1], slope, 1e-5f);
+    EXPECT_GT(det(*plain), 0.0f);
+    const auto hung = FrameOf(sloping, true);
+    ASSERT_TRUE(hung);
+    EXPECT_NEAR(hung->axes[0][0], 0.0f, 1e-5f);
+    EXPECT_NEAR(hung->axes[0][1], -1.0f, 1e-5f) << "straight down";
+    EXPECT_NEAR(hung->axes[1][0], slope, 1e-5f) << "still along the card";
+    EXPECT_GT(det(*hung), 0.0f) << "right-handed";
+    // Upright: down along the card would lay what hangs onto it; it keeps the card's own x.
+    const dc::game::crowns::Card upright{.from = {0.0f, 0.0f, 0.0f}, .to = {0.0f, 3.0f, 0.0f}, .across = {1.0f, 0.0f, 0.0f}};
+    const auto up = FrameOf(upright, true);
+    ASSERT_TRUE(up);
+    EXPECT_NEAR(up->axes[0][0], -1.0f, 1e-5f);
+    EXPECT_GT(det(*up), 0.0f);
+    // Nearly upright: halfway from down to the card's own x, still right-handed.
+    const float rise = 0.875f;
+    const float flat = std::sqrt(1.0f - rise * rise);
+    const dc::game::crowns::Card steep{.from = {0.0f, 0.0f, 0.0f}, .to = {0.0f, rise, flat}, .across = {1.0f, 0.0f, 0.0f}};
+    const auto half = FrameOf(steep, true);
+    ASSERT_TRUE(half);
+    EXPECT_NEAR(half->axes[0][0], -std::sqrt(0.5f), 1e-5f) << "halfway to the card's own x";
+    EXPECT_NEAR(half->axes[0][1], -std::sqrt(0.5f), 1e-5f) << "halfway from down";
+    EXPECT_GT(det(*half), 0.0f);
+    EXPECT_FALSE(FrameOf(dc::game::crowns::Card{}, true)) << "a card of no length";
 }
 
 TEST(Crowns, APieceWithoutCardsIsLeftAsItIs) {

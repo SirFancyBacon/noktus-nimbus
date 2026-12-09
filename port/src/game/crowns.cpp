@@ -34,6 +34,10 @@ namespace {
 
 using data::pack_models::Matrix;
 
+std::array<float, 3> Cross(const std::array<float, 3> &a, const std::array<float, 3> &b) {
+    return {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]};
+}
+
 // DC_CROWNS_TRACE=1: each piece's crowns, where they're found and how they're fitted.
 bool Tracing() {
     static const bool tracing = [] {
@@ -71,6 +75,7 @@ struct Made {
     std::shared_ptr<const data::pack_models::Model>  model; // as read: an each_card rule's laid along its cards (Strands)
     std::optional<std::array<float, 3>>              hub; // its "hub" marker: where it grows from (a palm's fronds), set on its trunk's top
     bool leaves = false; // its "leaves" marker: its leaves are strips radiating from its y axis, each swaying of itself (render::sway::Shape)
+    bool hangs = false;  // its "hangs" marker: laid along a card (Strands), its +x is the world's down, so what hangs from it hangs straight
 };
 std::map<std::string, std::shared_ptr<const Made>> g_made;
 
@@ -94,6 +99,9 @@ std::shared_ptr<const Made> MadeFor(const std::string &file) {
         for (const data::pack_models::Node &node : model->nodes) {
             if (node.name == "leaves") {
                 made->leaves = true;
+            }
+            if (node.name == "hangs") {
+                made->hangs = true;
             }
             if (node.name == "hub") {
                 made->hub = std::array<float, 3>{node.local[12], node.local[13], node.local[14]};
@@ -150,11 +158,9 @@ struct Placed {
 constexpr float kSwayBend = 0.12f;
 constexpr float kSwayFlutter = 0.02f;
 
-// An each_card rule's model laid along each of its cards: its own unit up y (0 to 1, its origin on the card) from the card's low v's end to its
-// high v's, its x across the card (against the way u grows), its z = x cross y out of the face the picture reads from, scaled alike by the
-// card's length, so a chain of cards end to end is one strand
-// and a leaf keeps its shape. All the cards' in one mesh for each of lod0's primitives (its leaves, its stem): a piece's strands of a kind
-// drawn at once, not a draw a card.
+// An each_card rule's model laid along each of its cards (FrameOf), scaled alike by the card's length, so a chain of cards end to end is one
+// strand and a leaf keeps its shape. All the cards' in one mesh for each of lod0's primitives (its leaves, its stem): a piece's strands of a
+// kind drawn at once, not a draw a card.
 std::vector<std::shared_ptr<const render::Draw3DReplacement>> Strands(const Made &made, std::span<const Card> cards) {
     std::vector<std::shared_ptr<const render::Draw3DReplacement>> out;
     if (!made.model) {
@@ -178,24 +184,16 @@ std::vector<std::shared_ptr<const render::Draw3DReplacement>> Strands(const Made
             data::pack_models::Primitive merged;
             merged.material = primitive.material;
             for (const Card &card : cards) {
-                const std::array<float, 3> along = {card.to[0] - card.from[0], card.to[1] - card.from[1], card.to[2] - card.from[2]};
-                const float                length = std::sqrt(along[0] * along[0] + along[1] * along[1] + along[2] * along[2]);
-                if (!(length > 1e-6f)) {
+                const std::optional<CardFrame> frame = FrameOf(card, made.hangs);
+                if (!frame) {
                     continue;
                 }
-                const float                scale = length; // the model's unit, y 0 to 1, onto the card's length
-                const std::array<float, 3> y = unit(along);
-                const float                lean = card.across[0] * y[0] + card.across[1] * y[1] + card.across[2] * y[2];
-                const std::array<float, 3> square = {card.across[0] - y[0] * lean, card.across[1] - y[1] * lean, card.across[2] - y[2] * lean};
-                std::array<float, 3>       x = unit(square);
-                if (square[0] * square[0] + square[1] * square[1] + square[2] * square[2] < 1e-6f) {
-                    // Its u along its length: any way across it.
-                    x = unit(std::abs(y[1]) < 0.9f ? std::array<float, 3>{y[2], 0.0f, -y[0]} : std::array<float, 3>{0.0f, -y[2], y[1]});
-                }
-                // x against u, so z = x cross y comes out of the face the card's picture reads from (seen against the forest's ivy: the
-                // other way its leaves lay inside the trunk).
-                x = {-x[0], -x[1], -x[2]};
-                const std::array<float, 3> z = {x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]};
+                const auto &[x, y, z] = frame->axes;
+                const float scale = frame->length; // the model's unit, y 0 to 1, onto the card's length
+                // Normals by the frame's inverse transpose (each axis the cross of the other two), as x down needn't be square to y.
+                const std::array<float, 3> nx = Cross(y, z);
+                const std::array<float, 3> ny = Cross(z, x);
+                const std::array<float, 3> nz = Cross(x, y);
                 const auto base = static_cast<std::uint32_t>(merged.positions.size());
                 for (std::size_t v = 0; v < primitive.positions.size(); v++) {
                     const auto &raw = primitive.positions[v];
@@ -211,8 +209,8 @@ std::vector<std::shared_ptr<const render::Draw3DReplacement>> Strands(const Made
                     const float pz = p[2] * scale;
                     merged.positions.push_back({card.from[0] + x[0] * px + y[0] * py + z[0] * pz, card.from[1] + x[1] * px + y[1] * py + z[1] * pz,
                                                 card.from[2] + x[2] * px + y[2] * py + z[2] * pz});
-                    merged.normals.push_back({x[0] * n[0] + y[0] * n[1] + z[0] * n[2], x[1] * n[0] + y[1] * n[1] + z[1] * n[2],
-                                              x[2] * n[0] + y[2] * n[1] + z[2] * n[2]});
+                    merged.normals.push_back(unit({nx[0] * n[0] + ny[0] * n[1] + nz[0] * n[2], nx[1] * n[0] + ny[1] * n[1] + nz[1] * n[2],
+                                                   nx[2] * n[0] + ny[2] * n[1] + nz[2] * n[2]}));
                     merged.uvs.push_back(primitive.uvs[v]);
                     if (!primitive.colours.empty()) {
                         merged.colours.push_back(primitive.colours[v]);
@@ -472,6 +470,43 @@ std::vector<std::vector<std::size_t>> Pieces(const std::vector<Triangle> &triang
 
 
 } // namespace
+
+std::optional<CardFrame> FrameOf(const Card &card, bool hangs) {
+    const auto unit = [](std::array<float, 3> v) {
+        const float l = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+        return l > 1e-6f ? std::array<float, 3>{v[0] / l, v[1] / l, v[2] / l} : std::array<float, 3>{};
+    };
+    const std::array<float, 3> along = {card.to[0] - card.from[0], card.to[1] - card.from[1], card.to[2] - card.from[2]};
+    const float                length = std::sqrt(along[0] * along[0] + along[1] * along[1] + along[2] * along[2]);
+    if (!(length > 1e-6f)) {
+        return std::nullopt;
+    }
+    const std::array<float, 3> y = unit(along);
+    const float                lean = card.across[0] * y[0] + card.across[1] * y[1] + card.across[2] * y[2];
+    const std::array<float, 3> square = {card.across[0] - y[0] * lean, card.across[1] - y[1] * lean, card.across[2] - y[2] * lean};
+    std::array<float, 3>       x = unit(square);
+    if (square[0] * square[0] + square[1] * square[1] + square[2] * square[2] < 1e-6f) {
+        // Its u along its length: any way across it.
+        x = unit(std::abs(y[1]) < 0.9f ? std::array<float, 3>{y[2], 0.0f, -y[0]} : std::array<float, 3>{0.0f, -y[2], y[1]});
+    }
+    // x against u, so z = x cross y comes out of the face the card's picture reads from (seen against the forest's ivy: the other way its
+    // leaves lay inside the trunk).
+    x = {-x[0], -x[1], -x[2]};
+    std::array<float, 3> z = Cross(x, y);
+    if (hangs) {
+        // Its x straight down the world (the piece's -y), however the card lies: a garland's moss hangs as moss does, not out square from a
+        // sloping strand. Along a strand nearly upright, down turns to the card's own across, as down along it would fold what hangs onto the
+        // strand: the same way for every card of an upright run, whichever way each leans.
+        const float                upright = std::clamp((std::abs(y[1]) - 0.8f) / 0.15f, 0.0f, 1.0f);
+        const std::array<float, 3> down = {x[0] * upright, -(1.0f - upright) + x[1] * upright, x[2] * upright};
+        if (down[0] * down[0] + down[1] * down[1] + down[2] * down[2] > 1e-6f) {
+            x = unit(down);
+            // z square to both, right-handed (never mirrored: the stem's tube would turn inside out), whichever way the card faced.
+            z = unit(Cross(x, y));
+        }
+    }
+    return CardFrame{.axes = {x, y, z}, .length = length};
+}
 
 std::vector<Tip> Tips(std::span<const Triangle> triangles) {
     // Its corners, each once, and which corners each shares an edge with.

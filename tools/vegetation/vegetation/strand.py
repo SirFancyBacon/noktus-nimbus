@@ -1,7 +1,7 @@
 """Strands and ivy, each a higher-resolution version of the game's own card it stands in for: a length of a garland, a leafy vine or a
 twisted vine, laid along each of the game's strand cards end to end so a chain of them reads as one strand, and a patch of ivy lying on a
 trunk. Leaves and wisps are folded strips as the palms' are (palm._strip), their pictures painted by palm.paint_broad_leaf and paint_blade
-or here (a moss wisp's, an ivy leaf's)."""
+or here (a moss tress's, ivy's leaves)."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ import numpy as np
 from .colour import linear_to_srgb, srgb_to_linear
 from .mesh import Mesh
 from .paint import Picture, _blur, _downsample, normal_from_height, painterly
-from .palm import _strip
+from .palm import _cells, _strip
 
 
 def _tube(mesh: Mesh, centre, radius: float, rings: int, sides: int) -> None:
@@ -45,13 +45,17 @@ def _tube(mesh: Mesh, centre, radius: float, rings: int, sides: int) -> None:
 @dataclass
 class IvyPatch:
     """A patch of ivy lying on a surface as the game's do: the unit square x -0.5 to 0.5, y 0 to 1, many small leaves overlapping, their tips
-    hanging (-y, down the world), facing +z out of it a little above it, on a stem wandering through it."""
+    hanging (-y, down the world), facing +z out of it a little above it, on a stem wandering through it. Each leaf one of the picture's
+    variants (paint_ivy_leaves), folded a little along its midrib with its edges curving back to the surface, as ivy's leaves are, and
+    tinted a little its own way (COLOR_0: some yellower, some bluer)."""
 
     leaves: int = 26
     leaf_length: tuple[float, float] = (0.13, 0.22)
     lift: float = 0.02                        # how far off the surface the leaves stand
     stem_radius: float = 0.01
     shade: tuple[float, float] = (0.65, 1.0)
+    curve: float = 0.22                       # how far its edges curve back towards the surface, of its half width
+    variants: int = 2                         # the picture's leaves each way (paint_ivy_leaves)
 
 
 def ivy_patch(seed: int, kind: IvyPatch) -> tuple[Mesh, Mesh, dict]:
@@ -61,6 +65,7 @@ def ivy_patch(seed: int, kind: IvyPatch) -> tuple[Mesh, Mesh, dict]:
     leaves, stems = Mesh(), Mesh()
     sway = rng.uniform(0.0, 2.0 * math.pi)
     _tube(stems, lambda t: (0.2 * math.sin(3.0 * t + sway), t, kind.stem_radius), kind.stem_radius, 8, 4)
+    cell = 1.0 / kind.variants
     for i in range(kind.leaves):
         t = (i + rng.uniform(0.1, 0.9)) / kind.leaves
         x = 0.2 * math.sin(3.0 * t + sway) + rng.uniform(-0.32, 0.32)
@@ -73,99 +78,167 @@ def ivy_patch(seed: int, kind: IvyPatch) -> tuple[Mesh, Mesh, dict]:
         tip = base + tip_way * size + np.array([0.0, 0.0, tilt * size])
         half = 0.5 * size
         shade = float(shades.uniform(*kind.shade))
-        normal = np.cross(tip - base, side)
-        normal /= max(float(np.linalg.norm(normal)), 1e-6)
-        if normal[2] < 0:
-            normal = -normal
+        tint = (shade * float(shades.uniform(0.9, 1.1)), shade, shade * float(shades.uniform(0.86, 1.08)))
+        face = np.cross(tip - base, side)
+        face /= max(float(np.linalg.norm(face)), 1e-6)
+        if face[2] < 0:
+            face = -face
+        back = face * kind.curve * half * float(rng.uniform(0.6, 1.4))
+        # Raised by as much as its edges curve back, so they never dip into the surface it lies on.
+        base = base + np.array([0.0, 0.0, max(float(back[2]), 0.0)])
+        tip = tip + np.array([0.0, 0.0, max(float(back[2]), 0.0)])
+        # Its two halves either side of the midrib, the edges curved back: each half's normal leans out over its edge.
+        left = face * 0.9 + side * 0.4
+        right = face * 0.9 - side * 0.4
+        left /= np.linalg.norm(left)
+        right /= np.linalg.norm(right)
+        row, col = (int(v) for v in divmod(int(rng.integers(kind.variants * kind.variants)), kind.variants))
+        def uv(u: float, v: float) -> tuple[float, float]:
+            return ((col + u) * cell, (row + v) * cell)
         # u grows against side here, as the tip hangs down: the picture unmirrored, wound counter-clockwise from +z.
-        corners = [base + side * half, base - side * half, tip - side * half, tip + side * half]
-        uvs = [(0.0, 1.0), (1.0, 1.0), (1.0, 0.0), (0.0, 0.0)]
-        ids = [leaves.add(c, normal, uv, (0.2, 0.5), 1.0, (shade, shade, shade)) for c, uv in zip(corners, uvs)]
-        leaves.triangle(ids[0], ids[1], ids[2])
-        leaves.triangle(ids[0], ids[2], ids[3])
+        corners = [(base + side * half - back, left, uv(0.0, 1.0)), (base, face, uv(0.5, 1.0)), (base - side * half - back, right, uv(1.0, 1.0)),
+                   (tip + side * half - back, left, uv(0.0, 0.0)), (tip, face, uv(0.5, 0.0)), (tip - side * half - back, right, uv(1.0, 0.0))]
+        b0, b1, b2, t0, t1, t2 = (leaves.add(p, n, u, (0.2, 0.5), 1.0, tint) for p, n, u in corners)
+        leaves.triangle(b0, b1, t1)
+        leaves.triangle(b0, t1, t0)
+        leaves.triangle(b1, b2, t2)
+        leaves.triangle(b1, t2, t1)
     return leaves, stems, {'triangles': leaves.triangles + stems.triangles}
 
 
 @dataclass
 class IvyLeaf:
-    """An ivy leaf's picture: a long pointed middle lobe and shorter ones either side, a heart's notch at its stalk, pale veins running out
-    to each lobe, darker at its rim, glossy."""
+    """An ivy leaf's picture: a long pointed middle lobe and shorter ones either side, a heart's notch at its stalk, its margin a little
+    wavy; pale main veins out to each lobe with side veins off them and a net of fine ones between, each small cell of it a little domed, as
+    ivy's are; lighter about its heart, darker at its rim, blotched; its sheen broken up by the veins and the blotches."""
 
     light: tuple[int, int, int] = (70, 104, 56)
     dark: tuple[int, int, int] = (14, 30, 14)
     vein: tuple[int, int, int] = (110, 136, 86)
-    roughness: float = 0.45
+    rim: float = 0.25             # how much darker at its rim
+    roughness: float = 0.55
 
 
-def paint_ivy_leaf(seed: int, kind: IvyLeaf, size: int = 256, supersample: int = 2) -> Picture:
-    """A leaf filling the picture, its stalk at the bottom middle, five lobes spread over the upper half circle and its sides."""
-    rng = np.random.default_rng(seed)
-    big = size * supersample
+# Ivy's leaves vary: its lobes (angle, reach) and how wide each lobe is, how full the valleys between them, a hue (red, blue) on its colour.
+IVY_VARIANTS = (
+    {'lobes': ((0.0, 0.46), (0.82, 0.34), (-0.82, 0.34), (1.7, 0.24), (-1.7, 0.24)), 'lobe_width': 0.62, 'valley': 0.2, 'hue': (1.0, 1.0)},
+    {'lobes': ((0.0, 0.44), (1.0, 0.33), (-1.0, 0.33), (1.8, 0.24), (-1.8, 0.24)), 'lobe_width': 0.8, 'valley': 0.27, 'hue': (1.08, 0.84)},
+    {'lobes': ((0.0, 0.47), (0.95, 0.3), (-0.95, 0.3), (1.75, 0.26), (-1.75, 0.26)), 'lobe_width': 1.0, 'valley': 0.3, 'hue': (0.92, 1.06)},
+    {'lobes': ((0.0, 0.42), (1.15, 0.37), (-1.15, 0.37), (1.95, 0.22), (-1.95, 0.22)), 'lobe_width': 0.55, 'valley': 0.18, 'hue': (0.97, 0.94)},
+)
+
+
+def _ivy_leaf(rng: np.random.Generator, kind: IvyLeaf, variant: dict, big: int) -> tuple[np.ndarray, ...]:
+    """One leaf at big pixels a side: its colour (linear), alpha, height, occlusion and roughness."""
     ys, xs = np.mgrid[0:big, 0:big].astype(np.float32)
     cx, cy = 0.5 * big, 0.62 * big                    # where its veins meet
     dx, dy = xs - cx, cy - ys
     r = np.hypot(dx, dy) / big
     angle = np.arctan2(dx, dy)                        # 0 straight up, +-pi/2 to the sides
-    # Ivy's outline: a long pointed middle lobe, two shorter either side and two short ones low down, shallow valleys between, a heart's
-    # notch where the stalk meets it.
-    lobes = ((0.0, 0.46), (0.82, 0.34), (-0.82, 0.34), (1.7, 0.24), (-1.7, 0.24))
-    tips = tuple(a for a, _ in lobes)
-    reach = np.full_like(angle, 0.2)
+    lobes = variant['lobes']
+    reach = np.full_like(angle, variant['valley'])
     for a, length in lobes:
-        point = np.clip(1.0 - np.abs(angle - a) / 0.62, 0.0, 1.0) ** 1.5
-        reach = np.maximum(reach, 0.2 + (length - 0.2) * point)
+        point = np.clip(1.0 - np.abs(angle - a) / variant['lobe_width'], 0.0, 1.0) ** 1.5
+        reach = np.maximum(reach, variant['valley'] + (length - variant['valley']) * point)
     notch = np.clip(1.0 - (math.pi - np.abs(angle)) / 0.5, 0.0, 1.0)
     reach = reach * (1.0 - 0.7 * notch)
+    wave = sum(math.sqrt(1.0 / k) * np.sin(k * angle + rng.uniform(0.0, 2.0 * math.pi)) for k in (7, 11, 17, 23))
+    reach = reach * (1.0 + 0.012 * wave)
     alpha = np.clip((reach - r) * big * 0.5 + 0.5, 0.0, 1.0)
     stalk = np.clip(0.012 * big - np.abs(dx) + 0.5, 0.0, 1.0) * (ys > cy) * (ys < 0.98 * big)
     alpha = np.maximum(alpha, stalk)
-    light = srgb_to_linear(np.array(kind.light) / 255.0)
-    dark = srgb_to_linear(np.array(kind.dark) / 255.0)
-    vein = srgb_to_linear(np.array(kind.vein) / 255.0)
-    edge = r / np.maximum(reach, 1e-3)
-    tone = np.clip(0.55 + 0.25 * edge - 0.45 * np.clip((edge - 0.82) * 5.0, 0.0, 1.0) + 0.1 * (rng.random() - 0.5), 0.0, 1.0)
-    colour = dark + (light - dark) * tone[..., None]
-    # Its veins: from the middle out to each lobe's tip.
-    veins = np.zeros_like(r)
-    for a in tips:
+    inside = np.clip(r / np.maximum(reach, 1e-3), 0.0, 1.0)
+    # Main veins: from its heart out to each lobe's tip, bowing a little; side veins off each towards the margin, both sides, shorter
+    # further out.
+    main = np.zeros_like(r)
+    side = np.zeros_like(r)
+    for a, length in lobes:
+        bow = rng.uniform(-0.15, 0.15)
         along = dx * math.sin(a) + dy * math.cos(a)
-        across = np.abs(-dx * math.cos(a) + dy * math.sin(a))
-        veins = np.maximum(veins, np.clip(1.0 - across / (0.006 * big + 0.01 * np.maximum(along, 0.0)), 0.0, 1.0) * (along > 0))
-    veins *= alpha
-    colour = colour + (vein - colour) * (0.55 * veins)[..., None]
-    height = (1.0 - np.clip(r / np.maximum(reach, 1e-3), 0.0, 1.0) ** 2) * 0.4 - 0.15 * veins
-    normal = normal_from_height(height * alpha, alpha, strength=big / 24.0)
-    occlusion = np.clip(0.75 + 0.25 * r / np.maximum(reach, 1e-3) - 0.1 * veins, 0.0, 1.0)
+        off = -dx * math.cos(a) + dy * math.sin(a) - bow * along ** 2 / (length * big)
+        main = np.maximum(main, np.clip(1.0 - np.abs(off) / (0.004 * big + 0.008 * np.maximum(along, 0.0)), 0.0, 1.0) * (along > 0)
+                          * (along < length * big))
+        for k in range(1, 5):
+            at = (k / 5.0 + rng.uniform(-0.04, 0.04)) * length * big
+            for way in (-1.0, 1.0):
+                turn = way * rng.uniform(0.7, 1.0)
+                run = (0.32 - 0.05 * k) * length * big
+                ex, ey = math.sin(a + turn), math.cos(a + turn)
+                # On the main vein where it has bowed to by then.
+                shift = bow * at * at / (length * big)
+                sx, sy = at * math.sin(a) - shift * math.cos(a), at * math.cos(a) + shift * math.sin(a)
+                q = np.clip(((dx - sx) * ex + (dy - sy) * ey) / run, 0.0, 1.0)
+                d = np.hypot(dx - (sx + q * run * ex), dy - (sy + q * run * ey))
+                side = np.maximum(side, np.clip(1.0 - d / (0.0035 * big * (1.0 - 0.6 * q)), 0.0, 1.0) * (1.0 - q))
+    coarse_edge, _ = _cells(big, big, big / 9.0, rng)
+    fine_edge, _ = _cells(big, big, big / 26.0, rng)
+    leafy = (inside < 0.94) * (alpha > 0.5)
+    net = np.clip(1.0 - coarse_edge / (0.004 * big), 0.0, 1.0) * leafy
+    areole = np.clip(1.0 - fine_edge / (0.0025 * big), 0.0, 1.0) * leafy
+    dome = np.clip(fine_edge / (0.012 * big), 0.0, 1.0) * leafy
+    main *= alpha
+    side *= leafy
+    veins = np.maximum(main, np.maximum(0.8 * side, np.maximum(0.55 * net, 0.3 * areole)))
+    # Colour: lighter about its heart, darker at its rim, blotched broad and fine; veins pale, each cell lighter in its middle.
+    def field(radius: float) -> np.ndarray:
+        noise = _blur(rng.random((big, big)).astype(np.float32), max(1, int(radius)))
+        return (noise - noise.mean()) / max(float(noise.std()), 1e-6)
+    broad, fine = field(big / 8), field(big / 48)
+    hue = np.array([variant['hue'][0], 1.0, variant['hue'][1]], np.float32)
+    light = srgb_to_linear(np.array(kind.light) / 255.0) * hue
+    dark = srgb_to_linear(np.array(kind.dark) / 255.0) * hue
+    vein = srgb_to_linear(np.array(kind.vein) / 255.0)
+    tone = np.clip(0.62 - 0.22 * inside + 0.12 * broad + 0.05 * fine - kind.rim * np.clip((inside - 0.84) * 6.0, 0.0, 1.0), 0.0, 1.0)
+    colour = dark + (light - dark) * tone[..., None]
+    colour = colour * (1.0 + 0.08 * dome[..., None])
+    colour = colour + (vein - colour) * (0.6 * veins)[..., None]
+    height = (1.0 - inside ** 2) * 0.35 - 0.2 * main - 0.12 * side - 0.07 * net - 0.04 * areole + 0.05 * dome + 0.015 * fine
+    occlusion = np.clip(0.78 + 0.2 * inside - 0.1 * main - 0.06 * net + 0.04 * dome, 0.0, 1.0)
+    roughness = np.clip(kind.roughness + 0.1 * broad * 0.5 + 0.12 * veins - 0.08 * dome, 0.25, 1.0)
+    return colour, alpha, height, occlusion, roughness
+
+
+def paint_ivy_leaves(seed: int, kind: IvyLeaf, size: int = 256, supersample: int = 2) -> Picture:
+    """Four ivy leaves, each size pixels a side, two by two (IVY_VARIANTS, in order across then down); each its stalk at its bottom middle,
+    its lobes over its upper half and sides."""
+    rng = np.random.default_rng(seed)
+    big = size * supersample
+    parts = [_ivy_leaf(rng, kind, variant, big) for variant in IVY_VARIANTS]
+    def tiled(i: int) -> np.ndarray:
+        return np.concatenate([np.concatenate([parts[0][i], parts[1][i]], 1), np.concatenate([parts[2][i], parts[3][i]], 1)], 0)
+    colour, alpha, height, occlusion, roughness = (tiled(i) for i in range(5))
+    normal = normal_from_height(height * alpha, alpha, strength=big / 16.0)
     colour = painterly(_downsample(colour, supersample), seed)
     alpha = _downsample(alpha, supersample)
     normal = _downsample(normal, supersample)
     normal /= np.maximum(np.linalg.norm(normal, axis=-1, keepdims=True), 1e-6)
     occlusion = _downsample(occlusion, supersample)
+    roughness = _downsample(roughness, supersample)
     covered = alpha > 0.5
     mean = colour[covered].mean(axis=0) if covered.any() else np.zeros(3, np.float32)
     filled = np.where((alpha > 0.02)[..., None], colour, _blur(colour * alpha[..., None], 4) / np.maximum(_blur(alpha, 4), 1e-3)[..., None])
     filled = np.where((_blur(alpha, 4) < 1e-3)[..., None], mean, filled)
     color_out = np.concatenate([linear_to_srgb(np.clip(filled, 0, 1)), alpha[..., None]], -1)
     normal_out = np.concatenate([normal * 0.5 + 0.5, np.ones_like(alpha)[..., None]], -1)
-    orm = np.stack([occlusion, np.full_like(alpha, kind.roughness), np.zeros_like(alpha), np.ones_like(alpha)], -1)
+    orm = np.stack([occlusion, roughness, np.zeros_like(alpha), np.ones_like(alpha)], -1)
     return Picture(color_out, normal_out, orm)
 
 
 @dataclass
 class HangingMoss:
-    """A length of garland as the game's are: a thin stem with wisps of beard moss hanging off it to one side (+x, which the card's low u is,
-    downward on the game's garlands), gathered in clumps, each wisp two crossed strips so it holds from any side."""
+    """A length of garland as the game's are: a thin stem with tresses of Spanish moss hanging from it (+x, straight down the world with the
+    model's "hangs" marker), gathered in clumps, each tress two crossed strips so it holds from any side, swinging a little as it falls."""
 
-    stem_radius: float = 0.008
-    wisps: int = 24
-    clumps: int = 5
-    wisp_length: tuple[float, float] = (0.05, 0.24)    # of its length
-    wisp_width: float = 0.5                             # of its own length, so its fibres keep their proportions
+    stem_radius: float = 0.0092
+    wisps: int = 30
+    clumps: int = 6
+    wisp_length: tuple[float, float] = (0.06, 0.32)    # of its length
+    wisp_width: float = 0.5                             # of its own length: its picture's, so its texels stay square
     shade: tuple[float, float] = (0.7, 1.0)
 
 
 def hanging_moss(seed: int, kind: HangingMoss) -> tuple[Mesh, Mesh, dict]:
-    """A length of garland: its wisps' mesh and its stem's."""
+    """A length of garland: its tresses' mesh and its stem's."""
     rng = np.random.default_rng(seed)
     shades = np.random.default_rng(seed + 1000)
     wisps, stems = Mesh(), Mesh()
@@ -180,31 +253,35 @@ def hanging_moss(seed: int, kind: HangingMoss) -> tuple[Mesh, Mesh, dict]:
         else:
             t, near = float(rng.uniform(0.0, 1.0)), 0.0
         length = kind.wisp_length[0] + (kind.wisp_length[1] - kind.wisp_length[0]) * (0.25 + 0.75 * near) * rng.uniform(0.6, 1.0)
-        lean = rng.uniform(-0.35, 0.35)                     # off straight down, along the stem
-        twist = rng.uniform(-0.3, 0.3)                      # and out of the card's plane
-        way = np.array([math.cos(lean) * math.cos(twist), math.sin(lean), math.cos(lean) * math.sin(twist)])
+        # Falling straight down, swinging a little along the stem and out of it as it goes, as a hanging tress settles.
+        lean, swing, phase = rng.uniform(-0.12, 0.12), rng.uniform(0.04, 0.1), rng.uniform(0.0, 2.0 * math.pi)
         base = np.array([0.0, t, 0.0])
-        points = [base + way * length * f + np.array([0.0, 0.0, 0.02 * length * math.sin(3.0 * f + i)]) for f in (0.0, 0.5, 1.0)]
-        widths = [kind.wisp_width * length * w for w in (0.75, 1.0, 0.6)]
+        points = [base + length * np.array([f, lean * f + 0.5 * swing * math.sin(2.5 * f + phase) - 0.5 * swing * math.sin(phase),
+                                            swing * (math.sin(3.0 * f + phase) - math.sin(phase))]) for f in (0.0, 0.5, 1.0)]
+        widths = [kind.wisp_width * length] * len(points)
         shade = float(shades.uniform(*kind.shade))
         for up in (np.array([0.0, 0.0, 1.0]), np.array([0.0, 1.0, 0.0])):   # crossed: one face across the stem, one along it
-            _strip(wisps, points, widths, 0.0, up, [0.3, 0.65, 1.0], [0.6, 0.8, 1.0], shade)
+            _strip(wisps, points, widths, 0.0, up, [0.3, 0.7, 1.0], [0.55, 0.85, 1.0], shade)
     return wisps, stems, {'triangles': wisps.triangles + stems.triangles}
 
 
 @dataclass
-class MossWisp:
-    """A wisp of beard moss's picture: fine fibres hanging from its root (the bottom middle, as a strip's base is) to ragged tips, thicker
-    clumps along them, yellow-olive with dark flecks."""
+class MossTress:
+    """A tress of Spanish moss's picture: many fine curly strands falling from its root (the bottom middle, as a strip's base is), kinked and
+    branching, tangled thick and full near the root, hanging in locks that taper into single strands of all lengths below; the strands behind darker than those in
+    front, sage green."""
 
-    light: tuple[int, int, int] = (132, 136, 46)
-    dark: tuple[int, int, int] = (34, 36, 8)
-    fibres: int = 90
+    light: tuple[int, int, int] = (104, 118, 62)
+    dark: tuple[int, int, int] = (26, 32, 12)
+    strands: int = 130
+    locks: int = 4              # the bundles its strands hang in, gaps between them (kept as the picture shrinks, so it never turns solid)
+    branching: float = 0.1      # the chance a step sprouts a side strand
+    kink: float = 0.55          # how sharply a strand turns at each small step, radians: Spanish moss's strands curl tightly
     roughness: float = 0.85
 
 
-def paint_moss_wisp(seed: int, kind: MossWisp, size: int = 128, supersample: int = 2) -> Picture:
-    """A wisp up the picture (its root at the bottom), twice as tall as wide."""
+def paint_moss_tress(seed: int, kind: MossTress, size: int = 256, supersample: int = 2) -> Picture:
+    """A tress up the picture (its root at the bottom), twice as tall as wide."""
     rng = np.random.default_rng(seed)
     big = size * supersample
     h, w = big * 2, big
@@ -213,38 +290,62 @@ def paint_moss_wisp(seed: int, kind: MossWisp, size: int = 128, supersample: int
     alpha = np.zeros((h, w), np.float32)
     light = srgb_to_linear(np.array(kind.light) / 255.0)
     dark = srgb_to_linear(np.array(kind.dark) / 255.0)
-    for _ in range(kind.fibres):
-        # From near the root, up (out along the wisp) a share of its length, wandering a little, thinning to its tip.
-        x = 0.5 * w + rng.normal(0.0, 0.06) * w
-        reach = rng.uniform(0.35, 1.0)
-        wander = rng.uniform(-0.25, 0.25) * w
-        steps = 24
-        prev = (x, h * 0.99)
-        tone0 = rng.uniform(0.0, 1.0)
-        for k in range(1, steps + 1):
+    step = 0.006 * h
+
+    def segment(ax: float, ay: float, bx: float, by: float, thick: float, fibre: np.ndarray) -> None:
+        margin = math.ceil(thick) + 1
+        x0, x1 = int(max(min(ax, bx) - margin, 0)), int(min(max(ax, bx) + margin + 1, w))
+        y0, y1 = int(max(min(ay, by) - margin, 0)), int(min(max(ay, by) + margin + 1, h))
+        if x0 >= x1 or y0 >= y1:
+            return
+        sl = (slice(y0, y1), slice(x0, x1))
+        dx, dy = bx - ax, by - ay
+        q = np.clip(((xs[sl] - ax) * dx + (ys[sl] - ay) * dy) / max(dx * dx + dy * dy, 1e-6), 0.0, 1.0)
+        d = np.hypot(xs[sl] - (ax + q * dx), ys[sl] - (ay + q * dy))
+        on = np.clip(thick - d + 0.5, 0.0, 1.0)
+        take = on > alpha[sl]
+        colour[sl] = np.where(take[..., None], fibre, colour[sl])
+        alpha[sl] = np.maximum(alpha[sl], on)
+
+    def strand(x: float, y: float, heading: float, length: float, thick: float, tone: float, branch: bool, lock: tuple[float, float]) -> None:
+        steps = max(3, int(length / step))
+        drift = heading
+        for k in range(steps):
             f = k / steps
-            px = x + wander * f * f + 0.04 * w * math.sin(9.0 * f + tone0 * 6.0)
-            py = h * (0.99 - 0.97 * reach * f)
-            thick = 1.2 * (1.0 - 0.7 * f) * supersample
-            margin = math.ceil(thick) + 1
-            x0, x1 = int(max(min(prev[0], px) - margin, 0)), int(min(max(prev[0], px) + margin + 1, w))
-            y0, y1 = int(max(min(prev[1], py) - margin, 0)), int(min(max(prev[1], py) + margin + 1, h))
-            if x0 < x1 and y0 < y1:
-                sl = (slice(y0, y1), slice(x0, x1))
-                ax, ay = prev
-                dx, dy = px - ax, py - ay
-                q = np.clip(((xs[sl] - ax) * dx + (ys[sl] - ay) * dy) / max(dx * dx + dy * dy, 1e-6), 0.0, 1.0)
-                d = np.hypot(xs[sl] - (ax + q * dx), ys[sl] - (ay + q * dy))
-                on = np.clip(thick - d + 0.5, 0.0, 1.0)
-                tone = np.clip(0.25 + 0.6 * tone0 + 0.25 * f + rng.uniform(-0.1, 0.1), 0.0, 1.0)
-                fibre = dark + (light - dark) * tone
-                take = on > alpha[sl]
-                colour[sl] = np.where(take[..., None], fibre, colour[sl])
-                alpha[sl] = np.maximum(alpha[sl], on)
-            prev = (px, py)
-    height = _blur(alpha, 1) * 0.5
+            # Its way wanders slowly, settling back towards falling straight (up the picture) along its lock's line, kept off the picture's
+            # sides; each small step kinks off it, tightly, so the strand curls as Spanish moss's do.
+            line = lock[0] + lock[1] * (h - y)
+            drift = 0.9 * drift + rng.normal(0.0, 0.05) - (0.1 + 0.45 * f) * (x - line) / w
+            heading = drift + rng.normal(0.0, kind.kink)
+            nx, ny = x + math.sin(heading) * step, y - math.cos(heading) * step
+            if not (1.0 < nx < w - 1.0) or ny < 1.0:
+                return
+            fibre = dark + (light - dark) * float(np.clip(tone + 0.15 * f + rng.uniform(-0.05, 0.05), 0.0, 1.0))
+            segment(x, y, nx, ny, thick * (1.0 - 0.45 * f), fibre)
+            if branch and rng.random() < kind.branching:
+                strand(nx, ny, drift + rng.choice((-1.0, 1.0)) * rng.uniform(0.4, 1.0), (1.0 - f) * length * rng.uniform(0.08, 0.3),
+                       0.85 * thick, tone + 0.05, False, lock)
+            x, y = nx, ny
+
+    # Each lock: where it leaves the root (of the width, from the middle), how it leans as it falls, its longest strand (of the height).
+    spread = np.linspace(-0.3, 0.3, kind.locks) + rng.uniform(-0.03, 0.03, kind.locks)
+    locks = [(float(a), float(rng.uniform(-0.06, 0.06) + 0.15 * a), float(np.clip(1.05 - 0.9 * abs(a) + rng.uniform(-0.15, 0.05), 0.5, 1.0)))
+             for a in spread]
+    share = rng.uniform(0.5, 1.5, kind.locks)
+    share /= share.sum()
+    for n in range(kind.strands):
+        # From the root, spreading; most long, a few short. Drawn back to front: the later lighter, as the front ones catch the light.
+        # Full at its root, tapering below in locks: the longest from its middle, the outer ones shorter, each drawing in as it falls.
+        at, lean, longest = locks[int(rng.choice(kind.locks, p=share))]
+        root = at + rng.normal(0.0, 0.045)
+        reach = rng.uniform(0.25, 1.0) ** 0.5 * longest
+        tone = 0.2 + 0.6 * n / kind.strands + rng.uniform(-0.1, 0.1)
+        strand((0.5 + root) * w, h * (0.99 - rng.uniform(0.0, 0.08)), rng.normal(0.0, 0.2), 0.96 * h * reach,
+               0.6 * supersample, tone, True, ((0.5 + at) * w, lean))
+    height = _blur(alpha, supersample) * 0.5
     normal = normal_from_height(height, alpha, strength=w / 40.0)
-    occlusion = np.clip(0.55 + 0.45 * (1.0 - ys / h), 0.0, 1.0)
+    crowd = _blur(alpha, max(1, w // 24))
+    occlusion = np.clip(1.0 - 0.5 * crowd / max(float(crowd.max()), 1e-6) - 0.25 * (ys / h) ** 3, 0.0, 1.0)
     colour = painterly(_downsample(colour, supersample), seed)
     alpha = _downsample(alpha, supersample)
     normal = _downsample(normal, supersample)
@@ -268,7 +369,7 @@ class Spray:
     leaf_length: tuple[float, float] = (0.17, 0.27)
     leaf_width: float = 0.5
     angle: float = 0.75                          # radians off straight out, along the stem
-    stem_radius: float = 0.012
+    stem_radius: float = 0.0138
     zigzag: float = 0.025
     shade: tuple[float, float] = (0.65, 1.0)
 
@@ -307,7 +408,7 @@ class TwistedVine:
     stems: int = 3
     turns: float = 4.0 / 3.0   # a multiple of a third: each stem ends where another begins, so lengths join (three stems)
     gap: float = 0.018
-    stem_radius: float = 0.01
+    stem_radius: float = 0.0115
     rosettes: int = 1
     rosette_leaves: int = 9
     leaf_length: tuple[float, float] = (0.1, 0.16)

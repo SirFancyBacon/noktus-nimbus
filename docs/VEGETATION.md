@@ -163,16 +163,19 @@ the forest's cards are):
   each a cell of the rows along the rooms' edges. 924 triangles at `lod0`.
 
 - **Strands** (each card of the rule its own, `each_card`), each a higher-resolution, higher-poly version of the game's own card, its look
-  kept (the owner, 2026-12-08): its garlands strung across its rooms (`vegetation/moss_strand`, `HangingMoss`: a thin stem with wisps of
-  beard moss hanging below it, gathered in clumps, each wisp two crossed strips of fine fibres, as the game's cards hang their fringe from
-  the low-u side, downward), the leafy vines along its ledges (`leafy_vine`, `Spray`: pointed leaves alternating along a zigzag stem,
+  kept (the owner, 2026-12-08): its garlands strung across its rooms (`vegetation/moss_strand`, `HangingMoss`: a thin stem with tresses of
+  Spanish moss hanging from it straight down the world however the strand slopes, gathered in clumps, each tress two crossed strips of
+  fine kinked branching strands, full at the root and parting into locks that taper to single strands, so it stays open as it shrinks
+  with distance), the leafy vines along its ledges (`leafy_vine`, `Spray`: pointed leaves alternating along a zigzag stem,
   loosely, angled out and up) and the twisted vines climbing its trunks (`twisted_vine`, `TwistedVine`: thin stems twisting round each
   other, a third of a turn more than a whole one so each stem ends where the next card's begins, a rosette of narrow leaves on them), each
   card a length of the strand (`tools/vegetation/vegetation/strand.py`) laid along the card from its low v's end to its high v's, so the
   game's chains of cards are strands; and the ivy on its trunks (`ivy`, `IvyPatch`), many small leaves of ivy's shape (a long pointed middle
-  lobe, shorter ones beside it, a heart's notch at the stalk) overlapping on a wandering stem, hanging tip down, lying on each card's face.
+  lobe, shorter ones beside it, a heart's notch at the stalk; four shapes, from deep-lobed to nearly heart-shaped, with pale palmate veins
+  and a net of fine ones between) overlapping on a wandering stem, hanging tip down, each folded a little along its midrib with its edges
+  curving back and tinted a little its own way, lying on each card's face.
   All a piece's of a kind drawn as one mesh (`Strands`, `pack_model_draw::Extra`): on floor 1 about 1,800 garland cards, 500 of twisted
-  vine, 160 of ivy and 36 of leafy vine, the frame about 0.25 ms more of GPU on the RTX 3070 (the whole pack, 0.75 ms).
+  vine, 160 of ivy and 36 of leafy vine; with the whole pack, the frame there at 1080p about 0.8 ms more of GPU on the RTX 3070.
 
 Not yet: the canopy overhead.
 
@@ -207,7 +210,9 @@ them, the same way):
 - `model`: a glTF from the data's root, a pack's own, +y up: the node `lod0` (its leaves) at least; `lod1` if it has one; `lod0_limbs` and
   `lod1_limbs`, the limbs drawn where the tree's trunk isn't found; `lobe` markers for limbs grown from it, and the limbs' material that of
   `lod0_limbs`; a `hub` marker for a crown set on its trunk's top; a `leaves` marker for leaves that are strips radiating from its y axis
-  (u across, v from tip to base), each swaying of itself ("Swaying").
+  (u across, v from tip to base), each swaying of itself ("Swaying"); a `hangs` marker for an `each_card` model whose +x is laid straight
+  down the world (the piece's -y) rather than across the card, so what hangs from a strand hangs as it would (turning to the card's own
+  across only as the card nears upright).
 
 Read at start-up from the highest-priority pack holding one; the game ships none, so without the pack its crowns are the game's. A pack may
 make its own crowns, or other trees' rules, as one document replacing the pack's.

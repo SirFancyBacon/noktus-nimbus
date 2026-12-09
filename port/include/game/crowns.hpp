@@ -9,6 +9,7 @@
 
 #include <array>
 #include <functional>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -46,6 +47,16 @@ struct Card {
     std::array<float, 3> to{};
     std::array<float, 3> across{1.0f, 0.0f, 0.0f};
 };
+
+/** How an each_card rule's model lies along a card (Strands): its own y (0 to 1) from the card's low v's end to its high v's, its x across
+ *  the card against the way u grows, its z = x cross y out of the face the card's picture reads from; each unit, the model scaled by length.
+ *  A model that hangs (its "hangs" marker) has its x straight down the piece (-y) instead, turning to the card's own x only as the card nears
+ *  upright, its z square to both. None for a card of no length. */
+struct CardFrame {
+    std::array<std::array<float, 3>, 3> axes{};
+    float                               length = 0.0f;
+};
+std::optional<CardFrame> FrameOf(const Card &card, bool hangs);
 
 /** A tree's crown cards' box, in the piece's space, and the rule they're of; for an each_card rule, all its cards in the piece, each. */
 struct Tree {

@@ -18,8 +18,8 @@ from vegetation import gltf  # noqa: E402
 from vegetation.occlusion import bake  # noqa: E402
 from vegetation.paint import Bark, Leaves, bark, leaf_clusters  # noqa: E402
 from vegetation.palm import Blade, BroadLeaf, Frond, PalmCrown, Rosette, paint_blade, paint_broad_leaf, paint_frond, palm_crown, rosette  # noqa: E402
-from vegetation.strand import (HangingMoss, IvyLeaf, IvyPatch, MossWisp, Spray, TwistedVine, hanging_moss, ivy_patch, paint_ivy_leaf,  # noqa: E402
-                               paint_moss_wisp, spray, twisted_vine)
+from vegetation.strand import (HangingMoss, IvyLeaf, IvyPatch, MossTress, Spray, TwistedVine, hanging_moss, ivy_patch,  # noqa: E402
+                               paint_ivy_leaves, paint_moss_tress, spray, twisted_vine)
 from vegetation.tree import Crown, crown  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -85,13 +85,14 @@ ROSETTES = {
 
 
 # Wise Owl Forest's strands, each a length laid along one of the game's strand cards (a rule's `each_card`), chains of them reading as one,
-# each a higher-resolution version of the game's own card: its garlands strung across its rooms (a thin stem, wisps of beard moss hanging
-# below it), its leafy vines (ovate leaves alternating along a zigzag stem) and the twisted vines climbing its trunks (thin stems twisting,
+# each a higher-resolution version of the game's own card: its garlands strung across its rooms (a thin stem, tresses of Spanish moss hanging
+# straight down from it), its leafy vines (pointed leaves alternating along a zigzag stem) and the twisted vines climbing its trunks (thin stems twisting,
 # rosettes of narrow leaves); and the ivy on its trunks, a patch a card. In the colours of the game's own pictures of them.
 STRANDS = {
-    'moss_strand': {'build': lambda seed: hanging_moss(seed, HangingMoss(wisp_length=(0.03, 0.15), wisp_width=0.32, shade=(0.55, 0.9))),
-                    'leaf': lambda seed: paint_moss_wisp(seed, MossWisp(light=(86, 92, 30), dark=(20, 22, 5), fibres=46), size=128),
-                    'seeds': {'leaf': 81, 'strand': 82}, 'bark': Bark(light=(52, 50, 24), dark=(18, 16, 6), moss=(46, 52, 20), ridges=3)},
+    'moss_strand': {'build': lambda seed: hanging_moss(seed, HangingMoss(shade=(0.6, 0.95))),
+                    'leaf': lambda seed: paint_moss_tress(seed, MossTress(), size=256),
+                    'seeds': {'leaf': 81, 'strand': 82}, 'bark': Bark(light=(52, 50, 24), dark=(18, 16, 6), moss=(46, 52, 20), ridges=3),
+                    'hangs': True},
     'leafy_vine': {'build': lambda seed: spray(seed, Spray(leaves=18, leaf_length=(0.2, 0.34), leaf_width=0.4, angle=0.95, shade=(0.45, 0.85))),
                    'leaf': lambda seed: paint_broad_leaf(seed, BroadLeaf(light=(62, 112, 86), dark=(14, 34, 24), rib=(96, 140, 110), veins=6,
                                                                          pointed=0.85),
@@ -101,7 +102,7 @@ STRANDS = {
                      'leaf': lambda seed: paint_blade(seed, Blade(light=(70, 150, 120), dark=(14, 40, 30), edge=(110, 170, 140)), size=128),
                      'seeds': {'leaf': 85, 'strand': 86}, 'bark': Bark(light=(134, 120, 60), dark=(52, 46, 20), moss=(96, 104, 44), ridges=3)},
     'ivy': {'build': lambda seed: ivy_patch(seed, IvyPatch(leaves=40, leaf_length=(0.15, 0.27), shade=(0.5, 0.9))),
-            'leaf': lambda seed: paint_ivy_leaf(seed, IvyLeaf(light=(100, 112, 42), dark=(22, 32, 8), vein=(122, 132, 66)), size=256),
+            'leaf': lambda seed: paint_ivy_leaves(seed, IvyLeaf(light=(92, 118, 46), dark=(20, 34, 10), vein=(128, 146, 76)), size=256),
             'seeds': {'leaf': 87, 'strand': 88}, 'bark': Bark(light=(70, 62, 40), dark=(28, 24, 16), moss=(56, 70, 34), ridges=4)},
 }
 
@@ -115,7 +116,9 @@ def make_strand(name: str, kind: dict, out: Path) -> dict:
     baked_occlusion(leaves, leaf)
     materials = [gltf.Material('leaves', leaf, cutout=True, double_sided=True, foliage=True, transmission=0.3),
                  gltf.Material('stem', wood, cutout=False, double_sided=False)]
-    gltf.write(folder / 'crown.gltf', materials, [gltf.Level('lod0', [(leaves.arrays(), 0), (stems.arrays(), 1)])])
+    # A garland's moss hangs straight down the world however its card lies ("hangs").
+    gltf.write(folder / 'crown.gltf', materials, [gltf.Level('lod0', [(leaves.arrays(), 0), (stems.arrays(), 1)])],
+               markers=[('hangs', [0.0, 0.0, 0.0], 1.0)] if kind.get('hangs') else None)
     return {'lod0': {'triangles': note['triangles']}}
 
 
