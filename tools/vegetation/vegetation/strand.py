@@ -227,11 +227,14 @@ def paint_ivy_leaves(seed: int, kind: IvyLeaf, size: int = 256, supersample: int
 @dataclass
 class HangingMoss:
     """A length of garland as the game's are: a thin stem with tresses of Spanish moss hanging from it (+x, straight down the world with the
-    model's "hangs" marker), gathered in clumps, each tress two crossed strips so it holds from any side, swinging a little as it falls."""
+    model's "hangs" marker), gathered in clumps, each tress two crossed strips so it holds from any side, swinging a little as it falls; and
+    between them cushions of moss growing on the stem itself, short tufts standing out all round it, greener."""
 
     stem_radius: float = 0.0092
-    wisps: int = 30
-    clumps: int = 6
+    wisps: int = 15
+    clumps: int = 4
+    tufts: int = 28                                      # the moss growing on it
+    tuft_length: tuple[float, float] = (0.022, 0.05)    # of its length
     wisp_length: tuple[float, float] = (0.06, 0.32)    # of its length
     wisp_width: float = 0.5                             # of its own length: its picture's, so its texels stay square
     shade: tuple[float, float] = (0.7, 1.0)
@@ -242,7 +245,7 @@ def hanging_moss(seed: int, kind: HangingMoss) -> tuple[Mesh, Mesh, dict]:
     rng = np.random.default_rng(seed)
     shades = np.random.default_rng(seed + 1000)
     wisps, stems = Mesh(), Mesh()
-    _tube(stems, lambda t: (0.0, t, 0.0), kind.stem_radius, 4, 4)
+    _tube(stems, lambda t: (0.0, t, 0.0), kind.stem_radius, 8, 4)        # rings enough to follow its chain's curve
     centres = np.sort(rng.uniform(0.05, 0.95, kind.clumps))
     for i in range(kind.wisps):
         # Most in clumps, longest at a clump's heart; a few short ones between.
@@ -262,6 +265,23 @@ def hanging_moss(seed: int, kind: HangingMoss) -> tuple[Mesh, Mesh, dict]:
         shade = float(shades.uniform(*kind.shade))
         for up in (np.array([0.0, 0.0, 1.0]), np.array([0.0, 1.0, 0.0])):   # crossed: one face across the stem, one along it
             _strip(wisps, points, widths, 0.0, up, [0.3, 0.7, 1.0], [0.55, 0.85, 1.0], shade)
+    # Moss on the stem: short tufts out all round it in little runs, as cushion moss grows along a vine, greener than the hanging moss.
+    runs = rng.uniform(0.0, 1.0, max(1, kind.tufts // 4))
+    for i in range(kind.tufts):
+        t = float(np.clip(runs[i % len(runs)] + rng.normal(0.0, 0.04), 0.0, 1.0))
+        around = rng.uniform(0.0, 2.0 * math.pi)
+        out = np.array([math.cos(around), rng.uniform(-0.3, 0.3), math.sin(around)])
+        out /= np.linalg.norm(out)
+        length = rng.uniform(*kind.tuft_length)
+        base = np.array([0.0, t, 0.0]) + out * kind.stem_radius * 0.5
+        points = [base + out * length * f for f in (0.0, 1.0)]
+        shade = float(shades.uniform(0.55, 0.85))
+        tint = (0.85 * shade, shade, 0.75 * shade)
+        side_hint = np.array([0.0, 1.0, 0.0])
+        for up in (side_hint, np.cross(out, side_hint)):
+            start = len(wisps.colours)
+            _strip(wisps, points, [kind.wisp_width * length] * 2, 0.0, up, [0.6, 0.8], [0.5, 0.8], shade)
+            wisps.colours[start:] = [np.asarray(tint, np.float32)] * (len(wisps.colours) - start)
     return wisps, stems, {'triangles': wisps.triangles + stems.triangles}
 
 

@@ -58,6 +58,25 @@ struct CardFrame {
 };
 std::optional<CardFrame> FrameOf(const Card &card, bool hangs);
 
+/** The way a card's strand runs at its two ends (unit, from its low v's end towards its high v's), so a chain of cards curves through its
+ *  joints rather than bending at them: where another card's end meets one of its ends (within a hundredth of the shorter's length) and the
+ *  chain turns there by less than kChainTurn, halfway between the two cards' ways; else its own way. Ends where several meet take the one
+ *  running on most nearly straight. */
+struct CardEnds {
+    std::array<float, 3> from{};
+    std::array<float, 3> to{};
+};
+inline constexpr float kChainTurn = 1.2f; // radians
+std::vector<CardEnds> ChainTangents(std::span<const Card> cards);
+
+/** A point of a card's strand t of the way along it (0 its low v's end, 1 its high v's; beyond, straight on), on the curve through its ends
+ *  leaving each the way ends gives (a cubic Hermite curve, each way as long as the card), and the curve's way there (unit). */
+struct CurvePoint {
+    std::array<float, 3> at{};
+    std::array<float, 3> way{};
+};
+CurvePoint AlongCurve(const Card &card, const CardEnds &ends, float t);
+
 /** A tree's crown cards' box, in the piece's space, and the rule they're of; for an each_card rule, all its cards in the piece, each. */
 struct Tree {
     std::array<float, 3> low{};

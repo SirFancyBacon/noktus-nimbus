@@ -158,8 +158,8 @@ struct Placed {
 constexpr float kSwayBend = 0.12f;
 constexpr float kSwayFlutter = 0.02f;
 
-// An each_card rule's model laid along each of its cards (FrameOf), scaled alike by the card's length, so a chain of cards end to end is one
-// strand and a leaf keeps its shape. All the cards' in one mesh for each of lod0's primitives (its leaves, its stem): a piece's strands of a
+// An each_card rule's model laid along each of its cards (FrameOf), scaled alike by the card's length, bent along the chain's curve through its
+// joints (ChainTangents, AlongCurve), so a chain of cards end to end is one strand, curving as a vine does, and a leaf keeps its shape. All the cards' in one mesh for each of lod0's primitives (its leaves, its stem): a piece's strands of a
 // kind drawn at once, not a draw a card.
 std::vector<std::shared_ptr<const render::Draw3DReplacement>> Strands(const Made &made, std::span<const Card> cards) {
     std::vector<std::shared_ptr<const render::Draw3DReplacement>> out;
@@ -170,6 +170,7 @@ std::vector<std::shared_ptr<const render::Draw3DReplacement>> Strands(const Made
         const float l = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
         return l > 1e-6f ? std::array<float, 3>{v[0] / l, v[1] / l, v[2] / l} : std::array<float, 3>{};
     };
+    const std::vector<CardEnds> ends = ChainTangents(cards);
     for (const data::pack_models::Mesh &mesh : made.model->meshes) {
         if (mesh.skin || made.model->nodes[mesh.node].name != "lod0") {
             continue;
@@ -183,32 +184,60 @@ std::vector<std::shared_ptr<const render::Draw3DReplacement>> Strands(const Made
         for (const data::pack_models::Primitive &primitive : mesh.primitives) {
             data::pack_models::Primitive merged;
             merged.material = primitive.material;
-            for (const Card &card : cards) {
+            // Its points and normals where its node stands, once; and the heights along the card they lie at, each worked out once a card.
+            const std::size_t                 count = primitive.positions.size();
+            std::vector<std::array<float, 3>> points(count);
+            std::vector<std::array<float, 3>> normals(count);
+            std::vector<float>                heights;
+            std::vector<std::uint32_t>        height_of(count);
+            for (std::size_t v = 0; v < count; v++) {
+                const auto &raw = primitive.positions[v];
+                const auto &raw_n = primitive.normals[v];
+                points[v] = {rest[0] * raw[0] + rest[4] * raw[1] + rest[8] * raw[2] + rest[12], rest[1] * raw[0] + rest[5] * raw[1] + rest[9] * raw[2] + rest[13],
+                             rest[2] * raw[0] + rest[6] * raw[1] + rest[10] * raw[2] + rest[14]};
+                normals[v] = unit({rest[0] * raw_n[0] + rest[4] * raw_n[1] + rest[8] * raw_n[2], rest[1] * raw_n[0] + rest[5] * raw_n[1] + rest[9] * raw_n[2],
+                                   rest[2] * raw_n[0] + rest[6] * raw_n[1] + rest[10] * raw_n[2]});
+                heights.push_back(points[v][1]);
+            }
+            std::ranges::sort(heights);
+            heights.erase(std::ranges::unique(heights).begin(), heights.end());
+            for (std::size_t v = 0; v < count; v++) {
+                height_of[v] = static_cast<std::uint32_t>(std::ranges::lower_bound(heights, points[v][1]) - heights.begin());
+            }
+            // At each height: the curve's point, its frame there, and that frame's normals (its inverse transpose, each axis the cross of the
+            // other two, as x down needn't be square to y).
+            struct Slice {
+                std::array<float, 3>                at;
+                std::array<std::array<float, 3>, 3> axes;
+                std::array<std::array<float, 3>, 3> normal_axes;
+            };
+            std::vector<Slice> slices(heights.size());
+            for (std::size_t c = 0; c < cards.size(); c++) {
+                const Card &card = cards[c];
                 const std::optional<CardFrame> frame = FrameOf(card, made.hangs);
                 if (!frame) {
                     continue;
                 }
-                const auto &[x, y, z] = frame->axes;
                 const float scale = frame->length; // the model's unit, y 0 to 1, onto the card's length
-                // Normals by the frame's inverse transpose (each axis the cross of the other two), as x down needn't be square to y.
-                const std::array<float, 3> nx = Cross(y, z);
-                const std::array<float, 3> ny = Cross(z, x);
-                const std::array<float, 3> nz = Cross(x, y);
+                for (std::size_t h = 0; h < heights.size(); h++) {
+                    // Its height along the card on the chain's curve (ChainTangents), its x and z in the curve's frame there.
+                    const CurvePoint curve = AlongCurve(card, ends[c], heights[h]);
+                    const Card here{.from = curve.at, .to = {curve.at[0] + curve.way[0], curve.at[1] + curve.way[1], curve.at[2] + curve.way[2]},
+                                    .across = card.across};
+                    const std::optional<CardFrame> local = FrameOf(here, made.hangs);
+                    const auto &axes = local ? local->axes : frame->axes;
+                    slices[h] = {.at = curve.at, .axes = axes, .normal_axes = {Cross(axes[1], axes[2]), Cross(axes[2], axes[0]), Cross(axes[0], axes[1])}};
+                }
                 const auto base = static_cast<std::uint32_t>(merged.positions.size());
-                for (std::size_t v = 0; v < primitive.positions.size(); v++) {
-                    const auto &raw = primitive.positions[v];
-                    const auto &raw_n = primitive.normals[v];
-                    const std::array<float, 3> p = {rest[0] * raw[0] + rest[4] * raw[1] + rest[8] * raw[2] + rest[12],
-                                                    rest[1] * raw[0] + rest[5] * raw[1] + rest[9] * raw[2] + rest[13],
-                                                    rest[2] * raw[0] + rest[6] * raw[1] + rest[10] * raw[2] + rest[14]};
-                    const std::array<float, 3> n = unit({rest[0] * raw_n[0] + rest[4] * raw_n[1] + rest[8] * raw_n[2],
-                                                         rest[1] * raw_n[0] + rest[5] * raw_n[1] + rest[9] * raw_n[2],
-                                                         rest[2] * raw_n[0] + rest[6] * raw_n[1] + rest[10] * raw_n[2]});
-                    const float px = p[0] * scale;
-                    const float py = p[1] * scale;
-                    const float pz = p[2] * scale;
-                    merged.positions.push_back({card.from[0] + x[0] * px + y[0] * py + z[0] * pz, card.from[1] + x[1] * px + y[1] * py + z[1] * pz,
-                                                card.from[2] + x[2] * px + y[2] * py + z[2] * pz});
+                for (std::size_t v = 0; v < count; v++) {
+                    const Slice &slice = slices[height_of[v]];
+                    const auto &x = slice.axes[0];
+                    const auto &z = slice.axes[2];
+                    const auto &[nx, ny, nz] = slice.normal_axes;
+                    const auto &n = normals[v];
+                    const float px = points[v][0] * scale;
+                    const float pz = points[v][2] * scale;
+                    merged.positions.push_back({slice.at[0] + x[0] * px + z[0] * pz, slice.at[1] + x[1] * px + z[1] * pz, slice.at[2] + x[2] * px + z[2] * pz});
                     merged.normals.push_back(unit({nx[0] * n[0] + ny[0] * n[1] + nz[0] * n[2], nx[1] * n[0] + ny[1] * n[1] + nz[1] * n[2],
                                                    nx[2] * n[0] + ny[2] * n[1] + nz[2] * n[2]}));
                     merged.uvs.push_back(primitive.uvs[v]);
@@ -506,6 +535,98 @@ std::optional<CardFrame> FrameOf(const Card &card, bool hangs) {
         }
     }
     return CardFrame{.axes = {x, y, z}, .length = length};
+}
+
+std::vector<CardEnds> ChainTangents(std::span<const Card> cards) {
+    const auto unit = [](std::array<float, 3> v) {
+        const float l = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+        return l > 1e-6f ? std::array<float, 3>{v[0] / l, v[1] / l, v[2] / l} : std::array<float, 3>{};
+    };
+    const auto dot = [](const std::array<float, 3> &a, const std::array<float, 3> &b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; };
+    std::vector<std::array<float, 3>> ways(cards.size());
+    std::vector<float>                lengths(cards.size());
+    std::vector<CardEnds>             out(cards.size());
+    for (std::size_t c = 0; c < cards.size(); c++) {
+        const std::array<float, 3> along = {cards[c].to[0] - cards[c].from[0], cards[c].to[1] - cards[c].from[1], cards[c].to[2] - cards[c].from[2]};
+        lengths[c] = std::sqrt(dot(along, along));
+        ways[c] = unit(along);
+        out[c] = {ways[c], ways[c]};
+    }
+    const float straightest = std::cos(kChainTurn);
+    // Every card's ends in order along x, to find those meeting one without trying them all.
+    struct End {
+        float       x;
+        std::size_t card;
+        bool        high;
+    };
+    std::vector<End> sorted;
+    sorted.reserve(2 * cards.size());
+    for (std::size_t c = 0; c < cards.size(); c++) {
+        sorted.push_back({cards[c].from[0], c, false});
+        sorted.push_back({cards[c].to[0], c, true});
+    }
+    std::ranges::sort(sorted, {}, &End::x);
+    for (std::size_t c = 0; c < cards.size(); c++) {
+        for (const bool high : {false, true}) {
+            // Out of the card at this end.
+            const std::array<float, 3> &end = high ? cards[c].to : cards[c].from;
+            const std::array<float, 3>  out_way = high ? ways[c] : std::array<float, 3>{-ways[c][0], -ways[c][1], -ways[c][2]};
+            float                       best = straightest; // the other's way out must run back against this one's: a turn under kChainTurn
+            std::optional<std::array<float, 3>> other_out;
+            const float reach = 0.01f * lengths[c];
+            const auto  first = std::ranges::lower_bound(sorted, end[0] - reach, {}, &End::x);
+            for (auto it = first; it != sorted.end() && it->x <= end[0] + reach; ++it) {
+                const std::size_t o = it->card;
+                const bool        other_high = it->high;
+                if (o == c) {
+                    continue;
+                }
+                const float                 near = 0.01f * std::min(lengths[c], lengths[o]);
+                const std::array<float, 3> &meet = other_high ? cards[o].to : cards[o].from;
+                const std::array<float, 3>  gap = {meet[0] - end[0], meet[1] - end[1], meet[2] - end[2]};
+                if (dot(gap, gap) > near * near) {
+                    continue;
+                }
+                // Out of the other card beyond its end here: straight on, it runs back against this one's way out.
+                const std::array<float, 3> leaves = other_high ? ways[o] : std::array<float, 3>{-ways[o][0], -ways[o][1], -ways[o][2]};
+                if (const float against = -dot(out_way, leaves); against > best) {
+                    best = against;
+                    other_out = leaves;
+                }
+            }
+            if (other_out) {
+                const std::array<float, 3> joint = unit({out_way[0] - (*other_out)[0], out_way[1] - (*other_out)[1], out_way[2] - (*other_out)[2]});
+                (high ? out[c].to : out[c].from) = high ? joint : std::array<float, 3>{-joint[0], -joint[1], -joint[2]};
+            }
+        }
+    }
+    return out;
+}
+
+CurvePoint AlongCurve(const Card &card, const CardEnds &ends, float t) {
+    const std::array<float, 3> along = {card.to[0] - card.from[0], card.to[1] - card.from[1], card.to[2] - card.from[2]};
+    const float                length = std::sqrt(along[0] * along[0] + along[1] * along[1] + along[2] * along[2]);
+    const float                s = std::clamp(t, 0.0f, 1.0f);
+    const float                s2 = s * s;
+    const float                s3 = s2 * s;
+    const float h00 = 2.0f * s3 - 3.0f * s2 + 1.0f, h10 = s3 - 2.0f * s2 + s, h01 = -2.0f * s3 + 3.0f * s2, h11 = s3 - s2;
+    const float d00 = 6.0f * s2 - 6.0f * s, d10 = 3.0f * s2 - 4.0f * s + 1.0f, d01 = -6.0f * s2 + 6.0f * s, d11 = 3.0f * s2 - 2.0f * s;
+    CurvePoint  point;
+    std::array<float, 3> way{};
+    for (int i = 0; i < 3; i++) {
+        point.at[static_cast<std::size_t>(i)] = h00 * card.from[static_cast<std::size_t>(i)] + h10 * length * ends.from[static_cast<std::size_t>(i)] +
+                                                h01 * card.to[static_cast<std::size_t>(i)] + h11 * length * ends.to[static_cast<std::size_t>(i)];
+        way[static_cast<std::size_t>(i)] = d00 * card.from[static_cast<std::size_t>(i)] + d10 * length * ends.from[static_cast<std::size_t>(i)] +
+                                           d01 * card.to[static_cast<std::size_t>(i)] + d11 * length * ends.to[static_cast<std::size_t>(i)];
+    }
+    const float l = std::sqrt(way[0] * way[0] + way[1] * way[1] + way[2] * way[2]);
+    point.way = l > 1e-6f ? std::array<float, 3>{way[0] / l, way[1] / l, way[2] / l} : (s < 0.5f ? ends.from : ends.to);
+    // Beyond its ends, straight on.
+    const float beyond = (t - s) * length;
+    for (std::size_t i = 0; i < 3; i++) {
+        point.at[i] += point.way[i] * beyond;
+    }
+    return point;
 }
 
 std::vector<Tip> Tips(std::span<const Triangle> triangles) {

@@ -421,6 +421,39 @@ TEST(Crowns, AHangingStrandsXIsStraightDown) {
     EXPECT_FALSE(FrameOf(dc::game::crowns::Card{}, true)) << "a card of no length";
 }
 
+// A chain of strand cards curves through its joints: each joint's way halfway between the two cards', whichever way round the next card runs;
+// a free end or a sharp corner keeps the card's own way; the curve through a card meets its ends leaving them those ways, and runs straight
+// on beyond them.
+TEST(Crowns, AChainOfStrandCardsCurvesThroughItsJoints) {
+    using dc::game::crowns::Card;
+    const std::vector<Card> cards = {
+        {.from = {0.0f, 0.0f, 0.0f}, .to = {10.0f, 0.0f, 0.0f}},
+        {.from = {20.0f, -10.0f, 0.0f}, .to = {10.0f, 0.0f, 0.0f}}, // the next, its v the other way: turning 45 degrees down
+        {.from = {20.0f, -10.0f, 0.0f}, .to = {20.0f, -10.0f, 10.0f}}, // a sharp corner (90 degrees on from the second)
+    };
+    const auto ends = dc::game::crowns::ChainTangents(cards);
+    ASSERT_EQ(ends.size(), 3u);
+    EXPECT_NEAR(ends[0].from[0], 1.0f, 1e-5f) << "a free end: its own way";
+    const float half = std::cos(0.5f * 0.7853982f);
+    EXPECT_NEAR(ends[0].to[0], half, 1e-5f) << "halfway to the next card's way";
+    EXPECT_NEAR(ends[0].to[1], -std::sin(0.5f * 0.7853982f), 1e-5f);
+    EXPECT_NEAR(ends[1].to[0], -half, 1e-5f) << "the same joint, the second card's way round";
+    EXPECT_NEAR(ends[1].from[0], -std::sqrt(0.5f), 1e-5f) << "a sharp corner: its own way";
+    EXPECT_NEAR(ends[2].from[2], 1.0f, 1e-5f);
+
+    const auto start = dc::game::crowns::AlongCurve(cards[0], ends[0], 0.0f);
+    const auto end = dc::game::crowns::AlongCurve(cards[0], ends[0], 1.0f);
+    EXPECT_NEAR(start.at[0], 0.0f, 1e-4f);
+    EXPECT_NEAR(end.at[0], 10.0f, 1e-4f);
+    EXPECT_NEAR(end.at[1], 0.0f, 1e-4f);
+    EXPECT_NEAR(end.way[0], ends[0].to[0], 1e-4f) << "leaving its end the joint's way";
+    EXPECT_NEAR(end.way[1], ends[0].to[1], 1e-4f);
+    const auto middle = dc::game::crowns::AlongCurve(cards[0], ends[0], 0.5f);
+    EXPECT_GT(middle.at[1], 0.0f) << "bowing up, so as to come down into the joint";
+    const auto past = dc::game::crowns::AlongCurve(cards[0], ends[0], 1.5f);
+    EXPECT_NEAR(past.at[0], 10.0f + 5.0f * ends[0].to[0], 1e-3f) << "straight on beyond its end";
+}
+
 TEST(Crowns, APieceWithoutCardsIsLeftAsItIs) {
     dc::render::Draw3DVisual visual;
     Triangle(visual, 0.0f, 0.0f, 0.1f);
