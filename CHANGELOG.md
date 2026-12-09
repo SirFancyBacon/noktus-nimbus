@@ -79,6 +79,9 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Fixed
 
+- Grass no longer shines pale in the colour of the sky under a low sun (Matataki's misty dusk): its sheen keeps the blades' colour and
+  barely rises at a glancing look. It also stands twice as far round you before thinning out, so it no longer pops in close where it's
+  sparse.
 - Surface Detail's relief is no longer drawn inside out: stones, boards and plaster now stand out where their pictures are bright and sink
   where dark, catching the light on the sunny side, as do the bumps of mods' models' normal maps.
 - The grass and plants no longer blow in the wind while the game is paused or in its menus; they go on from where they stopped.

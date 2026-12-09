@@ -492,7 +492,8 @@ const float kFoliageScatter = 0.6;
 const float kFoliageScatterFocus = 6.0;
 // A non-metal's reflectance looking straight at it (glTF's metallic-roughness model: 4%), more at a grazing angle.
 const float kSpecularReflectance = 0.04;
-// A leaf's highlight: how much of a smooth non-metal's, and how much of its rise at a grazing look.
+// A leaf's highlight: how much of a smooth non-metal's (a generated plant's leaves), and how much of its rise at a grazing look (every leaf and
+// blade, grass too).
 const float kLeafSheen = 0.6;
 const float kLeafTint = 0.7;
 const float kLeafGrazing = 0.2;
@@ -577,7 +578,7 @@ vec3 LinearLight(out vec3 highlight) {
         }
         light += lit * object.linear_light[i].rgb * reaches;
         if (shines) {
-            highlight += sheen * object.surface.x * Highlight(shining, from_eye, -object.light_direction[i].xyz, roughness, two_sided) *
+            highlight += sheen * object.surface.x * Highlight(shining, from_eye, -object.light_direction[i].xyz, roughness, foliage) *
                          object.linear_light[i].rgb * reaches;
         }
     }
@@ -919,9 +920,10 @@ void main() {
     if (linear_light) {
         vec3       highlight;
         const vec3 light = LinearLight(highlight);
-        // A leaf's highlight in its own colour as much as the light's: light through its waxy skin and back out of the leaf under it.
+        // A leaf's or a blade's highlight in its own colour as much as the light's: light through its waxy skin and back out of the leaf under
+        // it (a low sun's on grass, else, read as a pale sheen of the sky's colour).
         const vec3 albedo = Decode(max(color.rgb, 0.0));
-        const vec3 tint = (object.flags & (kObjectFoliage | kObjectVolume)) == (kObjectFoliage | kObjectVolume) ? mix(vec3(1.0), albedo / max(max(albedo.r, max(albedo.g, albedo.b)), 1e-4), kLeafTint)
+        const vec3 tint = (object.flags & kObjectFoliage) != 0u ? mix(vec3(1.0), albedo / max(max(albedo.r, max(albedo.g, albedo.b)), 1e-4), kLeafTint)
                                                                 : vec3(1.0);
         color.rgb = Encode(albedo * light + highlight * tint);
     }

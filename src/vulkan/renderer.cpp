@@ -190,9 +190,9 @@ constexpr std::uint32_t kMostThinBlades = 131072; // thin blades round the playe
 constexpr std::uint32_t kThinVertices = 5;        // two at its foot, two at its middle, its tip
 constexpr VkDeviceSize  kThinRecordBytes = 48;    // a thin blade's record (grass.comp, mesh.vert's Blade)
 constexpr std::uint32_t kThinIndices = 9;
-constexpr float         kGrassFull = 30.0f;       // metres round the player within which the blades are all there (the owner: always visible)
+constexpr float         kGrassFull = 60.0f;       // metres round the player within which the blades are all there (the owner: always visible)
 constexpr float         kGrassCameraFull = 11.0f; // and round the camera, where there's no player (Georama grows none: world::grass)
-constexpr float         kGrassHandOver = 12.0f;   // metres beyond, over which blades leave one by one and cards come in
+constexpr float         kGrassHandOver = 24.0f;   // metres beyond, over which blades leave one by one and cards come in
 // Where the grass is pressed aside (trail.comp): a map 32 m across round the player at 12.5 cm a texel, easing back with this time constant.
 constexpr std::uint32_t kTrailSize = 256;
 constexpr float         kTrailReach = 16.0f;
@@ -4725,7 +4725,7 @@ private:
             constants.range[0] = level.from * place.metre;
             constants.range[1] = level.to * place.metre;
             // Only the far level sinks, at its edge; the near hands over to it at full height.
-            constants.range[2] = (&level == &ground_.back() ? 0.85f * level.to : 2.0f * level.to) * place.metre;
+            constants.range[2] = (!level.blades ? 0.85f * level.to : 2.0f * level.to) * place.metre;
             constants.range[3] = level.per_texel;
             constants.wind[0] = across > 1e-6f ? tick.wind.toward.x / across : 1.0f;
             constants.wind[1] = across > 1e-6f ? tick.wind.toward.z / across : 0.0f;
@@ -4750,7 +4750,7 @@ private:
                 constants.player[3] = 1.0f;
             }
             // Near, medium and far: how far round the player the blades are all there, and how far the far level's cards reach.
-            constexpr std::array<float, 3> kFull = {20.0f, kGrassFull, 40.0f};
+            constexpr std::array<float, 3> kFull = {40.0f, kGrassFull, 80.0f};
             constexpr std::array<float, 3> kCardsReach = {120.0f, 250.0f, 250.0f};
             const int distance_setting = vegetation_distance_.load();
             constants.zones[0] = (tick.player ? kFull[static_cast<std::size_t>(distance_setting)] : kGrassCameraFull) * place.metre;
@@ -10169,11 +10169,11 @@ private:
     mutable std::vector<Mat4>             object_worlds_;      // each object's own world (FillObject, each worker its own), for the cascades
     ShadowMap                             shadow_map_;         // made when the sun first casts
     ShadowMap                             shelter_map_;        // the wind's shelter (RenderShelter), made when first drawn
-    // The near level's blades, a clump a 25 cm texel, out to 64 m from the camera (beyond where they're all there round the player, and their hand-over);
+    // The near level's blades, a clump a 25 cm texel, out to 128 m from the camera (beyond where they're all there round the player, and their hand-over);
     // the far level's cards, at a metre, out to 250 m.
-    std::array<GroundLevel, 3>            ground_ = {{{.size = 512, .reach = 64.0f, .above = 50.0f, .below = 50.0f, .from = 0.0f, .to = 60.0f, .per_texel = 1.0f, .most_here = 12, .blades = true},
+    std::array<GroundLevel, 3>            ground_ = {{{.size = 1024, .reach = 128.0f, .above = 50.0f, .below = 50.0f, .from = 0.0f, .to = 120.0f, .per_texel = 1.0f, .most_here = 12, .blades = true},
                                                       {.size = 512, .reach = 256.0f, .above = 150.0f, .below = 150.0f, .from = 0.0f, .to = 250.0f, .per_texel = 16.0f, .most_here = 4},
-                                                      {.size = 512, .reach = 64.0f, .above = 50.0f, .below = 50.0f, .from = 0.0f, .to = 60.0f, .per_texel = 1.0f, .most_here = 12, .blades = true, .beneath = 0}}};
+                                                      {.size = 1024, .reach = 128.0f, .above = 50.0f, .below = 50.0f, .from = 0.0f, .to = 120.0f, .per_texel = 1.0f, .most_here = 12, .blades = true, .beneath = 0}}};
     std::array<Image, 2>                  trail_;              // where the grass is pressed (RunTrail): this tick's and the tick before's
     std::uint32_t                         trail_now_ = 0;
     std::atomic<int>                      vegetation_distance_ = 1; // SetVegetationDistance
