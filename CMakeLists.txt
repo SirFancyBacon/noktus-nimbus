@@ -243,7 +243,7 @@ if(NOKTUS_LAUNCHER)
     target_include_directories(noktus_imgui SYSTEM PUBLIC third_party/imgui third_party/imgui/backends)
     target_compile_options(noktus_imgui PRIVATE -w) # its own warnings aren't Noktus's to fix
     target_link_libraries(noktus_imgui PUBLIC SDL3::SDL3)
-    add_executable(noktus_launcher launcher/main.cpp launcher/look.cpp launcher/places.cpp launcher/packs.cpp launcher/setup.cpp launcher/disc_finder.cpp launcher/saves.cpp launcher/export.cpp)
+    add_executable(noktus_launcher launcher/main.cpp launcher/look.cpp launcher/places.cpp launcher/packs.cpp launcher/setup.cpp launcher/disc_finder.cpp launcher/saves.cpp launcher/export.cpp launcher/focus.cpp)
     set_target_properties(noktus_launcher PROPERTIES OUTPUT_NAME noktus-launcher)
     target_compile_features(noktus_launcher PRIVATE cxx_std_23)
     target_include_directories(noktus_launcher SYSTEM PRIVATE third_party)
@@ -253,6 +253,7 @@ if(NOKTUS_LAUNCHER)
     noktus_embed(noktus_launcher noktus::launcher kSourceSansSemibold ${CMAKE_CURRENT_SOURCE_DIR}/third_party/source-sans/SourceSans3-Semibold.ttf)
     if(WIN32)
         target_link_options(noktus_launcher PRIVATE -mwindows)
+        target_link_libraries(noktus_launcher PRIVATE user32) # launcher/focus.cpp
     elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         # A Linux release carries SDL3 beside the launcher, since most systems don't have it: the launcher looks in its own folder.
         # Linked with it as built, not CMake's build-tree run path, whose padding leaves an empty entry: the current folder, from which a

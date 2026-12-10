@@ -24,6 +24,7 @@
 #include "data_version.hpp"
 #include "disc_finder.hpp"
 #include "export.hpp"
+#include "focus.hpp"
 #include "look.hpp"
 #include "packs.hpp"
 #include "places.hpp"
@@ -54,6 +55,8 @@ struct Launcher {
     std::string   disc;                // what the player picked, as text
     std::string   message;             // a problem to show, in words
     SDL_Process  *playing = nullptr;   // the game, which a Flatpak's launcher waits for, hidden
+    SDL_Process  *starting = nullptr;  // the game, until its window shows (focus.hpp), when the launcher quits
+    Uint64        starting_until = 0;  // when the launcher stops waiting for that window and quits all the same (SDL_GetTicks)
     DiscFinder    finder;              // looks for the disc while the game isn't set up
     bool          finder_heard = false;
     std::vector<std::string> found_discs; // what it found, as text
@@ -173,6 +176,9 @@ SDL_IOStream *OpenGameLog(const Launcher &launcher) {
 }
 
 void Play(Launcher &launcher) {
+    if (launcher.playing != nullptr || launcher.starting != nullptr) {
+        return; // started already
+    }
     const std::string game = ToUtf8(launcher.places.game);
     const char       *args[] = {game.c_str(), nullptr};
     SDL_IOStream     *log = OpenGameLog(launcher);
@@ -201,8 +207,11 @@ void Play(Launcher &launcher) {
         SDL_HideWindow(launcher.window);
         return;
     }
-    SDL_DestroyProcess(process);
-    launcher.quit = true;
+    // Elsewhere the launcher quits once the game's window shows, so the window opens in front with the keyboard and controllers
+    // (focus.hpp). It waits half a minute at most, should the game never show one: a guess at a slow start, not measured.
+    AllowForeground(process);
+    launcher.starting = process;
+    launcher.starting_until = SDL_GetTicks() + 30'000;
 }
 
 const char *DataWords(DataState state) {
@@ -249,11 +258,14 @@ void PlayPage(Launcher &launcher) {
         ImGui::TextWrapped("%s", age);
     }
     ImGui::Spacing();
-    ImGui::BeginDisabled(!Ready(launcher) || !game || launcher.setup.state() == Setup::State::Running);
+    ImGui::BeginDisabled(!Ready(launcher) || !game || launcher.setup.state() == Setup::State::Running || launcher.starting != nullptr);
     if (PrimaryButton(launcher.fonts, "Play", ImVec2(ImGui::GetFontSize() * 9.0f, ImGui::GetFontSize() * 2.6f))) {
         Play(launcher);
     }
     ImGui::EndDisabled();
+    if (launcher.starting != nullptr) {
+        ImGui::TextDisabled("Starting the game...");
+    }
     if (!game) {
         ImGui::TextWrapped("The game isn't beside the launcher: %s", ToUtf8(launcher.places.game).c_str());
     } else if (!Ready(launcher) && AgeWords(launcher) == nullptr) {
@@ -462,8 +474,13 @@ void Wizard(Launcher &launcher) {
         Heading(launcher.fonts, "Dark Cloud is set up.");
         ImGui::TextWrapped("Saves, mods and the game's data are in the folders on the Play page.");
         ImGui::Spacing();
+        ImGui::BeginDisabled(launcher.starting != nullptr);
         if (PrimaryButton(launcher.fonts, "Play", ImVec2(ImGui::GetFontSize() * 9.0f, ImGui::GetFontSize() * 2.6f))) {
             Play(launcher);
+        }
+        ImGui::EndDisabled();
+        if (launcher.starting != nullptr) {
+            ImGui::TextDisabled("Starting the game...");
         }
         ImGui::Spacing();
         if (ImGui::Button("Show the launcher")) {
@@ -822,6 +839,13 @@ void Frame(Launcher &launcher) {
         launcher.playing = nullptr;
         launcher.quit = true;
     }
+    if (launcher.starting != nullptr &&
+        (ShowsWindow(launcher.starting) || SDL_WaitProcess(launcher.starting, false, nullptr) || SDL_GetTicks() >= launcher.starting_until)) {
+        // The game carries on once this has gone.
+        SDL_DestroyProcess(launcher.starting);
+        launcher.starting = nullptr;
+        launcher.quit = true;
+    }
     {
         SDL_LockMutex(launcher.picked_lock);
         if (!launcher.picked.empty()) {
@@ -1033,7 +1057,8 @@ int Run() {
         SDL_Event event;
         // Nothing moves on its own but a setup, so the window sleeps until something happens, or a moment while one runs.
         const bool moving = launcher.setup.state() == Setup::State::Running || launcher.updater->busy() ||
-                            launcher.exporting.state() == Export::State::Running || launcher.finder.looking();
+                            launcher.exporting.state() == Export::State::Running || launcher.finder.looking() ||
+                            launcher.starting != nullptr;
         if (SDL_WaitEventTimeout(&event, shot != nullptr ? 1 : moving ? 100 : 500)) {
             do {
                 ImGui_ImplSDL3_ProcessEvent(&event);
@@ -1067,6 +1092,10 @@ int Run() {
         SDL_RenderPresent(renderer);
     }
 
+    // Closed while the game was starting: the game carries on.
+    if (launcher.starting != nullptr) {
+        SDL_DestroyProcess(launcher.starting);
+    }
     // A setup still running is stopped: closing the window is how the player says no.
     launcher.setup.Stop();
     launcher.updater->Stop();

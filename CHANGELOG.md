@@ -8,6 +8,10 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ## Unreleased
 
+### Fixed
+
+- Windows: the game started from the launcher opens in front, taking the keyboard and controllers, rather than behind until clicked.
+
 ## 1.0.0-rc.5 (2026-12-09)
 
 ### Added

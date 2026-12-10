@@ -45,6 +45,7 @@ One line per agent at work. See "Before you start any work" in [AGENTS.md](../AG
 
 | Area | Agent or tool | Since | Task |
 |---|---|---|---|
+| rc.6 fixes | Claude | 2026-12-10 | On the owner's go-ahead, a commit each: the launcher handing Windows focus to the game, a newly shipped default pack switched on once, Generated Vegetation renamed High Detail Meshes, shared stand-in rules, small known bugs |
 | Step 8 | Claude | 2026-11-14 | Shadows, on the owner's go-ahead: [STEP8_PLAN.md](STEP8_PLAN.md), slices 1 (shadow maps) and 2 (towns) built, questions for the owner on dungeons, interiors and the towns' look |
 | Step 13 | Claude | 2026-11-25 | The old renderer leaves the build, on the owner's go-ahead: [REMOVAL_PLAN.md](REMOVAL_PLAN.md), built; the owner's full playthrough next |
 | Launcher and converter | Claude | 2026-11-25 | On the owner's go-ahead: [LAUNCHER_PLAN.md](LAUNCHER_PLAN.md), slices 1 to 12 built (setup packed as data.zip; the game sends the player to it; dcdata, Rust and FFmpeg gone from Chronicle; updates from GitHub releases on a Stable or Nightly channel, waiting on a public repository and release ZIPs; the night-sky look; export-png); next the export in the launcher, then the release pipeline |
