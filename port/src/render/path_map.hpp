@@ -43,4 +43,23 @@ void SetPathPictures(std::vector<std::string> pictures);
 /** Whether a picture, named so, is a path's ground. */
 bool IsPathPicture(std::string_view picture);
 
+/**
+ * Around the draw of a band where one ground's picture reaches over its neighbour's (Wise Owl Forest's grass and its paths' dirt, the game's
+ * visualvu1 transitions): its line wanders with a noise in the world rather than fading (Noktus's MeshDraw::edge_noise), side 1 or -1, the two
+ * bands across one edge taking opposite sides. Restored after.
+ */
+class GroundEdgeScope {
+public:
+    explicit GroundEdgeScope(float side);
+    ~GroundEdgeScope();
+    GroundEdgeScope(const GroundEdgeScope &) = delete;
+    GroundEdgeScope &operator=(const GroundEdgeScope &) = delete;
+
+private:
+    float previous;
+};
+
+/** The side of the ground's band being drawn (GroundEdgeScope); 0 outside one. */
+float GroundEdgeSide();
+
 } // namespace dc::render

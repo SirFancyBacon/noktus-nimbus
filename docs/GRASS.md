@@ -80,6 +80,24 @@ each texel is. With its draws Noktus gets the map (`MeshDraw::path_map`), and:
 
 With the Grass row off, or where no grass grows, the dirt is drawn as the game drew it.
 
+Wise Owl Forest's paths are painted into its ground instead: each map cell's grassy faces (`d02b05`) and its dirt's (`d02b06`) meet along
+the cell's polygon edges, straight lines on a grid. As a cell is built (`visualvu1.cpp`), each picture is laid a band over its neighbour
+across such an edge (`AddGroundTransition`), and Noktus draws the band whole up to a line that wanders (`MeshDraw::edge_noise`,
+`path.glsl`'s `EdgeCoverage`), not as a fade:
+
+- **The line:** a value noise where the band lies in the world (a lattice of 20 units, a cell being 160, and a weaker one a third of
+  that) moves it up to 80% of the band's 14 units either way. The grass's band reaches where the noise is high and the dirt's where it's
+  low, the same noise for both, so the two meet on one ragged line in tongues of grass and dirt. Each band's brighter texels (blades,
+  stones) reach a little further.
+- **Flat ground only:** a band takes its neighbour's picture by x and z, which up a slope would stretch into streaks, so a band lying on
+  a face steeper than about 18° keeps the game's short half-opacity fade. At a ledge's foot, the most of them, the bank's grass reaches
+  over the floor raggedly and the floor's dirt fades a little way up the bank.
+- **Thin triangles:** a band narrower than 14 units (on a triangle under about 31 units across) ends where a whole one would be that
+  far across, so the line reaches as far from the edge all along it, as far as the band is wide.
+- **The cells' edges:** where two cells' soil pictures differ, a shared soil picture washes over the edge (`AddGroundBorderBand`), 4
+  units wide at most 60% at the edge, on the dirt's and soil's faces only: the grass's picture tiles (`MakeGroundPeriodic`), and a band of
+  soil along every cell's edge drew the grid across the grass in dark lines.
+
 Wherever grass meets ground that isn't grass (a path's dirt, sand, bare earth), the verge thins: looking half a metre away from each texel,
 four ways (a texel away on the far level), up to 55% of the blades are left out and the rest are up to 35% shorter, the more of that ground there is, and thin blades lean out over it by
 up to 70% of their height.

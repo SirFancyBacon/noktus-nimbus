@@ -200,6 +200,22 @@ void SetPathPictures(std::vector<std::string> pictures) {
     g_pictures = std::set<std::string>(std::make_move_iterator(pictures.begin()), std::make_move_iterator(pictures.end()));
 }
 
+namespace {
+float g_ground_edge = 0.0f; // the game's thread, as it draws
+} // namespace
+
+GroundEdgeScope::GroundEdgeScope(float side) : previous(g_ground_edge) {
+    g_ground_edge = side;
+}
+
+GroundEdgeScope::~GroundEdgeScope() {
+    g_ground_edge = previous;
+}
+
+float GroundEdgeSide() {
+    return g_ground_edge;
+}
+
 bool IsPathPicture(std::string_view picture) {
     const std::scoped_lock lock(g_lock);
     return g_pictures.contains(std::string(picture));

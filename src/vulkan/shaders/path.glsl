@@ -39,3 +39,21 @@ float PathShade(float height, float edge) {
     const float lip = smoothstep(0.8, 0.93, height) * (1.0 - smoothstep(0.93, 1.0, height)) * bank;
     return mix(0.6, 1.0, up_the_bank) + 0.12 * lip;
 }
+
+// Where one ground's picture reaches over its neighbour's (MeshDraw::edge_noise, Wise Owl Forest's grass and its paths' dirt), how much of it covers
+// a place, 0 to 1. across: 1 on the edge between them, 0 at the band's far side. A noise in the world (lattice kEdgeNoiseSize, a weaker one a third
+// of it, broad enough that the two grounds meet in tongues, not a comb of teeth) moves the line up to kEdgeNoiseReach of the band either way, the same noise for both bands across an edge, one reaching where the other
+// gives way (low: the band reaching where it's low). Brighter texels (blades, stones) reach a little further, as what stands up from the ground would.
+const float kEdgeNoiseSize = 20.0;  // the world's units: a cell of the forest is 160
+const float kEdgeNoiseReach = 0.8;  // of the band
+const float kEdgeNoiseStand = 0.35; // of the band, from the darkest texel to the brightest
+
+float EdgeCoverage(float across, vec2 world, bool low, vec3 texel) {
+    const float noise = 0.8 * PathValueNoise(world / kEdgeNoiseSize) + 0.2 * PathValueNoise(world * (3.0 / kEdgeNoiseSize) + 31.0);
+    const float stands = clamp(dot(texel, vec3(0.299, 0.587, 0.114)) * 2.5, 0.0, 1.0) - 0.5;
+    const float reach = (low ? -noise : noise) * kEdgeNoiseReach + stands * kEdgeNoiseStand;
+    const float into = 1.0 - clamp(across, 0.0, 1.0); // how far into the neighbour, of the band
+    const float past = reach - into;
+    const float soft = max(fwidth(past), 0.02);
+    return smoothstep(-soft, soft, past);
+}

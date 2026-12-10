@@ -18,6 +18,7 @@
 #include "render/passes.hpp"
 #include "render/renderer_calls.hpp"
 #include "render/foliage.hpp"
+#include "render/path_map.hpp"
 #include "render/surface_detail.hpp"
 #include "renderinfo.hpp"
 #include "texture.hpp"
@@ -49,7 +50,7 @@ bool SameMaterial(const Draw3DStrip &a, const Draw3DStrip &b) {
            std::memcmp(a.ambient, b.ambient, sizeof(a.ambient)) == 0 &&
            std::memcmp(a.specular, b.specular, sizeof(a.specular)) == 0 &&
            a.ground_transition == b.ground_transition && a.ground_world_uv == b.ground_world_uv &&
-           a.ground_uv_period == b.ground_uv_period && a.ground_uv_flip_v == b.ground_uv_flip_v && a.look == b.look &&
+           a.ground_uv_period == b.ground_uv_period && a.ground_uv_flip_v == b.ground_uv_flip_v && a.ground_edge == b.ground_edge && a.look == b.look &&
            a.own_texture == b.own_texture && a.stood_in == b.stood_in && a.stood_in_part == b.stood_in_part;
 }
 
@@ -412,6 +413,12 @@ void Draw3DDrawVisual(const Draw3DVisual &visual, const float model[4][4], const
                 constants.world_uv[1][axis] = model[axis][2] / strip.ground_uv_period *
                                               (strip.ground_uv_flip_v ? -1.0f : 1.0f);
             }
+        } else if (strip.ground_edge != 0) {
+            // Where it is in the world, for the noise its line wanders by: the same place for both bands across an edge, in any cell.
+            for (int axis = 0; axis < 4; axis++) {
+                constants.world_uv[0][axis] = model[axis][0];
+                constants.world_uv[1][axis] = model[axis][2];
+            }
         }
         if (projected) {
             Draw3DMaterial(constants, info, kWhite, kWhite, strip.specular);
@@ -505,6 +512,7 @@ void Draw3DDrawVisual(const Draw3DVisual &visual, const float model[4][4], const
         // Surface detail's maps, where the texture has them (render/surface_detail.hpp).
         const surface_detail::Scope detail(lit && !projected);
         const foliage::Scope        leaves(lit && strip.look && strip.look->foliage);
+        const GroundEdgeScope       edge(static_cast<float>(strip.ground_edge));
         if (visual.immediate) {
             render::DrawMeshImmediate(visual.vertices,
                                    std::span<const uint32_t>(visual.indices).subspan(strip.first_index, index_count),

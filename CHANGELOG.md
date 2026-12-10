@@ -8,6 +8,11 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ## Unreleased
 
+### Changed
+
+- Wise Owl Forest's ground: where its grass meets the dirt of its paths, the two meet along a ragged line instead of a straight one
+  along the floor's tiles, and the thin dark lines that ran along the tiles' edges across the grass are gone.
+
 ## 1.0.0-rc.5 (2026-12-09)
 
 ### Added

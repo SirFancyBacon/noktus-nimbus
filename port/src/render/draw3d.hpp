@@ -308,6 +308,8 @@ struct Draw3DStrip {
     bool        ground_world_uv = false;   /**< Whether texture coordinates come from world position. */
     float       ground_uv_period = 160.0f; /**< World units per texture repeat for world UVs. */
     bool        ground_uv_flip_v = false;  /**< Whether world UVs flip the v axis. */
+    /** A transition band whose line wanders (render::GroundEdgeScope): 1 or -1, the side it takes; 0 one that fades. */
+    int8_t      ground_edge = 0;
     /** How its surface is drawn, as its glTF material says: a model built from its glTF (data/model_meshes.hpp). */
     std::optional<data::model_meshes::Look> look;
     /** tex0's TBP0 is a texture of its own in the registry (a pack's model's picture, PortCreateTexture), not a TexManager handle's. */

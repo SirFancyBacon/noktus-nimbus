@@ -433,10 +433,27 @@ void GroundUvAt(const std::array<render::Vertex3D, 3> &source, const float posit
     }
 }
 
-// Draw each ground texture a short distance into its neighbour at a fading opacity. The two
-// half-opacity edges meet without a hard material boundary while the original art stays intact.
+// How far, in the world's units, each ground's picture reaches into its neighbour's at most (a forest cell is 160): Noktus draws the band whole up
+// to a line that wanders with a noise in the world (MeshDraw::edge_noise), so grass and dirt meet raggedly rather than along the cells' straight
+// edges.
+constexpr float kGroundEdgeBand = 14.0f;
+
+// How nearly a ground face lies flat, by its own triangle (a bank's foot shares its vertices' normals with the bank): 1 level, 0 upright.
+float FaceUp(const Draw3DVisual &visual, const GroundFace &face) {
+    const float *a = visual.vertices[face.vertices[0]].position;
+    const float *b = visual.vertices[face.vertices[1]].position;
+    const float *c = visual.vertices[face.vertices[2]].position;
+    const float ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+    const float vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    const float nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const float length = std::sqrt(nx * nx + ny * ny + nz * nz);
+    return length > 0.0f ? std::fabs(ny) / length : 0.0f;
+}
+
+// Draw each ground texture a short distance into its neighbour, up to a wandering line (render::GroundEdgeScope): its alpha how far across the band,
+// the grass's band reaching where the noise is high, the dirt's where it's low. The original art stays intact under it.
 void AddGroundTransition(Draw3DVisual &visual, const GroundFace &target_face, const GroundFace &source_face,
-                         int edge_a, int edge_b) {
+                         int edge_a, int edge_b, bool wanders) {
     std::array<render::Vertex3D, 3> target = {};
     std::array<render::Vertex3D, 3> source = {};
     for (int i = 0; i < 3; i++) {
@@ -457,7 +474,10 @@ void AddGroundTransition(Draw3DVisual &visual, const GroundFace &target_face, co
     if (altitude < 0.01f) {
         return;
     }
-    float                        fraction = std::min(4.0f / altitude, 0.25f);
+    float                        fraction = wanders ? std::min(kGroundEdgeBand / altitude, 0.45f) : std::min(4.0f / altitude, 0.25f);
+    // A band narrower than kGroundEdgeBand (a thin triangle's) ends where a whole one would be that far across, so the noise reaches as far in
+    // the world from every triangle along an edge and the line doesn't step where they meet.
+    const float                  far_alpha = wanders ? std::max(0.0f, 1.0f - fraction * altitude / kGroundEdgeBand) : 0.0f;
     std::array<render::Vertex3D, 4> band = {target[edge_a], target[edge_b], target[edge_b], target[edge_a]};
     for (int axis = 0; axis < 3; axis++) {
         band[2].position[axis] += fraction * (target[third].position[axis] - band[2].position[axis]);
@@ -470,7 +490,7 @@ void AddGroundTransition(Draw3DVisual &visual, const GroundFace &target_face, co
         vertex.color[0] = 0x80;
         vertex.color[1] = 0x80;
         vertex.color[2] = 0x80;
-        vertex.color[3] = i < 2 ? 0x40 : 0;
+        vertex.color[3] = i < 2 ? (wanders ? 0x80 : 0x40) : static_cast<uint8_t>(far_alpha * 128.0f + 0.5f);
     }
 
     const auto first_vertex = static_cast<uint32_t>(visual.vertices.size());
@@ -479,6 +499,7 @@ void AddGroundTransition(Draw3DVisual &visual, const GroundFace &target_face, co
     strip.first_index = static_cast<uint32_t>(visual.indices.size());
     strip.index_count = 6;
     strip.ground_transition = true;
+    strip.ground_edge = !wanders ? 0 : source_face.grassy ? 1 : -1;
     visual.indices.insert(visual.indices.end(), {first_vertex, first_vertex + 1, first_vertex + 2,
                                                  first_vertex, first_vertex + 2, first_vertex + 3});
     visual.strips.push_back(strip);
@@ -538,12 +559,19 @@ void AddForestGroundTransitions(Draw3DVisual &visual) {
                 if (!ground_edge) {
                     continue;
                 }
-                AddGroundTransition(visual, faces[a], faces[b], first[0], first[1]);
-                AddGroundTransition(visual, faces[b], faces[a], second[0], second[1]);
+                // Each band wanders where it lies flat: one takes its neighbour's picture by x and z alone, which up a slope stretches into
+                // streaks. At a bank's foot the bank's grass reaches over the floor raggedly and the floor's dirt fades a little way up the bank.
+                AddGroundTransition(visual, faces[a], faces[b], first[0], first[1], FaceUp(visual, faces[a]) > 0.95f);
+                AddGroundTransition(visual, faces[b], faces[a], second[0], second[1], FaceUp(visual, faces[b]) > 0.95f);
             }
         }
     }
 }
+
+// How far the shared soil reaches over a cell's edge, in the world's units, and how much of it covers the edge itself: a soft wash over where two
+// cells' soil pictures differ, not a line drawn along it.
+constexpr float   kGroundBorderBand = 4.0f;
+constexpr uint8_t kGroundBorderAlpha = 0x50;
 
 void AddGroundBorderBand(Draw3DVisual &visual, const std::array<render::Vertex3D, 3> &face,
                          const Draw3DStrip &material, int edge_a, int edge_b, int soil_texture) {
@@ -552,7 +580,7 @@ void AddGroundBorderBand(Draw3DVisual &visual, const std::array<render::Vertex3D
     if (altitude < 0.01f) {
         return;
     }
-    float                        fraction = std::min(1.0f / altitude, 0.25f);
+    float                        fraction = std::min(kGroundBorderBand / altitude, 0.25f);
     std::array<render::Vertex3D, 4> band = {face[edge_a], face[edge_b], face[edge_b], face[edge_a]};
     for (int axis = 0; axis < 3; axis++) {
         band[2].position[axis] += fraction * (face[third].position[axis] - band[2].position[axis]);
@@ -563,7 +591,7 @@ void AddGroundBorderBand(Draw3DVisual &visual, const std::array<render::Vertex3D
         band[i].color[0] = 0x80;
         band[i].color[1] = 0x80;
         band[i].color[2] = 0x80;
-        band[i].color[3] = i < 2 ? 0x80 : 0;
+        band[i].color[3] = i < 2 ? kGroundBorderAlpha : 0;
     }
 
     const auto first_vertex = static_cast<uint32_t>(visual.vertices.size());
@@ -597,8 +625,10 @@ void AddForestGroundBorders(Draw3DVisual &visual) {
         if (strip.texture < 0 || strip.ground_transition) {
             continue;
         }
+        // The soil's faces alone: the grass's picture is made to tile (MakeGroundPeriodic), so it meets the next cell's grass as it is, where a
+        // band of soil laid along every cell's edge drew the grid across the grass in dark lines.
         const std::string_view name = TexManager.GetTexture(strip.texture)->name;
-        if (name != "d02b04" && name != "d02b05" && name != "d02b06") {
+        if (name != "d02b04" && name != "d02b06") {
             continue;
         }
         for (uint32_t i = strip.first_index; i + 2 < strip.first_index + strip.index_count; i += 3) {

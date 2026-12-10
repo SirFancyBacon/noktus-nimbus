@@ -932,6 +932,12 @@ void main() {
         }
 #endif
         color *= texel;
+#ifdef MESH
+        // A ground reaching over its neighbour along a line that wanders, not a fade: the band's alpha is how far across it a place is.
+        if ((object.flags & kObjectEdgeNoise) != 0u) {
+            color.a = EdgeCoverage(color.a / max(object.tint.a, 1e-4), v_ripple, (object.flags & kObjectEdgeNoiseLow) != 0u, texel.rgb) * object.tint.a;
+        }
+#endif
 #ifdef REFRACT
         // As real water, wherever its clarity is given; with none, as the game drew it.
         if (surface.water_clarity > 0.0) {

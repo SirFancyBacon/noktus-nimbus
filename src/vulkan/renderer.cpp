@@ -5165,7 +5165,8 @@ private:
                        (material.lit && draw.foliage ? kObjectFoliage : 0u) | (material.lit && draw.foliage && draw.volume ? kObjectVolume : 0u) |
                        (in_scene && material.lit && draw.specular > 0.0f ? kObjectSpecular : 0u) |
                        (in_scene && material.lit && draw.specular > 0.0f && draw.roughness_map && Occluded(draw) ? kObjectRoughnessMap : 0u) |
-                       (Pathed(draw) ? kObjectPath : 0u) |
+                       (Pathed(draw) ? kObjectPath : 0u) | (draw.edge_noise != 0.0f ? kObjectEdgeNoise : 0u) |
+                       (draw.edge_noise < 0.0f ? kObjectEdgeNoiseLow : 0u) |
                        // Lit or not (the towns' baked ground is unlit), its place in the eye's space through the scene's projection, for its depth.
                        (Pathed(draw) && lights_on_ && record.view == light_view_ && record.projection == light_projection_ ? kObjectPathDepth : 0u) |
                        (occluding_ && material.lit && record.view == occlusion_view_ && record.projection == occlusion_projection_

@@ -38,6 +38,9 @@ const uint kObjectSpecular = 2097152u;       // lit, in the scene: each light's 
 const uint kObjectRoughnessMap = 4194304u;   // and its occlusion map's green (binding 10) is its roughness
 const uint kObjectSwayLeaves = 8388608u;     // swayed, its leaves strips each moving of themselves (sway.glsl's LeafMoved)
 const uint kObjectSwayStrands = 16777216u;   // swayed, a strand's leaves each moving along its normal (sway.glsl's StrandSwayed)
+const uint kObjectEdgeNoise = 33554432u;     // a ground's band over its neighbour's, its line wandering (path.glsl's EdgeCoverage): world_u and world_v
+                                             // its place in the world (mesh.vert's v_ripple), its vertices' alpha how far across the band
+const uint kObjectEdgeNoiseLow = 67108864u;  // and it's the side that reaches further where the noise is low
 const uint kObjectPathDepth = 262144u;       // where its place in the eye's space is known (v_eye), through the scene's projection
 const uint kObjectFoliage = 65536u;           // lit, a plant's leaves: light wraps round and passes through them (draw2d.frag, LinearLight)
 const uint kObjectVertexOcclusion = 32768u; // lit, its vertices' occlusion baked from its shape (a_occlusion) taking its ambient down

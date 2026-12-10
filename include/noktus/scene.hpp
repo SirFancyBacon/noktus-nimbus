@@ -363,6 +363,14 @@ struct MeshDraw {
      */
     bool                 thin = false;
     /**
+     * A band where one ground's picture reaches over its neighbour's across the edge between them (Wise Owl Forest's grass and its paths' dirt),
+     * drawn with a line that wanders rather than a fade: its vertices' alpha how far across the band a place is (1 on the edge, 0 at the band's far
+     * side), world_u and world_v where it is in the world, in the world's units. A noise there moves the line: 1 the side that reaches further where
+     * the noise is high, -1 where it's low, so the two bands across one edge meet on one line; either side's brighter texels (grass blades, stones)
+     * reach a little further. 0: not one.
+     */
+    float                edge_noise = 0.0f;
+    /**
      * Lit, in the scene: how much of each light's highlight off its surface it shows (0 none, 1 a non-metal's, as glTF's metallic-roughness
      * model has it: a sheen on a leaf, a blade of grass), at its roughness, where the light reaches it.
      */
