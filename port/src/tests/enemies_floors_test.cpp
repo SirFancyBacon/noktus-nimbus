@@ -75,7 +75,7 @@ protected:
     void Order(const std::string &packs) const {
         fs::create_directories(directory / "datapacks");
         std::ofstream(directory / "datapacks/datapacks.json") << R"({"schema_version":1,"load_order":[)" + packs + "]}";
-        datapacks::Load(data);
+        datapacks::Load(data, {});
         enemies::LoadFloors();
     }
 };

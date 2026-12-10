@@ -3,5 +3,8 @@
   "load_order": [
     "qol",
     "generated_vegetation"
+  ],
+  "defaults_seen_by_older_lists": [
+    "qol"
   ]
 }

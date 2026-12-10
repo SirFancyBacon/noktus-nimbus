@@ -220,7 +220,7 @@ TEST(PackModels, AnItemModelIsItsVeryFileReadForEachModelItSitsOn) {
     std::ofstream(models / "model.bin", std::ios::binary).write(reinterpret_cast<const char *>(fixture.bin.data()),
                                                                 static_cast<std::streamsize>(fixture.bin.size()));
     std::ofstream(directory / "datapacks/datapacks.json") << R"({"schema_version":1,"load_order":["blades"]})";
-    dc::platform::datapacks::Load(directory / "data");
+    dc::platform::datapacks::Load(directory / "data", {});
     dc::data::pack_models::Reset();
     // Forgotten whichever way the test ends, so no later test sees this pack.
     struct Cleanup {

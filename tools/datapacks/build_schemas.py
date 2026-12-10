@@ -1415,13 +1415,17 @@ add(gameplay(
 
 # ---- the packs' own files ----
 
+FOLDER_NAME = {"description": "One folder name: no /, \\ or :, not . or .. (vfs::SafeRelative).", "type": "string", "pattern": "^(?!\\.\\.?$)[^/\\\\:]+$"}
+
 add(document("datapacks", "Noktus datapack load order",
-    "datapacks/datapacks.json beside the data folder: the active packs, later ones winning (datapacks::ReadConfig, port/src/platform/datapacks.cpp). A bad file disables every pack; a listed pack that is missing is skipped. Without one the game's own list, assets/datapacks/datapacks.json, is used.",
+    "datapacks/datapacks.json beside the data folder: the active packs, later ones winning (datapacks::ReadConfig, port/src/platform/datapacks.cpp). A bad file disables every pack; a listed pack that is missing is skipped. Without one the game's own list, assets/datapacks/datapacks.json, is used. A player's list also turns on the game's defaults it hasn't been offered (defaults_seen; noktus/pack_list.hpp).",
     {
         "type": "object",
         "properties": {
             "schema_version": {"description": "Must be 1.", "const": 1},
-            "load_order": {"description": "Pack folder names, lowest priority first.", "type": "array", "items": {"description": "One folder name: no /, \\ or :, not . or .. (vfs::SafeRelative).", "type": "string", "pattern": "^(?!\\.\\.?$)[^/\\\\:]+$"}},
+            "load_order": {"description": "Pack folder names, lowest priority first.", "type": "array", "items": FOLDER_NAME},
+            "defaults_seen": {"description": "The game's defaults (its own list's load_order) this list has been offered, which the launcher records as it saves the list: a default it names that load_order doesn't stays off. A list without it has been offered the defaults the game's own list names in defaults_seen_by_older_lists, or every default if it names none.", "type": "array", "items": FOLDER_NAME},
+            "defaults_seen_by_older_lists": {"description": "The game's own list only (assets/datapacks/datapacks.json): the defaults a player's list without defaults_seen has been offered; without it, every default. A player's list is given the rest once, turned on after its own.", "type": "array", "items": FOLDER_NAME},
         },
         "required": ["schema_version", "load_order"],
         "additionalProperties": False,

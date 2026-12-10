@@ -19,6 +19,7 @@
 #include "menu_inventory.hpp"
 #include "menu_misc.hpp"
 #include "menu_save.hpp"
+#include "noktus/pack_list.hpp"
 #include "platform/datapacks.hpp"
 #include "qol/features.hpp"
 #include "savedata.hpp"
@@ -65,7 +66,11 @@ protected:
 
     void Order(const std::string &packs) const {
         fs::create_directories(directory / "datapacks");
-        std::ofstream(directory / "datapacks/datapacks.json") << R"({"schema_version":1,"load_order":[)" + packs + "]}";
+        // Recording the game's defaults as seen, so its packs on by default don't join the list (noktus/pack_list.hpp).
+        std::ifstream  shipped_list(kShipped / "datapacks.json");
+        const auto     seen = nlohmann::json(noktus::packs::NamesAt(nlohmann::json::parse(shipped_list), "load_order"));
+        std::ofstream(directory / "datapacks/datapacks.json")
+            << R"({"schema_version":1,"defaults_seen":)" + seen.dump() + R"(,"load_order":[)" + packs + "]}";
         datapacks::Load(data, kShipped);
         item::Load();
         qol::Load();

@@ -51,7 +51,7 @@ protected:
         }
         std::ofstream(file) << document.dump();
         std::ofstream(directory / "datapacks/datapacks.json") << R"({"schema_version":1,"load_order":["test"]})";
-        datapacks::Load(data);
+        datapacks::Load(data, {});
         grass::Load();
     }
 };

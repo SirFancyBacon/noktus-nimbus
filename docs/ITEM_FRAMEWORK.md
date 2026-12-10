@@ -106,6 +106,14 @@ pack the player's `datapacks/` lacks is taken from there, and a player's copy wi
 { "schema_version": 1, "load_order": ["lures", "bakery"] }
 ```
 
+Until a player writes that list, the game's own, `assets/datapacks/datapacks.json`, turns its default packs on. After that
+the player's list counts, with one addition: a pack the game newly ships on by default is turned on for that player once,
+before their own packs as on a fresh setup, so theirs still win over it (`include/noktus/pack_list.hpp`). The player's list records the defaults it has been offered,
+`"defaults_seen"`, which the launcher writes as it saves the list, so a default the player turns off stays off. A list
+saved before lists kept that record counts as having been offered the defaults the game's own list names in
+`"defaults_seen_by_older_lists"` (Quality of Life), or every default if it names none; a list written by hand is given the
+rest at every start until the launcher saves it. The launcher's Mods page shows the packs on as the game will load them.
+
 A pack holding `gameplay/items/prices.json` replaces the whole price table. A pack that changes a
 few items instead holds a patch beside it, `prices.patch.json` (kind `prices_patch`): the rows it
 changes, each named by its `id` (or its `item_no`, or both when they agree) with only the fields it changes.

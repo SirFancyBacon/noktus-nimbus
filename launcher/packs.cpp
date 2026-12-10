@@ -8,6 +8,7 @@
 #include <string_view>
 #include <system_error>
 
+#include "noktus/pack_list.hpp"
 #include "update.hpp"
 
 namespace noktus::launcher {
@@ -125,6 +126,16 @@ PackList ReadPacks(const Places &places) {
                     order.push_back(entry.get<std::string>());
                 }
             }
+            // The game's defaults the player's list hasn't been offered are on before its own, as the game turns them on.
+            if (list.problem.empty() && !list.defaults) {
+                std::vector<std::string> added;
+                for (std::string &pack : noktus::packs::NewDefaults(root, ReadJson(places.shipped_packs / "datapacks.json"))) {
+                    if (SafeName(pack) && std::ranges::find(order, pack) == order.end()) {
+                        added.push_back(std::move(pack));
+                    }
+                }
+                order.insert(order.begin(), added.begin(), added.end());
+            }
         }
     }
     for (const std::string &folder : order) {
@@ -170,6 +181,8 @@ bool WritePacks(const Places &places, const std::vector<Pack> &packs, std::strin
             }
         }
     }
+    // The game's defaults, offered now, so one the player has turned off stays off (noktus/pack_list.hpp).
+    root["defaults_seen"] = noktus::packs::DefaultsSeen(root, ReadJson(places.shipped_packs / "datapacks.json"));
     root["schema_version"] = kSchemaVersion;
     nlohmann::json order = nlohmann::json::array();
     for (const Pack &pack : packs) {

@@ -55,7 +55,7 @@ protected:
     void Config(std::string_view text) const {
         fs::create_directories(directory / "datapacks");
         std::ofstream(directory / "datapacks/datapacks.json") << text;
-        datapacks::Load(data);
+        datapacks::Load(data, {});
     }
 
     static std::vector<std::string> Texts(std::string_view relative) {
@@ -117,6 +117,27 @@ TEST_F(Datapacks, TheGamesOwnListTurnsPacksOnUntilThePlayerChooses) {
     EXPECT_EQ(Texts("gameplay/rules.json"), (std::vector<std::string>{"fishing"}));
 }
 
+TEST_F(Datapacks, ANewDefaultIsTurnedOnOnceForAPlayersList) {
+    const fs::path shipped = directory / "shipped";
+    for (const char *pack : {"qol", "meshes", "fishing"}) {
+        fs::create_directories(shipped / pack / "gameplay");
+        std::ofstream(shipped / pack / "gameplay/rules.json", std::ios::binary) << pack;
+    }
+    std::ofstream(shipped / "datapacks.json")
+        << R"({"schema_version":1,"load_order":["qol","meshes"],"defaults_seen_by_older_lists":["qol"]})";
+
+    // A list saved before meshes was on by default: meshes joins before its own, which still wins, and qol, which the player left
+    // off, stays off.
+    Config(R"({"schema_version":1,"load_order":["fishing"]})");
+    datapacks::Load(data, shipped);
+    EXPECT_EQ(Texts("gameplay/rules.json"), (std::vector<std::string>{"fishing", "meshes"}));
+
+    // Saved since, with meshes turned off: it stays off.
+    Config(R"({"schema_version":1,"load_order":["fishing"],"defaults_seen":["qol","meshes"]})");
+    datapacks::Load(data, shipped);
+    EXPECT_EQ(Texts("gameplay/rules.json"), (std::vector<std::string>{"fishing"}));
+}
+
 TEST_F(Datapacks, LaterPacksWinAndReorderingChangesTheWinner) {
     Write("First pack", "gameplay/items/items.json", "first");
     Write("日本語 pack", "gameplay/items/items.json", "second");
@@ -169,7 +190,7 @@ TEST_F(Datapacks, OnlyFilesPresentAtLoadAreFound) {
     Config(R"({"schema_version":1,"load_order":["files"]})");
     Write("files", "Chara/Later.dat", "later");
     EXPECT_TRUE(datapacks::Find("chara/later.dat").empty());
-    datapacks::Load(data);
+    datapacks::Load(data, {});
     EXPECT_EQ(Texts("chara/later.dat"), std::vector<std::string>{"later"});
 }
 

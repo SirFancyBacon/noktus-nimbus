@@ -89,7 +89,7 @@ protected:
 
     void Load() const {
         std::ofstream(directory / "datapacks/datapacks.json") << R"({"schema_version":1,"load_order":["pack"]})";
-        datapacks::Load(data);
+        datapacks::Load(data, {});
         georama::Load();
     }
 };

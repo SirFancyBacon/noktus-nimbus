@@ -77,7 +77,7 @@ protected:
 TEST_F(PacksV1, EveryVersionOneDocumentLoadsWithNothingRefusedOrReported) {
     mod_report::Clear();
     testing::internal::CaptureStderr();
-    datapacks::Load(data);
+    datapacks::Load(data, {});
     LoadAll();
     const std::string told = testing::internal::GetCapturedStderr();
 

@@ -631,7 +631,7 @@ TEST(StandardMotions, APackEditIsTheModelsOwn) {
     PathsSetSaveRoot(dir / "save");
     DataReadReset();
     InitCDFile();
-    platform::datapacks::Load(dir / "data");
+    platform::datapacks::Load(dir / "data", {});
 
     const auto load = [&](const char *path, std::size_t size) {
         auto        buffer = std::make_shared<std::vector<u_long128>>(size / 16 + 2048 / 16 + 1);

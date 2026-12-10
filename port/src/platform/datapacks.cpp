@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "app/version.hpp"
+#include "noktus/pack_list.hpp"
 #include "noktus/pack_manifest.hpp"
 #include "platform/mod_report.hpp"
 #include "platform/paths.hpp"
@@ -66,17 +67,31 @@ struct Listed {
     std::shared_ptr<const vfs::Mount> mount;
 };
 
+nlohmann::json ReadJson(const std::filesystem::path &path) {
+    std::ifstream stream(path, std::ios::binary);
+    return nlohmann::json::parse(stream, nullptr, false);
+}
+
+// The packs a list turns on. A player's list (not the game's own) also turns on the game's defaults it hasn't been offered
+// (noktus/pack_list.hpp), before its own, so the player's packs win over them as on a fresh setup.
 std::vector<Listed> ReadConfig(const std::filesystem::path &directory, const std::filesystem::path &shipped,
-                               const std::filesystem::path &config) {
-    std::ifstream stream(config, std::ios::binary);
-    const auto    root = nlohmann::json::parse(stream, nullptr, false);
-    const auto    version = root.is_object() ? root.find("schema_version") : root.end();
+                               const std::filesystem::path &config, bool players) {
+    const auto root = ReadJson(config);
+    const auto version = root.is_object() ? root.find("schema_version") : root.end();
     if (!root.is_object() || version == root.end() || !version->is_number_integer() || *version != kSchemaVersion ||
         !root.contains("load_order") || !root["load_order"].is_array()) {
         throw std::runtime_error("expected schema_version 1 and a load_order array");
     }
+    nlohmann::json order = nlohmann::json::array();
+    if (players && !shipped.empty()) {
+        for (const std::string &pack : noktus::packs::NewDefaults(root, ReadJson(shipped / "datapacks.json"))) {
+            std::println(stderr, "datapacks: {}: on by default since this list was saved; turned on", pack);
+            order.push_back(pack);
+        }
+    }
+    order.insert(order.end(), root["load_order"].begin(), root["load_order"].end());
     std::vector<Listed> configured;
-    for (const auto &entry : root["load_order"]) {
+    for (const auto &entry : order) {
         if (!entry.is_string()) {
             throw std::runtime_error("load_order entries must be pack names");
         }
@@ -114,7 +129,8 @@ void Load(const std::filesystem::path &data_root, const std::filesystem::path &s
     }
     const auto directory = data.parent_path() / "datapacks";
     auto       config = directory / "datapacks.json";
-    if (!std::filesystem::exists(config, error)) {
+    const bool players = std::filesystem::exists(config, error);
+    if (!players) {
         // No choice of the player's yet: the packs the game turns on by itself, listed beside them.
         if (shipped.empty() || !std::filesystem::exists(shipped / "datapacks.json", error)) {
             return;
@@ -123,7 +139,7 @@ void Load(const std::filesystem::path &data_root, const std::filesystem::path &s
     }
     std::vector<Listed> listed;
     try {
-        listed = ReadConfig(directory, shipped, config);
+        listed = ReadConfig(directory, shipped, config, players);
     } catch (const std::exception &exception) {
         Diagnostic(config, std::string(exception.what()) + "; packs disabled");
         return;
