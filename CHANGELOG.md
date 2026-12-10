@@ -8,13 +8,6 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ## Unreleased
 
-### Changed
-
-- Wise Owl Forest's ground: where its grass meets the dirt of its paths, the two meet along a ragged line instead of a straight one
-  along the floor's tiles, and the thin dark lines that ran along the tiles' edges across the grass are gone.
-- Generated Vegetation, Wise Owl Forest: the ivy wraps round the trees' trunks instead of standing off them, and the ferns,
-  broad-leaved plants, grass tufts, bushes, ivy, leafy vines and canopy take the game's own darker greens.
-
 ## 1.0.0-rc.5 (2026-12-09)
 
 ### Added
@@ -62,6 +55,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Changed
 
+- Wise Owl Forest's ground: where its grass meets the dirt of its paths, the two meet along a ragged line instead of a straight one
+  along the floor's tiles.
 - Options, Display: Cloth is now Physics (it covers how cloth moves in the wind too), and Vegetation's choices are Original and Enhanced.
 - For modders: in a mod model's leaf material (`extras.foliage`), the blue of its occlusion-roughness-metal picture is now the leaf's
   thickness, how little light passes through it (0 thin, 1 none), in place of its metal, which leaves were never drawn with.
