@@ -18,6 +18,11 @@
 
 #include <nlohmann/json.hpp>
 
+// The game and the converter pass json to each other here, each built with its own copy (the top CMakeLists.txt's, third_party/nlohmann):
+// the two have to be the same version, or the game won't link, or links with a different layout of these types.
+static_assert(NLOHMANN_JSON_VERSION_MAJOR == 3 && NLOHMANN_JSON_VERSION_MINOR == 12 && NLOHMANN_JSON_VERSION_PATCH == 0,
+              "nlohmann/json must be 3.12.0, as third_party/nlohmann and the top CMakeLists.txt have it");
+
 #include "gltf_builder.hpp"
 #include "model_math.hpp"
 #include "standard_motion.hpp"

@@ -30,6 +30,15 @@ if(NOKTUS_GAME)
     set(CMAKE_CXX_EXTENSIONS OFF)
     set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
     set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+    # nlohmann/json at the version third_party/nlohmann holds, which the converter is built with: the game and the converter pass json between
+    # them (convert/pack_motion.hpp), so both need the same one. An installed copy only if it is that version (Ubuntu's 3.11.3 isn't), else
+    # the release is fetched. Declared before the port, whose Kazarov would take any installed version.
+    include(FetchContent)
+    FetchContent_Declare(nlohmann_json
+        URL https://github.com/nlohmann/json/releases/download/v3.12.0/json.tar.xz
+        URL_HASH SHA256=42f6e95cad6ec532fd372391373363b62a14af6d771056dbfc86160e6dfff7aa
+        FIND_PACKAGE_ARGS 3.12.0 EXACT CONFIG)
+    FetchContent_MakeAvailable(nlohmann_json)
     # First, so the converter below takes its chronicle_zstd.
     add_subdirectory(port)
 endif()
