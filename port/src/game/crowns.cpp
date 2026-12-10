@@ -81,6 +81,9 @@ struct Made {
     // marker's x), its leaves' picture of this many cells each way (the marker's size).
     std::optional<std::pair<float, int>> strand_sway;
     bool thin = false; // its "thin" marker: a strand thin as it is (a vine, moss, ivy), kept out of ambient occlusion's depth (render::foliage::Thin)
+    // Its "wraps" marker: laid along a card on a trunk (ivy), its x bent round a cylinder behind the card, touching it down its middle, of this
+    // many half the card's width (the marker's size), so its sides follow the bark round instead of standing off it as the flat card does.
+    std::optional<float> wraps;
 };
 std::map<std::string, std::shared_ptr<const Made>> g_made;
 
@@ -110,6 +113,10 @@ std::shared_ptr<const Made> MadeFor(const std::string &file) {
             }
             if (node.name == "thin") {
                 made->thin = true;
+            }
+            if (node.name == "wraps") {
+                const float size = std::sqrt(node.local[0] * node.local[0] + node.local[1] * node.local[1] + node.local[2] * node.local[2]);
+                made->wraps = std::max(size, 0.1f);
             }
             if (node.name == "strand_sway") {
                 const float size = std::sqrt(node.local[0] * node.local[0] + node.local[1] * node.local[1] + node.local[2] * node.local[2]);
@@ -248,14 +255,26 @@ std::vector<StrandDraw> Strands(const Made &made, std::span<const Card> cards) {
                     slices[h] = {.at = curve.at, .axes = axes, .normal_axes = {Cross(axes[1], axes[2]), Cross(axes[2], axes[0]), Cross(axes[0], axes[1])}};
                 }
                 const auto base = static_cast<std::uint32_t>(merged.positions.size());
+                // Wrapping, the trunk's radius behind the card: a cylinder along the card through its middle's depth.
+                const float radius = made.wraps && card.width > 1e-6f ? *made.wraps * card.width * 0.5f : 0.0f;
                 for (std::size_t v = 0; v < count; v++) {
                     const Slice &slice = slices[height_of[v]];
                     const auto &x = slice.axes[0];
                     const auto &z = slice.axes[2];
                     const auto &[nx, ny, nz] = slice.normal_axes;
-                    const auto &n = normals[v];
-                    const float px = points[v][0] * scale;
-                    const float pz = points[v][2] * scale;
+                    std::array<float, 3> n = normals[v];
+                    float px = points[v][0] * scale;
+                    float pz = points[v][2] * scale;
+                    if (radius > 0.0f) {
+                        // Round the cylinder by as far across as it lay, its height out from the bark kept; its normal turned with it. No
+                        // further than a quarter turn: a tall, narrow card's leaves would go round behind the trunk.
+                        const float turn = std::clamp(px / radius, -1.5707963f, 1.5707963f);
+                        const float out = radius + pz;
+                        const float s = std::sin(turn), c = std::cos(turn);
+                        px = out * s;
+                        pz = out * c - radius;
+                        n = {n[0] * c + n[2] * s, n[1], -n[0] * s + n[2] * c};
+                    }
                     merged.positions.push_back({slice.at[0] + x[0] * px + z[0] * pz, slice.at[1] + x[1] * px + z[1] * pz, slice.at[2] + x[2] * px + z[2] * pz});
                     merged.normals.push_back(unit({nx[0] * n[0] + ny[0] * n[1] + nz[0] * n[2], nx[1] * n[0] + ny[1] * n[1] + nz[1] * n[2],
                                                    nx[2] * n[0] + ny[2] * n[1] + nz[2] * n[2]}));
@@ -1037,6 +1056,7 @@ std::vector<Card> CardFrames(const render::Draw3DVisual &visual, std::span<const
         if (length > 1e-6f) {
             card.across = {across[0] / length, across[1] / length, across[2] / length};
         }
+        card.width = length;
         out.push_back(card);
     }
     return out;

@@ -113,7 +113,7 @@ STRANDS = {
     'ivy': {'build': lambda seed: ivy_patch(seed, IvyPatch(leaves=40, leaf_length=(0.15, 0.27), shade=(0.5, 0.9))),
             'leaf': lambda seed: paint_ivy_leaves(seed, IvyLeaf(light=(92, 118, 46), dark=(20, 34, 10), vein=(128, 146, 76)), size=256),
             'seeds': {'leaf': 87, 'strand': 88}, 'bark': Bark(light=(70, 62, 40), dark=(28, 24, 16), moss=(56, 70, 34), ridges=4),
-            'sway': (0.012, 2)},
+            'sway': (0.012, 2), 'wraps': 1.4},  # round the trunk behind its card (the owner's option 3, 2026-12-10)
 }
 
 
@@ -156,6 +156,7 @@ def make_strand(name: str, kind: dict, out: Path) -> dict:
     # Thin as it is: kept out of ambient occlusion's depth, which takes it for a wall ("thin").
     markers += [('thin', [0.0, 0.0, 0.0], 1.0)]
     markers += [('strand_sway', [kind['sway'][0], 0.0, 0.0], float(kind['sway'][1]))] if 'sway' in kind else []
+    markers += [('wraps', [0.0, 0.0, 0.0], float(kind['wraps']))] if 'wraps' in kind else []
     gltf.write(folder / 'crown.gltf', materials, [gltf.Level('lod0', [(leaves.arrays(), 0)] + [(s.arrays(), i + 1) for i, s in enumerate(stems)])],
                markers=markers or None)
     return {'lod0': {'triangles': note['triangles']}}
@@ -235,13 +236,54 @@ def make(name: str, kind: dict, out: Path) -> dict:
     return notes
 
 
+# The leaves' colour of the game's own card each Wise Owl Forest plant stands in for: its opaque texels' mean (sRGB), measured from the
+# disc's pictures on 2026-12-10 and kept here as numbers. Each plant's leaf picture is scaled to it (match_game_colours), keeping its painted
+# variation, so a plant is the game's green rather than the generator's brighter, bluer one (the owner's look, 2026-12-10). The vines and the
+# moss keep the colours the owner chose for them.
+GAME_LEAF_MEAN = {
+    'fern': ('crown_fronds_color.png', (46, 60, 33)),
+    'broad_leaf': ('crown_blades_color.png', (58, 69, 29)),
+    'grass_tuft': ('crown_blades_color.png', (56, 69, 37)),
+    'forest_bush': ('crown_leaves_color.png', (33, 45, 33)),
+    'ivy': ('crown_leaves_color.png', (43, 58, 22)),
+    'leafy_vine': ('crown_leaves_color.png', (62, 88, 57)),
+    'canopy': ('crown_leaves_color.png', (21, 48, 7)),
+}
+
+
+def match_game_colours(out: Path, names) -> None:
+    """Scales each named plant's leaf picture, in linear light, so its opaque texels' mean is its game card's (GAME_LEAF_MEAN). Again on the
+    same picture changes it by no more than a rounding."""
+    from PIL import Image
+    from vegetation.colour import linear_to_srgb, srgb_to_linear
+    for name in names:
+        if name not in GAME_LEAF_MEAN:
+            continue
+        file, target = GAME_LEAF_MEAN[name]
+        path = out / 'vegetation' / name / file
+        rgba = np.asarray(Image.open(path).convert('RGBA'), dtype=np.float32) / 255.0
+        solid = rgba[..., 3] > 0.5
+        lin = srgb_to_linear(rgba[..., :3])
+        want = np.asarray(target, dtype=np.float32) / 255.0
+        for _ in range(4):  # the mean is taken in sRGB, the scale made in linear light: a few rounds bring them together
+            mean = linear_to_srgb(lin)[solid].mean(0)
+            lin = lin * (srgb_to_linear(want) / np.maximum(srgb_to_linear(mean), 1e-6))
+        rgba[..., :3] = linear_to_srgb(lin)
+        Image.fromarray(np.round(np.clip(rgba, 0.0, 1.0) * 255.0).astype(np.uint8), 'RGBA').save(path)
+        print(name, 'leaves', tuple(int(round(v)) for v in linear_to_srgb(lin)[solid].mean(0) * 255.0), 'the game\'s', target)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out', type=Path, default=PACK, help='the pack folder to write into')
     parser.add_argument('--gallery', type=Path, help='a folder for preview pictures of each plant')
     parser.add_argument('--only', help='only these kinds, by name, comma between (to remake a few without the rest)')
+    parser.add_argument('--match-colours', action='store_true', help='only match the leaf pictures already written to the game\'s colours')
     args = parser.parse_args()
     wanted = set(args.only.split(',')) if args.only else None
+    if args.match_colours:
+        match_game_colours(args.out, [name for name in GAME_LEAF_MEAN if wanted is None or name in wanted])
+        return 0
     chosen = lambda name: wanted is None or name in wanted  # noqa: E731
     for name, kind in PALMS.items():
         if chosen(name):
@@ -269,6 +311,7 @@ def main() -> int:
             leaf_mesh, limb_mesh, _ = crown(kind['seeds']['crown'], kind['crown'], leaves.notes['rects'], 0)
             parts = [(leaf_mesh.arrays(), leaves.color, leaves.normal, True), (limb_mesh.arrays(), wood.color, None, False)]
             Image.fromarray(render(parts, [0, 1.2, 4.6], [0, 1.0, 0])).save(args.gallery / f'{name}.png')
+    match_game_colours(args.out, [name for name in GAME_LEAF_MEAN if chosen(name)])
     return 0
 
 

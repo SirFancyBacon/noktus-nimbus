@@ -46,6 +46,7 @@ struct Card {
     std::array<float, 3> from{};
     std::array<float, 3> to{};
     std::array<float, 3> across{1.0f, 0.0f, 0.0f};
+    float                width = 0.0f; /**< How wide its end with two corners is, in the piece's units (a wrapping strand's trunk, Strands). */
 };
 
 /** How an each_card rule's model lies along a card (Strands): its own y (0 to 1) from the card's low v's end to its high v's, its x across

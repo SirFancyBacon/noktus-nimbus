@@ -246,8 +246,14 @@ them, the same way):
   across only as the card nears upright); a `strand_sway` marker for an `each_card` model's leaves swaying, each of itself, by its x (a
   share of its card's length), its picture of its size's cells each way; a `thin` marker for a strand thin as it is (a vine, moss, ivy),
   kept out of ambient occlusion's depth, which took a vine for a wall and darkened the rock behind it (`render::foliage::Thin`,
-  `MeshDraw::thin`). A plant standing in for one of the game's billboards (a card turned to face the eye) stands as its frame does, never
+  `MeshDraw::thin`); a `wraps` marker for an `each_card` model laid on a trunk (the forest's ivy, 1.4): its x bent round a cylinder
+  behind the card, touching it down its middle, of its size times half the card's width, so its sides follow the bark round rather than
+  standing off it as the game's flat card does. A plant standing in for one of the game's billboards (a card turned to face the eye) stands as its frame does, never
   turning with the camera (`render::StandInMatrixScope`).
+- **The game's greens:** the generator scales each Wise Owl Forest plant's leaf picture, in linear light, so its opaque texels' mean is
+  that of the game's card it stands in for (`generate.py`'s `GAME_LEAF_MEAN`, measured from the disc's pictures and kept as numbers;
+  `--match-colours` alone on pictures already written), keeping its painted variation: the fern, broad-leaved plant, grass tufts,
+  ledge bushes, ivy, leafy vines and canopy. The vines' and the moss's colours are the owner's own choice and stay.
 
 Read at start-up from the highest-priority pack holding one; the game ships none, so without the pack its crowns are the game's. A pack may
 make its own crowns, or other trees' rules, as one document replacing the pack's.
