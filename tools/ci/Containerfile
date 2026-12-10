@@ -1,0 +1,14 @@
+# The CI's Linux job's machine (.github/workflows/pc.yml, "Build and test (Linux x64)"): Ubuntu 26.04 with the packages the job installs,
+# which tools/ci/linux.sh reads from the workflow and passes as PACKAGES. See tools/ci/linux.sh.
+# The image by its digest (26.04 as of 2026-12-10). Its packages are Ubuntu's when the image is built (NO_CACHE=1 tools/ci/linux.sh builds
+# it again), where the runner installs the current ones each run.
+FROM docker.io/library/ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
+
+ENV DEBIAN_FRONTEND=noninteractive
+ARG PACKAGES
+
+# What GitHub's runner has already and the job counts on: Python with venv for the schema check, YAML to read the workflow, git.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        ca-certificates git python3 python3-venv python3-pip python3-yaml \
+        ${PACKAGES} \
+    && rm -rf /var/lib/apt/lists/*

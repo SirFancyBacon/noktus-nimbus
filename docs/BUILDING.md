@@ -89,6 +89,25 @@ The Linux build runs in an Ubuntu 22.04 container (`tools/linux-release/`):
 
 The Windows build runs on GitHub's Windows runner with `tools/windows`.
 
+## Running the CI's checks locally
+
+The CI (`.github/workflows/pc.yml`) has three jobs. Each can be run before pushing:
+
+- **Linux (build and test):** `tools/ci/linux.sh` runs this job on any Linux machine with Podman or Docker, whatever the
+  distribution. It uses a container of the Ubuntu the runner uses (`tools/ci/Containerfile`), with the packages the job installs.
+  - **The same steps:** `tools/ci/steps.py` reads the job's steps from the workflow and runs them in order, stopping at the first that
+    fails: the Flatpak sources and item ID checks, the datapack schemas, configure, build, the tests and the truncation audit.
+  - **The same libraries:** the system ones the runner has, such as Ubuntu's nlohmann-json, which a local build may never meet.
+  - **What it builds:** the working tree as it is, into `port/build/pc`, which is for these runs alone: its CMake cache holds the
+    container's paths. It refuses to start while a submodule isn't at its pin (`git submodule update --init tools/kazarov`).
+  - **Ubuntu's updates:** the image keeps the packages it was first built with. `NO_CACHE=1 tools/ci/linux.sh` builds it again with
+    the current ones, which the runner installs on every run.
+  - **No GPU:** none is passed in, so the tests run on Mesa's lavapipe, as on the runner.
+  - **Build jobs:** six at a time, where the runner has four cores; set `CMAKE_BUILD_PARALLEL_LEVEL` for another number.
+- **Flatpak:** `port/flatpak.sh` builds the Flatpak with the job's modules, from the checkout where the job builds the commit under test
+  (`compile-n-install.sh` builds and installs it).
+- **Windows:** on a Windows machine, with `tools/windows`'s scripts, as [WINDOWS.md](WINDOWS.md) describes.
+
 ## Building without the game
 
 `-DNOKTUS_GAME=OFF` builds the renderer's libraries and their own tests (which need a GPU and a window), `noktus-convert` and
