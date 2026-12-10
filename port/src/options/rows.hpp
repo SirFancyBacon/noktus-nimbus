@@ -26,6 +26,9 @@ struct Row {
     void (*restore)(platform::Config &config, const platform::Config &defaults) = nullptr; /**< Reset when set(get(defaults)) is not enough. */
     const char *action = nullptr;                                                          /**< Input action a binding row edits, else nullptr. */
     void (*activate)() = nullptr;                                                          /**< Runs on confirm for an action row, else nullptr. */
+    bool (*unavailable)() = nullptr;  /**< True while the row can change nothing (a pack it needs is off): its value shows unavailable_text and it
+                                           can't be changed. nullptr: always available. */
+    const char *unavailable_text = nullptr; /**< English value shown meanwhile; options.<key>.unavailable translates it. */
 };
 
 /**
@@ -56,6 +59,11 @@ std::vector<std::pair<std::string, std::string>> RowStrings();
  * Value text a row shows, with " *" appended when the setting applies at the next start.
  */
 std::string RowValue(const Row &row, const platform::Config &config);
+
+/**
+ * Whether a row can change nothing now (Row::unavailable): its value says why, and it has no choice to step to.
+ */
+bool RowUnavailable(const Row &row);
 
 /**
  * Moves a setting one choice left or right, wrapping from end to end when asked. Returns whether it moved.

@@ -12,6 +12,7 @@ namespace {
 
 using noktus::packs::DefaultsSeen;
 using noktus::packs::NewDefaults;
+using noktus::packs::WithRenames;
 using Names = std::vector<std::string>;
 
 const nlohmann::json kShipped = nlohmann::json::parse(
@@ -52,6 +53,28 @@ TEST(PackList, SavingRecordsEveryDefaultOffered) {
 TEST(PackList, AMalformedRecordOffersNothingTwice) {
     // A record that isn't a list of names reads as empty: every default unseen, but those the list names aren't added again.
     EXPECT_EQ(NewDefaults(nlohmann::json::parse(R"({"load_order":["qol"],"defaults_seen":[1]})"), kShipped), Names{"meshes"});
+}
+
+TEST(PackList, ARenamedPackIsReadByItsNewNameInItsPlace) {
+    const auto shipped = nlohmann::json::parse(
+        R"({"load_order":["qol","meshes"],"defaults_seen_by_older_lists":["qol"],"renamed":{"plants":"meshes"}})");
+    const auto player = WithRenames(nlohmann::json::parse(R"({"load_order":["fishing","plants","lures"]})"), shipped);
+    EXPECT_EQ(player["load_order"], nlohmann::json({"fishing", "meshes", "lures"}));
+    // Named under its new name already, it's offered no second time.
+    EXPECT_EQ(NewDefaults(player, shipped), Names{});
+    // Both names: once, where the first stood.
+    EXPECT_EQ(WithRenames(nlohmann::json::parse(R"({"load_order":["meshes","fishing","plants"]})"), shipped)["load_order"],
+              nlohmann::json({"meshes", "fishing"}));
+    // A record of the old one has seen the new one: off by the player's choice, it stays off.
+    const auto seen = WithRenames(nlohmann::json::parse(R"({"load_order":[],"defaults_seen":["qol","plants"]})"), shipped);
+    EXPECT_EQ(NewDefaults(seen, shipped), Names{});
+    // A folder of the player's own by the old name is theirs: named as it was.
+    EXPECT_EQ(WithRenames(nlohmann::json::parse(R"({"load_order":["plants"]})"), shipped,
+                          [](const std::string &folder) { return folder == "plants"; })["load_order"],
+              nlohmann::json({"plants"}));
+    // Without renames, a list is as it was.
+    const auto as_is = nlohmann::json::parse(R"({"load_order":["plants"]})");
+    EXPECT_EQ(WithRenames(as_is, kShipped), as_is);
 }
 
 } // namespace

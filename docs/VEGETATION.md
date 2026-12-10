@@ -4,12 +4,14 @@ Plants made by the game's own generators (`tools/vegetation`), drawn in place of
 Dark Cloud's art, every picture painted with the variation its own textures have (`paint.painterly`: broad patches lighter and warmer or
 darker and cooler, a middle mottling and a fine grain, never a flat gradient; the owner, 2026-12-08). The generators paint every
 leaf and piece of bark and build every model from parameters and seeds, so the results are this project's art; only where they stand is the
-game's, worked out from its maps as they load. They come in the **Generated Vegetation** pack (`port/datapacks/generated_vegetation`, on
-by default since 2026-12-09, the owner's choice), whose `gameplay/visuals/vegetation.json` says which of the game's pictures are what plants.
+game's, worked out from its maps as they load. They come in the **High Detail Meshes** pack (`port/datapacks/high_detail_meshes`, on
+by default since 2026-12-09, the owner's choice; named Generated Vegetation, `generated_vegetation`, until 2026-12-10, when the owner
+renamed it for the models beyond plants it is to hold), whose `gameplay/visuals/vegetation.json` says which of the game's pictures are what plants.
 
-Options, Display, **Vegetation** switches between them at once: Enhanced (the default) draws the pack's plants, Original the game's own
-flat cards in their place (`video.vegetation`; the plants stay made, so switching back costs nothing). The grass has its own rows on
-Quality. With the pack off in the launcher's Mods page, the row changes nothing.
+Options, Display, **High Detail Meshes** switches between them at once: On (the default) draws the pack's plants, Off the game's own
+flat cards in their place (`video.high_detail_meshes`, which older files' `video.vegetation` reads as; the plants stay made, so switching
+back costs nothing). The grass has its own rows on Quality. With no pack's `vegetation.json` read (the pack off in the launcher's Mods
+page), the row shows Pack Off and can't be changed (the options framework's `Row::unavailable`).
 
 ## Tree crowns
 
@@ -260,4 +262,6 @@ make its own crowns, or other trees' rules, as one document replacing the pack's
 
 ## Turning it on
 
-In the launcher's Mods page, or by naming it in `datapacks/datapacks.json` beside the data (port/datapacks/README.md).
+On by default. A player whose pack list predates it has it turned on once (docs/ITEM_FRAMEWORK.md, "Datapacks"), and a list naming
+`generated_vegetation` reads as naming `high_detail_meshes`. Turned off and on in the launcher's Mods page, or in
+`datapacks/datapacks.json` beside the data (port/datapacks/README.md).

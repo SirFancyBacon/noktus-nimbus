@@ -30,9 +30,22 @@
       }
     },
     "defaults_seen_by_older_lists": {
-      "description": "The game's own list only (assets/datapacks/datapacks.json): the defaults a player's list without defaults_seen has been offered; without it, every default. A player's list is given the rest once, turned on after its own.",
+      "description": "The game's own list only (assets/datapacks/datapacks.json): the defaults a player's list without defaults_seen has been offered; without it, every default. A player's list is given the rest once, turned on before its own.",
       "type": "array",
       "items": {
+        "description": "One folder name: no /, \\ or :, not . or .. (vfs::SafeRelative).",
+        "type": "string",
+        "pattern": "^(?!\\.\\.?$)[^/\\\\:]+$",
+        "patternErrorMessage": "Should be one folder name: no /, \\ or :, not . or .. (vfs::SafeRelative)."
+      }
+    },
+    "renamed": {
+      "description": "The game's own list only: packs it has renamed, each old folder name to its new one. A player's list naming the old one, in load_order or defaults_seen, reads as naming the new one, in its place (noktus::packs::WithRenames).",
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^(?!\\.\\.?$)[^/\\\\:]+$"
+      },
+      "additionalProperties": {
         "description": "One folder name: no /, \\ or :, not . or .. (vfs::SafeRelative).",
         "type": "string",
         "pattern": "^(?!\\.\\.?$)[^/\\\\:]+$",

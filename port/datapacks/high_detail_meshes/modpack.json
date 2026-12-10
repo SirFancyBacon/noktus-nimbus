@@ -1,0 +1,9 @@
+{
+  "schema_version": 2,
+  "kind": "datapack",
+  "id": "high_detail_meshes",
+  "name": "High Detail Meshes",
+  "description": "Plants of real leaves in place of the game's flat cutouts, made by the game's own generators.",
+  "version": "0.1.0",
+  "api": 1
+}

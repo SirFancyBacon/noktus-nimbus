@@ -40,6 +40,9 @@ void SetRules(std::vector<Rule> rules);
 /** The rules as set. */
 std::vector<Rule> Rules();
 
+/** Whether any rules are set: a pack's vegetation.json was read (the High Detail Meshes pack on, or another's). */
+bool HasRules();
+
 /** One card of an each_card rule, in the piece's space: the middles of its two ends, the low v's and the high v's, and which way u runs
  *  across it (unit). */
 struct Card {

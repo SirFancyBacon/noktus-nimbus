@@ -8,12 +8,19 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ## Unreleased
 
+### Changed
+
+- The Generated Vegetation pack is now High Detail Meshes, as it will hold more than plants, and Options, Display, Vegetation is now
+  High Detail Meshes, On or Off. Your choices carry over.
+- Mods: a pack list naming `generated_vegetation` reads as naming `high_detail_meshes`, in its place.
+
 ### Fixed
 
-- The Generated Vegetation pack is turned on for players who had saved their packs in the launcher's Mods page, once, as it is for
-  everyone else: the Vegetation setting did nothing without it. If you turned it off there in rc.5, it comes back on: turn it off
-  again in the Mods page, or set Options, Display, Vegetation to Original. A pack the game newly ships turned on is now turned on the
-  same way, below your own packs, and one you then turn off in the Mods page stays off.
+- The Generated Vegetation pack, now High Detail Meshes, is turned on for players who had saved their packs in the launcher's Mods
+  page, once, as it is for everyone else: the setting for it did nothing without it. If you turned it off there in rc.5, it comes
+  back on: turn it off again in the Mods page, or set Options, Display, High Detail Meshes to Off. Without the pack, that row now
+  says Pack Off. A pack the game newly ships turned on is now turned on the same way, below your own packs, and one you then turn off
+  in the Mods page stays off.
 - Windows: the game started from the launcher opens in front, taking the keyboard and controllers, rather than behind until clicked.
 
 ## 1.0.0-rc.5 (2026-12-09)

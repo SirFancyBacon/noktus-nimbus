@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "game/crowns.hpp"
 #include "memorycardaccess.hpp"
 #include "options/menu_option.hpp"
 #include "options/rows.hpp"
@@ -117,6 +118,34 @@ TEST(MenuOption, AudioPageKeepsCustomSoundtrackAndSurround) {
     EXPECT_TRUE(options::StepRow(*sound, config, 1, true));
     EXPECT_TRUE(!config.surround && !config.options.stereo && !config.seven_one);
     EXPECT_EQ(options::RowValue(*sound, config), "Mono");
+}
+
+// High Detail Meshes: with no pack's vegetation.json read, the row says so and can't be changed; with one, On and Off.
+TEST(MenuOption, HighDetailMeshesSayPackOffWithoutThePack) {
+    const options::Row *found = nullptr;
+    for (const options::Page &page : options::Pages()) {
+        for (const options::Row &row : page.rows) {
+            if (std::string_view(row.key) == "video.high_detail_meshes") {
+                found = &row;
+            }
+        }
+    }
+    ASSERT_NE(found, nullptr);
+    const options::Row &row = *found;
+    Config config;
+    game::crowns::SetRules({});
+    EXPECT_TRUE(options::RowUnavailable(row));
+    EXPECT_EQ(options::RowValue(row, config), "Pack Off");
+    EXPECT_FALSE(options::StepRow(row, config, 1, true));
+    EXPECT_TRUE(config.high_detail_meshes) << "unchanged";
+
+    game::crowns::SetRules({game::crowns::Rule{.picture = "tree", .region = {0.0f, 0.0f, 1.0f, 1.0f}, .model = "crown.gltf"}});
+    EXPECT_FALSE(options::RowUnavailable(row));
+    EXPECT_EQ(options::RowValue(row, config), "On");
+    EXPECT_TRUE(options::StepRow(row, config, 1, false));
+    EXPECT_FALSE(config.high_detail_meshes);
+    EXPECT_EQ(options::RowValue(row, config), "Off");
+    game::crowns::SetRules({});
 }
 
 TEST(MenuOption, AudioPageOffersTheInterpolation) {

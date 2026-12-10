@@ -3,7 +3,7 @@
 /**
  * @file
  * The vegetation document (gameplay/visuals/vegetation.json, docs/VEGETATION.md): which of the game's cutout pictures are what plants, and the
- * generated models drawn in their place (game/crowns.hpp). The game ships none: the Generated Vegetation pack holds it.
+ * generated models drawn in their place (game/crowns.hpp). The game ships none: the High Detail Meshes pack holds it.
  */
 
 namespace dc::world::vegetation {

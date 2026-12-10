@@ -88,7 +88,7 @@ struct Config : HostSettings {
     ConfigHdr         hdr = ConfigHdr::Off;
     int               hdr_paper_white = 0; // nits; 0 takes what the system says
     int               hdr_peak = 0;        // nits; 0 takes what the system says
-    bool              enhanced_vegetation = true; /**< video.vegetation: Enhanced, the Generated Vegetation pack's plants (the default, the owner's of 2026-12-09), or Original, the game's own cards where they'd stand in. */
+    bool              high_detail_meshes = true; /**< video.high_detail_meshes: the High Detail Meshes pack's models (the default, the owner's of 2026-12-09), or off, the game's own cards where they'd stand in; older files' video.vegetation reads as it. */
     bool              enhanced_cloth = true;      /**< video.cloth: false runs the PS2's cloth, true (the default, the owner's of 2026-12-02) also keeps it out of the body. */
     bool              pack_textures_game_size = false; /**< video.pack_textures: a pack's textures at the detail it gives them ("full"), or at the game's own size ("game"), for less GPU memory. */
     bool               planar_reflections = true;  /**< video.reflections: water reflects the scene mirrored in it (planar), or what's on the screen (screen). */

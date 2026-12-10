@@ -93,8 +93,8 @@ Updates never touch these.
 
 - **Included:** three packs come with the game:
   - **Quality of Life**, on by default: healing water restores the whole party, Repair Powder goes in a quick slot, and more;
-  - **Generated Vegetation**, on by default: plants of real leaves in place of the game's flat cutouts (Options, Display, Vegetation
-    switches back to the game's own);
+  - **High Detail Meshes**, on by default: plants of real leaves in place of the game's flat cutouts (Options, Display, High Detail
+    Meshes switches back to the game's own);
   - **Enhanced Fishing**, off by default: Dark Cloud 2's fishing.
 - **Installing:** put a mod's folder in `datapacks/`. The launcher's **Mods folder** button opens it.
 - **Managing:** the launcher's **Mods** page turns each pack on or off and sets their order.

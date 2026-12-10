@@ -403,6 +403,29 @@
           ],
           "default": "enhanced"
         },
+        "high_detail_meshes": {
+          "type": "boolean",
+          "description": "The High Detail Meshes pack's models in place of the game's own (its plants, docs/VEGETATION.md); false draws the game's own at once. Without the pack on, nothing changes.",
+          "default": true
+        },
+        "vegetation": {
+          "description": "Older files' high_detail_meshes, read where it isn't given: enhanced (or generated, earlier still) is true, original false. Read in any case.",
+          "anyOf": [
+            {
+              "enum": [
+                "original",
+                "enhanced",
+                "generated"
+              ]
+            },
+            {
+              "type": "string",
+              "pattern": "^(?:[oO][rR][iI][gG][iI][nN][aA][lL]|[eE][nN][hH][aA][nN][cC][eE][dD]|[gG][eE][nN][eE][rR][aA][tT][eE][dD])$"
+            }
+          ],
+          "default": "enhanced",
+          "deprecated": true
+        },
         "cloth_enhanced_once": {
           "type": "boolean",
           "description": "Written by the game: a file without it was saved before Enhanced cloth became the default, and has cloth turned to enhanced once (ConfigParse)."

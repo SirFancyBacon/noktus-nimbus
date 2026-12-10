@@ -1402,7 +1402,7 @@ add(gameplay(
 
 add(gameplay(
     "vegetation", "Noktus generated vegetation",
-    "gameplay/visuals/vegetation.json: which of the game's cutout pictures are what plants, and the generated models drawn in their place (world::vegetation::Load, game::crowns). The game ships none; the Generated Vegetation pack holds one. docs/VEGETATION.md.",
+    "gameplay/visuals/vegetation.json: which of the game's cutout pictures are what plants, and the generated models drawn in their place (world::vegetation::Load, game::crowns). The game ships none; the High Detail Meshes pack holds one. docs/VEGETATION.md.",
     {"crowns": {"type": "array", "items": obj({
         "picture": {"description": "The picture the crown's cards show, by its first level's path without its extension, as packs name pictures (export-png).", "type": "string", "pattern": "^[^\\\\:]+$", "minLength": 1},
         "region": {"description": "The crown's region of the picture, u0, v0, u1, v1 from 0 to 1 (v down the picture), its first corner before its second: a card whose every corner lies within it (a few texels' slack) is the crown's. One picture may hold several crowns; their regions don't overlap.",
@@ -1425,7 +1425,8 @@ add(document("datapacks", "Noktus datapack load order",
             "schema_version": {"description": "Must be 1.", "const": 1},
             "load_order": {"description": "Pack folder names, lowest priority first.", "type": "array", "items": FOLDER_NAME},
             "defaults_seen": {"description": "The game's defaults (its own list's load_order) this list has been offered, which the launcher records as it saves the list: a default it names that load_order doesn't stays off. A list without it has been offered the defaults the game's own list names in defaults_seen_by_older_lists, or every default if it names none.", "type": "array", "items": FOLDER_NAME},
-            "defaults_seen_by_older_lists": {"description": "The game's own list only (assets/datapacks/datapacks.json): the defaults a player's list without defaults_seen has been offered; without it, every default. A player's list is given the rest once, turned on after its own.", "type": "array", "items": FOLDER_NAME},
+            "defaults_seen_by_older_lists": {"description": "The game's own list only (assets/datapacks/datapacks.json): the defaults a player's list without defaults_seen has been offered; without it, every default. A player's list is given the rest once, turned on before its own.", "type": "array", "items": FOLDER_NAME},
+            "renamed": {"description": "The game's own list only: packs it has renamed, each old folder name to its new one. A player's list naming the old one, in load_order or defaults_seen, reads as naming the new one, in its place (noktus::packs::WithRenames).", "type": "object", "propertyNames": {"pattern": FOLDER_NAME["pattern"]}, "additionalProperties": FOLDER_NAME},
         },
         "required": ["schema_version", "load_order"],
         "additionalProperties": False,
@@ -1606,6 +1607,8 @@ config_sections = {
         "hdr_peak": {"type": "integer", "minimum": 0, "maximum": 10000, "default": 0, "description": "Nits; 0 asks the system."},
         "soft_focus": b("", True),
         "cloth": ci_enum(["original", "enhanced"], "", "enhanced"),
+        "high_detail_meshes": b("The High Detail Meshes pack's models in place of the game's own (its plants, docs/VEGETATION.md); false draws the game's own at once. Without the pack on, nothing changes.", True),
+        "vegetation": {**ci_enum(["original", "enhanced", "generated"], "Older files' high_detail_meshes, read where it isn't given: enhanced (or generated, earlier still) is true, original false.", "enhanced"), "deprecated": True},
         "cloth_enhanced_once": b("Written by the game: a file without it was saved before Enhanced cloth became the default, and has cloth turned to enhanced once (ConfigParse)."),
         "pack_textures": ci_enum(["full", "game"], "Packs' textures at the detail they give (full) or at the game's own size (game).", "full"),
         "reflections": ci_enum(["screen", "planar"], "", "planar"),

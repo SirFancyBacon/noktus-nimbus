@@ -138,6 +138,31 @@ TEST_F(Datapacks, ANewDefaultIsTurnedOnOnceForAPlayersList) {
     EXPECT_EQ(Texts("gameplay/rules.json"), (std::vector<std::string>{"fishing"}));
 }
 
+TEST_F(Datapacks, ARenamedPackLoadsUnderItsNewNameWhereTheOldStood) {
+    const fs::path shipped = directory / "shipped";
+    for (const char *pack : {"qol", "meshes"}) {
+        fs::create_directories(shipped / pack / "gameplay");
+        std::ofstream(shipped / pack / "gameplay/rules.json", std::ios::binary) << pack;
+    }
+    std::ofstream(shipped / "datapacks.json")
+        << R"({"schema_version":1,"load_order":["qol","meshes"],"defaults_seen_by_older_lists":["qol"],"renamed":{"plants":"meshes"}})";
+    Write("fishing", "gameplay/rules.json", "fishing");
+    Write("lures", "gameplay/rules.json", "lures");
+    Config(R"({"schema_version":1,"load_order":["fishing","plants","lures"]})");
+    mod_report::Clear(); // Config's own load, without the game's list, finds no plants
+    datapacks::Load(data, shipped);
+    EXPECT_EQ(Texts("gameplay/rules.json"), (std::vector<std::string>{"lures", "meshes", "fishing"}));
+    for (const mod_report::Entry &entry : mod_report::Entries()) {
+        EXPECT_NE(entry.kind, mod_report::Kind::Problem) << entry.source << ": " << entry.message << " (no missing pack)";
+    }
+
+    // The player's own folder by the old name (a copy for trying changes) is the one loaded, not the game's under the new name, which,
+    // a default the list hasn't seen, still comes on first.
+    Write("plants", "gameplay/rules.json", "player's plants");
+    datapacks::Load(data, shipped);
+    EXPECT_EQ(Texts("gameplay/rules.json"), (std::vector<std::string>{"lures", "player's plants", "fishing", "meshes"}));
+}
+
 TEST_F(Datapacks, LaterPacksWinAndReorderingChangesTheWinner) {
     Write("First pack", "gameplay/items/items.json", "first");
     Write("日本語 pack", "gameplay/items/items.json", "second");

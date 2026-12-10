@@ -3,7 +3,7 @@
 Packs the game ships. The build copies each into `assets/datapacks/` beside the executable, and every
 package carries them there. Which are on is the player's `datapacks/datapacks.json`, beside the game's
 data folder (docs/ITEM_FRAMEWORK.md, "Datapacks"); until a player writes one, the game's own list,
-`datapacks.json` here, turns on Quality of Life and Generated Vegetation. A pack added to that list later is
+`datapacks.json` here, turns on Quality of Life and High Detail Meshes. A pack added to that list later is
 turned on once for players who have a list of their own (its `defaults_seen_by_older_lists` names the defaults
 lists saved before rc.6 have seen). Packs are read at start-up.
 
@@ -27,11 +27,11 @@ game's fishing; a save holding Ruty's rods keeps them as unknown items until it 
 
 A folder of the same name in `datapacks/` is used instead of the game's, for trying changes to it.
 
-## Generated vegetation
+## High Detail Meshes
 
-`generated_vegetation/`: Norune's trees and shrubs, Matataki's bushes and hedges, and Queens' and Muska Lacka's palms and spiky plants,
+`high_detail_meshes/` (Generated Vegetation, `generated_vegetation`, until 2026-12-10; a list naming the old folder reads as naming this one): Norune's trees and shrubs, Matataki's bushes and hedges, and Queens' and Muska Lacka's palms and spiky plants,
 generated in place of the game's flat cutout cards
-(docs/VEGETATION.md). On by default, with Quality of Life; Options, Display, Vegetation switches to the game's own cards without
+(docs/VEGETATION.md). On by default, with Quality of Life; Options, Display, High Detail Meshes switches to the game's own cards without
 turning it off.
 
 Its models and pictures are made by `tools/vegetation/generate.py`; run it again after changing the generators.

@@ -72,11 +72,17 @@ nlohmann::json ReadJson(const std::filesystem::path &path) {
     return nlohmann::json::parse(stream, nullptr, false);
 }
 
-// The packs a list turns on. A player's list (not the game's own) also turns on the game's defaults it hasn't been offered
-// (noktus/pack_list.hpp), before its own, so the player's packs win over them as on a fresh setup.
+// The packs a list turns on. A player's list (not the game's own) names renamed packs by their new names, and also turns on the
+// game's defaults it hasn't been offered (noktus/pack_list.hpp), before its own, so the player's packs win over them as on a
+// fresh setup.
 std::vector<Listed> ReadConfig(const std::filesystem::path &directory, const std::filesystem::path &shipped,
                                const std::filesystem::path &config, bool players) {
-    const auto root = ReadJson(config);
+    const auto shipped_list = shipped.empty() ? nlohmann::json() : ReadJson(shipped / "datapacks.json");
+    const auto own = [&](const std::string &folder) {
+        std::error_code error;
+        return vfs::SafeRelative(folder) && std::filesystem::is_directory(directory / PathsFromUtf8(folder), error);
+    };
+    const auto root = players ? noktus::packs::WithRenames(ReadJson(config), shipped_list, own) : ReadJson(config);
     const auto version = root.is_object() ? root.find("schema_version") : root.end();
     if (!root.is_object() || version == root.end() || !version->is_number_integer() || *version != kSchemaVersion ||
         !root.contains("load_order") || !root["load_order"].is_array()) {
@@ -84,7 +90,7 @@ std::vector<Listed> ReadConfig(const std::filesystem::path &directory, const std
     }
     nlohmann::json order = nlohmann::json::array();
     if (players && !shipped.empty()) {
-        for (const std::string &pack : noktus::packs::NewDefaults(root, ReadJson(shipped / "datapacks.json"))) {
+        for (const std::string &pack : noktus::packs::NewDefaults(root, shipped_list)) {
             std::println(stderr, "datapacks: {}: on by default since this list was saved; turned on", pack);
             order.push_back(pack);
         }

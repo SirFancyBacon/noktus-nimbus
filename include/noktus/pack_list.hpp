@@ -7,12 +7,13 @@
 // defaults it has been offered ("defaults_seen", which the launcher writes as it saves the list), so a default they turn off
 // stays off; one since dropped from the game's list stays recorded, and isn't offered again should it come back. A list
 // written before lists recorded that has been offered the defaults the game's own list names in
-// "defaults_seen_by_older_lists", or every default if it names none. The game and the launcher both ask this, so the launcher
-// shows what the game loads.
+// "defaults_seen_by_older_lists", or every default if it names none. A pack the game renames is read by its new name in the
+// player's list (WithRenames). The game and the launcher both ask this, so the launcher shows what the game loads.
 
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -34,6 +35,41 @@ inline std::vector<std::string> NamesAt(const nlohmann::json &document, const ch
         names.push_back(entry.get<std::string>());
     }
     return names;
+}
+
+/**
+ * A player's list with each pack the game has renamed (its own list's "renamed": {"old folder": "new folder"}) named as it is
+ * now, in its place, in its load_order and its defaults_seen, each name once. A list that named the old folder keeps the pack
+ * where it was, and one that had seen it has seen the new one. An old name the player has a folder of their own by (`own`: their
+ * datapacks folder holds one, as a copy for trying changes to the game's pack) is theirs, and stays as it is.
+ */
+inline nlohmann::json WithRenames(nlohmann::json player, const nlohmann::json &shipped,
+                                  const std::function<bool(const std::string &)> &own = {}) {
+    const auto renamed = shipped.is_object() ? shipped.find("renamed") : shipped.end();
+    if (!player.is_object() || renamed == shipped.end() || !renamed->is_object()) {
+        return player;
+    }
+    for (const char *key : {"load_order", "defaults_seen"}) {
+        const auto list = player.find(key);
+        if (list == player.end() || !list->is_array()) {
+            continue;
+        }
+        nlohmann::json now = nlohmann::json::array();
+        for (const nlohmann::json &entry : *list) {
+            nlohmann::json name = entry;
+            if (entry.is_string()) {
+                if (const auto to = renamed->find(entry.get<std::string>());
+                    to != renamed->end() && to->is_string() && !(own && own(entry.get<std::string>()))) {
+                    name = *to;
+                }
+            }
+            if (std::ranges::find(now, name) == now.end()) {
+                now.push_back(std::move(name));
+            }
+        }
+        *list = std::move(now);
+    }
+    return player;
 }
 
 /**

@@ -676,13 +676,17 @@ bool Apply(Config &config, std::string_view name, const Json &value) {
     if (name == "video.cloth") {
         return ReadChoice(value, "original", "enhanced", config.enhanced_cloth);
     }
+    if (name == "video.high_detail_meshes") {
+        return ReadBool(value, config.high_detail_meshes);
+    }
     if (name == "video.vegetation") {
-        // "generated", as builds before 2026-12-09 wrote it, is Enhanced.
+        // Saved before High Detail Meshes (2026-12-10): Enhanced is on, and "generated", as builds before 2026-12-09 wrote it, too.
+        // A file holding both keys takes high_detail_meshes (ConfigParse).
         if (value.is_string() && Lower(value.get<std::string>()) == "generated") {
-            config.enhanced_vegetation = true;
+            config.high_detail_meshes = true;
             return true;
         }
-        return ReadChoice(value, "original", "enhanced", config.enhanced_vegetation);
+        return ReadChoice(value, "original", "enhanced", config.high_detail_meshes);
     }
     if (name == "video.cloth_enhanced_once") {
         return true; // read by ConfigParse itself
@@ -931,6 +935,10 @@ Config ConfigParse(std::string_view text, bool *cloth_switched) {
             }
         }
     }
+    // The new key over the old, whichever was read last.
+    if (root.contains("video") && root["video"].is_object() && root["video"].contains("high_detail_meshes")) {
+        Apply(config, "video.high_detail_meshes", root["video"]["high_detail_meshes"]);
+    }
     // Enhanced cloth became the default on 2026-12-02 (the owner's), and every earlier build saved "original" on its first start: a setting
     // saved before then is turned to Enhanced once, which the marker saved with it records, so Original chosen after sticks.
     if (!root.contains("video") || !root["video"].is_object() || !root["video"].contains("cloth_enhanced_once")) {
@@ -993,7 +1001,7 @@ std::string ConfigSerialize(const Config &config) {
     root["video"]["hdr_peak"] = config.hdr_peak;
     root["video"]["soft_focus"] = options.soft_focus;
     root["video"]["cloth"] = config.enhanced_cloth ? "enhanced" : "original";
-    root["video"]["vegetation"] = config.enhanced_vegetation ? "enhanced" : "original";
+    root["video"]["high_detail_meshes"] = config.high_detail_meshes;
     root["video"]["cloth_enhanced_once"] = true;
     root["video"]["pack_textures"] = config.pack_textures_game_size ? "game" : "full";
     root["video"]["reflections"] = config.planar_reflections ? "planar" : "screen";

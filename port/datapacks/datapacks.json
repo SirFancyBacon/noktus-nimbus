@@ -2,9 +2,12 @@
   "schema_version": 1,
   "load_order": [
     "qol",
-    "generated_vegetation"
+    "high_detail_meshes"
   ],
   "defaults_seen_by_older_lists": [
     "qol"
-  ]
+  ],
+  "renamed": {
+    "generated_vegetation": "high_detail_meshes"
+  }
 }

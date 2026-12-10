@@ -13,6 +13,7 @@
 #include <SDL3/SDL_events.h>
 #include <SDL3/SDL_video.h>
 
+#include "game/crowns.hpp"
 #include "localize/localize.hpp"
 #include "options/menu_option.hpp"
 #include "platform/input.hpp"
@@ -73,6 +74,17 @@ constexpr Row OnOffRow(const char *key, const char *label, const char *help) {
             .get = GetOnOff<Field>,
             .set = SetOnOff<Field>,
             .names = "On|Off"};
+}
+
+// High Detail Meshes: the pack's models in place of the game's (its plants), On or Off at once. Its pack off in the launcher's Mods page
+// (no vegetation.json read), it changes nothing, and says so.
+constexpr Row HighDetailMeshesRow() {
+    Row row = OnOffRow<&Config::high_detail_meshes>(
+        "video.high_detail_meshes", "High Detail Meshes",
+        "\"High Detail Meshes\"\nPlants of real leaves\nin place of the PS2's\nflat ones. Needs the\npack on in the\nlauncher's Mods page.");
+    row.unavailable = [] { return !game::crowns::HasRules(); };
+    row.unavailable_text = "Pack Off";
+    return row;
 }
 
 template <auto Field>
@@ -924,9 +936,7 @@ constexpr Row kDesktopDisplayRows[] = {
     kDisplayRows[8],  // FPS Counter
     kDisplayRows[9],  // FPS Info
     kDisplayRows[15], // Cloth
-    NamedRow<&Config::enhanced_vegetation>("video.vegetation", "Vegetation",
-                                            "\"Vegetation\"\nOriginal: the PS2's\nflat plants. Enhanced:\nplants of real leaves,\nswaying in the wind.",
-                                            "Original|Enhanced"),
+    HighDetailMeshesRow(),
     kDisplayRows[16], // Pack Textures
     kDisplayRows[17], // HDR
     kDisplayRows[18], // Calibrate HDR
@@ -1210,6 +1220,9 @@ std::vector<std::pair<std::string, std::string>> RowStrings() {
         if (row.help != nullptr) {
             add(prefix + ".help", row.help);
         }
+        if (row.unavailable_text != nullptr) {
+            add(prefix + ".unavailable", row.unavailable_text);
+        }
         if (row.names != nullptr) {
             // Every name the row has, though some show only at times (Custom, or what the GPU has room for).
             const int count = static_cast<int>(std::ranges::count(std::string_view(row.names), '|')) + 1;
@@ -1237,9 +1250,16 @@ std::vector<std::pair<std::string, std::string>> RowStrings() {
     return out;
 }
 
+bool RowUnavailable(const Row &row) {
+    return row.unavailable != nullptr && row.unavailable();
+}
+
 std::string RowValue(const Row &row, const Config &config) {
     if (row.action != nullptr) {
         return InputBindingLabel(row.action);
+    }
+    if (RowUnavailable(row)) {
+        return LocalizeText("options." + std::string(row.key) + ".unavailable", row.unavailable_text);
     }
     std::string value = row.text != nullptr ? ValueText(row, row.text(config)) : ChoiceText(row, row.get(config));
     if (ConfigAppliesOnRestart(row.key)) {
@@ -1249,7 +1269,7 @@ std::string RowValue(const Row &row, const Config &config) {
 }
 
 bool StepRow(const Row &row, Config &config, int direction, bool wrap) {
-    if (row.count == nullptr || row.get == nullptr || row.set == nullptr || direction == 0) {
+    if (row.count == nullptr || row.get == nullptr || row.set == nullptr || direction == 0 || RowUnavailable(row)) {
         return false;
     }
     const int count = row.count(config);

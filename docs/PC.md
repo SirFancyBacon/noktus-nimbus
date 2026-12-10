@@ -212,7 +212,7 @@ key is optional; these are the defaults:
         "soft_focus": true,         // depth of field; drawn by Noktus, off is none at all (retail's off dropped only the far plane)
         "cloth": "enhanced",        // enhanced (the default): kept out of the body; original: the PS2's cloth (docs/MODEL_FRAMEWORK.md)
         "cloth_enhanced_once": true, // written by every save: without it, a file from an earlier build turns to enhanced once (Original by hand needs it)
-        "vegetation": "enhanced",   // enhanced (the default): the Generated Vegetation pack's plants; original: the game's own flat cards, at once (docs/VEGETATION.md); "generated", as earlier builds wrote it, reads as enhanced
+        "high_detail_meshes": true, // the High Detail Meshes pack's models (the default); false: the game's own flat cards, at once (docs/VEGETATION.md). Older files' "vegetation" (enhanced or generated, original) reads as it
         "pack_textures": "full",    // a datapack's textures at the detail it gives (full, up to 8x) or at the game's own size (game), for less GPU memory; from the next load
         "reflections": "planar",    // water's reflections: planar (the scene mirrored in it) or screen (what's on the screen, cheaper); DC_NOKTUS_REFLECTIONS overrides
         "shadow_quality": "high",   // the sun's shadows: low, medium, high or ultra, the map's size (1024 to 4096) and how far they reach together

@@ -1,9 +1,0 @@
-{
-  "schema_version": 2,
-  "kind": "datapack",
-  "id": "generated_vegetation",
-  "name": "Generated Vegetation",
-  "description": "Trees with crowns of real leaves in place of the game's flat cutouts, made by the game's own generators.",
-  "version": "0.1.0",
-  "api": 1
-}

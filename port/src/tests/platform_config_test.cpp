@@ -876,15 +876,20 @@ TEST(PlatformConfig, TextFontIsNoLongerWritten) {
     ASSERT_EQ(ConfigSerialize(config).find("text_font"), std::string::npos);
 }
 
-// Vegetation: Enhanced unless the file says Original, and saved as it's set.
-TEST(PlatformConfig, VegetationIsEnhancedUnlessOriginal) {
-    EXPECT_TRUE(ConfigParse("{}").enhanced_vegetation);
-    EXPECT_FALSE(ConfigParse(R"({"video": {"vegetation": "original"}})").enhanced_vegetation);
-    EXPECT_TRUE(ConfigParse(R"({"video": {"vegetation": "enhanced"}})").enhanced_vegetation);
-    EXPECT_TRUE(ConfigParse(R"({"video": {"vegetation": "generated"}})").enhanced_vegetation) << "as earlier builds wrote it";
+// High Detail Meshes: on unless the file says off, saved as it's set; older files' Vegetation reads as it, the new key winning.
+TEST(PlatformConfig, HighDetailMeshesAreOnUnlessOff) {
+    EXPECT_TRUE(ConfigParse("{}").high_detail_meshes);
+    EXPECT_FALSE(ConfigParse(R"({"video": {"high_detail_meshes": false}})").high_detail_meshes);
+    EXPECT_FALSE(ConfigParse(R"({"video": {"vegetation": "original"}})").high_detail_meshes);
+    EXPECT_TRUE(ConfigParse(R"({"video": {"vegetation": "enhanced"}})").high_detail_meshes);
+    EXPECT_TRUE(ConfigParse(R"({"video": {"vegetation": "generated"}})").high_detail_meshes) << "as earlier builds wrote it";
+    EXPECT_TRUE(ConfigParse(R"({"video": {"vegetation": "original", "high_detail_meshes": true}})").high_detail_meshes);
+    EXPECT_FALSE(ConfigParse(R"({"video": {"high_detail_meshes": false, "vegetation": "enhanced"}})").high_detail_meshes);
     Config config = ConfigParse("{}");
-    config.enhanced_vegetation = false;
-    EXPECT_FALSE(ConfigParse(ConfigSerialize(config)).enhanced_vegetation);
+    config.high_detail_meshes = false;
+    const std::string saved = ConfigSerialize(config);
+    EXPECT_FALSE(ConfigParse(saved).high_detail_meshes);
+    EXPECT_EQ(saved.find("\"vegetation\""), std::string::npos) << "the old key isn't written";
 }
 
 } // namespace dc::test

@@ -67,6 +67,14 @@ fs::path Config(const Places &places) {
     return places.packs / "datapacks.json";
 }
 
+// A player's list with the game's renamed packs named as they are now, but for an old name the player has a folder of their own by.
+nlohmann::json Renamed(const Places &places, nlohmann::json list) {
+    return noktus::packs::WithRenames(std::move(list), ReadJson(places.shipped_packs / "datapacks.json"), [&](const std::string &folder) {
+        std::error_code error;
+        return SafeName(folder) && fs::is_directory(places.packs / FromUtf8(folder), error);
+    });
+}
+
 } // namespace
 
 PackList ReadPacks(const Places &places) {
@@ -107,7 +115,7 @@ PackList ReadPacks(const Places &places) {
         list.defaults = true;
     }
     if (fs::exists(config, error)) {
-        const nlohmann::json root = ReadJson(config);
+        const nlohmann::json root = list.defaults ? ReadJson(config) : Renamed(places, ReadJson(config));
         const auto           version = root.is_object() ? root.find("schema_version") : root.end();
         if (!root.is_object() || version == root.end() || !version->is_number_integer() || *version != kSchemaVersion || !root.contains("load_order") ||
             !root["load_order"].is_array()) {
@@ -177,7 +185,7 @@ bool WritePacks(const Places &places, const std::vector<Pack> &packs, std::strin
         if (fs::exists(Config(places), exists_error)) {
             nlohmann::json old = ReadJson(Config(places));
             if (old.is_object()) {
-                root = std::move(old);
+                root = Renamed(places, std::move(old));
             }
         }
     }

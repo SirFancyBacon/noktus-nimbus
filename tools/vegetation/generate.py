@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Generates the Generated Vegetation pack's plants (docs/VEGETATION.md): every picture and model from the parameters and seeds here, so the
-same run makes the same files. Writes into the pack's folder (port/datapacks/generated_vegetation by default) and, with --gallery, a
+"""Generates the High Detail Meshes pack's plants (docs/VEGETATION.md): every picture and model from the parameters and seeds here, so the
+same run makes the same files. Writes into the pack's folder (port/datapacks/high_detail_meshes by default) and, with --gallery, a
 preview of each plant beside the given folder."""
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ from vegetation.canopy import CanopyPatch, canopy_patch  # noqa: E402
 from vegetation.tree import Crown, crown  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
-PACK = ROOT / 'port' / 'datapacks' / 'generated_vegetation'
+PACK = ROOT / 'port' / 'datapacks' / 'high_detail_meshes'
 
 # Each kind: its leaves, bark, crown and seeds. Norune's broad-leaved trees, and its shrubs: a cone of smaller, darker leaves narrowing to a
 # point on thin stems from the ground, as the game's own are, under the smaller plants' 1,000 triangles (trees may take 3,000).

@@ -1,9 +1,9 @@
 # Vegetation generators
 
-Make the Generated Vegetation pack's plants (docs/VEGETATION.md): every picture and model from parameters and seeds, the same files each run.
+Make the High Detail Meshes pack's plants (docs/VEGETATION.md): every picture and model from parameters and seeds, the same files each run.
 
 ```sh
-python3 tools/vegetation/generate.py                   # into port/datapacks/generated_vegetation
+python3 tools/vegetation/generate.py                   # into port/datapacks/high_detail_meshes
 python3 tools/vegetation/generate.py --gallery DIR     # and a preview of each plant into DIR
 ```
 

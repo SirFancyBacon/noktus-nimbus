@@ -96,8 +96,8 @@ void DrawSelection(int alpha) {
         // An action row has no value to step through.
         int  choice = row.get != nullptr ? row.get(config) : 0;
         int  count = row.count != nullptr ? row.count(config) : 0;
-        bool has_prev = (choice > 0);
-        bool has_next = (choice < count - 1);
+        bool has_prev = (choice > 0) && !RowUnavailable(row);
+        bool has_next = (choice < count - 1) && !RowUnavailable(row);
 
         int arrow_pad = 12;
         int arrow_w = texts.left.GetWidth();
@@ -212,8 +212,8 @@ void DrawRows(int alpha) {
                 int count = row.count(config);
                 int arrow_pad = 12;
 
-                bool has_prev = (choice > 0);
-                bool has_next = (choice < count - 1);
+                bool has_prev = (choice > 0) && !RowUnavailable(row);
+                bool has_next = (choice < count - 1) && !RowUnavailable(row);
 
                 int active_dir = g_screen.last_row_dir;
                 if (g_screen.pointing && g_screen.pointer_x >= kValueX - 8) {

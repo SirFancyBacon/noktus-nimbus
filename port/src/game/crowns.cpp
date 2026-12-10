@@ -341,8 +341,8 @@ public:
     std::vector<Placed> trees;
 
     bool Drawing(const float[4][4], const RenderInfo &) const override {
-        // Options, Display, Vegetation: Original draws the game's own cards in their place, at once.
-        return Wanted() && platform::ConfigGet().enhanced_vegetation;
+        // Options, Display, High Detail Meshes: Off draws the game's own cards in their place, at once.
+        return Wanted() && platform::ConfigGet().high_detail_meshes;
     }
 
     bool Covers(std::int32_t part) const override {
@@ -923,6 +923,11 @@ void SetRules(std::vector<Rule> rules) {
 std::vector<Rule> Rules() {
     const std::scoped_lock guard(g_lock);
     return g_rules;
+}
+
+bool HasRules() {
+    const std::scoped_lock guard(g_lock);
+    return !g_rules.empty();
 }
 
 // A group of cards covering less than this share of its own footprint (seen from above) is rows of plants meeting at their ends (an L of
