@@ -521,7 +521,8 @@ shadow models stay the game's; the pack's model is drawn on them.
   and metal in one) catches the scene's directional lights' highlights (not lamps' and fires') (Noktus's `MeshDraw::specular`: GGX, as
   glTF's model lights a non-metal; its metal isn't drawn), at its roughness factor times the picture's green, where the light reaches it,
   with the Surface Detail option on, as its other maps are; a roughness picture of its own isn't read. In a foliage material that picture's
-  blue is the leaf's thickness rather than its metal (plants never are), read with the Surface Detail option on as the picture's green is
+  blue is the leaf's thickness rather than its metal (plants never are; the generated plants say `metallicFactor` 0, so Blender and other
+  glTF tools don't show them as metal where they're thick), read with the Surface Detail option on as the picture's green is
   (off, every leaf is lit as thin): 0 thin, light passing through it from behind and glowing through
   it as a leaf's does, 1 letting none through (a stalk, a twig), between them as much less as it says; a picture with no blue (0) lights
   every leaf as thin. Its normal map tilts the surface as

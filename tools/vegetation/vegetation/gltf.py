@@ -72,7 +72,9 @@ def write(path: Path, materials: list[Material], levels: list[Level], extras: di
             'name': material.name,
             'pbrMetallicRoughness': {
                 'baseColorTexture': {'index': texture(material.picture.color, f'{material.name}_color')},
-                'metallicFactor': 1.0,
+                # Plants are never metal: the material picture's blue is a leaf's thickness, which glTF would read as metal (Noktus draws no
+                # metal, but Blender and other glTF tools do).
+                'metallicFactor': 0.0,
                 'roughnessFactor': 1.0,
                 'metallicRoughnessTexture': {'index': orm},
             },

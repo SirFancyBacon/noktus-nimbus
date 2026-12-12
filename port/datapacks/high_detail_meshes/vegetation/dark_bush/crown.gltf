@@ -225,7 +225,7 @@
     "baseColorTexture": {
      "index": 1
     },
-    "metallicFactor": 1.0,
+    "metallicFactor": 0.0,
     "roughnessFactor": 1.0,
     "metallicRoughnessTexture": {
      "index": 0
@@ -255,7 +255,7 @@
     "baseColorTexture": {
      "index": 4
     },
-    "metallicFactor": 1.0,
+    "metallicFactor": 0.0,
     "roughnessFactor": 1.0,
     "metallicRoughnessTexture": {
      "index": 3
