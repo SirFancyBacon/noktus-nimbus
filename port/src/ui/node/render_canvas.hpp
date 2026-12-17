@@ -7,7 +7,7 @@
 #include <string_view>
 #include <vector>
 
-#include "gfx/gfx.hpp"
+#include "render/types.hpp"
 #include "ui/node/canvas.hpp"
 
 /**
@@ -45,13 +45,13 @@ TextureRef GamePicture(const game::CTexture *texture);
  * Quads made for the 2D layer's own drawing (y in the current target's rows, colours the GS's bytes) as a canvas's corners, to be drawn by
  * Canvas::DrawQuads (which maps y to the target's rows again, by a power of two, so exactly back).
  */
-std::vector<QuadVertex> LaidQuadVertices(std::span<const gfx::Vertex2D> quads);
+std::vector<QuadVertex> LaidQuadVertices(std::span<const render::Vertex2D> quads);
 
 /** A picture of the port's own (render::CreateTexture), of this size in texels; drawn with the canvas's filter, not the binding's. */
-TextureRef OwnPicture(const gfx::TextureBinding &binding, Vec2 size);
+TextureRef OwnPicture(const render::TextureBinding &binding, Vec2 size);
 
 /** A picture of the port's own about to be destroyed: every TextureRef to it draws nothing from now on, even if its handle is reused. */
-void ForgetOwnPicture(const gfx::TextureBinding &binding);
+void ForgetOwnPicture(const render::TextureBinding &binding);
 
 /**
  * A canvas on the game's 2D drawing, in the logical 640x480 frame. Its clips hold for the 2D drawn through draw2d::State or SpriteState

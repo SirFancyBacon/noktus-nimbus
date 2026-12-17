@@ -26,7 +26,7 @@ namespace draw2d = render::draw2d;
 struct Picture {
     std::string                name; /**< Retail's picture's name; empty for a pack's or the port's own. */
     const game::CTexture      *game = nullptr; /**< A texture the game holds (GamePicture); null for any other. */
-    gfx::TextureBinding        binding;
+    render::TextureBinding        binding;
     std::string                pack;    /**< A pack's picture's path, case-folded; empty for retail's or the port's own. */
     render::PortDecodedTexture pending; /**< A pack's picture's pixels, kept until its texture is made. */
     unsigned                   key = 0; /**< A pack's picture's texture, once made. */
@@ -66,7 +66,7 @@ game::CRect_i_ IntRect(const Rect2 &rect) {
     return {static_cast<int>(rect.x), static_cast<int>(rect.y), static_cast<int>(rect.w), static_cast<int>(rect.h)};
 }
 
-std::array<gfx::Vertex2D, 4> Quad(const Rect2 &dest, const Rect2 &source, u_char r, u_char g, u_char b, u_char a) {
+std::array<render::Vertex2D, 4> Quad(const Rect2 &dest, const Rect2 &source, u_char r, u_char g, u_char b, u_char a) {
     return {
         draw2d::Vertex(dest.x, dest.y, 0.0f, source.x, source.y, r, g, b, a),
         draw2d::Vertex(dest.Right(), dest.y, 0.0f, source.Right(), source.y, r, g, b, a),
@@ -137,7 +137,7 @@ TextureRef PackPicture(std::string_view path, std::string &why) {
         picture.pack = key;
         picture.pending.width = static_cast<unsigned>(width);
         picture.pending.height = static_cast<unsigned>(height);
-        picture.pending.format = gfx::TextureFormat::Rgba8;
+        picture.pending.format = render::TextureFormat::Rgba8;
         picture.pending.has_alpha = true;
         picture.pending.levels.push_back(std::move(rgba));
         picture.size = {static_cast<float>(width), static_cast<float>(height)};
@@ -147,7 +147,7 @@ TextureRef PackPicture(std::string_view path, std::string &why) {
     return {.id = static_cast<std::uint64_t>(found - pictures.begin()) + 1, .size = found->size};
 }
 
-TextureRef OwnPicture(const gfx::TextureBinding &binding, Vec2 size) {
+TextureRef OwnPicture(const render::TextureBinding &binding, Vec2 size) {
     std::vector<Picture> &pictures = Pictures();
     auto found = std::ranges::find_if(pictures, [&](const Picture &picture) {
         return picture.name.empty() && picture.game == nullptr && picture.pack.empty() && picture.binding == binding;
@@ -159,11 +159,11 @@ TextureRef OwnPicture(const gfx::TextureBinding &binding, Vec2 size) {
     return {.id = static_cast<std::uint64_t>(found - pictures.begin()) + 1, .size = size};
 }
 
-std::vector<QuadVertex> LaidQuadVertices(std::span<const gfx::Vertex2D> quads) {
+std::vector<QuadVertex> LaidQuadVertices(std::span<const render::Vertex2D> quads) {
     const float             rows = draw2d::RowScale();
     std::vector<QuadVertex> corners;
     corners.reserve(quads.size());
-    for (const gfx::Vertex2D &corner : quads) {
+    for (const render::Vertex2D &corner : quads) {
         corners.push_back({.position = {corner.x, corner.y / rows},
                            .uv = {corner.u, corner.v},
                            .color = {static_cast<float>(corner.color[0]) / 128.0f, static_cast<float>(corner.color[1]) / 128.0f,
@@ -186,7 +186,7 @@ TextureRef GamePicture(const game::CTexture *texture) {
             .size = {static_cast<float>(texture->width), static_cast<float>(texture->height)}};
 }
 
-void ForgetOwnPicture(const gfx::TextureBinding &binding) {
+void ForgetOwnPicture(const render::TextureBinding &binding) {
     for (Picture &picture : Pictures()) {
         if (picture.name.empty() && picture.game == nullptr && picture.pack.empty() && picture.binding == binding) {
             picture.binding = {};
@@ -195,7 +195,7 @@ void ForgetOwnPicture(const gfx::TextureBinding &binding) {
 }
 
 RenderCanvas::RenderCanvas() {
-    if (const gfx::LogicalRect *outer = draw2d::Clip()) {
+    if (const render::LogicalRect *outer = draw2d::Clip()) {
         m_outer = Rect2{outer->x, outer->y, outer->w, outer->h};
     }
 }
@@ -211,8 +211,8 @@ void RenderCanvas::DrawRect(const Rect2 &rect, const Color &color) {
     if (rect.w <= 0.0f || rect.h <= 0.0f || color.a <= 0.0f) {
         return;
     }
-    std::array<gfx::Vertex2D, 4> quad = Quad(rect, {}, Byte(color.r), Byte(color.g), Byte(color.b), GsAlpha(color.a));
-    draw2d::DrawUntextured(gfx::Primitive::Quads, quad, draw2d::SpriteState());
+    std::array<render::Vertex2D, 4> quad = Quad(rect, {}, Byte(color.r), Byte(color.g), Byte(color.b), GsAlpha(color.a));
+    draw2d::DrawUntextured(render::Primitive::Quads, quad, draw2d::SpriteState());
     draw2d::RestoreTestZbuf();
 }
 
@@ -226,13 +226,13 @@ void RenderCanvas::DrawRectShaded(const Rect2 &rect, const Corners &colours) {
         const auto alpha = static_cast<u_char>(std::clamp(std::lround(colour.a * 128.0f), 0L, 255L));
         return draw2d::Vertex(x, y, 0.0f, 0.0f, 0.0f, Byte(colour.r), Byte(colour.g), Byte(colour.b), alpha);
     };
-    std::array<gfx::Vertex2D, 4> strip = {
+    std::array<render::Vertex2D, 4> strip = {
         vertex(rect.x, rect.y, colours.top_left),
         vertex(rect.Right(), rect.y, colours.top_right),
         vertex(rect.x, rect.Bottom(), colours.bottom_left),
         vertex(rect.Right(), rect.Bottom(), colours.bottom_right),
     };
-    draw2d::DrawUntextured(gfx::Primitive::TriangleStrip, strip, draw2d::SpriteState());
+    draw2d::DrawUntextured(render::Primitive::TriangleStrip, strip, draw2d::SpriteState());
     draw2d::RestoreTestZbuf();
 }
 
@@ -330,7 +330,7 @@ void RenderCanvas::DrawPicture(const TextureRef &texture, const Rect2 &dest, con
     game::spRGBA bottom_right = gs(colours.bottom_right);
     // The quad as draw2d takes it: top left, top right, bottom right, bottom left.
     const auto quad = [&] {
-        std::array<gfx::Vertex2D, 4> corners = Quad(dest, source, top_left.r, top_left.g, top_left.b, top_left.a);
+        std::array<render::Vertex2D, 4> corners = Quad(dest, source, top_left.r, top_left.g, top_left.b, top_left.a);
         const auto                   set = [&](std::size_t corner, const game::spRGBA &colour) {
             corners[corner].color[0] = colour.r;
             corners[corner].color[1] = colour.g;
@@ -357,19 +357,19 @@ void RenderCanvas::DrawPicture(const TextureRef &texture, const Rect2 &dest, con
         // TCC set: the picture's own alpha, as the packs' item icons are drawn.
         const u_long                 tex0 = static_cast<u_long>(picture->key) | (1ull << 34);
         const u_long                 tex1 = (filter == TextureFilter::Linear ? 0x20ul : 0ul) | 0x41;
-        std::array<gfx::Vertex2D, 4> corners = quad();
-        draw2d::DrawTextured(gfx::Primitive::Quads, corners, tex0, tex1, draw2d::SpriteState());
+        std::array<render::Vertex2D, 4> corners = quad();
+        draw2d::DrawTextured(render::Primitive::Quads, corners, tex0, tex1, draw2d::SpriteState());
         draw2d::RestoreTestZbuf();
         return;
     }
     if (picture->name.empty() && picture->game == nullptr) {
-        if (picture->binding.texture == gfx::kNullTexture) {
+        if (picture->binding.texture == render::kNullTexture) {
             return;
         }
-        gfx::TextureBinding binding = picture->binding;
-        binding.filter = filter == TextureFilter::Linear ? gfx::Filter::Linear : gfx::Filter::Nearest;
-        std::array<gfx::Vertex2D, 4> corners = quad();
-        draw2d::DrawBound(gfx::Primitive::Quads, corners, binding, draw2d::SpriteState());
+        render::TextureBinding binding = picture->binding;
+        binding.filter = filter == TextureFilter::Linear ? render::Filter::Linear : render::Filter::Nearest;
+        std::array<render::Vertex2D, 4> corners = quad();
+        draw2d::DrawBound(render::Primitive::Quads, corners, binding, draw2d::SpriteState());
         draw2d::RestoreTestZbuf();
         return;
     }
@@ -415,9 +415,9 @@ void RenderCanvas::DrawPicture(const TextureRef &texture, const Rect2 &dest, con
                 return;
         }
     }
-    std::array<gfx::Vertex2D, 4> corners = quad();
+    std::array<render::Vertex2D, 4> corners = quad();
     const u_long                 tex1 = (static_cast<u_long>(game::PortBilinear()) << 5) | 0x41;
-    draw2d::DrawTextured(gfx::Primitive::Quads, corners, loaded->tex0, tex1, draw2d::SpriteState());
+    draw2d::DrawTextured(render::Primitive::Quads, corners, loaded->tex0, tex1, draw2d::SpriteState());
     draw2d::RestoreTestZbuf();
 }
 
@@ -426,7 +426,7 @@ void RenderCanvas::DrawQuads(const TextureRef &texture, std::span<const QuadVert
     if (picture == nullptr || vertices.size() < 4) {
         return;
     }
-    std::vector<gfx::Vertex2D> quads;
+    std::vector<render::Vertex2D> quads;
     quads.reserve(vertices.size() - vertices.size() % 4);
     for (const QuadVertex &corner : vertices.first(vertices.size() - vertices.size() % 4)) {
         quads.push_back(draw2d::Vertex(corner.position.x, corner.position.y, 0.0f, corner.uv.x, corner.uv.y, Gs(corner.color.r), Gs(corner.color.g),
@@ -444,17 +444,17 @@ void RenderCanvas::DrawQuads(const TextureRef &texture, std::span<const QuadVert
         }
         const u_long tex0 = static_cast<u_long>(picture->key) | (1ull << 34);
         const u_long tex1 = (filter == TextureFilter::Linear ? 0x20ul : 0ul) | 0x41;
-        draw2d::DrawTextured(gfx::Primitive::Quads, quads, tex0, tex1, draw2d::SpriteState());
+        draw2d::DrawTextured(render::Primitive::Quads, quads, tex0, tex1, draw2d::SpriteState());
         draw2d::RestoreTestZbuf();
         return;
     }
     if (picture->name.empty() && picture->game == nullptr) {
-        if (picture->binding.texture == gfx::kNullTexture) {
+        if (picture->binding.texture == render::kNullTexture) {
             return;
         }
-        gfx::TextureBinding binding = picture->binding;
-        binding.filter = filter == TextureFilter::Linear ? gfx::Filter::Linear : gfx::Filter::Nearest;
-        draw2d::DrawBound(gfx::Primitive::Quads, quads, binding, draw2d::SpriteState());
+        render::TextureBinding binding = picture->binding;
+        binding.filter = filter == TextureFilter::Linear ? render::Filter::Linear : render::Filter::Nearest;
+        draw2d::DrawBound(render::Primitive::Quads, quads, binding, draw2d::SpriteState());
         draw2d::RestoreTestZbuf();
         return;
     }
@@ -466,7 +466,7 @@ void RenderCanvas::DrawQuads(const TextureRef &texture, std::span<const QuadVert
         game::MenuTextureReload(loaded->block);
     }
     const u_long tex1 = (filter == TextureFilter::Linear ? 0x20ul : 0ul) | 0x41;
-    draw2d::DrawTextured(gfx::Primitive::Quads, quads, loaded->tex0, tex1, draw2d::SpriteState());
+    draw2d::DrawTextured(render::Primitive::Quads, quads, loaded->tex0, tex1, draw2d::SpriteState());
     draw2d::RestoreTestZbuf();
 }
 
@@ -489,7 +489,7 @@ void RenderCanvas::ApplyClip() const {
         return;
     }
     const Rect2            &clip = m_clips.empty() ? *m_outer : m_clips.back();
-    const gfx::LogicalRect logical = {.x = clip.x, .y = clip.y, .w = std::max(0.0f, clip.w), .h = std::max(0.0f, clip.h)};
+    const render::LogicalRect logical = {.x = clip.x, .y = clip.y, .w = std::max(0.0f, clip.w), .h = std::max(0.0f, clip.h)};
     draw2d::SetClip(&logical);
 }
 

@@ -914,10 +914,10 @@ ui::node::TextureRect &AddMenuSpritePlain(ui::node::Control &parent, const CText
     return rect;
 }
 
-ui::node::QuadBatch &AddLaidQuads(ui::node::Control &parent, const gfx::TextureBinding &binding, std::span<const gfx::Vertex2D> quads) {
+ui::node::QuadBatch &AddLaidQuads(ui::node::Control &parent, const render::TextureBinding &binding, std::span<const render::Vertex2D> quads) {
     auto &batch = parent.Add<ui::node::QuadBatch>();
     batch.texture = ui::node::OwnPicture(binding, {});
-    batch.texture_filter = binding.filter == gfx::Filter::Linear ? ui::node::TextureFilter::Linear : ui::node::TextureFilter::Nearest;
+    batch.texture_filter = binding.filter == render::Filter::Linear ? ui::node::TextureFilter::Linear : ui::node::TextureFilter::Nearest;
     batch.vertices = ui::node::LaidQuadVertices(quads);
     return batch;
 }

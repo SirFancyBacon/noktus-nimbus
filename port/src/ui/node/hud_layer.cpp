@@ -65,7 +65,7 @@ std::map<std::string, std::unique_ptr<HudScene>, std::less<>> &Built() {
 
 // The window's edge a scene keeps to, by where its middle lies in the logical frame: its outer thirds to that side, the middle third to
 // none, each way.
-gfx::UiAnchor AnchorFor(const Root &root) {
+render::UiAnchor AnchorFor(const Root &root) {
     const Control &top = root.Content();
     if (top.ChildCount() == 0 || top.Child(0).ChildCount() == 0) {
         return {};
@@ -74,7 +74,7 @@ gfx::UiAnchor AnchorFor(const Root &root) {
     const int  across = middle.x < 640.0f / 3.0f ? -1 : middle.x > 640.0f * 2.0f / 3.0f ? 1 : 0;
     const int  down = middle.y < 480.0f / 3.0f ? -1 : middle.y > 480.0f * 2.0f / 3.0f ? 1 : 0;
     // Its clips move with it, or a clipped part would be cut away on a wider window.
-    return gfx::UiAnchor::Side(across, down, true);
+    return render::UiAnchor::Side(across, down, true);
 }
 
 } // namespace
