@@ -103,8 +103,13 @@ struct Material {
     std::optional<std::size_t> normal;                          /**< Its normal map's (glTF's: green up the picture). */
     float                      normal_scale = 1.0f;             /**< glTF's normal texture scale: how far its tilt goes. */
     std::optional<std::size_t> occlusion;                       /**< Its occlusion map's (red). */
-    std::optional<std::size_t> roughness;                       /**< Its metallic-roughness map's (green its roughness; metal isn't drawn). */
+    std::optional<std::size_t> roughness;                       /**< Its metallic-roughness map's (green its roughness, blue how much of it is metal). */
     float                      roughness_factor = 1.0f;         /**< glTF's roughness factor, times the map's green. */
+    float                      metal_factor = 0.0f;             /**< glTF's metallic factor (1 where the file leaves it out), times the map's blue. */
+    /** Light of its own from a map (glTF's emissive texture) or all over it (its factor alone), where that isn't the surface glowing with its own picture. */
+    bool                       glows = false;
+    std::optional<std::size_t> emissive;
+    std::array<float, 3>       emissive_colour{}; /**< Its factor, linear, times its strength. */
 };
 
 /** A pack's model, read and checked against the model it replaces. */

@@ -22,7 +22,9 @@ layout(set = 0, binding = 1) uniform Object {
     vec4 sway_now;        // with kObjectSway: how far its top goes now, in the object; the height it sways from
     vec4 sway_before;     // the frame before's; how tall it is above that
     vec4 sway_more;       // the wind's time now and the frame before, seconds; its flutter now and the frame before, in the object
-    vec4 surface;         // with kObjectSpecular: its highlights' strength, its roughness; z its lift towards the eye (MeshDraw::lift)
+    vec4 surface;         // with kObjectSpecular: its highlights' strength, its roughness; z its lift towards the eye (MeshDraw::lift); w its metal
+    vec4 look;            // with kObjectReflects: the way the camera looks, in the light's space, for out of the scene; w 1 where it's given
+    vec4 glow;            // with kObjectEmissiveMap: what its map of light of its own is multiplied by, linear
 } object;
 
 const uint kObjectLit = 1u;
@@ -36,6 +38,8 @@ const uint kObjectSway = 524288u;            // swayed by the wind (mesh.vert's 
 const uint kObjectVolume = 1048576u;         // lit as foliage, a volume of leaves: more of the occlusion (draw2d.frag's LinearLight)
 const uint kObjectSpecular = 2097152u;       // lit, in the scene: each light's highlight off it (object.surface)
 const uint kObjectRoughnessMap = 4194304u;   // and its occlusion map's green (binding 10) is its roughness
+const uint kObjectReflects = 134217728u;     // shaded whole as glTF's metallic-roughness model has it: its metal, its surroundings, every light's highlight
+const uint kObjectEmissiveMap = 268435456u;  // with a map of light of its own (binding 13)
 const uint kObjectSwayLeaves = 8388608u;     // swayed, its leaves strips each moving of themselves (sway.glsl's LeafMoved)
 const uint kObjectSwayStrands = 16777216u;   // swayed, a strand's leaves each moving along its normal (sway.glsl's StrandSwayed)
 const uint kObjectEdgeNoise = 33554432u;     // a ground's band over its neighbour's, its line wandering (path.glsl's EdgeCoverage): world_u and world_v

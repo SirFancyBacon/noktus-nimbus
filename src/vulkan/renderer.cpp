@@ -1500,6 +1500,8 @@ public:
         grass.specular = kGrassSpecular;
         grass.roughness = kGrassRoughness;
         grass.roughness_map = false;
+        grass.reflects = false;
+        grass.emissive_map = TextureId::None;
         grass.first_index = 0;
         grass.index_count = kMostBlades * kBladeIndices;
         Draw(grass);
@@ -3852,6 +3854,13 @@ private:
             const Mat4 mvp = Multiply(Multiply(Multiply(record.projection, views_[record.view]), sky && record.view != water.view ? mirror_turn : mirror), world);
             std::memcpy(object.mvp, mvp.data(), sizeof(object.mvp));
             object.flags &= ~(kObjectInScene | kObjectPointLights | kObjectWater | kObjectContact);
+            if (object.look[3] > 0.0f) { // what reflects is seen from under the water's plane, the camera's look turned over in it
+                const Vec3 &over = reflection_plane_.n;
+                const float along = 2.0f * (object.look[0] * over.x + object.look[1] * over.y + object.look[2] * over.z);
+                object.look[0] -= along * over.x;
+                object.look[1] -= along * over.y;
+                object.look[2] -= along * over.z;
+            }
             // The sky is drawn around the camera, not at its place in the world: it's mirrored, but never cut.
             if (!sky) {
                 object.flags |= kObjectClipped;
@@ -5216,6 +5225,9 @@ private:
         object.pixel[1] = object_pixels_[index][1];
         // In the scene the lights light: a lit mesh, for its light, and water, which reads the scene's depth by the same camera.
         const bool in_scene = lights_on_ && (material.lit || draw.refracts) && record.view == light_view_ && record.projection == light_projection_;
+        // A highlight needs the way the eye looks at it: each pixel's in the scene, and for what reflects anywhere else (a menu's model), the camera's.
+        const bool reflects = Reflects(draw);
+        const bool shines = (in_scene || reflects) && material.lit && draw.specular > 0.0f;
         object.flags = (material.lit ? kObjectLit : 0u) | (draw.vertex_colors ? kObjectVertexColors : 0u) | (material.fogged ? kObjectFogged : 0u) |
                        (material.albedo != TextureId::None || draw.refracts ? kObjectTextured : 0u) | (draw.uv_source == UvSource::Screen ? kObjectScreenUv : 0u) |
                        (draw.uv_source == UvSource::World ? kObjectWorldUv : 0u) |
@@ -5224,8 +5236,8 @@ private:
                        (Detailed(draw) ? kObjectDetail : 0u) | (Occluded(draw) ? kObjectDetailOcclusion : 0u) |
                        (material.lit && draw.vertex_occlusion && occlusion_now_ ? kObjectVertexOcclusion : 0u) |
                        (material.lit && draw.foliage ? kObjectFoliage : 0u) | (material.lit && draw.foliage && draw.volume ? kObjectVolume : 0u) |
-                       (in_scene && material.lit && draw.specular > 0.0f ? kObjectSpecular : 0u) |
-                       (in_scene && material.lit && draw.specular > 0.0f && draw.roughness_map && Occluded(draw) ? kObjectRoughnessMap : 0u) |
+                       (shines ? kObjectSpecular : 0u) | (shines && draw.roughness_map && Occluded(draw) ? kObjectRoughnessMap : 0u) |
+                       (shines && reflects ? kObjectReflects : 0u) | (Glowing(draw) ? kObjectEmissiveMap : 0u) |
                        (Pathed(draw) ? kObjectPath : 0u) | (draw.edge_noise != 0.0f ? kObjectEdgeNoise : 0u) |
                        (draw.edge_noise < 0.0f ? kObjectEdgeNoiseLow : 0u) |
                        // Lit or not (the towns' baked ground is unlit), its place in the eye's space through the scene's projection, for its depth.
@@ -5240,6 +5252,23 @@ private:
         object.surface[0] = draw.specular;
         object.surface[1] = std::clamp(draw.roughness, 0.0f, 1.0f);
         object.surface[2] = std::max(draw.lift, 0.0f);
+        object.surface[3] = reflects ? std::clamp(draw.metal, 0.0f, 1.0f) : 0.0f;
+        if (reflects) {
+            // The way the camera looks in the world, for where a pixel's own place isn't known (a menu, water's reflection, the area's probe): the
+            // view's depth axis, the way the projection takes as further.
+            const Mat4 &view = views_[record.view];
+            const float away = record.projection[11] < 0.0f ? -1.0f : 1.0f;
+            const float length = std::sqrt(view[2] * view[2] + view[6] * view[6] + view[10] * view[10]);
+            if (length > 1e-6f) {
+                object.look[0] = away * view[2] / length;
+                object.look[1] = away * view[6] / length;
+                object.look[2] = away * view[10] / length;
+                object.look[3] = 1.0f;
+            }
+        }
+        object.glow[0] = std::max(draw.emissive_map_color.r, 0.0f);
+        object.glow[1] = std::max(draw.emissive_map_color.g, 0.0f);
+        object.glow[2] = std::max(draw.emissive_map_color.b, 0.0f);
         if (const std::optional<SwayNow> sway = SwayFor(tick, draw, transform)) {
             object.flags |= kObjectSway | (draw.sway.leaves ? kObjectSwayLeaves : 0u) | (draw.sway.strand_cells > 0 ? kObjectSwayStrands : 0u);
             object.sway_now[0] = sway->bend_now.x;
@@ -5311,6 +5340,9 @@ private:
 
     // A lit mesh with a normal map that's there.
     bool Detailed(const MeshDraw &draw) const { return draw.material.lit && draw.detail_normal != TextureId::None && textures_.contains(draw.detail_normal); }
+    // Shaded whole by glTF's model (MeshDraw::reflects): in linear light alone, which the whole of it is worked out in.
+    bool Reflects(const MeshDraw &draw) const { return host_.linear && draw.reflects && draw.material.lit && !draw.foliage && !draw.refracts; }
+    bool Glowing(const MeshDraw &draw) const { return draw.material.lit && draw.emissive_map != TextureId::None && textures_.contains(draw.emissive_map); }
     // And one with an occlusion map.
     bool Occluded(const MeshDraw &draw) const { return draw.material.lit && draw.detail_occlusion != TextureId::None && textures_.contains(draw.detail_occlusion); }
 
@@ -9060,7 +9092,7 @@ private:
         const float mip_bias = object != nullptr && (taa_ || fsr_on_) && drawing_to_ == TextureId::None && !drawing_interface_ && !split_ ? taa_mip_bias_ : 0.0f;
         VkDescriptorImageInfo descriptor = {pipelines_.SamplerFor(material, object != nullptr ? std::min(anisotropy_.load(), gpu_.MostAnisotropy()) : 0, mip_bias), image.view,
                                             image.surface || refracting_ ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
-        std::array<VkWriteDescriptorSet, 13> writes = {};
+        std::array<VkWriteDescriptorSet, 14> writes = {};
         writes[0] = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
         writes[0].descriptorCount = 1;
         writes[0].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
@@ -9176,6 +9208,18 @@ private:
             writes[written].pImageInfo = &path_ground;
             written++;
         }
+        // And its map of light of its own; otherwise white, which isn't read.
+        const Image                &glow_map = emissive_image_ != nullptr ? *emissive_image_ : Current(white_);
+        const VkDescriptorImageInfo glowing = {pipelines_.SamplerFor(detailed, std::min(anisotropy_.load(), gpu_.MostAnisotropy()), mip_bias), glow_map.view,
+                                               VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+        if (object != nullptr) {
+            writes[written] = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
+            writes[written].dstBinding = 13;
+            writes[written].descriptorCount = 1;
+            writes[written].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+            writes[written].pImageInfo = &glowing;
+            written++;
+        }
         const VkDescriptorBufferInfo records = {pulled_records_, 0, VK_WHOLE_SIZE};
         if (pulled_records_ != VK_NULL_HANDLE) {
             writes[written] = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
@@ -9209,6 +9253,8 @@ private:
                            (classed.draw_class == DrawClass::Decal && material.blend == Blend::Opaque) || path_image_ != nullptr;
         if (object != nullptr && material.lit && scene_linear_ && drawing_to_ == TextureId::None && !drawing_interface_) {
             constants.flags |= kLinearLight | (solid ? kUnclipped : 0u) | (occluded ? kOccluded : 0u);
+        } else if (object != nullptr && reflecting_) {
+            constants.flags |= kLinearLight; // a menu's model, or one drawn into a surface: lit the same way, and encoded for what it's drawn onto
         }
         // What covers in the scene, lit or not (the towns' baked parts are unlit), solid or see-through, fogged in light, so one model's solid walls and
         // its see-through trunk and vines fog alike. Fog mixes towards its colour before the blend, so the same works on the screen holding the encoding.
@@ -9313,6 +9359,8 @@ private:
         detail_image_ = Detailed(draw) ? &Current(draw.detail_normal) : nullptr;
         occlusion_image_ = Occluded(draw) ? &Current(draw.detail_occlusion) : nullptr;
         path_image_ = Pathed(draw) ? &Current(draw.path_map) : nullptr;
+        emissive_image_ = Glowing(draw) ? &Current(draw.emissive_map) : nullptr;
+        reflecting_ = Reflects(draw) && draw.specular > 0.0f;
         if (material.writes_color) {
             BeforeWrite(false);
         }
@@ -9351,6 +9399,8 @@ private:
         detail_image_ = nullptr;
         occlusion_image_ = nullptr;
         path_image_ = nullptr;
+        emissive_image_ = nullptr;
+        reflecting_ = false;
         if (grass_mesh_ != MeshId::None && (draw.mesh == grass_mesh_ || draw.mesh == grass_blades_mesh_)) {
             // As many as grass.comp made.
             vkCmdDrawIndexedIndirect(frame.commands, draw.mesh == grass_mesh_ ? grass_draw_.buffer : grass_blades_draw_.buffer, 0, 1, sizeof(VkDrawIndexedIndirectCommand));
@@ -9470,6 +9520,11 @@ private:
             const Mat4      mvp = Multiply(Multiply(square, face_view(Vec3{its_eye[12], its_eye[13], its_eye[14]})), world);
             std::memcpy(object.mvp, mvp.data(), sizeof(object.mvp));
             object.flags &= ~(kObjectInScene | kObjectPointLights | kObjectWater | kObjectClipped | kObjectContact);
+            if (object.look[3] > 0.0f) {
+                object.look[0] = forward.x;
+                object.look[1] = forward.y;
+                object.look[2] = forward.z;
+            }
             object.pixel[0] = 2.0f * image.scale_x / static_cast<float>(image.width) / 16.0f;
             object.pixel[1] = 2.0f * image.scale_y / static_cast<float>(image.height) / 16.0f;
             std::memcpy(objects + (base + mesh->index) * kObjectStride, &object, sizeof(object));
@@ -10349,6 +10404,8 @@ private:
     const Image                          *detail_image_ = nullptr; // while playing: the normal map of the mesh being drawn
     const Image                          *occlusion_image_ = nullptr; // and its occlusion map
     const Image                          *path_image_ = nullptr;      // and a path's map (MeshDraw::path_map)
+    const Image                          *emissive_image_ = nullptr;      // and its map of light of its own (MeshDraw::emissive_map)
+    bool                                  reflecting_ = false;        // and whether it's shaded whole by glTF's model (MeshDraw::reflects)
 };
 
 } // namespace

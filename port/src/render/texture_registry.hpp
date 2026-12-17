@@ -85,8 +85,18 @@ enum class PortTextureOwner : uint8_t {
  * picture of each (KTX2 or PNG, its first level alone).
  */
 struct PortSurfaceMaps {
-    std::vector<std::string> normal;
-    std::vector<std::string> occlusion;
+    /** A map's own pixels, RGBA, where it's no file of its own (a picture within a pack's `.glb`, or one put together from two): `normal` and the rest then name it. */
+    struct Pixels {
+        std::uint32_t             width = 0;
+        std::uint32_t             height = 0;
+        std::vector<std::uint8_t> rgba;
+    };
+    std::vector<std::string>      normal;
+    std::vector<std::string>      occlusion;
+    std::vector<std::string>      emissive; /**< A pack model's map of light of its own (glTF's emissive texture), in the display's encoding. */
+    std::shared_ptr<const Pixels> normal_pixels;
+    std::shared_ptr<const Pixels> occlusion_pixels;
+    std::shared_ptr<const Pixels> emissive_pixels;
     bool                     green_up = false; /**< The normal map's green points up the picture (glTF's), not down it (the baked maps'). */
     /**
      * The occlusion map's green is the surface's roughness (glTF's occlusion, roughness and metal in one picture): drawn with each light's
@@ -94,6 +104,13 @@ struct PortSurfaceMaps {
      */
     bool                     roughness_in_occlusion = false;
     float                    roughness = 1.0f;
+    /**
+     * Shaded whole as glTF's metallic-roughness model has it (Noktus's MeshDraw::reflects): its metal, times the occlusion map's blue where its
+     * roughness is there, and its surroundings on it. Not the generated plants, stones and trunks, drawn with the lights' highlights alone.
+     */
+    bool                     reflects = false;
+    float                    metal = 0.0f;
+    std::array<float, 3>     emissive_colour{}; /**< What the emissive map is multiplied by, linear. */
     /** How far the normal map tilts the surface, where its maker says (a pack model's glTF scale); else surface detail's own strength. */
     std::optional<float>     normal_scale;
 };

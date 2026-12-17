@@ -6,8 +6,10 @@
 #include <cstdlib>
 #include <cmath>
 #include <cstring>
+#include <format>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <print>
 #include <string>
 #include <string_view>
@@ -49,7 +51,9 @@ bool Tracing() {
 
 // The pack's own pictures, made once for the model and gone with the last of its frames' pieces.
 struct Pictures {
-    std::vector<unsigned> keys; // by picture, 0 for one the game's texture stands for
+    std::vector<unsigned> keys;        // by picture, 0 for one the game's texture stands for
+    std::vector<unsigned> by_material; // a model's in the game's place: by material, which its picture's maps go with; some the same key, held once in keys
+    std::vector<bool>     coloured;    // by material: its colour is in its texture already (glTF's, linear), not to be multiplied in again
     ~Pictures() {
         if (g_exiting) {
             return;
@@ -233,10 +237,18 @@ std::unique_ptr<Piece> Build(const Model &model, std::size_t m, Kind kind, const
                             UvScale(strip, su, sv);
                         }
                     }
-                } else if (pictures.keys[*material.picture] != 0) {
+                } else if (pictures.by_material.empty() && pictures.keys[*material.picture] != 0) {
                     strip.own_texture = true;
                     strip.tex0 = static_cast<u_long>(pictures.keys[*material.picture]) | (1ull << 34); // TCC: its alpha counts
                 }
+            }
+            if (!pictures.coloured.empty() && pictures.coloured[*primitive.material]) {
+                std::ranges::fill(strip.diffuse, 1.0f);
+                std::ranges::fill(strip.ambient, 1.0f);
+            }
+            if (!pictures.by_material.empty() && pictures.by_material[*primitive.material] != 0) {
+                strip.own_texture = true;
+                strip.tex0 = static_cast<u_long>(pictures.by_material[*primitive.material]) | (1ull << 34); // as above
             }
         }
         const auto first = static_cast<std::uint32_t>(visual.vertices.size());
@@ -312,7 +324,7 @@ std::unique_ptr<Piece> Build(const Model &model, std::size_t m, Kind kind, const
     return piece;
 }
 
-// The model's own pictures as textures: those its materials take as base colour, each with the normal and occlusion maps of the first material
+// A generated model's own pictures as textures (Standalone's; a model in the game's place has MakeMaterials'): those its materials take as base colour, each with the normal and occlusion maps of the first material
 // taking it (surface detail, read by their paths), where those are files beside the model. Pictures only ever maps aren't made: Noktus reads
 // those itself.
 std::shared_ptr<Pictures> MakePictures(const Model &model) {
@@ -346,6 +358,155 @@ std::shared_ptr<Pictures> MakePictures(const Model &model) {
             key = PortCreateTexture(decoded, PortTextureOwner::Other, nullptr);
         }
         pictures->keys.push_back(key);
+    }
+    return pictures;
+}
+
+std::shared_ptr<const render::PortSurfaceMaps::Pixels> PixelsOf(const data::pack_models::Picture &picture) {
+    return std::make_shared<const render::PortSurfaceMaps::Pixels>(
+        render::PortSurfaceMaps::Pixels{.width = picture.width, .height = picture.height, .rgba = picture.rgba});
+}
+
+// glTF's occlusion (red), roughness (green) and metal (blue) put in one picture, as Noktus reads them, from two or from a metallic-roughness
+// picture alone, whose red means nothing: at the larger one's size.
+std::shared_ptr<const render::PortSurfaceMaps::Pixels> Packed(const data::pack_models::Picture *occlusion, const data::pack_models::Picture &roughness) {
+    auto packed = std::make_shared<render::PortSurfaceMaps::Pixels>();
+    packed->width = std::max(roughness.width, occlusion != nullptr ? occlusion->width : 0u);
+    packed->height = std::max(roughness.height, occlusion != nullptr ? occlusion->height : 0u);
+    packed->rgba.resize(static_cast<std::size_t>(packed->width) * packed->height * 4, 255);
+    const auto texel = [&](const data::pack_models::Picture &picture, std::uint32_t x, std::uint32_t y) {
+        const std::size_t across = static_cast<std::size_t>(x) * picture.width / packed->width;
+        const std::size_t down = static_cast<std::size_t>(y) * picture.height / packed->height;
+        return picture.rgba.data() + (down * picture.width + across) * 4;
+    };
+    for (std::uint32_t y = 0; y < packed->height; y++) {
+        for (std::uint32_t x = 0; x < packed->width; x++) {
+            std::uint8_t *to = packed->rgba.data() + (static_cast<std::size_t>(y) * packed->width + x) * 4;
+            to[0] = occlusion != nullptr ? texel(*occlusion, x, y)[0] : 255;
+            to[1] = texel(roughness, x, y)[1];
+            to[2] = texel(roughness, x, y)[2];
+        }
+    }
+    return packed;
+}
+
+} // namespace
+
+void Colour(std::vector<std::uint8_t> &rgba, const std::array<float, 4> &colour) {
+    if (colour == std::array<float, 4>{1.0f, 1.0f, 1.0f, 1.0f}) {
+        return;
+    }
+    std::array<std::array<std::uint8_t, 256>, 4> levels{};
+    for (std::size_t c = 0; c < 4; c++) {
+        for (std::size_t level = 0; level < 256; level++) {
+            const float value = static_cast<float>(level) / 255.0f;
+            const float light = c == 3 ? value : value <= 0.04045f ? value / 12.92f : std::pow((value + 0.055f) / 1.055f, 2.4f);
+            const float product = std::clamp(light * colour[c], 0.0f, 1.0f);
+            const float shown = c == 3 ? product : product <= 0.0031308f ? product * 12.92f : 1.055f * std::pow(product, 1.0f / 2.4f) - 0.055f;
+            levels[c][level] = static_cast<std::uint8_t>(shown * 255.0f + 0.5f);
+        }
+    }
+    for (std::size_t i = 0; i < rgba.size(); i++) {
+        rgba[i] = levels[i % 4][rgba[i]];
+    }
+}
+
+std::optional<render::PortSurfaceMaps> MapsOf(const Model &model, const data::pack_models::Material &material) {
+    using data::pack_models::Picture;
+    const auto picture_at = [&](const std::optional<std::size_t> &at) -> const Picture * {
+        const bool its_own = at && *at < model.pictures.size() && !model.pictures[*at].game_texture && !model.pictures[*at].rgba.empty();
+        return its_own ? &model.pictures[*at] : nullptr;
+    };
+    render::PortSurfaceMaps maps;
+    maps.green_up = true;
+    maps.normal_scale = material.normal_scale;
+    maps.roughness = material.roughness_factor;
+    // Named by its file beside the model, whose picture a higher pack may replace, or by its place in the model, with its pixels.
+    const auto give = [&](const Picture *picture, std::size_t at, std::vector<std::string> &name, std::shared_ptr<const render::PortSurfaceMaps::Pixels> &pixels) {
+        if (picture == nullptr) {
+            return;
+        }
+        if (!picture->path.empty()) {
+            name = {picture->path};
+        } else {
+            name = {std::format("{}#{}", model.file, at)};
+            pixels = PixelsOf(*picture);
+        }
+    };
+    const Picture *occlusion = picture_at(material.occlusion);
+    const Picture *roughness = picture_at(material.roughness);
+    give(picture_at(material.normal), material.normal.value_or(0), maps.normal, maps.normal_pixels);
+    if (roughness != nullptr && roughness != occlusion) {
+        maps.occlusion = {std::format("{}#{}+{}", model.file, occlusion != nullptr ? static_cast<int>(*material.occlusion) : -1, *material.roughness)};
+        maps.occlusion_pixels = Packed(occlusion, *roughness);
+    } else {
+        give(occlusion, material.occlusion.value_or(0), maps.occlusion, maps.occlusion_pixels);
+    }
+    maps.roughness_in_occlusion = roughness != nullptr;
+    // What its maker left matte and bare, as a model with the game's own pictures is, is lit as the game's models are.
+    maps.reflects = !material.look.foliage && (roughness != nullptr || material.metal_factor > 0.0f || material.roughness_factor < 1.0f);
+    maps.metal = material.metal_factor;
+    if (material.glows) {
+        maps.emissive_colour = material.emissive_colour;
+        if (const Picture *emissive = picture_at(material.emissive)) {
+            give(emissive, *material.emissive, maps.emissive, maps.emissive_pixels);
+        } else {
+            maps.emissive = {"#white"};
+            maps.emissive_pixels = std::make_shared<const render::PortSurfaceMaps::Pixels>(
+                render::PortSurfaceMaps::Pixels{.width = 1, .height = 1, .rgba = {255, 255, 255, 255}});
+        }
+    }
+    if (maps.normal.empty() && maps.occlusion.empty() && maps.emissive.empty() && !maps.reflects) {
+        return std::nullopt;
+    }
+    return maps;
+}
+
+namespace {
+
+// The textures of a model in the game's place: one a material, its picture with that material's maps (two materials may take one picture with
+// different maps), or plain white under its colour where it has maps or a finish and no picture. One with the game's own texture keeps that.
+std::shared_ptr<Pictures> MakeMaterials(const Model &model) {
+    auto pictures = std::make_shared<Pictures>();
+    pictures->by_material.resize(model.materials.size(), 0);
+    pictures->coloured.resize(model.materials.size(), false);
+    for (std::size_t m = 0; m < model.materials.size(); m++) {
+        const data::pack_models::Material &material = model.materials[m];
+        if (material.picture && (*material.picture >= model.pictures.size() || model.pictures[*material.picture].game_texture)) {
+            continue;
+        }
+        const auto same = [&](const data::pack_models::Material &other) {
+            return other.picture == material.picture && other.colour == material.colour && other.normal == material.normal && other.normal_scale == material.normal_scale &&
+                   other.occlusion == material.occlusion && other.roughness == material.roughness && other.roughness_factor == material.roughness_factor &&
+                   other.metal_factor == material.metal_factor && other.glows == material.glows && other.emissive == material.emissive &&
+                   other.emissive_colour == material.emissive_colour && other.look.foliage == material.look.foliage;
+        };
+        const auto before = std::find_if(model.materials.begin(), model.materials.begin() + static_cast<std::ptrdiff_t>(m), same);
+        if (before != model.materials.begin() + static_cast<std::ptrdiff_t>(m)) {
+            const auto at = static_cast<std::size_t>(before - model.materials.begin());
+            pictures->by_material[m] = pictures->by_material[at];
+            pictures->coloured[m] = pictures->coloured[at];
+            continue;
+        }
+        std::optional<render::PortSurfaceMaps> maps = MapsOf(model, material);
+        if (!material.picture && !maps) {
+            continue;
+        }
+        PortDecodedTexture decoded;
+        decoded.width = material.picture ? model.pictures[*material.picture].width : 1;
+        decoded.height = material.picture ? model.pictures[*material.picture].height : 1;
+        decoded.format = render::TextureFormat::Rgba8;
+        decoded.has_alpha = true;
+        decoded.levels.push_back(material.picture ? model.pictures[*material.picture].rgba : std::vector<std::uint8_t>{255, 255, 255, 255});
+        if (maps) {
+            // Its colour factor is glTF's, linear, and its surface's own: multiplied into the picture, as a factor left to the draw would colour the
+            // light, its highlights with the rest. A plain matte material keeps it for the draw, in the game's terms, as export-model writes it.
+            Colour(decoded.levels.front(), material.colour);
+            pictures->coloured[m] = true;
+            decoded.surface_maps = std::make_shared<const render::PortSurfaceMaps>(std::move(*maps));
+        }
+        pictures->by_material[m] = PortCreateTexture(decoded, PortTextureOwner::Other, nullptr);
+        pictures->keys.push_back(pictures->by_material[m]);
     }
     return pictures;
 }
@@ -485,13 +646,13 @@ std::optional<FrameMesh> LoneMesh(const void *block) {
     found.indices = primitive.indices;
     if (primitive.material && *primitive.material < model.materials.size()) {
         const data::pack_models::Material &material = model.materials[*primitive.material];
-        found.colour = material.colour;
+        found.colour = replacement->pictures().coloured[*primitive.material] ? std::array<float, 4>{1.0f, 1.0f, 1.0f, 1.0f} : material.colour;
         if (material.picture) {
             found.picture = true;
             if (model.pictures[*material.picture].game_texture) {
                 found.game_texture = model.pictures[*material.picture].game_texture;
             } else {
-                found.own_texture = replacement->pictures().keys[*material.picture];
+                found.own_texture = replacement->pictures().by_material[*primitive.material];
             }
         }
     }
@@ -513,7 +674,7 @@ void Attach(const data::pack_models::Identity &identity, CFrameVu1 *frames, std:
     }
     const auto root = static_cast<std::size_t>(first_mesh - blocks.begin());
 
-    const std::shared_ptr<Pictures> pictures = MakePictures(*model);
+    const std::shared_ptr<Pictures> pictures = MakeMaterials(*model);
 
     const std::vector<Matrix> rest = RestWorlds(*model);
     std::vector<std::shared_ptr<Replacement>> replacements(blocks.size());

@@ -16,6 +16,7 @@ layout(set = 0, binding = 9) uniform sampler2D detail_normal; // with kObjectDet
 layout(set = 0, binding = 10) uniform sampler2D detail_occlusion; // with kObjectDetailOcclusion: how much of the ambient reaches each texel
 layout(set = 0, binding = 12) uniform sampler2D path_map;         // with kObjectPath: a path's ground, its height and its edge (path.glsl)
 #include "path.glsl"
+layout(set = 0, binding = 13) uniform sampler2D emissive_map;     // with kObjectEmissiveMap: light of its own, times object.glow
 #endif
 #ifdef PROJECT
 layout(set = 0, binding = 4) uniform sampler2D scene_depth; // a path's ground laid onto the ground under it: the scene's, attached read-only meanwhile
@@ -527,15 +528,16 @@ const float kLeafGrazing = 0.2;
 // The least spread a highlight takes (GGX's alpha, roughness squared): a map's near-mirror texels would flicker as single bright pixels.
 const float kLeastSpread = 0.03;
 
-// A directional light's highlight off a surface (kObjectSpecular; lamps and fires make none): GGX, as glTF's metallic-roughness model lights a non-metal, for its normal facing the eye,
+// A light's highlight off a surface (kObjectSpecular; a lamp's and a fire's only where it reflects, kObjectReflects): GGX, as glTF's
+// metallic-roughness model lights it, reflecting f0 of it looking straight at it (a non-metal's 4%, a metal's own colour), for its normal facing the eye,
 // the way the eye looks at it and the way to the light. In the units the diffuse light is in here (the art's colour times a light's intensity
 // times its cosine, with no 1/pi), so the distribution leaves out its pi.
-float Highlight(vec3 normal, vec3 from_eye, vec3 to_light, float roughness, bool leaf) {
+vec3 Highlight(vec3 normal, vec3 from_eye, vec3 to_light, float roughness, bool leaf, vec3 f0) {
     const vec3  to_eye = -from_eye;
     const float n_l = dot(normal, to_light);
     const float n_v = dot(normal, to_eye);
     if (n_l <= 0.0 || n_v <= 0.0) {
-        return 0.0;
+        return vec3(0.0);
     }
     const vec3  halfway = normalize(to_light + to_eye);
     const float n_h = max(dot(normal, halfway), 0.0);
@@ -545,12 +547,81 @@ float Highlight(vec3 normal, vec3 from_eye, vec3 to_light, float roughness, bool
     const float distribution = a2 / (spread * spread);
     const float k = 0.5 * a;
     const float visibility = 0.25 / ((n_l * (1.0 - k) + k) * (n_v * (1.0 - k) + k));
-    const float grazing = (1.0 - kSpecularReflectance) * pow(1.0 - max(dot(halfway, to_eye), 0.0), 5.0);
-    const float fresnel = kSpecularReflectance + (leaf ? kLeafGrazing : 1.0) * grazing;
+    const vec3  grazing = (1.0 - f0) * pow(1.0 - max(dot(halfway, to_eye), 0.0), 5.0);
+    const vec3  fresnel = f0 + (leaf ? kLeafGrazing : 1.0) * grazing;
     return distribution * visibility * fresnel * n_l;
 }
 
-vec3 LinearLight(out vec3 highlight) {
+// The point lights' highlights off a surface that reflects, as PointLight's light on it.
+vec3 PointHighlight(vec3 normal, float roughness, vec3 f0) {
+    if ((object.flags & kObjectPointLights) == 0u) {
+        return vec3(0.0);
+    }
+    const vec3 facing = normalize(mat3(point_lights.view) * normal);
+    const vec3 from_eye = normalize(v_eye);
+    const uint first = ClusterAt(v_cluster) * kClusterStride;
+    const uint count = min(point_lights.clusters[first], kClusterStride - 1u);
+    vec3       light = vec3(0.0);
+    for (uint i = 0u; i < count; i++) {
+        const uint  index = point_lights.clusters[first + 1u + i];
+        const vec4  place = point_lights.lights[index * 2u];
+        const vec4  colour = point_lights.lights[index * 2u + 1u];
+        const vec3  towards = place.xyz - v_eye;
+        const float distance2 = dot(towards, towards);
+        const float reach = distance2 / (place.w * place.w);
+        if (reach >= 1.0 || distance2 <= 0.0) {
+            continue;
+        }
+        const float eased = (1.0 - reach * reach) * (1.0 - reach * reach);
+        light += colour.rgb * (eased / max(distance2, colour.w)) * Highlight(facing, from_eye, towards * inversesqrt(distance2), roughness, false, f0);
+    }
+    return light * object.tint.rgb;
+}
+
+// What a surface that reflects sees of its surroundings (kObjectReflects), as much as glTF's model reflects of it at its roughness and angle: the
+// scene's sky over its horizon and its ground under it, as bright as the ambient they light everything with, and the world round it, which its
+// lights light, and as bright as the fires and lamps near it make it. Worked out rather than a picture of the place, so it's there in a dungeon and a menu as in a town, and costs no more than light does.
+const float kSurroundingsLit = 0.35;  // how much of the scene's lights what's round it sends back
+const float kHorizon = 1.25;          // the sky's brightness at the horizon and overhead, about the ambient's
+const float kZenith = 0.85;
+const float kUnderfoot = 0.6;         // and the ground's, times its share of the ambient: what stands on it shades it
+// How much of that a non-metal shows. The game's ambient is the art's, several times what would light a wood or a room as dark as they're drawn, which
+// its textures were painted for: reflected whole off dark wood or leather, it lay over them as a haze. A metal has no colour but what it reflects.
+// Its lights are as bright, and their highlights off a non-metal that reflects are likewise less (not a leaf's, which has its own).
+// A rough one spreads it all over itself, greying its colour, so it shows the least: set by measuring a pack's red wood beside the game's own model of it,
+// which reflects nothing, its red nearly as strong in a menu and a dungeon. A polished one's (lacquer, glaze) gathers where it's bright, and shows more.
+const float kSheen = 0.08;
+const float kGlint = 0.2;
+const float kPolishedSheen = 0.3;
+const float kPolishedGlint = 0.4;
+
+// The share of its reflections a surface of this roughness and metal shows: `rough` for a rough non-metal, `polished` for a polished one, a metal all.
+float Shown(float rough, float polished, float roughness, float metal) {
+    return mix(mix(polished, rough, smoothstep(0.15, 0.4, roughness)), 1.0, metal);
+}
+
+vec3 Surroundings(vec3 normal, vec3 from_eye, float roughness, vec3 f0, float metal, vec3 near) {
+    vec3 sent = object.linear_ambient.rgb;
+    for (uint i = 0u; i < min(object.light_count & 0xFFu, 4u); i++) {
+        sent += kSurroundingsLit * object.linear_light[i].rgb;
+    }
+    const vec3 up = object.hemisphere.xyz;
+    if (dot(up, up) >= 0.5) {
+        const float height = dot(reflect(from_eye, normal), up);
+        const float soft = mix(0.05, 1.0, roughness); // the horizon's line, as the roughness blurs it
+        sent *= mix(kUnderfoot * object.hemisphere.w, mix(kHorizon, kZenith, clamp(height, 0.0, 1.0)), smoothstep(-soft, soft, height));
+    }
+    sent += kSurroundingsLit * near;
+    // How much of it is reflected, the split sum's second half, fitted (Karis, "Physically Based Shading on Mobile").
+    const float n_v = clamp(-dot(normal, from_eye), 0.0, 1.0);
+    const vec4  r = roughness * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
+    const float a004 = min(r.x * r.x, exp2(-9.28 * n_v)) * r.x + r.y;
+    const vec2  share = vec2(-1.04, 1.04) * a004 + r.zw;
+    return sent * (f0 * share.x + share.y) * Shown(kSheen, kPolishedSheen, roughness, metal);
+}
+
+// The light on a surface of this colour, linear, what it sends back diffusely to be multiplied by it, and its highlights (and what it reflects) apart.
+vec3 LinearLight(vec3 colour, out vec3 highlight) {
     // The ambient and each light's intensity come worked out for the draw (ObjectConstants), the same for all its pixels.
     const vec3 map = MapSurface();
     // The surface's own facing, from its place across the screen (its derivatives here, while every pixel of the quad runs this).
@@ -561,7 +632,10 @@ vec3 LinearLight(out vec3 highlight) {
     // Which way the eye looks at the pixel, in the light's space, for leaves' sides, the light passing through them and the highlights (only where
     // its place is known).
     const bool placed = (object.flags & kObjectInScene) != 0u && dot(v_eye, v_eye) > 0.0;
-    const vec3 from_eye = placed ? normalize(transpose(mat3(point_lights.view)) * v_eye) : vec3(0.0);
+    // What reflects is looked at one way all over where its place isn't known: a menu's model, water's reflection of it.
+    const bool reflects = (object.flags & kObjectReflects) != 0u;
+    const bool looked_at = placed || (reflects && object.look.w > 0.0);
+    const vec3 from_eye = placed ? normalize(transpose(mat3(point_lights.view)) * v_eye) : looked_at ? object.look.xyz : vec3(0.0);
     // A generated plant's leaf (a volume's) is seen from either side, each lit as the side it is: its normal turned to the eye. Else a leaf seen
     // from behind, lit from the eye's side, took that light as passing through it, dim, under a highlight as bright as its front's. Grass keeps
     // its blades' own normals, which it's lit by.
@@ -597,10 +671,14 @@ vec3 LinearLight(out vec3 highlight) {
     const float self_shade = volume ? mix(1.0, v_occlusion, kVolumeSelfShade) : 1.0;
     const bool scatters = foliage && placed;
     // Its highlights: off the side facing the eye (a leaf's either side), at its roughness.
-    const bool  shines = placed && (object.flags & kObjectSpecular) != 0u && dot(normal, normal) > 0.0;
+    const bool  shines = looked_at && (object.flags & kObjectSpecular) != 0u && dot(normal, normal) > 0.0;
     const vec3  shining = dot(normal, from_eye) > 0.0 ? -normal : normal;
     const float roughness = clamp(object.surface.y * map.y, 0.0, 1.0);
     highlight = vec3(0.0);
+    // Its metal, which reflects in its own colour and scatters no light.
+    const float metal = reflects && shines ? clamp(object.surface.w * ((object.flags & kObjectRoughnessMap) != 0u ? map.z : 1.0), 0.0, 1.0) : 0.0;
+    const vec3  f0 = mix(vec3(kSpecularReflectance), colour, metal);
+    const float glint = reflects ? Shown(kGlint, kPolishedGlint, roughness, metal) : 1.0;
     // A generated plant's leaf's sheen: weaker than a smooth non-metal's at a grazing look (its waxy, uneven skin), less where its picture's
     // creases close it in. Grass keeps its own (kGrassSpecular).
     const float sheen = two_sided ? kLeafSheen * map.x : 1.0;
@@ -620,11 +698,15 @@ vec3 LinearLight(out vec3 highlight) {
         }
         light += lit * object.linear_light[i].rgb * reaches;
         if (shines) {
-            highlight += sheen * object.surface.x * Highlight(shining, from_eye, -object.light_direction[i].xyz, roughness, foliage) *
+            highlight += sheen * glint * object.surface.x * Highlight(shining, from_eye, -object.light_direction[i].xyz, roughness, foliage, f0) *
                          object.linear_light[i].rgb * reaches;
         }
     }
-    return light + PointLight(normal) * occluded;
+    const vec3 near = PointLight(normal);
+    if (reflects && shines) {
+        highlight += object.surface.x * (PointHighlight(shining, roughness, f0) * glint * occluded + Surroundings(shining, from_eye, roughness, f0, metal, near) * occluded * contact * map.x);
+    }
+    return (light + near * occluded) * (1.0 - metal);
 }
 #endif
 
@@ -849,6 +931,8 @@ void main() {
     vec4 color = v_color;
 #ifdef MESH
     const bool lit = (object.flags & kObjectLit) != 0u;
+    const bool glows = (object.flags & kObjectEmissiveMap) != 0u;
+    const vec3 glowing = glows ? Decode(texture(emissive_map, v_uv).rgb) * object.glow.rgb : vec3(0.0); // read while every pixel of the quad runs
     const bool linear_light = lit && (surface.flags & kLinearLight) != 0u;
     if (lit && !linear_light) {
         color.rgb = clamp(color.rgb * Light(), 0.0, kBrightest);
@@ -978,10 +1062,10 @@ void main() {
     // as for everything else.
     if (linear_light) {
         vec3       highlight;
-        const vec3 light = LinearLight(highlight);
         // A leaf's or a blade's highlight in its own colour as much as the light's: light through its waxy skin and back out of the leaf under
         // it (a low sun's on grass, else, read as a pale sheen of the sky's colour).
         const vec3 albedo = Decode(max(color.rgb, 0.0));
+        const vec3 light = LinearLight(albedo, highlight);
         const vec3 tint = (object.flags & kObjectFoliage) != 0u ? mix(vec3(1.0), albedo / max(max(albedo.r, max(albedo.g, albedo.b)), 1e-4), kLeafTint)
                                                                 : vec3(1.0);
         color.rgb = Encode(albedo * light + highlight * tint);
@@ -1022,9 +1106,15 @@ void main() {
     }
     WriteMotion(out_color); // how much it covers, judged as it's seen
     const vec3 own = vec3(surface.emissive_r, surface.emissive_g, surface.emissive_b);
+#ifdef MESH
+    // Light of its own from a map, through the fog as the rest of it is.
+    const vec3 glow = glows ? glowing * ((surface.flags & kFog) != 0u ? v_fog : 1.0) : vec3(0.0);
+#else
+    const vec3 glow = vec3(0.0);
+#endif
     if ((surface.flags & kLinearOut) != 0u) {
-        out_color.rgb = Decode(out_color.rgb) * (1.0 + own);
-    } else if (any(greaterThan(own, vec3(0.0)))) {
-        out_color.rgb = Encode(Decode(out_color.rgb) * (1.0 + own)); // onto the screen holding the encoding for the game's blends
+        out_color.rgb = Decode(out_color.rgb) * (1.0 + own) + glow;
+    } else if (any(greaterThan(own + glow, vec3(0.0)))) {
+        out_color.rgb = Encode(Decode(out_color.rgb) * (1.0 + own) + glow); // onto the screen holding the encoding for the game's blends
     }
 }

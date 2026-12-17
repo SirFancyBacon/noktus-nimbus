@@ -390,8 +390,19 @@ struct MeshDraw {
     float                specular = 0.0f;
     /** How rough its surface (glTF's roughness: 0 a mirror, 1 matte), times the occlusion map's green where roughness_map. */
     float                roughness = 1.0f;
-    /** With detail_occlusion: its green is the surface's roughness (glTF's occlusion, roughness and metal in one picture). */
+    /** With detail_occlusion: its green is the surface's roughness and, where it reflects, its blue how much of it is metal (glTF's packing). */
     bool                 roughness_map = false;
+    /**
+     * Lit, with specular: shaded whole as glTF's metallic-roughness model has it. Every light's highlight shows on it (fires' and lamps' too), it
+     * reflects its surroundings (the scene's sky, ground and light, worked out from its lights), and its metal (`metal`, times the map's blue)
+     * reflects in its own colour with no diffuse light. In the interface too (a menu's model), looked at one way all over, the camera's. Only with
+     * VulkanHost::linear, which it's worked out in. Its colour is its albedo's: a tint colours the light on it, its highlights with the rest.
+     */
+    bool                 reflects = false;
+    float                metal = 0.0f;
+    /** Lit: a map of light of its own (glTF's emissive texture), at the albedo's uvs, times its colour; added after the scene's light. */
+    TextureId            emissive_map = TextureId::None;
+    Color                emissive_map_color = {0.0f, 0.0f, 0.0f, 0.0f};
     /** Its vertices swayed by the wind, as a plant's (Sway); none unless on. Its shadow sways with it. */
     Sway                 sway;
     std::array<float, 4> world_u{};

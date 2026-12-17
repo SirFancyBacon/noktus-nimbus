@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <optional>
 #include <vector>
 
 #include "test_window.hpp"
@@ -85,6 +86,99 @@ std::array<int, 2> Draw(bool linear, const Lit &lit) {
     const std::array<int, 2> seen = {at(width / 2), at(4)};
     renderer->DestroyTexture(white);
     return seen;
+}
+
+// How much of one picture level's light another's is, in linear light.
+float Share(int level, int whole) {
+    const auto linear = [](int value) { return std::pow((static_cast<float>(value) / 255.0f + 0.055f) / 1.055f, 2.4f); };
+    return linear(level) / linear(whole);
+}
+
+// A quad over the whole frame facing the eye, lit by an ambient and a light straight on, finished as glTF's metallic-roughness model has it
+// (MeshDraw::reflects). Returns the colour at the middle.
+struct Finish {
+    std::array<std::uint8_t, 3> colour = {255, 255, 255};
+    float                       ambient = 0.6f;
+    float                       light = 0.0f;
+    bool                        reflects = true;
+    float                       metal = 0.0f;
+    float                       roughness = 0.5f;
+    std::optional<std::array<std::uint8_t, 3>> packed;   // an occlusion, roughness and metal map of this one texel
+    std::optional<std::array<std::uint8_t, 3>> emissive; // and one of light of its own
+    float                       emitted = 1.0f;
+    bool                        fire = false;            // a point light before it, off to one side
+    bool                        interface = false;       // drawn in the interface's pass, as a menu's model is
+};
+
+std::array<int, 3> DrawFinish(const Finish &finish) {
+    TestWindow         window(320, 240);
+    noktus::VulkanHost host = window.Host();
+    host.clear_color = {0, 0, 0, 1};
+    host.linear = true;
+    auto renderer = noktus::CreateVulkanRenderer(host);
+    // Ten units before a camera that looks down +z, or, for the interface, flat on the screen.
+    constexpr float near = 1.0f;
+    constexpr float far = 100.0f;
+    const noktus::Mat4 perspective = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, far / (far - near), 1, 0, 0, -near * far / (far - near), 0};
+    renderer->SetCamera({kIdentity, finish.interface ? kIdentity : perspective});
+    const auto texel = [&](const std::array<std::uint8_t, 3> &colour) {
+        const noktus::TextureId           id = renderer->CreateTexture({.name = "texel", .width = 1, .height = 1, .has_alpha = false});
+        const std::array<std::uint8_t, 4> pixel = {colour[0], colour[1], colour[2], 255};
+        renderer->UpdateTexture(id, 0, {0, 0, 1, 1}, pixel);
+        return id;
+    };
+    const noktus::Color                    white = {1, 1, 1, 1};
+    const noktus::Vec3                     facing = {0, 0, -1};
+    const float                            side = finish.interface ? 1.0f : 10.0f;
+    const float                            away = finish.interface ? 0.5f : 10.0f;
+    const std::array<noktus::Vertex3D, 4>  quad = {noktus::Vertex3D{.position = {-side, -side, away}, .normal = facing, .u = 0, .v = 0, .color = white},
+                                                   noktus::Vertex3D{.position = {side, -side, away}, .normal = facing, .u = 1, .v = 0, .color = white},
+                                                   noktus::Vertex3D{.position = {side, side, away}, .normal = facing, .u = 1, .v = 1, .color = white},
+                                                   noktus::Vertex3D{.position = {-side, side, away}, .normal = facing, .u = 0, .v = 1, .color = white}};
+    constexpr std::array<std::uint32_t, 6> indices = {0, 1, 2, 0, 2, 3};
+    noktus::MeshDraw                       draw;
+    draw.transform = draw.local = draw.projection = kIdentity;
+    draw.material.albedo = texel(finish.colour);
+    draw.material.lit = true;
+    draw.material.fogged = false;
+    draw.material.tint = {1, 1, 1, 1};
+    draw.material.depth_test = noktus::DepthTest::NearerOrEqual;
+    draw.material.depth_write = true;
+    draw.material.blend = noktus::Blend::Opaque;
+    draw.material.cull = noktus::Cull::None;
+    draw.ambient_tint = {1, 1, 1, 1};
+    draw.vertex_colors = true;
+    draw.index_count = 6;
+    draw.lighting.ambient = {finish.ambient, finish.ambient, finish.ambient, 1};
+    draw.lighting.light_count = finish.light > 0.0f ? 1 : 0;
+    draw.lighting.lights[0].direction = {0, 0, 1};
+    draw.lighting.lights[0].color = {finish.light, finish.light, finish.light, 1};
+    draw.key = static_cast<noktus::ObjectKey>(1);
+    draw.point_lit = true;
+    draw.specular = 1.0f;
+    draw.reflects = finish.reflects;
+    draw.metal = finish.metal;
+    draw.roughness = finish.roughness;
+    if (finish.packed) {
+        draw.detail_occlusion = texel(*finish.packed);
+        draw.roughness_map = true;
+    }
+    if (finish.emissive) {
+        draw.emissive_map = texel(*finish.emissive);
+        draw.emissive_map_color = {finish.emitted, finish.emitted, finish.emitted, 1};
+    }
+    renderer->BeginTick();
+    renderer->SetPass(finish.interface ? noktus::Pass::Menu : noktus::Pass::Ground);
+    if (finish.fire) {
+        renderer->AddPointLight({.position = {0.5f, 0, 5}, .color = {20, 20, 20, 1}, .range = 50.0f, .size = 0.5f});
+    }
+    renderer->Draw(quad, indices, draw);
+    renderer->EndTick();
+    std::uint32_t                   width = 0;
+    std::uint32_t                   height = 0;
+    const std::vector<std::uint8_t> pixels = noktus::ReadScreen(*renderer, &width, &height);
+    const std::size_t               at = (static_cast<std::size_t>(height / 2) * width + width / 2) * 4;
+    return {pixels[at], pixels[at + 1], pixels[at + 2]};
 }
 
 // A white quad ten units in front of the eye, filling the view and facing it, through a perspective (eye distance growing along +z), lit by point lights
@@ -793,6 +887,63 @@ int main() {
         const std::vector<int> sun_far = ContactRow(noktus::Pass::Ground, 0.6f, ContactLight::SunFar);
         std::printf("contact shadow past the sun's shadow distance: %d\n", sun_far[middle]);
         Check("past the sun's shadows it takes the sun's light", std::abs(sun_far[middle] - unmarked[middle]) <= 1);
+    }
+
+    // glTF's metallic-roughness model, whole (MeshDraw::reflects).
+    for (const bool interface : {false, true}) {
+        std::printf("a finish in the %s:\n", interface ? "interface" : "scene");
+        const std::array<std::uint8_t, 3> red = {200, 0, 0};
+        const auto                        paint = DrawFinish({.colour = red, .roughness = 0.1f, .interface = interface});
+        const auto                        metal = DrawFinish({.colour = red, .metal = 1.0f, .interface = interface});
+        const auto                        plain = DrawFinish({.colour = red, .reflects = false, .metal = 1.0f, .interface = interface});
+        const auto                        matte = DrawFinish({.colour = red, .reflects = false, .interface = interface});
+        std::printf("  red paint %d %d %d, red metal %d %d %d, not reflecting %d %d %d\n", paint[0], paint[1], paint[2], metal[0], metal[1], metal[2], plain[0],
+                    plain[1], plain[2]);
+        Check("paint shows a sheen of its surroundings' own colour", paint[2] > matte[2] && paint[2] > 0);
+        const auto rough_paint = DrawFinish({.colour = red, .ambient = 1.0f, .roughness = 0.9f, .interface = interface});
+        const auto smooth_paint = DrawFinish({.colour = red, .ambient = 1.0f, .roughness = 0.1f, .interface = interface});
+        std::printf("  in a bright ambient: rough paint's blue %d, polished %d\n", rough_paint[2], smooth_paint[2]);
+        Check("a rough paint keeps its colour, a polished one shines", rough_paint[2] > 0 && rough_paint[2] < 10 && smooth_paint[2] > 20);
+        // Black paint and a metal as dark as a non-metal reflects (0.04, 56 of 255) scatter nothing and reflect alike, but for the share paint shows.
+        const auto black_paint = DrawFinish({.colour = {0, 0, 0}, .ambient = 0.0f, .light = 1.0f, .roughness = 0.4f, .interface = interface});
+        const auto dark_metal = DrawFinish({.colour = {56, 56, 56}, .ambient = 0.0f, .light = 1.0f, .metal = 1.0f, .roughness = 0.4f, .interface = interface});
+        std::printf("  a light's highlight: off black paint %d, off a metal as dark %d\n", black_paint[0], dark_metal[0]);
+        Check("paint shows a light's highlight, less than a metal as dark", black_paint[0] > 8 && black_paint[0] + 10 < dark_metal[0]);
+        // Dimmer, so a polished one's, far brighter, stays under white.
+        const auto polished_paint = DrawFinish({.colour = {0, 0, 0}, .ambient = 0.0f, .light = 0.04f, .roughness = 0.15f, .interface = interface});
+        const auto polished_metal = DrawFinish({.colour = {56, 56, 56}, .ambient = 0.0f, .light = 0.04f, .metal = 1.0f, .roughness = 0.15f, .interface = interface});
+        std::printf("  polished, a dim light's: off black paint %d, off a metal as dark %d\n", polished_paint[0], polished_metal[0]);
+        Check("a polished paint shows more of it than a rough one", Share(polished_paint[0], polished_metal[0]) > Share(black_paint[0], dark_metal[0]) + 0.1f);
+        Check("a metal reflects them in its own", metal[0] > 40 && metal[2] <= 12);
+        Check("what doesn't reflect keeps its light, its metal unread", plain == matte);
+        const auto polished = DrawFinish({.ambient = 0.2f, .light = 0.5f, .metal = 1.0f, .roughness = 0.2f, .interface = interface});
+        const auto rough = DrawFinish({.ambient = 0.2f, .light = 0.5f, .metal = 1.0f, .roughness = 1.0f, .interface = interface});
+        std::printf("  a light straight on: polished %d, rough %d\n", polished[0], rough[0]);
+        Check("a light's highlight is brighter the smoother the metal", polished[0] > rough[0] + 10);
+        const auto half_metal = DrawFinish({.colour = red, .ambient = 1.0f, .metal = 1.0f, .interface = interface});
+        const auto half_paint = DrawFinish({.colour = red, .ambient = 1.0f, .interface = interface});
+        const auto mapped = DrawFinish({.colour = red, .ambient = 1.0f, .metal = 1.0f, .roughness = 1.0f, .packed = std::array<std::uint8_t, 3>{255, 128, 255}, .interface = interface});
+        const auto mapped_not = DrawFinish({.colour = red, .ambient = 1.0f, .metal = 1.0f, .roughness = 1.0f, .packed = std::array<std::uint8_t, 3>{255, 128, 0}, .interface = interface});
+        std::printf("  mapped metal %d %d, metal %d %d; mapped paint %d %d, paint %d %d\n", mapped[0], mapped[2], half_metal[0], half_metal[2], mapped_not[0],
+                    mapped_not[2], half_paint[0], half_paint[2]);
+        Check("a map's blue is how much of it is metal", std::abs(mapped[0] - half_metal[0]) <= 2 && std::abs(mapped_not[0] - half_paint[0]) <= 2 &&
+                                                              std::abs(half_metal[0] - half_paint[0]) > 10);
+        const auto shut = DrawFinish({.colour = red, .metal = 1.0f, .packed = std::array<std::uint8_t, 3>{0, 255, 255}, .interface = interface});
+        Check("its occlusion closes off what it reflects", shut[0] <= 2);
+        if (!interface) {
+            const auto by_fire = DrawFinish({.ambient = 0.0f, .metal = 1.0f, .roughness = 0.5f, .fire = true});
+            const auto by_fire_rough = DrawFinish({.ambient = 0.0f, .metal = 1.0f, .roughness = 1.0f, .fire = true});
+            const auto unlit = DrawFinish({.ambient = 0.0f, .metal = 1.0f, .roughness = 0.5f});
+            std::printf("  metal by a fire %d, rough %d, with none %d\n", by_fire[0], by_fire_rough[0], unlit[0]);
+            Check("a fire shows on metal, though it scatters none of its light", by_fire_rough[0] > 40 && unlit[0] <= 1);
+            Check("its highlight is brighter the smoother the metal", by_fire[0] > by_fire_rough[0] + 10);
+        }
+        const auto dark = DrawFinish({.ambient = 0.0f, .reflects = false, .interface = interface});
+        const auto glowing = DrawFinish({.ambient = 0.0f, .reflects = false, .emissive = std::array<std::uint8_t, 3>{0, 188, 0}, .interface = interface});
+        const auto dimmed = DrawFinish({.ambient = 0.0f, .reflects = false, .emissive = std::array<std::uint8_t, 3>{0, 188, 0}, .emitted = 0.25f, .interface = interface});
+        std::printf("  in the dark %d, its own light %d %d %d, a quarter of it %d\n", dark[1], glowing[0], glowing[1], glowing[2], dimmed[1]);
+        Check("light of its own shows in the dark, in its map's colour", dark[1] <= 1 && std::abs(glowing[1] - 188) <= 3 && glowing[0] <= 1);
+        Check("as much as its colour says", dimmed[1] > 60 && dimmed[1] < glowing[1] - 40);
     }
 
     std::printf("%s\n", g_failures == 0 ? "all passed" : "FAILURES");

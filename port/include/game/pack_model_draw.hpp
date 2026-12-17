@@ -20,6 +20,7 @@
 #include <vector>
 
 #include "data/pack_models.hpp"
+#include "render/texture_registry.hpp"
 
 namespace dc::render {
 struct Draw3DReplacement;
@@ -37,6 +38,16 @@ namespace pack_model_draw {
  */
 void Attach(const data::pack_models::Identity &identity, CFrameVu1 *frames, std::span<const std::string> names,
             std::span<const std::vector<const void *>> blocks);
+
+/**
+ * A material's maps as Noktus reads them, whichever way its glTF has them: each a file beside the model or within it, its occlusion, roughness and
+ * metal in one picture, two or none (its factors alone), its light of its own from a map or a colour. None for a plain matte one, lit as the game's
+ * models are.
+ */
+std::optional<render::PortSurfaceMaps> MapsOf(const data::pack_models::Model &model, const data::pack_models::Material &material);
+
+/** Multiplies a picture (RGBA, in the display's encoding) by a linear colour, as glTF's base colour factor is. */
+void Colour(std::vector<std::uint8_t> &rgba, const std::array<float, 4> &colour);
 
 /**
  * A pack's meshes on a frame something else draws in its place (cloth, M3 part 3), as a frame's visual's block finds them: the pack's

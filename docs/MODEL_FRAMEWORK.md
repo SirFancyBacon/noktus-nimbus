@@ -522,10 +522,10 @@ shadow models stay the game's; the pack's model is drawn on them.
   before it's lit (`EARLY`: early fragment tests) and writing no depth, by the same vertex shader, constants and jitter (`invariant
   gl_Position`), so a pixel under many leaves is lit once rather than once a leaf; the picture is the same to the pixel. Soft-edged
   cut-outs, whose edges blend, and the reflection's and the environment's draws are drawn as they come. On Wise Owl Forest's floor 1 at
-  1080p on an RTX 3070 the frame went from 4.08 to 2.82 ms (the ground pass 2.33 to 1.10). `DC_NOKTUS_PREPASS=0` draws them as they come. A material whose metallic-roughness picture is its occlusion picture (glTF's usual packing of occlusion, roughness
-  and metal in one) catches the scene's directional lights' highlights (not lamps' and fires') (Noktus's `MeshDraw::specular`: GGX, as
-  glTF's model lights a non-metal; its metal isn't drawn), at its roughness factor times the picture's green, where the light reaches it,
-  with the Surface Detail option on, as its other maps are; a roughness picture of its own isn't read. In a foliage material that picture's
+  1080p on an RTX 3070 the frame went from 4.08 to 2.82 ms (the ground pass 2.33 to 1.10). `DC_NOKTUS_PREPASS=0` draws them as they come. A generated plant's material whose metallic-roughness picture is its occlusion picture (glTF's usual packing of
+  occlusion, roughness and metal in one) catches the scene's directional lights' highlights (not lamps' and fires') (Noktus's
+  `MeshDraw::specular`: GGX, as glTF's model lights a non-metal), at its roughness factor times the picture's green, where the light reaches
+  it, with the Surface Detail option on, as its other maps are. In a foliage material that picture's
   blue is the leaf's thickness rather than its metal (plants never are; the generated plants say `metallicFactor` 0, so Blender and other
   glTF tools don't show them as metal where they're thick), read with the Surface Detail option on as the picture's green is
   (off, every leaf is lit as thin): 0 thin, light passing through it from behind and glowing through
@@ -534,6 +534,25 @@ shadow models stay the game's; the pack's model is drawn on them.
   far as its glTF scale says (1 if left out), where the maps worked out from the game's own textures tilt it half as far. A picture keeping
   export-model's `extras.game_texture` is the game's texture of that name, with its animation (blinking eyes) and any texture pack over it;
   any other picture is the pack's own pixels, repeating beyond 0 to 1 as glTF's default sampler does. `KHR_texture_transform` isn't read.
+- **Materials, whole.** A pack's model in the game's place is shaded by glTF's metallic-roughness model (`MeshDraw::reflects`), its maps
+  however the file has them (`pack_model_draw::MapsOf`): within a `.glb` or files beside it (which a higher pack's file may replace), its
+  occlusion in one picture with its roughness and metal or in one of its own, or no maps at all, its factors alone, as Blender writes a plain
+  material. It has its normal map and occlusion; its roughness and metal, a metal reflecting in its own colour and scattering no light;
+  every light's highlight, fires' and lamps' too; and what surrounds it, worked out from the scene's own lights (its sky over its horizon and
+  its ground, as bright as they light everything, and the fires and lamps near it; draw2d.frag's `Surroundings`) rather than from a picture of the place, so it's there in a
+  dungeon and a menu as in a town. A non-metal shows only part of that and
+  of its lights' highlights: the game's ambient and lights are the art's, far brighter than would light a real wood, and whole they lay on
+  dark leather as a haze. A rough one (roughness 0.4 and up) shows eight hundredths of its surroundings (`kSheen`) and a fifth of its
+  highlights (`kGlint`), measured on a pack's red wood beside the game's own model of it, in a menu and in the forest, so its colour comes out
+  nearly as strong as the game's; a polished one (0.15 and down: lacquer, glaze) three tenths and four tenths, set by eye; between, a share
+  between. A material left matte with no maps (roughness 1, metal 0, as
+  export-model writes the game's) is lit as the game's models are, its colour factor in the game's terms; any other's factor is glTF's,
+  linear. So an exported model's colour shifts as it's given a map or a finish of its own (a factor of 0.5 goes from 128 to 188 of 255): set
+  the factor again then. A material keeping a game texture (`extras.game_texture`) has that texture's own maps and none of these. These follow the Surface Detail option; off, the model keeps its colour.
+  glTF's metallic factor is 1 where a file leaves it out.
+- **Light of its own.** An emissive texture that isn't the base colour's, or an emissive colour over one, is light added to the surface
+  (`MeshDraw::emissive_map`), times its factor and `KHR_materials_emissive_strength`, glowing past white as bright as it says. A surface whose
+  emissive picture is its base colour's, as export-model writes a lamp's or a window's, is a light as the game's are.
 - **Cloth frames** (`cloth1` to `cloth3`, Toan's turban and poncho) are drawn by the cloth system: a pack's mesh on one is the cloth's
   shape where it's a grid of the cloth's size (section 8, "Packs' cloth"), and otherwise drawn on the frame beside the game's cloth.
 - **Animations.** The file's clips change the game's motions, action by action (STANDARD_MOTIONS.md section 6): an action put back

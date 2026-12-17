@@ -84,6 +84,10 @@ someone to add later, but don't cater to them.
   long way to adding back the missing highlights"): surfaces with a roughness of their own catch each light's highlight (GGX, glTF's
   non-metal): the generated plants and any pack model whose roughness is packed with its occlusion, and the grass blades, a soft sheen. The
   game's own surfaces stay without, as Stage 1 keeps their look.
+- **Pack models have every map** (the owner, 2026-12-16: "we need to have all PBR maps available to us", for items and weapons remodelled
+  with their own): glTF's whole metallic-roughness material, metal and reflections included, and emissive maps, on a model in the game's
+  place (docs/MODEL_FRAMEWORK.md, "Materials, whole"). An item remade from the game's is to match its colour as drawn (the owner,
+  2026-12-17). The generated plants and the game's own surfaces stay as they were.
 - **Models from datapacks** (the owner, 2026-12-02, each as recommended): a pack's model lies at the very path export-model writes it,
   `.glb` or `.gltf`; a joint that isn't one of the model's frames makes the model fall back in 1.0 (new bones later); a picture keeping
   export-model's game texture name binds the game's texture, so faces keep blinking and texture packs apply; shadow models stay the game's

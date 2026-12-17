@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "data/pack_models.hpp"
+#include "game/pack_model_draw.hpp"
 #include "gfx/gfx.hpp"
 #include "platform/datapacks.hpp"
 #include "tests/platform_fixture.hpp"
@@ -140,10 +141,125 @@ TEST(PackModels, MaterialsKeepTheirNormalAndOcclusionMaps) {
     EXPECT_EQ(model->materials[0].occlusion, 2u);
     EXPECT_EQ(model->materials[0].roughness, 2u) << "its roughness packed with its occlusion, glTF's way";
     EXPECT_FLOAT_EQ(model->materials[0].roughness_factor, 0.8f);
+    EXPECT_FLOAT_EQ(model->materials[0].metal_factor, 1.0f) << "glTF's, left out";
+    EXPECT_FALSE(model->materials[0].glows);
+
+    // Light of its own: from a map with or without a base picture, or its colour over one; glowing with its own picture, or by its colour with
+    // none, it's a light, as the game's are.
+    const auto glow_of = [&](std::string_view material) {
+        std::string       changed = gltf;
+        const std::size_t from = changed.find(R"("materials": [)") + 14;
+        changed.replace(from, changed.find(R"("meshes")") - from, std::string(material) + "],\n  ");
+        const auto read = Read(std::span(reinterpret_cast<const std::uint8_t *>(changed.data()), changed.size()), "vegetation/tree/crown.gltf", {}, neighbour, why);
+        EXPECT_NE(read, nullptr) << why;
+        return read ? std::pair{read->materials.at(0).glows, read->materials.at(0).look.light} : std::pair{false, false};
+    };
+    const std::pair added{true, false};
+    const std::pair light{false, true};
+    EXPECT_EQ(glow_of(R"({"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}, "emissiveTexture": {"index": 1}, "emissiveFactor": [1, 1, 1]})"), added);
+    EXPECT_EQ(glow_of(R"({"emissiveTexture": {"index": 1}, "emissiveFactor": [1, 1, 1]})"), added);
+    EXPECT_EQ(glow_of(R"({"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}, "emissiveFactor": [1, 0, 0]})"), added);
+    EXPECT_EQ(glow_of(R"({"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}, "emissiveTexture": {"index": 0}, "emissiveFactor": [1, 1, 1]})"), light);
+    EXPECT_EQ(glow_of(R"({"emissiveFactor": [1, 1, 1]})"), light);
     ASSERT_EQ(model->pictures.size(), 3u);
     EXPECT_EQ(model->pictures[1].path, "vegetation/tree/leaves_normal.png");
     EXPECT_EQ(model->pictures[2].path, "vegetation/shared/leaves_orm.png") << "from the data's root";
     EXPECT_FALSE(model->nodes[0].frame.has_value()) << "read with no frames";
+}
+
+// A material's maps as Noktus reads them, whichever way its maker's file has them: within the model or beside it, its occlusion, roughness and metal in
+// one picture or two, its factors alone, its light of its own from a map or a colour.
+TEST(PackModels, AMaterialsMapsAreWhateverWayItsFileHasThem) {
+    using dc::data::pack_models::Material;
+    using dc::data::pack_models::Model;
+    using dc::data::pack_models::Picture;
+    using dc::game::pack_model_draw::MapsOf;
+    const auto picture = [](std::uint8_t r, std::uint8_t g, std::uint8_t b, std::uint32_t side, std::string path = {}) {
+        Picture made;
+        made.width = made.height = side;
+        for (std::uint32_t i = 0; i < side * side; i++) {
+            made.rgba.insert(made.rgba.end(), {r, g, b, 255});
+        }
+        made.path = std::move(path);
+        return made;
+    };
+    Model model;
+    model.file = "pack/sword.glb";
+    model.pictures = {picture(10, 20, 30, 1), picture(128, 128, 255, 2), picture(77, 88, 99, 2), picture(200, 1, 2, 4), picture(9, 9, 9, 1, "sword/orm.png")};
+    Material plain;
+    plain.picture = 0;
+    EXPECT_FALSE(MapsOf(model, plain)) << "matte, with no maps: lit as the game's models are";
+
+    Material within = plain;
+    within.normal = 1;
+    within.occlusion = within.roughness = 2;
+    within.metal_factor = 0.5f;
+    within.roughness_factor = 0.75f;
+    auto maps = MapsOf(model, within);
+    ASSERT_TRUE(maps);
+    EXPECT_EQ(maps->normal, std::vector<std::string>{"pack/sword.glb#1"}) << "named by its place in the model";
+    ASSERT_TRUE(maps->normal_pixels && maps->occlusion_pixels) << "its pixels with it, as it's no file of its own";
+    EXPECT_EQ(maps->occlusion_pixels->rgba[0], 77);
+    EXPECT_TRUE(maps->roughness_in_occlusion && maps->reflects);
+    EXPECT_FLOAT_EQ(maps->metal, 0.5f);
+    EXPECT_FLOAT_EQ(maps->roughness, 0.75f);
+
+    Material beside = plain;
+    beside.occlusion = beside.roughness = 4;
+    maps = MapsOf(model, beside);
+    ASSERT_TRUE(maps);
+    EXPECT_EQ(maps->occlusion, std::vector<std::string>{"sword/orm.png"}) << "a file, whose picture a higher pack may replace";
+    EXPECT_FALSE(maps->occlusion_pixels);
+
+    Material apart = plain;
+    apart.occlusion = 3;
+    apart.roughness = 2;
+    maps = MapsOf(model, apart);
+    ASSERT_TRUE(maps && maps->occlusion_pixels);
+    EXPECT_EQ(maps->occlusion_pixels->width, 4u) << "at the larger one's size";
+    EXPECT_EQ(maps->occlusion_pixels->rgba.size(), 64u);
+    EXPECT_EQ(maps->occlusion_pixels->rgba[60], 200) << "its occlusion's red";
+    EXPECT_EQ(maps->occlusion_pixels->rgba[61], 88) << "its roughness's green";
+    EXPECT_EQ(maps->occlusion_pixels->rgba[62], 99) << "and blue, its metal";
+
+    Material alone = plain;
+    alone.roughness = 2;
+    maps = MapsOf(model, alone);
+    ASSERT_TRUE(maps && maps->occlusion_pixels);
+    EXPECT_EQ(maps->occlusion_pixels->rgba[0], 255) << "a metallic-roughness picture's red means nothing: nothing closed in";
+
+    Material factors;
+    factors.metal_factor = 1.0f;
+    factors.roughness_factor = 0.3f;
+    maps = MapsOf(model, factors);
+    ASSERT_TRUE(maps) << "a plain metal, its colour its factor's";
+    EXPECT_TRUE(maps->reflects && maps->occlusion.empty() && !maps->roughness_in_occlusion);
+
+    Material glowing = plain;
+    glowing.glows = true;
+    glowing.emissive = 3;
+    glowing.emissive_colour = {2.0f, 1.0f, 0.5f};
+    maps = MapsOf(model, glowing);
+    ASSERT_TRUE(maps && maps->emissive_pixels);
+    EXPECT_EQ(maps->emissive_pixels->rgba[0], 200);
+    EXPECT_FLOAT_EQ(maps->emissive_colour[0], 2.0f);
+    EXPECT_FALSE(maps->reflects);
+    glowing.emissive.reset();
+    maps = MapsOf(model, glowing);
+    ASSERT_TRUE(maps && maps->emissive_pixels);
+    EXPECT_EQ(maps->emissive_pixels->rgba[0], 255) << "its colour alone, all over";
+}
+
+// glTF's base colour factor is linear: a gold of (1, 0.77, 0.34) over white shows as (255, 227, 157).
+TEST(PackModels, AColourFactorIsLinear) {
+    std::vector<std::uint8_t> picture = {255, 255, 255, 200, 0, 128, 128, 255};
+    dc::game::pack_model_draw::Colour(picture, {1.0f, 0.77f, 0.34f, 0.5f});
+    EXPECT_EQ(picture[0], 255);
+    EXPECT_NEAR(picture[1], 227, 1);
+    EXPECT_NEAR(picture[2], 157, 1);
+    EXPECT_EQ(picture[3], 100) << "its alpha as it is";
+    EXPECT_EQ(picture[4], 0);
+    EXPECT_LT(picture[5], 128);
 }
 
 TEST(PackModels, AModelIsReadAgainstTheFrames) {

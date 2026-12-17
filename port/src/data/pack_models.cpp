@@ -164,7 +164,7 @@ std::shared_ptr<const Model> Read(std::span<const std::uint8_t> file, std::strin
         return nullptr;
     }
     Extras           extras;
-    fastgltf::Parser parser(fastgltf::Extensions::KHR_materials_unlit);
+    fastgltf::Parser parser(fastgltf::Extensions::KHR_materials_unlit | fastgltf::Extensions::KHR_materials_emissive_strength);
     parser.setExtrasParseCallback(ReadExtras);
     parser.setUserPointer(&extras);
     auto parsed = parser.loadGltf(input.get(), {}, fastgltf::Options::LoadGLBBuffers, fastgltf::Category::All & ~fastgltf::Category::Animations);
@@ -421,8 +421,18 @@ std::shared_ptr<const Model> Read(std::span<const std::uint8_t> file, std::strin
                                                                                                : model_meshes::AlphaMode::Blend;
         const bool emissive = material.emissiveTexture.has_value() || material.emissiveFactor.x() > 0.0f || material.emissiveFactor.y() > 0.0f ||
                               material.emissiveFactor.z() > 0.0f;
-        Material read;
-        read.look = model_meshes::StandardLook(mode, material.alphaCutoff, material.doubleSided, material.unlit, emissive);
+        Material   read;
+        const auto image_of = [&](std::size_t texture) { return texture < asset.textures.size() ? asset.textures[texture].imageIndex : fastgltf::Optional<std::size_t>{}; };
+        // A surface that glows with its own picture is a light, as the game's lamps are (and as export-model writes them, one without a picture by its
+        // factor alone); a map of its own, or a colour over a picture, is light added to it. Over a picture that's the game's texture, which takes no
+        // maps of the model's, it stays a light.
+        const bool with_picture = material.pbrData.baseColorTexture.has_value();
+        const auto base = with_picture ? image_of(material.pbrData.baseColorTexture->textureIndex) : fastgltf::Optional<std::size_t>{};
+        const bool games_texture = base && *base < model->pictures.size() && model->pictures[*base].game_texture;
+        const bool own_picture = with_picture && material.emissiveTexture && image_of(material.emissiveTexture->textureIndex) == base;
+        read.glows = emissive && !games_texture && !own_picture && (with_picture || material.emissiveTexture) &&
+                     (material.emissiveFactor.x() > 0.0f || material.emissiveFactor.y() > 0.0f || material.emissiveFactor.z() > 0.0f);
+        read.look = model_meshes::StandardLook(mode, material.alphaCutoff, material.doubleSided, material.unlit, emissive && !read.glows);
         if (const auto codes = extras.codes.find(m); codes != extras.codes.end()) {
             read.look = model_meshes::CodedLook(read.look, codes->second);
         }
@@ -450,6 +460,15 @@ std::shared_ptr<const Model> Read(std::span<const std::uint8_t> file, std::strin
             read.roughness = picture_of(material.pbrData.metallicRoughnessTexture->textureIndex);
         }
         read.roughness_factor = static_cast<float>(material.pbrData.roughnessFactor);
+        read.metal_factor = static_cast<float>(material.pbrData.metallicFactor);
+        if (read.glows) {
+            if (material.emissiveTexture) {
+                read.emissive = picture_of(material.emissiveTexture->textureIndex);
+            }
+            for (std::size_t c = 0; c < 3; c++) {
+                read.emissive_colour[c] = static_cast<float>(material.emissiveFactor[c]) * static_cast<float>(material.emissiveStrength);
+            }
+        }
         model->materials.push_back(std::move(read));
     }
     return model;

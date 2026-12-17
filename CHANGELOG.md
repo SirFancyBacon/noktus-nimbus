@@ -15,6 +15,11 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
   pack's own can restyle its scenes. A pack's scene can also sit over play in towns and dungeons as part of the HUD (a quest tracker,
   a counter), showing live values such as a quest's progress, the money or an item's count, or be a page of the Journal of its
   own. A scene can show the pack's own pictures (PNG or KTX2). docs/UI_FRAMEWORK.md, "Scenes from packs".
+- Mods: models from packs are drawn with every map a standard glTF material has: normal, occlusion, roughness, metal
+  (which reflects its surroundings in its own colour) and light of its own, in the world and in the weapon menu, with
+  highlights from fires and lamps as well as the sun. The maps may be inside the `.glb`, as Blender exports it, or
+  files beside it; before, those inside were ignored. A material that leaves its metallic factor out is now metal, as
+  glTF says: write 0 for one that isn't.
 - The Georama menu's Journal takes the mouse, as the battle menu's does: click a category, a topic or a page, turn the Bestiary's and
   the Fish page's pages with their arrows, and go back with the right button. The mouse wheel moves through the Journal's categories.
 
