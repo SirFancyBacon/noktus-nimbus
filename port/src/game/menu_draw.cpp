@@ -655,10 +655,20 @@ bool DrawFloorLabels(CTexture *texture, const CRect_i_ &screen, const CRect_i_ &
     return drew;
 }
 
-// The name entry's painted title, REGISTER NAME (0xAE by 0x20 at 0xC0, 0x178 of "nametemp"), in the captions' look.
+// The name entry's painted title, REGISTER NAME (0xAE by 0x20 at 0xC0, 0x178 of "nametemp"), in the captions' look. English, a language with the
+// word, or Spanish, whose picture on the disc has none there; the painted strip otherwise.
 bool DrawNameTitle(CTexture *texture, const CRect_i_ &screen, const CRect_i_ &texel, int alpha) {
     if (texture == nullptr || std::string_view(texture->name) != "nametemp" || texel.x != 0xC0 || texel.y != 0x178 ||
-        texel.width != 0xAE || texel.height != 0x20 || !LocalizeLanguageFile().starts_with("en_")) {
+        texel.width != 0xAE || texel.height != 0x20) {
+        return false;
+    }
+    const std::string language = LocalizeLanguageFile();
+    std::string       word = LocalizeText("name_entry.title", language.starts_with("es_") ? "REGISTRAR NOMBRE" : "");
+    const bool        english = word.empty() && language.starts_with("en_");
+    if (english) {
+        word = "REGISTER NAME";
+    }
+    if (word.empty()) {
         return false;
     }
     // The painted letters run from about 3 to 164 of it, their capitals from row 8 to 27.6, the words 5 pixels apart.
@@ -668,8 +678,8 @@ bool DrawNameTitle(CTexture *texture, const CRect_i_ &screen, const CRect_i_ &te
     static constexpr float kCloser = -1.6f;
     static constexpr float kEnglish[] = {kClose + 0.4f, kClose, kClose, kClose, kCloser, kCloser, kClose, 0.1f - 2 * kClose, kCloser};
     // NAME half a pixel further on than the painting's.
-    return caption::DrawTitle("REGISTER NAME", screen.x, screen.y, 3.2f, 163.7f, 8.0f * rows + 0.2f, 26.2f * rows + 1.4f, 0.1f,
-                              kEnglish, alpha);
+    return caption::DrawTitle(word, screen.x, screen.y, 3.2f, 163.7f, 8.0f * rows + 0.2f,
+                              26.2f * rows + 1.4f, english ? 0.1f : 0.35f, english ? std::span<const float>(kEnglish) : std::span<const float>{}, alpha);
 }
 
 // A painted title the game draws whole with its icon (a strip of a texture): the icon as painted, the word in the

@@ -80,6 +80,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
   back.
 - High Detail Meshes: Muska Lacka's palms that stand close together are each a palm on its own trunk, rather than two or three taken as
   one wide crown.
+- The autosave's tab on the save and load screens says AUTO, rather than "Auto" written over the painted FILE.
+- In Spanish, the name screen has its title, REGISTRAR NOMBRE; the game's own Spanish picture has none.
 - The question whether to throw away an item dropped with the mouse is in your language, in a window wide enough for it.
 - The title's flying light no longer leaves a last spark of random brightness behind it.
 - An event's colour over the picture in a dungeon reaches the bottom of the screen, rather than leaving a strip there untinted.

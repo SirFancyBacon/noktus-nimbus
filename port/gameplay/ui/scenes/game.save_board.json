@@ -8,11 +8,26 @@
     "bind": { "position": "position" },
     "children": [
       { "type": "texture_rect", "name": "plate", "picture": "retail:save", "region": [0, 0, 384, 136], "expand": true, "position": [0, 0], "size": [384, 135],
-        "bind": { "fade": "plate" } },
+        "bind": { "fade": "plate", "visible": "is_numbered" } },
+      { "type": "control", "name": "auto_plate", "position": [0, 0],
+        "bind": { "visible": "is_auto" }, "children": [
+          { "type": "texture_rect", "name": "top", "picture": "retail:save", "region": [0, 0, 384, 4], "expand": true, "position": [0, 0], "size": [384, 4],
+            "bind": { "fade": "auto_top" } },
+          { "type": "texture_rect", "name": "left", "picture": "retail:save", "region": [0, 4, 4, 28], "expand": true, "position": [0, 4], "size": [4, 28],
+            "bind": { "fade": "auto_sides" } },
+          { "type": "texture_rect", "name": "edge", "picture": "retail:save", "region": [84, 4, 10, 3], "expand": true, "position": [4, 4], "size": [80, 3],
+            "bind": { "fade": "auto_edge" } },
+          { "type": "texture_rect", "name": "tab", "picture": "retail:save", "region": [4, 32, 80, 18], "expand": true, "position": [4, 7], "size": [80, 25],
+            "bind": { "fade": "auto_tab" } },
+          { "type": "texture_rect", "name": "right", "picture": "retail:save", "region": [84, 4, 300, 28], "expand": true, "position": [84, 4], "size": [300, 28],
+            "bind": { "fade": "auto_sides" } },
+          { "type": "texture_rect", "name": "rest", "picture": "retail:save", "region": [0, 32.237037, 384, 103.762963], "expand": true, "position": [0, 32], "size": [384, 103],
+            "bind": { "fade": "auto_rest" } },
+          { "type": "caption_title", "name": "auto", "picture": "retail:save", "region": [4, 4, 80, 24], "letters": [12, 4, 62, 20], "space": 0.1, "position": [4, 4], "size": [80, 24],
+            "bind": { "text": "auto", "alpha": "words" } }
+        ] },
       { "type": "control", "name": "file", "position": [84, 8],
         "bind": { "position": "file" }, "children": [
-          { "type": "label", "name": "auto", "align": "right", "grow": { "h": "begin" }, "position": [0, -2],
-            "bind": { "visible": "is_auto", "text": "auto", "alpha": "words" } },
           { "type": "control", "name": "number", "position": [0, 0], "children": [
               { "type": "texture_rect", "name": "digit", "picture": "retail:save", "region": [136, 202, 12, 16], "expand": true, "repeat": { "over": "digits", "max": 6 }, "position": [0, 0], "size": [12, 15],
                 "bind": { "fade": "fade", "rect": "place", "region": "cell" } }

@@ -1249,7 +1249,7 @@ never by the save screen. A floor's autosave records the dungeon's map number
 town but keeps the party's status and the dungeon's event flags, and answers
 the entrance's floor list with the saved floor through `InitDunEnterMenu`'s
 otherwise unused direct mode. Its board names the dungeon's town. The load
-screen lists it first, its board reading "Auto"; loading it leaves
+screen lists it first, its board reading AUTO; loading it leaves
 `last_save` on the last numbered save. `game.autosave` (Options, Game page)
 turns it off; headless and `--jump` runs never write it.
 

@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <print>
 #include <system_error>
+#include <tuple>
 #include <utility>
 
 #include "battle_globals.hpp"
@@ -609,7 +610,8 @@ void SetSaveDigits(ui::node::ScreenValues &values, const std::string &over, int 
 // provides has a "!" after its number.
 void SetSaveBoard(ui::node::ScreenValues &values, const std::string &under, const SAVEDATA_INFO &info, int y, int alpha) {
     const auto fade = [y, alpha](int row, int height) { return SaveBoardFade(y + row, height, alpha); };
-    values.Set(under + "plate", fade(0, 0x88));
+    const ui::node::Vec2 plate = fade(0, 0x88);
+    values.Set(under + "plate", plate);
 
     int file_x = 0x54;
 #ifdef PAL
@@ -626,9 +628,17 @@ void SetSaveBoard(ui::node::ScreenValues &values, const std::string &under, cons
         SetSaveDigits(values, under + "digits", info.file_no, y + 8, file);
     } else {
         values.Set(under + "digits", 0.0);
-        values.Set(under + "auto", LocalizeText("save.autosave", "Auto"));
+        // In place of the painted FILE, which leaves no room beside it: the plate in pieces, its tab of the plain stone under the word.
+        values.Set(under + "auto", LocalizeText("save.autosave", "AUTO"));
+        // Each piece shows the stretch of the whole plate's fade its rows have of the plate's 135.
+        for (const auto &[piece, top, bottom] : {std::tuple{"auto_top", 0, 4}, std::tuple{"auto_sides", 4, 32}, std::tuple{"auto_edge", 4, 7},
+                                                 std::tuple{"auto_tab", 7, 32}, std::tuple{"auto_rest", 32, 135}}) {
+            const auto at_row = [&plate](int row) { return plate.x + (plate.y - plate.x) * static_cast<float>(row) / 135.0f; };
+            values.Set(under + piece, ui::node::Vec2{at_row(top), at_row(bottom)});
+        }
     }
     values.Set(under + "is_auto", is_auto);
+    values.Set(under + "is_numbered", !is_auto);
     // Its text given only where it shows: laying one out draws on the game's random numbers.
     const bool is_missing = std::ranges::contains(SaveSlots.missing, info.file_no);
     values.Set(under + "is_missing", is_missing);

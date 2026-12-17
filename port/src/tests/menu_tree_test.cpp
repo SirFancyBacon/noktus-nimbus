@@ -17,6 +17,7 @@
 #include <iterator>
 #include <map>
 #include <memory>
+#include <ranges>
 #include <set>
 #include <span>
 #include <string>
@@ -8730,11 +8731,12 @@ TEST(MenuTree, TheShippedFishingListsDrawWhatRetailDrew) {
 }
 
 // The save screen's boards as shipped, at every row they scroll through: saves of every kind (the autosave, numbers of one digit to three, names, towns,
-// times, parties), and an empty slot's, against the functions they were drawn with before, word for word.
+// times, parties), and an empty slot's, against the functions they were drawn with before, word for word; but for the autosave's tab, which says AUTO
+// on plain stone in place of the painted FILE (its "Auto" ran over that word).
 TEST(MenuTree, TheShippedSaveBoardsDrawWhatRetailDrew) {
     ReadShipped("game.save_board.json");
     ReadShipped("game.save_new.json");
-    const auto same = [](const std::function<void(Control &)> &was, GameScreen &now) {
+    const auto same = [](const std::function<void(Control &)> &was, GameScreen &now, bool autosave = false) {
         RecordingCanvas before;
         RecordingCanvas after;
         {
@@ -8748,6 +8750,13 @@ TEST(MenuTree, TheShippedSaveBoardsDrawWhatRetailDrew) {
         {
             const game::ScopedTreeCanvas set(after);
             game::DrawGameScreen(now);
+        }
+        if (autosave) {
+            // From the name or the first digit of the play time on, all as it was.
+            const auto past_tab = [](const RecordingCanvas::Op &op) { return op.source.w == 22.0f || op.source.w == 12.0f; };
+            after.ops.erase(after.ops.begin(), std::ranges::find_if(after.ops, past_tab));
+            before.ops.erase(before.ops.begin(), std::ranges::find_if(before.ops, past_tab));
+            ASSERT_FALSE(before.ops.empty());
         }
         ASSERT_EQ(after.ops.size(), before.ops.size());
         for (std::size_t i = 0; i < before.ops.size(); i++) {
@@ -8779,7 +8788,7 @@ TEST(MenuTree, TheShippedSaveBoardsDrawWhatRetailDrew) {
                 info.party_size = std::array<int, 6>{0, 1, 3, 4, 6, 2}[static_cast<std::size_t>(kind)];
                 board.Values().Set("position", Vec2{140.0f, static_cast<float>(y)});
                 game::SetSaveBoard(board.Values(), "", info, y, alpha);
-                same([&](Control &parent) { game::RetailSave::AddSaveBoard(parent, &info, 140, y, alpha); }, board);
+                same([&](Control &parent) { game::RetailSave::AddSaveBoard(parent, &info, 140, y, alpha); }, board, info.file_no <= 0);
                 drawn++;
                 if (HasFatalFailure()) {
                     FAIL() << "kind " << kind << " alpha " << alpha;
@@ -8795,6 +8804,71 @@ TEST(MenuTree, TheShippedSaveBoardsDrawWhatRetailDrew) {
         }
     }
     EXPECT_GT(drawn, 7000);
+}
+
+// The autosave's plate, in pieces: they cover it once over with none of the painted FILE, PARTIE, DATEI or ARCHIVO, and the word stands on the tab.
+TEST(MenuTree, TheAutosavesBoardHasNoPaintedWordUnderItsOwn) {
+    ReadShipped("game.save_board.json");
+    GameScreen          board("game:save_board");
+    game::SAVEDATA_INFO info{};
+    info.file_no = -1;
+    board.Values().Set("position", Vec2{0.0f, 160.0f});
+    game::SetSaveBoard(board.Values(), "", info, 160, 0x80);
+    RecordingCanvas drawn;
+    {
+        const game::ScopedTreeCanvas set(drawn);
+        game::DrawGameScreen(board);
+    }
+    const auto meet = [](const Rect2 &a, const Rect2 &b) { return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h; };
+    constexpr Rect2 kPaintedWord{5.0f, 4.0f, 78.0f, 27.0f};
+    constexpr std::size_t kPieces = 6;
+    ASSERT_GE(drawn.ops.size(), kPieces);
+    float area = 0.0f;
+    for (std::size_t i = 0; i < kPieces; i++) {
+        SCOPED_TRACE(i);
+        const RecordingCanvas::Op &piece = drawn.ops[i];
+        EXPECT_FALSE(meet(piece.source, kPaintedWord));
+        area += piece.rect.w * piece.rect.h;
+        for (std::size_t other = 0; other < i; other++) {
+            EXPECT_FALSE(meet(piece.rect, drawn.ops[other].rect)) << other;
+        }
+    }
+    EXPECT_EQ(area, 384.0f * 135.0f);
+    // Where the board crosses the rows it fades in, each piece shows what the whole plate would there.
+    GameScreen whole("game:save_board");
+    for (int y = -150; y < 480; y += 7) {
+        SCOPED_TRACE(y);
+        const auto plate_of = [y](GameScreen &screen, int file_no) {
+            game::SAVEDATA_INFO save{};
+            save.file_no = file_no;
+            screen.Values().Set("position", Vec2{0.0f, 0.0f});
+            game::SetSaveBoard(screen.Values(), "", save, y, 0x80);
+            RecordingCanvas canvas;
+            const game::ScopedTreeCanvas set(canvas);
+            game::DrawGameScreen(screen);
+            return canvas.ops;
+        };
+        const auto numbered = plate_of(whole, 3);
+        ASSERT_FALSE(numbered.empty());
+        const float top = numbered[0].corners.top_left.a;
+        const float bottom = numbered[0].corners.bottom_right.a;
+        const auto  pieces = plate_of(board, -1);
+        ASSERT_GE(pieces.size(), kPieces);
+        for (const RecordingCanvas::Op &piece : pieces | std::views::take(kPieces)) {
+            EXPECT_NEAR(piece.corners.top_left.a, top + (bottom - top) * piece.rect.y / 135.0f, 1e-4f);
+            EXPECT_NEAR(piece.corners.bottom_right.a, top + (bottom - top) * (piece.rect.y + piece.rect.h) / 135.0f, 1e-4f);
+        }
+    }
+
+    info.file_no = 3;
+    game::SetSaveBoard(board.Values(), "", info, 160, 0x80);
+    RecordingCanvas numbered;
+    {
+        const game::ScopedTreeCanvas set(numbered);
+        game::DrawGameScreen(board);
+    }
+    ASSERT_FALSE(numbered.ops.empty());
+    EXPECT_EQ(numbered.ops[0].source, (Rect2{0.0f, 0.0f, 384.0f, 136.0f}));
 }
 
 // The save and load screen as shipped: its parts and places where its code had them, and the board the mouse finds where the board is drawn.
