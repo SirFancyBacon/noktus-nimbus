@@ -207,24 +207,68 @@ std::shared_ptr<const Model> Read(std::span<const std::uint8_t> file, std::strin
 
     auto model = std::make_shared<Model>();
     model->file = std::string(path);
-    std::map<std::string, std::size_t> frame_of;
+    // The frames of each name, in the model's order. A name can be two frames' (the Tall Hammer's w10 is its own parent's name), the outer
+    // first, as the game lists a frame before its children.
+    std::map<std::string, std::vector<std::size_t>> frames_named;
     for (std::size_t f = 0; f < frames.size(); f++) {
         // The game never places a func_ object (LoadMDSFile skips it): no mesh can stand there.
         if (!std::string_view(frames[f]).starts_with("func_")) {
-            frame_of.try_emplace(Stem(frames[f]), f);
+            frames_named[Stem(frames[f])].push_back(f);
         }
     }
     model->nodes.resize(asset.nodes.size());
+    // Each node's name as written, but for Blender's ".001": Blender keeps no two objects of one name, so the second w10 is w10.001 (and
+    // a second shear helper w10.rotation.001). A name ending so is read without it where that is a frame's and the whole isn't.
+    std::vector<std::string> written(asset.nodes.size());
+    for (std::size_t n = 0; n < asset.nodes.size(); n++) {
+        written[n] = std::string(asset.nodes[n].name);
+        const std::size_t dot = written[n].rfind('.');
+        if (dot != std::string::npos && written[n].size() - dot == 4 &&
+            std::all_of(written[n].begin() + static_cast<std::ptrdiff_t>(dot) + 1, written[n].end(), [](char c) { return c >= '0' && c <= '9'; }) &&
+            !frames_named.contains(Stem(written[n])) && frames_named.contains(Stem(std::string_view(written[n]).substr(0, dot)))) {
+            written[n].resize(dot);
+        }
+    }
     for (std::size_t n = 0; n < asset.nodes.size(); n++) {
         Node &node = model->nodes[n];
-        node.name = Stem(std::string_view(asset.nodes[n].name));
+        node.name = Stem(written[n]);
         node.local = Columns(fastgltf::getLocalTransformMatrix(asset.nodes[n]));
-        if (const auto frame = frame_of.find(node.name); frame != frame_of.end()) {
-            node.frame = frame->second;
-        }
         for (const std::size_t child : asset.nodes[n].children) {
             if (child < model->nodes.size()) {
                 model->nodes[child].parent = static_cast<int>(n);
+            }
+        }
+    }
+    // Nodes of a name take that name's frames outer to inner: by how deep each lies, then in the file's order. One more than there are
+    // frames of its name takes the outermost.
+    std::map<std::string, std::vector<std::size_t>> nodes_named;
+    std::vector<std::size_t>                         depth(model->nodes.size(), 0);
+    for (std::size_t n = 0; n < model->nodes.size(); n++) {
+        for (int above = model->nodes[n].parent; above >= 0 && depth[n] < model->nodes.size(); above = model->nodes[static_cast<std::size_t>(above)].parent) {
+            depth[n]++;
+        }
+        if (frames_named.contains(model->nodes[n].name) && !std::string_view(written[n]).ends_with(".rotation")) {
+            nodes_named[model->nodes[n].name].push_back(n);
+        }
+    }
+    for (auto &[name, nodes] : nodes_named) {
+        std::ranges::stable_sort(nodes, [&](std::size_t a, std::size_t b) { return depth[a] < depth[b]; });
+        const std::vector<std::size_t> &named = frames_named.at(name);
+        for (std::size_t k = 0; k < nodes.size(); k++) {
+            model->nodes[nodes[k]].frame = named[k < named.size() ? k : 0];
+        }
+    }
+    // A shear helper stands for the frame of the node of its name it lies under (or the outermost of its name).
+    for (std::size_t n = 0; n < model->nodes.size(); n++) {
+        Node &node = model->nodes[n];
+        if (!std::string_view(written[n]).ends_with(".rotation") || !frames_named.contains(node.name)) {
+            continue;
+        }
+        node.frame = frames_named.at(node.name).front();
+        for (int above = node.parent; above >= 0; above = model->nodes[static_cast<std::size_t>(above)].parent) {
+            if (model->nodes[static_cast<std::size_t>(above)].name == node.name && model->nodes[static_cast<std::size_t>(above)].frame) {
+                node.frame = model->nodes[static_cast<std::size_t>(above)].frame;
+                break;
             }
         }
     }

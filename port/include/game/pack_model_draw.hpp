@@ -50,6 +50,12 @@ std::optional<render::PortSurfaceMaps> MapsOf(const data::pack_models::Model &mo
 void Colour(std::vector<std::uint8_t> &rgba, const std::array<float, 4> &colour);
 
 /**
+ * An order of a skin's joints in which each comes after its parent (`parents`: each joint's parent among them, -1 for none), as the renderer
+ * takes them: a glTF skin may list them in any order. A list already so is kept as it is; another is ordered by how deep each lies.
+ */
+std::vector<std::size_t> ParentFirst(std::span<const std::int32_t> parents);
+
+/**
  * A pack's meshes on a frame something else draws in its place (cloth, M3 part 3), as a frame's visual's block finds them: the pack's
  * drawing of the frame (`drawing`, which keeps the rest alive and draws the meshes given the frame's world matrix), and where they're one
  * mesh of one primitive, unskinned (`lone`), its vertices in the frame's space and its picture. None where the frame has no pack mesh.

@@ -10,6 +10,7 @@
 #include <format>
 #include <fstream>
 #include <iterator>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -297,6 +298,71 @@ TEST(PackModels, AShearHelperIsItsFrame) {
     ASSERT_NE(model, nullptr) << why;
     EXPECT_EQ(model->nodes[2].frame, 1u);
     EXPECT_EQ(model->skins[0].frames, (std::vector<std::size_t>{0, 1}));
+}
+
+// A triangle on the last of `nodes` (glTF nodes, JSON), read against `frames`.
+std::shared_ptr<const dc::data::pack_models::Model> Triangle(std::string_view nodes, std::span<const std::string> frames, std::string &why) {
+    std::vector<std::uint8_t> bin(72 + 6);
+    const std::array<float, 18> attributes = {0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1};
+    std::memcpy(bin.data(), attributes.data(), sizeof(attributes));
+    const std::array<std::uint16_t, 3> indices = {0, 1, 2};
+    std::memcpy(bin.data() + 72, indices.data(), sizeof(indices));
+    const std::string gltf = std::format(R"({{
+  "asset": {{"version": "2.0"}},
+  "buffers": [{{"uri": "model.bin", "byteLength": {}}}],
+  "bufferViews": [{{"buffer": 0, "byteOffset": 0, "byteLength": 36}}, {{"buffer": 0, "byteOffset": 36, "byteLength": 36}},
+                  {{"buffer": 0, "byteOffset": 72, "byteLength": 6}}],
+  "accessors": [{{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3", "min": [0, 0, 0], "max": [1, 1, 0]}},
+                {{"bufferView": 1, "componentType": 5126, "count": 3, "type": "VEC3"}},
+                {{"bufferView": 2, "componentType": 5123, "count": 3, "type": "SCALAR"}}],
+  "meshes": [{{"primitives": [{{"attributes": {{"POSITION": 0, "NORMAL": 1}}, "indices": 2}}]}}],
+  "nodes": {}, "scenes": [{{"nodes": [0]}}], "scene": 0
+}})",
+                                         bin.size(), nodes);
+    const auto neighbour = [&](std::string_view path, std::vector<std::uint8_t> &bytes) {
+        bytes = bin;
+        return path == "weapon/model.bin";
+    };
+    return Read(std::span(reinterpret_cast<const std::uint8_t *>(gltf.data()), gltf.size()), "weapon/w10.gltf", frames, neighbour, why);
+}
+
+// Two frames of one name, the one inside the other (the Tall Hammer's w10, under a w10 that turns it half round as it does): a node of
+// that name under another takes the inner frame, so the mesh there is drawn where the game draws its own, also as Blender renames it
+// (w10.001). A shear helper takes the frame of the node of its name it lies under.
+TEST(PackModels, NodesOfOneNameTakeItsFramesOuterToInner) {
+    const std::array<std::string, 3> frames = {"w10", "w10__m", "dcol3"};
+    std::string                      why;
+    const auto model = Triangle(R"([{"name": "w10", "children": [1]}, {"name": "w10__m", "children": [2]}, {"name": "dcol3", "children": [3]},
+                                   {"name": "w10", "mesh": 0}])",
+                                frames, why);
+    ASSERT_NE(model, nullptr) << why;
+    EXPECT_EQ(model->nodes[0].frame, 0u);
+    EXPECT_EQ(model->nodes[1].frame, 1u) << "the inner frame of the name, not the first";
+    EXPECT_EQ(model->nodes[2].frame, 2u);
+    EXPECT_EQ(model->nodes[3].frame, 0u) << "more nodes of a name than frames: the outermost";
+    const auto sheared = Triangle(R"([{"name": "w10", "children": [1]}, {"name": "w10", "children": [2]}, {"name": "w10.rotation", "mesh": 0}])",
+                                  frames, why);
+    ASSERT_NE(sheared, nullptr) << why;
+    EXPECT_EQ(sheared->nodes[1].frame, 1u);
+    EXPECT_EQ(sheared->nodes[2].frame, 1u) << "a shear helper is the frame of its namesake above it";
+    const auto blender = Triangle(R"([{"name": "w10", "children": [1]}, {"name": "w10.001", "mesh": 0}])", frames, why);
+    ASSERT_NE(blender, nullptr) << why;
+    EXPECT_EQ(blender->nodes[1].frame, 1u) << "Blender's .001 on the second of a name, which it won't keep twice";
+    const auto helper = Triangle(R"([{"name": "w10", "children": [1]}, {"name": "w10.001", "children": [2]}, {"name": "w10.rotation.001", "mesh": 0}])",
+                                 frames, why);
+    ASSERT_NE(helper, nullptr) << why;
+    EXPECT_EQ(helper->nodes[2].frame, 1u) << "a shear helper Blender renamed";
+}
+
+// A skin's joints listed before their parents (as the game's Flamingo and Matador export them) are drawn parent first, as the renderer
+// takes them; joints already so keep their order.
+TEST(PackModels, JointsAreOrderedParentFirst) {
+    using dc::game::pack_model_draw::ParentFirst;
+    EXPECT_EQ(ParentFirst(std::vector<std::int32_t>{1, -1, 0}), (std::vector<std::size_t>{1, 0, 2}));
+    EXPECT_EQ(ParentFirst(std::vector<std::int32_t>{-1, 0, 1, 0}), (std::vector<std::size_t>{0, 1, 2, 3})) << "already parent first";
+    EXPECT_EQ(ParentFirst(std::vector<std::int32_t>{-1, 3, 1, 0}), (std::vector<std::size_t>{0, 3, 1, 2}));
+    EXPECT_EQ(ParentFirst(std::vector<std::int32_t>{-1, 0, 0}), (std::vector<std::size_t>{0, 1, 2}));
+    EXPECT_EQ(ParentFirst(std::vector<std::int32_t>{2, 2, -1}), (std::vector<std::size_t>{2, 0, 1}));
 }
 
 TEST(PackModels, AJointNoFrameIsMakesItFallBack) {

@@ -501,9 +501,16 @@ shadow models stay the game's; the pack's model is drawn on them.
   (its name before `__`, ASCII case aside, the converter's shear helper `<frame>.rotation` standing for its frame; a `func_` object,
   which the game never places, is no frame; a new bone makes the model fall back, in 1.0); at most 8 joints a vertex; pictures PNG, at
   most 4096 a side; at most a million vertices. A `.gltf`'s buffers and pictures come from its own pack. Failing any, the game draws its own model and the log says the file and why.
+- **Frames of one name.** A model may have two frames of one name, one inside the other (the Tall Hammer's `w10` under a `w10`, each
+  turning it half round, so the two cancel). The nodes of that name take its frames outer to inner, by how deep each lies in the glTF
+  and then in the file's order; one more than there are frames of its name takes the outermost, and a shear helper takes the frame of
+  the node of its name it lies under. Blender's renaming of the second of a name (`w10.001`, `w10.rotation.001`) is read as the name.
+  Before, every node of the name took the first frame, and the hammer drew upside down.
 - **Drawing** (`game/pack_model_draw.hpp`). A mesh on a node named as a frame with a mesh of its own draws as that frame does, shown and
   hidden with it; a skinned one is posed from the frames its joints are, each joint the drawing frame's world inverted times the joint
-  frame's world, Noktus applying the pack's inverse binds. Every other mesh (a hat on the head's joint, a body on a node of its own) draws
+  frame's world, Noktus applying the pack's inverse binds. A skin's joints may come in any order glTF allows: where one comes
+  before its parent they're ordered by how deep each lies, as the renderer takes them, and the vertices told (the game's own
+  Flamingo and Matador, exported, list a joint before its parent, and vanished when packed). Every other mesh (a hat on the head's joint, a body on a node of its own) draws
   with the model's first mesh frame, skinned, a rigid one carried wholly by the frame nearest above its node.
 - **Finished as the game's own.** A pack's model is finished as the game finishes every visual it builds (`game/visual_finish.hpp`):
   textures spanned edge to edge where their coordinates stop a texel short, Matataki's ground in world coordinates, and over a rigid mesh

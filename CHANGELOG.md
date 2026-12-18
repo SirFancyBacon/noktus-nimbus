@@ -79,6 +79,9 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Fixed
 
+- Mods: a pack's model of the Tall Hammer, whose file has two frames named alike, is drawn the right way up; before, it was upside
+  down. A pack's skinned model listing a joint before its parent (the game's own Flamingo and Matador, exported) is drawn; before, it
+  was left out.
 - With the mouse on the save and load lists, the save under the pointer is the one chosen, wherever the list has scrolled, rather than one
   further down the list.
 - Mods: a quest document's page followed by `"back"` now shows, over the page it goes back to; it was dropped as the conversation went

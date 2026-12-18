@@ -12,6 +12,7 @@
 #include <optional>
 #include <print>
 #include <string>
+#include <span>
 #include <string_view>
 #include <utility>
 
@@ -186,6 +187,23 @@ void UvScale(const render::Draw3DStrip &strip, float &su, float &sv) {
     }
 }
 
+// Each joint's parent among the joints: its frame's parent, where that is a joint too.
+std::vector<std::int32_t> JointParents(std::span<const std::size_t> joints, const CFrameVu1 *frames, std::size_t frame_count) {
+    std::vector<std::int32_t> parents;
+    for (const std::size_t frame : joints) {
+        std::int32_t  parent = -1;
+        const CFrame *above = frame < frame_count && frames[frame].reference == 0 ? frames[frame].parent : nullptr;
+        for (std::size_t j = 0; above != nullptr && j < joints.size(); j++) {
+            if (joints[j] < frame_count && static_cast<const CFrame *>(&frames[joints[j]]) == above) {
+                parent = static_cast<std::int32_t>(j);
+                break;
+            }
+        }
+        parents.push_back(parent);
+    }
+    return parents;
+}
+
 // uvs_as_drawn: a game texture's uvs given as the game draws them (a game mesh's own), not as its model holds them, to be scaled.
 std::unique_ptr<Piece> Build(const Model &model, std::size_t m, Kind kind, const std::vector<Matrix> &rest, const Pictures &pictures,
                              CFrameVu1 *frames, std::size_t frame_count, bool uvs_as_drawn = false) {
@@ -196,10 +214,24 @@ std::unique_ptr<Piece> Build(const Model &model, std::size_t m, Kind kind, const
     std::vector<render::SkinWeights> weights;
     // Carried: the mesh in the model's space at rest, bound wholly to the frame nearest above its node.
     Matrix                         carry = kIdentity;
+    std::vector<std::uint16_t>     renumber; // a skin's joint as the vertices name it, to where it stands now
     if (kind == Kind::Skinned) {
         const data::pack_models::Skin &skin = model.skins[*mesh.skin];
         piece->joints = skin.frames;
         binds.assign(skin.inverse_binds.begin(), skin.inverse_binds.end());
+        // Parent first, as the renderer takes them (the game's own Flamingo and Matador, exported, list a joint before its parent); the
+        // vertices are told where their joints went.
+        const std::vector<std::size_t> order = ParentFirst(JointParents(piece->joints, frames, frame_count));
+        renumber.resize(order.size());
+        std::vector<std::size_t>     joints(order.size());
+        std::vector<render::Matrix4> placed(order.size());
+        for (std::size_t j = 0; j < order.size(); j++) {
+            joints[j] = piece->joints[order[j]];
+            placed[j] = binds[order[j]];
+            renumber[order[j]] = static_cast<std::uint16_t>(j);
+        }
+        piece->joints = std::move(joints);
+        binds = std::move(placed);
     } else if (kind == Kind::Carried) {
         carry = rest[mesh.node];
         int above = static_cast<int>(mesh.node);
@@ -277,6 +309,9 @@ std::unique_ptr<Piece> Build(const Model &model, std::size_t m, Kind kind, const
             if (kind == Kind::Skinned) {
                 render::SkinWeights weight;
                 weight.joints = primitive.joints[v];
+                for (std::uint16_t &joint : weight.joints) {
+                    joint = joint < renumber.size() ? renumber[joint] : joint;
+                }
                 weight.weights = primitive.weights[v];
                 weights.push_back(weight);
             } else if (kind == Kind::Carried) {
@@ -301,19 +336,8 @@ std::unique_ptr<Piece> Build(const Model &model, std::size_t m, Kind kind, const
     visual.keep_indices = !piece->joints.empty();
     render::Draw3DFinishVisual(visual);
     if (!piece->joints.empty()) {
-        // Joints interpolate about their parents between ticks: each joint's frame's parent, where that is a joint too.
-        std::vector<std::int32_t> parents;
-        for (const std::size_t frame : piece->joints) {
-            std::int32_t parent = -1;
-            const CFrame *above = frames[frame].reference == 0 ? frames[frame].parent : nullptr;
-            for (std::size_t j = 0; above != nullptr && j < piece->joints.size(); j++) {
-                if (piece->joints[j] < frame_count && static_cast<const CFrame *>(&frames[piece->joints[j]]) == above) {
-                    parent = static_cast<std::int32_t>(j);
-                    break;
-                }
-            }
-            parents.push_back(parent);
-        }
+        // Joints interpolate about their parents between ticks.
+        const std::vector<std::int32_t> parents = JointParents(piece->joints, frames, frame_count);
         if (!render::SkinMesh(visual.mesh, visual.vertices, visual.kept_indices, weights, binds, parents)) {
             std::println(stderr, "datapacks: {}: a mesh can't be skinned; it's left out", model.file);
             render::Draw3DReleaseVisual(visual);
@@ -391,6 +415,27 @@ std::shared_ptr<const render::PortSurfaceMaps::Pixels> Packed(const data::pack_m
 }
 
 } // namespace
+
+std::vector<std::size_t> ParentFirst(std::span<const std::int32_t> parents) {
+    const std::size_t        count = parents.size();
+    std::vector<std::size_t> order(count);
+    for (std::size_t j = 0; j < count; j++) {
+        order[j] = j;
+    }
+    if (std::ranges::all_of(order, [&](std::size_t j) { return parents[j] < static_cast<std::int32_t>(j); })) {
+        return order;
+    }
+    std::vector<std::size_t> depth(count, 0);
+    for (std::size_t j = 0; j < count; j++) {
+        // A parent outside the list, or a loop (which glTF forbids), ends the walk.
+        for (std::int32_t above = parents[j]; above >= 0 && static_cast<std::size_t>(above) < count && depth[j] < count;
+             above = parents[static_cast<std::size_t>(above)]) {
+            depth[j]++;
+        }
+    }
+    std::ranges::stable_sort(order, [&](std::size_t a, std::size_t b) { return depth[a] < depth[b]; });
+    return order;
+}
 
 void Colour(std::vector<std::uint8_t> &rgba, const std::array<float, 4> &colour) {
     if (colour == std::array<float, 4>{1.0f, 1.0f, 1.0f, 1.0f}) {
