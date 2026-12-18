@@ -12,6 +12,7 @@ namespace {
 
 using noktus::packs::DefaultsSeen;
 using noktus::packs::NewDefaults;
+using noktus::packs::RenamedAway;
 using noktus::packs::WithRenames;
 using Names = std::vector<std::string>;
 
@@ -75,6 +76,18 @@ TEST(PackList, ARenamedPackIsReadByItsNewNameInItsPlace) {
     // Without renames, a list is as it was.
     const auto as_is = nlohmann::json::parse(R"({"load_order":["plants"]})");
     EXPECT_EQ(WithRenames(as_is, kShipped), as_is);
+}
+
+TEST(PackList, AFolderByARenamedPacksOldNameIsNoLongerTheGames) {
+    const auto shipped = nlohmann::json::parse(R"({"load_order":["qol","meshes"],"renamed":{"plants":"meshes"}})");
+    EXPECT_TRUE(RenamedAway(shipped, "plants"));
+    // The new name, any other pack, and the renamed one's target are the game's.
+    EXPECT_FALSE(RenamedAway(shipped, "meshes"));
+    EXPECT_FALSE(RenamedAway(shipped, "qol"));
+    // Without renames, or a list at all, nothing is.
+    EXPECT_FALSE(RenamedAway(kShipped, "plants"));
+    EXPECT_FALSE(RenamedAway(nlohmann::json(), "plants"));
+    EXPECT_FALSE(RenamedAway(nlohmann::json::parse(R"({"renamed":["plants"]})"), "plants"));
 }
 
 } // namespace

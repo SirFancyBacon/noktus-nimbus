@@ -567,5 +567,6 @@ make its own crowns, or other trees' rules, as one document replacing the pack's
 ## Turning it on
 
 On by default. A player whose pack list predates it has it turned on once (docs/ITEM_FRAMEWORK.md, "Datapacks"), and a list naming
-`generated_vegetation` reads as naming `high_detail_meshes`. Turned off and on in the launcher's Mods page, or in
+`generated_vegetation` reads as naming `high_detail_meshes`. An older copy's `assets/datapacks/generated_vegetation`, left where a
+newer one is unpacked over it, isn't listed in the launcher (a folder of the player's own by that name is). Turned off and on in the launcher's Mods page, or in
 `datapacks/datapacks.json` beside the data (port/datapacks/README.md).

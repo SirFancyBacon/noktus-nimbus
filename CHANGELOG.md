@@ -86,6 +86,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Fixed
 
+- The launcher no longer lists a second, switched-off Generated Vegetation pack when this version is unpacked over rc.5's folder: the old
+  pack left behind is High Detail Meshes under its old name, and isn't listed.
 - The game no longer writes the original's debug lines to its log on every hit on a monster and every kill, and as a floor's key and
   its bees are set up.
 - A motion that jumps or loops to a frame its keys don't reach no longer reads past the end of its keys, and one jumping back to its

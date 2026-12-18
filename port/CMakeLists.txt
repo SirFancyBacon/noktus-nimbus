@@ -251,9 +251,10 @@ install(DIRECTORY glyphs/ DESTINATION ${CMAKE_INSTALL_BINDIR}/glyphs)
 
 # The packs the game ships (port/datapacks/README.md): assets/datapacks beside the executable, with the list of
 # those on until a player chooses in datapacks/datapacks.json (Quality of Life and High Detail Meshes; Enhanced
-# fishing is off). The
-# packages carry assets/ already.
+# fishing is off). The packages carry assets/ already. Cleared first, as tools/release.sh packages the folder: a pack
+# since renamed or dropped isn't left in it.
 add_custom_target(dc_datapacks
+    COMMAND ${CMAKE_COMMAND} -E rm -rf $<TARGET_FILE_DIR:darkcloud>/assets/datapacks
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/datapacks/enhanced_fishing
             $<TARGET_FILE_DIR:darkcloud>/assets/datapacks/enhanced_fishing
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/datapacks/qol

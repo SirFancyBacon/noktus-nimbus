@@ -105,6 +105,17 @@ PackList ReadPacks(const Places &places) {
     std::map<std::string, Pack> found;
     Gather(places.packs, false, found);
     Gather(places.shipped_packs, true, found);
+    // A game folder unpacked over an older copy keeps the older copy's packs since renamed, which the game never loads: not listed,
+    // but for the player's own folder by that name, which stays theirs and isn't a copy of one the game has.
+    const nlohmann::json shipped_list = ReadJson(places.shipped_packs / "datapacks.json");
+    std::erase_if(found, [&](auto &entry) {
+        Pack &pack = entry.second;
+        if (!pack.shipped || !noktus::packs::RenamedAway(shipped_list, entry.first)) {
+            return false;
+        }
+        pack.shipped = false;
+        return !pack.player;
+    });
 
     std::vector<std::string> order;
     std::error_code          error;

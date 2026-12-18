@@ -8,7 +8,8 @@
 // stays off; one since dropped from the game's list stays recorded, and isn't offered again should it come back. A list
 // written before lists recorded that has been offered the defaults the game's own list names in
 // "defaults_seen_by_older_lists", or every default if it names none. A pack the game renames is read by its new name in the
-// player's list (WithRenames). The game and the launcher both ask this, so the launcher shows what the game loads.
+// player's list (WithRenames), and a folder of the game's by the old name, left by an older copy, isn't listed (RenamedAway).
+// The game and the launcher both ask this, so the launcher shows what the game loads.
 
 #include <nlohmann/json.hpp>
 
@@ -113,6 +114,16 @@ inline std::vector<std::string> DefaultsSeen(const nlohmann::json &player, const
         }
     }
     return seen;
+}
+
+/**
+ * Whether a folder by this name among the game's own packs is one the game has renamed (its own list's "renamed" names it as
+ * an old name): left behind by an older copy unpacked over this one, it isn't one of the game's packs now, and a list naming it
+ * loads the new one.
+ */
+inline bool RenamedAway(const nlohmann::json &shipped, const std::string &folder) {
+    const auto renamed = shipped.is_object() ? shipped.find("renamed") : shipped.end();
+    return renamed != shipped.end() && renamed->is_object() && renamed->contains(folder);
 }
 
 } // namespace noktus::packs
