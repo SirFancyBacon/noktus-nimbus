@@ -1108,6 +1108,7 @@ bool Prepare(Mirror &mirror, const gfx::MeshConstants &constants, const gfx::Tex
             const std::array<float, 3> &colour = detailed->second.maps->emissive_colour;
             scene.draw.emissive_map = detailed->second.emissive;
             scene.draw.emissive_map_color = {colour[0], colour[1], colour[2], 1.0f};
+            scene.draw.emissive_motion = detailed->second.maps->emissive_motion;
         }
         if (detailed != mirror.detailed.end() && surface_detail::Wanted()) {
             MakeMaps(mirror, detailed->second);
@@ -1126,6 +1127,7 @@ bool Prepare(Mirror &mirror, const gfx::MeshConstants &constants, const gfx::Tex
                 scene.draw.roughness = detailed->second.maps->roughness;
                 scene.draw.reflects = true;
                 scene.draw.metal = detailed->second.maps->metal;
+                scene.draw.see_through = detailed->second.maps->see_through;
             }
         }
     }

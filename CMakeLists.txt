@@ -355,6 +355,10 @@ if(NOKTUS_TESTS)
     target_link_libraries(noktus_motion PRIVATE noktus)
     add_test(NAME noktus_motion COMMAND noktus_motion)
 
+    add_executable(noktus_map_motion tests/map_motion.cpp)
+    target_link_libraries(noktus_map_motion PRIVATE noktus)
+    add_test(NAME noktus_map_motion COMMAND noktus_map_motion)
+
     add_executable(noktus_pacing tests/pacing.cpp src/pacing.cpp)
     target_include_directories(noktus_pacing PRIVATE src)
     target_link_libraries(noktus_pacing PRIVATE noktus)

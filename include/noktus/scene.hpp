@@ -3,8 +3,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <memory>
 #include <span>
 
+#include "noktus/map_motion.hpp"
 #include "noktus/material.hpp"
 
 namespace noktus {
@@ -400,9 +402,20 @@ struct MeshDraw {
      */
     bool                 reflects = false;
     float                metal = 0.0f;
+    /**
+     * With reflects, mixed over what's behind by its alpha: glass (a pack model's glTF BLEND). What's behind shows through its colour by its
+     * texels' alpha, and its highlights and reflections lie over that whole, hiding what's behind as much as they're bright; the draw's
+     * opacity fades all of it.
+     */
+    bool                 see_through = false;
     /** Lit: a map of light of its own (glTF's emissive texture), at the albedo's uvs, times its colour; added after the scene's light. */
     TextureId            emissive_map = TextureId::None;
     Color                emissive_map_color = {0.0f, 0.0f, 0.0f, 0.0f};
+    /**
+     * With emissive_map: where the map lies on the uvs and what it's multiplied by, at rest or moving with the ticks (a pack model's glow swirling
+     * in a gem), in place of the albedo's uvs and emissive_map_color. None: those.
+     */
+    std::shared_ptr<const MapMotion> emissive_motion;
     /** Its vertices swayed by the wind, as a plant's (Sway); none unless on. Its shadow sways with it. */
     Sway                 sway;
     std::array<float, 4> world_u{};

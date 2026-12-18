@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "data/model_meshes.hpp"
+#include "noktus/map_motion.hpp"
 #include "platform/vfs.hpp"
 
 namespace dc::data::pack_models {
@@ -110,6 +111,14 @@ struct Material {
     bool                       glows = false;
     std::optional<std::size_t> emissive;
     std::array<float, 3>       emissive_colour{}; /**< Its factor, linear, times its strength. */
+    /**
+     * Where its map lies on the uvs (glTF's KHR_texture_transform on its emissive texture) and, where the file's animations move them
+     * (KHR_animation_pointer: its emissive texture's transform, its emissive factor or strength), how they move, each animation repeating after
+     * its last key. None where it has neither.
+     */
+    std::shared_ptr<const noktus::MapMotion> emissive_motion;
+    /** Mixed over what's behind by its alpha (glTF's alphaMode BLEND), whatever its look draws it as: with a finish, glass. */
+    bool                       blended = false;
 };
 
 /** A pack's model, read and checked against the model it replaces. */

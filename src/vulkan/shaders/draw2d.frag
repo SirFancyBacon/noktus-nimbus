@@ -932,7 +932,7 @@ void main() {
 #ifdef MESH
     const bool lit = (object.flags & kObjectLit) != 0u;
     const bool glows = (object.flags & kObjectEmissiveMap) != 0u;
-    const vec3 glowing = glows ? Decode(texture(emissive_map, v_uv).rgb) * object.glow.rgb : vec3(0.0); // read while every pixel of the quad runs
+    const vec3 glowing = glows ? Decode(texture(emissive_map, vec2(dot(object.glow_uv[0].xyz, vec3(v_uv, 1.0)), dot(object.glow_uv[1].xyz, vec3(v_uv, 1.0)))).rgb) * object.glow.rgb : vec3(0.0); // read while every pixel of the quad runs
     const bool linear_light = lit && (surface.flags & kLinearLight) != 0u;
     if (lit && !linear_light) {
         color.rgb = clamp(color.rgb * Light(), 0.0, kBrightest);
@@ -1069,6 +1069,17 @@ void main() {
         const vec3 tint = (object.flags & kObjectFoliage) != 0u ? mix(vec3(1.0), albedo / max(max(albedo.r, max(albedo.g, albedo.b)), 1e-4), kLeafTint)
                                                                 : vec3(1.0);
         color.rgb = Encode(albedo * light + highlight * tint);
+        if ((object.flags & kObjectSeeThrough) != 0u) {
+            // Clear glass: what's behind seen through its colour by its alpha, and what it reflects over that whole, not faded with its colour. As
+            // bright as a reflection is, it hides what's behind (Fresnel's share, the most at its rim): blended by the alpha that leaves, its colour
+            // and its reflections come out as they are. The draw's opacity (a model the game fades out) fades its reflections with the rest.
+            const float alpha = clamp(color.a, 0.0, 1.0);
+            const float opacity = clamp(object.tint.a, 0.0, 1.0);
+            const vec3  over = highlight * opacity;
+            const float shown = alpha + (1.0 - alpha) * clamp(max(over.r, max(over.g, over.b)), 0.0, 1.0);
+            color.rgb = shown > 0.0 ? Encode((albedo * light * alpha + over) / shown) : color.rgb;
+            color.a = shown;
+        }
     }
 #endif
     if (!Passes(color.a)) {

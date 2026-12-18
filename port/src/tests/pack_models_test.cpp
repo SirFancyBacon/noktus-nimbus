@@ -168,6 +168,170 @@ TEST(PackModels, MaterialsKeepTheirNormalAndOcclusionMaps) {
     EXPECT_FALSE(model->nodes[0].frame.has_value()) << "read with no frames";
 }
 
+// A material's light of its own moving (MapMotion): its map where KHR_texture_transform puts it, and an animation moving that and its strength
+// through KHR_animation_pointer, repeating after the animation's last key, whatever else it moves. Pointers to anything else are left alone.
+TEST(PackModels, AGlowsMapMovesAsItsAnimationsSay) {
+    const std::filesystem::path png = std::filesystem::temp_directory_path() / std::format("dc_pack_glow_{}.png", dc::test::ProcessId());
+    const std::array<std::uint8_t, 4> pixel = {255, 128, 0, 255};
+    ASSERT_TRUE(gfx::WritePng(png, pixel.data(), 1, 1));
+    std::ifstream                   in(png, std::ios::binary);
+    const std::vector<std::uint8_t> picture((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    in.close();
+    std::filesystem::remove(png);
+
+    std::vector<std::uint8_t> bin;
+    const auto put = [&](const auto &values) {
+        const std::size_t at = bin.size();
+        bin.resize(at + sizeof(values));
+        std::memcpy(bin.data() + at, values.data(), sizeof(values));
+        bin.resize((bin.size() + 3) / 4 * 4);
+        return at;
+    };
+    const std::size_t positions = put(std::array<float, 9>{0, 0, 0, 1, 0, 0, 0, 1, 0});
+    const std::size_t normals = put(std::array<float, 9>{0, 0, 1, 0, 0, 1, 0, 0, 1});
+    const std::size_t uvs = put(std::array<float, 6>{0, 0, 1, 0, 0, 1});
+    const std::size_t indices = put(std::array<std::uint16_t, 3>{0, 1, 2});
+    const std::size_t offset_times = put(std::array<float, 2>{0, 4});
+    const std::size_t offsets = put(std::array<float, 4>{0, 0, 1, 0});
+    const std::size_t strength_times = put(std::array<float, 2>{0, 2});
+    const std::size_t strengths = put(std::array<float, 2>{1, 3});
+    const std::size_t move_times = put(std::array<float, 2>{0, 6});
+    const std::size_t moves = put(std::array<float, 6>{0, 0, 0, 0, 1, 0});
+    const std::string gltf = std::format(R"({{
+  "asset": {{"version": "2.0"}},
+  "extensionsUsed": ["KHR_texture_transform", "KHR_animation_pointer", "KHR_materials_emissive_strength"],
+  "buffers": [{{"uri": "orb.bin", "byteLength": {}}}],
+  "bufferViews": [{{"buffer": 0, "byteOffset": {}, "byteLength": 36}}, {{"buffer": 0, "byteOffset": {}, "byteLength": 36}},
+                  {{"buffer": 0, "byteOffset": {}, "byteLength": 24}}, {{"buffer": 0, "byteOffset": {}, "byteLength": 6}},
+                  {{"buffer": 0, "byteOffset": {}, "byteLength": 8}}, {{"buffer": 0, "byteOffset": {}, "byteLength": 16}},
+                  {{"buffer": 0, "byteOffset": {}, "byteLength": 8}}, {{"buffer": 0, "byteOffset": {}, "byteLength": 8}},
+                  {{"buffer": 0, "byteOffset": {}, "byteLength": 8}}, {{"buffer": 0, "byteOffset": {}, "byteLength": 24}}],
+  "accessors": [{{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3", "min": [0, 0, 0], "max": [1, 1, 0]}},
+                {{"bufferView": 1, "componentType": 5126, "count": 3, "type": "VEC3"}},
+                {{"bufferView": 2, "componentType": 5126, "count": 3, "type": "VEC2"}},
+                {{"bufferView": 3, "componentType": 5123, "count": 3, "type": "SCALAR"}},
+                {{"bufferView": 4, "componentType": 5126, "count": 2, "type": "SCALAR", "min": [0], "max": [4]}},
+                {{"bufferView": 5, "componentType": 5126, "count": 2, "type": "VEC2"}},
+                {{"bufferView": 6, "componentType": 5126, "count": 2, "type": "SCALAR", "min": [0], "max": [2]}},
+                {{"bufferView": 7, "componentType": 5126, "count": 2, "type": "SCALAR"}},
+                {{"bufferView": 8, "componentType": 5126, "count": 2, "type": "SCALAR", "min": [0], "max": [6]}},
+                {{"bufferView": 9, "componentType": 5126, "count": 2, "type": "VEC3"}}],
+  "images": [{{"uri": "glow.png"}}],
+  "textures": [{{"source": 0}}],
+  "materials": [{{"emissiveTexture": {{"index": 0, "extensions": {{"KHR_texture_transform": {{"offset": [0.5, 0.25], "rotation": 0.3, "scale": [2, 2]}}}}}},
+                  "emissiveFactor": [1, 0.5, 0.25], "extensions": {{"KHR_materials_emissive_strength": {{"emissiveStrength": 2}}}}}}],
+  "meshes": [{{"primitives": [{{"attributes": {{"POSITION": 0, "NORMAL": 1, "TEXCOORD_0": 2}}, "indices": 3, "material": 0}}]}}],
+  "nodes": [{{"name": "orb", "mesh": 0}}],
+  "animations": [{{
+    "samplers": [{{"input": 4, "output": 5}}, {{"input": 6, "output": 7, "interpolation": "STEP"}}, {{"input": 8, "output": 9}}],
+    "channels": [
+      {{"sampler": 0, "target": {{"path": "pointer", "extensions": {{"KHR_animation_pointer":
+        {{"pointer": "/materials/0/emissiveTexture/extensions/KHR_texture_transform/offset"}}}}}}}},
+      {{"sampler": 1, "target": {{"path": "pointer", "extensions": {{"KHR_animation_pointer":
+        {{"pointer": "/materials/0/extensions/KHR_materials_emissive_strength/emissiveStrength"}}}}}}}},
+      {{"sampler": 0, "target": {{"path": "pointer", "extensions": {{"KHR_animation_pointer":
+        {{"pointer": "/materials/0/normalTexture/extensions/KHR_texture_transform/offset"}}}}}}}},
+      {{"sampler": 0, "target": {{"path": "pointer", "extensions": {{"KHR_animation_pointer":
+        {{"pointer": "/materials/7/emissiveTexture/extensions/KHR_texture_transform/offset"}}}}}}}},
+      {{"sampler": 2, "target": {{"node": 0, "path": "translation"}}}}]}}],
+  "scenes": [{{"nodes": [0]}}], "scene": 0
+}})",
+                                         bin.size(), positions, normals, uvs, indices, offset_times, offsets, strength_times, strengths, move_times, moves);
+    const auto neighbour = [&](std::string_view path, std::vector<std::uint8_t> &bytes) {
+        if (path == "item/orb.bin") {
+            bytes = bin;
+            return true;
+        }
+        if (path == "item/glow.png") {
+            bytes = picture;
+            return true;
+        }
+        return false;
+    };
+    const auto read = [&](const std::string &text) {
+        std::string why;
+        const auto  model = Read(std::span(reinterpret_cast<const std::uint8_t *>(text.data()), text.size()), "item/orb.gltf", {}, neighbour, why);
+        EXPECT_NE(model, nullptr) << why;
+        return model;
+    };
+    const auto model = read(gltf);
+    ASSERT_NE(model, nullptr);
+    const dc::data::pack_models::Material &material = model->materials.at(0);
+    ASSERT_TRUE(material.glows);
+    ASSERT_NE(material.emissive_motion, nullptr);
+    const noktus::MapMotion &motion = *material.emissive_motion;
+    EXPECT_FLOAT_EQ(motion.offset[0], 0.5f);
+    EXPECT_FLOAT_EQ(motion.rotation, 0.3f);
+    EXPECT_FLOAT_EQ(motion.scale[1], 2.0f);
+    EXPECT_FLOAT_EQ(motion.colour[1], 0.5f);
+    EXPECT_FLOAT_EQ(motion.strength, 2.0f);
+    ASSERT_EQ(motion.tracks.size(), 2u) << "the normal map's and another material's pointers left alone";
+    EXPECT_EQ(motion.tracks[0].moves, noktus::MapMotion::Moves::Offset);
+    EXPECT_EQ(motion.tracks[1].moves, noktus::MapMotion::Moves::Strength);
+    EXPECT_EQ(motion.tracks[1].between, noktus::MapMotion::Between::Step);
+    EXPECT_FLOAT_EQ(motion.tracks[0].length, 6.0f) << "the animation's length, its node's track the longest";
+    const noktus::MapMotion::Now now = motion.At(8.0); // 2 seconds in again
+    EXPECT_NEAR(now.uv[2], 0.5f, 1e-5f) << "halfway along its offset's keys";
+    EXPECT_NEAR(now.colour[0], 3.0f, 1e-5f) << "its strength stepped to 3";
+
+    // What MapsOf gives the renderer carries it.
+    const std::optional<dc::render::PortSurfaceMaps> maps = dc::game::pack_model_draw::MapsOf(*model, material);
+    ASSERT_TRUE(maps);
+    EXPECT_EQ(maps->emissive_motion, material.emissive_motion);
+
+    // Blended, with a finish: glass. Opaque, or with no finish, not.
+    {
+        dc::data::pack_models::Material glass = material;
+        glass.blended = true;
+        glass.roughness_factor = 0.05f;
+        EXPECT_TRUE(dc::game::pack_model_draw::MapsOf(*model, glass)->see_through);
+        glass.blended = false;
+        EXPECT_FALSE(dc::game::pack_model_draw::MapsOf(*model, glass)->see_through);
+    }
+
+    // A glow its animation lights from dark glows.
+    std::string dark = gltf;
+    dark.replace(dark.find(R"("emissiveFactor": [1, 0.5, 0.25])"), std::string_view(R"("emissiveFactor": [1, 0.5, 0.25])").size(), R"("emissiveFactor": [0, 0, 0])");
+    const auto from_dark = read(dark);
+    ASSERT_NE(from_dark, nullptr);
+    EXPECT_TRUE(from_dark->materials.at(0).glows);
+    ASSERT_NE(from_dark->materials.at(0).emissive_motion, nullptr);
+
+    // Over the game's own texture, a glow an animation lights from dark is neither a glow nor a light: the game's texture keeps its look.
+    std::string over_game = dark;
+    over_game.replace(over_game.find(R"("images": [{"uri": "glow.png"}])"), std::string_view(R"("images": [{"uri": "glow.png"}])").size(),
+                      R"("images": [{"uri": "glow.png", "extras": {"game_texture": "c01d03"}}])");
+    // Its picture the base colour's, with no emissive texture: the game's lamps' rule (a glow of its own picture) doesn't come into it.
+    const std::string_view emissive_texture =
+        R"("emissiveTexture": {"index": 0, "extensions": {"KHR_texture_transform": {"offset": [0.5, 0.25], "rotation": 0.3, "scale": [2, 2]}}})";
+    over_game.replace(over_game.find(emissive_texture), emissive_texture.size(), R"("pbrMetallicRoughness": {"baseColorTexture": {"index": 0}})");
+    const auto game_texture = read(over_game);
+    ASSERT_NE(game_texture, nullptr);
+    EXPECT_FALSE(game_texture->materials.at(0).glows);
+    EXPECT_FALSE(game_texture->materials.at(0).look.light) << "an animation never makes it one of the game's lights";
+
+    // A file with a channel's path or a sampler's interpolation not a string: read, its glow still, as if it had no such animation.
+    for (const auto &[from, to] : {std::pair<std::string_view, std::string_view>{R"("path": "pointer")", R"("path": 3)"},
+                                   std::pair<std::string_view, std::string_view>{R"("interpolation": "STEP")", R"("interpolation": 7)"}}) {
+        std::string odd = gltf;
+        odd.replace(odd.find(from), from.size(), to);
+        const auto read_odd = read(odd);
+        ASSERT_NE(read_odd, nullptr);
+        ASSERT_NE(read_odd->materials.at(0).emissive_motion, nullptr);
+    }
+
+    // A map with neither stays where its uvs are.
+    std::string still = gltf;
+    still.erase(still.find(R"(, "extensions": {"KHR_texture_transform")"), std::string_view(R"(, "extensions": {"KHR_texture_transform": {"offset": [0.5, 0.25], "rotation": 0.3, "scale": [2, 2]}})").size());
+    still.erase(still.find(R"(,
+  "animations")"), still.find(R"(,
+  "scenes")") - still.find(R"(,
+  "animations")"));
+    const auto plain = read(still);
+    ASSERT_NE(plain, nullptr);
+    EXPECT_EQ(plain->materials.at(0).emissive_motion, nullptr);
+}
+
 // A material's maps as Noktus reads them, whichever way its maker's file has them: within the model or beside it, its occlusion, roughness and metal in
 // one picture or two, its factors alone, its light of its own from a map or a colour.
 TEST(PackModels, AMaterialsMapsAreWhateverWayItsFileHasThem) {

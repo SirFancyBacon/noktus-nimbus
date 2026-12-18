@@ -491,8 +491,10 @@ std::optional<render::PortSurfaceMaps> MapsOf(const Model &model, const data::pa
     // What its maker left matte and bare, as a model with the game's own pictures is, is lit as the game's models are.
     maps.reflects = !material.look.foliage && (roughness != nullptr || material.metal_factor > 0.0f || material.roughness_factor < 1.0f);
     maps.metal = material.metal_factor;
+    maps.see_through = maps.reflects && material.blended;
     if (material.glows) {
         maps.emissive_colour = material.emissive_colour;
+        maps.emissive_motion = material.emissive_motion;
         if (const Picture *emissive = picture_at(material.emissive)) {
             give(emissive, *material.emissive, maps.emissive, maps.emissive_pixels);
         } else {
@@ -524,7 +526,8 @@ std::shared_ptr<Pictures> MakeMaterials(const Model &model) {
             return other.picture == material.picture && other.colour == material.colour && other.normal == material.normal && other.normal_scale == material.normal_scale &&
                    other.occlusion == material.occlusion && other.roughness == material.roughness && other.roughness_factor == material.roughness_factor &&
                    other.metal_factor == material.metal_factor && other.glows == material.glows && other.emissive == material.emissive &&
-                   other.emissive_colour == material.emissive_colour && other.look.foliage == material.look.foliage;
+                   other.emissive_colour == material.emissive_colour && other.emissive_motion == material.emissive_motion && other.blended == material.blended &&
+                   other.look.foliage == material.look.foliage;
         };
         const auto before = std::find_if(model.materials.begin(), model.materials.begin() + static_cast<std::ptrdiff_t>(m), same);
         if (before != model.materials.begin() + static_cast<std::ptrdiff_t>(m)) {

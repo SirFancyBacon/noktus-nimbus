@@ -13,6 +13,8 @@
 #include <vector>
 
 #include <algorithm>
+#include <charconv>
+#include <cmath>
 #include <filesystem>
 #include <map>
 #include <set>
@@ -154,6 +156,150 @@ std::optional<std::size_t> Attribute(const fastgltf::Primitive &primitive, std::
     return found != primitive.attributes.end() ? std::optional(found->accessorIndex) : std::nullopt;
 }
 
+// The JSON of a .glb (its first chunk) or a .gltf (all of it).
+std::string_view JsonOf(std::span<const std::uint8_t> file) {
+    const auto word = [&](std::size_t at) {
+        return static_cast<std::uint32_t>(file[at]) | static_cast<std::uint32_t>(file[at + 1]) << 8 | static_cast<std::uint32_t>(file[at + 2]) << 16 |
+               static_cast<std::uint32_t>(file[at + 3]) << 24;
+    };
+    if (file.size() >= 20 && word(0) == 0x46546C67u) { // "glTF"
+        const std::size_t length = word(12);
+        if (word(16) != 0x4E4F534Au || length > file.size() - 20) { // "JSON"
+            return {};
+        }
+        return {reinterpret_cast<const char *>(file.data() + 20), length};
+    }
+    return {reinterpret_cast<const char *>(file.data()), file.size()};
+}
+
+// What a pointer of KHR_animation_pointer's moves, where it's a material's light of its own: which material and what of it.
+std::optional<std::pair<std::size_t, noktus::MapMotion::Moves>> GlowPointer(std::string_view pointer) {
+    constexpr std::string_view kMaterials = "/materials/";
+    if (!pointer.starts_with(kMaterials)) {
+        return std::nullopt;
+    }
+    pointer.remove_prefix(kMaterials.size());
+    std::size_t material = 0;
+    const auto  [end, error] = std::from_chars(pointer.data(), pointer.data() + pointer.size(), material);
+    if (error != std::errc{} || end == pointer.data()) {
+        return std::nullopt;
+    }
+    const std::string_view rest = pointer.substr(static_cast<std::size_t>(end - pointer.data()));
+    using Moves = noktus::MapMotion::Moves;
+    static constexpr std::pair<std::string_view, Moves> kPaths[] = {
+        {"/emissiveTexture/extensions/KHR_texture_transform/offset", Moves::Offset},
+        {"/emissiveTexture/extensions/KHR_texture_transform/rotation", Moves::Rotation},
+        {"/emissiveTexture/extensions/KHR_texture_transform/scale", Moves::Scale},
+        {"/emissiveFactor", Moves::Colour},
+        {"/extensions/KHR_materials_emissive_strength/emissiveStrength", Moves::Strength},
+    };
+    for (const auto &[path, moves] : kPaths) {
+        if (rest == path) {
+            return std::pair(material, moves);
+        }
+    }
+    return std::nullopt;
+}
+
+// A float accessor's elements one after another, if it holds `size` floats an element (a scalar, two or three).
+bool Floats(const fastgltf::Asset &asset, std::size_t accessor, std::size_t size, std::vector<float> &out) {
+    if (accessor >= asset.accessors.size()) {
+        return false;
+    }
+    const fastgltf::Accessor &read = asset.accessors[accessor];
+    const fastgltf::AccessorType type = size == 1 ? fastgltf::AccessorType::Scalar : size == 2 ? fastgltf::AccessorType::Vec2 : fastgltf::AccessorType::Vec3;
+    if (read.type != type || !read.bufferViewIndex) {
+        return false;
+    }
+    out.resize(read.count * size);
+    if (size == 1) {
+        fastgltf::iterateAccessorWithIndex<float>(asset, read, [&](float value, std::size_t i) { out[i] = value; });
+    } else if (size == 2) {
+        fastgltf::iterateAccessorWithIndex<fastgltf::math::fvec2>(asset, read, [&](fastgltf::math::fvec2 value, std::size_t i) {
+            out[i * 2] = value[0];
+            out[i * 2 + 1] = value[1];
+        });
+    } else {
+        fastgltf::iterateAccessorWithIndex<fastgltf::math::fvec3>(asset, read, [&](fastgltf::math::fvec3 value, std::size_t i) {
+            for (std::size_t c = 0; c < 3; c++) {
+                out[i * 3 + c] = value[c];
+            }
+        });
+    }
+    return std::ranges::all_of(out, [](float value) { return std::isfinite(value); });
+}
+
+// The tracks of the file's animations moving a material's light of its own (KHR_animation_pointer), each animation repeating after its last
+// key. fastgltf reads no pointers, so they're read from the JSON; anything else an animation moves is the game's to move.
+std::map<std::size_t, std::vector<noktus::MapMotion::Track>> GlowTracks(std::span<const std::uint8_t> file, const fastgltf::Asset &asset) {
+    std::map<std::size_t, std::vector<noktus::MapMotion::Track>> tracks;
+    const std::string_view text = JsonOf(file);
+    if (text.find("KHR_animation_pointer") == std::string_view::npos) {
+        return tracks;
+    }
+    const nlohmann::json json = nlohmann::json::parse(text.begin(), text.end(), nullptr, false);
+    if (!json.is_object() || !json.contains("animations") || !json["animations"].is_array()) {
+        return tracks;
+    }
+    for (const nlohmann::json &animation : json["animations"]) {
+        if (!animation.is_object() || !animation.contains("channels") || !animation.contains("samplers") || !animation["channels"].is_array() ||
+            !animation["samplers"].is_array()) {
+            continue;
+        }
+        const nlohmann::json &samplers = animation["samplers"];
+        std::vector<std::pair<std::size_t, noktus::MapMotion::Track>> found;
+        float length = 0.0f;
+        for (const nlohmann::json &sampler : samplers) {
+            std::vector<float> times;
+            if (sampler.is_object() && sampler.contains("input") && sampler["input"].is_number_unsigned() &&
+                Floats(asset, sampler["input"].get<std::size_t>(), 1, times) && !times.empty()) {
+                length = std::max(length, times.back());
+            }
+        }
+        for (const nlohmann::json &channel : animation["channels"]) {
+            const nlohmann::json *pointer = nullptr;
+            if (channel.is_object() && channel.contains("target") && channel["target"].is_object()) {
+                const nlohmann::json &target = channel["target"];
+                if (target.contains("path") && target["path"].is_string() && target["path"].get_ref<const std::string &>() == "pointer" &&
+                    target.contains("extensions") && target["extensions"].is_object() &&
+                    target["extensions"].contains("KHR_animation_pointer") && target["extensions"]["KHR_animation_pointer"].is_object()) {
+                    const nlohmann::json &extension = target["extensions"]["KHR_animation_pointer"];
+                    pointer = extension.contains("pointer") && extension["pointer"].is_string() ? &extension["pointer"] : nullptr;
+                }
+            }
+            const auto moves = pointer != nullptr ? GlowPointer(pointer->get_ref<const std::string &>()) : std::nullopt;
+            if (!moves || moves->first >= asset.materials.size() || !channel.contains("sampler") || !channel["sampler"].is_number_unsigned() ||
+                channel["sampler"].get<std::size_t>() >= samplers.size()) {
+                continue;
+            }
+            const nlohmann::json &sampler = samplers[channel["sampler"].get<std::size_t>()];
+            if (!sampler.is_object() || !sampler.contains("input") || !sampler.contains("output") || !sampler["input"].is_number_unsigned() ||
+                !sampler["output"].is_number_unsigned()) {
+                continue;
+            }
+            noktus::MapMotion::Track track;
+            track.moves = moves->second;
+            const std::string between =
+                sampler.contains("interpolation") && sampler["interpolation"].is_string() ? sampler["interpolation"].get<std::string>() : "LINEAR";
+            track.between = between == "STEP"          ? noktus::MapMotion::Between::Step
+                            : between == "CUBICSPLINE" ? noktus::MapMotion::Between::CubicSpline
+                                                       : noktus::MapMotion::Between::Linear;
+            const std::size_t size = noktus::MapMotion::SizeOf(track.moves);
+            if (!Floats(asset, sampler["input"].get<std::size_t>(), 1, track.times) || track.times.empty() ||
+                !std::ranges::is_sorted(track.times) || !Floats(asset, sampler["output"].get<std::size_t>(), size, track.values) ||
+                track.values.size() != track.times.size() * size * (track.between == noktus::MapMotion::Between::CubicSpline ? 3 : 1)) {
+                continue;
+            }
+            found.emplace_back(moves->first, std::move(track));
+        }
+        for (auto &[material, track] : found) {
+            track.length = length;
+            tracks[material].push_back(std::move(track));
+        }
+    }
+    return tracks;
+}
+
 } // namespace
 
 std::shared_ptr<const Model> Read(std::span<const std::uint8_t> file, std::string_view path, std::span<const std::string> frames,
@@ -164,7 +310,8 @@ std::shared_ptr<const Model> Read(std::span<const std::uint8_t> file, std::strin
         return nullptr;
     }
     Extras           extras;
-    fastgltf::Parser parser(fastgltf::Extensions::KHR_materials_unlit | fastgltf::Extensions::KHR_materials_emissive_strength);
+    fastgltf::Parser parser(fastgltf::Extensions::KHR_materials_unlit | fastgltf::Extensions::KHR_materials_emissive_strength |
+                            fastgltf::Extensions::KHR_texture_transform);
     parser.setExtrasParseCallback(ReadExtras);
     parser.setUserPointer(&extras);
     auto parsed = parser.loadGltf(input.get(), {}, fastgltf::Options::LoadGLBBuffers, fastgltf::Category::All & ~fastgltf::Category::Animations);
@@ -458,14 +605,18 @@ std::shared_ptr<const Model> Read(std::span<const std::uint8_t> file, std::strin
         model->pictures.push_back(std::move(picture));
     }
 
+    std::map<std::size_t, std::vector<noktus::MapMotion::Track>> glow_tracks = GlowTracks(file, asset);
     for (std::size_t m = 0; m < asset.materials.size(); m++) {
         const fastgltf::Material &material = asset.materials[m];
         const model_meshes::AlphaMode mode = material.alphaMode == fastgltf::AlphaMode::Opaque ? model_meshes::AlphaMode::Opaque
                                              : material.alphaMode == fastgltf::AlphaMode::Mask ? model_meshes::AlphaMode::Mask
                                                                                                : model_meshes::AlphaMode::Blend;
-        const bool emissive = material.emissiveTexture.has_value() || material.emissiveFactor.x() > 0.0f || material.emissiveFactor.y() > 0.0f ||
-                              material.emissiveFactor.z() > 0.0f;
+        // A glow an animation of the file lights from dark (its factor or strength 0 at rest) glows too.
+        const bool animated = glow_tracks.contains(m);
+        const bool lit_at_rest = material.emissiveFactor.x() > 0.0f || material.emissiveFactor.y() > 0.0f || material.emissiveFactor.z() > 0.0f;
+        const bool emissive = material.emissiveTexture.has_value() || lit_at_rest;
         Material   read;
+        read.blended = mode == model_meshes::AlphaMode::Blend;
         const auto image_of = [&](std::size_t texture) { return texture < asset.textures.size() ? asset.textures[texture].imageIndex : fastgltf::Optional<std::size_t>{}; };
         // A surface that glows with its own picture is a light, as the game's lamps are (and as export-model writes them, one without a picture by its
         // factor alone); a map of its own, or a colour over a picture, is light added to it. Over a picture that's the game's texture, which takes no
@@ -474,8 +625,8 @@ std::shared_ptr<const Model> Read(std::span<const std::uint8_t> file, std::strin
         const auto base = with_picture ? image_of(material.pbrData.baseColorTexture->textureIndex) : fastgltf::Optional<std::size_t>{};
         const bool games_texture = base && *base < model->pictures.size() && model->pictures[*base].game_texture;
         const bool own_picture = with_picture && material.emissiveTexture && image_of(material.emissiveTexture->textureIndex) == base;
-        read.glows = emissive && !games_texture && !own_picture && (with_picture || material.emissiveTexture) &&
-                     (material.emissiveFactor.x() > 0.0f || material.emissiveFactor.y() > 0.0f || material.emissiveFactor.z() > 0.0f);
+        // An animation of its glow makes it glow, never a light: that's what it is at rest (over the game's texture it's neither).
+        read.glows = (emissive || animated) && !games_texture && !own_picture && (with_picture || material.emissiveTexture) && (lit_at_rest || animated);
         read.look = model_meshes::StandardLook(mode, material.alphaCutoff, material.doubleSided, material.unlit, emissive && !read.glows);
         if (const auto codes = extras.codes.find(m); codes != extras.codes.end()) {
             read.look = model_meshes::CodedLook(read.look, codes->second);
@@ -511,6 +662,24 @@ std::shared_ptr<const Model> Read(std::span<const std::uint8_t> file, std::strin
             }
             for (std::size_t c = 0; c < 3; c++) {
                 read.emissive_colour[c] = static_cast<float>(material.emissiveFactor[c]) * static_cast<float>(material.emissiveStrength);
+            }
+            // Its map where its transform puts it, and moving where an animation moves it or its colour.
+            const fastgltf::TextureTransform *transform = material.emissiveTexture ? material.emissiveTexture->transform.get() : nullptr;
+            const auto                        tracks = glow_tracks.find(m);
+            if (transform != nullptr || tracks != glow_tracks.end()) {
+                auto motion = std::make_shared<noktus::MapMotion>();
+                if (transform != nullptr) {
+                    motion->offset = {static_cast<float>(transform->uvOffset[0]), static_cast<float>(transform->uvOffset[1])};
+                    motion->rotation = static_cast<float>(transform->rotation);
+                    motion->scale = {static_cast<float>(transform->uvScale[0]), static_cast<float>(transform->uvScale[1])};
+                }
+                motion->colour = {static_cast<float>(material.emissiveFactor[0]), static_cast<float>(material.emissiveFactor[1]),
+                                  static_cast<float>(material.emissiveFactor[2])};
+                motion->strength = static_cast<float>(material.emissiveStrength);
+                if (tracks != glow_tracks.end()) {
+                    motion->tracks = std::move(tracks->second);
+                }
+                read.emissive_motion = std::move(motion);
             }
         }
         model->materials.push_back(std::move(read));

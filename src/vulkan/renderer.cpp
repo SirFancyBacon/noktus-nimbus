@@ -5237,7 +5237,8 @@ private:
                        (material.lit && draw.vertex_occlusion && occlusion_now_ ? kObjectVertexOcclusion : 0u) |
                        (material.lit && draw.foliage ? kObjectFoliage : 0u) | (material.lit && draw.foliage && draw.volume ? kObjectVolume : 0u) |
                        (shines ? kObjectSpecular : 0u) | (shines && draw.roughness_map && Occluded(draw) ? kObjectRoughnessMap : 0u) |
-                       (shines && reflects ? kObjectReflects : 0u) | (Glowing(draw) ? kObjectEmissiveMap : 0u) |
+                       (shines && reflects ? kObjectReflects : 0u) | (shines && reflects && draw.see_through && material.blend == Blend::Alpha ? kObjectSeeThrough : 0u) |
+                       (Glowing(draw) ? kObjectEmissiveMap : 0u) |
                        (Pathed(draw) ? kObjectPath : 0u) | (draw.edge_noise != 0.0f ? kObjectEdgeNoise : 0u) |
                        (draw.edge_noise < 0.0f ? kObjectEdgeNoiseLow : 0u) |
                        // Lit or not (the towns' baked ground is unlit), its place in the eye's space through the scene's projection, for its depth.
@@ -5269,6 +5270,18 @@ private:
         object.glow[0] = std::max(draw.emissive_map_color.r, 0.0f);
         object.glow[1] = std::max(draw.emissive_map_color.g, 0.0f);
         object.glow[2] = std::max(draw.emissive_map_color.b, 0.0f);
+        object.glow_uv[0][0] = 1.0f;
+        object.glow_uv[1][1] = 1.0f;
+        if (draw.emissive_motion != nullptr) {
+            // On the ticks' clock, as water's waves: a capture shows the same each run, and a frame between ticks carries it on.
+            const double              ticks = static_cast<double>(tick.serial) + (moment_ != nullptr ? static_cast<double>(std::min(moment_->at, 1.0f)) - 1.0 : 0.0);
+            const MapMotion::Now      now = draw.emissive_motion->At(ticks / std::max(host_.tick_rate, 1.0));
+            for (std::size_t i = 0; i < 3; i++) {
+                object.glow[i] = now.colour[i];
+                object.glow_uv[0][i] = now.uv[i];
+                object.glow_uv[1][i] = now.uv[3 + i];
+            }
+        }
         if (const std::optional<SwayNow> sway = SwayFor(tick, draw, transform)) {
             object.flags |= kObjectSway | (draw.sway.leaves ? kObjectSwayLeaves : 0u) | (draw.sway.strand_cells > 0 ? kObjectSwayStrands : 0u);
             object.sway_now[0] = sway->bend_now.x;

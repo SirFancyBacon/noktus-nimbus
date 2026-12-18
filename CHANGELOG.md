@@ -20,6 +20,10 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
   highlights from fires and lamps as well as the sun. The maps may be inside the `.glb`, as Blender exports it, or
   files beside it; before, those inside were ignored. A material that leaves its metallic factor out is now metal, as
   glTF says: write 0 for one that isn't.
+- Mods: a pack model's glow can move: its emissive texture's place (`KHR_texture_transform`), animated with its colour and
+  strength through `KHR_animation_pointer`, as Blender exports an animated Mapping node and Emission, repeating. A material
+  that's blended by its alpha and has a finish is drawn as clear glass, its reflections kept whole over what's seen through
+  it. docs/MODEL_FRAMEWORK.md, "Moving light" and "Glass".
 - The Georama menu's Journal takes the mouse, as the battle menu's does: click a category, a topic or a page, turn the Bestiary's and
   the Fish page's pages with their arrows, and go back with the right button. The mouse wheel moves through the Journal's categories.
 

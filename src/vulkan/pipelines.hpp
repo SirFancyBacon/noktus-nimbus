@@ -95,6 +95,7 @@ struct ObjectConstants {
     float         surface[4];          // with kObjectSpecular: its highlights' strength, its roughness; then its lift (MeshDraw::lift); then its metal
     float         look[4];             // with kObjectReflects: the way the camera looks, in the light's space, for out of the scene; w 1 where it's given
     float         glow[4];             // with kObjectEmissiveMap: what its map of light of its own is multiplied by, linear
+    float         glow_uv[2][4];       // and the uvs it's read at from the surface's: u' = dot(glow_uv[0].xyz, (u, v, 1)), v' likewise (MapMotion::Now::uv)
 };
 static_assert(sizeof(ObjectConstants) <= kObjectStride);
 
@@ -113,6 +114,7 @@ constexpr std::uint32_t kObjectEdgeNoise = 33554432;      // a ground's band ove
 constexpr std::uint32_t kObjectEdgeNoiseLow = 67108864;   // and it's the side that reaches further where the noise is low
 constexpr std::uint32_t kObjectReflects = 134217728;      // shaded whole as glTF's metallic-roughness model has it (MeshDraw::reflects)
 constexpr std::uint32_t kObjectEmissiveMap = 268435456;   // with a map of light of its own (MeshDraw::emissive_map, binding 13)
+constexpr std::uint32_t kObjectSeeThrough = 536870912;    // reflecting glass (MeshDraw::see_through): its highlights and reflections lie over what's behind whole
 constexpr std::uint32_t kObjectVolume = 1048576;         // lit as foliage, a volume of leaves (MeshDraw::volume): more of the occlusion
 constexpr std::uint32_t kObjectPathDepth = 262144;       // and its place in the eye's space is known (mesh.vert's v_eye): seen with depth
 constexpr std::uint32_t kObjectPath = 131072;            // a path's ground (MeshDraw::path_map, binding 12): seen with depth, its edge soft

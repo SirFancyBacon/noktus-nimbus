@@ -540,7 +540,8 @@ shadow models stay the game's; the pack's model is drawn on them.
   every leaf as thin. Its normal map tilts the surface as
   far as its glTF scale says (1 if left out), where the maps worked out from the game's own textures tilt it half as far. A picture keeping
   export-model's `extras.game_texture` is the game's texture of that name, with its animation (blinking eyes) and any texture pack over it;
-  any other picture is the pack's own pixels, repeating beyond 0 to 1 as glTF's default sampler does. `KHR_texture_transform` isn't read.
+  any other picture is the pack's own pixels, repeating beyond 0 to 1 as glTF's default sampler does. `KHR_texture_transform` is read on
+  the emissive texture alone (below); on the others it isn't.
 - **Materials, whole.** A pack's model in the game's place is shaded by glTF's metallic-roughness model (`MeshDraw::reflects`), its maps
   however the file has them (`pack_model_draw::MapsOf`): within a `.glb` or files beside it (which a higher pack's file may replace), its
   occlusion in one picture with its roughness and metal or in one of its own, or no maps at all, its factors alone, as Blender writes a plain
@@ -560,6 +561,19 @@ shadow models stay the game's; the pack's model is drawn on them.
 - **Light of its own.** An emissive texture that isn't the base colour's, or an emissive colour over one, is light added to the surface
   (`MeshDraw::emissive_map`), times its factor and `KHR_materials_emissive_strength`, glowing past white as bright as it says. A surface whose
   emissive picture is its base colour's, as export-model writes a lamp's or a window's, is a light as the game's are.
+- **Moving light.** The emissive texture lies where its `KHR_texture_transform` puts it (offset, rotation, scale; `noktus::MapMotion`), and
+  an animation of the file moves it with `KHR_animation_pointer`, as Blender exports a material's animated Mapping node and Emission:
+  `/materials/N/emissiveTexture/extensions/KHR_texture_transform/offset`, `rotation` and `scale`, `/materials/N/emissiveFactor`, and
+  `/materials/N/extensions/KHR_materials_emissive_strength/emissiveStrength`, at their keys, linear, step or cubic spline. Every animation
+  that moves a material plays at once, each repeating after its last key (any channel's, a node's too), on the ticks' clock as water's waves
+  are, so a capture shows the same each run; where two move one thing, the later in the file wins. An element swirling in a gem, a sign's glow
+  pulsing; a glow its animation lights from dark (factor or strength 0 at rest) glows. A pointer to anything else, and the file's animations
+  of its nodes, change nothing here (the game moves the model), nor does any on a surface that's a light (above: by its own picture, or by
+  its factor with no picture), nor on one keeping a game texture.
+- **Glass.** A material its file blends by its alpha (`alphaMode` `BLEND`) that reflects (it has a finish: a roughness map, any roughness
+  below 1 or metal) is seen through as glass (`MeshDraw::see_through`): what's behind shows through its colour by its alpha, and its
+  highlights and reflections lie over that whole, not faded with it, hiding what's behind as much as they're bright (at its rim, most). A
+  gem's clear shell over a glowing core. Where the game fades the model out, they fade with it.
 - **Cloth frames** (`cloth1` to `cloth3`, Toan's turban and poncho) are drawn by the cloth system: a pack's mesh on one is the cloth's
   shape where it's a grid of the cloth's size (section 8, "Packs' cloth"), and otherwise drawn on the frame beside the game's cloth.
 - **Animations.** The file's clips change the game's motions, action by action (STANDARD_MOTIONS.md section 6): an action put back

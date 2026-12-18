@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "gfx/gfx.hpp"
+#include "noktus/map_motion.hpp"
 
 namespace dc::game {
 class CTexture;
@@ -111,6 +112,10 @@ struct PortSurfaceMaps {
     bool                     reflects = false;
     float                    metal = 0.0f;
     std::array<float, 3>     emissive_colour{}; /**< What the emissive map is multiplied by, linear. */
+    /** Where the emissive map lies on the uvs and what it's multiplied by, moving or not, in place of the uvs and emissive_colour; none: those. */
+    std::shared_ptr<const noktus::MapMotion> emissive_motion;
+    /** With reflects: glass, its maker's blended material (Noktus's MeshDraw::see_through). */
+    bool                     see_through = false;
     /** How far the normal map tilts the surface, where its maker says (a pack model's glTF scale); else surface detail's own strength. */
     std::optional<float>     normal_scale;
 };

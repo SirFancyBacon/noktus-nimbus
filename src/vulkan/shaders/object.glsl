@@ -25,6 +25,7 @@ layout(set = 0, binding = 1) uniform Object {
     vec4 surface;         // with kObjectSpecular: its highlights' strength, its roughness; z its lift towards the eye (MeshDraw::lift); w its metal
     vec4 look;            // with kObjectReflects: the way the camera looks, in the light's space, for out of the scene; w 1 where it's given
     vec4 glow;            // with kObjectEmissiveMap: what its map of light of its own is multiplied by, linear
+    vec4 glow_uv[2];      // and the uvs it's read at from the surface's: u' = dot(glow_uv[0].xyz, vec3(u, v, 1)), v' likewise
 } object;
 
 const uint kObjectLit = 1u;
@@ -40,6 +41,7 @@ const uint kObjectSpecular = 2097152u;       // lit, in the scene: each light's 
 const uint kObjectRoughnessMap = 4194304u;   // and its occlusion map's green (binding 10) is its roughness
 const uint kObjectReflects = 134217728u;     // shaded whole as glTF's metallic-roughness model has it: its metal, its surroundings, every light's highlight
 const uint kObjectEmissiveMap = 268435456u;  // with a map of light of its own (binding 13)
+const uint kObjectSeeThrough = 536870912u;  // reflecting glass (MeshDraw::see_through): its highlights and reflections lie over what's behind whole
 const uint kObjectSwayLeaves = 8388608u;     // swayed, its leaves strips each moving of themselves (sway.glsl's LeafMoved)
 const uint kObjectSwayStrands = 16777216u;   // swayed, a strand's leaves each moving along its normal (sway.glsl's StrandSwayed)
 const uint kObjectEdgeNoise = 33554432u;     // a ground's band over its neighbour's, its line wandering (path.glsl's EdgeCoverage): world_u and world_v
