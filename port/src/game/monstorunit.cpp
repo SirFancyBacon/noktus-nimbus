@@ -538,8 +538,6 @@ void CMonstorUnit::SetKey() {
         }
 
         if (monster[index].drop_item == -1 && monster[index].drops_items != 0) {
-            std::println("check ---> {}", static_cast<CDngStatusData *>(UserStatus)->SearchItemIndexNo(key));
-
             if (static_cast<CDngStatusData *>(UserStatus)->SearchItemIndexNo(key) < 0 && RandomItem->CheckItemNo(key) == 0) {
                 monster[index].drop_item = key;
             }
@@ -848,7 +846,6 @@ void CMonstorUnit::DrawMonstorCursor() {
 
 void InitBee(CFrame *frame, int count) {
     int frame_num = frame->GetFrameNum();
-    std::println("bee num = {}", frame_num);
 
     for (int i = 0; i < frame_num * count; i++) {
         BeeTbl[i].phase = 6.0f * static_cast<float>(rand()) / 2147483648.0f;
@@ -858,8 +855,6 @@ void InitBee(CFrame *frame, int count) {
     for (int i = 0; i < frame_num; i++) {
         static_cast<CFrameVu1 *>(frame)[i].attr.draw_on = 0;
     }
-
-    std::println("INIT BEE END!!");
 }
 
 void DrawBee(CFrame *frame, int count) {
@@ -1312,7 +1307,6 @@ MonsterDamageResult CMonstorUnit::CheckDmg() {
                     monster[current_monster].last_hit_id = hit_id;
                     effect[current_monster].hit_attributes = NowColData->hit[hit].weapon_flags;
                     int element_flags = NowColData->GetFlags(hit);
-                    std::println("element = {}", element_flags);
                     int element = WEAPON_ELEMENT_NONE;
 
                     switch (element_flags) {
@@ -1490,7 +1484,6 @@ MonsterDamageResult CMonstorUnit::CheckDmg() {
 
                         if (distance <= 20.0f) {
                             damage *= 1.5f;
-                            std::println("c_dist = {:.3f}", 1.5);
                         }
 
                         if (!(distance < 50.0f)) {
@@ -1502,7 +1495,6 @@ MonsterDamageResult CMonstorUnit::CheckDmg() {
                             }
 
                             damage *= distance;
-                            std::println("c_dist = {:.3f}", distance);
                         }
                     }
 
@@ -2258,8 +2250,6 @@ void CMonstorUnit::Step(int pause) {
                         }
 
                         if (monster[current_monster].kind != MONSTER_KIND_NO_LOCK_ON && monster[current_monster].drops_items != 0) {
-                            std::println("************ item = {} ************ ", monster[current_monster].drop_item);
-
                             if (monster[current_monster].drop_item == -1 && monster[current_monster].rare_item != -1 && (100.0f * static_cast<float>(rand()) / 2147483648.0f) < 10.0f) {
                                 monster[current_monster].drop_item = monster[current_monster].rare_item;
                             }

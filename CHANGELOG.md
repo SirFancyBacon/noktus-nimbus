@@ -86,6 +86,10 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Fixed
 
+- The game no longer writes the original's debug lines to its log on every hit on a monster and every kill, and as a floor's key and
+  its bees are set up.
+- A motion that jumps or loops to a frame its keys don't reach no longer reads past the end of its keys, and one jumping back to its
+  first frame no longer risks a crash; the game's own motions pose as before.
 - Mods: a pack's model of the Tall Hammer, whose file has two frames named alike, is drawn the right way up; before, it was upside
   down. A pack's skinned model listing a joint before its parent (the game's own Flamingo and Matador, exported) is drawn; before, it
   was left out.

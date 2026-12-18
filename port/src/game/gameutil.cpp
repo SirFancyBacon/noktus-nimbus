@@ -231,21 +231,29 @@ Mot_List *MotionProc(CFrame *frame, MOTION_STATE *state, Mot_List *list) {
 
     key = SearchMotKey(list, state->frame);
 
+    // Retail reads keys by index before checking the index against the list: past the last key, or before the first, it
+    // read whatever lay beside the list. A key outside the list is still left out as retail's check below leaves it; the
+    // reads that check made pointless are skipped, and a jump's guess at its key is only taken inside the list.
+    const auto in_list = [&](int index) { return index >= 0 && static_cast<u_int>(index) < list->key_count; };
+
     if (state->next_frame == state->frame + 1) {
         u_int time = 0;
         u_int next_time = 0;
 
         next = key + 1;
-        next_time = list->keys[next].frame;
-        time = list->keys[key].frame;
 
-        if ((next_time != time + 1) != 0) {
-            t = (state->time - static_cast<float>(time)) / (static_cast<float>(next_time) - static_cast<float>(time));
-        } else {
-            t = state->blend;
+        if (in_list(key) && in_list(next)) {
+            next_time = list->keys[next].frame;
+            time = list->keys[key].frame;
+
+            if ((next_time != time + 1) != 0) {
+                t = (state->time - static_cast<float>(time)) / (static_cast<float>(next_time) - static_cast<float>(time));
+            } else {
+                t = state->blend;
+            }
         }
     } else {
-        if (state->next_frame == list->keys[state->next_frame - 1].frame) {
+        if (in_list(static_cast<int>(state->next_frame) - 1) && state->next_frame == list->keys[state->next_frame - 1].frame) {
             next = state->next_frame - 1;
         } else {
             next = SearchMotKey(list, state->next_frame);
