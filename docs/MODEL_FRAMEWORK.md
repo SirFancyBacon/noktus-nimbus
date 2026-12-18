@@ -499,8 +499,12 @@ shadow models stay the game's; the pack's model is drawn on them.
   on different models.
 - **Checks.** Read once, the pack's model must be glTF the game can read, triangles only; every joint named as one of the model's frames
   (its name before `__`, ASCII case aside, the converter's shear helper `<frame>.rotation` standing for its frame; a `func_` object,
-  which the game never places, is no frame; a new bone makes the model fall back, in 1.0); at most 8 joints a vertex; pictures PNG, at
-  most 4096 a side; at most a million vertices. A `.gltf`'s buffers and pictures come from its own pack. Failing any, the game draws its own model and the log says the file and why.
+  which the game never places, is no frame; a new bone makes the model fall back, in 1.0); at most 8 joints a vertex; pictures PNG or KTX2,
+  at most 4096 a side; at most a million vertices. A KTX2 is the form the data's textures take: one level of RGBA8, whole or with
+  Zstandard (as KTX-Software's `ktx create` writes R8G8B8A8 with `--zstd`); not several levels, BC4 or BC5
+  (the data's own surface maps), nor Basis Universal (`KHR_texture_basisu`). A `.gltf`'s buffers and pictures come from its own pack, a
+  picture it names as a PNG found as the KTX2 of that name, or the other way round, as the data holds the game's own, the KTX2 where the
+  pack has both (as its maps are found by that name). The game's own textures unpack about six times faster as KTX2 than as PNG. Failing any, the game draws its own model and the log says the file and why.
 - **Frames of one name.** A model may have two frames of one name, one inside the other (the Tall Hammer's `w10` under a `w10`, each
   turning it half round, so the two cancel). The nodes of that name take its frames outer to inner, by how deep each lies in the glTF
   and then in the file's order; one more than there are frames of its name takes the outermost, and a shear helper takes the frame of

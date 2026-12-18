@@ -17,6 +17,7 @@
 #include "data/pack_models.hpp"
 #include "game/pack_model_draw.hpp"
 #include "gfx/gfx.hpp"
+#include "ktx2.hpp"
 #include "platform/datapacks.hpp"
 #include "tests/platform_fixture.hpp"
 
@@ -166,6 +167,89 @@ TEST(PackModels, MaterialsKeepTheirNormalAndOcclusionMaps) {
     EXPECT_EQ(model->pictures[1].path, "vegetation/tree/leaves_normal.png");
     EXPECT_EQ(model->pictures[2].path, "vegetation/shared/leaves_orm.png") << "from the data's root";
     EXPECT_FALSE(model->nodes[0].frame.has_value()) << "read with no frames";
+}
+
+// A picture beside the model may be held as the KTX2 of the name its file gives as a PNG (as the data holds the game's own), or the other
+// way round, and is read the same, the KTX2 where the pack has both; its path stays the name the file gives. One there in neither form is
+// refused.
+TEST(PackModels, APictureMayBeHeldAsItsKtx2) {
+    const std::filesystem::path png_file = std::filesystem::temp_directory_path() / std::format("dc_pack_ktx2_{}.png", dc::test::ProcessId());
+    const std::array<std::uint8_t, 4> red = {200, 30, 10, 255};
+    const std::array<std::uint8_t, 4> blue = {10, 40, 220, 255};
+    ASSERT_TRUE(gfx::WritePng(png_file, blue.data(), 1, 1));
+    std::ifstream                   in(png_file, std::ios::binary);
+    const std::vector<std::uint8_t> png((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    in.close();
+    std::filesystem::remove(png_file);
+    const std::vector<std::uint8_t> ktx2 = dcdata::ktx2::Encode(1, 1, red);
+    ASSERT_FALSE(ktx2.empty());
+
+    std::vector<std::uint8_t>          bin(72 + 6);
+    const std::array<float, 9>         positions = {0, 0, 0, 1, 0, 0, 1, 1, 0};
+    const std::array<float, 9>         normals = {0, 0, 1, 0, 0, 1, 0, 0, 1};
+    const std::array<std::uint16_t, 3> indices = {0, 1, 2};
+    std::memcpy(bin.data(), positions.data(), 36);
+    std::memcpy(bin.data() + 36, normals.data(), 36);
+    std::memcpy(bin.data() + 72, indices.data(), 6);
+    const auto gltf_naming = [&](std::string_view first, std::string_view second) {
+        return std::format(R"({{
+  "asset": {{"version": "2.0"}},
+  "buffers": [{{"uri": "thing.bin", "byteLength": {}}}],
+  "bufferViews": [{{"buffer": 0, "byteOffset": 0, "byteLength": 36}}, {{"buffer": 0, "byteOffset": 36, "byteLength": 36}},
+                  {{"buffer": 0, "byteOffset": 72, "byteLength": 6}}],
+  "accessors": [{{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3", "min": [0, 0, 0], "max": [1, 1, 0]}},
+                {{"bufferView": 1, "componentType": 5126, "count": 3, "type": "VEC3"}},
+                {{"bufferView": 2, "componentType": 5123, "count": 3, "type": "SCALAR"}}],
+  "images": [{{"uri": "{}"}}, {{"uri": "{}"}}],
+  "textures": [{{"source": 0}}, {{"source": 1}}],
+  "materials": [{{"pbrMetallicRoughness": {{"baseColorTexture": {{"index": 0}}}}, "emissiveTexture": {{"index": 1}}, "emissiveFactor": [1, 1, 1]}}],
+  "meshes": [{{"primitives": [{{"attributes": {{"POSITION": 0, "NORMAL": 1}}, "indices": 2, "material": 0}}]}}],
+  "nodes": [{{"name": "lod0", "mesh": 0}}],
+  "scenes": [{{"nodes": [0]}}], "scene": 0
+}})",
+                           bin.size(), first, second);
+    };
+    // The pack holds thing_base.ktx2 and thing_glow.png.
+    const auto neighbour = [&](std::string_view path, std::vector<std::uint8_t> &bytes) {
+        if (path == "items/thing.bin") {
+            bytes = bin;
+            return true;
+        }
+        if (path == "items/thing_base.ktx2") {
+            bytes = ktx2;
+            return true;
+        }
+        if (path == "items/thing_glow.png" || path == "items/both.png") {
+            bytes = png;
+            return true;
+        }
+        if (path == "items/both.ktx2") {
+            bytes = ktx2;
+            return true;
+        }
+        return false;
+    };
+    const auto read = [&](std::string_view first, std::string_view second, std::string &why) {
+        const std::string gltf = gltf_naming(first, second);
+        return Read(std::span(reinterpret_cast<const std::uint8_t *>(gltf.data()), gltf.size()), "items/thing.gltf", {}, neighbour, why);
+    };
+    std::string why;
+    for (const auto &[first, second] : {std::pair<std::string_view, std::string_view>{"thing_base.png", "thing_glow.png"},
+                                        {"thing_base.ktx2", "thing_glow.ktx2"},
+                                        {"thing_base.PNG", "thing_glow.KTX2"}}) {
+        const auto model = read(first, second, why);
+        ASSERT_NE(model, nullptr) << first << ": " << why;
+        ASSERT_EQ(model->pictures.size(), 2u);
+        EXPECT_EQ(model->pictures[0].rgba, std::vector<std::uint8_t>(red.begin(), red.end())) << first << ": its KTX2";
+        EXPECT_EQ(model->pictures[1].rgba, std::vector<std::uint8_t>(blue.begin(), blue.end())) << second << ": its PNG";
+        EXPECT_EQ(model->pictures[0].path, std::string("items/") + std::string(first)) << "the name its file gives";
+    }
+    const auto both = read("both.png", "thing_glow.png", why);
+    ASSERT_NE(both, nullptr) << why;
+    EXPECT_EQ(both->pictures[0].rgba, std::vector<std::uint8_t>(red.begin(), red.end())) << "the KTX2 where the pack has both, as its maps are found";
+    EXPECT_EQ(read("thing_base.png", "thing_none.png", why), nullptr) << "a picture there in neither form";
+    EXPECT_NE(why.find("picture 1"), std::string::npos) << why;
+    EXPECT_EQ(read("thing_base.jpg", "thing_glow.png", why), nullptr) << "only a PNG's or a KTX2's name is held as the other";
 }
 
 // A material's light of its own moving (MapMotion): its map where KHR_texture_transform puts it, and an animation moving that and its strength

@@ -24,6 +24,9 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
   strength through `KHR_animation_pointer`, as Blender exports an animated Mapping node and Emission, repeating. A material
   that's blended by its alpha and has a finish is drawn as clear glass, its reflections kept whole over what's seen through
   it. docs/MODEL_FRAMEWORK.md, "Moving light" and "Glass".
+- Mods: a pack model's pictures may be KTX2 (one level of RGBA8, as the game's own data holds its textures), inside the `.glb` or
+  beside it; the game's textures unpack about six times faster as KTX2 than as PNG. A picture the model names as a PNG is found as the
+  KTX2 of that name beside it, so a pack can ship its pictures as KTX2 without changing the model. docs/MODEL_FRAMEWORK.md, "Checks".
 - The Georama menu's Journal takes the mouse, as the battle menu's does: click a category, a topic or a page, turn the Bestiary's and
   the Fish page's pages with their arrows, and go back with the right button. The mouse wheel moves through the Journal's categories.
 

@@ -1,5 +1,6 @@
 #include "data/pack_models.hpp"
 
+#include <cctype>
 #include <cstdint>
 #include <cstring>
 #include <format>
@@ -26,6 +27,7 @@
 
 #include "data/data_read.hpp"
 #include "dcdata.hpp"
+#include "ktx2.hpp"
 #include "model_math.hpp"
 #include "model_records.hpp"
 #include "platform/datapacks.hpp"
@@ -314,7 +316,7 @@ std::shared_ptr<const Model> Read(std::span<const std::uint8_t> file, std::strin
                             fastgltf::Extensions::KHR_texture_transform);
     parser.setExtrasParseCallback(ReadExtras);
     parser.setUserPointer(&extras);
-    auto parsed = parser.loadGltf(input.get(), {}, fastgltf::Options::LoadGLBBuffers, fastgltf::Category::All & ~fastgltf::Category::Animations);
+    auto parsed = parser.loadGltf(input.get(), {}, fastgltf::Options::None, fastgltf::Category::All & ~fastgltf::Category::Animations);
     if (parsed.error() != fastgltf::Error::None) {
         why = std::string("it isn't glTF it can read: ") + std::string(fastgltf::getErrorMessage(parsed.error()));
         return nullptr;
@@ -575,6 +577,22 @@ std::shared_ptr<const Model> Read(std::span<const std::uint8_t> file, std::strin
                                               if (uri.uri.isLocalPath()) {
                                                   picture.path = std::filesystem::path(folder + std::string(uri.uri.path())).lexically_normal().generic_string();
                                               }
+                                              // As the data holds the game's own pictures, one named as a PNG may be held as the KTX2 of its name,
+                                              // read faster, and one named as a KTX2 as its PNG; the KTX2 first where the pack has both, as
+                                              // PackPicture finds the maps drawn by this path, so the picture and its maps are one form.
+                                              const auto ends = [&](std::string_view suffix) {
+                                                  return picture.path.size() >= suffix.size() &&
+                                                         std::ranges::equal(std::string_view(picture.path).substr(picture.path.size() - suffix.size()), suffix,
+                                                                            [](char a, char b) { return std::tolower(static_cast<unsigned char>(a)) == b; });
+                                              };
+                                              if (!picture.path.empty() && !picture.path.starts_with("..")) {
+                                                  for (const std::string_view suffix : {".png", ".ktx2"}) {
+                                                      if (ends(suffix)) {
+                                                          const std::string base = picture.path.substr(0, picture.path.size() - suffix.size());
+                                                          return neighbour(base + ".ktx2", bytes) || neighbour(base + ".png", bytes);
+                                                      }
+                                                  }
+                                              }
                                               return beside(uri.uri, bytes);
                                           },
                                           [&](const fastgltf::sources::Array &array) {
@@ -592,8 +610,18 @@ std::shared_ptr<const Model> Read(std::span<const std::uint8_t> file, std::strin
                                                      asset.images[i].data);
         int width = 0;
         int height = 0;
-        if (!found || !platform::PngDecodeRgba(bytes, width, height, picture.rgba) || width <= 0 || height <= 0) {
-            why = std::format("its picture {} can't be read (PNG only)", i);
+        if (found && dcdata::ktx2::IsKtx2(bytes)) {
+            std::uint32_t ktx2_width = 0;
+            std::uint32_t ktx2_height = 0;
+            std::string   ktx2_why;
+            if (!dcdata::ktx2::Decode(bytes, ktx2_width, ktx2_height, picture.rgba, &ktx2_why)) {
+                why = std::format("its picture {} can't be read: {}", i, ktx2_why);
+                return nullptr;
+            }
+            width = static_cast<int>(ktx2_width);
+            height = static_cast<int>(ktx2_height);
+        } else if (!found || !platform::PngDecodeRgba(bytes, width, height, picture.rgba) || width <= 0 || height <= 0) {
+            why = std::format("its picture {} can't be read (a PNG, or a KTX2 of RGBA8)", i);
             return nullptr;
         }
         if (static_cast<std::uint32_t>(width) > kMostSide || static_cast<std::uint32_t>(height) > kMostSide) {
