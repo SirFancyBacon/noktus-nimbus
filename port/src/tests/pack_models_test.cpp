@@ -4,6 +4,7 @@
 #include <gtest/gtest.h>
 
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
@@ -611,6 +612,87 @@ TEST(PackModels, JointsAreOrderedParentFirst) {
     EXPECT_EQ(ParentFirst(std::vector<std::int32_t>{-1, 3, 1, 0}), (std::vector<std::size_t>{0, 3, 1, 2}));
     EXPECT_EQ(ParentFirst(std::vector<std::int32_t>{-1, 0, 0}), (std::vector<std::size_t>{0, 1, 2}));
     EXPECT_EQ(ParentFirst(std::vector<std::int32_t>{2, 2, -1}), (std::vector<std::size_t>{2, 0, 1}));
+}
+
+// A skinned mesh bound at the game's rest (its node's extras "game_rest"): its vertices where a rigid mesh on its node would lie, each joint
+// bound where its frame rests in the game's model, whatever the file's inverse binds say.
+TEST(PackModels, ASkinMayBeBoundAtTheGamesRest) {
+    using dc::data::pack_models::Matrix;
+    using dc::game::pack_model_draw::BindAtGameRest;
+    const auto moved = [](float x, float y, float z) {
+        return Matrix{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1};
+    };
+    // root at (0, 0, 2); HEAD turned a quarter about z, at (0, 3, 0); hat at (5, 0, 0).
+    const std::array<Matrix, 3> game_rest = {moved(0, 0, 2), Matrix{0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, 0, 3, 0, 1}, moved(5, 0, 0)};
+    const auto fixture = [](std::string_view body, std::string_view scene) {
+        Fixture made;
+        const auto replace = [&](std::string_view from, std::string_view to) {
+            const std::size_t at = made.gltf.find(from);
+            EXPECT_NE(at, std::string::npos) << from;
+            made.gltf.replace(at, from.size(), to);
+        };
+        replace(R"({"name": "body", "mesh": 0, "skin": 0})", body);
+        replace(R"("scenes": [{"nodes": [0, 1]}])", scene);
+        return made;
+    };
+    const auto near = [](const Matrix &a, const Matrix &b) {
+        for (std::size_t i = 0; i < a.size(); i++) {
+            if (std::abs(a[i] - b[i]) > 1e-5f) {
+                return false;
+            }
+        }
+        return true;
+    };
+    std::string why;
+    {
+        const auto plain = Fixture().Read(why);
+        ASSERT_NE(plain, nullptr) << why;
+        EXPECT_FALSE(plain->meshes[0].game_rest) << "only where its node says";
+    }
+    {
+        // On a node of no frame, from the model's first frame, as a carried mesh is.
+        const auto model = fixture(R"({"name": "body", "mesh": 0, "skin": 0, "extras": {"game_rest": true}})", R"("scenes": [{"nodes": [0, 1]}])").Read(why);
+        ASSERT_NE(model, nullptr) << why;
+        ASSERT_TRUE(model->meshes[0].game_rest);
+        const auto bound = BindAtGameRest(*model, model->meshes[0], game_rest);
+        ASSERT_TRUE(bound.has_value());
+        EXPECT_TRUE(near(bound->place, moved(0, 0, 2)));
+        ASSERT_EQ(bound->inverse_binds.size(), 2u);
+        EXPECT_TRUE(near(bound->inverse_binds[0], moved(0, 0, -2))) << "the file's binds left aside";
+        EXPECT_TRUE(near(bound->inverse_binds[1], Matrix{0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, -3, 0, 0, 1}));
+        EXPECT_FALSE(BindAtGameRest(*model, model->meshes[0], std::span(game_rest).first(1)).has_value()) << "a joint's frame with no place";
+    }
+    {
+        // On a frame, in the frame's space whatever its node's own matrix.
+        const auto model = fixture(R"({"name": "hat", "mesh": 0, "skin": 0, "translation": [9, 9, 9], "extras": {"game_rest": true}})",
+                                   R"("scenes": [{"nodes": [0, 1]}])")
+                               .Read(why);
+        ASSERT_NE(model, nullptr) << why;
+        const auto bound = BindAtGameRest(*model, model->meshes[0], game_rest);
+        ASSERT_TRUE(bound.has_value());
+        EXPECT_TRUE(near(bound->place, moved(5, 0, 0)));
+    }
+    {
+        // On a node of the pack's own under a frame: where it stands from that frame, as the frame rests in the game.
+        Fixture made = fixture(R"({"name": "body", "mesh": 0, "skin": 0, "translation": [1, 0, 0], "extras": {"game_rest": true}})",
+                               R"("scenes": [{"nodes": [1]}])");
+        const std::string from = R"({"name": "root", "children": [2]})";
+        made.gltf.replace(made.gltf.find(from), from.size(), R"({"name": "root", "translation": [7, 7, 7], "children": [2, 0]})");
+        const auto model = made.Read(why);
+        ASSERT_NE(model, nullptr) << why;
+        const auto bound = BindAtGameRest(*model, model->meshes[0], game_rest);
+        ASSERT_TRUE(bound.has_value());
+        EXPECT_TRUE(near(bound->place, moved(1, 0, 2))) << "root's rest in the game, then the node's step from it";
+    }
+}
+
+// A normal turned by a frame's rest that shears it stays square to the surface: x' = x + y takes the plane x = 0 to x = y.
+TEST(PackModels, NormalsStaySquareToASheared) {
+    const dc::data::pack_models::Matrix inverse = {1, 0, 0, 0, -1, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    const std::array<float, 3>          turned = dc::game::pack_model_draw::TurnNormal(inverse, {1, 0, 0});
+    EXPECT_NEAR(turned[0], 1 / std::sqrt(2.0f), 1e-6f);
+    EXPECT_NEAR(turned[1], -1 / std::sqrt(2.0f), 1e-6f);
+    EXPECT_NEAR(turned[2], 0, 1e-6f);
 }
 
 TEST(PackModels, AJointNoFrameIsMakesItFallBack) {

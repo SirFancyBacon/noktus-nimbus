@@ -9,8 +9,10 @@
 #include <format>
 #include <limits>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <print>
+#include <set>
 #include <string>
 #include <span>
 #include <string_view>
@@ -205,8 +207,9 @@ std::vector<std::int32_t> JointParents(std::span<const std::size_t> joints, cons
 }
 
 // uvs_as_drawn: a game texture's uvs given as the game draws them (a game mesh's own), not as its model holds them, to be scaled.
+// game_rest: each of the game's frames' place at rest in the model, for a skinned mesh bound there (BindAtGameRest).
 std::unique_ptr<Piece> Build(const Model &model, std::size_t m, Kind kind, const std::vector<Matrix> &rest, const Pictures &pictures,
-                             CFrameVu1 *frames, std::size_t frame_count, bool uvs_as_drawn = false) {
+                             CFrameVu1 *frames, std::size_t frame_count, bool uvs_as_drawn = false, std::span<const Matrix> game_rest = {}) {
     const data::pack_models::Mesh &mesh = model.meshes[m];
     auto                           piece = std::make_unique<Piece>();
     render::Draw3DVisual          &visual = piece->visual;
@@ -215,10 +218,26 @@ std::unique_ptr<Piece> Build(const Model &model, std::size_t m, Kind kind, const
     // Carried: the mesh in the model's space at rest, bound wholly to the frame nearest above its node.
     Matrix                         carry = kIdentity;
     std::vector<std::uint16_t>     renumber; // a skin's joint as the vertices name it, to where it stands now
+    bool                           rebound = false; // bound at the game's rest: its vertices placed by carry
     if (kind == Kind::Skinned) {
         const data::pack_models::Skin &skin = model.skins[*mesh.skin];
         piece->joints = skin.frames;
         binds.assign(skin.inverse_binds.begin(), skin.inverse_binds.end());
+        if (mesh.game_rest) {
+            if (std::optional<GameRestBind> bound = BindAtGameRest(model, mesh, game_rest)) {
+                carry = bound->place;
+                binds = std::move(bound->inverse_binds);
+                rebound = true;
+            } else {
+                static std::mutex            lock;
+                static std::set<std::string> said;
+                const std::scoped_lock       held(lock);
+                if (said.insert(model.file).second) {
+                    std::println(stderr, "datapacks: {}: a mesh bound at the game's rest names a frame with no place at rest; it keeps the file's binds",
+                                 model.file);
+                }
+            }
+        }
         // Parent first, as the renderer takes them (the game's own Flamingo and Matador, exported, list a joint before its parent); the
         // vertices are told where their joints went.
         const std::vector<std::size_t> order = ParentFirst(JointParents(piece->joints, frames, frame_count));
@@ -243,6 +262,8 @@ std::unique_ptr<Piece> Build(const Model &model, std::size_t m, Kind kind, const
     } else if (kind == Kind::Placed) {
         carry = rest[mesh.node];
     }
+    // Bound at the game's rest, its normals turn by the frame's rest inverted and transposed: a game's frame may shear or scale unevenly.
+    const Matrix carry_inverse = rebound ? data::pack_models::Inverse(carry).value_or(kIdentity) : kIdentity;
     std::vector<VisualTextureRun> runs;
     for (const data::pack_models::Primitive &primitive : mesh.primitives) {
         render::Draw3DStrip strip;
@@ -295,9 +316,10 @@ std::unique_ptr<Piece> Build(const Model &model, std::size_t m, Kind kind, const
         }
         for (std::size_t v = 0; v < primitive.positions.size(); v++) {
             render::Vertex3D vertex = {};
-            const bool       placed = kind == Kind::Carried || kind == Kind::Placed;
+            const bool       placed = kind == Kind::Carried || kind == Kind::Placed || rebound;
             const auto       position = placed ? Place(carry, primitive.positions[v]) : primitive.positions[v];
-            const auto       normal = placed ? Turn(carry, primitive.normals[v]) : primitive.normals[v];
+            const auto       normal = rebound ? TurnNormal(carry_inverse, primitive.normals[v])
+                                       : placed ? Turn(carry, primitive.normals[v]) : primitive.normals[v];
             std::memcpy(vertex.position, position.data(), sizeof(vertex.position));
             std::memcpy(vertex.normal, normal.data(), sizeof(vertex.normal));
             vertex.uv[0] = primitive.uvs[v][0] * su;
@@ -415,6 +437,50 @@ std::shared_ptr<const render::PortSurfaceMaps::Pixels> Packed(const data::pack_m
 }
 
 } // namespace
+
+std::array<float, 3> TurnNormal(const Matrix &inverse, const std::array<float, 3> &n) {
+    const std::array<float, 3> out = {inverse[0] * n[0] + inverse[1] * n[1] + inverse[2] * n[2], inverse[4] * n[0] + inverse[5] * n[1] + inverse[6] * n[2],
+                                      inverse[8] * n[0] + inverse[9] * n[1] + inverse[10] * n[2]};
+    const float length = std::sqrt(out[0] * out[0] + out[1] * out[1] + out[2] * out[2]);
+    return length > 1e-20f ? std::array<float, 3>{out[0] / length, out[1] / length, out[2] / length} : n;
+}
+
+std::optional<GameRestBind> BindAtGameRest(const Model &model, const data::pack_models::Mesh &mesh, std::span<const Matrix> game_rest) {
+    if (!mesh.skin || *mesh.skin >= model.skins.size() || mesh.node >= model.nodes.size()) {
+        return std::nullopt;
+    }
+    const std::vector<Matrix> pack_rest = RestWorlds(model);
+    GameRestBind              bound;
+    int                       above = static_cast<int>(mesh.node);
+    while (above >= 0 && !model.nodes[static_cast<std::size_t>(above)].frame) {
+        above = model.nodes[static_cast<std::size_t>(above)].parent;
+    }
+    if (above < 0) {
+        // As a carried mesh with no frame above it is: on the model's first frame.
+        if (game_rest.empty()) {
+            return std::nullopt;
+        }
+        bound.place = data::pack_models::Multiply(game_rest[0], pack_rest[mesh.node]);
+    } else {
+        const std::size_t           frame = *model.nodes[static_cast<std::size_t>(above)].frame;
+        const std::optional<Matrix> back = data::pack_models::Inverse(pack_rest[static_cast<std::size_t>(above)]);
+        if (frame >= game_rest.size() || !back) {
+            return std::nullopt;
+        }
+        // On the frame itself this is the frame's rest alone: a mesh on a frame lies in the frame's space whatever its node's own matrix.
+        bound.place = static_cast<std::size_t>(above) == mesh.node
+                          ? game_rest[frame]
+                          : data::pack_models::Multiply(game_rest[frame], data::pack_models::Multiply(*back, pack_rest[mesh.node]));
+    }
+    for (const std::size_t frame : model.skins[*mesh.skin].frames) {
+        const std::optional<Matrix> inverse = frame < game_rest.size() ? data::pack_models::Inverse(game_rest[frame]) : std::nullopt;
+        if (!inverse) {
+            return std::nullopt;
+        }
+        bound.inverse_binds.push_back(*inverse);
+    }
+    return bound;
+}
 
 std::vector<std::size_t> ParentFirst(std::span<const std::int32_t> parents) {
     const std::size_t        count = parents.size();
@@ -708,7 +774,7 @@ std::optional<FrameMesh> LoneMesh(const void *block) {
 }
 
 void Attach(const data::pack_models::Identity &identity, CFrameVu1 *frames, std::span<const std::string> names,
-            std::span<const std::vector<const void *>> blocks) {
+            std::span<const std::vector<const void *>> blocks, std::span<const Matrix> rest_frames) {
     const std::shared_ptr<const Model> model = data::pack_models::Find(identity, names);
     if (!model || frames == nullptr) {
         return;
@@ -736,7 +802,7 @@ void Attach(const data::pack_models::Identity &identity, CFrameVu1 *frames, std:
         const std::optional<std::size_t> frame = model->nodes[mesh.node].frame;
         const bool                       own = frame && *frame < blocks.size() && !blocks[*frame].empty();
         const Kind kind = mesh.skin ? Kind::Skinned : (own ? Kind::Rigid : Kind::Carried);
-        replacements[own ? *frame : root]->pieces.push_back(Build(*model, m, kind, rest, *pictures, frames, blocks.size()));
+        replacements[own ? *frame : root]->pieces.push_back(Build(*model, m, kind, rest, *pictures, frames, blocks.size(), false, rest_frames));
         if (own) {
             if (kind == Kind::Rigid) {
                 replacements[*frame]->own_meshes.push_back(m);

@@ -111,11 +111,12 @@ std::string Stem(std::string_view name) {
     return stem;
 }
 
-// What export-model writes in extras that a pack keeps: a material's frame codes, a picture's game texture.
+// What export-model writes in extras that a pack keeps: a material's frame codes, a picture's game texture; and what a pack says of its own.
 struct Extras {
-    std::map<std::size_t, std::string> codes;    // by material
-    std::map<std::size_t, std::string> textures; // by image
-    std::set<std::size_t>              foliage;  // materials marked foliage (render/foliage.hpp)
+    std::map<std::size_t, std::string> codes;     // by material
+    std::map<std::size_t, std::string> textures;  // by image
+    std::set<std::size_t>              foliage;   // materials marked foliage (render/foliage.hpp)
+    std::set<std::size_t>              game_rest; // nodes whose skinned mesh is bound at the game's rest (Mesh::game_rest)
 };
 
 void ReadExtras(simdjson::dom::object *extras, std::size_t object, fastgltf::Category category, void *user) {
@@ -124,6 +125,10 @@ void ReadExtras(simdjson::dom::object *extras, std::size_t object, fastgltf::Cat
     bool leaves = false;
     if (category == fastgltf::Category::Materials && (*extras)["foliage"].get_bool().get(leaves) == simdjson::SUCCESS && leaves) {
         read.foliage.insert(object);
+    }
+    bool at_rest = false;
+    if (category == fastgltf::Category::Nodes && (*extras)["game_rest"].get_bool().get(at_rest) == simdjson::SUCCESS && at_rest) {
+        read.game_rest.insert(object);
     }
     if (category == fastgltf::Category::Materials && (*extras)["game_codes"].get_string().get(value) == simdjson::SUCCESS) {
         read.codes[object] = std::string(value);
@@ -447,7 +452,10 @@ std::shared_ptr<const Model> Read(std::span<const std::uint8_t> file, std::strin
         if (!asset.nodes[n].meshIndex) {
             continue;
         }
-        Mesh mesh{.node = n, .skin = asset.nodes[n].skinIndex ? std::optional<std::size_t>(*asset.nodes[n].skinIndex) : std::nullopt, .primitives = {}};
+        Mesh mesh{.node = n,
+                  .skin = asset.nodes[n].skinIndex ? std::optional<std::size_t>(*asset.nodes[n].skinIndex) : std::nullopt,
+                  .primitives = {},
+                  .game_rest = asset.nodes[n].skinIndex.has_value() && extras.game_rest.contains(n)};
         for (const fastgltf::Primitive &primitive : asset.meshes[*asset.nodes[n].meshIndex].primitives) {
             if (primitive.type != fastgltf::PrimitiveType::Triangles) {
                 why = "a primitive isn't triangles";

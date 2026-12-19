@@ -80,6 +80,11 @@ struct Mesh {
     std::size_t                node = 0;
     std::optional<std::size_t> skin;
     std::vector<Primitive>     primitives;
+    /**
+     * Skinned, and bound at the game's rest (its node's extras `"game_rest": true`): its vertices lie in its node's space, as a rigid mesh's do,
+     * and its joints are bound where the game's frames rest, whatever the file's inverse binds say (game::pack_model_draw::BindAtGameRest).
+     */
+    bool                       game_rest = false;
 };
 
 /** A skin: each joint the model's frame it is, and its inverse bind. */

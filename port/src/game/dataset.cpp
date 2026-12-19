@@ -792,10 +792,11 @@ CFrameVu1 *LoadMDSFile(u_int *data, CDataAlloc2<1> *alloc, int attr, char **doub
             }
         }
     }
+    // Each frame's place at rest in the model: where generated crowns stand, and where a pack's mesh bound at the game's rest is bound.
+    std::vector<data::pack_models::Matrix> worlds(object_num);
     {
         // Generated crowns (game/crowns.hpp) joined to the model's own trunks: each frame where it stands at rest.
         std::vector<crowns::Framed>        framed;
-        std::vector<data::pack_models::Matrix> worlds(object_num);
         for (u_int i = 0; i < object_num; i++) {
             data::pack_models::Matrix local{};
             std::memcpy(local.data(), scene->frames[i].matrix.data(), sizeof(local));
@@ -810,7 +811,7 @@ CFrameVu1 *LoadMDSFile(u_int *data, CDataAlloc2<1> *alloc, int attr, char **doub
     if (pack_identity) {
         const bool item_model = data::pack_models::ScopedItemModel().has_value();
         if (!item_model || FitsItsHost(*pack_identity, pack_names, scene->alias)) {
-            pack_model_draw::Attach(*pack_identity, frames, pack_names, pack_blocks);
+            pack_model_draw::Attach(*pack_identity, frames, pack_names, pack_blocks, worlds);
         }
         if (item_model && FitsItsHost(*pack_identity, pack_names, scene->alias)) {
             MoveGameplayPoints(*pack_identity, frames, pack_names);

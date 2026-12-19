@@ -516,6 +516,16 @@ shadow models stay the game's; the pack's model is drawn on them.
   before its parent they're ordered by how deep each lies, as the renderer takes them, and the vertices told (the game's own
   Flamingo and Matador, exported, list a joint before its parent, and vanished when packed). Every other mesh (a hat on the head's joint, a body on a node of its own) draws
   with the model's first mesh frame, skinned, a rigid one carried wholly by the frame nearest above its node.
+- **Bound at the game's rest.** A skinned mesh whose node says `"game_rest": true` in its extras (a Boolean custom property on the
+  object in Blender, exported with Custom Properties) is bound where the game's frames rest, whatever its file's inverse binds say
+  (`pack_model_draw::BindAtGameRest`): its vertices lie in its node's space as a rigid mesh's do (on a frame, the frame's; on a node of
+  the pack's own, where that node stands from the frame nearest above it, or from the model's first frame where none is), its normals
+  turned by the frame's rest inverted and transposed (a game's frame may shear), and each joint's inverse bind is its frame's place at
+  rest in the model, as the MDS holds the frames, inverted. So a pack names the game's joints and weighs its vertices to them with no
+  binds of its own; where its bones stand in Blender doesn't matter. Its shape must be the one it has at the game's rest, as each motion
+  moves a joint from there, which isn't always the pose it's seen in: Xiao's slingshots rest with the band drawn far back towards her,
+  their pouch on `null24` and the band shared between it and `jnt30_1` along its length, and the game's motions move the pouch from
+  there to her hand as she aims. Where a frame it needs has no place at rest, the file's binds are kept and the log says so once.
 - **Finished as the game's own.** A pack's model is finished as the game finishes every visual it builds (`game/visual_finish.hpp`):
   textures spanned edge to edge where their coordinates stop a texel short, Matataki's ground in world coordinates, and over a rigid mesh
   Wise Owl Forest's ground transitions and borders, the strips the game lays over its ground. A map piece put back unchanged in a pack

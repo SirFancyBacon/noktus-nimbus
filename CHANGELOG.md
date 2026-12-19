@@ -27,6 +27,10 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 - Mods: a pack model's pictures may be KTX2 (one level of RGBA8, as the game's own data holds its textures), inside the `.glb` or
   beside it; the game's textures unpack about six times faster as KTX2 than as PNG. A picture the model names as a PNG is found as the
   KTX2 of that name beside it, so a pack can ship its pictures as KTX2 without changing the model. docs/MODEL_FRAMEWORK.md, "Checks".
+- Mods: a pack model's skinned mesh can be bound where the game's own joints rest: mark its node `"game_rest": true` in its extras
+  (a Boolean custom property in Blender), give its vertices in its node's space as for a rigid mesh, shaped as the game's model rests,
+  and weigh them to the game's joints by name; the game works out the binds. A slingshot's band can stretch as the game's own does
+  when the character draws it. docs/MODEL_FRAMEWORK.md, "Datapacks".
 - The Georama menu's Journal takes the mouse, as the battle menu's does: click a category, a topic or a page, turn the Bestiary's and
   the Fish page's pages with their arrows, and go back with the right button. The mouse wheel moves through the Journal's categories.
 

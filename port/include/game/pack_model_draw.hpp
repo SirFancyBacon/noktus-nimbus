@@ -34,10 +34,31 @@ namespace pack_model_draw {
 
 /**
  * Gives a model's frames its pack's model to draw in their place, if a pack holds one: `identity` worked out from the MDS before the
- * frames were made, `names` the MDS's own frame names, `blocks` each frame's built blocks (none for a frame without a mesh, or skipped).
+ * frames were made, `names` the MDS's own frame names, `blocks` each frame's built blocks (none for a frame without a mesh, or skipped),
+ * `rest` each frame's place at rest in the model, as the MDS holds them (for meshes bound at the game's rest, BindAtGameRest).
  */
 void Attach(const data::pack_models::Identity &identity, CFrameVu1 *frames, std::span<const std::string> names,
-            std::span<const std::vector<const void *>> blocks);
+            std::span<const std::vector<const void *>> blocks, std::span<const data::pack_models::Matrix> rest);
+
+/** A skinned mesh bound at the game's rest: where its vertices go in the model, and each of its skin's joints' inverse bind there. */
+struct GameRestBind {
+    data::pack_models::Matrix              place{};
+    std::vector<data::pack_models::Matrix> inverse_binds;
+};
+
+/**
+ * A skinned mesh of the pack's bound where the game's frames rest (data::pack_models::Mesh::game_rest), so a pack names its joints and weighs
+ * its vertices without knowing where the game's frames lie. Its vertices are in its node's space, as a rigid mesh's are: on a frame, the
+ * frame's; on a node of the pack's own, where that node stands from the frame nearest above it (from the model's first frame where none
+ * is, as a carried mesh's are). `place`
+ * takes them into the model's space as the game's frames rest; each joint's inverse bind is its frame's place at rest (`game_rest`, by frame)
+ * inverted, as glTF's are. None where the mesh isn't skinned or a frame it needs has no place at rest.
+ */
+std::optional<GameRestBind> BindAtGameRest(const data::pack_models::Model &model, const data::pack_models::Mesh &mesh,
+                                           std::span<const data::pack_models::Matrix> game_rest);
+
+/** A normal turned as the surface a matrix places turns, given the matrix inverted: by its transpose, so shear and uneven scale don't lean it. */
+std::array<float, 3> TurnNormal(const data::pack_models::Matrix &inverse, const std::array<float, 3> &n);
 
 /**
  * A material's maps as Noktus reads them, whichever way its glTF has them: each a file beside the model or within it, its occlusion, roughness and
