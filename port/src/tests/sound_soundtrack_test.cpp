@@ -73,8 +73,24 @@ TEST(Soundtrack, WhatCannotBeDecodedSaysWhy) {
     EXPECT_TRUE(error.starts_with("cannot decode the file")) << error;
 }
 
-// soundtrack.json beside the saves names a recording for a sequence; asked for, it loads on the worker and comes back with its entry's settings.
-TEST(Soundtrack, ARecordingLoadsFromItsMappingOnAWorker) {
+namespace {
+
+// A recording's frames: its file read through its source, as its stream reads it, and decoded whole.
+std::size_t FramesOf(const dc::sound::Recording &recording) {
+    std::string error;
+    const auto  bytes = recording.source.read(error);
+    if (bytes == nullptr) {
+        return 0;
+    }
+    const auto samples = dc::sound::DecodeRecording(*bytes, ".wav", error);
+    return samples != nullptr ? samples->Frames() : 0;
+}
+
+} // namespace
+
+// soundtrack.json beside the saves names a recording for a sequence; asked for once the worker has read it, it comes back with its entry's
+// settings and a source that reads its file.
+TEST(Soundtrack, ARecordingComesFromItsMapping) {
     namespace fs = std::filesystem;
     const fs::path dir = fs::temp_directory_path() / "chronicle_soundtrack_test";
     fs::remove_all(dir);
@@ -98,27 +114,32 @@ TEST(Soundtrack, ARecordingLoadsFromItsMappingOnAWorker) {
     settings.soundtrack = true;
     SettingsChange(settings);
 
+    dc::sound::PrefetchRecording("bg_001.sq"); // read ahead, as the game does loading the sequence
     std::shared_ptr<const dc::sound::Recording> recording;
     for (int wait = 0; wait < 500 && recording == nullptr; wait++) {
         recording = dc::sound::RecordingFor("bg_001.sq");
         if (recording == nullptr) {
-            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            std::this_thread::sleep_for(std::chrono::milliseconds(10)); // soundtrack.json read on the worker
         }
     }
     ASSERT_NE(recording, nullptr);
-    ASSERT_NE(recording->samples, nullptr);
-    EXPECT_EQ(recording->samples->channels, 2);
-    EXPECT_EQ(recording->samples->Frames(), 1000u);
-    EXPECT_EQ(recording->loop_start, 250u);
-    EXPECT_EQ(recording->loop_end, 750u);
+    EXPECT_EQ(FramesOf(*recording), 1000u);
+    EXPECT_DOUBLE_EQ(recording->loop_start, 0.25);
+    EXPECT_DOUBLE_EQ(recording->loop_end, 0.75);
     EXPECT_TRUE(recording->loop);
     EXPECT_FLOAT_EQ(recording->gain, 0.5f);
+    EXPECT_NE(recording->name.find("tone.wav"), std::string::npos);
 
-    for (int wait = 0; wait < 50; wait++) {
-        EXPECT_EQ(dc::sound::RecordingFor("bg_002.sq"), nullptr) << "its file isn't there";
-        EXPECT_EQ(dc::sound::RecordingFor("bg_003.sq"), nullptr) << "no entry";
-        std::this_thread::sleep_for(std::chrono::milliseconds(2));
-    }
+    // An entry whose file isn't there: given, its file unread when it plays, and from then on its sequence.
+    const auto missing = dc::sound::RecordingFor("bg_002.sq");
+    ASSERT_NE(missing, nullptr);
+    std::string error;
+    EXPECT_EQ(missing->source.read(error), nullptr);
+    EXPECT_FALSE(error.empty());
+    EXPECT_NE(dc::sound::RecordingFor("bg_002.sq"), nullptr) << "nothing said yet";
+    missing->source.failed(error); // as its stream says it
+    EXPECT_EQ(dc::sound::RecordingFor("bg_002.sq"), nullptr) << "its file couldn't be read";
+    EXPECT_EQ(dc::sound::RecordingFor("bg_003.sq"), nullptr) << "no entry";
     settings.soundtrack = false;
     SettingsChange(settings);
     fs::remove_all(dir);
@@ -126,7 +147,7 @@ TEST(Soundtrack, ARecordingLoadsFromItsMappingOnAWorker) {
 
 namespace {
 
-// A recording asked for again until the worker has it, or two seconds pass.
+// A recording asked for again until it's given (Custom's once soundtrack.json is read), or two seconds pass.
 std::shared_ptr<const dc::sound::Recording> Await(std::string_view sequence) {
     std::shared_ptr<const dc::sound::Recording> recording;
     for (int wait = 0; wait < 200 && recording == nullptr; wait++) {
@@ -234,23 +255,23 @@ TEST(Soundtrack, PacksMusicPlaysAndThePlayersOwnWinsUnderCustom) {
     Option(false);
     auto recording = Await("bg_101.sq");
     ASSERT_NE(recording, nullptr) << "a pack's plays under PS2";
-    EXPECT_EQ(recording->samples->Frames(), 400u);
+    EXPECT_EQ(FramesOf(*recording), 400u);
     EXPECT_FALSE(recording->loop);
     recording = Await("bg_102.sq");
     ASSERT_NE(recording, nullptr);
-    EXPECT_EQ(recording->samples->Frames(), 500u) << "the later pack's";
+    EXPECT_EQ(FramesOf(*recording), 500u) << "the later pack's";
     EXPECT_FLOAT_EQ(recording->gain, 0.5f);
     recording = Await("bg_103.sq");
     ASSERT_NE(recording, nullptr);
-    EXPECT_EQ(recording->samples->Frames(), 500u) << "the pack's under PS2";
+    EXPECT_EQ(FramesOf(*recording), 500u) << "the pack's under PS2";
 
     Option(true);
     recording = Await("bg_103.sq");
     ASSERT_NE(recording, nullptr);
-    EXPECT_EQ(recording->samples->Frames(), 300u) << "the player's own under Custom";
+    EXPECT_EQ(FramesOf(*recording), 300u) << "the player's own under Custom";
     const auto pack_one = Await("bg_101.sq");
     ASSERT_NE(pack_one, nullptr) << "a pack's under Custom where the player names none";
-    EXPECT_EQ(pack_one->samples->Frames(), 400u);
+    EXPECT_EQ(FramesOf(*pack_one), 400u);
     Option(false);
     EXPECT_EQ(Await("bg_101.sq"), pack_one) << "one recording for both settings, loaded once";
 
@@ -274,7 +295,7 @@ TEST(Soundtrack, APacksMusicThatCantBeUsedIsRefusedWholeTheEarlierKept) {
     Option(false);
     const auto recording = Await("bg_111.sq");
     ASSERT_NE(recording, nullptr);
-    EXPECT_EQ(recording->samples->Frames(), 400u) << "pack a's, b's whole document refused";
+    EXPECT_EQ(FramesOf(*recording), 400u) << "pack a's, b's whole document refused";
     EXPECT_TRUE(StaysAbsent("bg_112.sq"));
     EXPECT_TRUE(StaysAbsent("bg_113.sq"));
 }

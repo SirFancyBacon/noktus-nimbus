@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
@@ -170,6 +171,15 @@ struct AudioHost {
                                       them past full scale to be clipped; delays everything 2 ms. */
 };
 
+/** A recording played as it's decoded (AudioEngine::StartStream): its file, WAV, FLAC or Ogg Vorbis, read on the stream's own thread as it
+ *  starts, and what to tell if it can't be played. */
+struct StreamSource {
+    /** The file's bytes; null, and why in error, where they can't be had. Called once, on the stream's thread. */
+    std::function<std::shared_ptr<const std::vector<std::uint8_t>>(std::string &error)> read;
+    /** Told, on the stream's thread, why it can't be played (its file unread or undecodable). May be empty. */
+    std::function<void(const std::string &why)> failed;
+};
+
 /** The audio engine. Its calls may come from any thread; with a device, sound is rendered on the device's own. */
 class AudioEngine {
 public:
@@ -181,6 +191,11 @@ public:
 
     /** None if it can't play; a start beyond the most heard at once (256) is never heard, and Playing says so after the next render. */
     virtual SoundId Start(std::shared_ptr<const Samples> samples, const Play &play) = 0;
+    /** A recording decoded as it plays, on a thread of its own a few seconds ahead, as stereo (one channel on both sides, more cut to the front
+     *  pair) resampled to the engine's rate there. Play's start, loop_start and loop_end count frames at the engine's rate; spu is ignored.
+     *  It starts silent until its first frames are decoded, and is held silent where it stands whenever they fall behind, never skipping; one
+     *  that can't be played ends (Playing false) and its source is told why. */
+    virtual SoundId StartStream(StreamSource source, const Play &play) = 0;
     virtual void    Stop(SoundId sound) = 0;
     /** Lets it go: one played as the SPU2's (Play::spu) goes into its envelope's release and ends when that's silent; any other stops. */
     virtual void    Release(SoundId sound) = 0;

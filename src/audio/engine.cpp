@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <mutex>
 #include <unordered_set>
@@ -10,6 +11,7 @@
 #include "audio/reverb.hpp"
 #include "audio/speakers.hpp"
 #include "audio/spu.hpp"
+#include "audio/stream.hpp"
 #include "noktus/audio.hpp"
 
 namespace noktus::audio {
@@ -161,6 +163,7 @@ struct SpuState {
 struct Voice {
     std::uint64_t                  id = 0;
     std::shared_ptr<const Samples> samples;
+    std::shared_ptr<detail::Stream> stream; // instead of samples: a recording decoded as it plays (StartStream)
     Play                           play;
     double                         position = 0.0;
     std::optional<SpuState>        spu;
@@ -173,9 +176,10 @@ struct Voice {
 };
 
 struct StartCommand {
-    std::uint64_t                  id;
-    std::shared_ptr<const Samples> samples;
-    Play                           play;
+    std::uint64_t                   id;
+    std::shared_ptr<const Samples>  samples;
+    Play                            play;
+    std::shared_ptr<detail::Stream> stream;
 };
 struct StopCommand {
     std::uint64_t id;
@@ -265,6 +269,7 @@ public:
     }
 
     ~Engine() override {
+        streams_->StopAll(std::chrono::milliseconds(500)); // before SDL's audio closes, and what they read through is gone
         device_.Close(); // nothing renders past here
         std::lock_guard capture(capture_mutex_);
         capture_.Close();
@@ -285,7 +290,31 @@ public:
             std::lock_guard live(live_mutex_);
             live_.insert(id);
         }
-        Send(StartCommand{id, std::move(samples), play});
+        Send(StartCommand{id, std::move(samples), play, nullptr});
+        return static_cast<SoundId>(id);
+    }
+
+    SoundId StartStream(StreamSource source, const Play &play) override {
+        if (!source.read) {
+            return SoundId::None;
+        }
+        FreeRetired();
+        Play played = play;
+        played.spu.reset();
+        // Its thread starts reading and decoding now, while the start waits for the audio thread.
+        std::shared_ptr<detail::Stream> stream = detail::Stream::Start(std::move(source), rate_, played, streams_);
+        const std::uint64_t id = next_id_.fetch_add(1) + 1;
+        {
+            std::lock_guard live(live_mutex_);
+            live_.insert(id);
+        }
+        // The voice reads the stream from its first frame: where it starts, and its loop, are the stream's.
+        Play voice = played;
+        voice.start = 0;
+        voice.loop = false;
+        voice.loop_start = 0;
+        voice.loop_end = 0;
+        Send(StartCommand{id, nullptr, voice, std::move(stream)});
         return static_cast<SoundId>(id);
     }
 
@@ -389,8 +418,8 @@ public:
 private:
     // What the audio thread let go of is freed here, on the callers' side: a sound's samples may be megabytes.
     void FreeRetired() {
-        std::vector<std::shared_ptr<const Samples>> freed;
-        std::vector<std::shared_ptr<Player>>        players;
+        std::vector<std::shared_ptr<const void>> freed;
+        std::vector<std::shared_ptr<Player>>     players;
         {
             std::lock_guard retired(retired_mutex_);
             for (auto &player : let_go_) {
@@ -409,10 +438,13 @@ private:
     }
 
     // On the audio thread: passed back to the callers' side to be freed, unless that's full (nobody starting or stopping anything for a long while).
-    void Retire(std::shared_ptr<const Samples> &&samples) {
+    void Retire(std::shared_ptr<const void> &&held) {
+        if (held == nullptr) {
+            return;
+        }
         std::lock_guard retired(retired_mutex_);
         if (retired_.size() < retired_.capacity()) {
-            retired_.push_back(std::move(samples));
+            retired_.push_back(std::move(held));
         }
     }
 
@@ -537,7 +569,8 @@ private:
                         TakeRoom(*step.play.spu);
                     }
                     if (voices_.size() < kMostSounds) {
-                        Voice &voice = voices_.emplace_back(Voice{.id = step.id, .samples = std::move(step.samples), .play = step.play});
+                        Voice &voice =
+                            voices_.emplace_back(Voice{.id = step.id, .samples = std::move(step.samples), .stream = std::move(step.stream), .play = step.play});
                         voice.position = static_cast<double>(voice.play.start);
                         if (voice.play.spu) {
                             StartSpu(voice);
@@ -546,6 +579,7 @@ private:
                         std::lock_guard live(live_mutex_);
                         live_.erase(step.id); // no room: never heard
                         Retire(std::move(step.samples));
+                        Retire(std::move(step.stream));
                     }
                 } else if constexpr (std::is_same_v<Step, StopCommand>) {
                     if (Voice *voice = Find(step.id)) {
@@ -728,6 +762,7 @@ private:
             for (Voice &voice : voices_) {
                 if (voice.ended) {
                     Retire(std::move(voice.samples));
+                    Retire(std::move(voice.stream));
                 }
             }
             std::erase_if(voices_, [](const Voice &voice) { return voice.ended; });
@@ -774,6 +809,48 @@ private:
         capture_.Write(out.first(frames * channels));
     }
 
+    // A streamed voice's block: stereo at the engine's rate, its loop already unrolled by the stream (detail::Stream). Where its next frames
+    // aren't decoded yet it's silent and stays where it stands.
+    void MixStream(Voice &voice, std::span<float> out, std::size_t channels, std::size_t count, const PairGains &target, float share, double step) {
+        detail::Stream &stream = *voice.stream;
+        if (stream.Failed()) {
+            voice.ended = true;
+            return;
+        }
+        const bool        finished = stream.Finished(); // before Ready: once finished, Ready is its end
+        const std::size_t ready = stream.Ready();
+        const auto        sample = [&](std::size_t frame, std::size_t channel) { return frame < ready ? stream.At(frame, channel) : 0.0f; };
+        for (std::size_t n = 0; n < count; n++) {
+            const auto at = static_cast<std::size_t>(voice.position);
+            if (finished && at >= ready) {
+                voice.ended = true;
+                break;
+            }
+            if (!finished && at + 1 >= ready) {
+                break; // not decoded yet: silent where it stands
+            }
+            const auto  along = static_cast<float>(voice.position - static_cast<double>(at));
+            const float t = static_cast<float>(n + 1) / static_cast<float>(count);
+            float      *frame = out.data() + n * channels;
+            const float left = sample(at, 0) + (sample(at + 1, 0) - sample(at, 0)) * along;
+            const float right = sample(at, 1) + (sample(at + 1, 1) - sample(at, 1)) * along;
+            for (std::size_t c = 0; c < channels; c++) {
+                frame[c] += left * (voice.gains.left[c] + (target.left[c] - voice.gains.left[c]) * t) +
+                            right * (voice.gains.right[c] + (target.right[c] - voice.gains.right[c]) * t);
+            }
+            const float bed = voice.share + (share - voice.share) * t;
+            bed_[n * 2] += left * bed;
+            bed_[n * 2 + 1] += right * bed;
+            voice.position += step;
+        }
+        stream.Release(static_cast<std::size_t>(voice.position));
+        voice.gains = target;
+        voice.share = share;
+        if (voice.stopping) {
+            voice.ended = true; // faded out over this block
+        }
+    }
+
     void MixBlock(std::span<float> out, Speakers speakers, std::size_t channels, std::size_t count) {
         bed_.assign(count * 2, 0.0f);
         for (std::size_t pool = 0; pool < kPools; pool++) {
@@ -791,8 +868,7 @@ private:
                 continue;
             }
             const float level = voice.stopping ? 0.0f : master_ * bus_volumes_[std::min(static_cast<std::size_t>(voice.play.bus), kBuses - 1)] * Level(voice.play.volume);
-            const Samples &samples = *voice.samples;
-            const bool     pair = samples.channels == 2;
+            const bool pair = voice.stream != nullptr || voice.samples->channels == 2;
             PairGains      target;
             if (pair) {
                 target = PlacePair(speakers, voice.play.placement, spread_, listener_);
@@ -809,7 +885,13 @@ private:
                 voice.share = share;
                 voice.placed = true;
             }
-            const double      step = static_cast<double>(samples.rate) / static_cast<double>(rate_) * (std::isfinite(voice.play.pitch) ? std::max(voice.play.pitch, kLeastPitch) : 1.0f);
+            const double pitch = std::isfinite(voice.play.pitch) ? std::max(voice.play.pitch, kLeastPitch) : 1.0f;
+            if (voice.stream != nullptr) {
+                MixStream(voice, out, channels, count, target, share, pitch);
+                continue;
+            }
+            const Samples    &samples = *voice.samples;
+            const double      step = static_cast<double>(samples.rate) / static_cast<double>(rate_) * pitch;
             const std::size_t length = samples.Frames();
             // Looped, from its loop's end back to its loop's start (by default, the whole of it).
             const std::size_t end = voice.play.loop && voice.play.loop_end > 0 ? std::min(voice.play.loop_end, length) : length;
@@ -973,7 +1055,8 @@ private:
     Decorrelator                 decorrelator_;
     std::vector<float>           bed_;
     std::mutex                   retired_mutex_;
-    std::vector<std::shared_ptr<const Samples>> retired_;
+    std::vector<std::shared_ptr<const void>> retired_;
+    std::shared_ptr<detail::Streams>         streams_ = std::make_shared<detail::Streams>(); // those StartStream started
     // Players, on the rendering side: whether each has been stepped yet, and the frames rendered since they last were.
     std::vector<std::shared_ptr<Player>> players_;
     std::vector<bool>                    stepped_;

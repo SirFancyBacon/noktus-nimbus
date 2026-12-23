@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <optional>
+#include <string>
 #include <string_view>
 
 #include "noktus/audio.hpp"
@@ -194,6 +195,7 @@ public:
         }
         Port &state = ports_[port];
         StopRecording(state);
+        state.stream_name = sequence_name;
         state.track = RecordingFor(sequence_name);
     }
 
@@ -216,6 +218,10 @@ public:
             return;
         }
         Port &state = ports_[port];
+        if (state.track != nullptr && state.recording == na::SoundId::None) {
+            // Asked again as it starts afresh: a recording whose file couldn't be read or decoded the last time is none now, the sequence's.
+            state.track = RecordingFor(state.stream_name);
+        }
         if (state.track == nullptr) {
             players_[port]->Play();
             return;
@@ -232,15 +238,17 @@ public:
             }
             return;
         }
-        // The recording in the sequence's place: stereo all around as music is, at its gain on the port's volume, looping between its marks.
+        // The recording in the sequence's place, decoded as it plays: stereo all around as music is, at its gain on the port's volume, looping
+        // between its marks (frames at the engine's rate).
         const Recording &track = *state.track;
-        state.recording = engine_->Start(track.samples, {.bus = port == kMusicPort ? na::Bus::Music : na::Bus::Effects,
-                                                         .placement = {.kind = na::Placement::Kind::Around},
-                                                         .volume = RecordingVolume(state),
-                                                         .loop = track.loop,
-                                                         .start = 0,
-                                                         .loop_start = track.loop_start,
-                                                         .loop_end = track.loop_end});
+        const auto       frames = [](double seconds) { return static_cast<std::size_t>(std::max(0.0, seconds) * kRate); };
+        state.recording = engine_->StartStream(track.source, {.bus = port == kMusicPort ? na::Bus::Music : na::Bus::Effects,
+                                                              .placement = {.kind = na::Placement::Kind::Around},
+                                                              .volume = RecordingVolume(state),
+                                                              .loop = track.loop,
+                                                              .start = 0,
+                                                              .loop_start = frames(track.loop_start),
+                                                              .loop_end = frames(track.loop_end)});
     }
 
     void Stop(int port) override {
@@ -386,6 +394,7 @@ private:
         SoundSequence                          sequence;
         int                                    song = 0;
         std::shared_ptr<const Recording>       track; // the custom soundtrack's, played in the sequence's place
+        std::string                            stream_name; // the sequence it's for (SetStream)
         na::SoundId                            recording = na::SoundId::None;
         bool                                   held = false; // stopped, to carry on (Stop)
     };

@@ -20,6 +20,7 @@
 #include "platform/config.hpp"
 #include "sound/backend.hpp"
 #include "sound/published.hpp"
+#include "sound/soundtrack.hpp"
 
 namespace dc::game {
 
@@ -342,6 +343,8 @@ void RegisterSequence(int slot, const char *name) {
         if (state.sequence_count < kSequencesPerSlot) {
             state.sequence[state.sequence_count] = &sq_inf_tbl.sequence[index];
             state.sequence_count++;
+            // A recording in its place read ahead as the area loads, so it plays at once when the sequence starts.
+            sound::PrefetchRecording(SequenceName(sq_inf_tbl.sequence[index]));
             return;
         }
         break;

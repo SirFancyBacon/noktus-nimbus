@@ -35,7 +35,7 @@ namespace na = noktus::audio;
 
 namespace {
 
-constexpr std::size_t kKept = 2;
+constexpr std::size_t kKept = 8; // files, compressed as they are
 constexpr std::size_t kMostBytes = 64 * 1024 * 1024;
 constexpr std::size_t kMostWaiting = 16;
 constexpr std::size_t kMostFailed = 256;
@@ -105,39 +105,30 @@ std::map<std::string, Entry> ReadMapping(const std::filesystem::path &folder) {
     return entries;
 }
 
-// A recording's file read and decoded, its entry's settings on it; null, and told why, where it can't be.
-std::shared_ptr<const Recording> Load(const Entry &entry) {
-    std::vector<std::uint8_t> bytes;
-    std::string               error = "cannot open the file";
-    bool                      read = false;
+// A recording's file read whole (compressed as it is: a few megabytes); null, and why in error, where it can't be.
+std::shared_ptr<const std::vector<std::uint8_t>> ReadFile(const Entry &entry, std::string &error) {
+    auto bytes = std::make_shared<std::vector<std::uint8_t>>();
+    bool read = false;
     if (entry.pack) {
-        read = vfs::Read(entry.pack, bytes);
+        read = vfs::Read(entry.pack, *bytes);
     } else if (std::ifstream file(entry.file, std::ios::binary); file) {
-        bytes.assign(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
+        bytes->assign(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
         read = true;
     }
-    const std::string name = entry.pack ? entry.pack.Display() : entry.file.string();
-    if (read) {
-        if (auto samples = DecodeRecording(bytes, entry.file.extension().string(), error)) {
-            const auto frames = [&](double seconds) { return static_cast<std::size_t>(std::max(0.0, seconds * samples->rate)); };
-            auto       recording = std::make_shared<Recording>();
-            recording->loop_start = frames(entry.loop_start);
-            recording->loop_end = frames(entry.loop_end);
-            recording->loop = entry.loop;
-            recording->gain = entry.gain;
-            recording->samples = std::move(samples);
-            return recording;
-        }
+    if (!read || bytes->empty()) {
+        error = "cannot open the file";
+        return nullptr;
     }
-    kz::Logf(kz::LogLevel::Warning, "soundtrack", "{}: {}", name, error);
-    return nullptr;
+    return bytes;
 }
 
-std::size_t BytesOf(const Recording &recording) {
-    return recording.samples != nullptr ? recording.samples->data.size() * sizeof(float) : 0;
+std::string NameOf(const Entry &entry) {
+    return entry.pack ? entry.pack.Display() : entry.file.string();
 }
 
-// The recordings asked for, loaded one at a time on a worker: the waiting, those ready (the most recently asked kept) and those that failed.
+// The recordings: what soundtrack.json names (read on a worker), and the files' bytes, read ahead on the worker when the game loads a sequence
+// (Prefetch) or by the stream itself as it starts, the most recently asked kept. A recording is played as it's decoded (AudioEngine::
+// StartStream), so it plays from its first time; a file that can't be read or decoded is said and its sequence plays from then on.
 class Loader {
 public:
     ~Loader() {
@@ -153,127 +144,206 @@ public:
 
     std::shared_ptr<const Recording> Get(const std::string &asked) {
         std::scoped_lock lock(mutex_);
-        // Asked under Custom for a sequence the player names none for: the pack's, kept under its own key.
-        const auto        alias = aliases_.find(asked);
-        const std::string sequence = alias != aliases_.end() ? alias->second : asked;
-        if (const auto ready = ready_.find(sequence); ready != ready_.end()) {
-            ready->second.asked = ++asks_;
-            return ready->second.recording;
-        }
-        if (failed_.contains(sequence) || loading_ == sequence || std::ranges::find(waiting_, sequence) != waiting_.end() ||
-            waiting_.size() >= kMostWaiting) {
+        const std::optional<Found> found = Find(asked);
+        if (!found) {
             return nullptr;
         }
-        waiting_.push_back(sequence);
+        auto &made = recordings_[found->key];
+        if (made == nullptr) {
+            made = Make(found->key, found->entry);
+        }
+        return made;
+    }
+
+    void Prefetch(const std::string &asked) {
+        std::scoped_lock lock(mutex_);
+        const std::optional<Found> found = Find(asked);
+        if (!found || kept_.contains(found->key) || reading_ == found->key || std::ranges::find(waiting_, found->key, &Found::key) != waiting_.end() ||
+            waiting_.size() >= kMostWaiting) {
+            return;
+        }
+        waiting_.push_back(*found);
+        Wake();
+    }
+
+    // The packs' music changed: what was made from it is forgotten. And soundtrack.json read, should it not be yet.
+    void ForgetPacks() {
+        std::scoped_lock lock(mutex_);
+        std::erase_if(recordings_, [](const auto &pair) { return pair.first.starts_with("p|"); });
+        std::erase_if(kept_, [](const auto &pair) { return pair.first.starts_with("p|"); });
+        std::erase_if(failed_, [](const std::string &key) { return key.starts_with("p|"); });
+        Follow();
+    }
+
+private:
+    struct Found {
+        std::string key; // "c|" the player's own, or "p|" a pack's, then the sequence
+        Entry       entry;
+    };
+
+    struct Kept {
+        std::shared_ptr<const std::vector<std::uint8_t>> bytes;
+        std::uint64_t                                    asked = 0;
+    };
+
+    // With mutex_ held. The player's own recording while asked under Custom ("c|") and soundtrack.json names one; else a pack's; none where
+    // the file failed before. Under Custom, nothing until soundtrack.json is read (asked for here, so a moment after the game starts).
+    std::optional<Found> Find(const std::string &asked) {
+        Follow();
+        const std::string name = asked.substr(2);
+        std::optional<Found> found;
+        if (asked.starts_with("c|")) {
+            if (!mapping_read_) {
+                ReadMappingSoon();
+                return std::nullopt;
+            }
+            if (const auto own = mapping_.find(name); own != mapping_.end()) {
+                found = Found{.key = asked, .entry = own->second};
+            }
+        }
+        if (!found) {
+            const std::scoped_lock pack_lock(g_pack_lock);
+            if (const auto pack = g_pack_music.find(name); pack != g_pack_music.end()) {
+                found = Found{.key = "p|" + name, .entry = pack->second};
+            }
+        }
+        if (!found || failed_.contains(found->key)) {
+            return std::nullopt;
+        }
+        return found;
+    }
+
+    // With mutex_ held: a recording of the entry, its file read by the stream that plays it (kept for the next time) unless read ahead.
+    std::shared_ptr<const Recording> Make(const std::string &key, const Entry &entry) {
+        auto recording = std::make_shared<Recording>();
+        recording->name = NameOf(entry);
+        recording->loop = entry.loop;
+        recording->loop_start = std::max(0.0, entry.loop_start);
+        recording->loop_end = std::max(0.0, entry.loop_end);
+        recording->gain = entry.gain;
+        recording->source.read = [this, key, entry](std::string &error) { return Bytes(key, entry, error); };
+        recording->source.failed = [this, key, name = recording->name](const std::string &why) { Failed(key, name, why); };
+        return recording;
+    }
+
+    // The file's bytes, kept or read now (on a stream's thread or the worker, never a tick's).
+    std::shared_ptr<const std::vector<std::uint8_t>> Bytes(const std::string &key, const Entry &entry, std::string &error) {
+        {
+            std::scoped_lock lock(mutex_);
+            if (const auto kept = kept_.find(key); kept != kept_.end()) {
+                kept->second.asked = ++asks_;
+                return kept->second.bytes;
+            }
+        }
+        std::shared_ptr<const std::vector<std::uint8_t>> bytes = ReadFile(entry, error);
+        if (bytes == nullptr) {
+            return nullptr; // said once, by who asked: the stream (its source's failed) or the worker
+        }
+        std::scoped_lock lock(mutex_);
+        kept_[key] = {.bytes = bytes, .asked = ++asks_};
+        Trim();
+        return bytes;
+    }
+
+    void Failed(const std::string &key, const std::string &name, const std::string &why) {
+        kz::Logf(kz::LogLevel::Warning, "soundtrack", "{}: {}", name, why);
+        std::scoped_lock lock(mutex_);
+        if (failed_.size() >= kMostFailed) {
+            failed_.clear();
+        }
+        failed_.insert(key);
+        recordings_.erase(key);
+        kept_.erase(key);
+    }
+
+    // With mutex_ held: where soundtrack/ is now. Should the saves move (a test's own folder), what Custom found before no longer holds.
+    void Follow() {
+        const std::filesystem::path folder = Folder();
+        if (folder == read_from_) {
+            return;
+        }
+        read_from_ = folder;
+        mapping_read_ = false;
+        std::erase_if(recordings_, [](const auto &pair) { return pair.first.starts_with("c|"); });
+        std::erase_if(kept_, [](const auto &pair) { return pair.first.starts_with("c|"); });
+        std::erase_if(failed_, [](const std::string &key) { return key.starts_with("c|"); });
+        ReadMappingSoon();
+    }
+
+    // With mutex_ held: soundtrack.json read on the worker before anything else it does.
+    void ReadMappingSoon() {
+        mapping_wanted_ = true;
+        Wake();
+    }
+
+    // With mutex_ held.
+    void Wake() {
         if (!worker_.joinable()) {
             worker_ = std::thread([this] { Work(); });
         }
         wake_.notify_one();
-        return nullptr;
     }
 
-private:
-    struct Ready {
-        std::shared_ptr<const Recording> recording;
-        std::uint64_t                    asked = 0;
-    };
-
     void Work() {
-        std::map<std::string, Entry> mapping;
-        std::filesystem::path        read_from;
-        bool                         read = false;
-        std::unique_lock             lock(mutex_);
+        std::unique_lock lock(mutex_);
         while (true) {
-            wake_.wait(lock, [&] { return stopping_ || !waiting_.empty(); });
+            wake_.wait(lock, [&] { return stopping_ || mapping_wanted_ || !waiting_.empty(); });
             if (stopping_) {
                 return;
             }
-            loading_ = waiting_.front();
+            if (mapping_wanted_) {
+                mapping_wanted_ = false;
+                const std::filesystem::path folder = read_from_;
+                lock.unlock();
+                std::map<std::string, Entry> mapping = ReadMapping(folder);
+                lock.lock();
+                if (folder == read_from_) {
+                    mapping_ = std::move(mapping);
+                    mapping_read_ = true;
+                }
+                continue;
+            }
+            const Found found = waiting_.front();
             waiting_.pop_front();
-            const std::string sequence = loading_;
+            reading_ = found.key;
             lock.unlock();
-            // Read once, and again should the saves move (a test's own folder).
-            if (const std::filesystem::path folder = Folder(); !read || folder != read_from) {
-                mapping = ReadMapping(folder);
-                read_from = folder;
-                if (read) {
-                    // What Custom found in the folder before no longer holds.
-                    lock.lock();
-                    aliases_.clear();
-                    std::erase_if(ready_, [](const auto &pair) { return pair.first.starts_with("c|"); });
-                    std::erase_if(failed_, [](const std::string &key) { return key.starts_with("c|"); });
-                    lock.unlock();
-                }
-                read = true;
+            std::string error;
+            if (Bytes(found.key, found.entry, error) == nullptr) {
+                Failed(found.key, NameOf(found.entry), error);
             }
-            // The key: "c|" or "p|" (the option Custom or PS2), then the sequence. The player's own recording wins where Custom names one;
-            // else a pack's.
-            const std::string name = sequence.substr(2);
-            std::optional<Entry> entry;
-            std::string          key = sequence;
-            if (const auto found = mapping.find(name); sequence.starts_with("c|") && found != mapping.end()) {
-                entry = found->second;
-            } else {
-                key = "p|" + name;
-                const std::scoped_lock pack_lock(g_pack_lock);
-                if (const auto from_pack = g_pack_music.find(name); from_pack != g_pack_music.end()) {
-                    entry = from_pack->second;
-                }
-            }
-            // The pack's under both keys, loaded once: one ready, failed or loading already isn't loaded again. What's loading is
-            // known by the key it's kept under, so an ask under the other option waits for it.
             lock.lock();
-            if (key != sequence) {
-                aliases_[sequence] = key;
-            }
-            if (ready_.contains(key) || failed_.contains(key)) {
-                loading_.clear();
-                continue;
-            }
-            loading_ = key;
-            std::erase(waiting_, key);
-            lock.unlock();
-            std::shared_ptr<const Recording> recording = entry ? Load(*entry) : nullptr;
-            const std::string                stored = key;
-            lock.lock();
-            loading_.clear();
-            if (recording == nullptr) {
-                if (failed_.size() >= kMostFailed) {
-                    failed_.clear();
-                }
-                failed_.insert(stored);
-                continue;
-            }
-            ready_[stored] = {.recording = std::move(recording), .asked = ++asks_};
-            Trim();
+            reading_.clear();
         }
     }
 
-    // The least recently asked go first, past two or 64 MiB; one playing keeps its samples until it's done.
+    // The least recently asked go first, past kKept files or kMostBytes; a stream playing one keeps its own.
     void Trim() {
         const auto total = [&] {
             std::size_t bytes = 0;
-            for (const auto &[name, ready] : ready_) {
-                bytes += BytesOf(*ready.recording);
+            for (const auto &[name, kept] : kept_) {
+                bytes += kept.bytes->size();
             }
             return bytes;
         };
-        while (ready_.size() > 1 && (ready_.size() > kKept || total() > kMostBytes)) {
-            const auto oldest = std::ranges::min_element(ready_, {}, [](const auto &pair) { return pair.second.asked; });
-            ready_.erase(oldest);
+        while (kept_.size() > 1 && (kept_.size() > kKept || total() > kMostBytes)) {
+            kept_.erase(std::ranges::min_element(kept_, {}, [](const auto &pair) { return pair.second.asked; }));
         }
     }
 
-    std::mutex                   mutex_;
-    std::condition_variable      wake_;
-    std::thread                  worker_;
-    bool                         stopping_ = false;
-    std::deque<std::string>      waiting_;
-    std::string                  loading_;
-    std::map<std::string, Ready>       ready_;
-    std::set<std::string>              failed_;
-    std::map<std::string, std::string> aliases_; // "c|x" to "p|x" where the player names no recording for x
-    std::uint64_t                asks_ = 0;
+    std::mutex                                             mutex_;
+    std::condition_variable                                wake_;
+    std::thread                                            worker_;
+    bool                                                   stopping_ = false;
+    std::filesystem::path                                  read_from_;
+    std::map<std::string, Entry>                           mapping_; // soundtrack.json's, read from read_from_
+    bool                                                   mapping_read_ = false;
+    bool                                                   mapping_wanted_ = false;
+    std::deque<Found>                                      waiting_;
+    std::string                                            reading_; // the key the worker reads now
+    std::map<std::string, std::shared_ptr<const Recording>> recordings_;
+    std::map<std::string, Kept>                            kept_;
+    std::set<std::string>                                  failed_;
+    std::uint64_t                                          asks_ = 0;
 };
 
 Loader &Recordings() {
@@ -342,6 +412,14 @@ std::shared_ptr<const Recording> RecordingFor(std::string_view sequence) {
     return Recordings().Get((custom ? "c|" : "p|") + std::string(sequence));
 }
 
+void PrefetchRecording(std::string_view sequence) {
+    const bool custom = SettingsGet().soundtrack;
+    if (!custom && !g_any_pack_music.load(std::memory_order_relaxed)) {
+        return;
+    }
+    Recordings().Prefetch((custom ? "c|" : "p|") + std::string(sequence));
+}
+
 void LoadPackMusic() {
     namespace native_config = platform::native_config;
     static constexpr native_config::Kind kKind{.name = "music"};
@@ -385,8 +463,11 @@ void LoadPackMusic() {
         changes.Commit();
     });
     g_any_pack_music = !music.empty();
-    const std::scoped_lock lock(g_pack_lock);
-    g_pack_music = std::move(music);
+    {
+        const std::scoped_lock lock(g_pack_lock);
+        g_pack_music = std::move(music);
+    }
+    Recordings().ForgetPacks(); // and reads soundtrack.json, so Custom's own are known before the first song
 }
 
 } // namespace dc::sound

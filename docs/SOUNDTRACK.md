@@ -27,7 +27,7 @@ The PC port creates `soundtrack/soundtrack.json` on startup if it is missing and
 | `loop_start` | number | Optional start of the repeating section in seconds, default `0`. |
 | `loop_end` | number | Optional end of the repeating section in seconds; `0` or omission means the end of the recording. |
 
-An override takes effect the next time its sequence starts. A sequence without an override, an invalid override, or a recording that cannot be decoded plays through the game's synthesizer. The port decodes each recording when first used and keeps its decoded samples in memory. `DC_AUDIO_TRACE=1` prints the original sequence filenames as they play.
+An override takes effect the next time its sequence starts. A sequence without an override, an invalid override, or a recording that cannot be decoded plays through the game's synthesizer. A recording is decoded as it plays, on a thread of its own a few seconds ahead, and resampled there to the game's 48 kHz with SDL's resampler, so it plays from its first time, however long it is; the file itself (compressed as it is) is read ahead on a worker as the game loads the area's songs, eight files and 64 MiB kept. Where the next stretch isn't decoded in time it falls silent where it stands and carries on, never skipping. A file that can't be read or decoded is said in the log, silent that once, and its sequence plays from then on. `DC_AUDIO_TRACE=1` prints the original sequence filenames as they play.
 
 ## From packs
 
@@ -50,7 +50,6 @@ highest-priority pack's file, as for every pack file), WAV, FLAC or Ogg Vorbis:
 - A document with an entry that can't be used (a file no pack holds, a setting that isn't a number) is refused whole and said.
 - A pack's recordings play whatever Audio > Soundtrack says, as a pack's textures and models do: turning the pack off in the
   launcher brings the game's music back. Under Custom, the player's own `soundtrack.json` wins wherever it names the same sequence.
-- They load on the same worker as the player's, never on a tick, and share its two recordings and 64 MiB. A recording is read and
-  decoded the first time its sequence starts, so that first time, and again once it has been pushed out by two others (a long
-  recording fills the 64 MiB alone), the game's own song plays in its place. A pack's recording is loaded once, whichever the option.
+- They play as the player's do, decoded as they play, never on a tick, and share the eight files kept. A pack's recording is read once,
+  whichever the option.
 

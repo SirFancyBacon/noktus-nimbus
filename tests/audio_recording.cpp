@@ -7,12 +7,14 @@
 #include <iterator>
 #include <memory>
 #include <numbers>
+#include <string>
+#include <thread>
 #include <vector>
 
 #include "noktus/audio.hpp"
 
 // Recordings (AUDIO_PLAN.md slice 6): the custom soundtrack's WAV, FLAC and Ogg Vorbis decoded whole, and played with a loop between its marks
-// and from part way in.
+// and from part way in; and streamed, decoded as they play (StartStream).
 namespace {
 
 using namespace noktus::audio;
@@ -188,11 +190,133 @@ void Playing() {
     }
 }
 
+// A mono 16-bit WAV whose frame f holds (f % 1000 + 1) * 32: never silent, so a silent frame heard is the stream holding.
+std::shared_ptr<const std::vector<std::uint8_t>> Counting(int rate, std::size_t frames) {
+    std::vector<std::int16_t> values(frames);
+    for (std::size_t f = 0; f < frames; f++) {
+        values[f] = static_cast<std::int16_t>((f % 1000 + 1) * 32);
+    }
+    return std::make_shared<const std::vector<std::uint8_t>>(Wav(rate, 1, values));
+}
+
+StreamSource From(std::shared_ptr<const std::vector<std::uint8_t>> bytes, std::string *failed = nullptr) {
+    return {.read = [bytes](std::string &) { return bytes; },
+            .failed = [failed](const std::string &why) {
+                if (failed != nullptr) {
+                    *failed = why;
+                }
+            }};
+}
+
+// The left channel rendered in stretches, a little time between for the stream's thread, until the sound ends or `frames` are rendered.
+std::vector<float> Rendered(AudioEngine &engine, SoundId sound, std::size_t frames, std::size_t stretch = 4800) {
+    std::vector<float> left;
+    std::vector<float> out(stretch * 2);
+    while (left.size() < frames && engine.Playing(sound)) {
+        engine.Render(out);
+        for (std::size_t n = 0; n < stretch; n++) {
+            left.push_back(out[n * 2]);
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+    return left;
+}
+
+// The counting file's frames heard (silent frames, the stream holding, left out), as their place in its count of 1,000, from the gain the
+// first frame heard shows.
+std::vector<int> Heard(const std::vector<float> &left) {
+    std::vector<int> heard;
+    float            gain = 0.0f;
+    for (const float value : left) {
+        if (value == 0.0f) {
+            continue;
+        }
+        if (gain == 0.0f) {
+            gain = value * 1024.0f; // the first heard is a 1
+        }
+        heard.push_back(static_cast<int>(std::lround(value * 1024.0f / gain)) - 1);
+    }
+    return heard;
+}
+
+void Streaming() {
+    {
+        // Longer than its ring, rendered faster than real time: every frame heard once, in order, the stream holding where it fell behind.
+        auto                   engine = Make();
+        constexpr std::size_t  kFrames = 200000;
+        const SoundId          sound = engine->StartStream(From(Counting(48000, kFrames)), {});
+        const std::vector<int> heard = Heard(Rendered(*engine, sound, kFrames * 4));
+        bool                   in_order = heard.size() == kFrames;
+        for (std::size_t i = 0; in_order && i < heard.size(); i++) {
+            in_order = heard[i] == static_cast<int>(i % 1000);
+        }
+        std::printf("streamed %zu frames: heard %zu\n", kFrames, heard.size());
+        Check("a stream longer than its ring plays every frame once, in order, then ends", in_order && !engine->Playing(sound));
+    }
+    {
+        // Looped between 500 and 800 (frames at the engine's rate): after a while, only what lies between is heard.
+        auto                   engine = Make();
+        const SoundId          sound = engine->StartStream(From(Counting(48000, 1000)), {.loop = true, .loop_start = 500, .loop_end = 800});
+        const std::vector<int> heard = Heard(Rendered(*engine, sound, 48000));
+        const bool             between = heard.size() > 3000 && std::all_of(heard.begin() + 1000, heard.end(), [](int f) { return f >= 500 && f < 800; });
+        Check("a stream loops between its marks", engine->Playing(sound) && between);
+    }
+    {
+        // From frame 900 of 1,000: 100 frames heard, the first 900's.
+        auto                   engine = Make();
+        const SoundId          sound = engine->StartStream(From(Counting(48000, 1000)), {.start = 900});
+        const std::vector<float> left = Rendered(*engine, sound, 48000);
+        std::size_t              count = 0;
+        float                    first = 0.0f;
+        for (const float value : left) {
+            first = first == 0.0f ? value : first;
+            count += value != 0.0f ? 1 : 0;
+        }
+        const float step = first / 901.0f; // the 900th frame holds 901 steps
+        const float last = count > 0 ? *std::find_if(left.rbegin(), left.rend(), [](float v) { return v != 0.0f; }) : 0.0f;
+        std::printf("streamed from 900: %zu heard, first %.5f, last %.5f steps\n", count, first, step != 0.0f ? last / step : 0.0f);
+        Check("a stream started part way in plays from there", count == 100 && Near(last / step, 1000.0f, 0.5f) && !engine->Playing(sound));
+    }
+    {
+        // A file at half the engine's rate, resampled: twice as many frames heard.
+        auto                     engine = Make();
+        const SoundId            sound = engine->StartStream(From(Counting(24000, 1000)), {});
+        const std::vector<float> left = Rendered(*engine, sound, 48000);
+        const auto               count = static_cast<long>(std::count_if(left.begin(), left.end(), [](float v) { return std::abs(v) > 1e-4f; }));
+        std::printf("1,000 frames at 24 kHz: %ld heard at 48 kHz\n", count);
+        Check("a stream at another rate is resampled to the engine's", std::abs(count - 2000) < 60);
+    }
+    {
+        // Held, it's silent and keeps its place; let go, it carries on from there.
+        auto          engine = Make();
+        const SoundId sound = engine->StartStream(From(Counting(48000, 1000)), {});
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        std::vector<float> out(100 * 2);
+        engine->Render(out);
+        const float step = out[0]; // the first frame holds one step
+        engine->Hold(sound, true);
+        engine->Render(out);
+        const bool silent = out[50 * 2] == 0.0f;
+        engine->Hold(sound, false);
+        engine->Render(out);
+        Check("a held stream is silent and keeps its place", step != 0.0f && silent && Near(out[0] / step, 101.0f, 0.01f));
+    }
+    {
+        // What can't be decoded ends, and its source is told why.
+        auto          engine = Make();
+        std::string   why;
+        const SoundId sound = engine->StartStream(From(std::make_shared<const std::vector<std::uint8_t>>(16, 0), &why), {});
+        Rendered(*engine, sound, 48000);
+        Check("a stream that can't be decoded ends, and says why", !engine->Playing(sound) && !why.empty());
+    }
+}
+
 } // namespace
 
 int main() {
     Decoding();
     Playing();
+    Streaming();
     std::printf("%s\n", g_failures == 0 ? "all passed" : "FAILURES");
     return g_failures == 0 ? 0 : 1;
 }
