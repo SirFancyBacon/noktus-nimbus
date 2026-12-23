@@ -641,6 +641,7 @@ public:
                 gpu_.DestroyBuffer(grass_blades_draw_);
             }
             gpu_.DestroyEnvironmentMap(environment_);
+            gpu_.DestroyEnvironmentMap(studio_);
             gpu_.DestroyBuffer(frame.uploads);
             if (frame.depth_reads.buffer != VK_NULL_HANDLE) {
                 gpu_.DestroyBuffer(frame.depth_reads);
@@ -3189,6 +3190,7 @@ private:
         const Material &material = record.draw.material;
         record.interface_target = InInterfacePass() && Pipelines::InterfaceHolds(material.blend) && material.shadow_volume == ShadowVolume::None;
         record.interface_depth = InInterfacePass() && !record.interface_target && UsesDepth(material);
+        record.of_menu = pass_ == Pass::Menu;
         record.draw.material.albedo = Sampled(record.draw.material.albedo);
         record.view = tick_->ViewIndex(camera_.view);
         record.projection = camera_.projection;
@@ -3256,6 +3258,9 @@ private:
             }
             PrepareObjects(tick);
             const std::vector<std::uint32_t> &plan = order_.Plan(tick);
+            if (!studio_ready_) {
+                MakeStudio();
+            }
             environment_made_ = false;
             probe_drawn_ = -1;
             planar_now_ = planar_.load();
@@ -3853,7 +3858,7 @@ private:
             const Mat4              world = Multiply(record.draw.projection, object_worlds_[mesh->index]);
             const Mat4 mvp = Multiply(Multiply(Multiply(record.projection, views_[record.view]), sky && record.view != water.view ? mirror_turn : mirror), world);
             std::memcpy(object.mvp, mvp.data(), sizeof(object.mvp));
-            object.flags &= ~(kObjectInScene | kObjectPointLights | kObjectWater | kObjectContact);
+            object.flags &= ~(kObjectInScene | kObjectPointLights | kObjectWater | kObjectContact | kObjectStudio);
             if (object.look[3] > 0.0f) { // what reflects is seen from under the water's plane, the camera's look turned over in it
                 const Vec3 &over = reflection_plane_.n;
                 const float along = 2.0f * (object.look[0] * over.x + object.look[1] * over.y + object.look[2] * over.z);
@@ -5237,7 +5242,7 @@ private:
                        (material.lit && draw.vertex_occlusion && occlusion_now_ ? kObjectVertexOcclusion : 0u) |
                        (material.lit && draw.foliage ? kObjectFoliage : 0u) | (material.lit && draw.foliage && draw.volume ? kObjectVolume : 0u) |
                        (shines ? kObjectSpecular : 0u) | (shines && draw.roughness_map && Occluded(draw) ? kObjectRoughnessMap : 0u) |
-                       (shines && reflects ? kObjectReflects : 0u) | (shines && reflects && draw.see_through && material.blend == Blend::Alpha ? kObjectSeeThrough : 0u) |
+                       (shines && reflects ? kObjectReflects : 0u) | (shines && reflects && record.of_menu && !in_scene ? kObjectStudio : 0u) | (shines && reflects && draw.see_through && material.blend == Blend::Alpha ? kObjectSeeThrough : 0u) |
                        (Glowing(draw) ? kObjectEmissiveMap : 0u) |
                        (Pathed(draw) ? kObjectPath : 0u) | (draw.edge_noise != 0.0f ? kObjectEdgeNoise : 0u) |
                        (draw.edge_noise < 0.0f ? kObjectEdgeNoiseLow : 0u) |
@@ -8968,6 +8973,7 @@ private:
         }
         shadow_stand_in_ = MakeClearedShadowMap(1);
         environment_ = gpu_.MakeEnvironmentMap(kEnvironmentSize); // made from the start, so water can always bind it; filled at a frame's first water
+        studio_ = gpu_.MakeEnvironmentMap(kStudioSize, kStudioLevels); // what reflections see where they have no place; painted at the first frame
         last_frame_ = static_cast<TextureId>(Surface({.width = target_width_, .height = target_height_, .shares_scene_depth = true}));
         older_frame_ = MakeSurface(textures_.at(last_frame_), true, false);
         // Draws without a texture still bind one.
@@ -9105,7 +9111,7 @@ private:
         const float mip_bias = object != nullptr && (taa_ || fsr_on_) && drawing_to_ == TextureId::None && !drawing_interface_ && !split_ ? taa_mip_bias_ : 0.0f;
         VkDescriptorImageInfo descriptor = {pipelines_.SamplerFor(material, object != nullptr ? std::min(anisotropy_.load(), gpu_.MostAnisotropy()) : 0, mip_bias), image.view,
                                             image.surface || refracting_ ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
-        std::array<VkWriteDescriptorSet, 14> writes = {};
+        std::array<VkWriteDescriptorSet, 15> writes = {};
         writes[0] = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
         writes[0].descriptorCount = 1;
         writes[0].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
@@ -9231,6 +9237,16 @@ private:
             writes[written].descriptorCount = 1;
             writes[written].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
             writes[written].pImageInfo = &glowing;
+            written++;
+        }
+        // And what a reflecting surface sees round it where it has no place (MakeStudio), filtered between its levels.
+        const VkDescriptorImageInfo surroundings = {pipelines_.SamplerFor(smooth), studio_.cube, VK_IMAGE_LAYOUT_GENERAL};
+        if (object != nullptr) {
+            writes[written] = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
+            writes[written].dstBinding = 14;
+            writes[written].descriptorCount = 1;
+            writes[written].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+            writes[written].pImageInfo = &surroundings;
             written++;
         }
         const VkDescriptorBufferInfo records = {pulled_records_, 0, VK_WHOLE_SIZE};
@@ -9532,7 +9548,7 @@ private:
             const Mat4      world = Multiply(record.draw.projection, object_worlds_[mesh->index]);
             const Mat4      mvp = Multiply(Multiply(square, face_view(Vec3{its_eye[12], its_eye[13], its_eye[14]})), world);
             std::memcpy(object.mvp, mvp.data(), sizeof(object.mvp));
-            object.flags &= ~(kObjectInScene | kObjectPointLights | kObjectWater | kObjectClipped | kObjectContact);
+            object.flags &= ~(kObjectInScene | kObjectPointLights | kObjectWater | kObjectClipped | kObjectContact | kObjectStudio);
             if (object.look[3] > 0.0f) {
                 object.look[0] = forward.x;
                 object.look[1] = forward.y;
@@ -9643,6 +9659,60 @@ private:
             break;
         }
         return {0.0f, 1.0f, 0.0f};
+    }
+
+    // What reflecting surfaces see where they have no place (reflections.comp; the owner, 2026-12-19): a studio, painted once into the cube's first level
+    // and blurred into each next one for a rougher surface, the roughness the level's share of the way to 1 (draw2d.frag's Surroundings reads it so).
+    void MakeStudio() {
+        PauseRendering();
+        const VkCommandBuffer commands = frames_[frame_index_].commands;
+        const auto            barrier = [&](VkImageLayout from, VkPipelineStageFlags2 src_stage, VkAccessFlags2 src_access, VkPipelineStageFlags2 dst_stage,
+                                 VkAccessFlags2 dst_access) {
+            VkImageMemoryBarrier2 ready = {VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2};
+            ready.srcStageMask = src_stage;
+            ready.srcAccessMask = src_access;
+            ready.dstStageMask = dst_stage;
+            ready.dstAccessMask = dst_access;
+            ready.oldLayout = from;
+            ready.newLayout = VK_IMAGE_LAYOUT_GENERAL;
+            ready.image = studio_.image;
+            ready.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, studio_.levels, 0, 6};
+            VkDependencyInfo dependency = {VK_STRUCTURE_TYPE_DEPENDENCY_INFO};
+            dependency.imageMemoryBarrierCount = 1;
+            dependency.pImageMemoryBarriers = &ready;
+            vkCmdPipelineBarrier2(commands, &dependency);
+        };
+        barrier(VK_IMAGE_LAYOUT_UNDEFINED, VK_PIPELINE_STAGE_2_NONE, VK_ACCESS_2_NONE, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
+        vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_COMPUTE, pipelines_.Reflections());
+        Material smooth;
+        smooth.filter = Filter::Linear;
+        smooth.wrap_u = smooth.wrap_v = Wrap::Clamp;
+        const VkDescriptorImageInfo source = {pipelines_.SamplerFor(smooth), studio_.cube, VK_IMAGE_LAYOUT_GENERAL};
+        for (std::uint32_t level = 0; level < studio_.levels; level++) {
+            const VkDescriptorImageInfo target = {VK_NULL_HANDLE, studio_.level_faces[level], VK_IMAGE_LAYOUT_GENERAL};
+            std::array<VkWriteDescriptorSet, 2> writes = {};
+            writes[0] = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
+            writes[0].descriptorCount = 1;
+            writes[0].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
+            writes[0].pImageInfo = &target;
+            writes[1] = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
+            writes[1].dstBinding = 1;
+            writes[1].descriptorCount = 1;
+            writes[1].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+            writes[1].pImageInfo = &source;
+            pipelines_.PushDescriptors()(commands, VK_PIPELINE_BIND_POINT_COMPUTE, pipelines_.ReflectionsLayout(), 0, static_cast<std::uint32_t>(writes.size()), writes.data());
+            ReflectionsConstants constants = {};
+            constants.up[1] = 1.0f; // the game's world is y up
+            constants.mode = level == 0 ? kReflectionsStudio : kReflectionsBlur;
+            constants.roughness = static_cast<float>(level) / static_cast<float>(studio_.levels - 1);
+            vkCmdPushConstants(commands, pipelines_.ReflectionsLayout(), VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(constants), &constants);
+            const std::uint32_t size = std::max(studio_.size >> level, 1u);
+            vkCmdDispatch(commands, (size + 7) / 8, (size + 7) / 8, 6);
+            // The first level is read by every next one; each is written before what reads it all.
+            barrier(VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT,
+                    VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
+        }
+        studio_ready_ = true;
     }
 
     // The generic environment (step 10, slice 4a; sky_cube.comp): a small cube map of the sky, from the screen as drawn so far, just copied for the
@@ -10259,6 +10329,10 @@ private:
     float                                 clarity_now_ = 0.0f;
     std::uint32_t                         lights_now_ = kMostPointLights;
     static constexpr std::uint32_t        kEnvironmentSize = 32;      // the generic environment's faces, texels a side
+    static constexpr std::uint32_t        kStudioSize = 128;          // the studio's faces (MakeStudio), texels a side
+    static constexpr std::uint32_t        kStudioLevels = 7;          // and its levels, the last for the roughest surface
+    EnvironmentMap                        studio_;                    // what reflections see where they have no place (MakeStudio)
+    bool                                  studio_ready_ = false;      // painted
     EnvironmentMap                        environment_;               // the generic environment (MakeEnvironment), made at the frame's first water
     bool                                  environment_made_ = false;  // this frame
     Vec3                                  environment_up_{0.0f, 1.0f, 0.0f};

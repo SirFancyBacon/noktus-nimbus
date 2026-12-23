@@ -114,6 +114,7 @@ constexpr std::uint32_t kObjectEdgeNoise = 33554432;      // a ground's band ove
 constexpr std::uint32_t kObjectEdgeNoiseLow = 67108864;   // and it's the side that reaches further where the noise is low
 constexpr std::uint32_t kObjectReflects = 134217728;      // shaded whole as glTF's metallic-roughness model has it (MeshDraw::reflects)
 constexpr std::uint32_t kObjectEmissiveMap = 268435456;   // with a map of light of its own (MeshDraw::emissive_map, binding 13)
+constexpr std::uint32_t kObjectStudio = 1073741824;      // reflecting, a menu's model: it reflects the studio (binding 14) where a world draw reflects the sky and ground
 constexpr std::uint32_t kObjectSeeThrough = 536870912;    // reflecting glass (MeshDraw::see_through): its highlights and reflections lie over what's behind whole
 constexpr std::uint32_t kObjectVolume = 1048576;         // lit as foliage, a volume of leaves (MeshDraw::volume): more of the occlusion
 constexpr std::uint32_t kObjectPathDepth = 262144;       // and its place in the eye's space is known (mesh.vert's v_eye): seen with depth
@@ -263,6 +264,15 @@ struct SkyCubeConstants {
     std::uint32_t probe_face; // the one the probe drew this frame, laid over the sky; 6 for none
 };
 constexpr std::uint32_t kCopyLinear = 1;
+
+// What reflections.comp is pushed, laid out as its block is.
+struct ReflectionsConstants {
+    float         up[4];
+    std::uint32_t mode;      // kReflectionsStudio or kReflectionsBlur
+    float         roughness; // a blurred level's
+};
+constexpr std::uint32_t kReflectionsStudio = 0;
+constexpr std::uint32_t kReflectionsBlur = 1;
 
 constexpr std::uint32_t kStill = 1;              // motion: none, whatever the vertices say
 constexpr std::uint32_t kCoverAlpha = 2;         // reactive: the draw's alpha, times SurfaceConstants::reactive
@@ -467,6 +477,7 @@ public:
     VkPipeline                    Skin() const { return skin_; }
     VkPipelineLayout              SkinLayout() const { return skin_layout_; }
     VkPipeline                    SkyCube() const { return sky_cube_; }
+    VkPipeline                    Reflections() const { return reflections_; }
     VkPipeline                    Mips() const { return mips_; }
     /** The ground grass grows from, from above (GroundMapConstants): the albedo at binding 0, the layer above's depth at 1 (kGroundPeel), into
      *  kGroundFormat and a depth of kShadowFormat. */
@@ -482,6 +493,7 @@ public:
     VkPipelineLayout              GrassLayout() const { return grass_layout_; }
     VkPipelineLayout              MipsLayout() const { return mips_layout_; }
     VkPipelineLayout              SkyCubeLayout() const { return sky_cube_layout_; }
+    VkPipelineLayout              ReflectionsLayout() const { return reflections_layout_; }
     VkPipelineLayout              FinishLayout() const { return finish_layout_; }
     /** The shadows' darkening, faded by the fog where it falls (shadow_fog.frag): FullFrameLayout, the scene's depth at binding 0, drawn with the screen alone attached and its depth and stencil read-only. */
     VkPipeline                    ShadowFog() const { return shadow_fog_; }
@@ -622,6 +634,10 @@ private:
     VkPipelineLayout                  sky_cube_layout_ = VK_NULL_HANDLE;
     VkShaderModule                    sky_cube_module_ = VK_NULL_HANDLE;
     VkPipeline                        sky_cube_ = VK_NULL_HANDLE;
+    VkDescriptorSetLayout             reflections_set_layout_ = VK_NULL_HANDLE;
+    VkPipelineLayout                  reflections_layout_ = VK_NULL_HANDLE;
+    VkShaderModule                    reflections_module_ = VK_NULL_HANDLE;
+    VkPipeline                        reflections_ = VK_NULL_HANDLE;
     VkDescriptorSetLayout             mips_set_layout_ = VK_NULL_HANDLE;
     VkPipelineLayout                  mips_layout_ = VK_NULL_HANDLE;
     VkShaderModule                    mips_module_ = VK_NULL_HANDLE;

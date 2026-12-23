@@ -562,7 +562,8 @@ shadow models stay the game's; the pack's model is drawn on them.
   material. It has its normal map and occlusion; its roughness and metal, a metal reflecting in its own colour and scattering no light;
   every light's highlight, fires' and lamps' too; and what surrounds it, worked out from the scene's own lights (its sky over its horizon and
   its ground, as bright as they light everything, and the fires and lamps near it; draw2d.frag's `Surroundings`) rather than from a picture of the place, so it's there in a
-  dungeon and a menu as in a town. A non-metal shows only part of that and
+  dungeon as in a town. In a menu, where it has no place, it reflects a studio of soft light panels instead, painted once into a cube
+  (renderer.cpp's `MakeStudio`, reflections.comp) and blurrier as it's rougher, turning with the eye. A non-metal shows only part of that and
   of its lights' highlights: the game's ambient and lights are the art's, far brighter than would light a real wood, and whole they lay on
   dark leather as a haze. A rough one (roughness 0.4 and up) shows eight hundredths of its surroundings (`kSheen`) and a fifth of its
   highlights (`kGlint`), measured on a pack's red wood beside the game's own model of it, in a menu and in the forest, so its colour comes out

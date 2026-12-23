@@ -56,6 +56,7 @@
 #include "shadow_vert.h"
 #include "shadow_vert_cut.h"
 #include "sky_cube_comp.h"
+#include "reflections_comp.h"
 #include "mips_comp.h"
 #include "grass_comp.h"
 #include "trail_comp.h"
@@ -104,7 +105,7 @@ Pipelines::Pipelines(VkDevice device, VkPhysicalDevice physical, std::filesystem
             Module(k_smaa_blend_frag, sizeof(k_smaa_blend_frag));
     }
 
-    std::array<VkDescriptorSetLayoutBinding, 14> bindings = {};
+    std::array<VkDescriptorSetLayoutBinding, 15> bindings = {};
     bindings[0].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
     bindings[0].descriptorCount = 1;
     bindings[0].stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
@@ -160,6 +161,10 @@ Pipelines::Pipelines(VkDevice device, VkPhysicalDevice physical, std::filesystem
     bindings[13].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
     bindings[13].descriptorCount = 1;
     bindings[13].stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
+    bindings[14].binding = 14; // what a reflecting surface sees round it, a cube map of roughness levels (reflections.comp)
+    bindings[14].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+    bindings[14].descriptorCount = 1;
+    bindings[14].stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
     VkDescriptorSetLayoutCreateInfo layout = {VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
     layout.flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR;
     layout.bindingCount = static_cast<std::uint32_t>(bindings.size());
@@ -286,6 +291,29 @@ Pipelines::Pipelines(VkDevice device, VkPhysicalDevice physical, std::filesystem
     compute.stage.module = sky_cube_module_;
     compute.layout = sky_cube_layout_;
     Check(vkCreateComputePipelines(device_, cache_, 1, &compute, nullptr, &sky_cube_), "vkCreateComputePipelines");
+    // What reflecting surfaces see where they have no place (reflections.comp): a level of the cube to write, and its first level to read.
+    std::array<VkDescriptorSetLayoutBinding, 2> reflections_bindings = {};
+    reflections_bindings[0].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
+    reflections_bindings[0].descriptorCount = 1;
+    reflections_bindings[0].stageFlags = VK_SHADER_STAGE_COMPUTE_BIT;
+    reflections_bindings[1].binding = 1;
+    reflections_bindings[1].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+    reflections_bindings[1].descriptorCount = 1;
+    reflections_bindings[1].stageFlags = VK_SHADER_STAGE_COMPUTE_BIT;
+    VkDescriptorSetLayoutCreateInfo reflections_set = {VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
+    reflections_set.flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_PUSH_DESCRIPTOR_BIT_KHR;
+    reflections_set.bindingCount = static_cast<std::uint32_t>(reflections_bindings.size());
+    reflections_set.pBindings = reflections_bindings.data();
+    Check(vkCreateDescriptorSetLayout(device_, &reflections_set, nullptr, &reflections_set_layout_), "vkCreateDescriptorSetLayout");
+    const VkPushConstantRange reflections_push = {VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(ReflectionsConstants)};
+    pipeline.pSetLayouts = &reflections_set_layout_;
+    pipeline.pushConstantRangeCount = 1;
+    pipeline.pPushConstantRanges = &reflections_push;
+    Check(vkCreatePipelineLayout(device_, &pipeline, nullptr, &reflections_layout_), "vkCreatePipelineLayout");
+    reflections_module_ = Module(k_reflections_comp, sizeof(k_reflections_comp));
+    compute.stage.module = reflections_module_;
+    compute.layout = reflections_layout_;
+    Check(vkCreateComputePipelines(device_, cache_, 1, &compute, nullptr, &reflections_), "vkCreateComputePipelines");
     // A texture's next mip level from the one before (mips.comp): the level to read and the level to write, each an image of its own view.
     std::array<VkDescriptorSetLayoutBinding, 2> mips_bindings = {};
     for (std::uint32_t i = 0; i < mips_bindings.size(); i++) {
@@ -477,6 +505,10 @@ Pipelines::~Pipelines() {
     vkDestroyPipelineLayout(device_, sky_cube_layout_, nullptr);
     vkDestroyDescriptorSetLayout(device_, sky_cube_set_layout_, nullptr);
     vkDestroyShaderModule(device_, sky_cube_module_, nullptr);
+    vkDestroyPipeline(device_, reflections_, nullptr);
+    vkDestroyPipelineLayout(device_, reflections_layout_, nullptr);
+    vkDestroyDescriptorSetLayout(device_, reflections_set_layout_, nullptr);
+    vkDestroyShaderModule(device_, reflections_module_, nullptr);
     vkDestroyPipelineLayout(device_, mips_layout_, nullptr);
     vkDestroyDescriptorSetLayout(device_, mips_set_layout_, nullptr);
     vkDestroyShaderModule(device_, mips_module_, nullptr);

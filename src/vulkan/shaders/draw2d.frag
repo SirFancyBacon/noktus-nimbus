@@ -17,6 +17,7 @@ layout(set = 0, binding = 10) uniform sampler2D detail_occlusion; // with kObjec
 layout(set = 0, binding = 12) uniform sampler2D path_map;         // with kObjectPath: a path's ground, its height and its edge (path.glsl)
 #include "path.glsl"
 layout(set = 0, binding = 13) uniform sampler2D emissive_map;     // with kObjectEmissiveMap: light of its own, times object.glow
+layout(set = 0, binding = 14) uniform samplerCube surroundings;   // for a reflecting surface with no place (a menu's model): a studio, each level rougher
 #endif
 #ifdef PROJECT
 layout(set = 0, binding = 4) uniform sampler2D scene_depth; // a path's ground laid onto the ground under it: the scene's, attached read-only meanwhile
@@ -580,11 +581,15 @@ vec3 PointHighlight(vec3 normal, float roughness, vec3 f0) {
 
 // What a surface that reflects sees of its surroundings (kObjectReflects), as much as glTF's model reflects of it at its roughness and angle: the
 // scene's sky over its horizon and its ground under it, as bright as the ambient they light everything with, and the world round it, which its
-// lights light, and as bright as the fires and lamps near it make it. Worked out rather than a picture of the place, so it's there in a dungeon and a menu as in a town, and costs no more than light does.
+// lights light, and as bright as the fires and lamps near it make it. Worked out rather than a picture of the place, so it's there in a dungeon as in a town, and costs no more than light does.
+// A menu's model (kObjectStudio), which has no place, reflects a studio instead: a cube painted once (renderer.cpp's MakeStudio).
 const float kSurroundingsLit = 0.35;  // how much of the scene's lights what's round it sends back
 const float kHorizon = 1.25;          // the sky's brightness at the horizon and overhead, about the ambient's
 const float kZenith = 0.85;
 const float kUnderfoot = 0.6;         // and the ground's, times its share of the ambient: what stands on it shades it
+// A menu's studio's light as a share of the draw's ambient and lights: the game's ambient is the art's, several times a real room's (below), and a
+// metal reflecting it whole ran past white, its studio's panels lost in one grey. Set by eye against the game's own blades in the weapon menu.
+const float kStudioLit = 0.45;
 // How much of that a non-metal shows. The game's ambient is the art's, several times what would light a wood or a room as dark as they're drawn, which
 // its textures were painted for: reflected whole off dark wood or leather, it lay over them as a haze. A metal has no colour but what it reflects.
 // Its lights are as bright, and their highlights off a non-metal that reflects are likewise less (not a leaf's, which has its own).
@@ -600,14 +605,26 @@ float Shown(float rough, float polished, float roughness, float metal) {
     return mix(mix(polished, rough, smoothstep(0.15, 0.4, roughness)), 1.0, metal);
 }
 
-vec3 Surroundings(vec3 normal, vec3 from_eye, float roughness, vec3 f0, float metal, vec3 near) {
+vec3 Surroundings(vec3 normal, vec3 from_eye, float roughness, vec3 f0, float metal, vec3 near, bool studio) {
     vec3 sent = object.linear_ambient.rgb;
     for (uint i = 0u; i < min(object.light_count & 0xFFu, 4u); i++) {
         sent += kSurroundingsLit * object.linear_light[i].rgb;
     }
+    const vec3 seen = reflect(from_eye, normal);
     const vec3 up = object.hemisphere.xyz;
-    if (dot(up, up) >= 0.5) {
-        const float height = dot(reflect(from_eye, normal), up);
+    if (studio) {
+        // Where it has no place (a menu's model), a studio round it (renderer.cpp's MakeStudio), as modern games light their menus' metal: its light
+        // panels and horizon shape the draw's own ambient and lights, about 1 on average, blurrier as the surface is rougher. It turns with the eye,
+        // as the game's own environment maps did and a product's photographer's lights stand: what faces the eye reflects the lights by the camera,
+        // and a blade turning sweeps through them. Its directions: across the eye, up as the world's up seen by it, and away.
+        const vec3 world_up = dot(up, up) >= 0.5 ? up : vec3(0.0, 1.0, 0.0);
+        const vec3 level = abs(dot(from_eye, world_up)) < 0.999 ? world_up : abs(from_eye.x) < 0.9 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 0.0, 1.0);
+        const vec3 across = normalize(cross(from_eye, level));
+        const vec3 seen_up = cross(across, from_eye);
+        const vec3 by_eye = vec3(dot(seen, across), dot(seen, seen_up), dot(seen, from_eye));
+        sent *= kStudioLit * textureLod(surroundings, by_eye, roughness * float(textureQueryLevels(surroundings) - 1)).rgb;
+    } else if (dot(up, up) >= 0.5) {
+        const float height = dot(seen, up);
         const float soft = mix(0.05, 1.0, roughness); // the horizon's line, as the roughness blurs it
         sent *= mix(kUnderfoot * object.hemisphere.w, mix(kHorizon, kZenith, clamp(height, 0.0, 1.0)), smoothstep(-soft, soft, height));
     }
@@ -704,7 +721,7 @@ vec3 LinearLight(vec3 colour, out vec3 highlight) {
     }
     const vec3 near = PointLight(normal);
     if (reflects && shines) {
-        highlight += object.surface.x * (PointHighlight(shining, roughness, f0) * glint * occluded + Surroundings(shining, from_eye, roughness, f0, metal, near) * occluded * contact * map.x);
+        highlight += object.surface.x * (PointHighlight(shining, roughness, f0) * glint * occluded + Surroundings(shining, from_eye, roughness, f0, metal, near, (object.flags & kObjectStudio) != 0u) * occluded * contact * map.x);
     }
     return (light + near * occluded) * (1.0 - metal);
 }

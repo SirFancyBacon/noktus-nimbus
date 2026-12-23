@@ -53,6 +53,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 - Custom soundtrack and packs' music: a recording now plays from the first time its song starts, however long it is, where before the
   game's own song played that first time (and again after two others, or after one long one). Recordings are decoded as they play and
   resampled to 48 kHz with a better filter, and Ogg Vorbis files are no longer cut to 16 bits first. docs/SOUNDTRACK.md.
+- Menus: metal on a pack's models, such as weapons in the weapon menu, reflects a soft studio of lights rather than a plain sky and
+  ground, so a blade shows light and dark bands that move along it as it turns. Rougher metal shows them blurred.
 - Rivers and lakes no longer show the old water texture's tiles and seams on their surface: they keep its colour, with the new water's own
   waves and reflections. Waterfalls keep it as before.
 - The load and save screens' single-digit file numbers sit centred in their tab, rather than leaving a gap after "FILE".

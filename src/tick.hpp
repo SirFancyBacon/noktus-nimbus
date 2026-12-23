@@ -126,6 +126,7 @@ struct Tick {
         Classed       classed;           /**< What kind of surface it is, from the draw alone. */
         bool          interface_target = false; /**< 3D of the interface, drawn into its own target against its own depth. */
         bool          interface_depth = false;  /**< In a pass of the interface, but drawn on the screen: it still tests against the interface's depth. */
+        bool          of_menu = false;          /**< Drawn in the menus' pass (a menu's model): no place in the world, so what reflects in it is a studio. */
         std::uint32_t view = 0;          /**< Into views. */
         Mat4          projection{};      /**< Eye to clip. */
         float         nearness = 0.0f;   /**< How near the eye its mesh's box comes (Nearness). */

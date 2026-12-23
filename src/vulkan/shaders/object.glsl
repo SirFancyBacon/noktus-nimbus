@@ -41,6 +41,7 @@ const uint kObjectSpecular = 2097152u;       // lit, in the scene: each light's 
 const uint kObjectRoughnessMap = 4194304u;   // and its occlusion map's green (binding 10) is its roughness
 const uint kObjectReflects = 134217728u;     // shaded whole as glTF's metallic-roughness model has it: its metal, its surroundings, every light's highlight
 const uint kObjectEmissiveMap = 268435456u;  // with a map of light of its own (binding 13)
+const uint kObjectStudio = 1073741824u;     // reflecting, a menu's model: it reflects the studio (binding 14), not the sky and ground
 const uint kObjectSeeThrough = 536870912u;  // reflecting glass (MeshDraw::see_through): its highlights and reflections lie over what's behind whole
 const uint kObjectSwayLeaves = 8388608u;     // swayed, its leaves strips each moving of themselves (sway.glsl's LeafMoved)
 const uint kObjectSwayStrands = 16777216u;   // swayed, a strand's leaves each moving along its normal (sway.glsl's StrandSwayed)

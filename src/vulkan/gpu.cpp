@@ -382,15 +382,16 @@ void Gpu::DestroyDepth(VkImage *image, VmaAllocation *allocation, VkImageView *v
     *view = VK_NULL_HANDLE;
 }
 
-EnvironmentMap Gpu::MakeEnvironmentMap(std::uint32_t size) const {
+EnvironmentMap Gpu::MakeEnvironmentMap(std::uint32_t size, std::uint32_t levels) const {
     EnvironmentMap map;
     map.size = size;
+    map.levels = std::max(levels, 1u);
     VkImageCreateInfo info = {VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
     info.flags = VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT;
     info.imageType = VK_IMAGE_TYPE_2D;
     info.format = kSceneFormat;
     info.extent = {size, size, 1};
-    info.mipLevels = 1;
+    info.mipLevels = map.levels;
     info.arrayLayers = 6;
     info.samples = VK_SAMPLE_COUNT_1_BIT;
     info.tiling = VK_IMAGE_TILING_OPTIMAL;
@@ -400,10 +401,15 @@ EnvironmentMap Gpu::MakeEnvironmentMap(std::uint32_t size) const {
     view.image = map.image;
     view.viewType = VK_IMAGE_VIEW_TYPE_CUBE;
     view.format = kSceneFormat;
-    view.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 6};
+    view.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, map.levels, 0, 6};
     Check(vkCreateImageView(device_, &view, nullptr, &map.cube), "vkCreateImageView");
     view.viewType = VK_IMAGE_VIEW_TYPE_2D_ARRAY;
+    view.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 6};
     Check(vkCreateImageView(device_, &view, nullptr, &map.faces), "vkCreateImageView");
+    for (std::uint32_t level = 0; level < map.levels; level++) {
+        view.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, level, 1, 0, 6};
+        Check(vkCreateImageView(device_, &view, nullptr, &map.level_faces.emplace_back()), "vkCreateImageView");
+    }
     return map;
 }
 
@@ -413,6 +419,9 @@ void Gpu::DestroyEnvironmentMap(EnvironmentMap &map) const {
     }
     vkDestroyImageView(device_, map.cube, nullptr);
     vkDestroyImageView(device_, map.faces, nullptr);
+    for (const VkImageView level : map.level_faces) {
+        vkDestroyImageView(device_, level, nullptr);
+    }
     if (map.allocation != VK_NULL_HANDLE) {
         Released(map.allocation);
     }

@@ -29,13 +29,16 @@ constexpr std::uint32_t      kMostCascades = 3;
 constexpr VkImageAspectFlags kDepthAspects = VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT;
 
 /** A depth image of several layers, one for each of the sun's cascades: sampled whole, drawn into a layer at a time. */
-// A cube map of linear light, written by a compute shader face by face and sampled by direction.
+// A cube map of linear light, written by a compute shader face by face and sampled by direction; with levels, each a blurrier one for a rougher
+// surface (reflections.comp).
 struct EnvironmentMap {
-    VkImage       image = VK_NULL_HANDLE;
-    VmaAllocation allocation = VK_NULL_HANDLE;
-    VkImageView   cube = VK_NULL_HANDLE;  // to sample
-    VkImageView   faces = VK_NULL_HANDLE; // its six faces as layers, to write
-    std::uint32_t size = 0;
+    VkImage                  image = VK_NULL_HANDLE;
+    VmaAllocation            allocation = VK_NULL_HANDLE;
+    VkImageView              cube = VK_NULL_HANDLE;  // to sample, every level
+    VkImageView              faces = VK_NULL_HANDLE; // its six faces as layers, to write, its first level
+    std::vector<VkImageView> level_faces;            // each level's faces as layers, to write
+    std::uint32_t            size = 0;
+    std::uint32_t            levels = 1;
 };
 
 struct ShadowMap {
@@ -201,7 +204,7 @@ public:
     void   DestroyDepth(VkImage *image, VmaAllocation *allocation, VkImageView *view) const;
     /** A shadow map of this many layers, each size by size. */
     ShadowMap MakeShadowMap(std::uint32_t size, std::uint32_t layers, bool read_back = false) const;
-    EnvironmentMap MakeEnvironmentMap(std::uint32_t size) const;
+    EnvironmentMap MakeEnvironmentMap(std::uint32_t size, std::uint32_t levels = 1) const;
     void           DestroyEnvironmentMap(EnvironmentMap &map) const;
     /** Destroys what MakeShadowMap made, and empties it. */
     void      DestroyShadowMap(ShadowMap &map) const;

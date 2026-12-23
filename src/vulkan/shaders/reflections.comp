@@ -1,0 +1,103 @@
+#version 450
+
+// What reflecting surfaces see where they have no place of their own (a menu's model): a studio, laid out round the eye (draw2d.frag takes a
+// reflection's direction across, up and away from the eye; the eye looks along +z, so 'around' 0 is towards it), as modern games light their menus' and character
+// screens' metal (the owner, 2026-12-19: "How do modern games render the lighting for metallics? That is what we want to implement"), a dim sky over
+// a bright horizon and a dark floor, with a key and a fill softbox, a light overhead and two thin rim strips, about 1 on average over every
+// direction, so it shapes the draw's own ambient and lights rather than replacing them (draw2d.frag's Surroundings). Mode 0 paints its first level;
+// mode 1 makes each blurrier level from the first, as a rougher surface sees it (GGX, the roughness the level's share of the way to 1).
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+layout(set = 0, binding = 0, rgba16f) uniform writeonly image2DArray level; // the level made, its six faces as layers
+layout(set = 0, binding = 1) uniform samplerCube source;                    // mode 1: the cube's first level
+
+layout(push_constant) uniform Reflections {
+    vec4  up;        // up in the world
+    uint  mode;      // 0: paint the studio; 1: blur the first level into this one
+    float roughness; // mode 1: the roughness this level stands for
+} pushed;
+
+const float kPi = 3.14159265;
+const float kMean = 1.744; // over the studio's average brightness, worked out over every direction: so it's 1
+
+// The direction a cube map's texel stands for, as Vulkan picks a face and a place on it (s, t from -1 to 1), as sky_cube.comp's.
+vec3 Direction(uint face, vec2 st) {
+    switch (face) {
+        case 0u: return vec3(1.0, -st.y, -st.x);
+        case 1u: return vec3(-1.0, -st.y, st.x);
+        case 2u: return vec3(st.x, 1.0, st.y);
+        case 3u: return vec3(st.x, -1.0, -st.y);
+        case 4u: return vec3(st.x, -st.y, 1.0);
+        default: return vec3(-st.x, -st.y, -1.0);
+    }
+}
+
+// A softbox: a patch of the sky this far round and this high, its edges soft.
+float Box(float around, float high, float at_around, float at_high, float half_around, float half_high, float soft) {
+    const float off = abs(atan(sin(around - at_around), cos(around - at_around)));
+    return clamp((half_around - off) / soft + 0.5, 0.0, 1.0) * clamp((half_high - abs(high - at_high)) / soft + 0.5, 0.0, 1.0);
+}
+
+vec3 Studio(vec3 direction) {
+    const vec3  up = normalize(pushed.up.xyz);
+    const vec3  side = normalize(abs(up.x) < 0.9 ? cross(up, vec3(1.0, 0.0, 0.0)) : cross(up, vec3(0.0, 0.0, 1.0)));
+    const vec3  front = cross(side, up);
+    const float high = dot(direction, up);
+    const float around = atan(dot(direction, front), dot(direction, side));
+    // Dark between its lights, as a studio is: what a polished surface turns to shows as light or shadow, not one even grey.
+    float       light = high > 0.0 ? 0.32 - 0.08 * high : 0.10;
+    light += 0.55 * exp(-(high / 0.05) * (high / 0.05));
+    light += 5.0 * Box(around, high, 0.8, 0.45, 0.35, 0.18, 0.06) + 2.2 * Box(around, high, -2.3, 0.25, 0.30, 0.15, 0.06);
+    light += 3.5 * clamp((high - 0.86) / 0.05, 0.0, 1.0);
+    light += 4.0 * (Box(around, high, 2.6, 0.28, 0.03, 0.33, 0.02) + Box(around, high, -0.9, 0.28, 0.03, 0.33, 0.02));
+    return vec3(light * kMean);
+}
+
+// A low-discrepancy point of n, for spreading samples evenly (Hammersley).
+vec2 Point(uint i, uint n) {
+    uint bits = i;
+    bits = (bits << 16u) | (bits >> 16u);
+    bits = ((bits & 0x55555555u) << 1u) | ((bits & 0xAAAAAAAAu) >> 1u);
+    bits = ((bits & 0x33333333u) << 2u) | ((bits & 0xCCCCCCCCu) >> 2u);
+    bits = ((bits & 0x0F0F0F0Fu) << 4u) | ((bits & 0xF0F0F0F0u) >> 4u);
+    bits = ((bits & 0x00FF00FFu) << 8u) | ((bits & 0xFF00FF00u) >> 8u);
+    return vec2(float(i) / float(n), float(bits) * 2.3283064365386963e-10);
+}
+
+// What a surface of this roughness facing `normal` reflects, looked at square on as split-sum lighting takes it: GGX's half-vectors drawn round it,
+// each light's direction weighed by how square it falls. Only the first level is read, as the others are being made: made once, so the samples are many.
+vec3 Blurred(vec3 normal, float roughness) {
+    const float a = roughness * roughness;
+    const vec3  helper = abs(normal.z) < 0.999 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
+    const vec3  tx = normalize(cross(helper, normal));
+    const vec3  ty = cross(normal, tx);
+    const uint  n = 1024u;
+    vec3        sum = vec3(0.0);
+    float       weight = 0.0;
+    for (uint i = 0u; i < n; i++) {
+        const vec2  e = Point(i, n);
+        const float phi = 2.0 * kPi * e.x;
+        const float cos_theta = sqrt((1.0 - e.y) / (1.0 + (a * a - 1.0) * e.y));
+        const float sin_theta = sqrt(1.0 - cos_theta * cos_theta);
+        const vec3  h = normalize(tx * (sin_theta * cos(phi)) + ty * (sin_theta * sin(phi)) + normal * cos_theta);
+        const vec3  l = 2.0 * dot(normal, h) * h - normal;
+        const float n_l = dot(normal, l);
+        if (n_l <= 0.0) {
+            continue;
+        }
+        sum += textureLod(source, l, 0.0).rgb * n_l;
+        weight += n_l;
+    }
+    return sum / max(weight, 1e-4);
+}
+
+void main() {
+    const ivec3 at = ivec3(gl_GlobalInvocationID);
+    const int   size = imageSize(level).x;
+    if (at.x >= size || at.y >= size || at.z >= 6) {
+        return;
+    }
+    const vec3 direction = normalize(Direction(uint(at.z), (vec2(at.xy) + 0.5) / float(size) * 2.0 - 1.0));
+    const vec3 seen = pushed.mode == 0u ? Studio(direction) : Blurred(direction, pushed.roughness);
+    imageStore(level, at, vec4(seen, 1.0));
+}
