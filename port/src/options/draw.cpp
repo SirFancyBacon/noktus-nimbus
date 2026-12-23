@@ -99,7 +99,7 @@ void DrawSelection(int alpha) {
         const Config &config = ConfigGet();
 
         std::string val_str;
-        if (row.activate == nullptr) {
+        if (!ConfirmOnly(row)) {
             val_str = (row.action != nullptr && g_screen.binding_row == g_screen.row)
                           ? g_screen.binding_prompt
                           : RowValue(row, config);
@@ -123,8 +123,8 @@ void DrawSelection(int alpha) {
         int left_arrow_x = val_left - arrow_pad - arrow_w;
         int right_arrow_x = val_right + arrow_pad + arrow_w;
 
-        int b_left = (has_prev && row.action == nullptr && row.activate == nullptr) ? left_arrow_x : (val_left - 14);
-        int b_right = (has_next && row.action == nullptr && row.activate == nullptr) ? right_arrow_x : (val_right + 14);
+        int b_left = (has_prev && row.action == nullptr && !ConfirmOnly(row)) ? left_arrow_x : (val_left - 14);
+        int b_right = (has_next && row.action == nullptr && !ConfirmOnly(row)) ? right_arrow_x : (val_right + 14);
 
         int pad_x = 18;
         int box_left = b_left - pad_x;
@@ -152,6 +152,11 @@ void DrawSelection(int alpha) {
 
 void DrawTabs(int alpha) {
     Texts &texts = GetTexts();
+    if (OnEnteredPage()) {
+        // A pack's page: its name the heading where the tabs were.
+        texts.tabs[g_screen.page].Draw((kLabelX + kTabsRight) / 2, kTabY, alpha);
+        return;
+    }
     int    last = LastVisibleTab();
     Glyph  glyph = g_screen.pointing ? g_screen.glyph : Glyph::None;
 
@@ -159,7 +164,7 @@ void DrawTabs(int alpha) {
     texts.r1.Draw(R1X(), kTabY, alpha);
 
     bool has_left_tabs = (g_screen.first_tab > 0);
-    bool has_right_tabs = (last < static_cast<int>(Pages().size()) - 1);
+    bool has_right_tabs = (last < TabCount() - 1);
 
     int active_dir = g_screen.last_tab_dir;
     if (glyph == Glyph::L1) {
@@ -206,7 +211,7 @@ void DrawRows(int alpha) {
         label.Draw(kLabelX, y, alpha);
 
         std::string val_str;
-        if (row.activate == nullptr) {
+        if (!ConfirmOnly(row)) {
             if (row.action != nullptr && g_screen.binding_row == r) {
                 val_str = g_screen.binding_prompt;
             } else {
@@ -225,7 +230,7 @@ void DrawRows(int alpha) {
 
             val_lbl.Draw(val_center, y, alpha);
 
-            if (selected && row.action == nullptr && row.activate == nullptr) {
+            if (selected && row.action == nullptr && !ConfirmOnly(row)) {
                 int choice = RowGet(row, config);
                 int count = RowCount(row, config);
                 int arrow_pad = 12;
@@ -411,7 +416,7 @@ void Draw() {
 
     DrawHelp(alpha);
 
-    texts.shortcuts.Draw(kExitX, kHelpY, alpha);
+    (OnEnteredPage() ? texts.pack_shortcuts : texts.shortcuts).Draw(kExitX, kHelpY, alpha);
     DrawTabs(alpha);
     DrawRows(alpha);
 

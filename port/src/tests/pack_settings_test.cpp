@@ -183,24 +183,42 @@ TEST_F(PackSettings, AFieldTheDocumentLacksOrAValueItsReaderRefusesIsSaid) {
     EXPECT_EQ(mod_report::Entries().size(), 2u);
 }
 
-TEST_F(PackSettings, TheModsPageListsEachPacksSettings) {
+TEST_F(PackSettings, TheModsPageListsThePacksAndEachHasAPageOfItsSettings) {
     Pack(Json::array({Switch("plain")}), kThing);
     const auto pages = options::Pages();
     const auto mods = std::ranges::find_if(pages, [](const options::Page &page) { return std::string_view(page.name) == "Mods"; });
     ASSERT_NE(mods, pages.end());
-    ASSERT_EQ(mods->rows.size(), 2u) << "the pack's name, then its setting";
+    ASSERT_EQ(mods->rows.size(), 1u) << "a row for the pack";
     EXPECT_EQ(std::string_view(mods->rows[0].label), "Tester");
-    const options::Row &row = mods->rows[1];
+    const int entered = mods->rows[0].enters;
+    ASSERT_GE(entered, options::TabCount()) << "its page comes after the tabs";
+    ASSERT_LT(entered, static_cast<int>(pages.size()));
+    const options::Page &page = pages[static_cast<std::size_t>(entered)];
+    EXPECT_EQ(std::string_view(page.name), "Tester") << "the pack's name, its heading";
+    EXPECT_EQ(page.parent, static_cast<int>(mods - pages.begin()));
+    EXPECT_EQ(options::TabCount(), static_cast<int>(pages.size()) - 1) << "every page a tab but the pack's";
+    ASSERT_EQ(page.rows.size(), 1u);
+    const options::Row &row = page.rows[0];
     EXPECT_EQ(options::RowCount(row, ConfigGet()), 2);
     EXPECT_EQ(options::RowGet(row, ConfigGet()), 0) << "On, its default";
     Config config = ConfigGet();
     options::RowSet(row, config, 1);
     EXPECT_EQ(config.pack_settings["tester"]["plain"], "false");
     EXPECT_TRUE(options::RowValue(row, config).ends_with(" *")) << "from the next start";
+
+    // Its page's reset is the pack's alone; the Mods page's resets nothing of any pack's.
+    config.pack_settings["other"]["kept"] = "true";
+    options::ResetPage(*mods, config);
+    EXPECT_EQ(config.pack_settings["tester"]["plain"], "false");
+    options::ResetPage(page, config);
+    EXPECT_FALSE(config.pack_settings["tester"].contains("plain"));
+    EXPECT_EQ(config.pack_settings["other"]["kept"], "true") << "another pack's choice kept";
+
     datapacks::Clear();
     const auto none = std::ranges::find_if(options::Pages(), [](const options::Page &page) { return std::string_view(page.name) == "Mods"; });
     ASSERT_EQ(none->rows.size(), 1u);
     EXPECT_EQ(std::string_view(none->rows[0].key), "mods.none");
+    EXPECT_EQ(options::TabCount(), static_cast<int>(options::Pages().size())) << "no packs, no pages of theirs";
 }
 
 } // namespace dc::test

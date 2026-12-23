@@ -1249,27 +1249,33 @@ bool Always() {
     return true;
 }
 
-// Each loaded pack with settings, by its name (a row of its own that changes nothing), then a row a setting; or a row saying no pack has
-// any. Made again when the packs are.
-std::span<const Row> ModsRows() {
-    static std::vector<Row>  rows;
-    static std::uint64_t     built = ~std::uint64_t{0};
-    if (built == platform::datapacks::Generation()) {
-        return rows;
+// The Mods page and the packs' pages, made again when the packs are: on the Mods page a row for each loaded pack with settings, by its name,
+// that opens its page (Pages() puts them after the tabs, so the first is page `first`); or a row saying no pack has any. On a pack's page,
+// a row a setting.
+struct ModsMade {
+    std::vector<Row>              list;
+    std::vector<std::vector<Row>> packs;
+};
+
+const ModsMade &Mods(int first) {
+    static ModsMade      made;
+    static std::uint64_t built = ~std::uint64_t{0};
+    static int           built_first = -1;
+    if (built == platform::datapacks::Generation() && built_first == first) {
+        return made;
     }
     built = platform::datapacks::Generation();
-    rows.clear();
+    built_first = first;
+    made = {};
     const auto &packs = platform::datapacks::Settings();
     for (std::size_t pack = 0; pack < packs.size(); pack++) {
-        Row heading;
-        heading.key = Keep("packs." + packs[pack].id);
-        heading.label = Keep(Readable(packs[pack].name)); // a folder's name may hold _, which the game font can't draw
-        heading.count = One;
-        heading.get = Zero;
-        heading.set = NoopSet;
-        heading.unavailable = Always;
-        heading.unavailable_text = "";
-        rows.push_back(heading);
+        Row entry;
+        entry.key = Keep("packs." + packs[pack].id);
+        entry.label = Keep(Readable(packs[pack].name)); // a folder's name may hold _, which the game font can't draw
+        entry.help = "\"Mods\"\nOpens this pack's\nsettings.";
+        entry.enters = first + static_cast<int>(pack);
+        made.list.push_back(entry);
+        std::vector<Row> &rows = made.packs.emplace_back();
         for (std::size_t setting = 0; setting < packs[pack].settings.size(); setting++) {
             Row row;
             row.key = Keep(std::format("packs.{}.{}", packs[pack].id, packs[pack].settings[setting].id));
@@ -1279,7 +1285,7 @@ std::span<const Row> ModsRows() {
             rows.push_back(row);
         }
     }
-    if (rows.empty()) {
+    if (made.list.empty()) {
         Row none;
         none.key = "mods.none";
         none.label = "No pack has settings";
@@ -1289,9 +1295,9 @@ std::span<const Row> ModsRows() {
         none.set = NoopSet;
         none.unavailable = Always;
         none.unavailable_text = "";
-        rows.push_back(none);
+        made.list.push_back(none);
     }
-    return rows;
+    return made;
 }
 
 } // namespace
@@ -1329,6 +1335,9 @@ std::string RowHelp(const Row &row) {
     if (const noktus::packs::Setting *setting = SettingOf(row)) {
         return LocalizeText(StringsKey(row, *setting) + ".help", "\"" + std::string(row.label) + "\"");
     }
+    if (row.enters >= 0) {
+        return LocalizeText("options.mods.pack.help", row.help);
+    }
     return row.help != nullptr ? LocalizeText("options." + std::string(row.key) + ".help", row.help) : std::string();
 }
 
@@ -1349,9 +1358,24 @@ std::span<const Page> Pages() {
         {"Text",          "\"Text\"\nLanguage, lettering and\nsymbols.",             kTextRows         },
         {"Accessibility", "\"Accessibility\"\nHelp with harder parts\nof the game.", kAccessibilityRows},
         {"Bindings",      "\"Bindings\"\nWhat each key and\nmouse button does.",     BindingRows()     },
-        {"Mods",          "\"Mods\"\nWhat the packs turned\non let you choose,\nfrom the next start.", ModsRows()},
     };
+    // The tabs, then each pack's page, entered from its row on the Mods page.
+    const int  mods = static_cast<int>(pages.size());
+    const auto &made = Mods(mods + 1);
+    pages.push_back({"Mods", "\"Mods\"\nSettings of the packs\nthat are on. They apply\nat the next start.", made.list});
+    const auto &packs = platform::datapacks::Settings();
+    for (std::size_t pack = 0; pack < made.packs.size(); pack++) {
+        pages.push_back({.name = Keep(Readable(packs[pack].name)),
+                         .help = "\"Mods\"\nThis pack's settings.\nThey apply at the next\nstart.",
+                         .rows = made.packs[pack],
+                         .parent = mods});
+    }
     return pages;
+}
+
+int TabCount() {
+    const auto pages = Pages();
+    return static_cast<int>(std::ranges::count(pages, -1, &Page::parent));
 }
 
 // The Options screen's own text is looked up by key, in the language the game is in (localize.hpp); the
@@ -1425,12 +1449,17 @@ std::vector<std::pair<std::string, std::string>> RowStrings() {
         }
     };
     for (const Page &page : Pages()) {
-        add(PageKey(page.name), page.name);
-        add(PageKey(page.name) + ".help", page.help);
+        if (page.parent < 0) {
+            add(PageKey(page.name), page.name);
+            add(PageKey(page.name) + ".help", page.help);
+        }
         for (const Row &row : page.rows) {
             add_row(row);
         }
     }
+    // A pack's row on the Mods page and its page, whose names are the pack's own: their help, whether or not a pack shows.
+    add("options.mods.pack.help", "\"Mods\"\nOpens this pack's\nsettings.");
+    add("options.mods.pack_page.help", "\"Mods\"\nThis pack's settings.\nThey apply at the next\nstart.");
     // Translated everywhere, whether or not this platform shows them.
     for (const Row &row : std::span(kDisplayRows).last(kHdrRows)) {
         add_row(row);
@@ -1490,7 +1519,7 @@ void ResetPage(const Page &page, Config &config) {
     for (const Row &row : page.rows) {
         if (row.action != nullptr) {
             RemoveBinding(config, row.action);
-        } else if (row.activate != nullptr) {
+        } else if (row.activate != nullptr || row.enters >= 0) {
             continue; // nothing of its own to reset
         } else if (row.restore != nullptr) {
             row.restore(config, defaults);

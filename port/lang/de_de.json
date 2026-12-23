@@ -347,7 +347,7 @@
     "options.page.bindings": "Belegung",
     "options.page.bindings.help": "\"Belegung\"\nFunktionen der Tasten\nund Maustasten.",
     "options.page.mods": "Mods",
-    "options.page.mods.help": "\"Mods\"\nWas die eingeschalteten\nPakete einstellen lassen,\nab dem nächsten Start.",
+    "options.page.mods.help": "\"Mods\"\nEinstellungen der\neingeschalteten Pakete,\nab dem nächsten Start.",
     "options.video.anisotropy.choice.0": "Aus",
     "options.video.anisotropy.choice.1": "2x",
     "options.video.anisotropy.choice.2": "4x",
@@ -573,5 +573,9 @@
     "options.packs.choice.0": "An",
     "options.packs.choice.1": "Aus",
     "options.mods.none.label": "Kein Paket hat Einstellungen",
-    "options.mods.none.help": "\"Mods\"\nPakete werden im Launcher\nein- und ausgeschaltet."
+    "options.mods.none.help": "\"Mods\"\nPakete werden im Launcher\nein- und ausgeschaltet.",
+    "options.shortcuts.pack": "{square} Standard\n{triangle} Verwerfen\n{circle} Zurück",
+    "options.mods.pack.help": "\"Mods\"\nÖffnet die Einstellungen\ndieses Pakets.",
+    "options.mods.pack_page.help": "\"Mods\"\nDie Einstellungen dieses\nPakets, ab dem nächsten\nStart.",
+    "options.mods.back": "{circle} Zurück"
 }

@@ -29,23 +29,30 @@ struct Row {
     bool (*unavailable)() = nullptr;  /**< True while the row can change nothing (a pack it needs is off): its value shows unavailable_text and it
                                            can't be changed. nullptr: always available. */
     const char *unavailable_text = nullptr; /**< English value shown meanwhile; options.<key>.unavailable translates it. */
-    int         pack = -1;    /**< A pack's setting (the Mods page): its pack in datapacks::Settings(), and */
+    int         pack = -1;    /**< A pack's setting (a pack's page): its pack in datapacks::Settings(), and */
     int         setting = -1; /**< the setting in it; its strings are the pack's, pack.<pack>.setting.<id>, .help, .choice.<choice id>. */
+    int         enters = -1;  /**< A row that opens a page of its own (a pack's, from the Mods page): that page in Pages(); else -1. */
 };
 
 /**
  * One tab of the options screen and the rows it lists.
  */
 struct Page {
-    const char          *name; /**< English tab name. */
-    const char          *help; /**< English help text. */
-    std::span<const Row> rows; /**< Rows in display order. */
+    const char          *name;        /**< English tab name; a page entered from a row, its heading as it is (a pack's name). */
+    const char          *help;        /**< English help text. */
+    std::span<const Row> rows;        /**< Rows in display order. */
+    int                  parent = -1; /**< A page entered from a row of another (Row::enters), not a tab: that page; -1 for a tab. */
 };
 
 /**
- * Every page of the options screen, in tab order.
+ * Every page of the options screen: the tabs in their order (TabCount of them), then the pages entered from their rows (each pack's).
  */
 std::span<const Page> Pages();
+
+/**
+ * How many of Pages() are tabs: the first ones.
+ */
+int TabCount();
 
 /**
  * Localisation key of a page's name: options.page.<name in lower case>; its help adds .help.
@@ -82,7 +89,7 @@ bool RowUnavailable(const Row &row);
 bool StepRow(const Row &row, platform::Config &config, int direction, bool wrap);
 
 /**
- * Puts every setting of the page back to its default.
+ * Puts every setting of the page back to its default: on a pack's page, that pack's only.
  */
 void ResetPage(const Page &page, platform::Config &config);
 

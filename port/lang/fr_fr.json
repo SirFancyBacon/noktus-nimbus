@@ -573,5 +573,9 @@
     "options.packs.choice.0": "Activé",
     "options.packs.choice.1": "Désactivé",
     "options.mods.none.label": "Aucun pack n'a de réglages",
-    "options.mods.none.help": "\"Mods\"\nLes packs s'activent et\nse désactivent dans le\nlanceur."
+    "options.mods.none.help": "\"Mods\"\nLes packs s'activent et\nse désactivent dans le\nlanceur.",
+    "options.shortcuts.pack": "{square} Défauts\n{triangle} Annuler\n{circle} Retour",
+    "options.mods.pack.help": "\"Mods\"\nOuvre les réglages de\nce pack.",
+    "options.mods.pack_page.help": "\"Mods\"\nLes réglages de ce pack,\nau prochain démarrage.",
+    "options.mods.back": "{circle} Retour"
 }

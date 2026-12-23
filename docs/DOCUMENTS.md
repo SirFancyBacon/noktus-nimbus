@@ -138,7 +138,7 @@ instead of listing IDs: `#namespace:name`. A tag is a document of its own, `game
 ## Pack settings
 
 A pack can let the player choose (2026-12-22): switches, choices and numbers, declared in its `modpack.json` and shown in
-Options, **Mods** (`noktus::packs::ReadSetting`, `options::ModsRows`):
+Options, **Mods** (`noktus::packs::ReadSetting`, `options::Pages`):
 
 ```json
 "settings": [
@@ -169,8 +169,10 @@ Options, **Mods** (`noktus::packs::ReadSetting`, `options::ModsRows`):
   the pack doesn't hold, or one the game never reads from that pack (another pack's copy wins, or the game reads only its
   own), does nothing without a word in the game: `tools/datapacks/validate.py` says when the pack lacks the document or
   the field.
-- The Mods page lists each loaded pack with settings by its name, then its settings; with none, a row says so. Its Reset
-  Page forgets the player's choices for every pack on it (the agreed design had one pack's; **Owner** to confirm).
+- Options' Mods page lists each loaded pack with settings by its name; with none, a row says so. Confirming a pack opens its
+  own page: its name the heading where the tabs were, a row a setting. Reset Page there forgets that pack's choices only, and
+  Circle goes back to the list (the owner's, 2026-12-23). The pack pages come after the tabs in `options::Pages()`
+  (`Page::parent`, `Row::enters`).
 
 ## Conditions
 

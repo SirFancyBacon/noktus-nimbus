@@ -63,13 +63,15 @@ constexpr int kDisplayNowHelp = 995;
 constexpr int kDisplayHelp = 996;
 constexpr int kSaveHelp = 997;
 constexpr int kExitHelp = 999;
-constexpr int kPageHelp = 900;
+constexpr int kPageHelp = 100; // a page's help, up to 893 pages (the tabs and the packs' own), clear of the others
 constexpr int kRowHelp = 1000;
 
 constexpr const char *kGlyphL1 = "{L1}";
 constexpr const char *kGlyphR1 = "{R1}";
 
 constexpr const char *kShortcutsText = "{square} Reset page\n{triangle} Undo changes\n{circle} Close";
+constexpr const char *kPackShortcutsText = "{square} Reset this pack\n{triangle} Undo changes\n{circle} Back";
+constexpr const char *kPackBackText = "{circle} Back";
 constexpr const char *kSaveHelpText = "Could not save.\nChanges apply now.\nClose to retry writing\nconfig.json.";
 constexpr const char *kDisplayHelpText = "The display could not\nchange, and kept the\nmode it had. Try\nanother mode or size.";
 constexpr const char *kTurnPageText = "{L1} {R1} turn the page.";
@@ -402,7 +404,7 @@ void BeginBinding(int row) {
 }
 
 void SetPage(int page) {
-    int  count = static_cast<int>(Pages().size());
+    int  count = TabCount();
     bool on_exit = g_screen.row == RowCount(g_screen.page);
     if (page < g_screen.page) {
         g_screen.last_tab_dir = -1;
@@ -414,6 +416,35 @@ void SetPage(int page) {
     if (g_screen.row != kOnTabs) {
         g_screen.row = on_exit ? RowCount(g_screen.page) : std::min(g_screen.row, RowCount(g_screen.page) - 1);
         ScrollToCursor();
+    }
+}
+
+// Opens the page a row enters (a pack's, from the Mods page), its first row chosen.
+void Enter(int page) {
+    g_screen.entered_from = g_screen.row;
+    g_screen.page = page;
+    g_screen.row = 0;
+    g_screen.first_row[page] = 0;
+    ShowBar();
+    ComMenuSePlay(MENU_SOUND_CONFIRM);
+}
+
+// From a page entered from a row back to the row it was entered from.
+void Back() {
+    g_screen.page = CurrentPage().parent;
+    g_screen.row = std::clamp(g_screen.entered_from, 0, std::max(RowCount(g_screen.page) - 1, 0));
+    g_screen.entered_from = -1;
+    ScrollToCursor();
+    ShowBar();
+    ComMenuSePlay(MENU_SOUND_REFUSE);
+}
+
+// Circle, or the right mouse button: back from a page entered from a row, else the screen closed.
+void BackOrClose() {
+    if (OnEnteredPage()) {
+        Back();
+    } else {
+        Close();
     }
 }
 
@@ -434,7 +465,7 @@ void RunMouse() {
         if (g_screen.calibration != Calibration::Off) {
             CalibrateBack();
         } else {
-            Close();
+            BackOrClose();
         }
         return;
     }
@@ -494,16 +525,17 @@ void RunMouse() {
     if (Inside(x, y, kExitX, kExitY, kExitX + kExitWidth, kExitY + kExitHeight)) {
         over_row = rows;
     }
-    for (int t = g_screen.first_tab; t <= LastVisibleTab(); ++t) {
+    const bool entered = OnEnteredPage(); // a pack's page: its heading where the tabs were, nothing to point at there
+    for (int t = g_screen.first_tab; !entered && t <= LastVisibleTab(); ++t) {
         if (Inside(x, y, TabX(t) - 8, kTabY - 6, TabX(t) + GetTexts().tabs[t].GetWidth() + 8, kTabY + 22)) {
             over_tab = t;
         }
     }
     int   bar_bottom = kRowY + kVisibleRows * kRowStep;
     Glyph glyph = Glyph::None;
-    if (over_tab < 0 && Inside(x, y, L1X() - 4, kTabY - 6, kLabelX + kTabArrow, kTabY + 22)) {
+    if (!entered && over_tab < 0 && Inside(x, y, L1X() - 4, kTabY - 6, kLabelX + kTabArrow, kTabY + 22)) {
         glyph = Glyph::L1;
-    } else if (over_tab < 0 && Inside(x, y, kTabsRight - kTabArrow, kTabY - 6, R1X() + GetTexts().r1.GetWidth() + 4,
+    } else if (!entered && over_tab < 0 && Inside(x, y, kTabsRight - kTabArrow, kTabY - 6, R1X() + GetTexts().r1.GetWidth() + 4,
                                       kTabY + 22)) {
         glyph = Glyph::R1;
     } else if (Scrolls(g_screen.page) && Inside(x, y, kBarX - 6, kRowY - 4, kBarX + 14, kRowY + 14)) {
@@ -533,10 +565,14 @@ void RunMouse() {
             ScrollTo(FirstRow() + (glyph == Glyph::Up ? -1 : 1));
             CursorToScroll();
         } else if (over_row == rows) {
-            Close();
+            BackOrClose();
             return;
         } else if (over_row >= 0) {
             const Row &row = CurrentPage().rows[over_row];
+            if (row.enters >= 0) {
+                Enter(row.enters);
+                return;
+            }
             if (row.activate != nullptr) {
                 if (x < kValueX) {
                     row.activate();
@@ -595,17 +631,21 @@ void RunKeys() {
     if (moves != 0 || pages != 0 || actions != 0) {
         g_screen.pointing = false;
     }
-    if ((pages & (PAD_L1 | PAD_L2)) != 0) {
+    const bool entered = OnEnteredPage(); // a pack's page: no pages to turn to, until it's gone back from
+    if (entered) {
+        // L1 and R1 do nothing here
+    } else if ((pages & (PAD_L1 | PAD_L2)) != 0) {
         SetPage(g_screen.page - 1);
     } else if ((pages & (PAD_R1 | PAD_R2)) != 0) {
         SetPage(g_screen.page + 1);
     }
     int rows = RowCount(g_screen.page);
 
+    // Round from the exit to the tabs and on; a pack's page has its heading there instead, which the cursor passes by.
     if ((moves & PAD_DOWN) != 0) {
-        g_screen.row = g_screen.row == rows ? kOnTabs : g_screen.row + 1;
+        g_screen.row = g_screen.row == rows ? (entered ? 0 : kOnTabs) : g_screen.row + 1;
     } else if ((moves & PAD_UP) != 0) {
-        g_screen.row = g_screen.row == kOnTabs ? rows : g_screen.row - 1;
+        g_screen.row = g_screen.row == kOnTabs || (entered && g_screen.row == 0) ? rows : g_screen.row - 1;
     }
     ScrollToCursor();
 
@@ -617,21 +657,33 @@ void RunKeys() {
     }
 
     if ((actions & PAD_CIRCLE) != 0) {
-        Close();
+        BackOrClose();
+        return;
     } else if ((actions & PAD_SQUARE) != 0) {
-        Config config = ConfigGet();
-        ResetPage(CurrentPage(), config);
-        Apply(config);
-        ComMenuSePlay(MENU_SOUND_CONFIRM);
+        // The Mods list has nothing of its own to reset (each pack's is on its page).
+        const auto resets = [](const Row &row) { return row.enters < 0 && !RowUnavailable(row); };
+        if (std::ranges::none_of(CurrentPage().rows, resets)) {
+            ComMenuSePlay(MENU_SOUND_REFUSE);
+        } else {
+            Config config = ConfigGet();
+            ResetPage(CurrentPage(), config);
+            Apply(config);
+            ComMenuSePlay(MENU_SOUND_CONFIRM);
+        }
     } else if ((actions & PAD_TRIANGLE) != 0) {
         Apply(g_screen.opened);
         ComMenuSePlay(MENU_SOUND_CONFIRM);
     } else if (g_screen.row == kOnTabs) {
-        if (direction != 0) {
+        if (direction != 0 && !entered) {
             SetPage(g_screen.page + direction);
         }
     } else if (const Row *row = CurrentRow()) {
-        if (direction != 0) {
+        if (row->enters >= 0) {
+            if ((actions & PAD_CROSS) != 0) {
+                Enter(row->enters);
+                return;
+            }
+        } else if (direction != 0) {
             Step(*row, direction, false);
         } else if ((actions & PAD_CROSS) != 0) {
             if (row->activate != nullptr) {
@@ -643,7 +695,8 @@ void RunKeys() {
             }
         }
     } else if ((actions & PAD_CROSS) != 0) {
-        Close();
+        BackOrClose();
+        return;
     }
 
     if (g_screen.page != old_page || g_screen.row != old_row) {
@@ -739,7 +792,7 @@ Texts::Texts() {
     exit_plate->expand = true;
     help_window = &content.Add<ui::node::Control>();
     help_window->mouse_filter = ui::node::MouseFilter::Ignore;
-    for (Text *text : {&left, &right, &row_left, &row_right, &l1, &r1, &shortcuts, &calibrate_title, &calibrate_value, &peak, &paper_white,
+    for (Text *text : {&left, &right, &row_left, &row_right, &l1, &r1, &shortcuts, &pack_shortcuts, &calibrate_title, &calibrate_value, &peak, &paper_white,
                        &next, &done, &back}) {
         text->Attach(root.Content());
     }
@@ -751,6 +804,7 @@ Texts::Texts() {
     r1.SetText(kGlyphR1);
 
     shortcuts.SetText(LocalizeText("options.shortcuts", kShortcutsText));
+    pack_shortcuts.SetText(LocalizeText("options.shortcuts.pack", kPackShortcutsText));
     const auto set = [](Text &label, std::string_view text, u32 color, ui::Alignment align) {
         label.SetText(text);
         label.SetColor(color);
@@ -774,9 +828,18 @@ Texts::Texts() {
     int page_index = 0;
     for (const Page &page : Pages()) {
         tabs.emplace_back().Attach(root.Content());
-        tabs.back().SetText(LocalizeText(PageKey(page.name), page.name));
-        help.Set(kPageHelp + page_index++, LocalizeText(PageKey(page.name) + ".help", page.help) + "\n" +
-                                               LocalizeText("options.help.turn_page", kTurnPageText));
+        if (page.parent >= 0) {
+            // A pack's page: its name as it is, the heading in the tabs' place, and its help says how to go back.
+            tabs.back().SetText(page.name);
+            tabs.back().SetColor(ui::ColorGold);
+            tabs.back().SetAlignment(ui::Alignment::Center);
+            help.Set(kPageHelp + page_index++, LocalizeText("options.mods.pack_page.help", page.help) + "\n" +
+                                                   LocalizeText("options.mods.back", kPackBackText));
+        } else {
+            tabs.back().SetText(LocalizeText(PageKey(page.name), page.name));
+            help.Set(kPageHelp + page_index++, LocalizeText(PageKey(page.name) + ".help", page.help) + "\n" +
+                                                   LocalizeText("options.help.turn_page", kTurnPageText));
+        }
         labels.emplace_back();
         values.emplace_back();
         for (const Row &row : page.rows) {
@@ -784,7 +847,7 @@ Texts::Texts() {
             labels.back().back().SetText(RowLabel(row));
             values.back().emplace_back().Attach(root.Content());
             values.back().back().SetAlignment(ui::Alignment::Center);
-            if (row.help != nullptr || row.pack >= 0) {
+            if (row.help != nullptr || row.pack >= 0 || row.enters >= 0) {
                 help.Set(kRowHelp + index, RowHelp(row));
             }
             ++index;
@@ -833,6 +896,14 @@ const Page &CurrentPage() {
     return Pages()[g_screen.page];
 }
 
+bool OnEnteredPage() {
+    return CurrentPage().parent >= 0;
+}
+
+bool ConfirmOnly(const Row &row) {
+    return row.activate != nullptr || row.enters >= 0;
+}
+
 int RowCount(int page) {
     return static_cast<int>(Pages()[page].rows.size());
 }
@@ -859,7 +930,7 @@ int TabX(int tab) {
 
 int LastVisibleTab() {
     int last = g_screen.first_tab;
-    int count = static_cast<int>(Pages().size());
+    int count = TabCount();
     while (last + 1 < count && TabX(last + 1) + GetTexts().tabs[last + 1].GetWidth() <= kTabsRight - kTabArrow) {
         ++last;
     }
@@ -990,6 +1061,8 @@ int Run() {
 std::vector<std::pair<std::string, std::string>> OptionStrings() {
     std::vector<std::pair<std::string, std::string>> out = {
         {"options.shortcuts",              kShortcutsText    },
+        {"options.shortcuts.pack",         kPackShortcutsText},
+        {"options.mods.back",              kPackBackText     },
         {"options.help.save_failed",       kSaveHelpText     },
         {"options.help.display_kept",      kDisplayHelpText  },
         {"options.help.turn_page",         kTurnPageText     },

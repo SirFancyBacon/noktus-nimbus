@@ -103,6 +103,7 @@ struct Screen {
     float               pointer_y = 0.0f;
     std::uint32_t       mouse_buttons = 0;
     Glyph               glyph = Glyph::None;
+    int                 entered_from = -1; /**< On a page entered from a row (Page::parent): that row of its parent, to go back to. */
     int                 binding_row = -1;
     std::string         binding_prompt;
     std::string         binding_wait;
@@ -177,6 +178,7 @@ struct Texts {
     Text                         l1;
     Text                         r1;
     Text                         shortcuts;
+    Text                         pack_shortcuts; /**< On a pack's page (Page::parent): its reset is the pack's, and Circle goes back. */
     Text                         calibrate_title;
     Text                         calibrate_value;
     Text                         peak;
@@ -214,6 +216,16 @@ const Row *FindRow(std::string_view key);
  * Returns the page the screen shows.
  */
 const Page &CurrentPage();
+
+/**
+ * Whether the page shown was entered from a row of another (a pack's, from the Mods page) rather than a tab.
+ */
+bool OnEnteredPage();
+
+/**
+ * Whether confirming the row is all it does (an action, or opening a page): it has no value to show or step.
+ */
+bool ConfirmOnly(const Row &row);
 
 /**
  * Returns the number of setting rows on a page.
