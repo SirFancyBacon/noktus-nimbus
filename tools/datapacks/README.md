@@ -157,6 +157,7 @@ gave still read (docs/DOCUMENTS.md).
 | `georama_parts` | `gameplay/georama/parts.json` | `ParseParts` (`port/src/georama/tables.cpp`) |
 | `georama_atla` | `gameplay/georama/atla.json` | `ParseAtla` |
 | `music` | `gameplay/audio/music.json`, every pack's | `sound::LoadPackMusic` (`port/src/sound/soundtrack.cpp`, docs/SOUNDTRACK.md) |
+| `tag` | `gameplay/tags/<namespace>.<name>.json`, every pack's merged | `tags::Load` (`port/src/tags/tags.cpp`, docs/DOCUMENTS.md "Tags") |
 
 The packs' own files and the player's:
 

@@ -230,6 +230,12 @@
     },
     {
       "fileMatch": [
+        "**/gameplay/tags/*.json"
+      ],
+      "url": "https://raw.githubusercontent.com/SirFancyBacon/noktus-nimbus/main/tools/datapacks/schema/tag.schema.json"
+    },
+    {
+      "fileMatch": [
         "**/datapacks/datapacks.json"
       ],
       "url": "https://raw.githubusercontent.com/SirFancyBacon/noktus-nimbus/main/tools/datapacks/schema/datapacks.schema.json"

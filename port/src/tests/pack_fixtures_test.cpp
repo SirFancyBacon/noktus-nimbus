@@ -28,6 +28,7 @@
 #include "quest/framework.hpp"
 #include "shop.hpp"
 #include "sound/soundtrack.hpp"
+#include "tags/tags.hpp"
 #include "tests/platform_fixture.hpp"
 
 namespace dc::test {
@@ -66,6 +67,7 @@ protected:
     static void LoadAll() {
         item::Load();
         fishing::Load();
+        tags::Load();
         dungeon::LoadRules();
         dungeon::LoadLoot();
         enemies::LoadFloors();
@@ -111,6 +113,13 @@ TEST_F(PacksV1, EveryVersionOneDocumentLoadsWithNothingRefusedOrReported) {
     // What the packs say is what the game holds: a value of each form.
     EXPECT_EQ(GetItemData(ITEM_REPAIR_POWDER)->stack_kind, 0) << "qol's patch, its row by id";
     EXPECT_EQ(PriceList[ITEM_CHEESE - ITEM_ATTACH_START].buy_price, 77) << "a pack without a manifest";
+    // A tag: its IDs, and the game's fish tag in its place, after them.
+    const std::vector<std::string> *snacks = tags::Members("chronicle:snacks", tags::Of::Item);
+    ASSERT_NE(snacks, nullptr);
+    ASSERT_GE(snacks->size(), 3u);
+    EXPECT_EQ((*snacks)[0], "vanilla:bread");
+    EXPECT_EQ((*snacks)[1], "vanilla:cheese");
+    EXPECT_TRUE(item::Find((*snacks)[2]) != nullptr && item::Find((*snacks)[2])->Has<item::Fish>());
     const item::Def *glow_worm = item::Find("chronicle:glow_worm");
     ASSERT_NE(glow_worm, nullptr);
     const auto list = [](int dungeon, int side, int floor) {

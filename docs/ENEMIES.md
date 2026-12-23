@@ -15,7 +15,8 @@ ID says which: each dungeon's mimics (`vanilla:mimic_divine_beast_cave`), the De
 
 `gameplay/enemies/floors.json` (kind `enemy_floors`) holds what retail compiled into
 `monstorunit_floor_data.inc` (`BtEnemyLayoutList`): for each dungeon, `floors` and `back_floors`, a list for each
-floor of the species it lays out, by ID, at most nine (the kinds a floor loads). The boss floors list their bosses.
+floor of the species it lays out, by ID (or a tag of monsters, its members in its order: docs/DOCUMENTS.md, "Tags"), at most nine (the
+kinds a floor loads). The boss floors list their bosses.
 Three story floors lay out none and have empty lists, and so does the back side of every floor that hasn't one.
 Every floor of the dungeon is listed, the Gallery of Time with one more than its floor select shows. A monster's
 place on a floor is still chosen by the dungeon's code; retail's per-floor numbers that nothing reads are left out.

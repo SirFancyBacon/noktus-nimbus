@@ -207,6 +207,12 @@ DEFS = {
         "description": "A glTF in the packs, .glb or .gltf, drawn on its base's model's frames (item::ParsePackModel, docs/ITEM_FRAMEWORK.md \"Custom models\"). A path no pack holds refuses the document.",
         "allOf": [{"$ref": "#/$defs/pack_path"}, {"pattern": "\\.([gG][lL][bB]|[gG][lL][tT][fF])$", "patternErrorMessage": "Should end in .glb or .gltf"}],
     },
+    "tag_ref": {
+        "description": "A tag, #namespace:name, standing for its members in their order (tags::Expand, docs/DOCUMENTS.md \"Tags\"); the game's own items' traits are #vanilla:trait/<trait>.",
+        "type": "string",
+        "pattern": "^#[a-z0-9_]+:[a-z0-9_]+(/[a-z0-9_]+)*$",
+    },
+    "item_or_tag": {"description": "An item's ID, or a tag of items (#namespace:name) for each of its items.", "anyOf": [{"$ref": "#/$defs/item_id"}, {"$ref": "#/$defs/tag_ref"}]},
     "town": place_ref("town", TOWN_IDS[:5], "A town with villagers by its ID (world::Town, quest/documents.cpp)"),
     "georama_town": place_ref("town", TOWN_IDS, "A town by its ID (world::Town, georama/tables.cpp)"),
     "dungeon": place_ref("dungeon", DUNGEON_IDS, "A dungeon by its ID (world::Dungeon)"),
@@ -862,7 +868,7 @@ add(gameplay(
 
 # ---- dungeon_loot (port/src/dungeon/loot.cpp) ----
 
-ITEM_LIST = {"type": "array", "items": {"$ref": "#/$defs/item_id"}}
+ITEM_LIST = {"type": "array", "items": {"$ref": "#/$defs/item_or_tag"}}
 LOOT_DEFS = {
     "chests": {
         "description": "The lists a treasure box draws from, at most 4 (Reader::Chests). A floor's own list wins over its half's.",
@@ -897,13 +903,13 @@ LOOT_DEFS = {
         "anyOf": [
             {"$ref": "#/$defs/chests"},
             {"type": "object", "propertyNames": {"description": "\"lower\", \"upper\" or a floor from 1 to 254 (Reader::ChestFloor).", "pattern": "^(lower|upper|[1-9][0-9]?|1[0-9]{2}|2[0-4][0-9]|25[0-4])$"},
-             "additionalProperties": list_edit({"$ref": "#/$defs/item_id"}, "The floor's list, at most 128 items.", 128)},
+             "additionalProperties": list_edit({"$ref": "#/$defs/item_or_tag"}, "The floor's list, at most 128 items.", 128)},
         ],
     },
     "patch_clown": {
         "description": "A patch's clown offers: only the halves it names, each its two offers, each replaced or added to and taken from, ending with 1 to 64 items (Reader::PatchClown).",
         "type": "object",
-        "properties": {half: {"type": "array", "minItems": 2, "maxItems": 2, "items": list_edit({"$ref": "#/$defs/item_id"}, "An offer's list.", 64, 1)} for half in ("lower", "upper")},
+        "properties": {half: {"type": "array", "minItems": 2, "maxItems": 2, "items": list_edit({"$ref": "#/$defs/item_or_tag"}, "An offer's list.", 64, 1)} for half in ("lower", "upper")},
         "additionalProperties": False,
     },
     "turned_down": {
@@ -938,7 +944,8 @@ for patch in (False, True):
 
 ENEMY_DEFS = {
     "species_id": {"description": "A monster table entry's ID (enemies/species.cpp), such as vanilla:cave_bat. The game reports an ID no species has and leaves it out of its list.", "type": "string", "enum": V["monsters"]},
-    "floor_species": {"description": "The species a floor lays out, at most nine (the kinds a floor loads). A story floor's script places monsters by their place in the list, so keep its length and order there.", "type": "array", "maxItems": 9, "items": {"$ref": "#/$defs/species_id"}},
+    "species_or_tag": {"description": "A species' ID, or a tag of monsters (#namespace:name) for each of its species, in its order.", "anyOf": [{"$ref": "#/$defs/species_id"}, {"$ref": "#/$defs/tag_ref"}]},
+    "floor_species": {"description": "The species a floor lays out, at most nine (the kinds a floor loads), a tag's counted as its members. A story floor's script places monsters by their place in the list, so keep its length and order there.", "type": "array", "maxItems": 9, "items": {"$ref": "#/$defs/species_or_tag"}},
 }
 ENEMY_DUNGEON = {"$ref": "#/$defs/dungeon"}
 _side = {"description": "Every floor of the dungeon, in order, each its list (Reader::Side): " + ", ".join(map(str, V["enemy_floors"])) + " floors by dungeon.", "type": "array", "items": {"$ref": "#/$defs/floor_species"}}
@@ -946,7 +953,7 @@ _row = {"type": "object", "properties": {"dungeon": ENEMY_DUNGEON, "floors": _si
 add(gameplay("enemy_floors", "Noktus enemy_floors", "gameplay/enemies/floors.json: each dungeon's floor lists, front and back (enemies::LoadFloors). Every dungeon, vanilla:divine_beast_cave to vanilla:demon_shaft, once. docs/ENEMIES.md.",
              {"dungeons": {"type": "array", "items": _row, "minItems": 7, "maxItems": 7}}, ["dungeons"], ENEMY_DEFS))
 _patch_side = {"description": "Floor numbers from 1 to the dungeon's count, each to its list, replaced, or added to and taken from (a species already there isn't added again); at most nine after (Reader::PatchSide).", "type": "object", "propertyNames": {"pattern": "^[1-9][0-9]*$"},
-               "additionalProperties": list_edit({"$ref": "#/$defs/species_id"}, "The floor's species.", 9)}
+               "additionalProperties": list_edit({"$ref": "#/$defs/species_or_tag"}, "The floor's species.", 9)}
 _patch_row = {"type": "object", "properties": {"dungeon": ENEMY_DUNGEON, "floors": _patch_side, "back_floors": _patch_side}, "required": ["dungeon"], "additionalProperties": False}
 add(gameplay("enemy_floors_patch", "Noktus enemy_floors_patch", "gameplay/enemies/floors.patch.json: changes some floors' monsters. Each pack's patch applies over floors.json, the lowest priority's first, whole or not at all (enemies::LoadFloors); replacing a floor's list another pack changed is said, a conflict in the mod report. docs/ENEMIES.md.",
              {"dungeons": {"type": "array", "items": _patch_row}}, ["dungeons"], ENEMY_DEFS))
@@ -1217,7 +1224,8 @@ QUEST_DEFS = {
     "stage_name": STAGE_NAME,
     "text_key": TEXT_KEY,
     "color": COLOR,
-    "trait": {"description": "An item trait (Parser::ParseCondition).", "enum": ["fish", "bait", "rod", "key_item", "quest_item", "dungeon_key"]},
+    "trait": {"description": "An item trait (Parser::ParseCondition), or a tag of items (#namespace:name), its items counted together.",
+              "anyOf": [{"enum": ["fish", "bait", "rod", "key_item", "quest_item", "dungeon_key"]}, {"$ref": "#/$defs/tag_ref"}]},
     "condition": {
         "description": "A condition: an object with one member, the condition's name (Parser::ParseCondition).",
         "type": "object",
@@ -1942,6 +1950,18 @@ add(gameplay(
     }, ["file"])}},
     ["overrides"]))
 
+add(gameplay(
+    "tag", "Noktus tag",
+    "gameplay/tags/<namespace>.<name>.json: a group of items, monster species or fish species that any pack can add to, named by documents' lists as #namespace:name (tags::Load, port/src/tags/tags.cpp; docs/DOCUMENTS.md, \"Tags\"). Every pack's file of one tag is merged, the lowest priority's first. The file must be named for its ID, ':' and '/' as '.'. The game's own #vanilla:trait/<trait> tags can't be given by a pack.",
+    {"id": {"description": "The tag's ID: namespace:name, with / between a name's parts.", "type": "string", "pattern": "^[a-z0-9_]+:[a-z0-9_]+(/[a-z0-9_]+)*$"},
+     "of": {"description": "What it groups; every pack's file of the tag must say the same.", "enum": ["item", "monster", "fish"]},
+     "replace": {"description": "Throws away what earlier packs gave the tag, said as a conflict. False if left out.", "type": "boolean", "default": False},
+     "values": {"description": "Its members: IDs, and tags whose members it takes in their place. An ID nothing loaded has is reported and left out; a loop is reported.", "type": "array",
+                "items": {"anyOf": [{"$ref": "#/$defs/namespaced_id"}, {"$ref": "#/$defs/tag_ref"}]}},
+     "optional": {"description": "Members that are left out without a word where nothing loaded has them: another pack's, without depending on it.", "type": "array",
+                  "items": {"anyOf": [{"$ref": "#/$defs/namespaced_id"}, {"$ref": "#/$defs/tag_ref"}]}}},
+    ["id", "of"]))
+
 # ---- published sound (port/src/sound/published.cpp) ----
 
 
@@ -2082,6 +2102,7 @@ FILE_MATCH = {
     "grass": [f"{G}visuals/grass.json"],
     "vegetation": [f"{G}visuals/vegetation.json"],
     "music": [f"{G}audio/music.json"],
+    "tag": [f"{G}tags/*.json"],
     "datapacks": ["**/datapacks/datapacks.json"],
     "copies": ["**/copies.json"],
     "modpack": ["**/modpack.json"],

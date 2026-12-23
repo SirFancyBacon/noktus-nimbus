@@ -21,6 +21,7 @@
 #include "item/host.hpp"
 #include "platform/native_config.hpp"
 #include "platform/paths.hpp"
+#include "tags/tags.hpp"
 #include "world/ids.hpp"
 
 namespace dc::dungeon {
@@ -148,10 +149,12 @@ struct Reader {
         return def->number;
     }
 
-    std::vector<int> Items(const Json &ids, std::string_view where) {
-        if (!ids.is_array()) {
+    std::vector<int> Items(const Json &given, std::string_view where) {
+        if (!given.is_array()) {
             throw std::runtime_error(std::format("{} must be a list of item IDs", where));
         }
+        // A tag (#namespace:name) stands for its items, in its order (docs/DOCUMENTS.md, "Tags").
+        const Json       ids = tags::Expand(given, tags::Of::Item, where);
         std::vector<int> items;
         for (const Json &id : ids) {
             if (const int item = Item(id); item >= 0) {
@@ -264,7 +267,8 @@ struct Reader {
                 found = out.insert(out.end(), std::move(made));
             }
             const std::string at = std::format("{} floor {}", where, key);
-            native_config::EditList<int>(found->items, *change, false, [this](const Json &id) { return Entry(id); }, at, std::format("{}.{}", name, key));
+            native_config::EditList<int>(found->items, tags::Expand(*change, tags::Of::Item, at), false, [this](const Json &id) { return Entry(id); }, at,
+                                         std::format("{}.{}", name, key));
             change->is_array() ? changes->Set(at, *change) : changes->Edit(at);
             if (found->items.size() > 128) {
                 throw std::runtime_error(std::format("{} holds more than 128 items", at));
@@ -294,7 +298,7 @@ struct Reader {
             }
             for (int offer = 0; offer < 2; offer++) {
                 const std::string at = std::format("{} {} {} offer {}", where, name, half, offer + 1);
-                native_config::EditList<int>((*lists)[offer], (*found)[offer], false, [this](const Json &id) { return Entry(id); }, at,
+                native_config::EditList<int>((*lists)[offer], tags::Expand((*found)[offer], tags::Of::Item, at), false, [this](const Json &id) { return Entry(id); }, at,
                                              std::format("{}.{}.{}", name, half, offer));
                 (*found)[offer].is_array() ? changes->Set(at, (*found)[offer]) : changes->Edit(at);
                 if ((*lists)[offer].empty() || (*lists)[offer].size() > 64) {

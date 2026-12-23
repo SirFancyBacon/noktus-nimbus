@@ -78,6 +78,7 @@
 #include "savedata.hpp"
 #include "snd.hpp"
 #include "sound/soundtrack.hpp"
+#include "tags/tags.hpp"
 #include "text/gametext.hpp"
 #include "texture.hpp"
 #include "title/opening.hpp"
@@ -1051,6 +1052,8 @@ int RunGame([[maybe_unused]] int argc, [[maybe_unused]] char **argv) {
     journal::RegisterSaveChunk();
     journal::bestiary::RegisterSaveChunk();
     fishing::Load();
+    // After the items and the fish species they name, before the documents that name them.
+    tags::Load();
     dungeon::LoadRules();
     dungeon::LoadLoot();
     enemies::LoadFloors();

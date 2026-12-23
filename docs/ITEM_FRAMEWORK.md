@@ -21,7 +21,8 @@ changing `enum Item`. CI runs it with `--check`.
 
 `item::Def` (`port/src/item/framework.hpp`) is an item's ID, number and traits. Code asks whether an
 item has the trait it cares about (`def->Has<item::Bait>()`, `def->Get<item::Sellable>()`), and
-`item::With<T>()` lists every item with a trait.
+`item::With<T>()` lists every item with a trait. Documents name the items with a trait as the game's tag of it,
+`#vanilla:trait/<trait>` (docs/DOCUMENTS.md, "Tags").
 
 | Trait | Says | Vanilla items get it from |
 |---|---|---|

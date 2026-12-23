@@ -8,7 +8,8 @@ player, and changes to how its events play.
 `gameplay/dungeon/loot.json` (kind `dungeon_loot`) holds what retail compiled into `dungeonparts.cpp`, by
 item ID so a pack can put its own items in:
 
-- **`chests`** and **`back_floor_chests`**: the lists a treasure box draws from, each for one floor
+- **`chests`** and **`back_floor_chests`**: the lists a treasure box draws from (an entry may be a tag of items,
+  docs/DOCUMENTS.md "Tags", for each of its items), each for one floor
   (counted from one) or for either half of the dungeon (`"lower"`, before the floor retail's `floorNum`
   divides it at; `"upper"`, from it on). A floor's own list wins over its half's. A small box draws what
   is not a weapon, a large box a weapon.

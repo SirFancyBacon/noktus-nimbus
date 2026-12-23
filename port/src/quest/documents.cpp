@@ -26,6 +26,7 @@
 #include "platform/native_config.hpp"
 #include "platform/vfs.hpp"
 #include "quest/framework.hpp"
+#include "tags/tags.hpp"
 #include "world/ids.hpp"
 
 namespace dc::quest {
@@ -449,6 +450,26 @@ private:
                 count = Optional(object, "count") != nullptr ? IntAt(object, "count", at) : 1;
             }
             const std::string trait_name = String(*trait, at);
+            if (trait_name.starts_with('#')) {
+                // A tag of items (docs/DOCUMENTS.md, "Tags"): its members as the documents are read, each counted as ItemCount counts it.
+                const std::vector<std::string> *members = tags::Members(std::string_view(trait_name).substr(1), tags::Of::Item);
+                if (members == nullptr) {
+                    Fail(at, std::format("no tag of items is {}", trait_name.substr(1)));
+                }
+                std::vector<int> numbers;
+                for (const std::string &member : *members) {
+                    if (const item::Def *def = item::Find(member); def != nullptr) {
+                        numbers.push_back(def->number);
+                    }
+                }
+                return [numbers, count](const Context &context) {
+                    int held = 0;
+                    for (const int number : numbers) {
+                        held += context.Game().ItemCount(number);
+                    }
+                    return held >= count;
+                };
+            }
             if (trait_name == "fish") {
                 return HasItemWith<item::Fish>(count);
             }

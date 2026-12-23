@@ -88,11 +88,11 @@
       ]
     },
     "floor_species": {
-      "description": "The species a floor lays out, at most nine (the kinds a floor loads). A story floor's script places monsters by their place in the list, so keep its length and order there.",
+      "description": "The species a floor lays out, at most nine (the kinds a floor loads), a tag's counted as its members. A story floor's script places monsters by their place in the list, so keep its length and order there.",
       "type": "array",
       "maxItems": 9,
       "items": {
-        "$ref": "#/$defs/species_id"
+        "$ref": "#/$defs/species_or_tag"
       }
     },
     "schema_version_2": {
@@ -271,6 +271,23 @@
         "vanilla:black_knight",
         "vanilla:black_knight_mount"
       ]
+    },
+    "species_or_tag": {
+      "description": "A species' ID, or a tag of monsters (#namespace:name) for each of its species, in its order.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/species_id"
+        },
+        {
+          "$ref": "#/$defs/tag_ref"
+        }
+      ]
+    },
+    "tag_ref": {
+      "description": "A tag, #namespace:name, standing for its members in their order (tags::Expand, docs/DOCUMENTS.md \"Tags\"); the game's own items' traits are #vanilla:trait/<trait>.",
+      "type": "string",
+      "pattern": "^#[a-z0-9_]+:[a-z0-9_]+(/[a-z0-9_]+)*$",
+      "patternErrorMessage": "Should be a tag, #namespace:name, standing for its members in their order (tags::Expand, docs/DOCUMENTS.md \"Tags\"); the game's own items' traits are #vanilla:trait/<trait>."
     }
   }
 }

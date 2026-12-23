@@ -1810,6 +1810,12 @@
         "$ref": "#/$defs/step"
       }
     },
+    "tag_ref": {
+      "description": "A tag, #namespace:name, standing for its members in their order (tags::Expand, docs/DOCUMENTS.md \"Tags\"); the game's own items' traits are #vanilla:trait/<trait>.",
+      "type": "string",
+      "pattern": "^#[a-z0-9_]+:[a-z0-9_]+(/[a-z0-9_]+)*$",
+      "patternErrorMessage": "Should be a tag, #namespace:name, standing for its members in their order (tags::Expand, docs/DOCUMENTS.md \"Tags\"); the game's own items' traits are #vanilla:trait/<trait>."
+    },
     "text_key": {
       "description": "The name of one of the quest's texts (Parser::TextAt).",
       "type": "string"
@@ -1845,14 +1851,21 @@
       ]
     },
     "trait": {
-      "description": "An item trait (Parser::ParseCondition).",
-      "enum": [
-        "fish",
-        "bait",
-        "rod",
-        "key_item",
-        "quest_item",
-        "dungeon_key"
+      "description": "An item trait (Parser::ParseCondition), or a tag of items (#namespace:name), its items counted together.",
+      "anyOf": [
+        {
+          "enum": [
+            "fish",
+            "bait",
+            "rod",
+            "key_item",
+            "quest_item",
+            "dungeon_key"
+          ]
+        },
+        {
+          "$ref": "#/$defs/tag_ref"
+        }
       ]
     }
   }

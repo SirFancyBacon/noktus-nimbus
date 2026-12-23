@@ -21,6 +21,7 @@
 #include "monstorunit.hpp"
 #include "platform/native_config.hpp"
 #include "platform/paths.hpp"
+#include "tags/tags.hpp"
 #include "world/ids.hpp"
 
 namespace dc::enemies {
@@ -112,10 +113,12 @@ struct Reader {
         return entry;
     }
 
-    std::vector<int> Floor(const Json &ids, std::string_view where) {
-        if (!ids.is_array()) {
+    std::vector<int> Floor(const Json &given, std::string_view where) {
+        if (!given.is_array()) {
             throw std::runtime_error(std::format("{} must be a list of species IDs", where));
         }
+        // A tag (#namespace:name) stands for its species, in its order (docs/DOCUMENTS.md, "Tags").
+        const Json ids = tags::Expand(given, tags::Of::Monster, where);
         if (ids.size() > kMostFloorSpecies) {
             throw std::runtime_error(std::format("{} holds more than {} species", where, kMostFloorSpecies));
         }
@@ -147,13 +150,14 @@ struct Reader {
         if (!floors.is_object()) {
             throw std::runtime_error(std::format("{} must map floor numbers to lists", where));
         }
-        for (const auto &[key, ids] : floors.items()) {
+        for (const auto &[key, given] : floors.items()) {
             int floor = 0;
             const auto [end, error] = std::from_chars(key.data(), key.data() + key.size(), floor);
             if (error != std::errc() || end != key.data() + key.size() || floor < 1 || floor > kCompiledFloors[dungeon]) {
                 throw std::runtime_error(std::format("{} floor {} is not one from 1 to {}", where, key, kCompiledFloors[dungeon]));
             }
             const std::string at = std::format("{} floor {}", where, floor);
+            const Json        ids = tags::Expand(given, tags::Of::Monster, at);
             std::vector<int> &list = out[static_cast<std::size_t>(floor - 1)];
             // A whole list longer than a floor takes is refused before the IDs no species has are left out of it, as a
             // full document's is.
@@ -162,7 +166,7 @@ struct Reader {
             }
             native_config::EditList<int>(list, ids, true, [&](const Json &id) { return Entry(id, at); }, at, std::format("{}.{}", side, key));
             const std::string part = std::format("{} {} floor {}", world::DungeonId(dungeon), side, floor);
-            ids.is_array() ? changes->Set(part, ids) : changes->Edit(part);
+            given.is_array() ? changes->Set(part, given) : changes->Edit(part); // as the pack wrote it, tags unexpanded
             if (list.size() > kMostFloorSpecies) {
                 throw std::runtime_error(std::format("{} holds more than {} species", at, kMostFloorSpecies));
             }

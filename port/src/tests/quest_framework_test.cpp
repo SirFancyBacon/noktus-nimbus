@@ -26,6 +26,7 @@
 #include "quest/framework.hpp"
 #include "quest/quests.hpp"
 #include "savedata.hpp"
+#include "tags/tags.hpp"
 
 namespace dc::test {
 
@@ -198,6 +199,8 @@ protected:
         dialog::Shutdown();
         quest::SetGame(nullptr);
         quest::Clear();
+        platform::datapacks::Clear();
+        tags::Clear();
         item::Clear();
     }
 
@@ -761,6 +764,38 @@ TEST_F(QuestFramework, ItemsCanBeCountedByTrait) {
     game.items[ITEM_ROTTEN_FISH] = 1;
     quest::Evaluate();
     EXPECT_EQ(Stage("fishmonger"), "end");
+}
+
+// A document's has_item_with may name a tag of items (docs/DOCUMENTS.md, "Tags"): its members counted together.
+TEST_F(QuestFramework, ItemsCanBeCountedByATag) {
+    namespace fs = std::filesystem;
+    item::Register({.id = "test:bread", .number = ITEM_BREAD});
+    item::Register({.id = "test:cheese", .number = ITEM_CHEESE});
+    const fs::path dir = fs::temp_directory_path() / "chronicle_quest_tag_test";
+    fs::remove_all(dir);
+    fs::create_directories(dir / "data");
+    fs::create_directories(dir / "datapacks/a/gameplay/tags");
+    std::ofstream(dir / "datapacks/a/gameplay/tags/test.food.json")
+        << R"({"schema_version": 2, "kind": "tag", "id": "test:food", "of": "item", "values": ["test:bread", "test:cheese"]})";
+    std::ofstream(dir / "datapacks/datapacks.json") << R"({"schema_version": 1, "load_order": ["a"]})";
+    platform::datapacks::Load(dir / "data", {});
+    tags::Load();
+    quest::RegisterDocument(nlohmann::json::parse(R"({
+        "schema_version": 2, "kind": "quest", "id": "test:picnic", "stages": ["start", "end"],
+        "rules": [{ "from": "start", "when": { "has_item_with": { "trait": "#test:food", "count": 3 } }, "to": "end" }]
+    })"));
+    game.items[ITEM_BREAD] = 2;
+    quest::Evaluate();
+    EXPECT_EQ(Stage("test:picnic"), "start");
+    game.items[ITEM_CHEESE] = 1;
+    quest::Evaluate();
+    EXPECT_EQ(Stage("test:picnic"), "end");
+    EXPECT_THROW(quest::RegisterDocument(nlohmann::json::parse(R"({
+        "schema_version": 2, "kind": "quest", "id": "test:nothing", "stages": ["start", "end"],
+        "rules": [{ "from": "start", "when": { "has_item_with": "#test:none" }, "to": "end" }]
+    })")),
+                 std::runtime_error);
+    fs::remove_all(dir);
 }
 
 // ---- quest documents ----

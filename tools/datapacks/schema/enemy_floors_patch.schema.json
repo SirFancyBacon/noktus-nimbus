@@ -32,7 +32,7 @@
                 {
                   "type": "array",
                   "items": {
-                    "$ref": "#/$defs/species_id"
+                    "$ref": "#/$defs/species_or_tag"
                   },
                   "maxItems": 9
                 },
@@ -42,13 +42,13 @@
                     "add": {
                       "type": "array",
                       "items": {
-                        "$ref": "#/$defs/species_id"
+                        "$ref": "#/$defs/species_or_tag"
                       }
                     },
                     "remove": {
                       "type": "array",
                       "items": {
-                        "$ref": "#/$defs/species_id"
+                        "$ref": "#/$defs/species_or_tag"
                       }
                     }
                   },
@@ -69,7 +69,7 @@
                 {
                   "type": "array",
                   "items": {
-                    "$ref": "#/$defs/species_id"
+                    "$ref": "#/$defs/species_or_tag"
                   },
                   "maxItems": 9
                 },
@@ -79,13 +79,13 @@
                     "add": {
                       "type": "array",
                       "items": {
-                        "$ref": "#/$defs/species_id"
+                        "$ref": "#/$defs/species_or_tag"
                       }
                     },
                     "remove": {
                       "type": "array",
                       "items": {
-                        "$ref": "#/$defs/species_id"
+                        "$ref": "#/$defs/species_or_tag"
                       }
                     }
                   },
@@ -319,6 +319,23 @@
         "vanilla:black_knight",
         "vanilla:black_knight_mount"
       ]
+    },
+    "species_or_tag": {
+      "description": "A species' ID, or a tag of monsters (#namespace:name) for each of its species, in its order.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/species_id"
+        },
+        {
+          "$ref": "#/$defs/tag_ref"
+        }
+      ]
+    },
+    "tag_ref": {
+      "description": "A tag, #namespace:name, standing for its members in their order (tags::Expand, docs/DOCUMENTS.md \"Tags\"); the game's own items' traits are #vanilla:trait/<trait>.",
+      "type": "string",
+      "pattern": "^#[a-z0-9_]+:[a-z0-9_]+(/[a-z0-9_]+)*$",
+      "patternErrorMessage": "Should be a tag, #namespace:name, standing for its members in their order (tags::Expand, docs/DOCUMENTS.md \"Tags\"); the game's own items' traits are #vanilla:trait/<trait>."
     }
   }
 }

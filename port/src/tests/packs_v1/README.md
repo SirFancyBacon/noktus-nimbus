@@ -11,7 +11,7 @@ version 1 promises (docs/DOCUMENTS.md), with their manifests, loaded in this ord
   half, both clown halves, quest conditions on dungeons and requests, a manifest's incompatible pack, music in place of a
   sequence.
 - `bare`: a pack with no manifest.
-- `examples`: patches in each form, custom items, weapons, attachments, a species and quests
+- `examples`: patches in each form, custom items, weapons, attachments, a species, quests and a tag
   (`tools/datapacks/tests/examples`, 1.0).
 
 Every later build must load them with nothing refused or reported but the conflicts they make by design, and with what

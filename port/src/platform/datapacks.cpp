@@ -54,11 +54,12 @@ void Diagnostic(const std::filesystem::path &path, std::string_view message, mod
 }
 
 // Whether two packs holding a file is no conflict: one the game reads from every pack that has it, each adding to the last
-// (patches, strings and music: their own reports say what one pack changes of another's), rather than from the highest-priority
-// one alone; or one it never reads, a pack's own files at its root (its manifest, a README, a licence, a preview) and notes anywhere.
+// (patches, strings, tags and music: their own reports say what one pack changes of another's), rather than from the
+// highest-priority one alone; or one it never reads, a pack's own files at its root (its manifest, a README, a licence, a preview)
+// and notes anywhere.
 bool NoConflict(std::string_view folded) {
-    return folded.ends_with(".patch.json") || folded.starts_with("lang/") || folded == "gameplay/audio/music.json" ||
-           !folded.contains('/') || folded.ends_with(".md") || folded.ends_with(".txt");
+    return folded.ends_with(".patch.json") || folded.starts_with("lang/") || folded.starts_with("gameplay/tags/") ||
+           folded == "gameplay/audio/music.json" || !folded.contains('/') || folded.ends_with(".md") || folded.ends_with(".txt");
 }
 
 // A pack the player switched on, where it was found.

@@ -76,7 +76,7 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/$defs/item_id"
+              "$ref": "#/$defs/item_or_tag"
             },
             "description": "Item IDs, at most 128. An ID no loaded item has is reported and left out.",
             "maxItems": 128
@@ -431,6 +431,17 @@
         }
       ]
     },
+    "item_or_tag": {
+      "description": "An item's ID, or a tag of items (#namespace:name) for each of its items.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/item_id"
+        },
+        {
+          "$ref": "#/$defs/tag_ref"
+        }
+      ]
+    },
     "namespaced_id": {
       "description": "namespace:name, each part lower-case letters, digits and underscores (item::ValidId, port/src/item/framework.cpp).",
       "type": "string",
@@ -456,7 +467,7 @@
               {
                 "type": "array",
                 "items": {
-                  "$ref": "#/$defs/item_id"
+                  "$ref": "#/$defs/item_or_tag"
                 },
                 "maxItems": 128
               },
@@ -466,13 +477,13 @@
                   "add": {
                     "type": "array",
                     "items": {
-                      "$ref": "#/$defs/item_id"
+                      "$ref": "#/$defs/item_or_tag"
                     }
                   },
                   "remove": {
                     "type": "array",
                     "items": {
-                      "$ref": "#/$defs/item_id"
+                      "$ref": "#/$defs/item_or_tag"
                     }
                   }
                 },
@@ -497,7 +508,7 @@
               {
                 "type": "array",
                 "items": {
-                  "$ref": "#/$defs/item_id"
+                  "$ref": "#/$defs/item_or_tag"
                 },
                 "maxItems": 64,
                 "minItems": 1
@@ -508,13 +519,13 @@
                   "add": {
                     "type": "array",
                     "items": {
-                      "$ref": "#/$defs/item_id"
+                      "$ref": "#/$defs/item_or_tag"
                     }
                   },
                   "remove": {
                     "type": "array",
                     "items": {
-                      "$ref": "#/$defs/item_id"
+                      "$ref": "#/$defs/item_or_tag"
                     }
                   }
                 },
@@ -533,7 +544,7 @@
               {
                 "type": "array",
                 "items": {
-                  "$ref": "#/$defs/item_id"
+                  "$ref": "#/$defs/item_or_tag"
                 },
                 "maxItems": 64,
                 "minItems": 1
@@ -544,13 +555,13 @@
                   "add": {
                     "type": "array",
                     "items": {
-                      "$ref": "#/$defs/item_id"
+                      "$ref": "#/$defs/item_or_tag"
                     }
                   },
                   "remove": {
                     "type": "array",
                     "items": {
-                      "$ref": "#/$defs/item_id"
+                      "$ref": "#/$defs/item_or_tag"
                     }
                   }
                 },
@@ -565,6 +576,12 @@
     "schema_version_2": {
       "description": "The kind's schema version, 2 for every kind today (native_config::Kind, port/src/platform/native_config.hpp). A document of an older version is brought up to it as it is read; one of a later version is refused, saying so, and the next document is tried (docs/DOCUMENTS.md, \"Versions\").",
       "const": 2
+    },
+    "tag_ref": {
+      "description": "A tag, #namespace:name, standing for its members in their order (tags::Expand, docs/DOCUMENTS.md \"Tags\"); the game's own items' traits are #vanilla:trait/<trait>.",
+      "type": "string",
+      "pattern": "^#[a-z0-9_]+:[a-z0-9_]+(/[a-z0-9_]+)*$",
+      "patternErrorMessage": "Should be a tag, #namespace:name, standing for its members in their order (tags::Expand, docs/DOCUMENTS.md \"Tags\"); the game's own items' traits are #vanilla:trait/<trait>."
     },
     "turned_down": {
       "description": "Each item's chance out of 100 of being drawn and put back; an item left out is never turned down (Reader::TurnedDown). A full document replaces the dungeon's; a patch adds to and changes them.",

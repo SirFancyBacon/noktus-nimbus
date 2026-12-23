@@ -136,7 +136,7 @@ Towns are named by their IDs, `vanilla:norune`, `vanilla:matataki`, `vanilla:que
 |---|---|
 | `{"at_stage": "asked"}`, `{"at_stages": ["asked", "excuse"]}` | The quest is at the stage, or one of them. |
 | `{"has_item": "vanilla:bread"}`, `{"has_item": {"item": "vanilla:bread", "count": 2}}` | The player carries it. |
-| `{"has_item_with": "fish"}`, `{"has_item_with": {"trait": "fish", "count": 3}}` | Items with a trait between them: `fish`, `bait`, `rod`, `key_item`, `quest_item`, `dungeon_key`. |
+| `{"has_item_with": "fish"}`, `{"has_item_with": {"trait": "fish", "count": 3}}` | Items with a trait between them: `fish`, `bait`, `rod`, `key_item`, `quest_item`, `dungeon_key`; or a tag of items, `"#mypack:snacks"` (docs/DOCUMENTS.md, "Tags"). |
 | `{"has_money": 100}` | |
 | `{"floor_reached": {"dungeon": "vanilla:divine_beast_cave", "floor": 3}}`, `{"dungeon_started": "vanilla:wise_owl_forest"}` | A dungeon by its ID (docs/DOCUMENTS.md, "IDs"). |
 | `{"game_flag": 200}`, `{"game_number_at_least": {"slot": 3, "value": 100}}`, `{"map_flag": {"map": 0, "flag": 12}}` | |

@@ -97,6 +97,39 @@ A dungeon or town may also be given by its bare name (`"norune"`) or the game's 
 documents did before the IDs, so packs made then still read; the game's own documents write the IDs. Still by number:
 a town's Georama parts and elements, villagers, the game's flags and numbers, and floors.
 
+## Tags
+
+A tag is a group of items, monster species or fish species that any pack can add to (2026-12-22), which a list can name
+instead of listing IDs: `#namespace:name`. A tag is a document of its own, `gameplay/tags/<namespace>.<name>.json`
+(`:` and `/` as `.`, the file named for its ID), kind `tag`:
+
+```json
+{ "schema_version": 2, "kind": "tag", "id": "mypack:snacks", "of": "item",
+  "values": ["vanilla:bread", "vanilla:cheese", "#vanilla:trait/fish"], "optional": ["otherpack:honey_cake"] }
+```
+
+- **Every pack's file of a tag is merged**, the data's and then each pack's from the lowest priority up, its members in the
+  order given, each once. `"replace": true` throws away what earlier packs gave it, said as a conflict. Every file of a tag
+  must say the same `of`: `item`, `monster` or `fish`.
+- **Members:** IDs, and other tags (`#...`), whose members take their place. An ID nothing loaded has is said and left out;
+  one under `optional` is left out without a word, so a pack can name another pack's things without depending on it. A tag
+  that includes itself, through others or not, is said and the include left out.
+- **The game's own tags:** each of the items' traits (docs/ITEM_FRAMEWORK.md, "Traits") as `#vanilla:trait/<trait>`:
+  `consumable`, `throwable`, `quick_slot`, `attachment`, `weapon`, `bait`, `rod`, `fish`, `sellable`, `key_item`,
+  `quest_item`, `dungeon_key`. `vanilla:` is the game's own namespace, as for items: a pack can't give a tag in it, and makes
+  one of its own that includes it.
+- **Each tag is worked out on its own**, so one inside a loop gets the same members whichever tag the loop is met from.
+- **Where a tag can be named** (as the documents are read at start-up, `tags::Expand`, its members in its order):
+  the dungeons' box lists and the clown's offers (docs/DUNGEON.md), whole or edited, where every member counts towards the
+  list's most (128 items a box list, 64 an offer) and a member listed twice is drawn twice as often; the floors' species lists
+  (docs/ENEMIES.md), where a species already listed isn't put in again and the members count towards the nine; and a
+  quest's `has_item_with`, which counts the tag's items together (docs/QUEST_FRAMEWORK.md). Naming a tag nothing gives
+  refuses the document, as a bad value does. The validator checks a tag is named rightly, but can't count its members
+  against those limits.
+- A tag's file lies directly in `gameplay/tags/`; one in a folder under it isn't read.
+- Tags are read after the items and the fish species, before the documents that name them (`tags::Load`). The game's
+  rules still ask the traits themselves, not their tags.
+
 ## What is reported
 
 Each line starts `config: <file>:`, naming the file the document came from (a pack's file as the log shows it, or
@@ -108,7 +141,7 @@ the data's path).
   misspelt or renamed field is said rather than ignored without a word.
 - **An ID no loaded pack defines** is said and left out of its list, the rest kept.
 - **A conflict**, two packs setting one thing, is said; the later pack wins as always. That is a file two packs hold,
-  which the game reads from the later alone (not a patch, a `lang/` file or `music.json`, read from every pack, nor a file the game
+  which the game reads from the later alone (not a patch, a `lang/` file, a tag or `music.json`, read from every pack, nor a file the game
   never reads: one at a pack's root, as its manifest, README or licence, or a `.md` or `.txt` note); a field of an item
   table two packs' patches set otherwise; a list, or a dungeon's chance, one pack's patch replaces after another pack's
   changed it (adding to or taking from it builds on it instead); a build-up link another pack set; a sequence two packs'

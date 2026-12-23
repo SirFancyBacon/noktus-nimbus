@@ -10,6 +10,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Added
 
+- Mods: tags, groups of items, monsters or fish that any pack can add to (`gameplay/tags/`), named in loot and enemy floor lists and in
+  a quest's `has_item_with` as `#mypack:name`; the game's item traits are tags too (`#vanilla:trait/fish`). docs/DOCUMENTS.md, "Tags".
 - Mods: a pack can bring its own music: recordings (WAV, FLAC or Ogg Vorbis) that play in place of the game's songs, named in
   `gameplay/audio/music.json`, whatever Audio, Soundtrack says; under Custom the player's own recordings still win. Two packs giving the
   same song are reported in the launcher's Mods page. docs/SOUNDTRACK.md, "From packs".

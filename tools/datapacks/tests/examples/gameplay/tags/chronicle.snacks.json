@@ -1,0 +1,14 @@
+{
+  "schema_version": 2,
+  "kind": "tag",
+  "id": "chronicle:snacks",
+  "of": "item",
+  "values": [
+    "vanilla:bread",
+    "vanilla:cheese",
+    "#vanilla:trait/fish"
+  ],
+  "optional": [
+    "otherpack:honey_cake"
+  ]
+}

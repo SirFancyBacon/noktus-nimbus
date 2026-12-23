@@ -183,17 +183,28 @@ def describe(error):
     if keys:
         given = [k for k in keys if isinstance(error.instance, dict) and k in error.instance]
         return f"gives {' and '.join(given)}; give only one of {', '.join(keys)}" if given else f"needs one of {', '.join(keys)}"
+    if error.validator in ("anyOf", "oneOf") and isinstance(error.instance, str) and error.context:
+        # An ID or a #tag (item_or_tag, species_or_tag): the error of the branch the value aims at, a #-string a tag, any other an ID.
+        def is_tag(index):
+            branch = error.validator_value[index] if index < len(error.validator_value) else None
+            return isinstance(branch, dict) and str(branch.get("$ref", "")).endswith("/tag_ref")
+        if any(is_tag(i) for i in range(len(error.validator_value))):
+            aimed = [e for e in error.context if e.schema_path and is_tag(e.schema_path[0]) == error.instance.startswith("#")]
+            if aimed:
+                return describe(jsonschema.exceptions.best_match(aimed))
     if error.validator in ("anyOf", "oneOf"):
         wanted = []
         for branch in error.validator_value:
             if isinstance(branch, dict):
                 if "enum" in branch:
-                    wanted.append(f"one of {branch['enum']}")
+                    wanted.append(f"one of {branch['enum']}" if len(branch["enum"]) <= 12 else "an ID")
+                elif str(branch.get("$ref", "")).endswith("/tag_ref"):
+                    wanted.append("a #tag")
                 elif "$ref" in branch:
                     wanted.append("an ID")
                 elif branch.get("type") and "pattern" not in branch:
                     wanted.append(branch["type"])
-        wanted = [w for w in wanted if w]
+        wanted = list(dict.fromkeys(w for w in wanted if w))
         return f"{json.dumps(error.instance)[:80]} is not valid here" + (f"; it should be {' or '.join(map(str, wanted))}" if wanted else "")
     if error.validator == "enum" and len(error.validator_value) > 12:
         close = difflib.get_close_matches(str(error.instance), [str(v) for v in error.validator_value], n=1)
@@ -324,6 +335,10 @@ def walk_quest(document):
             stages.extend((s, f"{here}[{i}]") for i, s in enumerate(inner))
         elif name == "has_item":
             items.append((inner.get("item") if isinstance(inner, dict) else inner, here))
+        elif name == "has_item_with":
+            trait = inner.get("trait") if isinstance(inner, dict) else inner
+            if isinstance(trait, str) and trait.startswith("#"):
+                items.append((trait, here))  # a tag of items, checked as one (cross_checks' item)
         elif name in ("all", "any") and isinstance(inner, list):
             for i, c in enumerate(inner):
                 condition(c, f"{here}[{i}]")
@@ -613,6 +628,11 @@ def check_document(path, kind, document):
 
 # ---- checks across files (--check-ids) ----
 
+# The items' traits the game publishes as tags, #vanilla:trait/<trait> (tags::Publish).
+TRAIT_TAGS = ("consumable", "throwable", "quick_slot", "attachment", "weapon", "bait", "rod", "fish", "sellable", "key_item", "quest_item",
+              "dungeon_key")
+
+
 class World:
     """What the files given define between them, on top of retail's."""
 
@@ -626,6 +646,8 @@ class World:
         # Every weapon by ID: its character, and its place in the character's run (None for a custom weapon, never broken or starting).
         self.weapons = {weapon: {"owner": info["owner"], "place": info["place"]} for weapon, info in VANILLA["weapons"].items()}
         self.customs = {}  # custom ID -> the kind item::LoadCustom keeps it as: items first, then weapons, then attachments
+        # Every tag by ID: what it groups (tags::Load). The game publishes the items' traits as tags of its own.
+        self.tags = {f"vanilla:trait/{trait}": "item" for trait in TRAIT_TAGS}
 
     def add(self, path, kind, document):
         if not isinstance(document, dict):
@@ -642,6 +664,8 @@ class World:
                 self.weapons.setdefault(document["id"], {"owner": VANILLA["weapons"][document["base"]]["owner"], "place": None})
         elif kind == "fish_species" and isinstance(document.get("id"), str):
             self.species.add(document["id"])
+        elif kind == "tag" and isinstance(document.get("id"), str) and isinstance(document.get("of"), str):
+            self.tags.setdefault(document["id"], document["of"])
         elif kind == "quest" and isinstance(document.get("id"), str):
             self.quests[document["id"]] = document
         elif kind == "lang":
@@ -653,8 +677,16 @@ def cross_checks(path, kind, document, world):
     if not isinstance(document, dict):
         return errors, warnings
 
+    def tag(value, where, of):
+        """A #tag reference, which a tag of the files given (or the game's) must answer, grouping what the list holds."""
+        if world.tags.get(value[1:]) != of:
+            known = [f"#{name}" for name, kind in world.tags.items() if kind == of]
+            errors.append((where, f"no tag of {of}s is called {value}" + hint(value, known)))
+
     def item(value, where, what="item"):
-        if isinstance(value, str) and value not in world.items:
+        if isinstance(value, str) and value.startswith("#"):
+            tag(value, where, "item")
+        elif isinstance(value, str) and value not in world.items:
             errors.append((where, f"no {what} is called {value}" + hint(value, world.items)))
 
     def bait(value, where):
@@ -767,6 +799,34 @@ def cross_checks(path, kind, document, world):
         for index, row in enumerate(document.get("prizes", []) if isinstance(document.get("prizes"), list) else []):
             if isinstance(row, dict):
                 item(row.get("item"), f"$.prizes[{index}].item")
+    elif kind in ("enemy_floors", "enemy_floors_patch"):
+        for index, row in enumerate(document.get("dungeons", []) if isinstance(document.get("dungeons"), list) else []):
+            for side in ("floors", "back_floors") if isinstance(row, dict) else ():
+                lists = row.get(side)
+                floors = enumerate(lists) if isinstance(lists, list) else lists.items() if isinstance(lists, dict) else []
+                for key, change in floors:
+                    for at, value in list_entries(change, f"$.dungeons[{index}].{side}[{json.dumps(key)}]"):
+                        if isinstance(value, str) and value.startswith("#"):
+                            tag(value, at, "monster")
+    elif kind == "tag":
+        ident, of = document.get("id"), document.get("of")
+        if isinstance(ident, str) and isinstance(of, str) and world.tags.get(ident, of) != of:
+            errors.append(("$.of", f"{ident} groups {world.tags[ident]}s in another file of it; every file of a tag must say the same"))
+        if isinstance(ident, str) and ident.startswith("vanilla:"):
+            errors.append(("$.id", f"{ident}: vanilla: is the game's own namespace; name the tag in your pack's (it may include #vanilla: tags; tags::Load refuses it)"))
+        for field in ("values",):
+            for i, value in enumerate(document.get(field, []) if isinstance(document.get(field), list) else []):
+                where = f"$.{field}[{i}]"
+                if not isinstance(value, str):
+                    continue
+                if value.startswith("#"):
+                    tag(value, where, of)
+                elif of == "item":
+                    item(value, where)
+                elif of == "monster" and value not in VANILLA["monsters"]:
+                    errors.append((where, f"no species is called {value}" + hint(value, VANILLA["monsters"])))
+                elif of == "fish":
+                    species(value, where)
     elif kind == "quest":
         _, texts, items, named_species, baits, places = walk_quest(document)
         for value, where in items:

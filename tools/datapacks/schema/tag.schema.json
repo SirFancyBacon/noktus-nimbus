@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/SirFancyBacon/noktus-nimbus/main/tools/datapacks/schema/tag.schema.json",
+  "title": "Noktus tag",
+  "description": "gameplay/tags/<namespace>.<name>.json: a group of items, monster species or fish species that any pack can add to, named by documents' lists as #namespace:name (tags::Load, port/src/tags/tags.cpp; docs/DOCUMENTS.md, \"Tags\"). Every pack's file of one tag is merged, the lowest priority's first. The file must be named for its ID, ':' and '/' as '.'. The game's own #vanilla:trait/<trait> tags can't be given by a pack.",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "$ref": "#/$defs/schema_version_2"
+    },
+    "kind": {
+      "description": "Must be tag (native_config::Read, ReadEach).",
+      "const": "tag"
+    },
+    "id": {
+      "description": "The tag's ID: namespace:name, with / between a name's parts.",
+      "type": "string",
+      "pattern": "^[a-z0-9_]+:[a-z0-9_]+(/[a-z0-9_]+)*$",
+      "patternErrorMessage": "Should be the tag's ID: namespace:name, with / between a name's parts."
+    },
+    "of": {
+      "description": "What it groups; every pack's file of the tag must say the same.",
+      "enum": [
+        "item",
+        "monster",
+        "fish"
+      ]
+    },
+    "replace": {
+      "description": "Throws away what earlier packs gave the tag, said as a conflict. False if left out.",
+      "type": "boolean",
+      "default": false
+    },
+    "values": {
+      "description": "Its members: IDs, and tags whose members it takes in their place. An ID nothing loaded has is reported and left out; a loop is reported.",
+      "type": "array",
+      "items": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/namespaced_id"
+          },
+          {
+            "$ref": "#/$defs/tag_ref"
+          }
+        ]
+      }
+    },
+    "optional": {
+      "description": "Members that are left out without a word where nothing loaded has them: another pack's, without depending on it.",
+      "type": "array",
+      "items": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/namespaced_id"
+          },
+          {
+            "$ref": "#/$defs/tag_ref"
+          }
+        ]
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "kind",
+    "id",
+    "of"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "namespaced_id": {
+      "description": "namespace:name, each part lower-case letters, digits and underscores (item::ValidId, port/src/item/framework.cpp).",
+      "type": "string",
+      "pattern": "^[a-z0-9_]+:[a-z0-9_]+$",
+      "patternErrorMessage": "Should be namespace:name, each part lower-case letters, digits and underscores (item::ValidId, port/src/item/framework.cpp)."
+    },
+    "schema_version_2": {
+      "description": "The kind's schema version, 2 for every kind today (native_config::Kind, port/src/platform/native_config.hpp). A document of an older version is brought up to it as it is read; one of a later version is refused, saying so, and the next document is tried (docs/DOCUMENTS.md, \"Versions\").",
+      "const": 2
+    },
+    "tag_ref": {
+      "description": "A tag, #namespace:name, standing for its members in their order (tags::Expand, docs/DOCUMENTS.md \"Tags\"); the game's own items' traits are #vanilla:trait/<trait>.",
+      "type": "string",
+      "pattern": "^#[a-z0-9_]+:[a-z0-9_]+(/[a-z0-9_]+)*$",
+      "patternErrorMessage": "Should be a tag, #namespace:name, standing for its members in their order (tags::Expand, docs/DOCUMENTS.md \"Tags\"); the game's own items' traits are #vanilla:trait/<trait>."
+    }
+  }
+}
