@@ -58,7 +58,6 @@ The launcher's Play page has a button that opens the save folder.
 ## Known issues
 
 - With V-Sync Off, the picture tears, and camera movement can look uneven unless the frame limit matches the display's refresh rate.
-- Sun shadows can show a thin dark line along some ledges.
 - In a dungeon, the floor select shows the area's title card behind it for a few seconds.
 - In a window, the system can hold a frame for a moment every few seconds. If you notice it, try full screen.
 - The launcher doesn't update the game in the Flatpak. Flatpak updates it.

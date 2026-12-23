@@ -229,6 +229,8 @@ Problems found outside someone's claim, for the owner to sort.
 - `LocalizeLanguages.JapaneseTextGoesToTheJapaneseFileWhereverItIsKept` passes alone but fails (an nlohmann assertion on `jp[...]`) when
   `ExportWritesOneFlatFilePerLanguageWithTheSameKeys` runs before it in the same process: the export keeps state between runs. Seen
   2026-12-22 on the sdk-test build of 2026-12-19 too, so older than that day's work.
+- `Soundtrack.ARecordingComesFromItsMapping` failed once in a full `ctest -j4` run on 2026-12-23 and passed on its rerun. It then passed
+  40 times alone, 300 times with every core busy, and in the next full run. Its output was lost, so the cause isn't known.
 
 - The memory card icons' glTF (`commenu/**/savetex.pak.assets/dkicon*.gltf`, 24 on the PAL disc) name a picture beside the textures'
   (`textures/commenu/dkicon.png` and the like) that no stage writes, so they show untextured in a viewer and export-model leaves them so.
