@@ -765,7 +765,8 @@ TEST(LocalizeOptions, ShippedTranslationsHaveExactlyTheCodesKeys) {
     ExpectTranslations(lang, english);
 }
 
-// A pack the port ships translates its own quests in its lang/, every language.
+// A pack the port ships translates its own quests, and the text it keeps in English in its lang/en_gb.json (its settings'), in its
+// lang/, every language.
 TEST(LocalizeOptions, ShippedPacksTranslateTheirQuests) {
     int packs = 0;
     for (const fs::directory_entry &pack : fs::directory_iterator(PortDir() / "datapacks")) {
@@ -774,6 +775,11 @@ TEST(LocalizeOptions, ShippedPacksTranslateTheirQuests) {
         }
         std::map<std::string, std::string> english;
         AddQuestStrings(pack.path() / "gameplay/quests", english);
+        if (std::ifstream own(pack.path() / "lang/en_gb.json"); own) {
+            for (const auto &[key, text] : nlohmann::json::parse(own).items()) {
+                EXPECT_TRUE(english.emplace(key, text.get<std::string>()).second) << "two strings called " << key;
+            }
+        }
         if (english.empty() && !fs::exists(pack.path() / "lang")) {
             continue;
         }

@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <charconv>
+#include <cmath>
 #include <cstddef>
 #include <format>
 #include <optional>
@@ -43,6 +44,66 @@ struct Dependency {
     bool        unreadable = false;   /**< Its id or range couldn't be read: a required one refuses the pack, as it can't be met. */
 };
 
+/**
+ * A setting a pack offers the player (docs/DOCUMENTS.md, "Pack settings"): a switch, a choice or a number, and the fields of the pack's own
+ * documents its value is written at as they're read.
+ */
+struct Setting {
+    enum class Type { Switch, Choice, Number };
+
+    struct Choice {
+        std::string    id;
+        nlohmann::json value; /**< What the documents' fields are set to. */
+    };
+
+    struct Target {
+        std::string document; /**< A document of the pack's, from its folder: gameplay/qol/features.json. */
+        std::string field;    /**< A JSON pointer into it: /party_pool_restoration. */
+    };
+
+    std::string         id;
+    Type                type = Type::Switch;
+    nlohmann::json      fallback; /**< Its default, as the player's choice is kept: a switch's true or false, a choice's id, a number. */
+    std::vector<Choice> choices;  /**< A choice's. */
+    double              least = 0.0; /**< A number's. */
+    double              most = 0.0;
+    double              step = 1.0;
+    std::vector<Target> sets;
+};
+
+/** Whether value is one the setting can take, as the player's choice is kept (a switch's true or false, a choice's id, a number). */
+inline bool SettingAccepts(const Setting &setting, const nlohmann::json &value) {
+    switch (setting.type) {
+        case Setting::Type::Switch:
+            return value.is_boolean();
+        case Setting::Type::Choice:
+            return value.is_string() &&
+                   std::ranges::any_of(setting.choices, [&](const Setting::Choice &choice) { return choice.id == value.get_ref<const std::string &>(); });
+        case Setting::Type::Number: {
+            if (!value.is_number()) {
+                return false;
+            }
+            const double number = value.get<double>();
+            const double steps = (number - setting.least) / setting.step;
+            return number >= setting.least && number <= setting.most && std::abs(steps - std::round(steps)) < 1e-6;
+        }
+    }
+    return false;
+}
+
+/** What the setting writes at its fields for the player's choice: that choice where the setting takes it, else its default. */
+inline nlohmann::json SettingValue(const Setting &setting, const nlohmann::json &chosen) {
+    const nlohmann::json &kept = SettingAccepts(setting, chosen) ? chosen : setting.fallback;
+    if (setting.type == Setting::Type::Choice) {
+        const auto found = std::ranges::find(setting.choices, kept.get<std::string>(), &Setting::Choice::id);
+        return found != setting.choices.end() ? found->value : nlohmann::json();
+    }
+    if (setting.type == Setting::Type::Number && std::round(setting.least) == setting.least && std::round(setting.step) == setting.step) {
+        return static_cast<long long>(std::llround(kept.get<double>()));
+    }
+    return kept;
+}
+
 struct Manifest {
     std::string              folder;  /**< The pack's folder, which datapacks.json names it by. */
     std::string              id;      /**< Its own, or its folder's when it states none. */
@@ -54,6 +115,7 @@ struct Manifest {
     std::string              game;    /**< The game versions it was made for, a range: shown, and said when this one is outside it. */
     std::vector<Dependency>  dependencies;
     std::vector<std::string> load_after; /**< Packs it goes after when they're on, without needing them. */
+    std::vector<Setting>     settings;   /**< What it lets the player choose; one that can't be read is left out, said. */
     std::vector<std::string> problems;   /**< What in the manifest itself couldn't be read. */
 };
 
@@ -168,6 +230,108 @@ inline std::optional<bool> InRange(std::string_view version, std::string_view ra
     }
     return met;
 }
+
+namespace detail {
+
+// A setting's declaration, or nothing with why.
+inline std::optional<Setting> ReadSetting(const nlohmann::json &entry, std::string &why) {
+    if (!entry.is_object()) {
+        why = std::format("{} is not an object", entry.dump());
+        return std::nullopt;
+    }
+    Setting setting;
+    const auto id = entry.find("id");
+    if (id == entry.end() || !id->is_string() || !ValidPackId(id->get_ref<const std::string &>())) {
+        why = std::format("{} needs an id of lower-case letters, digits and underscores", entry.dump().substr(0, 60));
+        return std::nullopt;
+    }
+    setting.id = id->get<std::string>();
+    const auto fail = [&](std::string message) {
+        why = std::format("{}: {}", setting.id, message);
+        return std::nullopt;
+    };
+    const auto type = entry.find("type");
+    if (type == entry.end() || !type->is_string()) {
+        return fail("type must be switch, choice or number");
+    }
+    if (*type == "switch") {
+        setting.type = Setting::Type::Switch;
+    } else if (*type == "choice") {
+        setting.type = Setting::Type::Choice;
+        const auto choices = entry.find("choices");
+        if (choices == entry.end() || !choices->is_array() || choices->empty()) {
+            return fail("a choice needs choices, each an id and a value");
+        }
+        for (const nlohmann::json &choice : *choices) {
+            if (!choice.is_object() || !choice.contains("id") || !choice["id"].is_string() || !ValidPackId(choice["id"].get_ref<const std::string &>()) ||
+                !choice.contains("value")) {
+                return fail(std::format("choice {} needs an id (lower-case letters, digits and underscores) and a value", choice.dump().substr(0, 60)));
+            }
+            if (std::ranges::contains(setting.choices, choice["id"].get<std::string>(), &Setting::Choice::id)) {
+                return fail(std::format("choice {} is given twice", choice["id"].get<std::string>()));
+            }
+            setting.choices.push_back({.id = choice["id"].get<std::string>(), .value = choice["value"]});
+        }
+    } else if (*type == "number") {
+        setting.type = Setting::Type::Number;
+        for (const auto &[key, out] : {std::pair{"least", &setting.least}, std::pair{"most", &setting.most}, std::pair{"step", &setting.step}}) {
+            const auto found = entry.find(key);
+            if (found != entry.end() && found->is_number()) {
+                *out = found->get<double>();
+            } else if (found != entry.end() || std::string_view(key) != "step") {
+                return fail(std::format("a number needs least and most{}", std::string_view(key) == "step" ? ", and a step above 0" : ""));
+            }
+        }
+        if (!(setting.least <= setting.most) || !(setting.step > 0.0)) {
+            return fail("a number's least can't be above its most, and its step must be above 0");
+        }
+        if ((setting.most - setting.least) / setting.step > 999.0 + 1e-6) {
+            return fail("a number takes at most 1000 steps from its least to its most");
+        }
+    } else {
+        return fail("type must be switch, choice or number");
+    }
+    const auto fallback = entry.find("default");
+    if (fallback == entry.end()) {
+        return fail("it needs a default");
+    }
+    setting.fallback = *fallback;
+    if (!SettingAccepts(setting, setting.fallback)) {
+        return fail(std::format("its default {} isn't one it can take", fallback->dump()));
+    }
+    const auto sets = entry.find("sets");
+    if (sets == entry.end() || !sets->is_array() || sets->empty()) {
+        return fail("sets must list the fields it sets, each a document and a field");
+    }
+    for (const nlohmann::json &target : *sets) {
+        const bool ok = target.is_object() && target.contains("document") && target["document"].is_string() && target.contains("field") &&
+                        target["field"].is_string();
+        const std::string document = ok ? target["document"].get<std::string>() : std::string();
+        const std::string field = ok ? target["field"].get<std::string>() : std::string();
+        // The pack's own documents only, by a path from its folder, and a field as a JSON pointer.
+        if (!ok || !document.starts_with("gameplay/") || !document.ends_with(".json") || document.contains("..") || document.contains('\\') ||
+            !field.starts_with('/')) {
+            return fail(std::format("sets holds {}: a document of the pack's, gameplay/....json, and a field as a JSON pointer (/name)",
+                                    target.dump().substr(0, 80)));
+        }
+        try {
+            static_cast<void>(nlohmann::json::json_pointer(field));
+        } catch (const nlohmann::json::exception &) {
+            return fail(std::format("{} is not a JSON pointer", field));
+        }
+        setting.sets.push_back({.document = document, .field = field});
+    }
+    // Kept, with its fields this version does not read said (why, beside a setting returned).
+    for (const auto &[key, value] : entry.items()) {
+        static constexpr std::string_view kKnown[] = {"id", "type", "default", "choices", "least", "most", "step", "sets"};
+        if (std::ranges::find(kKnown, key) == std::end(kKnown)) {
+            why += why.empty() ? std::format("{}: fields this version does not read: {}", setting.id, key) : ", " + key;
+        }
+    }
+    return setting;
+}
+
+} // namespace detail
 
 /**
  * A pack's manifest from modpack.json as parsed: null for a pack without one, which reads as its folder; a discarded
@@ -304,6 +468,28 @@ inline Manifest ReadManifest(const nlohmann::json &document, std::string_view fo
                     manifest.load_after.push_back(entry.get<std::string>());
                 } else {
                     manifest.problems.push_back(std::format("load_after holds {}, which is not a pack ID", entry.dump()));
+                }
+            }
+        }
+    }
+    if (const auto settings = document.find("settings"); settings != document.end()) {
+        if (!settings->is_array()) {
+            manifest.problems.emplace_back("settings is not a list");
+        } else {
+            for (const nlohmann::json &entry : *settings) {
+                std::string why;
+                std::optional<Setting> setting = detail::ReadSetting(entry, why);
+                if (!setting) {
+                    manifest.problems.push_back(std::format("settings: {}; left out", why));
+                    continue;
+                }
+                if (!why.empty()) {
+                    manifest.problems.push_back("settings: " + why);
+                }
+                if (std::ranges::contains(manifest.settings, setting->id, &Setting::id)) {
+                    manifest.problems.push_back(std::format("settings: {} is given twice; the second left out", setting->id));
+                } else {
+                    manifest.settings.push_back(std::move(*setting));
                 }
             }
         }

@@ -109,7 +109,154 @@
       }
     },
     "settings": {
-      "description": "Kept for the pack settings to come; read without a word, for now unused."
+      "description": "What the pack lets the player choose, in the Options' Mods page (docs/DOCUMENTS.md, \"Pack settings\"; noktus::packs::ReadSetting). The player's choice, kept in config.json, is written at each of a setting's fields as its documents are read at the next start. A setting that can't be read is said and left out; its text is the pack's lang/ strings pack.<id>.setting.<setting>, .help and .choice.<choice>.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "description": "The setting's ID: lower-case letters, digits and underscores; once in the pack.",
+            "type": "string",
+            "pattern": "^[a-z0-9_]+$",
+            "patternErrorMessage": "Should be the setting's ID: lower-case letters, digits and underscores; once in the pack."
+          },
+          "type": {
+            "description": "switch (true or false), choice (one of its choices, each writing its value) or number (from least to most in steps).",
+            "enum": [
+              "switch",
+              "choice",
+              "number"
+            ]
+          },
+          "default": {
+            "description": "Its value until the player chooses: a switch's true or false, a choice's id, a number on its steps."
+          },
+          "choices": {
+            "description": "A choice's: each an id (its text pack.<pack>.setting.<setting>.choice.<id>) and the value written for it.",
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9_]+$"
+                },
+                "value": {}
+              },
+              "required": [
+                "id",
+                "value"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "least": {
+            "description": "A number's least.",
+            "type": "number"
+          },
+          "most": {
+            "description": "A number's most, not below least.",
+            "type": "number"
+          },
+          "step": {
+            "description": "A number's step, above 0; 1 if left out.",
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "sets": {
+            "description": "Where its value is written: documents of the pack's own, by their path from its folder, and a field in each as a JSON pointer. A field the document lacks is said, and that setting left out of it.",
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "properties": {
+                "document": {
+                  "type": "string",
+                  "pattern": "^gameplay/(?!.*\\.\\.)[^\\\\]+\\.json$",
+                  "description": "gameplay/....json, the pack's own.",
+                  "patternErrorMessage": "Should be gameplay/....json, the pack's own."
+                },
+                "field": {
+                  "type": "string",
+                  "pattern": "^/",
+                  "description": "A JSON pointer: /field/0/inner.",
+                  "patternErrorMessage": "Should be a JSON pointer: /field/0/inner."
+                }
+              },
+              "required": [
+                "document",
+                "field"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "default",
+          "sets"
+        ],
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "switch"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "default": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "choice"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "choices"
+              ],
+              "properties": {
+                "default": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "number"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "least",
+                "most"
+              ],
+              "properties": {
+                "default": {
+                  "type": "number"
+                }
+              }
+            }
+          }
+        ]
+      }
     }
   },
   "required": [

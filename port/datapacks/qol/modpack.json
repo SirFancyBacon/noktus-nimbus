@@ -5,5 +5,61 @@
   "name": "Quality of Life",
   "description": "Healing water restores the whole party, Auto Repair Powder works from the bag, Repair Powder goes in a quick slot, item windows list only the items they take, and locked doors open with their key.",
   "version": "0.1.0",
-  "api": 1
+  "api": 1,
+  "settings": [
+    {
+      "id": "party_pool",
+      "type": "switch",
+      "default": true,
+      "sets": [
+        {
+          "document": "gameplay/qol/features.json",
+          "field": "/party_pool_restoration"
+        }
+      ]
+    },
+    {
+      "id": "bag_auto_repair",
+      "type": "switch",
+      "default": true,
+      "sets": [
+        {
+          "document": "gameplay/qol/features.json",
+          "field": "/inventory_auto_repair"
+        }
+      ]
+    },
+    {
+      "id": "favourite_food",
+      "type": "switch",
+      "default": true,
+      "sets": [
+        {
+          "document": "gameplay/qol/features.json",
+          "field": "/steady_favourite_food"
+        }
+      ]
+    },
+    {
+      "id": "repair_powder_slot",
+      "type": "choice",
+      "default": "on",
+      "choices": [
+        {
+          "id": "on",
+          "value": 0
+        },
+        {
+          "id": "off",
+          "value": 2
+        }
+      ],
+      "sets": [
+        {
+          "document": "gameplay/items/items.patch.json",
+          "field": "/items/0/stack_kind"
+        }
+      ]
+    }
+  ]
 }

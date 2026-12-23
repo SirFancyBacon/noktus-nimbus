@@ -1,0 +1,12 @@
+{
+    "pack.qol.setting.party_pool": "Curación del grupo",
+    "pack.qol.setting.party_pool.help": "\"Curación del grupo\"\nEl agua curativa repone\nPV y agua a todo el\ngrupo.",
+    "pack.qol.setting.bag_auto_repair": "Reparación de bolsa",
+    "pack.qol.setting.bag_auto_repair.help": "\"Reparación de bolsa\"\nEl polvo de reparación\nautomática funciona\ndesde la bolsa.",
+    "pack.qol.setting.favourite_food": "Comida favorita fija",
+    "pack.qol.setting.favourite_food.help": "\"Comida favorita fija\"\nLa comida favorita sube\nsiempre igual la defensa.",
+    "pack.qol.setting.repair_powder_slot": "Polvo en acceso rápido",
+    "pack.qol.setting.repair_powder_slot.help": "\"Polvo en acceso rápido\"\nEl polvo de reparación\ncabe en un acceso rápido.",
+    "pack.qol.setting.repair_powder_slot.choice.on": "Sí",
+    "pack.qol.setting.repair_powder_slot.choice.off": "No"
+}

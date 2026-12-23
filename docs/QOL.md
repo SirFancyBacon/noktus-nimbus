@@ -45,3 +45,7 @@ the pack patches Repair Powder's (`gameplay/items/items.patch.json`, `{"id": "va
 patch.
 
 `darkcloud --export-gameplay <directory>` writes `gameplay/qol/features.json` with every switch off.
+
+The pack lets the player turn each of the four off in Options, Mods (docs/DOCUMENTS.md, "Pack settings"): Party Healing, Bag
+Auto Repair and Steady Favourite Food set the three switches, Repair Powder Slot the patch's `stack_kind` (0, or retail's 2).
+Its text is in `port/datapacks/qol/lang/`. The two dungeon changes stay on with the pack.

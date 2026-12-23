@@ -307,7 +307,7 @@ TEST(MenuOption, PagesInOrder) {
         names.emplace_back(page.name);
     }
     ASSERT_TRUE((names == std::vector<std::string_view>{"Game", "Display", "Quality", "Audio", "Controls", "Text",
-                                                        "Accessibility", "Bindings"}));
+                                                        "Accessibility", "Bindings", "Mods"}));
     ASSERT_TRUE(std::string_view(PageNamed("Accessibility").rows[0].key) == "game.qte_always_win");
 }
 

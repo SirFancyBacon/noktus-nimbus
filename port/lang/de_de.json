@@ -346,6 +346,8 @@
     "options.input.bindings.walk.label": "Gehen",
     "options.page.bindings": "Belegung",
     "options.page.bindings.help": "\"Belegung\"\nFunktionen der Tasten\nund Maustasten.",
+    "options.page.mods": "Mods",
+    "options.page.mods.help": "\"Mods\"\nWas die eingeschalteten\nPakete einstellen lassen,\nab dem nächsten Start.",
     "options.video.anisotropy.choice.0": "Aus",
     "options.video.anisotropy.choice.1": "2x",
     "options.video.anisotropy.choice.2": "4x",
@@ -567,5 +569,9 @@
     "bestiary.floor.4": "%1. Krater",
     "bestiary.floor.5": "%1 Jahre zurück",
     "bestiary.floor.6": "Ebene %1",
-    "bestiary.floor.final": "der Endkampf"
+    "bestiary.floor.final": "der Endkampf",
+    "options.packs.choice.0": "An",
+    "options.packs.choice.1": "Aus",
+    "options.mods.none.label": "Kein Paket hat Einstellungen",
+    "options.mods.none.help": "\"Mods\"\nPakete werden im Launcher\nein- und ausgeschaltet."
 }

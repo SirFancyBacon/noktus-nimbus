@@ -135,6 +135,43 @@ instead of listing IDs: `#namespace:name`. A tag is a document of its own, `game
 - Tags are read after the items and the fish species, before the documents that name them (`tags::Load`). The game's
   rules still ask the traits themselves, not their tags.
 
+## Pack settings
+
+A pack can let the player choose (2026-12-22): switches, choices and numbers, declared in its `modpack.json` and shown in
+Options, **Mods** (`noktus::packs::ReadSetting`, `options::ModsRows`):
+
+```json
+"settings": [
+  { "id": "party_pool", "type": "switch", "default": true,
+    "sets": [{ "document": "gameplay/qol/features.json", "field": "/party_pool_restoration" }] },
+  { "id": "bite_speed", "type": "choice", "default": "normal",
+    "choices": [{ "id": "slow", "value": 0.5 }, { "id": "normal", "value": 1.0 }],
+    "sets": [{ "document": "gameplay/fishing/places.json", "field": "/places/0/bite/speed" }] },
+  { "id": "floor_count", "type": "number", "default": 3, "least": 1, "most": 9, "step": 1,
+    "sets": [{ "document": "gameplay/dungeon/rules.json", "field": "/some_number" }] }
+]
+```
+
+- **`type`:** `switch` (true or false), `choice` (each choice's `value`, any JSON) or `number` (from `least` to `most`
+  in `step`s, 1 if left out; a whole number written as one where they're all whole).
+- **`sets`:** where the value goes: the pack's own documents, by their path from its folder, and a field in each as a JSON
+  pointer. One setting may set several fields.
+- **Its text** is the pack's strings in its `lang/` files: `pack.<pack id>.setting.<id>` its label,
+  `.help` its help and `.choice.<choice id>` a choice's name, the English in `lang/en_gb.json`. A setting without them
+  shows its ID, words apart; a switch shows On and Off as the game's own switches do.
+- **The player's choices** are kept per player in `config.json` (`"packs": {"qol": {"party_pool": false}}`), and take
+  effect at the next start, which the page's `*` says: as a pack's document is read, each setting's value is written at its
+  fields before its reader sees it, so every kind's documents can be set without the frameworks knowing. A choice the
+  setting can't take reads as its default.
+- **What's said:** a setting that can't be read (an unknown type, a default it can't take, a document outside the pack's
+  `gameplay/`, a field that isn't a JSON pointer, an ID given twice) is left out; a field its document lacks is left out of
+  it; and a document whose reader refuses it with the settings' values is read as the pack wrote it. A setting of a document
+  the pack doesn't hold, or one the game never reads from that pack (another pack's copy wins, or the game reads only its
+  own), does nothing without a word in the game: `tools/datapacks/validate.py` says when the pack lacks the document or
+  the field.
+- The Mods page lists each loaded pack with settings by its name, then its settings; with none, a row says so. Its Reset
+  Page forgets the player's choices for every pack on it (the agreed design had one pack's; **Owner** to confirm).
+
 ## Conditions
 
 Any gameplay document may say when it applies (2026-12-22), with `when` beside its `kind`:

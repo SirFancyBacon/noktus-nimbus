@@ -46,7 +46,8 @@ One line per agent at work. See "Before you start any work" in [AGENTS.md](../AG
 | Area | Agent or tool | Since | Task |
 |---|---|---|---|
 | UI framework completion | Claude | 2026-12-13 | On the owner's direction: every screen of the game's a scene document the framework owns ([UI_FRAMEWORK.md](UI_FRAMEWORK.md), "The game's screens"), done 2026-12-16; next the enhanced looks, one at a time with the owner, and what packs may change on the game's own screens |
-| rc.6 fixes | Claude | 2026-12-10 | On the owner's go-ahead, a commit each: the launcher handing Windows focus to the game, a newly shipped default pack switched on once, Generated Vegetation renamed High Detail Meshes, shared stand-in rules, small known bugs |
+| rc.6 fixes | Claude | 2026-12-10 | On the owner's go-ahead, a commit each: the launcher handing Windows focus to the game, a newly shipped default pack switched on once, Generated Vegetation renamed High Detail Meshes (all three committed), shared stand-in rules (committed 2026-12-22: docs/MODEL_FRAMEWORK.md, "Stand-ins"), small known bugs; and on the owner's word (2026-12-22) B4 to B8: pack settings, music and ZIP packs, tags, conditions, a custom weapon's chest model (committed 2026-12-22, a commit each; what's left of them in roadmap/ROADMAP_1_0.md) |
+| Modding API: Luau host (phase C) | Claude | 2026-12-22 | On the owner's direction: the gaps and the host's design in roadmap/MOD_API_LUAU.md; slice L1 (Luau in the build, a sandboxed VM) committed 2026-12-22; L2 (the host) next on the owner's go-ahead |
 | Step 8 | Claude | 2026-11-14 | Shadows, on the owner's go-ahead: [STEP8_PLAN.md](STEP8_PLAN.md), slices 1 (shadow maps) and 2 (towns) built, questions for the owner on dungeons, interiors and the towns' look |
 | Step 13 | Claude | 2026-11-25 | The old renderer leaves the build, on the owner's go-ahead: [REMOVAL_PLAN.md](REMOVAL_PLAN.md), built; the owner's full playthrough next |
 | Launcher and converter | Claude | 2026-11-25 | On the owner's go-ahead: [LAUNCHER_PLAN.md](LAUNCHER_PLAN.md), slices 1 to 12 built (setup packed as data.zip; the game sends the player to it; dcdata, Rust and FFmpeg gone from Chronicle; updates from GitHub releases on a Stable or Nightly channel, waiting on a public repository and release ZIPs; the night-sky look; export-png); next the export in the launcher, then the release pipeline |
@@ -221,6 +222,13 @@ One line per agent at work. See "Before you start any work" in [AGENTS.md](../AG
 ## Noticed
 
 Problems found outside someone's claim, for the owner to sort.
+
+- `LocalizeOptions.ShippedTranslationsHaveExactlyTheCodesKeys` fails after the fishing tests (`*Fish*`) in the same process: they leave
+  Enhanced Fishing's `rutys_rods` quest registered, and its strings are then counted as the game's own. Seen 2026-12-22 on the sdk-test
+  build of 2026-12-19 too.
+- `LocalizeLanguages.JapaneseTextGoesToTheJapaneseFileWhereverItIsKept` passes alone but fails (an nlohmann assertion on `jp[...]`) when
+  `ExportWritesOneFlatFilePerLanguageWithTheSameKeys` runs before it in the same process: the export keeps state between runs. Seen
+  2026-12-22 on the sdk-test build of 2026-12-19 too, so older than that day's work.
 
 - The memory card icons' glTF (`commenu/**/savetex.pak.assets/dkicon*.gltf`, 24 on the PAL disc) name a picture beside the textures'
   (`textures/commenu/dkicon.png` and the like) that no stage writes, so they show untextured in a viewer and export-model leaves them so.

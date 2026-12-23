@@ -22,7 +22,9 @@
 #include "app/version.hpp"
 #include "noktus/pack_list.hpp"
 #include "noktus/pack_manifest.hpp"
+#include "platform/config.hpp"
 #include "platform/mod_report.hpp"
+#include "platform/pack_settings.hpp"
 #include "platform/pack_zip.hpp"
 #include "platform/paths.hpp"
 
@@ -50,6 +52,12 @@ struct Pack {
 std::vector<Pack> packs;
 // The loaded packs' IDs (Loaded).
 std::set<std::string> loaded_ids;
+// The loaded packs that offer settings, in load order, and each one's folder as the log names its files.
+std::vector<PackSettings> settings;
+std::vector<std::string>  settings_roots;
+// The player's choices as the packs loaded: what the documents read from here take, so a choice made in Options meanwhile waits for the
+// next start, and the readers never see the config change under them.
+std::map<std::string, std::map<std::string, std::string>> settings_chosen;
 std::atomic<std::uint64_t> generation = 0;
 
 void Diagnostic(const std::filesystem::path &path, std::string_view message, mod_report::Kind kind = mod_report::Kind::Problem) {
@@ -245,6 +253,13 @@ void Load(const std::filesystem::path &data_root, const std::filesystem::path &s
             continue;
         }
         loaded_ids.insert(manifest.id);
+        if (!manifest.settings.empty() && settings.empty()) {
+            settings_chosen = ConfigGet().pack_settings;
+        }
+        if (!manifest.settings.empty()) {
+            settings.push_back({.id = manifest.id, .name = manifest.name, .settings = manifest.settings});
+            settings_roots.push_back(PathsDisplay(found->path));
+        }
     }
     // Each file a pack holds that a higher-priority pack holds too, which the game reads from that one alone: a conflict,
     // the later pack winning. Listed by path, the winner's first.
@@ -304,8 +319,45 @@ std::string PackOf(std::string_view file) {
 
 void Clear() {
     packs.clear();
-    generation++;
     loaded_ids.clear();
+    settings.clear();
+    settings_roots.clear();
+    settings_chosen.clear();
+    generation++;
+}
+
+const std::vector<PackSettings> &Settings() {
+    return settings;
+}
+
+std::vector<SettingField> SettingsFor(std::string_view file) {
+    std::string normal(file);
+    std::ranges::replace(normal, '\\', '/');
+    std::vector<SettingField> out;
+    for (std::size_t pack = 0; pack < settings.size(); pack++) {
+        std::string root = settings_roots[pack];
+        std::ranges::replace(root, '\\', '/');
+        if (normal.size() <= root.size() || !normal.starts_with(root) || normal[root.size()] != '/') {
+            continue;
+        }
+        const std::string relative = vfs::FoldKey(std::string_view(normal).substr(root.size() + 1));
+        const auto       &chosen = settings_chosen;
+        const auto        mine = chosen.find(settings[pack].id);
+        for (const noktus::packs::Setting &setting : settings[pack].settings) {
+            nlohmann::json choice;
+            if (mine != chosen.end()) {
+                if (const auto found = mine->second.find(setting.id); found != mine->second.end()) {
+                    choice = nlohmann::json::parse(found->second, nullptr, false);
+                }
+            }
+            for (const noktus::packs::Setting::Target &target : setting.sets) {
+                if (vfs::FoldKey(target.document) == relative) {
+                    out.push_back({.setting = setting.id, .field = target.field, .value = noktus::packs::SettingValue(setting, choice)});
+                }
+            }
+        }
+    }
+    return out;
 }
 
 bool Loaded(std::string_view id) {

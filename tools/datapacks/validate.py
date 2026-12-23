@@ -623,7 +623,47 @@ def check_document(path, kind, document):
                 if isinstance(name, str) and fold(name) in seen:
                     errors.append((f"$.load_order[{index}]", f"{name} is listed twice"))
                 seen.add(fold(name) if isinstance(name, str) else name)
+    elif kind == "modpack":
+        check_settings(path, document, errors)
     return errors
+
+
+def check_settings(path, document, errors):
+    """What the schema can't say of a pack's settings (noktus::packs::ReadSetting): each once, its default one it takes, and each field it
+    sets in a document the pack holds."""
+    seen = set()
+    for index, setting in enumerate(document.get("settings", []) if isinstance(document.get("settings"), list) else []):
+        if not isinstance(setting, dict):
+            continue
+        where = f"$.settings[{index}]"
+        ident, kind, default = setting.get("id"), setting.get("type"), setting.get("default")
+        if ident in seen:
+            errors.append((where + ".id", f"{ident} is given twice; the game leaves the second out"))
+        seen.add(ident)
+        if kind == "choice" and isinstance(setting.get("choices"), list):
+            ids = [c.get("id") for c in setting["choices"] if isinstance(c, dict)]
+            if default not in ids:
+                errors.append((where + ".default", f"{json.dumps(default)} is none of its choices ({', '.join(map(str, ids))}); the game leaves the setting out"))
+            if len(set(ids)) != len(ids):
+                errors.append((where + ".choices", "a choice's id is given twice; the game leaves the setting out"))
+        if kind == "number" and all(isinstance(setting.get(k), (int, float)) for k in ("least", "most")) and isinstance(default, (int, float)):
+            least, most, step = setting["least"], setting["most"], setting.get("step", 1)
+            if least > most or not (least <= default <= most) or (isinstance(step, (int, float)) and step > 0 and abs(((default - least) / step) - round((default - least) / step)) > 1e-6):
+                errors.append((where + ".default", f"{default} isn't from {least} to {most} on steps of {step}; the game leaves the setting out"))
+        for t, target in enumerate(setting.get("sets", []) if isinstance(setting.get("sets"), list) else []):
+            if not isinstance(target, dict) or not isinstance(target.get("document"), str) or not isinstance(target.get("field"), str):
+                continue
+            file = Path(path).parent / target["document"]
+            if not file.is_file():
+                errors.append((f"{where}.sets[{t}].document", f"the pack holds no {target['document']}"))
+                continue
+            try:
+                node = json.loads(file.read_text(encoding="utf-8"))
+                for part in target["field"].split("/")[1:]:
+                    part = part.replace("~1", "/").replace("~0", "~")
+                    node = node[int(part)] if isinstance(node, list) else node[part]
+            except (KeyError, IndexError, ValueError, TypeError):
+                errors.append((f"{where}.sets[{t}].field", f"{target['document']} has no {target['field']}; the game leaves that setting out of it"))
 
 
 # ---- checks across files (--check-ids) ----

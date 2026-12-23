@@ -1,5 +1,7 @@
 #include "options/rows.hpp"
 
+#include <nlohmann/json.hpp>
+
 #include <algorithm>
 #include <cmath>
 #include <deque>
@@ -16,7 +18,9 @@
 #include "game/crowns.hpp"
 #include "localize/localize.hpp"
 #include "options/menu_option.hpp"
+#include "platform/datapacks.hpp"
 #include "platform/input.hpp"
+#include "platform/pack_settings.hpp"
 #include "platform/window.hpp"
 #include "render/noktus_host.hpp"
 
@@ -1161,10 +1165,182 @@ std::span<const Row> BindingRows() {
     return rows;
 }
 
+// ---- the Mods page: the loaded packs' settings (docs/DOCUMENTS.md, "Pack settings") ----
+
+const noktus::packs::Setting *SettingOf(const Row &row) {
+    const auto &packs = platform::datapacks::Settings();
+    if (row.pack < 0 || std::cmp_greater_equal(row.pack, packs.size()) || row.setting < 0 ||
+        std::cmp_greater_equal(row.setting, packs[static_cast<std::size_t>(row.pack)].settings.size())) {
+        return nullptr;
+    }
+    return &packs[static_cast<std::size_t>(row.pack)].settings[static_cast<std::size_t>(row.setting)];
+}
+
+const std::string &PackIdOf(const Row &row) {
+    return platform::datapacks::Settings()[static_cast<std::size_t>(row.pack)].id;
+}
+
+// The player's choice for a pack's setting, where the setting takes it; else its default.
+nlohmann::json Chosen(const Row &row, const noktus::packs::Setting &setting, const Config &config) {
+    if (const auto pack = config.pack_settings.find(PackIdOf(row)); pack != config.pack_settings.end()) {
+        if (const auto found = pack->second.find(setting.id); found != pack->second.end()) {
+            nlohmann::json value = nlohmann::json::parse(found->second, nullptr, false);
+            if (noktus::packs::SettingAccepts(setting, value)) {
+                return value;
+            }
+        }
+    }
+    return setting.fallback;
+}
+
+constexpr int kMostNumberSteps = 1000;
+
+int SettingCount(const noktus::packs::Setting &setting) {
+    switch (setting.type) {
+        case noktus::packs::Setting::Type::Switch:
+            return 2;
+        case noktus::packs::Setting::Type::Choice:
+            return static_cast<int>(setting.choices.size());
+        case noktus::packs::Setting::Type::Number:
+            return std::min(kMostNumberSteps, static_cast<int>(std::floor((setting.most - setting.least) / setting.step + 1e-6)) + 1);
+    }
+    return 0;
+}
+
+// A switch's On first, as the game's own switches show.
+int SettingIndex(const noktus::packs::Setting &setting, const nlohmann::json &value) {
+    switch (setting.type) {
+        case noktus::packs::Setting::Type::Switch:
+            return value.get<bool>() ? 0 : 1;
+        case noktus::packs::Setting::Type::Choice:
+            return static_cast<int>(std::ranges::find(setting.choices, value.get<std::string>(), &noktus::packs::Setting::Choice::id) - setting.choices.begin());
+        case noktus::packs::Setting::Type::Number:
+            return static_cast<int>(std::lround((value.get<double>() - setting.least) / setting.step));
+    }
+    return 0;
+}
+
+nlohmann::json SettingAt(const noktus::packs::Setting &setting, int index) {
+    switch (setting.type) {
+        case noktus::packs::Setting::Type::Switch:
+            return index == 0;
+        case noktus::packs::Setting::Type::Choice:
+            return setting.choices[static_cast<std::size_t>(std::clamp(index, 0, SettingCount(setting) - 1))].id;
+        case noktus::packs::Setting::Type::Number: {
+            // Snapped to a millionth, so a step of 0.1 shows and keeps 0.3, not its float error.
+            const double value = std::round((setting.least + (setting.step * std::clamp(index, 0, SettingCount(setting) - 1))) * 1e6) / 1e6;
+            return std::round(value) == value ? nlohmann::json(static_cast<long long>(value)) : nlohmann::json(value);
+        }
+    }
+    return {};
+}
+
+// A pack's own name for what the game font can draw where the pack gives no text: its ID, words apart.
+std::string Readable(std::string id) {
+    std::ranges::replace(id, '_', ' ');
+    return id;
+}
+
+std::string StringsKey(const Row &row, const noktus::packs::Setting &setting) {
+    return std::format("pack.{}.setting.{}", PackIdOf(row), setting.id);
+}
+
+bool Always() {
+    return true;
+}
+
+// Each loaded pack with settings, by its name (a row of its own that changes nothing), then a row a setting; or a row saying no pack has
+// any. Made again when the packs are.
+std::span<const Row> ModsRows() {
+    static std::vector<Row>  rows;
+    static std::uint64_t     built = ~std::uint64_t{0};
+    if (built == platform::datapacks::Generation()) {
+        return rows;
+    }
+    built = platform::datapacks::Generation();
+    rows.clear();
+    const auto &packs = platform::datapacks::Settings();
+    for (std::size_t pack = 0; pack < packs.size(); pack++) {
+        Row heading;
+        heading.key = Keep("packs." + packs[pack].id);
+        heading.label = Keep(Readable(packs[pack].name)); // a folder's name may hold _, which the game font can't draw
+        heading.count = One;
+        heading.get = Zero;
+        heading.set = NoopSet;
+        heading.unavailable = Always;
+        heading.unavailable_text = "";
+        rows.push_back(heading);
+        for (std::size_t setting = 0; setting < packs[pack].settings.size(); setting++) {
+            Row row;
+            row.key = Keep(std::format("packs.{}.{}", packs[pack].id, packs[pack].settings[setting].id));
+            row.label = Keep(Readable(packs[pack].settings[setting].id));
+            row.pack = static_cast<int>(pack);
+            row.setting = static_cast<int>(setting);
+            rows.push_back(row);
+        }
+    }
+    if (rows.empty()) {
+        Row none;
+        none.key = "mods.none";
+        none.label = "No pack has settings";
+        none.help = "\"Mods\"\nPacks are turned on and\noff in the launcher.";
+        none.count = One;
+        none.get = Zero;
+        none.set = NoopSet;
+        none.unavailable = Always;
+        none.unavailable_text = "";
+        rows.push_back(none);
+    }
+    return rows;
+}
+
 } // namespace
 
+int RowCount(const Row &row, const Config &config) {
+    if (const noktus::packs::Setting *setting = SettingOf(row)) {
+        return SettingCount(*setting);
+    }
+    return row.count != nullptr ? row.count(config) : 0;
+}
+
+int RowGet(const Row &row, const Config &config) {
+    if (const noktus::packs::Setting *setting = SettingOf(row)) {
+        return SettingIndex(*setting, Chosen(row, *setting, config));
+    }
+    return row.get != nullptr ? row.get(config) : 0;
+}
+
+void RowSet(const Row &row, Config &config, int choice) {
+    if (const noktus::packs::Setting *setting = SettingOf(row)) {
+        config.pack_settings[PackIdOf(row)][setting->id] = SettingAt(*setting, choice).dump();
+    } else if (row.set != nullptr) {
+        row.set(config, choice);
+    }
+}
+
+std::string RowLabel(const Row &row) {
+    if (const noktus::packs::Setting *setting = SettingOf(row)) {
+        return LocalizeText(StringsKey(row, *setting), row.label);
+    }
+    return LocalizeText("options." + std::string(row.key) + ".label", row.label);
+}
+
+std::string RowHelp(const Row &row) {
+    if (const noktus::packs::Setting *setting = SettingOf(row)) {
+        return LocalizeText(StringsKey(row, *setting) + ".help", "\"" + std::string(row.label) + "\"");
+    }
+    return row.help != nullptr ? LocalizeText("options." + std::string(row.key) + ".help", row.help) : std::string();
+}
+
 std::span<const Page> Pages() {
-    static const std::vector<Page> pages = {
+    static std::vector<Page>  pages;
+    static std::uint64_t      built = ~std::uint64_t{0};
+    // The Mods page's rows are the packs': made again when they are.
+    if (built == platform::datapacks::Generation()) {
+        return pages;
+    }
+    built = platform::datapacks::Generation();
+    pages = {
         {"Game",          "\"Game\"\nHow the game plays.",                           kGameRows         },
         {"Display",       "\"Display\"\nThe window and screen.",                     DisplayRows()     },
         {"Quality",       "\"Quality\"\nHow the picture is\ndrawn, and its cost.",       kQualityRows      },
@@ -1173,6 +1349,7 @@ std::span<const Page> Pages() {
         {"Text",          "\"Text\"\nLanguage, lettering and\nsymbols.",             kTextRows         },
         {"Accessibility", "\"Accessibility\"\nHelp with harder parts\nof the game.", kAccessibilityRows},
         {"Bindings",      "\"Bindings\"\nWhat each key and\nmouse button does.",     BindingRows()     },
+        {"Mods",          "\"Mods\"\nWhat the packs turned\non let you choose,\nfrom the next start.", ModsRows()},
     };
     return pages;
 }
@@ -1188,6 +1365,18 @@ std::string ValueText(const Row &row, const std::string &english) {
 }
 
 std::string ChoiceText(const Row &row, int choice) {
+    if (const noktus::packs::Setting *setting = SettingOf(row)) {
+        // A switch On or Off as the game's own switches; a choice by the pack's strings; a number as it is.
+        const nlohmann::json value = SettingAt(*setting, choice);
+        switch (setting->type) {
+            case noktus::packs::Setting::Type::Switch:
+                return LocalizeText("options.packs.choice." + std::to_string(choice), choice == 0 ? "On" : "Off");
+            case noktus::packs::Setting::Type::Choice:
+                return LocalizeText(StringsKey(row, *setting) + ".choice." + value.get<std::string>(), Readable(value.get<std::string>()));
+            case noktus::packs::Setting::Type::Number:
+                return value.dump();
+        }
+    }
     return LocalizeText("options." + std::string(row.key) + ".choice." + std::to_string(choice),
                         ChoiceName(row.names, choice));
 }
@@ -1215,12 +1404,16 @@ std::vector<std::pair<std::string, std::string>> RowStrings() {
         out.emplace_back(std::move(key), std::move(english));
     };
     auto add_row = [&](const Row &row) {
+        // A pack's own rows' text is the pack's (its lang/ files), and its name its own.
+        if (std::string_view(row.key).starts_with("packs.")) {
+            return;
+        }
         const std::string prefix = "options." + std::string(row.key);
         add(prefix + ".label", row.label);
         if (row.help != nullptr) {
             add(prefix + ".help", row.help);
         }
-        if (row.unavailable_text != nullptr) {
+        if (row.unavailable_text != nullptr && *row.unavailable_text != '\0') {
             add(prefix + ".unavailable", row.unavailable_text);
         }
         if (row.names != nullptr) {
@@ -1242,6 +1435,11 @@ std::vector<std::pair<std::string, std::string>> RowStrings() {
     for (const Row &row : std::span(kDisplayRows).last(kHdrRows)) {
         add_row(row);
     }
+    // The Mods page's own: a pack's switch On and Off, and the row saying no pack has settings, whether or not it shows.
+    add("options.packs.choice.0", "On");
+    add("options.packs.choice.1", "Off");
+    add("options.mods.none.label", "No pack has settings");
+    add("options.mods.none.help", "\"Mods\"\nPacks are turned on and\noff in the launcher.");
     add("options.video.width.value.Desktop", "Desktop");
     add("options.video.max_fps.value.Unlimited", "Unlimited");
     add("options.video.max_fps.value.Refresh Rate", "Refresh Rate");
@@ -1261,7 +1459,7 @@ std::string RowValue(const Row &row, const Config &config) {
     if (RowUnavailable(row)) {
         return LocalizeText("options." + std::string(row.key) + ".unavailable", row.unavailable_text);
     }
-    std::string value = row.text != nullptr ? ValueText(row, row.text(config)) : ChoiceText(row, row.get(config));
+    std::string value = row.text != nullptr ? ValueText(row, row.text(config)) : ChoiceText(row, RowGet(row, config));
     if (ConfigAppliesOnRestart(row.key)) {
         value += " *";
     }
@@ -1269,20 +1467,21 @@ std::string RowValue(const Row &row, const Config &config) {
 }
 
 bool StepRow(const Row &row, Config &config, int direction, bool wrap) {
-    if (row.count == nullptr || row.get == nullptr || row.set == nullptr || direction == 0 || RowUnavailable(row)) {
+    const bool own = row.count != nullptr && row.get != nullptr && row.set != nullptr;
+    if ((!own && SettingOf(row) == nullptr) || direction == 0 || RowUnavailable(row)) {
         return false;
     }
-    const int count = row.count(config);
+    const int count = RowCount(row, config);
     if (count <= 0) {
         return false;
     }
-    const int choice = std::clamp(row.get(config), 0, count - 1);
+    const int choice = std::clamp(RowGet(row, config), 0, count - 1);
     direction = direction > 0 ? 1 : -1;
     const int next = wrap ? (choice + direction + count) % count : std::clamp(choice + direction, 0, count - 1);
     if (next == choice) {
         return false;
     }
-    row.set(config, next);
+    RowSet(row, config, next);
     return true;
 }
 
@@ -1295,6 +1494,9 @@ void ResetPage(const Page &page, Config &config) {
             continue; // nothing of its own to reset
         } else if (row.restore != nullptr) {
             row.restore(config, defaults);
+        } else if (const noktus::packs::Setting *setting = SettingOf(row)) {
+            // Back to its default: the player's choice forgotten.
+            config.pack_settings[PackIdOf(row)].erase(setting->id);
         } else {
             row.set(config, row.get(defaults));
         }

@@ -3,6 +3,7 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <cstdint>
 #include <format>
 #include <functional>
 #include <initializer_list>
@@ -189,9 +190,10 @@ private:
     };
 
     struct Pending {
-        std::string part;
-        Change      change;
-        bool        replaces = false;
+        std::string   part;
+        Change        change;
+        bool          replaces = false;
+        std::uint64_t attempt = 0; /**< Which reading of the document noted it: one a reader refused, then read again as written, is dropped. */
     };
 
     std::map<std::string, Change> changed_;

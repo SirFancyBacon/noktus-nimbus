@@ -346,6 +346,8 @@
     "options.input.bindings.walk.label": "Caminar",
     "options.page.bindings": "Asignaciones",
     "options.page.bindings.help": "\"Asignaciones\"\nFunciones de teclas\ny botones del ratón.",
+    "options.page.mods": "Mods",
+    "options.page.mods.help": "\"Mods\"\nLos ajustes de los\npaquetes activados, desde\nel próximo inicio.",
     "options.video.anisotropy.choice.0": "No",
     "options.video.anisotropy.choice.1": "2x",
     "options.video.anisotropy.choice.2": "4x",
@@ -567,5 +569,9 @@
     "bestiary.floor.4": "Sin %1 Cráteres",
     "bestiary.floor.5": "Hace %1 años",
     "bestiary.floor.6": "Nivel %1",
-    "bestiary.floor.final": "la batalla final"
+    "bestiary.floor.final": "la batalla final",
+    "options.packs.choice.0": "Sí",
+    "options.packs.choice.1": "No",
+    "options.mods.none.label": "Ningún paquete tiene ajustes",
+    "options.mods.none.help": "\"Mods\"\nLos paquetes se activan y\ndesactivan en el lanzador."
 }

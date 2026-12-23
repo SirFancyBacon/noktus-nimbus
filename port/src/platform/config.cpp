@@ -502,6 +502,22 @@ bool Apply(Config &config, std::string_view name, const Json &value) {
     if (name == "input.bindings") {
         return ApplyBindings(config, value);
     }
+    if (name.starts_with("packs.")) {
+        // A pack's settings as the player chose them: each a switch's true or false, a choice's id or a number. What a setting can take is
+        // the pack's to say, as its documents are read (datapacks::SettingsFor); a value of no such kind is left out.
+        if (!value.is_object()) {
+            return false;
+        }
+        std::map<std::string, std::string> &chosen = config.pack_settings[std::string(name.substr(6))];
+        for (const auto &[setting, choice] : value.items()) {
+            if (choice.is_boolean() || choice.is_number() || choice.is_string()) {
+                chosen[setting] = choice.dump();
+            } else {
+                Ignore(std::format("{}.{}", name, setting), choice);
+            }
+        }
+        return true;
+    }
     if (name == "game.tick_rate") {
         double rate = 0.0;
         if (!ReadNumber(value, rate) || !(rate > 0.0) || !std::isfinite(rate)) {
@@ -956,6 +972,14 @@ std::string ConfigSerialize(const Config &config) {
         bindings[binding.action] = binding.keys;
     }
     Json root;
+    for (const auto &[pack, settings] : config.pack_settings) {
+        for (const auto &[setting, text] : settings) {
+            const Json value = Json::parse(text, nullptr, false);
+            if (!value.is_discarded()) {
+                root["packs"][pack][setting] = value;
+            }
+        }
+    }
     root["game"]["tick_rate"] = config.tick_rate;
     root["game"]["debug_mode"] = config.debug_mode;
     root["game"]["qte_always_win"] = config.qte_always_win;
@@ -1129,7 +1153,8 @@ bool ConfigFlush() {
 }
 
 bool ConfigAppliesOnRestart(std::string_view key) {
-    return key == "game.debug_mode";
+    // A pack's settings are written into its documents as they're read at start-up (docs/DOCUMENTS.md, "Pack settings").
+    return key == "game.debug_mode" || key.starts_with("packs.");
 }
 
 } // namespace dc::platform

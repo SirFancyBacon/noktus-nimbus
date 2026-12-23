@@ -346,6 +346,8 @@
     "options.input.bindings.walk.label": "Cammina",
     "options.page.bindings": "Comandi",
     "options.page.bindings.help": "\"Comandi\"\nFunzione dei tasti e\ndei pulsanti del mouse.",
+    "options.page.mods": "Mod",
+    "options.page.mods.help": "\"Mod\"\nLe impostazioni dei\npacchetti attivi, dal\nprossimo avvio.",
     "options.video.anisotropy.choice.0": "No",
     "options.video.anisotropy.choice.1": "2x",
     "options.video.anisotropy.choice.2": "4x",
@@ -567,5 +569,9 @@
     "bestiary.floor.4": "N. %1 Cratere",
     "bestiary.floor.5": "%1 Anni fa",
     "bestiary.floor.6": "Piano %1",
-    "bestiary.floor.final": "la battaglia finale"
+    "bestiary.floor.final": "la battaglia finale",
+    "options.packs.choice.0": "Sì",
+    "options.packs.choice.1": "No",
+    "options.mods.none.label": "Nessun pacchetto ha impostazioni",
+    "options.mods.none.help": "\"Mod\"\nI pacchetti si attivano e\ndisattivano nel launcher."
 }

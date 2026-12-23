@@ -12,6 +12,9 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 - Mods: a pack can be shared as a ZIP and used as it is: put `<name>.zip` in the Mods folder, or use the launcher's new Add a pack (ZIP)
   button, and turn it on in the Mods page. docs/DOCUMENTS.md, "Packs".
+- Options, Mods: the packs' own settings. Quality of Life's four changes can each be turned off there: Party Healing, Bag Auto Repair,
+  Steady Favourite Food and Repair Powder Slot. A pack declares switches, choices and numbers in its manifest, and the choices apply at
+  the next start. docs/DOCUMENTS.md, "Pack settings".
 - Mods: conditions beyond quests. Any document can say when it applies (`"when": {"pack_loaded": "otherpack"}`), and a dungeon's box
   list entry can be drawn only while a condition holds (a game flag, a floor, a dungeon, the party's size, the items carried). Quests gain
   `pack_loaded`, `party_size_at_least`, `in_dungeon` and `floor_between`. docs/DOCUMENTS.md, "Conditions".

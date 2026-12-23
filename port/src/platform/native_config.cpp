@@ -9,6 +9,7 @@
 #include <fstream>
 #include <iterator>
 #include <limits>
+#include <optional>
 #include <print>
 #include <stdexcept>
 #include <string>
@@ -18,6 +19,7 @@
 #include "data/data_read.hpp"
 #include "platform/datapacks.hpp"
 #include "platform/mod_report.hpp"
+#include "platform/pack_settings.hpp"
 #include "platform/paths.hpp"
 
 namespace dc::platform::native_config {
@@ -25,6 +27,9 @@ namespace dc::platform::native_config {
 namespace {
 
 thread_local Parsing *parsing = nullptr;
+// Each time a document is handed to its reader: a reading that failed (with a pack's settings written in) and was done again leaves
+// nothing it noted (Changes) behind.
+thread_local std::uint64_t attempt = 0;
 
 // Checks a document is of the kind, and brings it up to the kind's version.
 void Prepare(Json &document, const Kind &kind) {
@@ -113,6 +118,31 @@ bool Use(std::string_view display, bool read, const std::vector<std::uint8_t> &b
                 return false;
             }
         }
+        // The pack's settings as the player chose them, at their fields (docs/DOCUMENTS.md, "Pack settings"). A field the document
+        // lacks, or values its reader refuses, are said, and the document is read as the pack wrote it.
+        std::optional<Json> written;
+        for (const datapacks::SettingField &field : datapacks::SettingsFor(display)) {
+            const Json::json_pointer pointer(field.field);
+            if (!document.contains(pointer)) {
+                Report(display, std::format("setting {}: the document has no {}; that setting left out", field.setting, field.field));
+                continue;
+            }
+            if (!written) {
+                written = document;
+            }
+            (*written)[pointer] = field.value;
+        }
+        if (written) {
+            try {
+                attempt++;
+                parse(*written);
+                current.Finish();
+                return true;
+            } catch (const std::exception &exception) {
+                Report(display, std::format("with its settings: {}; read as the pack wrote it", exception.what()));
+            }
+        }
+        attempt++;
         parse(document);
     } catch (const std::exception &exception) {
         Report(display, exception.what());
@@ -232,14 +262,14 @@ void NoteUnknown(std::string_view name) {
 void Changes::Set(std::string part, const Json &value) {
     pending_.push_back({
         .part = std::move(part), .change = {.source = std::string(Current()), .value = value, .edit = false},
-             .replaces = true
+             .replaces = true, .attempt = attempt
     });
 }
 
 void Changes::Edit(std::string part) {
     pending_.push_back({
         .part = std::move(part), .change = {.source = std::string(Current()), .value = {}, .edit = true},
-             .replaces = false
+             .replaces = false, .attempt = attempt
     });
 }
 
@@ -247,7 +277,7 @@ void Changes::Commit() {
     // Only the patch being read: what a patch refused before it noted is dropped.
     const std::string_view source = Current();
     for (Pending &pending : pending_) {
-        if (pending.change.source != source) {
+        if (pending.change.source != source || pending.attempt != attempt) {
             continue;
         }
         if (pending.replaces) {

@@ -1,0 +1,12 @@
+{
+    "pack.qol.setting.party_pool": "Gruppenheilung",
+    "pack.qol.setting.party_pool.help": "\"Gruppenheilung\"\nHeilwasser füllt LP und\nWasser der ganzen Gruppe\nauf.",
+    "pack.qol.setting.bag_auto_repair": "Reparatur aus Tasche",
+    "pack.qol.setting.bag_auto_repair.help": "\"Reparatur aus Tasche\"\nAuto-Reparaturpulver\nwirkt auch aus der Tasche.",
+    "pack.qol.setting.favourite_food": "Feste Lieblingsspeise",
+    "pack.qol.setting.favourite_food.help": "\"Feste Lieblingsspeise\"\nLieblingsspeisen erhöhen\ndie Abwehr immer gleich.",
+    "pack.qol.setting.repair_powder_slot": "Reparaturpulver-Platz",
+    "pack.qol.setting.repair_powder_slot.help": "\"Reparaturpulver-Platz\"\nReparaturpulver passt in\neinen Schnellplatz.",
+    "pack.qol.setting.repair_powder_slot.choice.on": "An",
+    "pack.qol.setting.repair_powder_slot.choice.off": "Aus"
+}

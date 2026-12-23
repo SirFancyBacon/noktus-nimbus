@@ -29,6 +29,8 @@ struct Row {
     bool (*unavailable)() = nullptr;  /**< True while the row can change nothing (a pack it needs is off): its value shows unavailable_text and it
                                            can't be changed. nullptr: always available. */
     const char *unavailable_text = nullptr; /**< English value shown meanwhile; options.<key>.unavailable translates it. */
+    int         pack = -1;    /**< A pack's setting (the Mods page): its pack in datapacks::Settings(), and */
+    int         setting = -1; /**< the setting in it; its strings are the pack's, pack.<pack>.setting.<id>, .help, .choice.<choice id>. */
 };
 
 /**
@@ -54,6 +56,15 @@ std::string PageKey(const char *name);
  * Every string the rows draw themselves, as the key and English pairs LocalizeText takes.
  */
 std::vector<std::pair<std::string, std::string>> RowStrings();
+
+/** How many values a row steps through, which it holds now, and setting one: a pack's setting's (Row::pack) or the row's own. */
+int  RowCount(const Row &row, const platform::Config &config);
+int  RowGet(const Row &row, const platform::Config &config);
+void RowSet(const Row &row, platform::Config &config, int choice);
+
+/** A row's label and help, in the game's language: the pack's strings for a pack's setting, else options.<key>.label and .help. */
+std::string RowLabel(const Row &row);
+std::string RowHelp(const Row &row);
 
 /**
  * Value text a row shows, with " *" appended when the setting applies at the next start.

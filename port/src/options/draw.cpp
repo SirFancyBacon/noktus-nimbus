@@ -113,8 +113,8 @@ void DrawSelection(int alpha) {
         int val_right = val_left + val_w;
 
         // An action row has no value to step through.
-        int  choice = row.get != nullptr ? row.get(config) : 0;
-        int  count = row.count != nullptr ? row.count(config) : 0;
+        int  choice = RowGet(row, config);
+        int  count = RowCount(row, config);
         bool has_prev = (choice > 0) && !RowUnavailable(row);
         bool has_next = (choice < count - 1) && !RowUnavailable(row);
 
@@ -226,8 +226,8 @@ void DrawRows(int alpha) {
             val_lbl.Draw(val_center, y, alpha);
 
             if (selected && row.action == nullptr && row.activate == nullptr) {
-                int choice = row.get(config);
-                int count = row.count(config);
+                int choice = RowGet(row, config);
+                int count = RowCount(row, config);
                 int arrow_pad = 12;
 
                 bool has_prev = (choice > 0) && !RowUnavailable(row);

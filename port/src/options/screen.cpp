@@ -24,6 +24,7 @@
 #include "menu_manual.hpp"
 #include "menuetc.hpp"
 #include "options/quality_pick.hpp"
+#include "platform/datapacks.hpp"
 #include "platform/display.hpp"
 #include "platform/input.hpp"
 #include "platform/window.hpp"
@@ -288,8 +289,11 @@ void ShowHelp() {
     } else if (g_screen.row == kOnTabs) {
         message = kPageHelp + g_screen.page;
     } else if (const Row *row = CurrentRow()) {
-        if (row->help != nullptr) {
+        if (row->help != nullptr || row->pack >= 0) {
             message = kRowHelp + HelpIndex(g_screen.page, g_screen.row);
+        } else if (row->game_help < 0) {
+            // A row with no help of its own (a pack's name on the Mods page): its page's.
+            message = kPageHelp + g_screen.page;
         } else {
             buffer = g_screen.game_messages;
             message = row->game_help;
@@ -777,11 +781,11 @@ Texts::Texts() {
         values.emplace_back();
         for (const Row &row : page.rows) {
             labels.back().emplace_back().Attach(root.Content());
-            labels.back().back().SetText(LocalizeText("options." + std::string(row.key) + ".label", row.label));
+            labels.back().back().SetText(RowLabel(row));
             values.back().emplace_back().Attach(root.Content());
             values.back().back().SetAlignment(ui::Alignment::Center);
-            if (row.help != nullptr) {
-                help.Set(kRowHelp + index, LocalizeText("options." + std::string(row.key) + ".help", row.help));
+            if (row.help != nullptr || row.pack >= 0) {
+                help.Set(kRowHelp + index, RowHelp(row));
             }
             ++index;
         }
@@ -795,9 +799,10 @@ namespace {
 
 std::unique_ptr<Texts> g_texts;
 int                    g_texts_language = -1;
+std::uint64_t          g_texts_packs = 0; // the packs' generation they were made for: the Mods page's rows are theirs
 
 void RefreshTextsForLanguage() {
-    if (g_texts && g_texts_language != LanguageCode) {
+    if (g_texts && (g_texts_language != LanguageCode || g_texts_packs != platform::datapacks::Generation())) {
         g_texts.reset();
     }
 }
@@ -808,6 +813,7 @@ Texts &GetTexts() {
     if (!g_texts) {
         g_texts = std::make_unique<Texts>();
         g_texts_language = LanguageCode;
+        g_texts_packs = platform::datapacks::Generation();
     }
     return *g_texts;
 }

@@ -190,6 +190,8 @@ CASES = [
      setin(["dungeons", 2, "back_floor_chests", "lower", "remove"], [{"item": "vanilla:carrot", "when": {"game_flag": 1}}]), "is not valid here"),
     ("chest-when-unknown", "dungeon_loot_patch", f"{EX}/gameplay/dungeon/loot.patch.json", "loot.patch.json",
      setin(["dungeons", 2, "back_floor_chests", "5"], [{"item": "#chronicle:no_tag", "when": {"game_flag": 1}}]), "no tag of items is called #chronicle:no_tag", True),
+    ("modpack-setting-default", "modpack", "port:datapacks/qol/modpack.json", "modpack.json", setin(["settings", 3, "default"], "maybe"),
+     "is none of its choices"),
     ("wind-gusts", "wind", f"{GAME}/visuals/wind.json", "wind.json", setin(["towns", 0, "gusts"], 1.5), "is greater than the maximum of 1"),
     ("wind-direction", "wind", f"{GAME}/visuals/wind.json", "wind.json", setin(["dungeons", 1, "direction"], [0.3, 0.1]), "is too short"),
     ("enemy_floors_patch-edit", "enemy_floors_patch", f"{EX}/gameplay/enemies/floors.patch.json", "floors.patch.json", setin(["dungeons", 0, "floors", "3", "add"], ["vanilla:nobody"]), "is not one of the 167 values allowed here"),

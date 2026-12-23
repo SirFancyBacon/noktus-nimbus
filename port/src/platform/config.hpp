@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <map>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -65,6 +66,11 @@ constexpr float kFullVolumeGain = 0.8f;
  * Every setting config.json holds: the host's, the game's Options screen's and the port's own.
  */
 struct Config : HostSettings {
+    /**
+     * packs: each pack's settings as the player chose them (docs/DOCUMENTS.md, "Pack settings"), by the pack's ID and the setting's, each value
+     * as JSON text; a setting left out takes its default. Written into the pack's documents as they're read at the next start.
+     */
+    std::map<std::string, std::map<std::string, std::string>> pack_settings;
     bool debug_mode = false;
     bool qte_always_win = false;
     bool element_quick_select = false;

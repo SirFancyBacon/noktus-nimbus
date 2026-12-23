@@ -346,6 +346,8 @@
     "options.input.bindings.walk.label": "Marcher",
     "options.page.bindings": "Affectations",
     "options.page.bindings.help": "\"Affectations\"\nTouches et boutons\nde la souris.",
+    "options.page.mods": "Mods",
+    "options.page.mods.help": "\"Mods\"\nLes réglages des packs\nactivés, au prochain\ndémarrage.",
     "options.video.anisotropy.choice.0": "Désactivé",
     "options.video.anisotropy.choice.1": "2x",
     "options.video.anisotropy.choice.2": "4x",
@@ -567,5 +569,9 @@
     "bestiary.floor.4": "Nbre %1 Cratères",
     "bestiary.floor.5": "%1 Ans avant",
     "bestiary.floor.6": "Niveau %1",
-    "bestiary.floor.final": "le combat final"
+    "bestiary.floor.final": "le combat final",
+    "options.packs.choice.0": "Activé",
+    "options.packs.choice.1": "Désactivé",
+    "options.mods.none.label": "Aucun pack n'a de réglages",
+    "options.mods.none.help": "\"Mods\"\nLes packs s'activent et\nse désactivent dans le\nlanceur."
 }
