@@ -1929,6 +1929,19 @@ add(document("soundtrack", "Noktus custom soundtrack",
         "additionalProperties": False,
     }))
 
+add(gameplay(
+    "music", "Noktus pack music",
+    "gameplay/audio/music.json: recordings a pack plays in place of the game's sequences, by their file names (sound::LoadPackMusic, port/src/sound/soundtrack.cpp; docs/SOUNDTRACK.md, \"From packs\"). Every pack's is read, the lowest priority's first; a later pack's entry for a sequence replaces an earlier one's, said as a conflict. They play whatever Audio, Soundtrack says; under Custom the player's own soundtrack.json wins where it names the same sequence. A document with an entry that can't be used is refused whole.",
+    {"overrides": {"description": "Sequence file name (DC_AUDIO_TRACE=1 prints them as they play, such as e01a_a.sq) to recording.", "type": "object", "additionalProperties": obj({
+        "file": {"allOf": [{"$ref": "#/$defs/pack_path"}, {"pattern": "\\.([wW][aA][vV]|[fF][lL][aA][cC]|[oO][gG][gG])$", "patternErrorMessage": "Should end in .wav, .flac or .ogg"}],
+                 "description": "The recording, WAV, FLAC or Ogg Vorbis, a path in the packs (the highest-priority pack's file). A path no pack holds refuses the document."},
+        "gain": {"description": "Volume multiplier, with the game's sequence volume. 1 if left out.", "type": "number", "default": 1},
+        "loop": {"description": "Whether it repeats. True if left out.", "type": "boolean", "default": True},
+        "loop_start": {"description": "Where the repeating section starts, in seconds. 0 if left out.", "type": "number", "default": 0},
+        "loop_end": {"description": "Where it ends, in seconds; 0 or left out, the recording's end.", "type": "number", "default": 0},
+    }, ["file"])}},
+    ["overrides"]))
+
 # ---- published sound (port/src/sound/published.cpp) ----
 
 
@@ -2068,6 +2081,7 @@ FILE_MATCH = {
     "wind": [f"{G}visuals/wind.json"],
     "grass": [f"{G}visuals/grass.json"],
     "vegetation": [f"{G}visuals/vegetation.json"],
+    "music": [f"{G}audio/music.json"],
     "datapacks": ["**/datapacks/datapacks.json"],
     "copies": ["**/copies.json"],
     "modpack": ["**/modpack.json"],

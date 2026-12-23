@@ -108,10 +108,11 @@ the data's path).
   misspelt or renamed field is said rather than ignored without a word.
 - **An ID no loaded pack defines** is said and left out of its list, the rest kept.
 - **A conflict**, two packs setting one thing, is said; the later pack wins as always. That is a file two packs hold,
-  which the game reads from the later alone (not a patch or a `lang/` file, read from every pack, nor a file the game
+  which the game reads from the later alone (not a patch, a `lang/` file or `music.json`, read from every pack, nor a file the game
   never reads: one at a pack's root, as its manifest, README or licence, or a `.md` or `.txt` note); a field of an item
   table two packs' patches set otherwise; a list, or a dungeon's chance, one pack's patch replaces after another pack's
-  changed it (adding to or taking from it builds on it instead); a build-up link another pack set; and a region of a
+  changed it (adding to or taking from it builds on it instead); a build-up link another pack set; a sequence two packs'
+  `music.json` give recordings for (docs/SOUNDTRACK.md, "From packs"); and a region of a
   picture two packs' documents stand models in for (docs/MODEL_FRAMEWORK.md, "Stand-ins"), where the kind read first keeps it. A
   pack changing the game's own data, or its own (one of its custom weapons' links, say), isn't a conflict.
 

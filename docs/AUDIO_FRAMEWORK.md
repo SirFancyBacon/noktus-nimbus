@@ -17,8 +17,8 @@ with no sound published in it does.
 
 Every published file is looked for in the active datapacks first, the highest priority's first, then
 in the data (docs/ITEM_FRAMEWORK.md, "Datapacks"), so a pack can replace a pack's document, a bank,
-a sequence or a single sample by its path. The custom soundtrack (docs/SOUNDTRACK.md) still plays a
-recording in place of a sequence by its name, whichever source the sequence came from.
+a sequence or a single sample by its path. The custom soundtrack (docs/SOUNDTRACK.md), the player's or a pack's (`music.json`), still
+plays a recording in place of a sequence by its name, whichever source the sequence came from.
 
 The original packs are still extracted, and the game still reads each into memory before it walks
 its lists; a follow-up removes them once the game no longer reads them.

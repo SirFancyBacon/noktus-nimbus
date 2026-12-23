@@ -1,0 +1,13 @@
+{
+  "schema_version": 2,
+  "kind": "music",
+  "overrides": {
+    "e01a_a.sq": {
+      "file": "music/tone.wav",
+      "gain": 0.8,
+      "loop": true,
+      "loop_start": 0,
+      "loop_end": 0
+    }
+  }
+}

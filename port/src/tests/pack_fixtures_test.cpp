@@ -27,6 +27,7 @@
 #include "quest/documents.hpp"
 #include "quest/framework.hpp"
 #include "shop.hpp"
+#include "sound/soundtrack.hpp"
 #include "tests/platform_fixture.hpp"
 
 namespace dc::test {
@@ -70,6 +71,7 @@ protected:
         enemies::LoadFloors();
         georama::Load();
         qol::Load();
+        sound::LoadPackMusic();
         quest::LoadDocuments();
     }
 };

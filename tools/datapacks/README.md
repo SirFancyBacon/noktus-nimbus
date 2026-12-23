@@ -156,6 +156,7 @@ gave still read (docs/DOCUMENTS.md).
 | `quest` | `gameplay/quests/<id>.json` | `quest::LoadDocuments`, `Parser` (`port/src/quest/documents.cpp`) |
 | `georama_parts` | `gameplay/georama/parts.json` | `ParseParts` (`port/src/georama/tables.cpp`) |
 | `georama_atla` | `gameplay/georama/atla.json` | `ParseAtla` |
+| `music` | `gameplay/audio/music.json`, every pack's | `sound::LoadPackMusic` (`port/src/sound/soundtrack.cpp`, docs/SOUNDTRACK.md) |
 
 The packs' own files and the player's:
 

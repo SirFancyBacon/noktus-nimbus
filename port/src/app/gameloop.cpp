@@ -77,6 +77,7 @@
 #include "save/save_slots.hpp"
 #include "savedata.hpp"
 #include "snd.hpp"
+#include "sound/soundtrack.hpp"
 #include "text/gametext.hpp"
 #include "texture.hpp"
 #include "title/opening.hpp"
@@ -1056,6 +1057,7 @@ int RunGame([[maybe_unused]] int argc, [[maybe_unused]] char **argv) {
     world::wind::Load();
     world::grass::Load();
     world::vegetation::Load();
+    sound::LoadPackMusic();
     georama::Load();
     qol::Load();
     // After the items and fishing: a quest document names items, and counts catches.

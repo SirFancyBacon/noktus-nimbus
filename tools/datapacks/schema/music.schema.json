@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/SirFancyBacon/noktus-nimbus/main/tools/datapacks/schema/music.schema.json",
+  "title": "Noktus pack music",
+  "description": "gameplay/audio/music.json: recordings a pack plays in place of the game's sequences, by their file names (sound::LoadPackMusic, port/src/sound/soundtrack.cpp; docs/SOUNDTRACK.md, \"From packs\"). Every pack's is read, the lowest priority's first; a later pack's entry for a sequence replaces an earlier one's, said as a conflict. They play whatever Audio, Soundtrack says; under Custom the player's own soundtrack.json wins where it names the same sequence. A document with an entry that can't be used is refused whole.",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "$ref": "#/$defs/schema_version_2"
+    },
+    "kind": {
+      "description": "Must be music (native_config::Read, ReadEach).",
+      "const": "music"
+    },
+    "overrides": {
+      "description": "Sequence file name (DC_AUDIO_TRACE=1 prints them as they play, such as e01a_a.sq) to recording.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "allOf": [
+              {
+                "$ref": "#/$defs/pack_path"
+              },
+              {
+                "pattern": "\\.([wW][aA][vV]|[fF][lL][aA][cC]|[oO][gG][gG])$",
+                "patternErrorMessage": "Should end in .wav, .flac or .ogg"
+              }
+            ],
+            "description": "The recording, WAV, FLAC or Ogg Vorbis, a path in the packs (the highest-priority pack's file). A path no pack holds refuses the document."
+          },
+          "gain": {
+            "description": "Volume multiplier, with the game's sequence volume. 1 if left out.",
+            "type": "number",
+            "default": 1
+          },
+          "loop": {
+            "description": "Whether it repeats. True if left out.",
+            "type": "boolean",
+            "default": true
+          },
+          "loop_start": {
+            "description": "Where the repeating section starts, in seconds. 0 if left out.",
+            "type": "number",
+            "default": 0
+          },
+          "loop_end": {
+            "description": "Where it ends, in seconds; 0 or left out, the recording's end.",
+            "type": "number",
+            "default": 0
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "kind",
+    "overrides"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "pack_path": {
+      "description": "A file's path in the packs, from a pack's root, with / between folders: not absolute, no .. (datapacks::Find; the game compares it ignoring case).",
+      "type": "string",
+      "pattern": "^(?![/\\\\])(?![A-Za-z]:)(?!(.*/)?\\.\\.(/|$))[^\\\\]+$",
+      "patternErrorMessage": "Should be a file's path in the packs, from a pack's root, with / between folders: not absolute, no .. (datapacks::Find; the game compares it ignoring case)."
+    },
+    "schema_version_2": {
+      "description": "The kind's schema version, 2 for every kind today (native_config::Kind, port/src/platform/native_config.hpp). A document of an older version is brought up to it as it is read; one of a later version is refused, saying so, and the next document is tried (docs/DOCUMENTS.md, \"Versions\").",
+      "const": 2
+    }
+  }
+}

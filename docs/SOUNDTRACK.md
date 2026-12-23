@@ -28,3 +28,29 @@ The PC port creates `soundtrack/soundtrack.json` on startup if it is missing and
 | `loop_end` | number | Optional end of the repeating section in seconds; `0` or omission means the end of the recording. |
 
 An override takes effect the next time its sequence starts. A sequence without an override, an invalid override, or a recording that cannot be decoded plays through the game's synthesizer. The port decodes each recording when first used and keeps its decoded samples in memory. `DC_AUDIO_TRACE=1` prints the original sequence filenames as they play.
+
+## From packs
+
+A pack can bring recordings of its own (2026-12-22): `gameplay/audio/music.json`, kind `music` (schema
+`tools/datapacks/schema/music.schema.json`), with the same `overrides` as above, each `file` a path in the packs (the
+highest-priority pack's file, as for every pack file), WAV, FLAC or Ogg Vorbis:
+
+```json
+{
+  "schema_version": 2,
+  "kind": "music",
+  "overrides": {
+    "e01a_a.sq": { "file": "music/norune.ogg", "loop_start": 12.5 }
+  }
+}
+```
+
+- Every pack's is read as the game starts (`sound::LoadPackMusic`), the lowest priority's first. A later pack's entry for a sequence
+  replaces an earlier one's, said as a conflict in the mod report (docs/DOCUMENTS.md, "What is reported").
+- A document with an entry that can't be used (a file no pack holds, a setting that isn't a number) is refused whole and said.
+- A pack's recordings play whatever Audio > Soundtrack says, as a pack's textures and models do: turning the pack off in the
+  launcher brings the game's music back. Under Custom, the player's own `soundtrack.json` wins wherever it names the same sequence.
+- They load on the same worker as the player's, never on a tick, and share its two recordings and 64 MiB. A recording is read and
+  decoded the first time its sequence starts, so that first time, and again once it has been pushed out by two others (a long
+  recording fills the 64 MiB alone), the game's own song plays in its place. A pack's recording is loaded once, whichever the option.
+

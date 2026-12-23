@@ -8,7 +8,8 @@ version 1 promises (docs/DOCUMENTS.md), with their manifests, loaded in this ord
 - `legacy`: the forms documents had before the IDs, which still read: dungeons and towns by number and bare name, an
   item table's rows by `item_no` alone and by `id` alone, a version 1 manifest.
 - `forms`: a custom item's, weapon's and attachment's own pictures and models, edits that only take away, a list by its
-  half, both clown halves, quest conditions on dungeons and requests, a manifest's incompatible pack.
+  half, both clown halves, quest conditions on dungeons and requests, a manifest's incompatible pack, music in place of a
+  sequence.
 - `bare`: a pack with no manifest.
 - `examples`: patches in each form, custom items, weapons, attachments, a species and quests
   (`tools/datapacks/tests/examples`, 1.0).

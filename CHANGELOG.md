@@ -10,6 +10,9 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Added
 
+- Mods: a pack can bring its own music: recordings (WAV, FLAC or Ogg Vorbis) that play in place of the game's songs, named in
+  `gameplay/audio/music.json`, whatever Audio, Soundtrack says; under Custom the player's own recordings still win. Two packs giving the
+  same song are reported in the launcher's Mods page. docs/SOUNDTRACK.md, "From packs".
 - Mods: a quest can show a pack's own UI scene in a conversation (a notice board, a menu), drawn in the game's own look, chosen with
   the pad or the mouse; its buttons and lists can move quests on, set flags, play sounds and open other scenes, and a UI theme of the
   pack's own can restyle its scenes. A pack's scene can also sit over play in towns and dungeons as part of the HUD (a quest tracker,
