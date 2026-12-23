@@ -122,7 +122,8 @@ A build with the game leaves the renderer's own tests out unless `-DNOKTUS_TESTS
 (2026-11-29) builds the game when it's configured again, with the compiler it has cached: pass `-DNOKTUS_GAME=OFF`, or start a new
 folder.
 
-The first configure downloads zstd 1.5.7 and simdjson 4.6.11 (which reads the standard motions back), so it needs the network once.
+The first configure downloads zstd 1.5.7 and simdjson 4.6.11 (which reads the standard motions back), and with the game Luau 0.740 (for
+packs' scripts, `cmake/Luau.cmake`), so it needs the network once.
 
 `noktus-convert` sets up the game's data on the command line, stage by stage, as the launcher does. `noktus-convert export-png` writes the
 textures back as PNG for modding, and `noktus-convert export-model` each model as a `.glb` for Blender (docs/MODEL_FRAMEWORK.md, "Exported

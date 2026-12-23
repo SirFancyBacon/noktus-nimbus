@@ -35,6 +35,8 @@ foreach(staged IN LISTS staged_dependencies)
 endforeach()
 # After the staged copies are named: it fetches as it's included.
 include(${CMAKE_SOURCE_DIR}/cmake/ChronicleFormats.cmake)
+# Luau for packs' scripts (cmake/Luau.cmake).
+include(${CMAKE_SOURCE_DIR}/cmake/Luau.cmake)
 kz_port_host_library(dc_host)
 get_target_property(dc_host_sources dc_host SOURCES)
 # Noktus draws the game (Noktus's step 13) and plays its sound (port/src/sound, the owner, 2026-11-21): Kazarov's renderer, its shaders, and its
@@ -153,7 +155,7 @@ add_library(dc_port OBJECT ${PORT_LIB_SOURCES} ${DC_SCE_SOURCES})
 set_source_files_properties(${PORT_DIR}/app/version.cpp PROPERTIES COMPILE_DEFINITIONS "DC_RELEASE_VERSION=\"${NOKTUS_RELEASE_VERSION}\"")
 # simdjson for the glTF extras fastgltf hands over as its objects (data/model_meshes.cpp): the copy fastgltf itself is built with.
 target_link_libraries(dc_port PRIVATE dc_options SDL3::SDL3 Vulkan::Vulkan nlohmann_json::nlohmann_json fastgltf::fastgltf simdjson::simdjson kz_port_headers
-    chronicle_zstd noktus_convert)
+    chronicle_zstd noktus_convert Luau.VM Luau.Compiler)
 # port/src, the generated headers, the header-only disc readers in tools/dcdata and the stb directories: captionfont.cpp
 # rasterizes with stb_truetype and platform/png_image.cpp decodes with stb_image, which Kazarov stages
 # (or fetches) for dc_host.
@@ -192,7 +194,7 @@ endif()
 function(dc_link_game target)
     target_sources(${target} PRIVATE $<TARGET_OBJECTS:dc_port> $<TARGET_OBJECTS:dc_ps2>)
     target_link_libraries(${target} PRIVATE noktus_vulkan noktus_audio dc_options dc_host kz_port_headers SDL3::SDL3 Vulkan::Vulkan fastgltf::fastgltf simdjson::simdjson
-        nlohmann_json::nlohmann_json chronicle_zstd noktus_convert)
+        nlohmann_json::nlohmann_json chronicle_zstd noktus_convert Luau.VM Luau.Compiler)
     target_include_directories(${target} PRIVATE ${PORT_DIR} ${CMAKE_SOURCE_DIR}/tools/dcdata)
     target_compile_options(${target} PRIVATE -Wall -Wno-mismatched-tags -Wno-unused-label
         -Wno-overloaded-virtual -Wno-unused-function)

@@ -144,7 +144,7 @@ starts:
 - each library a `FetchContent_Declare` names in the Kazarov module Chronicle
   includes (`cmake/KazarovPort.cmake`) or a module it includes (simdjson and
   fastgltf, for `KazarovGltf.cmake`), and in the repository's own
-  `cmake/ChronicleFormats.cmake` (zstd), as an archive in
+  `cmake/ChronicleFormats.cmake` (zstd) and `cmake/Luau.cmake` (Luau), as an archive in
   `flatpak-deps/<name>`, which `port/CMakeLists.txt` hands FetchContent as
   `FETCHCONTENT_SOURCE_DIR_<NAME>`. nlohmann/json, declared with
   `FIND_PACKAGE_ARGS`, is a module of its own and is found installed.

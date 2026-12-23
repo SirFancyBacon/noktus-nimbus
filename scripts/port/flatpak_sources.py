@@ -130,7 +130,7 @@ def main():
     parser.add_argument("--manifest", default="port/flatpak/io.github.sirfancybacon.noktus-nimbus.yml")
     parser.add_argument("--cmake", default="port/CMakeLists.txt")
     parser.add_argument("--includers", nargs="+", default=["port/CMakeLists.txt"])
-    parser.add_argument("--own", nargs="+", default=["cmake/ChronicleFormats.cmake"],
+    parser.add_argument("--own", nargs="+", default=["cmake/ChronicleFormats.cmake", "cmake/Luau.cmake"],
                         help="Chronicle's own CMake modules, which download the same ways Kazarov's do")
     options = parser.parse_args()
 
@@ -167,6 +167,13 @@ def main():
         directory = sorted(dirs)[0] if dirs else "<a KZ_PORT_VENDOR_DIRS directory>"
         problems.append("missing: %s (_kz_port_vendor in %s) is not staged at its hash. Add to the chronicle "
                         "module's sources:\n%s" % (vendor["file"], vendor["where"], file_entry(vendor, directory)))
+
+    # flatpak-builder tells how to unpack an archive by its name: one whose URL has no archive extension (codeload's) needs archive-type.
+    for source in sources:
+        if source.get("type") == "archive" and not source.get("archive-type") and \
+                not re.search(r"\.(tar\.gz|tgz|tar\.xz|tar\.bz2|tar|zip)$", source.get("url", "")):
+            problems.append("unknown format: %s has no archive extension, so flatpak-builder can't unpack it; add archive-type "
+                            "(tar-gzip, or zip for a /zip/ URL)" % source.get("url", "?"))
 
     declared = {f["sha256"] for f in fetches} | {v["sha256"] for v in vendored}
     for source in sources:

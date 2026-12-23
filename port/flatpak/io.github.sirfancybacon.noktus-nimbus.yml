@@ -97,7 +97,7 @@ modules:
       # names goes to flatpak-deps/<name>, which port/CMakeLists.txt hands FetchContent, and a single
       # file _kz_port_vendor takes goes to a KZ_PORT_VENDOR_DIRS directory. A Kazarov pin that adds or
       # bumps one needs it here too; scripts/port/flatpak_sources.py (CI) checks, and prints the entry.
-      # The repository's own cmake/ChronicleFormats.cmake downloads the same way (zstd), and is checked too.
+      # The repository's own cmake/ChronicleFormats.cmake (zstd) and cmake/Luau.cmake (Luau) download the same way, and are checked too.
       - type: archive
         url: https://codeload.github.com/simdjson/simdjson/tar.gz/refs/tags/v4.6.11
         sha256: 61d948fc24f0d793829ad658058e7597d064988a89b4607ea02e401a82df98ff
@@ -132,3 +132,8 @@ modules:
         url: https://github.com/facebook/zstd/releases/download/v1.5.7/zstd-1.5.7.tar.gz
         sha256: eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3
         dest: flatpak-deps/zstd
+      - type: archive
+        url: https://codeload.github.com/luau-lang/luau/tar.gz/refs/tags/0.740
+        sha256: 419f96e4ecf5a0dd415a2625ea7ea9dc8a407e86d64b25e00936302b25a7afbd
+        archive-type: tar-gzip
+        dest: flatpak-deps/luau
