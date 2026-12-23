@@ -30,7 +30,9 @@ struct MossPlace {
     float edge = 0.0f;
 };
 
-/** A kind of crown: the picture its cards show (as packs name pictures), the region of it that's the crown (u0, v0, u1, v1), its model. */
+/** A kind of crown: the picture its cards show (as packs name pictures), the region of it that's the crown (u0, v0, u1, v1), its model. The
+ *  model framework's stand-in rule (data/stand_ins.hpp: picture, region, model, only_joining, by_corners, each_card, poles), as this engine
+ *  takes it, with the plants' own fields after. */
 struct Rule {
     std::string          picture;
     std::array<float, 4> region{};

@@ -111,8 +111,9 @@ the data's path).
   which the game reads from the later alone (not a patch or a `lang/` file, read from every pack, nor a file the game
   never reads: one at a pack's root, as its manifest, README or licence, or a `.md` or `.txt` note); a field of an item
   table two packs' patches set otherwise; a list, or a dungeon's chance, one pack's patch replaces after another pack's
-  changed it (adding to or taking from it builds on it instead); and a build-up link another pack set. A pack changing
-  the game's own data, or its own (one of its custom weapons' links, say), isn't a conflict.
+  changed it (adding to or taking from it builds on it instead); a build-up link another pack set; and a region of a
+  picture two packs' documents stand models in for (docs/MODEL_FRAMEWORK.md, "Stand-ins"), where the kind read first keeps it. A
+  pack changing the game's own data, or its own (one of its custom weapons' links, say), isn't a conflict.
 
 As the game starts it writes all of it (what it finds later in a run is in its log only), with the packs that weren't loaded ("Packs" above), to
 `mod_report.json` in the save folder, and the launcher's Mods page shows it from the last start:

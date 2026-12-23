@@ -18,14 +18,14 @@
         "type": "object",
         "properties": {
           "picture": {
-            "description": "The picture the crown's cards show, by its first level's path without its extension, as packs name pictures (export-png).",
+            "description": "The picture the cards it stands in for show, by its first level's path without its extension, as packs name pictures (export-png). The model framework's stand-in rule (data::stand_ins::Read, docs/MODEL_FRAMEWORK.md \"Stand-ins\").",
             "type": "string",
             "pattern": "^[^\\\\:]+$",
             "minLength": 1,
-            "patternErrorMessage": "Should be the picture the crown's cards show, by its first level's path without its extension, as packs name pictures (export-png)."
+            "patternErrorMessage": "Should be the picture the cards it stands in for show, by its first level's path without its extension, as packs name pictures (export-png). The model framework's stand-in rule (data::stand_ins::Read, docs/MODEL_FRAMEWORK.md \"Stand-ins\")."
           },
           "region": {
-            "description": "The crown's region of the picture, u0, v0, u1, v1 from 0 to 1 (v down the picture), its first corner before its second: a card whose every corner lies within it (a few texels' slack) is the crown's. One picture may hold several crowns; their regions don't overlap.",
+            "description": "The region of the picture it stands in for, u0, v0, u1, v1 from 0 to 1 (v down the picture), its first corner before its second: a card whose every corner lies within it (a few texels' slack) is the rule's. One picture may hold several rules' regions; they don't overlap, within one document (refused whole) or across documents of kinds built on the stand-in rule (the kind read later has its rule left out: a conflict between two packs, a problem within one pack or against the data's own).",
             "type": "array",
             "minItems": 4,
             "maxItems": 4,
@@ -42,17 +42,17 @@
             "patternErrorMessage": "Should be the generated crown, a glTF from the data's root (a pack's): its nearest level the node \"lod0\", fitted to each tree's cards (its box onto theirs, +y up); \"lod1\", where it has one, in Georama's view once the crown is narrower than an eighth of its distance; \"lod0_limbs\" and \"lod1_limbs\", its limbs where the tree's own trunk isn't found; \"lobe\" nodes (translation its middle, scale its size) for limbs grown from the trunk, in lod0_limbs' material; a \"hub\" node where a palm's crown sets on its trunk's top, and with it a \"spread\" node (scale a factor) for the crown fitted that many times as large as the cards' box; a \"round\" node, on one flat card (a billboard) fitted to the card's width across both ways. docs/VEGETATION.md."
           },
           "only_joining": {
-            "description": "Its cards taken only where they join another rule's cards in one plant (a palm's curling fronds, where the same picture also makes a ground fern); a plant only of such cards is left as the game's. False if left out.",
+            "description": "Its cards taken only where they join another rule's cards in one group, a plant (a palm's curling fronds, where the same picture also makes a ground fern); a group only of such cards is left as the game's. False if left out.",
             "type": "boolean",
             "default": false
           },
           "by_corners": {
-            "description": "Its plants its cards joined by their corners (a palm's crown, its fronds one piece meeting at its hub), not those whose boxes overlap, so palms whose fronds reach into each other stay apart, each on its own trunk; an only_joining rule's card over such plants (a curling frond under a crown) joins the one whose middle is nearest. Not with only_joining, each_card, poles, trunk, rock, bark, overgrown or mat. False if left out.",
+            "description": "Its groups its cards joined by their corners, each a model fitted to it (a palm's crown, its fronds one piece meeting at its hub), not those whose boxes overlap, so palms whose fronds reach into each other stay apart, each on its own trunk; an only_joining rule's card over such plants (a curling frond under a crown) joins the one whose middle is nearest. Not with only_joining, each_card or poles, nor vegetation's trunk, rock, bark, overgrown, mat or fringe. False if left out.",
             "type": "boolean",
             "default": false
           },
           "each_card": {
-            "description": "Each of its cards a plant of its own: the model (its own unit up y from 0 to 1 from its origin) laid along the card, from its low v's end to its high v's, its x across the card against the way u grows and its z (x cross y) out of the face the card's picture reads from, scaled alike to the card's length (a strand: a vine, a moss garland, an ivy patch; a chain of cards reads as one strand). A model with \"rail\" and \"post\" nodes (a fence the game draws flat) makes each card poles instead, as a poles rule lays its model: each rail along the card at its translation's x of the way across from the card's low u edge, each post across it at its y of the way along, as thick as its scale of the card's width; a \"sag\" node (a rope railing drawn as a card of a hanging rope) a rope hung from the card's high v end's corners down through its translation's x of the way to its low v end's middle, as thick. All of a piece's drawn as one mesh. False if left out.",
+            "description": "Each of its cards a model of its own, not fitted to a group: the model (its own unit up y from 0 to 1 from its origin) laid along the card, from its low v's end to its high v's, its x across the card against the way u grows and its z (x cross y) out of the face the card's picture reads from, scaled alike to the card's length (a strand: a vine, a moss garland, an ivy patch; a chain of cards reads as one strand). A model with \"rail\" and \"post\" nodes (a fence the game draws flat) makes each card poles instead, as a poles rule lays its model: each rail along the card at its translation's x of the way across from the card's low u edge, each post across it at its y of the way along, as thick as its scale of the card's width; a \"sag\" node (a rope railing drawn as a card of a hanging rope) a rope hung from the card's high v end's corners down through its translation's x of the way to its low v end's middle, as thick. All of a piece's drawn as one mesh. False if left out.",
             "type": "boolean",
             "default": false
           },

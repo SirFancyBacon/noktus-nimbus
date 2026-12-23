@@ -4,13 +4,16 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <array>
 #include <format>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "crowns.hpp"
+#include "data/stand_ins.hpp"
 #include "platform/native_config.hpp"
 
 namespace dc::world::vegetation {
@@ -22,6 +25,9 @@ namespace {
 
 constexpr const char         *kPath = "visuals/vegetation.json";
 constexpr native_config::Kind kKind{.name = "vegetation"};
+
+// A row's fields that are the plants' own, beside the stand-in rule's (data::stand_ins::kFields).
+constexpr std::array<std::string_view, 7> kOwnFields = {"trunk", "rock", "bark", "moss", "overgrown", "mat", "fringe"};
 
 std::string Text(const Json &row, const char *key) {
     const Json &value = native_config::At(row, key);
@@ -35,64 +41,22 @@ std::string Text(const Json &row, const char *key) {
 
 void Load() {
     std::vector<game::crowns::Rule> crowns;
+    bool                            read_one = false;
     native_config::Read(kPath, kKind, [&](const Json &document) {
-        std::vector<game::crowns::Rule> read;
+        std::vector<game::crowns::Rule>    read;
+        std::vector<data::stand_ins::Rule> stood;
         if (document.contains("crowns")) {
             for (const Json &row : native_config::Array(document, "crowns")) {
-                game::crowns::Rule rule;
-                rule.picture = Text(row, "picture");
-                rule.model = Text(row, "model");
-                const Json &region = native_config::At(row, "region");
-                if (!region.is_array() || region.size() != 4) {
-                    throw std::runtime_error(std::format("{}: region must be four numbers, u0, v0, u1, v1", rule.picture));
-                }
-                for (std::size_t i = 0; i < 4; i++) {
-                    rule.region[i] = native_config::Float(region[i]);
-                }
-                if (!(rule.region[0] >= 0.0f && rule.region[0] < rule.region[2] && rule.region[2] <= 1.0f && rule.region[1] >= 0.0f &&
-                      rule.region[1] < rule.region[3] && rule.region[3] <= 1.0f)) {
-                    throw std::runtime_error(std::format("{}: region must lie within the picture, its first corner before its second", rule.picture));
-                }
-                if (std::ranges::any_of(read, [&](const game::crowns::Rule &other) {
-                        return other.picture == rule.picture && other.region[0] < rule.region[2] && rule.region[0] < other.region[2] &&
-                               other.region[1] < rule.region[3] && rule.region[1] < other.region[3];
-                    })) {
-                    throw std::runtime_error(std::format("{}: two crowns' regions overlap", rule.picture));
-                }
-                if (row.contains("only_joining")) {
-                    const Json &joining = native_config::At(row, "only_joining");
-                    if (!joining.is_boolean()) {
-                        throw std::runtime_error(std::format("{}: only_joining must be true or false", rule.picture));
-                    }
-                    rule.only_joining = joining.get<bool>();
-                }
-                if (row.contains("by_corners")) {
-                    const Json &corners = native_config::At(row, "by_corners");
-                    if (!corners.is_boolean()) {
-                        throw std::runtime_error(std::format("{}: by_corners must be true or false", rule.picture));
-                    }
-                    rule.by_corners = corners.get<bool>();
-                    if (rule.by_corners && rule.only_joining) {
-                        throw std::runtime_error(std::format("{}: a rule is by_corners or only_joining, not both", rule.picture));
-                    }
-                }
-                if (row.contains("each_card")) {
-                    const Json &each = native_config::At(row, "each_card");
-                    if (!each.is_boolean()) {
-                        throw std::runtime_error(std::format("{}: each_card must be true or false", rule.picture));
-                    }
-                    rule.each_card = each.get<bool>();
-                }
-                if (row.contains("poles")) {
-                    const Json &poles = native_config::At(row, "poles");
-                    if (!poles.is_boolean()) {
-                        throw std::runtime_error(std::format("{}: poles must be true or false", rule.picture));
-                    }
-                    rule.poles = poles.get<bool>();
-                    if (rule.poles && rule.each_card) {
-                        throw std::runtime_error(std::format("{}: a rule is each_card or poles, not both", rule.picture));
-                    }
-                }
+                // The model framework's stand-in rule (data/stand_ins.hpp): which cards, what model, how it's laid; then the plants' own.
+                const data::stand_ins::Rule stand_in = data::stand_ins::Read(row);
+                game::crowns::Rule          rule;
+                rule.picture = stand_in.picture;
+                rule.region = stand_in.region;
+                rule.model = stand_in.model;
+                rule.only_joining = stand_in.only_joining;
+                rule.by_corners = stand_in.by_corners;
+                rule.each_card = stand_in.each_card;
+                rule.poles = stand_in.poles;
                 if (row.contains("trunk")) {
                     const Json &trunk = native_config::At(row, "trunk");
                     if (!trunk.is_boolean()) {
@@ -177,13 +141,32 @@ void Load() {
                 if (rule.by_corners && (rule.each_card || rule.poles || rule.trunk || rule.rock || rule.bark || rule.overgrown || rule.mat || rule.fringe)) {
                     throw std::runtime_error(std::format("{}: by_corners is a crown's, not with each_card, poles, trunk, rock, bark, overgrown, mat or fringe", rule.picture));
                 }
-                native_config::NoteUnknown(row, {"picture", "region", "model", "only_joining", "by_corners", "each_card", "poles", "trunk", "rock", "bark", "moss", "overgrown", "mat", "fringe"}, "crowns.");
+                native_config::NoteUnknown(
+                    row,
+                    [](std::string_view name) {
+                        return data::stand_ins::IsField(name) ||
+                               std::ranges::find(kOwnFields, name) != kOwnFields.end();
+                    },
+                    "crowns.");
                 read.push_back(std::move(rule));
+                stood.push_back(stand_in);
             }
         }
+        data::stand_ins::CheckOverlaps(stood);
         native_config::NoteUnknown(document, {"schema_version", "kind", "crowns"});
-        crowns = std::move(read);
+        // Used from here: its regions claimed, a rule over one another kind's document already stands in for left out.
+        const std::vector<bool> kept = data::stand_ins::Claim(kKind.name, native_config::Current(), stood);
+        crowns.clear();
+        for (std::size_t i = 0; i < read.size(); i++) {
+            if (kept[i]) {
+                crowns.push_back(std::move(read[i]));
+            }
+        }
+        read_one = true;
     });
+    if (!read_one) {
+        data::stand_ins::Claim(kKind.name, {}, {});
+    }
     game::crowns::SetRules(std::move(crowns));
 }
 

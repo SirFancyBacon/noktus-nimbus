@@ -636,6 +636,44 @@ ambient (characters had no occlusion in either before). On the PAL disc 910 mode
 million vertices, about 2 s more of the model stage. Baked in the rest pose: what a pose brings together (an arm against the body) is the
 screen's to darken.
 
+### Stand-ins
+
+The game draws much of its scenery as flat cut-out cards: trees' crowns, vines, fences, chains. A **stand-in rule** says that where the game
+draws one region of one of its pictures on cards, a pack's model is drawn in their place (2026-12-22, the owner's of 2026-12-10). It is
+shared: every document kind that stands models in for the game's cards builds its rows on it, adding fields of its own after. Today one
+kind does, `vegetation` (docs/VEGETATION.md, "The document"); kinds for fences, railings, signs and other props are to follow on the same
+rule.
+
+A rule's fields (`data/stand_ins.hpp`; the schemas' shared piece, `STAND_IN_FIELDS` in `tools/datapacks/build_schemas.py`):
+
+- `picture`: the picture the cards show, as packs name pictures (its first level's path without its extension, as `export-png` writes it).
+- `region`: u0, v0, u1, v1 of the picture, from 0 to 1, v down it, its first corner before its second. A card whose every corner lies
+  within it, give or take a few texels (the game's padding), is the rule's.
+- `model`: a glTF from the data's root (a pack's own), +y up, its nearest level the node `lod0` and the next, where it has one, `lod1`.
+- How the model is laid, each false if left out:
+  - none of them: the rule's cards are grouped (those whose boxes overlap) and the model fitted to each group, its box onto theirs;
+  - `by_corners`: the groups are cards joined by their corners instead, so groups reaching into each other stay apart (a palm's
+    fronds meeting at its hub);
+  - `only_joining`: its cards are taken only where they join another rule's in one group; a group only of them stays the game's;
+  - `each_card`: the model laid along each card, from its low v's end to its high v's (a strand, a rope, a chain), the markers `hangs`,
+    `wraps`, `rail`, `post` and `sag` saying how;
+  - `poles`: the model, a log of radius 1 round y, laid along each part (triangles joined by their corners) as thick as the part is
+    across (a fence's rails and posts).
+
+  `by_corners` doesn't go with `only_joining`, `each_card` or `poles`, nor `each_card` with `poles`. A kind's own ways of making a part
+  (vegetation's `trunk`, `rock`, `bark`, `overgrown`, `mat` and `fringe`) are its own fields, not the rule's.
+
+**Claims.** Two rules of one document whose regions of one picture overlap refuse the document. Across documents, each kind's rules claim
+their regions as the document is used (`data::stand_ins::Claim`). A rule over a region a document of another kind already claims is left
+out and said: a conflict in the mod report where the two documents are in different packs, named by the kept one, its model last in the
+values; a problem otherwise (one pack's own documents, or the data's). Kinds are read one after another at start-up, so the first read
+keeps the region, whatever the packs' order (**To verify** with the owner before a second kind ships: whether the pack later in the load
+order should win, as elsewhere). A kind holds one document's claims, as a kind a pack replaces whole has; a kind every pack patches would
+need its claims kept by document. Claims are taken once, as the documents load at start-up.
+
+The models are drawn by the plants' engine for now (`game::crowns`, docs/VEGETATION.md), which takes each rule with the plants' own
+fields. **To verify** when the second kind is built: whether it joins that engine or the engine moves to the model framework.
+
 ---
 
 ## 7. What lives where

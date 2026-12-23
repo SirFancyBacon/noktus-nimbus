@@ -47,6 +47,7 @@ from then on: it shows the last start's, so start the game again after changing 
 | Quality of Life switches | docs/QOL.md |
 | Textures (any size, up to eight times the detail) | docs/PC.md, "Game data" (a datapack replaces a texture's picture) |
 | Models (standard glTF) | docs/MODEL_FRAMEWORK.md, section 6 |
+| Models drawn in place of the game's flat cut-out cards (trees, vines, fences) | docs/MODEL_FRAMEWORK.md, "Stand-ins"; docs/VEGETATION.md |
 | Animations: a model's actions edited in its export | docs/STANDARD_MOTIONS.md, section 6 |
 | Characters' attacks: the frames their hits are live, the spheres' size, their shots, sounds, trails, lunges, shakes and wear | docs/COMBAT_ACTIONS.md |
 | Monsters' spheres: what they hit with, are hit on, block with (an export of the game's own to start from) | docs/COMBAT_ACTIONS.md, "Monsters" |
