@@ -136,8 +136,9 @@ def place_ref(what, ids, description):
     }
 
 
-def list_edit(items, description, most=None, least=None):
-    """A list a patch changes (native_config::EditList): a list replaces it; an object adds to and takes from it."""
+def list_edit(items, description, most=None, least=None, remove=None):
+    """A list a patch changes (native_config::EditList): a list replaces it; an object adds to and takes from it (remove's entries
+    remove's own form where it differs)."""
     whole = {"type": "array", "items": items}
     if most is not None:
         whole["maxItems"] = most
@@ -147,7 +148,7 @@ def list_edit(items, description, most=None, least=None):
         "description": description + " Given as a list, it replaces the one before; as an object, \"remove\" takes away every copy of each entry it names, then \"add\" puts its entries at the end, so packs adding to one list all keep theirs (docs/DOCUMENTS.md, \"Patches\").",
         "anyOf": [
             whole,
-            {"type": "object", "properties": {"add": {"type": "array", "items": items}, "remove": {"type": "array", "items": items}}, "additionalProperties": False},
+            {"type": "object", "properties": {"add": {"type": "array", "items": items}, "remove": {"type": "array", "items": remove or items}}, "additionalProperties": False},
         ],
     }
 
@@ -206,6 +207,16 @@ DEFS = {
     "model_file": {
         "description": "A glTF in the packs, .glb or .gltf, drawn on its base's model's frames (item::ParsePackModel, docs/ITEM_FRAMEWORK.md \"Custom models\"). A path no pack holds refuses the document.",
         "allOf": [{"$ref": "#/$defs/pack_path"}, {"pattern": "\\.([gG][lL][bB]|[gG][lL][tT][fF])$", "patternErrorMessage": "Should end in .glb or .gltf"}],
+    },
+    "static_when": {
+        "description": "A document's own condition, checked as it's read: which packs are loaded, and all, any and not of that. One not met leaves the document out without a report, so a lower one is used instead (native_config::Holds; docs/DOCUMENTS.md, \"Conditions\").",
+        "type": "object", "minProperties": 1, "maxProperties": 1, "additionalProperties": False,
+        "properties": {
+            "pack_loaded": {"description": "A pack is loaded, by its manifest's id (else its folder's name).", "type": "string", "minLength": 1},
+            "all": {"description": "Every condition holds.", "type": "array", "items": {"$ref": "#/$defs/static_when"}},
+            "any": {"description": "One condition holds.", "type": "array", "items": {"$ref": "#/$defs/static_when"}},
+            "not": {"$ref": "#/$defs/static_when", "description": "The condition does not hold."},
+        },
     },
     "tag_ref": {
         "description": "A tag, #namespace:name, standing for its members in their order (tags::Expand, docs/DOCUMENTS.md \"Tags\"); the game's own items' traits are #vanilla:trait/<trait>.",
@@ -270,7 +281,8 @@ def document(kind, title, description, body, defs=None, file_kind=None):
 def gameplay(kind, title, description, properties, required, defs=None, extra=None):
     body = {
         "type": "object",
-        "properties": {"schema_version": {"$ref": "#/$defs/schema_version_2"}, "kind": {"description": f"Must be {kind} (native_config::Read, ReadEach).", "const": kind}, **properties},
+        "properties": {"schema_version": {"$ref": "#/$defs/schema_version_2"}, "kind": {"description": f"Must be {kind} (native_config::Read, ReadEach).", "const": kind},
+                       "when": {"$ref": "#/$defs/static_when"}, **properties},
         "required": ["schema_version", "kind", *required],
         "additionalProperties": False,
     }
@@ -866,10 +878,66 @@ add(gameplay(
     ["monsters"], defs=MONSTER_DEFS,
 ))
 
+def obj(properties, required, description=""):
+    schema = {"type": "object", "properties": properties, "required": required, "additionalProperties": False}
+    if description:
+        schema["description"] = description
+    return schema
+
+
+CONDITIONS = {
+    "at_stage": {"$ref": "#/$defs/stage_name", "description": "The quest is at this stage."},
+    "at_stages": {"description": "The quest is at one of these stages.", "type": "array", "items": {"$ref": "#/$defs/stage_name"}},
+    "has_item": {"description": "The player carries the item (count, 1 if left out).", "anyOf": [{"$ref": "#/$defs/item_id"}, obj({"item": {"$ref": "#/$defs/item_id"}, "count": INT32}, ["item"])]},
+    "has_item_with": {"description": "Items with the trait between them (count, 1 if left out).", "anyOf": [{"$ref": "#/$defs/trait"}, obj({"trait": {"$ref": "#/$defs/trait"}, "count": INT32}, ["trait"])]},
+    "has_money": {**INT32, "description": "The player has this much money."},
+    "floor_reached": {**obj({"dungeon": {"$ref": "#/$defs/dungeon"}, "floor": {**INT32, "description": "0 if left out."}}, ["dungeon"]), "description": "The floor has been reached."},
+    "dungeon_started": {"$ref": "#/$defs/dungeon", "description": "The dungeon has been entered."},
+    "game_flag": {**INT32, "description": "The game flag is set."},
+    "game_number_at_least": obj({"slot": INT32, "value": INT32}, ["slot", "value"]),
+    "map_flag": obj({"map": INT32, "flag": INT32}, ["map", "flag"]),
+    "part_placed": obj({"town": {"$ref": "#/$defs/town"}, "part": INT32}, ["town", "part"]),
+    "part_complete": obj({"town": {"$ref": "#/$defs/town"}, "part": INT32}, ["town", "part"]),
+    "event_done": obj({"town": {"$ref": "#/$defs/town"}, "part": INT32}, ["town", "part"]),
+    "request_met": obj({"town": {"$ref": "#/$defs/town"}, "request": INT32}, ["town", "request"]),
+    "villager_home": obj({"town": {"$ref": "#/$defs/town"}, "villager": INT32}, ["town", "villager"]),
+    "party_member": {"description": "The character is in the party: a name or 0 to 5.", "anyOf": [{"enum": CHARACTERS}, {"type": "integer", "minimum": 0, "maximum": 5}]},
+    "var_at_least": obj({"var": {"type": "string"}, "value": INT32}, ["var", "value"]),
+    "caught_a_fish": {"description": "The player has caught a fish in this save. Must be true.", "const": True},
+    "pack_loaded": {"description": "A pack is loaded, by its manifest's id (else its folder's name); known as the documents are read.", "type": "string", "minLength": 1},
+    "party_size_at_least": {"description": "At least this many have joined the party, 1 to 6.", "type": "integer", "minimum": 1, "maximum": 6},
+    "in_dungeon": {"description": "The dungeon being played is this one, or one of these.", "anyOf": [{"$ref": "#/$defs/dungeon"}, {"type": "array", "items": {"$ref": "#/$defs/dungeon"}, "minItems": 1}]},
+    "floor_between": {**obj({"from": {"type": "integer", "minimum": 1}, "to": {"type": "integer", "minimum": 1}}, ["from", "to"]), "description": "A floor from `from` to `to`, counted from 1 as the floor select counts them, is being played."},
+    "all": {"description": "Every condition holds.", "type": "array", "items": {"$ref": "#/$defs/condition"}},
+    "any": {"description": "One condition holds.", "type": "array", "items": {"$ref": "#/$defs/condition"}},
+    "not": {"$ref": "#/$defs/condition", "description": "The condition does not hold."},
+}
+
+# A quest's own conditions, which another kind's document can't name (quest::ParseWorldCondition).
+QUEST_ONLY = ("at_stage", "at_stages", "var_at_least")
+# The quests' conditions for another kind's document (docs/DOCUMENTS.md, "Conditions"), checked as the game reads it.
+WORLD_DEFS = {
+    "trait": {"description": "An item trait (Parser::ParseCondition), or a tag of items (#namespace:name), its items counted together.",
+              "anyOf": [{"enum": ["fish", "bait", "rod", "key_item", "quest_item", "dungeon_key"]}, {"$ref": "#/$defs/tag_ref"}]},
+    "world_condition": {
+        "description": "A condition in the quests' vocabulary but a quest's own (at_stage, at_stages, var_at_least): an object with one member (quest::ParseWorldCondition).",
+        "type": "object", "minProperties": 1, "maxProperties": 1, "additionalProperties": False,
+        "properties": {name: ({**value, "items": {"$ref": "#/$defs/world_condition"}} if name in ("all", "any") else
+                              {"$ref": "#/$defs/world_condition", "description": value["description"]} if name == "not" else value)
+                       for name, value in CONDITIONS.items() if name not in QUEST_ONLY},
+    },
+}
+
+
 # ---- dungeon_loot (port/src/dungeon/loot.cpp) ----
 
 ITEM_LIST = {"type": "array", "items": {"$ref": "#/$defs/item_or_tag"}}
 LOOT_DEFS = {
+    **WORLD_DEFS,
+    "chest_entry": {"description": "An item's ID or a tag of items; or {\"item\": ..., \"when\": ...}, drawn only while its condition holds, checked as the box draws (docs/DUNGEON.md, \"Loot\"; dungeon::Holds).",
+                    "anyOf": [{"$ref": "#/$defs/item_or_tag"},
+                              {"type": "object", "properties": {"item": {"$ref": "#/$defs/item_or_tag"}, "when": {"$ref": "#/$defs/world_condition"}},
+                               "required": ["item", "when"], "additionalProperties": False}]},
     "chests": {
         "description": "The lists a treasure box draws from, at most 4 (Reader::Chests). A floor's own list wins over its half's.",
         "type": "array",
@@ -878,7 +946,7 @@ LOOT_DEFS = {
             "type": "object",
             "properties": {
                 "floor": {"description": "\"lower\" (before floorNum's midpoint), \"upper\" (from it on), or a floor counted from 1, below 255.", "anyOf": [{"enum": ["lower", "upper"]}, {"type": "integer", "minimum": 1, "maximum": 254}]},
-                "items": {**ITEM_LIST, "description": "Item IDs, at most 128. An ID no loaded item has is reported and left out.", "maxItems": 128},
+                "items": {"type": "array", "items": {"$ref": "#/$defs/chest_entry"}, "description": "Item IDs, at most 128. An ID no loaded item has is reported and left out.", "maxItems": 128},
             },
             "required": ["floor", "items"],
             "additionalProperties": False,
@@ -903,7 +971,7 @@ LOOT_DEFS = {
         "anyOf": [
             {"$ref": "#/$defs/chests"},
             {"type": "object", "propertyNames": {"description": "\"lower\", \"upper\" or a floor from 1 to 254 (Reader::ChestFloor).", "pattern": "^(lower|upper|[1-9][0-9]?|1[0-9]{2}|2[0-4][0-9]|25[0-4])$"},
-             "additionalProperties": list_edit({"$ref": "#/$defs/item_or_tag"}, "The floor's list, at most 128 items.", 128)},
+             "additionalProperties": list_edit({"$ref": "#/$defs/chest_entry"}, "The floor's list, at most 128 items.", 128, remove={"$ref": "#/$defs/item_or_tag"})},
         ],
     },
     "patch_clown": {
@@ -1149,36 +1217,7 @@ STAGE_NAME = {"description": "One of the quest's stages (Parser::Stage).", "type
 COLOR = {"description": "The choice's colour; white if left out (Parser::Color).", "enum": ["white", "yellow", "cyan", "green", "gold", "grey", "highlight"], "default": "white"}
 
 
-def obj(properties, required, description=""):
-    schema = {"type": "object", "properties": properties, "required": required, "additionalProperties": False}
-    if description:
-        schema["description"] = description
-    return schema
 
-
-CONDITIONS = {
-    "at_stage": {"$ref": "#/$defs/stage_name", "description": "The quest is at this stage."},
-    "at_stages": {"description": "The quest is at one of these stages.", "type": "array", "items": {"$ref": "#/$defs/stage_name"}},
-    "has_item": {"description": "The player carries the item (count, 1 if left out).", "anyOf": [{"$ref": "#/$defs/item_id"}, obj({"item": {"$ref": "#/$defs/item_id"}, "count": INT32}, ["item"])]},
-    "has_item_with": {"description": "Items with the trait between them (count, 1 if left out).", "anyOf": [{"$ref": "#/$defs/trait"}, obj({"trait": {"$ref": "#/$defs/trait"}, "count": INT32}, ["trait"])]},
-    "has_money": {**INT32, "description": "The player has this much money."},
-    "floor_reached": {**obj({"dungeon": {"$ref": "#/$defs/dungeon"}, "floor": {**INT32, "description": "0 if left out."}}, ["dungeon"]), "description": "The floor has been reached."},
-    "dungeon_started": {"$ref": "#/$defs/dungeon", "description": "The dungeon has been entered."},
-    "game_flag": {**INT32, "description": "The game flag is set."},
-    "game_number_at_least": obj({"slot": INT32, "value": INT32}, ["slot", "value"]),
-    "map_flag": obj({"map": INT32, "flag": INT32}, ["map", "flag"]),
-    "part_placed": obj({"town": {"$ref": "#/$defs/town"}, "part": INT32}, ["town", "part"]),
-    "part_complete": obj({"town": {"$ref": "#/$defs/town"}, "part": INT32}, ["town", "part"]),
-    "event_done": obj({"town": {"$ref": "#/$defs/town"}, "part": INT32}, ["town", "part"]),
-    "request_met": obj({"town": {"$ref": "#/$defs/town"}, "request": INT32}, ["town", "request"]),
-    "villager_home": obj({"town": {"$ref": "#/$defs/town"}, "villager": INT32}, ["town", "villager"]),
-    "party_member": {"description": "The character is in the party: a name or 0 to 5.", "anyOf": [{"enum": CHARACTERS}, {"type": "integer", "minimum": 0, "maximum": 5}]},
-    "var_at_least": obj({"var": {"type": "string"}, "value": INT32}, ["var", "value"]),
-    "caught_a_fish": {"description": "The player has caught a fish in this save. Must be true.", "const": True},
-    "all": {"description": "Every condition holds.", "type": "array", "items": {"$ref": "#/$defs/condition"}},
-    "any": {"description": "One condition holds.", "type": "array", "items": {"$ref": "#/$defs/condition"}},
-    "not": {"$ref": "#/$defs/condition", "description": "The condition does not hold."},
-}
 
 
 def chain(cases, last):
@@ -1936,7 +1975,6 @@ add(document("soundtrack", "Noktus custom soundtrack",
         "required": ["version", "overrides"],
         "additionalProperties": False,
     }))
-
 add(gameplay(
     "music", "Noktus pack music",
     "gameplay/audio/music.json: recordings a pack plays in place of the game's sequences, by their file names (sound::LoadPackMusic, port/src/sound/soundtrack.cpp; docs/SOUNDTRACK.md, \"From packs\"). Every pack's is read, the lowest priority's first; a later pack's entry for a sequence replaces an earlier one's, said as a conflict. They play whatever Audio, Soundtrack says; under Custom the player's own soundtrack.json wins where it names the same sequence. A document with an entry that can't be used is refused whole.",

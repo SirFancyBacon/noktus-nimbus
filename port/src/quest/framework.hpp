@@ -171,6 +171,15 @@ public:
     virtual int PartySize() const = 0;
 
     /**
+     * The dungeon being played (0 the Divine Beast Cave), or -1 outside one.
+     */
+    virtual int Dungeon() const { return -1; }
+    /**
+     * The floor being played, counted from 1 as the floor select counts them, or -1 outside a dungeon.
+     */
+    virtual int Floor() const { return -1; }
+
+    /**
      * Line message of the town's villager message file, the one the NPCs' own conversations come
      * from, as GameTextDecode writes it; empty where the file has no such line.
      */
@@ -353,6 +362,11 @@ Condition VillagerHome(int town, int villager);
 Condition PartyMember(int chara);
 Condition EventDone(int town, int part);
 Condition VarAtLeast(std::string_view name, int value);
+Condition PartySizeAtLeast(int count);
+/** The dungeon being played is one of these. */
+Condition InDungeon(std::vector<int> dungeons);
+/** A dungeon's floor from first to last (from 1) is being played. */
+Condition FloorBetween(int first, int last);
 Condition All(std::vector<Condition> conditions);
 Condition Any(std::vector<Condition> conditions);
 Condition Not(Condition condition);

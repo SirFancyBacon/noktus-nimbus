@@ -2,6 +2,7 @@
 
 #include <nlohmann/json_fwd.hpp>
 
+#include <functional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -25,6 +26,13 @@ void LoadDocuments();
  * Registers the quests LoadDocuments read, in ID order, each one's counters following the game from then on.
  */
 void RegisterDocuments();
+
+/**
+ * A condition in the quests' vocabulary (docs/QUEST_FRAMEWORK.md, section 3) for another kind's document (docs/DOCUMENTS.md,
+ * "Conditions"): all of it but a quest's own (at_stage, at_stages, var_at_least). Throws std::runtime_error, naming where, for one that
+ * can't be used. It holds as the game holds it (quest::Game()), checked each time it's asked; with no game, it doesn't.
+ */
+std::function<bool()> ParseWorldCondition(const nlohmann::json &value, const std::string &where);
 
 /**
  * Registers one quest document and starts its counters; throws std::runtime_error, registering nothing,

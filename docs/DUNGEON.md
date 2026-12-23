@@ -33,6 +33,20 @@ the dungeon's chances.
 { "dungeon": "vanilla:sun_and_moon_temple", "chests": { "lower": { "add": ["mypack:frost_blade"] }, "5": ["vanilla:cheese"] } }
 ```
 
+**An entry with a condition** (2026-12-22): a box list's entry may be `{"item": ..., "when": ...}`, its item (or a tag's
+items) drawn only while the condition holds, checked each time a box draws (`dungeon::Holds`, in `PresetSmallItemNo_Get`),
+in the quests' vocabulary but for a quest's own conditions (docs/DOCUMENTS.md, "Conditions"):
+
+```json
+{ "dungeon": "vanilla:wise_owl_forest", "chests": { "lower": { "add": [{ "item": "mypack:owl_charm", "when": { "game_flag": 120 } }] } } }
+```
+
+Such an entry is one more entry of the list, beside its items: while its condition holds a box may draw it, so an item
+listed plainly and with a condition is drawn twice as often then, and the plain copy is never held back. A list given whole
+replaces its conditioned entries with it; an edit's `add` puts its conditioned entries after the rest; `remove` names items
+alone, and takes every entry of each, conditioned or not. They count towards the list's most as items do. The clown's offers
+take no conditions.
+
 A patch that cannot be used is reported and left out whole; an item ID no loaded item has is reported and left out of
 its list. Where items may lie on each map part, and how many floors a dungeon has, stay compiled.
 

@@ -10,6 +10,9 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Added
 
+- Mods: conditions beyond quests. Any document can say when it applies (`"when": {"pack_loaded": "otherpack"}`), and a dungeon's box
+  list entry can be drawn only while a condition holds (a game flag, a floor, a dungeon, the party's size, the items carried). Quests gain
+  `pack_loaded`, `party_size_at_least`, `in_dungeon` and `floor_between`. docs/DOCUMENTS.md, "Conditions".
 - Mods: tags, groups of items, monsters or fish that any pack can add to (`gameplay/tags/`), named in loot and enemy floor lists and in
   a quest's `has_item_with` as `#mypack:name`; the game's item traits are tags too (`#vanilla:trait/fish`). docs/DOCUMENTS.md, "Tags".
 - Mods: a pack can bring its own music: recordings (WAV, FLAC or Ogg Vorbis) that play in place of the game's songs, named in

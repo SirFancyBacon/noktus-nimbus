@@ -268,6 +268,21 @@ Condition VarAtLeast(std::string_view name, int value) {
     return [name = std::string(name), value](const Context &ctx) { return ctx.Var(name) >= value; };
 }
 
+Condition PartySizeAtLeast(int count) {
+    return [count](const Context &ctx) { return ctx.Game().PartySize() >= count; };
+}
+
+Condition InDungeon(std::vector<int> dungeons) {
+    return [dungeons = std::move(dungeons)](const Context &ctx) { return std::ranges::contains(dungeons, ctx.Game().Dungeon()); };
+}
+
+Condition FloorBetween(int first, int last) {
+    return [first, last](const Context &ctx) {
+        const int floor = ctx.Game().Floor();
+        return floor >= first && floor <= last;
+    };
+}
+
 Condition All(std::vector<Condition> conditions) {
     return [conditions = std::move(conditions)](const Context &ctx) {
         return std::ranges::all_of(conditions, [&](const Condition &condition) { return !condition || condition(ctx); });

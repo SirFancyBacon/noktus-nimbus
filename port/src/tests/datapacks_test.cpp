@@ -295,6 +295,46 @@ TEST_F(Datapacks, AGameplayDocumentFallsBackPastBadOnes) {
     EXPECT_FALSE(native_config::Read("items/missing.json", {.name = "prices"}, [](const native_config::Json &) {}));
 }
 
+// A document's own when (docs/DOCUMENTS.md, "Conditions"): one whose condition isn't met is left out without a report and the next
+// tried; a when that can't be known as documents are read, or isn't one, refuses the document. A pack is loaded by its manifest's ID,
+// else its folder's.
+TEST_F(Datapacks, ADocumentsWhenDecidesWhetherItIsUsed) {
+    Write("base", "gameplay/items/prices.json", R"({"schema_version":2,"kind":"prices","value":1})");
+    Write("named", "modpack.json", R"({"schema_version":2,"kind":"datapack","id":"named_pack","name":"Named"})");
+    Write("named", "gameplay/items/prices.json", R"({"schema_version":2,"kind":"prices","value":2,"when":{"pack_loaded":"other"}})");
+    Write("other", "gameplay/items/prices.json", R"({"schema_version":2,"kind":"prices","value":3,"when":{"not":{"pack_loaded":"named_pack"}}})");
+    Write("dynamic", "gameplay/items/prices.json", R"({"schema_version":2,"kind":"prices","value":4,"when":{"game_flag":1}})");
+    int        value = 0;
+    int        used = 0;
+    const auto read = [&] {
+        used = native_config::ReadEach("items/prices.json", {.name = "prices"}, [&](const native_config::Json &document) {
+            native_config::NoteUnknown(document, {"schema_version", "kind", "value"});
+            value = native_config::Int(document, "value");
+        });
+    };
+    mod_report::Clear();
+    Config(R"({"schema_version":1,"load_order":["base","named"]})");
+    read();
+    EXPECT_EQ(value, 1) << "named's when isn't met: no pack other";
+    EXPECT_EQ(used, 1);
+    EXPECT_TRUE(std::ranges::none_of(mod_report::Entries(), [](const mod_report::Entry &entry) { return entry.kind == mod_report::Kind::Problem; }))
+        << "not met is no problem, and its when no unread field";
+    Config(R"({"schema_version":1,"load_order":["base","other","named"]})");
+    read();
+    EXPECT_EQ(value, 2) << "named's met; other's not, named_pack being loaded";
+    EXPECT_EQ(used, 2);
+    EXPECT_TRUE(datapacks::Loaded("named_pack"));
+    EXPECT_FALSE(datapacks::Loaded("named")) << "by its manifest's ID";
+    EXPECT_TRUE(datapacks::Loaded("other")) << "by its folder's, where it states none";
+    mod_report::Clear();
+    Config(R"({"schema_version":1,"load_order":["base","dynamic"]})");
+    read();
+    EXPECT_EQ(value, 1);
+    EXPECT_TRUE(std::ranges::any_of(mod_report::Entries(), [](const mod_report::Entry &entry) { return entry.kind == mod_report::Kind::Problem; }))
+        << "a game flag can't be known as documents are read: refused";
+    mod_report::Clear();
+}
+
 // An older document is brought up to the kind's version through its upgrades; one older than they reach, or made for a
 // later version, is refused with why.
 TEST_F(Datapacks, OlderDocumentsAreUpgradedAndOthersRefusedWithWhy) {

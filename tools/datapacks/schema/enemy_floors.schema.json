@@ -12,6 +12,9 @@
       "description": "Must be enemy_floors (native_config::Read, ReadEach).",
       "const": "enemy_floors"
     },
+    "when": {
+      "$ref": "#/$defs/static_when"
+    },
     "dungeons": {
       "type": "array",
       "items": {
@@ -282,6 +285,38 @@
           "$ref": "#/$defs/tag_ref"
         }
       ]
+    },
+    "static_when": {
+      "description": "A document's own condition, checked as it's read: which packs are loaded, and all, any and not of that. One not met leaves the document out without a report, so a lower one is used instead (native_config::Holds; docs/DOCUMENTS.md, \"Conditions\").",
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "pack_loaded": {
+          "description": "A pack is loaded, by its manifest's id (else its folder's name).",
+          "type": "string",
+          "minLength": 1
+        },
+        "all": {
+          "description": "Every condition holds.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/static_when"
+          }
+        },
+        "any": {
+          "description": "One condition holds.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/static_when"
+          }
+        },
+        "not": {
+          "$ref": "#/$defs/static_when",
+          "description": "The condition does not hold."
+        }
+      }
     },
     "tag_ref": {
       "description": "A tag, #namespace:name, standing for its members in their order (tags::Expand, docs/DOCUMENTS.md \"Tags\"); the game's own items' traits are #vanilla:trait/<trait>.",

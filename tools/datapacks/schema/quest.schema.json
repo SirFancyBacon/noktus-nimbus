@@ -12,6 +12,9 @@
       "description": "Must be quest (native_config::Read, ReadEach).",
       "const": "quest"
     },
+    "when": {
+      "$ref": "#/$defs/static_when"
+    },
     "id": {
       "description": "Lower-case letters, digits, _ and : (Parser). A namespace (chronicle:...) keeps a pack's quest apart from others'; the shipped ones have none. The file is the ID with ':' as '.'.",
       "type": "string",
@@ -543,6 +546,51 @@
         "caught_a_fish": {
           "description": "The player has caught a fish in this save. Must be true.",
           "const": true
+        },
+        "pack_loaded": {
+          "description": "A pack is loaded, by its manifest's id (else its folder's name); known as the documents are read.",
+          "type": "string",
+          "minLength": 1
+        },
+        "party_size_at_least": {
+          "description": "At least this many have joined the party, 1 to 6.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 6
+        },
+        "in_dungeon": {
+          "description": "The dungeon being played is this one, or one of these.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/dungeon"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/dungeon"
+              },
+              "minItems": 1
+            }
+          ]
+        },
+        "floor_between": {
+          "type": "object",
+          "properties": {
+            "from": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "to": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "from",
+            "to"
+          ],
+          "additionalProperties": false,
+          "description": "A floor from `from` to `to`, counted from 1 as the floor select counts them, is being played."
         },
         "all": {
           "description": "Every condition holds.",
@@ -1232,6 +1280,38 @@
     "stage_name": {
       "description": "One of the quest's stages (Parser::Stage).",
       "type": "string"
+    },
+    "static_when": {
+      "description": "A document's own condition, checked as it's read: which packs are loaded, and all, any and not of that. One not met leaves the document out without a report, so a lower one is used instead (native_config::Holds; docs/DOCUMENTS.md, \"Conditions\").",
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "pack_loaded": {
+          "description": "A pack is loaded, by its manifest's id (else its folder's name).",
+          "type": "string",
+          "minLength": 1
+        },
+        "all": {
+          "description": "Every condition holds.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/static_when"
+          }
+        },
+        "any": {
+          "description": "One condition holds.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/static_when"
+          }
+        },
+        "not": {
+          "$ref": "#/$defs/static_when",
+          "description": "The condition does not hold."
+        }
+      }
     },
     "step": {
       "description": "A step (Parser::ParseStep): \"back\", \"close\", or an object.",

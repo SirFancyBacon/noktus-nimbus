@@ -14,6 +14,7 @@
 
 #include "data_fixture.hpp"
 #include "dialog/framework.hpp"
+#include "dungeon/loot.hpp"
 #include "fishing/framework.hpp"
 #include "fishing/host.hpp"
 #include "item/framework.hpp"
@@ -21,6 +22,7 @@
 #include "itemdata.hpp"
 #include "mainselect.hpp"
 #include "platform/datapacks.hpp"
+#include "platform/mod_report.hpp"
 #include "platform/paths.hpp"
 #include "quest/documents.hpp"
 #include "quest/framework.hpp"
@@ -54,6 +56,8 @@ public:
     std::map<int, std::string>          system_texts;
     int                                 money = 0;
     int                                 party = 1;
+    int                                 dungeon = -1;
+    int                                 floor = -1;
     int                                 pack_room = 10;
     std::optional<quest::ShopSpec>      shop;
     bool                                can_show_items = true;
@@ -110,6 +114,10 @@ public:
     }
 
     [[nodiscard]] int PartySize() const override { return party; }
+
+    [[nodiscard]] int Dungeon() const override { return dungeon; }
+
+    [[nodiscard]] int Floor() const override { return floor; }
 
     template <typename Map, typename Key>
     static auto Get(const Map &map, const Key &key) {
@@ -796,6 +804,118 @@ TEST_F(QuestFramework, ItemsCanBeCountedByATag) {
     })")),
                  std::runtime_error);
     fs::remove_all(dir);
+}
+
+// ---- conditions in other documents (docs/DOCUMENTS.md, "Conditions") ----
+
+TEST_F(QuestFramework, TheNewConditionsReadTheGame) {
+    const auto holds = [](const char *text) { return quest::ParseWorldCondition(nlohmann::json::parse(text), "when")(); };
+    game.party = 3;
+    EXPECT_TRUE(holds(R"({"party_size_at_least": 3})"));
+    EXPECT_FALSE(holds(R"({"party_size_at_least": 4})"));
+    EXPECT_FALSE(holds(R"({"in_dungeon": "vanilla:divine_beast_cave"})")) << "in a town";
+    EXPECT_FALSE(holds(R"({"floor_between": {"from": 1, "to": 3}})"));
+    game.dungeon = 1;
+    game.floor = 4;
+    EXPECT_TRUE(holds(R"({"in_dungeon": ["vanilla:divine_beast_cave", "vanilla:wise_owl_forest"]})"));
+    EXPECT_FALSE(holds(R"({"in_dungeon": "vanilla:divine_beast_cave"})"));
+    EXPECT_TRUE(holds(R"({"floor_between": {"from": 4, "to": 4}})"));
+    EXPECT_FALSE(holds(R"({"floor_between": {"from": 5, "to": 9}})"));
+    EXPECT_FALSE(holds(R"({"pack_loaded": "no_such_pack"})"));
+    EXPECT_TRUE(holds(R"({"all": [{"not": {"pack_loaded": "no_such_pack"}}, {"party_size_at_least": 1}]})"));
+    quest::SetGame(nullptr);
+    EXPECT_FALSE(holds(R"({"party_size_at_least": 1})")) << "no game: it doesn't hold";
+    quest::SetGame(&game);
+}
+
+TEST_F(QuestFramework, AnotherKindsConditionNamesNoQuestsOwn) {
+    for (const char *own : {R"({"at_stage": "start"})", R"({"at_stages": ["start"]})", R"({"var_at_least": {"var": "x", "value": 1}})",
+                            R"({"any": [{"game_flag": 1}, {"at_stage": "start"}]})"}) {
+        EXPECT_THROW(quest::ParseWorldCondition(nlohmann::json::parse(own), "when"), std::runtime_error) << own;
+    }
+    EXPECT_THROW(quest::ParseWorldCondition(nlohmann::json::parse(R"({"floor_between": {"from": 3, "to": 2}})"), "when"), std::runtime_error);
+    EXPECT_THROW(quest::ParseWorldCondition(nlohmann::json::parse(R"({"no_such": 1})"), "when"), std::runtime_error);
+}
+
+// A box list's entry may carry a when: one more entry, drawn only while it holds (dungeon::Drawable).
+TEST_F(QuestFramework, ALootEntryIsDrawnOnlyWhileItsWhenHolds) {
+    namespace fs = std::filesystem;
+    item::Register({.id = "test:bread", .number = ITEM_BREAD});
+    item::Register({.id = "test:cheese", .number = ITEM_CHEESE});
+    // The packs in a folder of their own, all of it undone when the test ends, however it ends.
+    struct Folder {
+        fs::path dir = fs::temp_directory_path() / "chronicle_loot_when_test";
+        Folder() {
+            fs::remove_all(dir);
+            fs::create_directories(dir / "data");
+            fs::create_directories(dir / "datapacks/a/gameplay/dungeon");
+            fs::create_directories(dir / "datapacks/b/gameplay/dungeon");
+        }
+        ~Folder() {
+            platform::datapacks::Clear();
+            platform::mod_report::Clear();
+            tags::Clear();
+            dungeon::LoadLoot();
+            fs::remove_all(dir);
+        }
+        void Patch(const char *pack, const char *chests) const {
+            std::ofstream(dir / "datapacks" / pack / "gameplay/dungeon/loot.patch.json")
+                << std::format(R"({{"schema_version": 2, "kind": "dungeon_loot_patch", "dungeons": [{{"dungeon": "vanilla:divine_beast_cave", "chests": {}}}]}})",
+                               chests);
+        }
+        void Load(const char *order) const {
+            std::ofstream(dir / "datapacks/datapacks.json") << std::format(R"({{"schema_version": 1, "load_order": {}}})", order);
+            platform::mod_report::Clear();
+            platform::datapacks::Load(dir / "data", {});
+            tags::Load();
+            dungeon::LoadLoot();
+        }
+    } const folder;
+    const auto list = [](int floor) {
+        const auto &lists = dungeon::Loot(0).chests[0];
+        const auto  found = std::ranges::find(lists, floor, &dungeon::ChestList::floor);
+        return found != lists.end() ? *found : dungeon::ChestList{.floor = -1};
+    };
+    const auto drawable = [&](int floor) { return dungeon::Drawable(list(floor)); };
+    // A conditioned entry is one more entry, drawn while its condition holds; the plain copies already there stay as they are.
+    folder.Patch("a", R"({"5": ["test:bread", "test:cheese", {"item": "test:cheese", "when": {"game_flag": 7}}]})");
+    folder.Load(R"(["a"])");
+    EXPECT_EQ(list(5).items, (std::vector<int>{ITEM_BREAD, ITEM_CHEESE}));
+    EXPECT_EQ(drawable(5), (std::vector<int>{ITEM_BREAD, ITEM_CHEESE})) << "flag 7 isn't set";
+    game.game_flags[7] = true;
+    EXPECT_EQ(drawable(5), (std::vector<int>{ITEM_BREAD, ITEM_CHEESE, ITEM_CHEESE})) << "the cheese twice as likely";
+    game.game_flags[7] = false;
+
+    // A tag's entry gives each of its items the condition; a floor's own list made from its half's keeps the half's entries.
+    tags::Clear();
+    fs::create_directories(folder.dir / "datapacks/a/gameplay/tags");
+    std::ofstream(folder.dir / "datapacks/a/gameplay/tags/test.food.json")
+        << R"({"schema_version": 2, "kind": "tag", "id": "test:food", "of": "item", "values": ["test:bread", "test:cheese"]})";
+    folder.Patch("a", R"({"lower": {"add": [{"item": "#test:food", "when": {"game_flag": 7}}]}, "2": {"add": ["test:bread"]}})");
+    folder.Load(R"(["a"])");
+    game.game_flags[7] = true;
+    const std::vector<int> lower = drawable(dungeon::kLowerFloors);
+    EXPECT_EQ(std::vector<int>(lower.end() - 2, lower.end()), (std::vector<int>{ITEM_BREAD, ITEM_CHEESE}));
+    const std::vector<int> two = drawable(2);
+    EXPECT_EQ(std::ranges::count(two, ITEM_CHEESE), std::ranges::count(lower, ITEM_CHEESE)) << "floor 2's list began as the half's, its entries too";
+    game.game_flags[7] = false;
+    EXPECT_EQ(list(dungeon::kLowerFloors).conditioned.size(), 2u);
+
+    // A list given whole replaces its conditioned entries; remove takes an item's conditioned entries too, and names items alone.
+    folder.Patch("a", R"({"5": ["test:bread", {"item": "test:cheese", "when": {"game_flag": 7}}]})");
+    folder.Patch("b", R"({"5": ["test:cheese"]})");
+    folder.Load(R"(["a", "b"])");
+    EXPECT_TRUE(list(5).conditioned.empty());
+    folder.Patch("b", R"({"5": {"remove": ["test:cheese"]}})");
+    folder.Load(R"(["a", "b"])");
+    EXPECT_TRUE(list(5).conditioned.empty());
+    EXPECT_EQ(list(5).items, std::vector<int>{ITEM_BREAD});
+    folder.Patch("b", R"({"5": {"remove": [{"item": "test:bread", "when": {"game_flag": 1}}]}})");
+    folder.Load(R"(["a", "b"])");
+    EXPECT_EQ(list(5).conditioned.size(), 1u) << "pack b's patch refused";
+    EXPECT_TRUE(std::ranges::any_of(platform::mod_report::Entries(), [](const platform::mod_report::Entry &entry) {
+        return entry.message.contains("remove names items, not conditions");
+    }));
 }
 
 // ---- quest documents ----

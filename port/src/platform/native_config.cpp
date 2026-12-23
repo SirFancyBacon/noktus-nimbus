@@ -59,8 +59,43 @@ void Prepare(Json &document, const Kind &kind) {
     document["schema_version"] = kind.version;
 }
 
+// A document's own when (docs/DOCUMENTS.md, "Conditions"): what can be known as the documents are read at start-up, which
+// packs are loaded, and all, any and not of that. Throws std::runtime_error for anything else.
+bool Holds(const Json &when, const std::string &where) {
+    if (!when.is_object() || when.size() != 1) {
+        throw std::runtime_error(std::format("{} is a condition: an object with one member", where));
+    }
+    const std::string &name = when.begin().key();
+    const Json        &arg = when.begin().value();
+    const std::string  at = std::format("{}.{}", where, name);
+    if (name == "pack_loaded") {
+        if (!arg.is_string() || arg.get_ref<const std::string &>().empty()) {
+            throw std::runtime_error(std::format("{} names a pack by its ID", at));
+        }
+        return datapacks::Loaded(arg.get_ref<const std::string &>());
+    }
+    if (name == "all" || name == "any") {
+        if (!arg.is_array()) {
+            throw std::runtime_error(std::format("{} is a list of conditions", at));
+        }
+        // Each one checked, so a mistake anywhere in it is said, not only in the part that decides.
+        bool all = true;
+        bool any = false;
+        for (std::size_t i = 0; i < arg.size(); i++) {
+            const bool holds = Holds(arg[i], std::format("{}[{}]", at, i));
+            all = all && holds;
+            any = any || holds;
+        }
+        return name == "all" ? all : any;
+    }
+    if (name == "not") {
+        return !Holds(arg, at);
+    }
+    throw std::runtime_error(std::format("{}: a document's when is checked as it's read, so it takes pack_loaded, all, any and not, not {}", where, name));
+}
+
 // Hands one document to parse, reporting why when it cannot be used, and otherwise the fields it holds that its reader
-// does not read.
+// does not read. One whose when isn't met is left out, and said in the log alone.
 bool Use(std::string_view display, bool read, const std::vector<std::uint8_t> &bytes, const Kind &kind,
          const std::function<void(const Json &)> &parse) {
     Json    document = read ? Json::parse(bytes, nullptr, false) : Json(Json::value_t::discarded);
@@ -70,6 +105,14 @@ bool Use(std::string_view display, bool read, const std::vector<std::uint8_t> &b
             throw std::runtime_error("document is not JSON");
         }
         Prepare(document, kind);
+        if (const auto when = document.find("when"); when != document.end()) {
+            const bool holds = Holds(*when, "when");
+            document.erase(when);
+            if (!holds) {
+                std::println(stderr, "config: {}: not used: its when isn't met", display);
+                return false;
+            }
+        }
         parse(document);
     } catch (const std::exception &exception) {
         Report(display, exception.what());

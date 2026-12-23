@@ -145,7 +145,14 @@ Towns are named by their IDs, `vanilla:norune`, `vanilla:matataki`, `vanilla:que
 | `{"party_member": "xiao"}` | |
 | `{"var_at_least": {"var": "paid", "value": 1}}` | |
 | `{"caught_a_fish": true}` | The player has caught a fish in this save (fishing's `HasCaughtAFish`). |
+| `{"pack_loaded": "qol"}` | A pack is loaded, by its manifest's `id` (else its folder's name); known once, as the documents are read. |
+| `{"party_size_at_least": 3}` | At least this many have joined the party (1 to 6). |
+| `{"in_dungeon": "vanilla:shipwreck"}`, `{"in_dungeon": [...]}` | The dungeon being played is this one, or one of these. |
+| `{"floor_between": {"from": 3, "to": 8}}` | A floor in that range (counted from 1, as the floor select counts them) is being played. |
 | `{"all": [...]}`, `{"any": [...]}`, `{"not": {...}}` | |
+
+Other kinds' documents take these conditions too, but for a quest's own `at_stage`, `at_stages` and `var_at_least`
+(docs/DOCUMENTS.md, "Conditions").
 
 **Steps** run in order when the choice is picked. Pages are listed as they are read: the scene's pages
 are a stack, the last pushed read first, so a choice's pages wait until its steps have run and are then

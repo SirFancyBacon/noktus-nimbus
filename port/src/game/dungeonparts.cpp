@@ -1782,7 +1782,8 @@ int PresetSmallItemNo_Get(int map_no, int floor_no, int special, int small) {
 
     std::vector<int> candidates;
 
-    for (const int item_no : set->items) {
+    // Its items, and each entry given with a `when` while it holds (docs/DUNGEON.md, "Loot").
+    for (const int item_no : dungeon::Drawable(*set)) {
         if (BoxDraws(item_no, small != 0)) {
             candidates.push_back(item_no);
         }

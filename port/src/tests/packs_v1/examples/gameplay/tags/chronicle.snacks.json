@@ -1,6 +1,11 @@
 {
   "schema_version": 2,
   "kind": "tag",
+  "when": {
+    "not": {
+      "pack_loaded": "otherpack"
+    }
+  },
   "id": "chronicle:snacks",
   "of": "item",
   "values": [

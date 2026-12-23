@@ -130,6 +130,27 @@ instead of listing IDs: `#namespace:name`. A tag is a document of its own, `game
 - Tags are read after the items and the fish species, before the documents that name them (`tags::Load`). The game's
   rules still ask the traits themselves, not their tags.
 
+## Conditions
+
+Any gameplay document may say when it applies (2026-12-22), with `when` beside its `kind`:
+
+```json
+{ "schema_version": 2, "kind": "dungeon_loot_patch", "when": { "pack_loaded": "enhanced_fishing" }, "dungeons": [ ... ] }
+```
+
+- A document's `when` is checked as it's read at start-up, so it takes what can be known then: `pack_loaded` (a pack by
+  its manifest's `id`, else its folder's name), and `all`, `any` and `not` of that. A document whose `when` isn't met is
+  left out without a report (said in the log), and where one document wins (a full table, rules), the one below it (a lower
+  pack's, or the data's) is used as if it weren't there; a `when`
+  naming anything else refuses the document. A document every pack's copy of is read (a patch, a tag, `music.json`) is
+  simply left out. A custom item or quest left out so is missing from saves made with it once the other pack is gone, as
+  when its own pack is. The conflicts the report lists (two packs holding one file) are worked out from the files, before
+  any `when` is checked, so a file whose `when` isn't met can still be listed as used.
+- Where the game reads a document's data at use time, an entry may carry a `when` checked then, in the quests'
+  vocabulary (docs/QUEST_FRAMEWORK.md, section 3) but for a quest's own `at_stage`, `at_stages` and `var_at_least`:
+  today the dungeons' box lists (docs/DUNGEON.md, "Loot"). The quests' vocabulary has `pack_loaded`,
+  `party_size_at_least`, `in_dungeon` and `floor_between` as well (`quest::ParseWorldCondition`).
+
 ## What is reported
 
 Each line starts `config: <file>:`, naming the file the document came from (a pack's file as the log shows it, or

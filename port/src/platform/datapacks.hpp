@@ -67,6 +67,9 @@ bool HoldsAny(std::string_view extension);
  */
 std::string PackOf(std::string_view file);
 
+/** Whether a pack is loaded (switched on, found, and not refused), by its manifest's ID or, where it states none, its folder's name. */
+bool Loaded(std::string_view id);
+
 /** How many times the packs have been loaded or forgotten: what a reader keeps from them is stale once this has moved. */
 std::uint64_t Generation();
 

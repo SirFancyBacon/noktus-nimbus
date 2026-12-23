@@ -16,12 +16,14 @@
 #include "dialog/framework.hpp"
 #include "dialog/npc.hpp"
 #include "dngstatusdata.hpp"
+#include "dun/gameloop.hpp"
 #include "edit.hpp"
 #include "editground.hpp"
 #include "editloop.hpp"
 #include "editloop3.hpp"
 #include "editmenu.hpp"
 #include "editpartsinfo.hpp"
+#include "gamemode.hpp"
 #include "item/host.hpp"
 #include "itemdata.hpp"
 #include "localize/localize.hpp"
@@ -287,6 +289,10 @@ public:
         const CDngStatusData *status = Status();
         return status != nullptr ? status->party_size : 0;
     }
+
+    [[nodiscard]] int Dungeon() const override { return mode == GAME_MODE_DUNGEON ? selectMapNo : -1; }
+
+    [[nodiscard]] int Floor() const override { return mode == GAME_MODE_DUNGEON && UserStatus != nullptr ? UserStatus->cur_floor + 1 : -1; }
 
     [[nodiscard]] std::string TalkLine(int message) const override {
         return DialogNpcTalkLine(message);

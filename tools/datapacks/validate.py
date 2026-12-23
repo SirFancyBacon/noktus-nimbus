@@ -763,11 +763,13 @@ def cross_checks(path, kind, document, world):
                 chests = row.get(field)
                 for c, chest in enumerate(chests if isinstance(chests, list) else []):
                     for i, value in enumerate(chest.get("items", []) if isinstance(chest, dict) and isinstance(chest.get("items"), list) else []):
-                        item(value, f"$.dungeons[{index}].{field}[{c}].items[{i}]")
+                        # An entry with a condition names its item (or tag) in "item".
+                        at = f"$.dungeons[{index}].{field}[{c}].items[{i}]"
+                        item(value.get("item"), at + ".item") if isinstance(value, dict) else item(value, at)
                 # A patch's lists by floor, each a list or an edit (Reader::PatchChests).
                 for key, change in (chests.items() if isinstance(chests, dict) else []):
                     for at, value in list_entries(change, f"$.dungeons[{index}].{field}.{key}"):
-                        item(value, at)
+                        item(value.get("item"), at + ".item") if isinstance(value, dict) else item(value, at)
             for field in ("clown", "back_floor_clown"):
                 clown = row.get(field)
                 for half in ("lower", "upper"):

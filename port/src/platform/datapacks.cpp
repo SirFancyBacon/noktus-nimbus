@@ -12,6 +12,7 @@
 #include <print>
 #include <ranges>
 #include <stdexcept>
+#include <set>
 #include <string>
 #include <system_error>
 #include <unordered_map>
@@ -46,6 +47,8 @@ struct Pack {
  * once, before anything reads the packs from another thread.
  */
 std::vector<Pack> packs;
+// The loaded packs' IDs (Loaded).
+std::set<std::string> loaded_ids;
 std::atomic<std::uint64_t> generation = 0;
 
 void Diagnostic(const std::filesystem::path &path, std::string_view message, mod_report::Kind kind = mod_report::Kind::Problem) {
@@ -222,6 +225,13 @@ void Load(const std::filesystem::path &data_root, const std::filesystem::path &s
     }
     mod_report::SetOrder(std::move(order));
     std::erase_if(listed, [&check](const Listed &pack) { return check.refused.contains(pack.folder); });
+    for (const noktus::packs::Manifest &manifest : manifests) {
+        const auto found = std::ranges::find(listed, manifest.folder, &Listed::folder);
+        if (found == listed.end()) {
+            continue;
+        }
+        loaded_ids.insert(manifest.id);
+    }
     // Each file a pack holds that a higher-priority pack holds too, which the game reads from that one alone: a conflict,
     // the later pack winning. Listed by path, the winner's first.
     std::unordered_map<std::string, std::vector<std::filesystem::path>> holders;
@@ -281,6 +291,11 @@ std::string PackOf(std::string_view file) {
 void Clear() {
     packs.clear();
     generation++;
+    loaded_ids.clear();
+}
+
+bool Loaded(std::string_view id) {
+    return loaded_ids.contains(std::string(id));
 }
 
 bool HoldsAny(std::string_view extension) {

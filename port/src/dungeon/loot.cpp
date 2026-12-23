@@ -21,6 +21,7 @@
 #include "item/host.hpp"
 #include "platform/native_config.hpp"
 #include "platform/paths.hpp"
+#include "quest/documents.hpp"
 #include "tags/tags.hpp"
 #include "world/ids.hpp"
 
@@ -164,6 +165,47 @@ struct Reader {
         return items;
     }
 
+    // A list with each entry given as {"item": ..., "when": ...} taken out of it, into out: its item's number (a tag's, each of its items')
+    // with its condition. A list given as an edit ({"add", "remove"}) has its add taken apart so; remove names items alone.
+    Json Conditioned(const Json &list, const std::string &where, std::vector<ChestList::Conditioned> &out) {
+        const auto split = [&](const Json &array, bool conditions) {
+            Json plain = Json::array();
+            for (std::size_t index = 0; index < array.size(); index++) {
+                const Json &entry = array[index];
+                if (!entry.is_object()) {
+                    plain.push_back(entry);
+                    continue;
+                }
+                const std::string at = std::format("{}[{}]", where, index);
+                if (!conditions) {
+                    throw std::runtime_error(std::format("{}: remove names items, not conditions", at));
+                }
+                native_config::NoteUnknown(entry, {"item", "when"}, "chests.");
+                const std::function<bool()> holds = quest::ParseWorldCondition(native_config::At(entry, "when"), at + ".when");
+                for (const Json &id : tags::Expand(Json::array({native_config::At(entry, "item")}), tags::Of::Item, at)) {
+                    if (const std::optional<int> item = Entry(id)) {
+                        out.push_back({.item = *item, .when = holds});
+                    }
+                }
+            }
+            return plain;
+        };
+        if (list.is_array()) {
+            return split(list, true);
+        }
+        if (list.is_object() && (list.contains("add") || list.contains("remove"))) {
+            Json plain = list;
+            if (list.contains("add") && list["add"].is_array()) {
+                plain["add"] = split(list["add"], true);
+            }
+            if (list.contains("remove") && list["remove"].is_array()) {
+                plain["remove"] = split(list["remove"], false);
+            }
+            return plain;
+        }
+        return list;
+    }
+
     // An item's number for a list, or nothing for an ID no loaded item has (noted).
     std::optional<int> Entry(const Json &id) {
         const int item = Item(id);
@@ -192,8 +234,8 @@ struct Reader {
         for (const Json &list : lists) {
             ChestList chest;
             chest.floor = ChestFloor(native_config::At(list, "floor"), where);
-            chest.items = Items(native_config::At(list, "items"), where);
-            if (chest.items.size() > 128) {
+            chest.items = Items(Conditioned(native_config::At(list, "items"), std::string(where), chest.conditioned), where);
+            if (chest.items.size() + chest.conditioned.size() > 128) {
                 throw std::runtime_error(std::format("{} holds more than 128 items", where));
             }
             out.push_back(std::move(chest));
@@ -262,15 +304,30 @@ struct Reader {
                     const auto from = std::ranges::find(out, half, &ChestList::floor);
                     if (from != out.end()) {
                         made.items = from->items;
+                        made.conditioned = from->conditioned;
                     }
                 }
                 found = out.insert(out.end(), std::move(made));
             }
             const std::string at = std::format("{} floor {}", where, key);
-            native_config::EditList<int>(found->items, tags::Expand(*change, tags::Of::Item, at), false, [this](const Json &id) { return Entry(id); }, at,
+            std::vector<ChestList::Conditioned> added;
+            const Json                          plain = Conditioned(*change, at, added);
+            if (change->is_array()) {
+                found->conditioned.clear(); // a list replaced, its conditioned entries with it
+            }
+            native_config::EditList<int>(found->items, tags::Expand(plain, tags::Of::Item, at), false, [this](const Json &id) { return Entry(id); }, at,
                                          std::format("{}.{}", name, key));
+            // remove takes every entry of an item it names, conditioned ones too; then add's conditioned entries go after.
+            if (plain.is_object() && plain.contains("remove") && plain["remove"].is_array()) {
+                for (const Json &id : tags::Expand(plain["remove"], tags::Of::Item, at)) {
+                    if (const std::optional<int> item = Entry(id)) {
+                        std::erase_if(found->conditioned, [&](const ChestList::Conditioned &entry) { return entry.item == *item; });
+                    }
+                }
+            }
+            found->conditioned.insert(found->conditioned.end(), added.begin(), added.end());
             change->is_array() ? changes->Set(at, *change) : changes->Edit(at);
-            if (found->items.size() > 128) {
+            if (found->items.size() + found->conditioned.size() > 128) {
                 throw std::runtime_error(std::format("{} holds more than 128 items", at));
             }
         }
@@ -447,6 +504,16 @@ bool ExportLoot(const std::filesystem::path &directory) {
         return false;
     }
     return true;
+}
+
+std::vector<int> Drawable(const ChestList &list) {
+    std::vector<int> items = list.items;
+    for (const ChestList::Conditioned &entry : list.conditioned) {
+        if (!entry.when || entry.when()) {
+            items.push_back(entry.item);
+        }
+    }
+    return items;
 }
 
 } // namespace dc::dungeon

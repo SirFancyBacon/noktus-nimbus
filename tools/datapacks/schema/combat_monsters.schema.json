@@ -12,6 +12,9 @@
       "description": "Must be combat_monsters (native_config::Read, ReadEach).",
       "const": "combat_monsters"
     },
+    "when": {
+      "$ref": "#/$defs/static_when"
+    },
     "monsters": {
       "description": "Species by their IDs.",
       "type": "object",
@@ -476,6 +479,38 @@
         "vanilla:black_knight",
         "vanilla:black_knight_mount"
       ]
+    },
+    "static_when": {
+      "description": "A document's own condition, checked as it's read: which packs are loaded, and all, any and not of that. One not met leaves the document out without a report, so a lower one is used instead (native_config::Holds; docs/DOCUMENTS.md, \"Conditions\").",
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "pack_loaded": {
+          "description": "A pack is loaded, by its manifest's id (else its folder's name).",
+          "type": "string",
+          "minLength": 1
+        },
+        "all": {
+          "description": "Every condition holds.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/static_when"
+          }
+        },
+        "any": {
+          "description": "One condition holds.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/static_when"
+          }
+        },
+        "not": {
+          "$ref": "#/$defs/static_when",
+          "description": "The condition does not hold."
+        }
+      }
     }
   }
 }

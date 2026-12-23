@@ -35,7 +35,7 @@ from then on: it shows the last start's, so start the game again after changing 
 
 | To change | Read |
 |---|---|
-| How every document is found, versioned, patched and reported; IDs; tags (groups any pack adds to) | docs/DOCUMENTS.md |
+| How every document is found, versioned, patched and reported; IDs; tags (groups any pack adds to); conditions | docs/DOCUMENTS.md |
 | Items: the tables, prices, custom items, bait, keys | docs/ITEM_FRAMEWORK.md |
 | Weapons and attachments: custom ones, abilities and traits, the build-up chart, icons and models | docs/ITEM_FRAMEWORK.md ("Build-up", "Custom weapons", "Custom attachments", "Icon pictures", "Custom models") |
 | Quests: stages, NPC dialog choices, conditions, steps, shops | docs/QUEST_FRAMEWORK.md, docs/DIALOG_FRAMEWORK.md |

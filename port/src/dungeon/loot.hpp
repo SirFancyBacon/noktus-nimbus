@@ -3,6 +3,7 @@
 #include <array>
 #include <filesystem>
 #include <map>
+#include <functional>
 #include <vector>
 
 /**
@@ -22,9 +23,21 @@ inline constexpr int kUpperFloors = 255; /**< The floors from its midpoint on. *
  * One list a treasure box draws from: small boxes draw what is not a weapon, large boxes weapons.
  */
 struct ChestList {
-    int              floor = kLowerFloors;
-    std::vector<int> items; /**< Item numbers. */
+    /** An entry given with a `when` (docs/DUNGEON.md, "Loot"): its item, drawn as one more entry of the list only while it holds. */
+    struct Conditioned {
+        int                   item = 0;
+        std::function<bool()> when;
+    };
+
+    int                      floor = kLowerFloors;
+    std::vector<int>         items;       /**< Item numbers. */
+    std::vector<Conditioned> conditioned; /**< Beside the items: each counts towards the list's most as an item does. */
 };
+
+/**
+ * What a box may draw from its list now: its items, then each conditioned entry whose condition holds.
+ */
+std::vector<int> Drawable(const ChestList &list);
 
 /**
  * The clown's two offers, each drawn from its own list, before and from the midpoint.

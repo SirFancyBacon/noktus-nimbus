@@ -190,6 +190,14 @@ constexpr std::array<std::pair<std::string_view, ShopLine>, 8> kShopLines = {
 // Reads one document into a quest, checking everything it names as it goes.
 class Parser {
 public:
+    /** No quest's: for conditions in another kind's document, which may not name a quest's own stages or numbers. */
+    struct World {};
+
+    explicit Parser(World) : document(Empty()), world_only(true) {}
+
+    // A condition (ParseWorldCondition calls it on a World parser).
+    Condition WorldCondition(const Json &value, const std::string &where) const { return ParseCondition(value, where); }
+
     Parser(const Json &document, std::optional<std::string_view> file) : document(document) {
         if (!document.is_object()) {
             Fail("quest", "not an object");
@@ -423,6 +431,44 @@ private:
         const std::string name = value.begin().key();
         const Json       &arg = value.begin().value();
         const std::string at = where + "." + name;
+        if (world_only && (name == "at_stage" || name == "at_stages" || name == "var_at_least")) {
+            Fail(at, "is a quest's own condition, and this is no quest");
+        }
+        if (name == "pack_loaded") {
+            // Known once the packs are loaded, as the documents are read.
+            const std::string pack = String(arg, at);
+            if (pack.empty()) {
+                Fail(at, "names a pack by its ID");
+            }
+            const bool loaded = datapacks::Loaded(pack);
+            return [loaded](const Context &) { return loaded; };
+        }
+        if (name == "party_size_at_least") {
+            return PartySizeAtLeast(InRange(Int(arg, at), 1, 6, at));
+        }
+        if (name == "in_dungeon") {
+            std::vector<int> dungeons;
+            if (arg.is_array()) {
+                if (arg.empty()) {
+                    Fail(at, "names a dungeon, or a list of them");
+                }
+                for (std::size_t index = 0; index < arg.size(); index++) {
+                    dungeons.push_back(world::Dungeon(arg[index], std::format("{}[{}]", at, index)));
+                }
+            } else {
+                dungeons.push_back(world::Dungeon(arg, at));
+            }
+            return InDungeon(std::move(dungeons));
+        }
+        if (name == "floor_between") {
+            const Json &floors = Object(arg, at, {"from", "to"});
+            const int   first = IntAt(floors, "from", at);
+            const int   last = IntAt(floors, "to", at);
+            if (first < 1 || last < first) {
+                Fail(at, "from is a floor from 1, and to no lower");
+            }
+            return FloorBetween(first, last);
+        }
         if (name == "at_stage") {
             return AtStage(Stage(arg, at));
         }
@@ -860,10 +906,16 @@ private:
         }
     }
 
+    static const Json &Empty() {
+        static const Json empty = Json::object();
+        return empty;
+    }
+
     const Json              &document;
     std::string              id;
     std::vector<std::string> stages;
     std::shared_ptr<Texts>   texts;
+    bool                     world_only = false;
 };
 
 struct Loaded {
@@ -940,6 +992,20 @@ std::vector<std::pair<std::string, std::string>> DocumentStrings() {
         out.insert(out.end(), quest.strings.begin(), quest.strings.end());
     }
     return out;
+}
+
+std::function<bool()> ParseWorldCondition(const Json &value, const std::string &where) {
+    static const Parser     world{Parser::World{}};
+    static const Definition none = Builder("world").Stages({"world"}).Build();
+    Condition               condition = world.WorldCondition(value, where);
+    return [condition = std::move(condition)] {
+        IGame *game = quest::Game();
+        if (game == nullptr) {
+            return false;
+        }
+        Progress progress;
+        return condition(Context(none, progress, *game));
+    };
 }
 
 } // namespace dc::quest

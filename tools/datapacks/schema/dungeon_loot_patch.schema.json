@@ -12,6 +12,9 @@
       "description": "Must be dungeon_loot_patch (native_config::Read, ReadEach).",
       "const": "dungeon_loot_patch"
     },
+    "when": {
+      "$ref": "#/$defs/static_when"
+    },
     "dungeons": {
       "type": "array",
       "items": {
@@ -50,6 +53,30 @@
   ],
   "additionalProperties": false,
   "$defs": {
+    "chest_entry": {
+      "description": "An item's ID or a tag of items; or {\"item\": ..., \"when\": ...}, drawn only while its condition holds, checked as the box draws (docs/DUNGEON.md, \"Loot\"; dungeon::Holds).",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/item_or_tag"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "item": {
+              "$ref": "#/$defs/item_or_tag"
+            },
+            "when": {
+              "$ref": "#/$defs/world_condition"
+            }
+          },
+          "required": [
+            "item",
+            "when"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
     "chests": {
       "description": "The lists a treasure box draws from, at most 4 (Reader::Chests). A floor's own list wins over its half's.",
       "type": "array",
@@ -76,7 +103,7 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/$defs/item_or_tag"
+              "$ref": "#/$defs/chest_entry"
             },
             "description": "Item IDs, at most 128. An ID no loaded item has is reported and left out.",
             "maxItems": 128
@@ -467,7 +494,7 @@
               {
                 "type": "array",
                 "items": {
-                  "$ref": "#/$defs/item_or_tag"
+                  "$ref": "#/$defs/chest_entry"
                 },
                 "maxItems": 128
               },
@@ -477,7 +504,7 @@
                   "add": {
                     "type": "array",
                     "items": {
-                      "$ref": "#/$defs/item_or_tag"
+                      "$ref": "#/$defs/chest_entry"
                     }
                   },
                   "remove": {
@@ -577,11 +604,91 @@
       "description": "The kind's schema version, 2 for every kind today (native_config::Kind, port/src/platform/native_config.hpp). A document of an older version is brought up to it as it is read; one of a later version is refused, saying so, and the next document is tried (docs/DOCUMENTS.md, \"Versions\").",
       "const": 2
     },
+    "static_when": {
+      "description": "A document's own condition, checked as it's read: which packs are loaded, and all, any and not of that. One not met leaves the document out without a report, so a lower one is used instead (native_config::Holds; docs/DOCUMENTS.md, \"Conditions\").",
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "pack_loaded": {
+          "description": "A pack is loaded, by its manifest's id (else its folder's name).",
+          "type": "string",
+          "minLength": 1
+        },
+        "all": {
+          "description": "Every condition holds.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/static_when"
+          }
+        },
+        "any": {
+          "description": "One condition holds.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/static_when"
+          }
+        },
+        "not": {
+          "$ref": "#/$defs/static_when",
+          "description": "The condition does not hold."
+        }
+      }
+    },
     "tag_ref": {
       "description": "A tag, #namespace:name, standing for its members in their order (tags::Expand, docs/DOCUMENTS.md \"Tags\"); the game's own items' traits are #vanilla:trait/<trait>.",
       "type": "string",
       "pattern": "^#[a-z0-9_]+:[a-z0-9_]+(/[a-z0-9_]+)*$",
       "patternErrorMessage": "Should be a tag, #namespace:name, standing for its members in their order (tags::Expand, docs/DOCUMENTS.md \"Tags\"); the game's own items' traits are #vanilla:trait/<trait>."
+    },
+    "town": {
+      "description": "A town with villagers by its ID (world::Town, quest/documents.cpp); the bare name or number earlier documents gave still reads.",
+      "anyOf": [
+        {
+          "enum": [
+            "vanilla:norune",
+            "vanilla:matataki",
+            "vanilla:queens",
+            "vanilla:muska_lacka",
+            "vanilla:yellow_drops"
+          ]
+        },
+        {
+          "description": "The town's bare name, as earlier documents gave it.",
+          "enum": [
+            "norune",
+            "matataki",
+            "queens",
+            "muska_lacka",
+            "yellow_drops"
+          ]
+        },
+        {
+          "description": "The town's number, as earlier documents gave it.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4
+        }
+      ]
+    },
+    "trait": {
+      "description": "An item trait (Parser::ParseCondition), or a tag of items (#namespace:name), its items counted together.",
+      "anyOf": [
+        {
+          "enum": [
+            "fish",
+            "bait",
+            "rod",
+            "key_item",
+            "quest_item",
+            "dungeon_key"
+          ]
+        },
+        {
+          "$ref": "#/$defs/tag_ref"
+        }
+      ]
     },
     "turned_down": {
       "description": "Each item's chance out of 100 of being drawn and put back; an item left out is never turned down (Reader::TurnedDown). A full document replaces the dungeon's; a patch adds to and changes them.",
@@ -593,6 +700,317 @@
         "type": "integer",
         "minimum": 0,
         "maximum": 100
+      }
+    },
+    "world_condition": {
+      "description": "A condition in the quests' vocabulary but a quest's own (at_stage, at_stages, var_at_least): an object with one member (quest::ParseWorldCondition).",
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "has_item": {
+          "description": "The player carries the item (count, 1 if left out).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/item_id"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "item": {
+                  "$ref": "#/$defs/item_id"
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": -2147483648,
+                  "maximum": 2147483647
+                }
+              },
+              "required": [
+                "item"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "has_item_with": {
+          "description": "Items with the trait between them (count, 1 if left out).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/trait"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "trait": {
+                  "$ref": "#/$defs/trait"
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": -2147483648,
+                  "maximum": 2147483647
+                }
+              },
+              "required": [
+                "trait"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "has_money": {
+          "type": "integer",
+          "minimum": -2147483648,
+          "maximum": 2147483647,
+          "description": "The player has this much money."
+        },
+        "floor_reached": {
+          "type": "object",
+          "properties": {
+            "dungeon": {
+              "$ref": "#/$defs/dungeon"
+            },
+            "floor": {
+              "type": "integer",
+              "minimum": -2147483648,
+              "maximum": 2147483647,
+              "description": "0 if left out."
+            }
+          },
+          "required": [
+            "dungeon"
+          ],
+          "additionalProperties": false,
+          "description": "The floor has been reached."
+        },
+        "dungeon_started": {
+          "$ref": "#/$defs/dungeon",
+          "description": "The dungeon has been entered."
+        },
+        "game_flag": {
+          "type": "integer",
+          "minimum": -2147483648,
+          "maximum": 2147483647,
+          "description": "The game flag is set."
+        },
+        "game_number_at_least": {
+          "type": "object",
+          "properties": {
+            "slot": {
+              "type": "integer",
+              "minimum": -2147483648,
+              "maximum": 2147483647
+            },
+            "value": {
+              "type": "integer",
+              "minimum": -2147483648,
+              "maximum": 2147483647
+            }
+          },
+          "required": [
+            "slot",
+            "value"
+          ],
+          "additionalProperties": false
+        },
+        "map_flag": {
+          "type": "object",
+          "properties": {
+            "map": {
+              "type": "integer",
+              "minimum": -2147483648,
+              "maximum": 2147483647
+            },
+            "flag": {
+              "type": "integer",
+              "minimum": -2147483648,
+              "maximum": 2147483647
+            }
+          },
+          "required": [
+            "map",
+            "flag"
+          ],
+          "additionalProperties": false
+        },
+        "part_placed": {
+          "type": "object",
+          "properties": {
+            "town": {
+              "$ref": "#/$defs/town"
+            },
+            "part": {
+              "type": "integer",
+              "minimum": -2147483648,
+              "maximum": 2147483647
+            }
+          },
+          "required": [
+            "town",
+            "part"
+          ],
+          "additionalProperties": false
+        },
+        "part_complete": {
+          "type": "object",
+          "properties": {
+            "town": {
+              "$ref": "#/$defs/town"
+            },
+            "part": {
+              "type": "integer",
+              "minimum": -2147483648,
+              "maximum": 2147483647
+            }
+          },
+          "required": [
+            "town",
+            "part"
+          ],
+          "additionalProperties": false
+        },
+        "event_done": {
+          "type": "object",
+          "properties": {
+            "town": {
+              "$ref": "#/$defs/town"
+            },
+            "part": {
+              "type": "integer",
+              "minimum": -2147483648,
+              "maximum": 2147483647
+            }
+          },
+          "required": [
+            "town",
+            "part"
+          ],
+          "additionalProperties": false
+        },
+        "request_met": {
+          "type": "object",
+          "properties": {
+            "town": {
+              "$ref": "#/$defs/town"
+            },
+            "request": {
+              "type": "integer",
+              "minimum": -2147483648,
+              "maximum": 2147483647
+            }
+          },
+          "required": [
+            "town",
+            "request"
+          ],
+          "additionalProperties": false
+        },
+        "villager_home": {
+          "type": "object",
+          "properties": {
+            "town": {
+              "$ref": "#/$defs/town"
+            },
+            "villager": {
+              "type": "integer",
+              "minimum": -2147483648,
+              "maximum": 2147483647
+            }
+          },
+          "required": [
+            "town",
+            "villager"
+          ],
+          "additionalProperties": false
+        },
+        "party_member": {
+          "description": "The character is in the party: a name or 0 to 5.",
+          "anyOf": [
+            {
+              "enum": [
+                "toan",
+                "xiao",
+                "goro",
+                "ruby",
+                "ungaga",
+                "osmond"
+              ]
+            },
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 5
+            }
+          ]
+        },
+        "caught_a_fish": {
+          "description": "The player has caught a fish in this save. Must be true.",
+          "const": true
+        },
+        "pack_loaded": {
+          "description": "A pack is loaded, by its manifest's id (else its folder's name); known as the documents are read.",
+          "type": "string",
+          "minLength": 1
+        },
+        "party_size_at_least": {
+          "description": "At least this many have joined the party, 1 to 6.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 6
+        },
+        "in_dungeon": {
+          "description": "The dungeon being played is this one, or one of these.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/dungeon"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/dungeon"
+              },
+              "minItems": 1
+            }
+          ]
+        },
+        "floor_between": {
+          "type": "object",
+          "properties": {
+            "from": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "to": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "from",
+            "to"
+          ],
+          "additionalProperties": false,
+          "description": "A floor from `from` to `to`, counted from 1 as the floor select counts them, is being played."
+        },
+        "all": {
+          "description": "Every condition holds.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/world_condition"
+          }
+        },
+        "any": {
+          "description": "One condition holds.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/world_condition"
+          }
+        },
+        "not": {
+          "$ref": "#/$defs/world_condition",
+          "description": "The condition does not hold."
+        }
       }
     }
   }
