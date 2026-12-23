@@ -139,7 +139,7 @@ matches, whose `schema_version` this version reads and whose values fit retail's
 that fails prints `config: <path>: <reason>` and the next is tried, down to the compiled table, which
 data set up without the documents (before them) uses. The items load once the game has indexed its data. A field the port does
 not read is reported and ignored, in one line naming the file it came from. A bad `datapacks.json` disables every pack; a listed pack that is
-missing, or is a ZIP, is skipped.
+missing, or a `.zip` the game can't read, is skipped (a pack kept as a ZIP: docs/DOCUMENTS.md, "Packs").
 
 The rules every gameplay document follows, items' and the other frameworks' alike (versions, what is
 reported, and how a patch changes a list), are docs/DOCUMENTS.md.

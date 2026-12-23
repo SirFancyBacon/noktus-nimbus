@@ -71,6 +71,7 @@ struct Launcher {
     SDL_Mutex    *picked_lock = nullptr;
     std::string   picked;       // from the file dialog's own thread
     std::string   picked_saves; // likewise, a folder of saves to copy
+    std::string   picked_pack;  // likewise, a pack's ZIP to add to the Mods folder
     std::string   picked_export; // likewise, where to export the textures or the models
     Export::Kind  picked_kind = Export::Kind::Textures; // which, with the folder picked for it
     Export        exporting;     // the textures as PNG, for mod makers
@@ -139,6 +140,15 @@ void SDLCALL PickedTextureExport(void *user, const char *const *files, int) {
 
 void SDLCALL PickedModelExport(void *user, const char *const *files, int) {
     PickedExport(user, files, Export::Kind::Models);
+}
+
+void SDLCALL PickedPack(void *user, const char *const *files, int) {
+    auto *launcher = static_cast<Launcher *>(user);
+    if (files != nullptr && files[0] != nullptr) {
+        SDL_LockMutex(launcher->picked_lock);
+        launcher->picked_pack = files[0];
+        SDL_UnlockMutex(launcher->picked_lock);
+    }
 }
 
 void SDLCALL PickedSaves(void *user, const char *const *files, int) {
@@ -500,7 +510,7 @@ void ModsPage(Launcher &launcher) {
     }
     if (list.packs.empty()) {
         ImGui::Spacing();
-        ImGui::TextDisabled("No packs yet. A pack is a folder in the Mods folder.");
+        ImGui::TextDisabled("No packs yet. A pack is a folder, or a .zip, in the Mods folder.");
     }
     // As the game will check them as it starts: the packs on, together, in this order.
     const noktus::packs::Check check = CheckPacks(list.packs);
@@ -523,6 +533,10 @@ void ModsPage(Launcher &launcher) {
                 ImGui::TextDisabled("%s", pack.name.c_str());
             } else {
                 ImGui::TextUnformatted(pack.name.c_str());
+            }
+            if (pack.zip) {
+                ImGui::SameLine();
+                ImGui::TextDisabled("(ZIP)");
             }
             if (pack.missing) {
                 ImGui::SameLine();
@@ -594,6 +608,12 @@ void ModsPage(Launcher &launcher) {
     ImGui::SameLine();
     if (ImGui::Button("Mods folder")) {
         Open(launcher, launcher.places.packs);
+    }
+    ImGui::SameLine();
+    // A pack shared as a ZIP is copied in as it is: the game reads it in place.
+    if (ImGui::Button("Add a pack (ZIP)")) {
+        static const SDL_DialogFileFilter filters[] = {{"Packs", "zip"}};
+        SDL_ShowOpenFileDialog(PickedPack, &launcher, launcher.window, filters, 1, nullptr, false);
     }
 
     // What the game found the last time it started: problems, packs it didn't load, and where two packs set one thing.
@@ -865,6 +885,27 @@ void Frame(Launcher &launcher) {
                     launcher.message = error;
                 }
             }
+        }
+        if (!launcher.picked_pack.empty()) {
+            const fs::path picked = FromUtf8(launcher.picked_pack);
+            launcher.picked_pack.clear();
+            SDL_UnlockMutex(launcher.picked_lock);
+            Pack added;
+            if (std::string error; AddZipPack(launcher.places, picked, error, &added)) {
+                // Into the list as it stands, so changes not yet saved are kept; off until switched on, unless it's a copy of a
+                // pack the game ships, which takes that one's place.
+                if (const auto same = std::ranges::find(launcher.packs.packs, added.folder, &Pack::folder); same != launcher.packs.packs.end()) {
+                    added.on = same->on;
+                    *same = added;
+                    launcher.packs_saved = "Added " + ToUtf8(picked.filename()) + ": it takes the place of the game's own pack of that name.";
+                } else {
+                    launcher.packs.packs.push_back(added);
+                    launcher.packs_saved = "Added " + ToUtf8(picked.filename()) + ": switch it on, then Save.";
+                }
+            } else {
+                launcher.message = error;
+            }
+            SDL_LockMutex(launcher.picked_lock);
         }
         if (!launcher.picked_saves.empty()) {
             const fs::path picked = FromUtf8(launcher.picked_saves);

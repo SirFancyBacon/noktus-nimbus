@@ -5,8 +5,9 @@ the tools, and what stays working from version to version.
 
 ## A pack
 
-A mod is a **pack**: a folder in `datapacks/` beside the game's data (the launcher's Mods page, **Mods folder**, opens
-it; README.md, "Where things are", has the download's layout). It holds files at the paths the game reads
+A mod is a **pack**: a folder in `datapacks/` beside the game's data, or the same folder kept as a `.zip` (the launcher's Mods
+page, **Mods folder**, opens it, and **Add a pack (ZIP)** copies one in; README.md, "Where things are", has the download's
+layout). It holds files at the paths the game reads
 them from, and a `modpack.json` saying who it is and what it needs (docs/DOCUMENTS.md, "Packs"). Its `id` is the
 namespace its own items, weapons and quests are best named in (`bakery:rye_loaf`); left out, it is the folder's name.
 The player turns packs on and orders them on the launcher's Mods page; where two change the same thing, the later one

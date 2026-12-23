@@ -6,8 +6,13 @@ hold. How packs are turned on and ordered is docs/ITEM_FRAMEWORK.md, "Datapacks"
 
 ## Packs
 
-A pack is a folder in `datapacks/` (docs/ITEM_FRAMEWORK.md, "Datapacks"); its `modpack.json` says who it is and what
-it needs:
+A pack is a folder in `datapacks/` (docs/ITEM_FRAMEWORK.md, "Datapacks"), or the same kept as a ZIP, `<name>.zip`, read in
+place (2026-12-22, `platform/pack_zip.hpp`): its files at the archive's root, or, where everything lies under one folder
+and `modpack.json` isn't at the root, under that folder (macOS's `__MACOSX/` left out). The game reads entries stored or
+deflated, named with `/` between folders and no `\`, `:` or empty parts; an archive with any other is refused whole, and
+the launcher won't add it. `datapacks.json` names it by `<name>`; a folder of that name wins over the ZIP. Its files show in
+the log as the archive's path, a slash and the file's. The launcher's Mods page lists ZIP packs, and **Add a pack (ZIP)**
+copies one into the folder. Its `modpack.json` says who it is and what it needs:
 
 ```json
 {

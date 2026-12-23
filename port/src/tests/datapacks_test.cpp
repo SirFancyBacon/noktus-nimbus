@@ -11,6 +11,7 @@
 #include <string_view>
 #include <vector>
 
+#include "dcdata.hpp"
 #include "platform/datapacks.hpp"
 #include "platform/mod_report.hpp"
 #include "platform/native_config.hpp"
@@ -200,12 +201,135 @@ TEST_F(Datapacks, FilesAreFoundIgnoringCaseButNotByTraversal) {
     EXPECT_TRUE(datapacks::Find("chara/hero.dat").empty());
 }
 
-TEST_F(Datapacks, UnlistedMissingAndZipPacksAreSkipped) {
+// A pack kept as <name>.zip is read in place, as its folder would be: its files, its manifest; its files named in the log under the
+// archive's path. One whose files lie under a folder holding its manifest has that folder for its root; a folder of the same name wins.
+TEST_F(Datapacks, AZippedPackIsReadInPlace) {
+    Write("source/zipped", "Chara/Hero.dat", "from the zip");
+    Write("source/zipped", "modpack.json", R"({"schema_version":2,"kind":"datapack","id":"zipped_pack","name":"Zipped"})");
+    dcdata::PackDirectory(directory / "datapacks/source/zipped", directory / "datapacks/zipped.zip");
+    Write("source/nested/inner", "Chara/Villager.dat", "nested");
+    Write("source/nested/inner", "modpack.json", R"({"schema_version":2,"kind":"datapack","id":"inner"})");
+    dcdata::PackDirectory(directory / "datapacks/source/nested", directory / "datapacks/nested.zip");
+    fs::remove_all(directory / "datapacks/source");
+    Config(R"({"schema_version":1,"load_order":["zipped","nested"]})");
+    EXPECT_EQ(Texts("chara/hero.dat"), std::vector<std::string>{"from the zip"});
+    EXPECT_EQ(Texts("chara/villager.dat"), std::vector<std::string>{"nested"}) << "the folder holding its manifest is its root";
+    EXPECT_TRUE(datapacks::Loaded("zipped_pack")) << "its manifest, read inside it";
+    const std::vector<vfs::Ref> found = datapacks::Find("chara/hero.dat");
+    ASSERT_EQ(found.size(), 1u);
+    EXPECT_FALSE(datapacks::PackOf(found[0].Display()).empty()) << found[0].Display();
+    EXPECT_TRUE(found[0].Display().contains("zipped.zip/")) << found[0].Display();
+    EXPECT_EQ(datapacks::Members("chara"), (std::vector<std::string>{"Hero.dat", "Villager.dat"}));
+    Write("zipped", "Chara/Hero.dat", "from the folder");
+    Config(R"({"schema_version":1,"load_order":["zipped"]})");
+    EXPECT_EQ(Texts("chara/hero.dat"), std::vector<std::string>{"from the folder"}) << "a folder of the same name wins";
+}
+
+namespace {
+
+// A ZIP of stored entries, each a name and its bytes (a name ending in / a folder's own entry), as zip tools write them.
+std::string StoredZip(const std::vector<std::pair<std::string, std::string>> &files) {
+    const auto crc32 = [](std::string_view bytes) {
+        std::uint32_t crc = 0xFFFFFFFFu;
+        for (const unsigned char byte : bytes) {
+            crc ^= byte;
+            for (int bit = 0; bit < 8; bit++) {
+                crc = (crc >> 1) ^ (0xEDB88320u & (0u - (crc & 1u)));
+            }
+        }
+        return ~crc;
+    };
+    std::string out;
+    std::string central;
+    const auto  put = [](std::string &to, std::uint32_t value, int bytes) {
+        for (int i = 0; i < bytes; i++) {
+            to.push_back(static_cast<char>((value >> (8 * i)) & 0xFF));
+        }
+    };
+    for (const auto &[name, bytes] : files) {
+        const auto offset = static_cast<std::uint32_t>(out.size());
+        const auto crc = crc32(bytes);
+        const auto size = static_cast<std::uint32_t>(bytes.size());
+        put(out, 0x04034b50, 4);
+        put(out, 20, 2);
+        put(out, 0, 2);
+        put(out, 0, 2);
+        put(out, 0, 4);
+        put(out, crc, 4);
+        put(out, size, 4);
+        put(out, size, 4);
+        put(out, static_cast<std::uint32_t>(name.size()), 2);
+        put(out, 0, 2);
+        out += name;
+        out += bytes;
+        put(central, 0x02014b50, 4);
+        put(central, 20, 2);
+        put(central, 20, 2);
+        put(central, 0, 2);
+        put(central, 0, 2);
+        put(central, 0, 4);
+        put(central, crc, 4);
+        put(central, size, 4);
+        put(central, size, 4);
+        put(central, static_cast<std::uint32_t>(name.size()), 2);
+        put(central, 0, 2);
+        put(central, 0, 2);
+        put(central, 0, 2);
+        put(central, 0, 2);
+        put(central, 0, 4);
+        put(central, offset, 4);
+        central += name;
+    }
+    const auto start = static_cast<std::uint32_t>(out.size());
+    out += central;
+    put(out, 0x06054b50, 4);
+    put(out, 0, 2);
+    put(out, 0, 2);
+    put(out, static_cast<std::uint32_t>(files.size()), 2);
+    put(out, static_cast<std::uint32_t>(files.size()), 2);
+    put(out, static_cast<std::uint32_t>(central.size()), 4);
+    put(out, start, 4);
+    put(out, 0, 2);
+    return out;
+}
+
+} // namespace
+
+// What zip tools make: a top folder with its own entry, a pack without a manifest in one folder (still its root), macOS's __MACOSX/ beside
+// it (no part of it); and a name with a backslash, which the game can't read, refusing the whole archive.
+TEST_F(Datapacks, ZipToolsArchivesReadAsTheirPacks) {
+    fs::create_directories(directory / "datapacks");
+    std::ofstream(directory / "datapacks/tooled.zip", std::ios::binary) << StoredZip({
+        {"Tooled/",                    ""                                                       },
+        {"Tooled/modpack.json",        R"({"schema_version":2,"kind":"datapack","id":"tooled"})"},
+        {"Tooled/Chara/",              ""                                                       },
+        {"Tooled/Chara/Hero.dat",      "tooled"                                                 },
+        {"__MACOSX/Tooled/._Hero.dat", "resource fork"                                          },
+    });
+    std::ofstream(directory / "datapacks/bare.zip", std::ios::binary) << StoredZip({
+        {"bare/Chara/Villager.dat", "bare"},
+    });
+    std::ofstream(directory / "datapacks/windows.zip", std::ios::binary) << StoredZip({
+        {"Chara\\Elder.dat", "windows"},
+    });
+    mod_report::Clear();
+    Config(R"({"schema_version":1,"load_order":["tooled","bare","windows"]})");
+    EXPECT_EQ(Texts("chara/hero.dat"), std::vector<std::string>{"tooled"});
+    EXPECT_TRUE(datapacks::Loaded("tooled"));
+    EXPECT_EQ(Texts("chara/villager.dat"), std::vector<std::string>{"bare"}) << "one folder, no manifest: still its root";
+    EXPECT_TRUE(datapacks::Find("__MACOSX/Tooled/._Hero.dat").empty());
+    EXPECT_TRUE(Texts("chara/elder.dat").empty());
+    EXPECT_TRUE(std::ranges::any_of(mod_report::Entries(), [](const mod_report::Entry &entry) { return entry.source.contains("windows.zip"); }))
+        << "the archive the game can't read said";
+    mod_report::Clear();
+}
+
+TEST_F(Datapacks, UnlistedMissingAndUnreadablePacksAreSkipped) {
     Write("unlisted", "Chara/Hero.dat", "unlisted");
     Write("listed", "Chara/Hero.dat", "listed");
     std::ofstream(directory / "datapacks/zipped.zip") << "PK";
     Config(R"({"schema_version":1,"load_order":["missing","zipped","listed"]})");
-    EXPECT_EQ(Texts("chara/hero.dat"), std::vector<std::string>{"listed"});
+    EXPECT_EQ(Texts("chara/hero.dat"), std::vector<std::string>{"listed"}) << "a .zip that isn't a ZIP skipped, said";
 }
 
 // A pack is read as it was when it loaded: a file added later isn't looked for on disk, since every lookup a pack can't answer would

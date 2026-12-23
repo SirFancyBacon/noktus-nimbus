@@ -20,6 +20,7 @@ struct Pack {
     bool                    player = false;  /**< In the player's folder, which wins over a shipped one of the same name. */
     bool                    on = false;
     bool                    missing = false; /**< datapacks.json names it, but no folder holds it. */
+    bool                    zip = false;     /**< Kept as <folder>.zip, which the game reads in place. */
 };
 
 /** One line of the game's mod report: a problem, a pack not loaded, or a conflict (two packs set one thing, the later winning). */
@@ -54,5 +55,12 @@ noktus::packs::Check CheckPacks(const std::vector<Pack> &packs);
 
 /** Writes datapacks.json with the packs switched on, in this order, keeping anything else it holds. False, with the reason, if it can't. */
 bool WritePacks(const Places &places, const std::vector<Pack> &packs, std::string &error);
+
+/**
+ * Copies a pack kept as a ZIP into the player's Mods folder, as <its name>.zip, for the game to read in place, and describes it in added.
+ * False, with why, where the game couldn't read it (by its rules: platform/pack_zip.cpp), its name isn't a pack's, or the folder already
+ * holds a pack of that name. A ZIP named as a pack the game ships is the player's copy of it, which the game loads instead.
+ */
+bool AddZipPack(const Places &places, const std::filesystem::path &archive, std::string &error, Pack *added = nullptr);
 
 } // namespace noktus::launcher

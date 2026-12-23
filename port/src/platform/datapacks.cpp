@@ -23,6 +23,7 @@
 #include "noktus/pack_list.hpp"
 #include "noktus/pack_manifest.hpp"
 #include "platform/mod_report.hpp"
+#include "platform/pack_zip.hpp"
 #include "platform/paths.hpp"
 
 namespace dc::platform::datapacks {
@@ -85,7 +86,8 @@ std::vector<Listed> ReadConfig(const std::filesystem::path &directory, const std
     const auto shipped_list = shipped.empty() ? nlohmann::json() : ReadJson(shipped / "datapacks.json");
     const auto own = [&](const std::string &folder) {
         std::error_code error;
-        return vfs::SafeRelative(folder) && std::filesystem::is_directory(directory / PathsFromUtf8(folder), error);
+        return vfs::SafeRelative(folder) && (std::filesystem::is_directory(directory / PathsFromUtf8(folder), error) ||
+                                             std::filesystem::is_regular_file(directory / PathsFromUtf8(folder + ".zip"), error));
     };
     const auto root = players ? noktus::packs::WithRenames(ReadJson(config), shipped_list, own) : ReadJson(config);
     const auto version = root.is_object() ? root.find("schema_version") : root.end();
@@ -113,12 +115,21 @@ std::vector<Listed> ReadConfig(const std::filesystem::path &directory, const std
         }
         // The player's own copy of a pack the game ships wins over the game's.
         std::error_code error;
+        const std::filesystem::path archive = directory / PathsFromUtf8(folder + ".zip");
         if (std::filesystem::is_directory(directory / name, error)) {
             configured.push_back({.folder = folder, .path = directory / name, .mount = vfs::OpenDirectory(directory / name, true)});
+        } else if (std::filesystem::is_regular_file(archive, error)) {
+            // A pack kept as its ZIP, read in place (platform/pack_zip.hpp); a folder of the same name wins.
+            std::string why;
+            if (std::shared_ptr<const vfs::Mount> mount = OpenPackZip(archive, why)) {
+                configured.push_back({.folder = folder, .path = archive, .mount = std::move(mount)});
+            } else {
+                Diagnostic(archive, std::format("can't be read as a ZIP ({}); skipped", why));
+            }
         } else if (!shipped.empty() && std::filesystem::is_directory(shipped / name, error)) {
             configured.push_back({.folder = folder, .path = shipped / name, .mount = vfs::OpenDirectory(shipped / name, true)});
         } else {
-            Diagnostic(directory / name, "pack is missing or not a folder; skipped");
+            Diagnostic(directory / name, "pack is missing, or neither a folder nor a .zip; skipped");
         }
     }
     return configured;
@@ -208,8 +219,11 @@ void Load(const std::filesystem::path &data_root, const std::filesystem::path &s
     // missing or too old, one it can't run with) isn't loaded; anything else wrong is said and the pack loads as ordered.
     std::vector<noktus::packs::Manifest> manifests;
     for (const Listed &pack : listed) {
-        std::ifstream manifest(pack.path / "modpack.json", std::ios::binary);
-        manifests.push_back(noktus::packs::ReadManifest(manifest ? nlohmann::json::parse(manifest, nullptr, false) : nlohmann::json(),
+        // Through its mount, as a pack kept as a ZIP holds it inside.
+        std::vector<std::uint8_t> bytes;
+        const std::optional<std::size_t> manifest = pack.mount->Find("modpack.json");
+        const bool                       read = manifest && vfs::Read(vfs::Ref(pack.mount, *manifest), bytes);
+        manifests.push_back(noktus::packs::ReadManifest(read ? nlohmann::json::parse(bytes.begin(), bytes.end(), nullptr, false) : nlohmann::json(),
                                                         pack.folder));
     }
     const noktus::packs::Check check = noktus::packs::CheckPacks(manifests, app::ReleaseVersion());
