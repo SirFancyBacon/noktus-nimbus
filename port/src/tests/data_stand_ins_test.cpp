@@ -22,7 +22,7 @@
 #include "world/vegetation.hpp"
 
 // The model framework's stand-in rule (data/stand_ins.hpp): its fields read alike for every kind built on it, and which document stands in
-// for which region of a picture, two documents claiming one region said and the later left out.
+// for which region of a picture, two documents claiming one region said and the later pack's kept.
 namespace dc::test {
 
 using namespace dc::platform;
@@ -63,8 +63,8 @@ protected:
         fs::remove_all(directory);
     }
 
-    // Packs a and b, b the later, each holding vegetation.json with these rows (none where empty).
-    void Packs(const nlohmann::json &a_rows, const nlohmann::json &b_rows) const {
+    // Packs a and b, b the later, each holding vegetation.json with these rows (none where empty); then `more` empty packs after both, c and d.
+    void Packs(const nlohmann::json &a_rows, const nlohmann::json &b_rows, int more = 0) const {
         for (const auto &[name, rows] : {
                  std::pair{"a", a_rows},
                  std::pair{"b", b_rows}
@@ -79,7 +79,14 @@ protected:
                 }.dump();
             }
         }
-        std::ofstream(directory / "datapacks/datapacks.json") << R"({"schema_version":1,"load_order":["a","b"]})";
+        nlohmann::json order = {"a", "b"};
+        for (int i = 0; i < more; i++) {
+            const std::string name(1, static_cast<char>('c' + i));
+            fs::create_directories(directory / "datapacks" / name);
+            std::ofstream(directory / "datapacks" / name / "README.md") << name;
+            order.push_back(name);
+        }
+        std::ofstream(directory / "datapacks/datapacks.json") << nlohmann::json{{"schema_version", 1}, {"load_order", order}}.dump();
         datapacks::Load(directory / "data", {});
     }
 
@@ -186,43 +193,142 @@ TEST_F(DataStandIns, OneKindsOwnRulesNeverConflictWithEachOther) {
     EXPECT_TRUE(mod_report::Entries().empty());
 }
 
-TEST_F(DataStandIns, TwoPacksClaimingOneRegionAreAConflict) {
+TEST_F(DataStandIns, TheLaterPacksRuleKeepsTheRegionAndTheConflictIsSaid) {
     Packs(nlohmann::json::array(), nlohmann::json::array({Row("textures/atlas", {0.0, 0.0, 0.5, 0.5})}));
-    // No second kind is built yet: a fences document of pack a is stood in for by its claim, taken first as an earlier kind's would be.
+    // No second kind is built yet: a fences document of pack a, the earlier, claimed first, as a kind read before the plants would be.
     const std::string fences = (directory / "datapacks/a/gameplay/visuals/fences.json").string();
-    ASSERT_EQ(stand_ins::Claim("fences", fences, std::vector{RuleOver("textures/atlas", {0.25f, 0.25f, 0.5f, 0.5f})}), std::vector<bool>{true});
-    world::vegetation::Load();
-    EXPECT_TRUE(game::crowns::Rules().empty()) << "pack b's plant left out: pack a's fences stand in for its region";
-    const auto conflicts = Of(mod_report::Kind::Conflict);
-    ASSERT_EQ(conflicts.size(), 1u);
-    EXPECT_EQ(conflicts[0].source, fences) << "the one kept is the winner";
-    ASSERT_EQ(conflicts[0].values.size(), 2u);
-    EXPECT_EQ(conflicts[0].values[0].value, R"("props/fence.glb")");
-    EXPECT_NE(conflicts[0].values[0].source.find("vegetation.json"), std::string::npos);
-    EXPECT_EQ(conflicts[0].part, "textures/atlas region 0, 0, 0.5, 0.5");
-    EXPECT_TRUE(Of(mod_report::Kind::Problem).empty());
-}
-
-TEST_F(DataStandIns, APacksDocumentAgainstTheDatasOwnIsAProblemNotAConflict) {
-    Packs(nlohmann::json::array(), nlohmann::json::array({Row("textures/atlas", {0.0, 0.0, 0.5, 0.5})}));
-    // The data's own fences (no pack's) first: pack b's plant over them is left out, said as a problem.
-    ASSERT_EQ(stand_ins::Claim("fences", (directory / "data/gameplay/visuals/fences.json").string(),
-                               std::vector{RuleOver("textures/atlas", {0.25f, 0.25f, 0.5f, 0.5f})}),
+    std::vector<bool> told;
+    ASSERT_EQ(stand_ins::Claim("fences", fences, std::vector{RuleOver("textures/atlas", {0.25f, 0.25f, 0.5f, 0.5f})},
+                               [&](const std::vector<bool> &kept) { told = kept; }),
               std::vector<bool>{true});
     world::vegetation::Load();
-    EXPECT_TRUE(game::crowns::Rules().empty());
-    EXPECT_TRUE(Of(mod_report::Kind::Conflict).empty());
-    EXPECT_EQ(Of(mod_report::Kind::Problem).size(), 1u);
-    // And the other way round: pack b's plant first, the data's fences over it.
+    ASSERT_EQ(game::crowns::Rules().size(), 1u) << "pack b's plant kept: b loads after a";
+    EXPECT_EQ(told, std::vector<bool>{false}) << "the fences told they lost their rule";
+    const auto conflicts = Of(mod_report::Kind::Conflict);
+    ASSERT_EQ(conflicts.size(), 1u);
+    EXPECT_NE(conflicts[0].source.find("datapacks/b/gameplay/visuals/vegetation.json"), std::string::npos) << "named by the one kept";
+    ASSERT_EQ(conflicts[0].values.size(), 2u);
+    EXPECT_EQ(conflicts[0].values[0].source, fences) << "the one left out first";
+    EXPECT_EQ(conflicts[0].values[0].value, R"("props/fence.glb")");
+    EXPECT_EQ(conflicts[0].part, "textures/atlas region 0.25, 0.25, 0.5, 0.5");
+    EXPECT_TRUE(Of(mod_report::Kind::Problem).empty());
+
+    // The other way round, the plants read first: a fence of pack a claimed after them is left out at once.
     mod_report::Clear();
+    told.clear();
+    stand_ins::Claim("fences", {}, {});
+    world::vegetation::Load();
+    EXPECT_EQ(stand_ins::Claim("fences", fences, std::vector{RuleOver("textures/atlas", {0.25f, 0.25f, 0.5f, 0.5f})}), std::vector<bool>{false});
+    EXPECT_EQ(game::crowns::Rules().size(), 1u);
+    EXPECT_EQ(Of(mod_report::Kind::Conflict).size(), 1u);
+}
+
+TEST_F(DataStandIns, AKindThatLosesARegionIsToldAndRedrawn) {
+    Packs(nlohmann::json::array({Row("textures/atlas", {0.0, 0.0, 0.5, 0.5})}), nlohmann::json::array());
+    world::vegetation::Load();
+    ASSERT_EQ(game::crowns::Rules().size(), 1u);
+    // A fences document of pack b, the later, claimed after the plants: their crown leaves the engine.
+    const std::string fences = (directory / "datapacks/b/gameplay/visuals/fences.json").string();
+    EXPECT_EQ(stand_ins::Claim("fences", fences, std::vector{RuleOver("textures/atlas", {0.25f, 0.25f, 0.5f, 0.5f})}), std::vector<bool>{true});
+    EXPECT_TRUE(game::crowns::Rules().empty()) << "pack a's plant left out for pack b's fence";
+    // And given back when the fences claim nothing.
+    stand_ins::Claim("fences", {}, {});
+    EXPECT_EQ(game::crowns::Rules().size(), 1u);
+}
+
+TEST_F(DataStandIns, APacksRuleWinsOverTheDatasOwnAndIsOnlyLogged) {
+    Packs(nlohmann::json::array(), nlohmann::json::array({Row("textures/atlas", {0.0, 0.0, 0.5, 0.5})}));
+    const std::string data_fences = (directory / "data/gameplay/visuals/fences.json").string();
+    // The data's own fences first: pack b's plant over them is kept, the fence left out.
+    std::vector<bool> told;
+    ASSERT_EQ(stand_ins::Claim("fences", data_fences, std::vector{RuleOver("textures/atlas", {0.25f, 0.25f, 0.5f, 0.5f})},
+                               [&](const std::vector<bool> &kept) { told = kept; }),
+              std::vector<bool>{true});
+    world::vegetation::Load();
+    EXPECT_EQ(game::crowns::Rules().size(), 1u);
+    EXPECT_EQ(told, std::vector<bool>{false}) << "the data's fences told";
+    // And the other way round: pack b's plant first, the data's fences over it left out.
     stand_ins::Claim("fences", {}, {});
     world::vegetation::Load();
     ASSERT_EQ(game::crowns::Rules().size(), 1u);
-    EXPECT_EQ(stand_ins::Claim("fences", (directory / "data/gameplay/visuals/fences.json").string(),
-                               std::vector{RuleOver("textures/atlas", {0.25f, 0.25f, 0.5f, 0.5f})}),
-              std::vector<bool>{false});
+    EXPECT_EQ(stand_ins::Claim("fences", data_fences, std::vector{RuleOver("textures/atlas", {0.25f, 0.25f, 0.5f, 0.5f})}), std::vector<bool>{false});
+    EXPECT_TRUE(mod_report::Entries().empty()) << "a pack in place of the data's own is what packs are for";
+}
+
+TEST_F(DataStandIns, EveryRuleLeftOutIsSaidOnce) {
+    // Pack a's two crowns, both under one fence of pack b claimed after them: both left out, each said.
+    Packs(nlohmann::json::array({Row("textures/atlas", {0.0, 0.0, 0.25, 0.5}), Row("textures/atlas", {0.25, 0.0, 0.5, 0.5})}), nlohmann::json::array());
+    world::vegetation::Load();
+    ASSERT_EQ(game::crowns::Rules().size(), 2u);
+    const std::string b_fences = (directory / "datapacks/b/gameplay/visuals/fences.json").string();
+    EXPECT_EQ(stand_ins::Claim("fences", b_fences, std::vector{RuleOver("textures/atlas", {0.0f, 0.0f, 0.5f, 0.5f})}), std::vector<bool>{true});
+    EXPECT_TRUE(game::crowns::Rules().empty());
+    EXPECT_EQ(Of(mod_report::Kind::Conflict).size(), 2u) << "one for each crown";
+
+    // Two fences of pack b over one crown of pack a: the crown said once.
+    mod_report::Clear();
+    stand_ins::ForgetClaims();
+    Packs(nlohmann::json::array({Row("textures/atlas", {0.0, 0.0, 0.5, 0.5})}), nlohmann::json::array());
+    world::vegetation::Load();
+    EXPECT_EQ(stand_ins::Claim("fences", b_fences,
+                               std::vector{RuleOver("textures/atlas", {0.0f, 0.0f, 0.25f, 0.5f}), RuleOver("textures/atlas", {0.25f, 0.0f, 0.5f, 0.5f})}),
+              (std::vector<bool>{true, true}));
+    EXPECT_EQ(Of(mod_report::Kind::Conflict).size(), 1u);
+}
+
+TEST_F(DataStandIns, ARuleLosesOnlyToARuleThatIsKept) {
+    // a < b < c: c's sign over b's fence, b's fence over a's crown, c's sign clear of a's crown. b's fence is left out, so a's crown stays.
+    Packs(nlohmann::json::array({Row("textures/atlas", {0.0, 0.0, 0.3, 0.5})}), nlohmann::json::array(), 1);
+    world::vegetation::Load();
+    std::vector<bool> fences_told;
+    const std::string b_fences = (directory / "datapacks/b/gameplay/visuals/fences.json").string();
+    EXPECT_EQ(stand_ins::Claim("fences", b_fences, std::vector{RuleOver("textures/atlas", {0.2f, 0.0f, 0.6f, 0.5f})},
+                               [&](const std::vector<bool> &kept) { fences_told = kept; }),
+              std::vector<bool>{true});
+    EXPECT_TRUE(game::crowns::Rules().empty()) << "b's fence over a's crown";
+    const std::string c_signs = (directory / "datapacks/c/gameplay/visuals/signs.json").string();
+    EXPECT_EQ(stand_ins::Claim("signs", c_signs, std::vector{RuleOver("textures/atlas", {0.4f, 0.0f, 0.8f, 0.5f})}), std::vector<bool>{true});
+    EXPECT_EQ(fences_told, std::vector<bool>{false});
+    EXPECT_EQ(game::crowns::Rules().size(), 1u) << "a's crown back: what beat it is left out itself";
+}
+
+TEST_F(DataStandIns, ARuleLeftOutByOneGivenBackIsSaid) {
+    // a < b < c < d: c's sign over b's fence over a's crown; then d's post over c's sign. The fence comes back and takes the crown's region.
+    Packs(nlohmann::json::array({Row("textures/atlas", {0.0, 0.0, 0.3, 0.5})}), nlohmann::json::array(), 2);
+    world::vegetation::Load();
+    stand_ins::Claim("fences", (directory / "datapacks/b/gameplay/visuals/fences.json").string(), std::vector{RuleOver("textures/atlas", {0.2f, 0.0f, 0.6f, 0.5f})});
+    stand_ins::Claim("signs", (directory / "datapacks/c/gameplay/visuals/signs.json").string(), std::vector{RuleOver("textures/atlas", {0.4f, 0.0f, 0.8f, 0.5f})});
+    ASSERT_EQ(game::crowns::Rules().size(), 1u) << "the fence left out, so the crown kept";
+    mod_report::Clear();
+    stand_ins::Claim("posts", (directory / "datapacks/d/gameplay/visuals/posts.json").string(), std::vector{RuleOver("textures/atlas", {0.7f, 0.0f, 0.9f, 0.5f})});
+    EXPECT_TRUE(game::crowns::Rules().empty()) << "the fence back over the crown";
+    const auto conflicts = Of(mod_report::Kind::Conflict);
+    ASSERT_EQ(conflicts.size(), 2u) << "the sign left out for the post, and the crown for the fence";
+    EXPECT_TRUE(std::ranges::any_of(conflicts, [](const mod_report::Entry &entry) { return entry.source.find("fences.json") != std::string::npos; }));
+}
+
+TEST_F(DataStandIns, OnePacksOwnTwoKindsAreAProblemAndTheFirstClaimKeeps) {
+    Packs(nlohmann::json::array({Row("textures/atlas", {0.0, 0.0, 0.5, 0.5}), Row("textures/atlas", {0.5, 0.5, 1.0, 1.0})}), nlohmann::json::array());
+    world::vegetation::Load();
+    const std::string a_fences = (directory / "datapacks/a/gameplay/visuals/fences.json").string();
+    EXPECT_EQ(stand_ins::Claim("fences", a_fences, std::vector{RuleOver("textures/atlas", {0.25f, 0.25f, 0.5f, 0.5f})}), std::vector<bool>{false});
+    ASSERT_EQ(game::crowns::Rules().size(), 2u) << "the plants claimed first";
+    const auto problems = Of(mod_report::Kind::Problem);
+    ASSERT_EQ(problems.size(), 1u);
+    EXPECT_EQ(problems[0].source, a_fences);
     EXPECT_TRUE(Of(mod_report::Kind::Conflict).empty());
-    EXPECT_EQ(Of(mod_report::Kind::Problem).size(), 1u);
+}
+
+TEST_F(DataStandIns, AKindToldOfAChangeKeepsItsOtherRules) {
+    // Pack a's two crowns; pack b's fence over the first only: the second stays drawn, and the first comes back with the fence gone.
+    Packs(nlohmann::json::array({Row("textures/atlas", {0.0, 0.0, 0.5, 0.5}), Row("textures/atlas", {0.5, 0.5, 1.0, 1.0})}), nlohmann::json::array());
+    world::vegetation::Load();
+    const std::string b_fences = (directory / "datapacks/b/gameplay/visuals/fences.json").string();
+    stand_ins::Claim("fences", b_fences, std::vector{RuleOver("textures/atlas", {0.0f, 0.0f, 0.25f, 0.25f})});
+    ASSERT_EQ(game::crowns::Rules().size(), 1u);
+    EXPECT_FLOAT_EQ(game::crowns::Rules()[0].region[0], 0.5f) << "the second crown";
+    stand_ins::Claim("fences", {}, {});
+    EXPECT_EQ(game::crowns::Rules().size(), 2u);
 }
 
 TEST_F(DataStandIns, ARefusedDocumentClaimsNothing) {

@@ -664,12 +664,15 @@ A rule's fields (`data/stand_ins.hpp`; the schemas' shared piece, `STAND_IN_FIEL
   (vegetation's `trunk`, `rock`, `bark`, `overgrown`, `mat` and `fringe`) are its own fields, not the rule's.
 
 **Claims.** Two rules of one document whose regions of one picture overlap refuse the document. Across documents, each kind's rules claim
-their regions as the document is used (`data::stand_ins::Claim`). A rule over a region a document of another kind already claims is left
-out and said: a conflict in the mod report where the two documents are in different packs, named by the kept one, its model last in the
-values; a problem otherwise (one pack's own documents, or the data's). Kinds are read one after another at start-up, so the first read
-keeps the region, whatever the packs' order (**To verify** with the owner before a second kind ships: whether the pack later in the load
-order should win, as elsewhere). A kind holds one document's claims, as a kind a pack replaces whole has; a kind every pack patches would
-need its claims kept by document. Claims are taken once, as the documents load at start-up.
+their regions as the document is used (`data::stand_ins::Claim`). Where rules of two kinds overlap, the one in the **later pack** keeps
+the region, as a later pack's file is read in place of an earlier one's, whichever kind is read first (the owner's, 2026-12-23); a kind
+that loses a rule after its own claim, or gets one back, is told and redraws. Claims are settled strongest first, so a rule loses only to
+a rule that is drawn. Each rule left out is said as the claim that leaves it out is taken: a conflict in the mod report between two
+packs, named by the kept document, its model last in the values; a line in the log where a pack's rule wins over the
+data's own; a problem where both are one pack's own documents, or the data's, and there the claim taken first keeps it. A rule given
+back by a later claim stays said. A kind holds one
+document's claims, as a kind a pack replaces whole has; a kind every pack patches would need its claims kept by document. Claims are
+taken as the documents load at start-up.
 
 The models are drawn by the plants' engine for now (`game::crowns`, docs/VEGETATION.md), which takes each rule with the plants' own
 fields. **To verify** when the second kind is built: whether it joins that engine or the engine moves to the model framework.

@@ -491,7 +491,7 @@ them, the same way):
 
 Each row is the model framework's stand-in rule (docs/MODEL_FRAMEWORK.md, "Stand-ins": `picture`, `region`, `model`, `only_joining`,
 `by_corners`, `each_card`, `poles`), as plants use it, and the plants' own fields after (`trunk`, `rock`, `bark`, `moss`, `overgrown`,
-`mat`, `fringe`). The regions it claims are its own: another kind's document over one of them has its rule left out and said.
+`mat`, `fringe`). Where another kind's document claims a region it does too, the one in the later pack keeps it, the other's rule left out and said.
 
 - `picture`: as packs name pictures (its first level's path without its extension, as `export-png` writes it).
 - `region`: u0, v0, u1, v1 of the picture, v down it; two crowns' regions of one picture don't overlap.

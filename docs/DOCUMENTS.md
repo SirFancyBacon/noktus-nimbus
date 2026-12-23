@@ -209,7 +209,7 @@ the data's path).
   table two packs' patches set otherwise; a list, or a dungeon's chance, one pack's patch replaces after another pack's
   changed it (adding to or taking from it builds on it instead); a build-up link another pack set; a sequence two packs'
   `music.json` give recordings for (docs/SOUNDTRACK.md, "From packs"); and a region of a
-  picture two packs' documents stand models in for (docs/MODEL_FRAMEWORK.md, "Stand-ins"), where the kind read first keeps it. A
+  picture two packs' documents stand models in for (docs/MODEL_FRAMEWORK.md, "Stand-ins"), where the later pack's keeps it. A
   pack changing the game's own data, or its own (one of its custom weapons' links, say), isn't a conflict.
 
 As the game starts it writes all of it (what it finds later in a run is in its log only), with the packs that weren't loaded ("Packs" above), to

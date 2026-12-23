@@ -67,6 +67,12 @@ bool HoldsAny(std::string_view extension);
  */
 std::string PackOf(std::string_view file);
 
+/**
+ * Where the pack a file came from stands in the load order: 0 for a file of the data's own, else higher the later its pack loads (the
+ * later pack's file is the one read where two hold it). file is as PackOf takes it.
+ */
+std::size_t PriorityOf(std::string_view file);
+
 /** Whether a pack is loaded (switched on, found, and not refused), by its manifest's ID or, where it states none, its folder's name. */
 bool Loaded(std::string_view id);
 

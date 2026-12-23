@@ -2,8 +2,8 @@
 #include "data/stand_ins.hpp"
 
 #include <algorithm>
+#include <array>
 #include <format>
-#include <iterator>
 #include <mutex>
 #include <print>
 #include <stdexcept>
@@ -39,14 +39,98 @@ bool Switch(const Json &row, const char *key, const std::string &picture) {
     return value.get<bool>();
 }
 
-// What each kind's document claims: where it was read from, and its rules' regions as used.
+// What each kind's document claims: where it was read from, its pack's place in the load order, its rules, which of them it keeps, and
+// what to call when that changes after its claim.
 struct Claimed {
+    std::string       kind;
     std::string       source;
+    std::size_t       priority = 0;
     std::vector<Rule> rules;
+    std::vector<bool> kept;
+    Changed           changed;
 };
 
-std::mutex                                   g_lock;
-std::vector<std::pair<std::string, Claimed>> g_claims; // by kind, in the order the kinds first claimed
+std::mutex           g_lock;
+std::vector<Claimed> g_claims; // in the order their claims were taken, a kind claiming again moved last
+
+// Whether a's rule keeps a region b's overlaps: the later pack's, else (one pack's own documents, or the data's) the claim taken first.
+bool Wins(const Claimed &a, const Claimed &b) {
+    if (a.priority != b.priority) {
+        return a.priority > b.priority;
+    }
+    return &a < &b; // g_claims holds the claims in the order they were taken
+}
+
+// What own's rule i loses to: the strongest claim stronger than own's with a kept rule overlapping it, and that rule's place; null if none.
+std::pair<const Claimed *, std::size_t> Beaten(const Claimed &own, std::size_t i) {
+    std::pair<const Claimed *, std::size_t> by{nullptr, 0};
+    for (const Claimed &other : g_claims) {
+        if (&other == &own || !Wins(other, own) || (by.first != nullptr && !Wins(other, *by.first))) {
+            continue;
+        }
+        for (std::size_t j = 0; j < other.rules.size(); j++) {
+            if (other.kept[j] && Overlap(other.rules[j], own.rules[i])) {
+                by = {&other, j};
+                break;
+            }
+        }
+    }
+    return by;
+}
+
+// Each kind's rules kept, the strongest claim first: a rule loses only to a rule kept by a stronger claim, so one left out itself takes
+// nothing from a weaker one.
+void Settle() {
+    std::vector<Claimed *> order;
+    for (Claimed &claim : g_claims) {
+        claim.kept.assign(claim.rules.size(), false);
+        order.push_back(&claim);
+    }
+    std::ranges::sort(order, [](const Claimed *a, const Claimed *b) { return Wins(*a, *b); });
+    for (Claimed *own : order) {
+        for (std::size_t i = 0; i < own->rules.size(); i++) {
+            own->kept[i] = Beaten(*own, i).first == nullptr; // only claims before it in the order have kept anything yet
+        }
+    }
+}
+
+// Says each rule the claim just taken left out, once: every rule kept before it (its own counted as kept) and left out now, whichever claim
+// beats it, so a rule left out by another one given back is said too. A rule given back stays said: claims are taken once, at start-up.
+void Report(std::span<const std::vector<bool>> before) {
+    for (std::size_t c = 0; c < g_claims.size(); c++) {
+        const Claimed &loser = g_claims[c];
+        for (std::size_t i = 0; i < loser.rules.size(); i++) {
+            if (loser.kept[i] || (c < before.size() && i < before[c].size() && !before[c][i])) {
+                continue;
+            }
+            const auto [keeper_claim, at] = Beaten(loser, i);
+            if (keeper_claim == nullptr) {
+                continue;
+            }
+            const Claimed              &keeper = *keeper_claim;
+            const Rule                 &winning = keeper.rules[at];
+            const Rule                 &lost = loser.rules[i];
+            const std::array<float, 4> &r = lost.region;
+            const std::string           part = std::format("{} region {}, {}, {}, {}", lost.picture, r[0], r[1], r[2], r[3]);
+            const std::string           keeper_pack = platform::datapacks::PackOf(keeper.source);
+            const std::string           loser_pack = platform::datapacks::PackOf(loser.source);
+            if (!keeper_pack.empty() && !loser_pack.empty() && keeper_pack != loser_pack) {
+                // Two packs: a conflict in the mod report, named by the document kept (the later pack's) as other conflicts are; each
+                // one's model, the one kept last.
+                const std::string message = std::format("{}: stands in for it, so {} ({}) has its rule left out", part, loser.source, loser.kind);
+                std::println(stderr, "config: {}: {}", keeper.source, message);
+                platform::mod_report::AddConflict(part, {.source = loser.source, .value = Json(lost.model).dump()},
+                                                  {.source = keeper.source, .value = Json(winning.model).dump()}, message);
+            } else if (!keeper_pack.empty() && loser_pack.empty()) {
+                // A pack over the data's own: the pack's, as a pack's file is read in place of the data's. Said in the log only.
+                std::println(stderr, "config: {}: {}: stands in for it in place of {} ({})", keeper.source, part, loser.source, loser.kind);
+            } else {
+                // One pack's own documents, or the data's: a problem, said on the document whose rule is left out.
+                native_config::Report(loser.source, std::format("{}: left out, as {} ({}) stands in for it", part, keeper.source, keeper.kind));
+            }
+        }
+    }
+}
 
 } // namespace
 
@@ -100,44 +184,40 @@ void CheckOverlaps(std::span<const Rule> rules) {
     }
 }
 
-std::vector<bool> Claim(std::string_view kind, std::string_view source, std::span<const Rule> rules) {
-    const std::scoped_lock guard(g_lock);
-    auto                   own = std::ranges::find(g_claims, kind, &std::pair<std::string, Claimed>::first);
-    if (own == g_claims.end()) {
-        g_claims.emplace_back(std::string(kind), Claimed{});
-        own = std::prev(g_claims.end());
+std::vector<bool> Claim(std::string_view kind, std::string_view source, std::span<const Rule> rules, Changed changed) {
+    std::vector<std::pair<Changed, std::vector<bool>>> tell;
+    std::vector<bool>                                  kept;
+    {
+        const std::scoped_lock guard(g_lock);
+        // The others' rules kept before, to tell those that change; this kind's claim taken anew, so it goes after every claim standing.
+        std::vector<std::pair<std::string, std::vector<bool>>> before;
+        std::erase_if(g_claims, [&](const Claimed &claim) { return claim.kind == kind; });
+        for (const Claimed &claim : g_claims) {
+            before.emplace_back(claim.kind, claim.kept);
+        }
+        Claimed &own = g_claims.emplace_back(Claimed{.kind = std::string(kind),
+                                                     .source = std::string(source),
+                                                     .priority = source.empty() ? 0 : platform::datapacks::PriorityOf(source),
+                                                     .rules = {rules.begin(), rules.end()},
+                                                     .changed = std::move(changed)});
+        Settle();
+        // The new claim's rules counted as kept before: each it loses is said.
+        std::vector<std::vector<bool>> was;
+        for (const auto &[other, kept_before] : before) {
+            was.push_back(kept_before);
+        }
+        was.emplace_back(own.rules.size(), true);
+        Report(was);
+        for (std::size_t i = 0; i < before.size(); i++) {
+            if (g_claims[i].kept != before[i].second && g_claims[i].changed) {
+                tell.emplace_back(g_claims[i].changed, g_claims[i].kept);
+            }
+        }
+        kept = own.kept;
     }
-    own->second = Claimed{.source = std::string(source)};
-    std::vector<bool> kept(rules.size(), true);
-    for (std::size_t i = 0; i < rules.size(); i++) {
-        for (const auto &[other_kind, other] : g_claims) {
-            if (other_kind == kind) {
-                continue;
-            }
-            const auto taken = std::ranges::find_if(other.rules, [&](const Rule &earlier) { return Overlap(earlier, rules[i]); });
-            if (taken != other.rules.end()) {
-                const std::array<float, 4> &r = rules[i].region;
-                const std::string           part = std::format("{} region {}, {}, {}, {}", rules[i].picture, r[0], r[1], r[2], r[3]);
-                const std::string           earlier = platform::datapacks::PackOf(other.source);
-                const std::string           later = platform::datapacks::PackOf(source);
-                if (!earlier.empty() && !later.empty() && earlier != later) {
-                    // Two packs: a conflict in the mod report, named by the document kept as other conflicts are; each one's model,
-                    // the one kept last.
-                    const std::string message = std::format("{}: stands in for it, so {} ({}) has its rule left out", part, source, kind);
-                    std::println(stderr, "config: {}: {}", other.source, message);
-                    platform::mod_report::AddConflict(part, {.source = std::string(source), .value = Json(rules[i].model).dump()},
-                                                      {.source = other.source, .value = Json(taken->model).dump()}, message);
-                } else {
-                    // One pack's own documents, or the data's: a problem, said on the document whose rule is left out.
-                    native_config::Report(source, std::format("{}: left out, as {} ({}) stands in for it", part, other.source, other_kind));
-                }
-                kept[i] = false;
-                break;
-            }
-        }
-        if (kept[i]) {
-            own->second.rules.push_back(rules[i]);
-        }
+    // Told outside the lock, so a kind may claim again from its callback.
+    for (const auto &[call, now] : tell) {
+        call(now);
     }
     return kept;
 }

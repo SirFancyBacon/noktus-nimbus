@@ -302,19 +302,31 @@ void Load(const std::filesystem::path &data_root, const std::filesystem::path &s
     }
 }
 
-std::string PackOf(std::string_view file) {
+namespace {
+
+// The pack a file came from, highest priority first; packs.end() for a file of the data's own.
+std::vector<Pack>::const_iterator PackHolding(std::string_view file) {
     // Compared with forward slashes: a pack file as the log names it (vfs::Ref::Display) has them on every system, a path
     // the system displays has backslashes on Windows.
     std::string normal(file);
     std::ranges::replace(normal, '\\', '/');
-    for (const Pack &pack : packs) {
+    return std::ranges::find_if(packs, [&](const Pack &pack) {
         std::string root = pack.root;
         std::ranges::replace(root, '\\', '/');
-        if (normal.size() > root.size() && normal.starts_with(root) && normal[root.size()] == '/') {
-            return pack.root;
-        }
-    }
-    return {};
+        return normal.size() > root.size() && normal.starts_with(root) && normal[root.size()] == '/';
+    });
+}
+
+} // namespace
+
+std::string PackOf(std::string_view file) {
+    const auto pack = PackHolding(file);
+    return pack != packs.end() ? pack->root : std::string{};
+}
+
+std::size_t PriorityOf(std::string_view file) {
+    const auto pack = PackHolding(file);
+    return pack != packs.end() ? static_cast<std::size_t>(packs.end() - pack) : 0;
 }
 
 void Clear() {

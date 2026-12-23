@@ -37,11 +37,26 @@ std::string Text(const Json &row, const char *key) {
     return value.get<std::string>();
 }
 
+// The rules of the document used, every one, for a later claim of another kind to take some away from or give back (stand_ins::Claim).
+std::vector<game::crowns::Rule> g_read;
+
+// The plants' engine given the rules read that the claims keep.
+void Use(const std::vector<bool> &kept) {
+    std::vector<game::crowns::Rule> crowns;
+    for (std::size_t i = 0; i < g_read.size() && i < kept.size(); i++) {
+        if (kept[i]) {
+            crowns.push_back(g_read[i]);
+        }
+    }
+    game::crowns::SetRules(std::move(crowns));
+}
+
 } // namespace
 
 void Load() {
-    std::vector<game::crowns::Rule> crowns;
-    bool                            read_one = false;
+    std::vector<game::crowns::Rule>    used;
+    std::vector<data::stand_ins::Rule> claimed;
+    std::string                        source; // the document used, as the log names it; empty where none is
     native_config::Read(kPath, kKind, [&](const Json &document) {
         std::vector<game::crowns::Rule>    read;
         std::vector<data::stand_ins::Rule> stood;
@@ -154,20 +169,14 @@ void Load() {
         }
         data::stand_ins::CheckOverlaps(stood);
         native_config::NoteUnknown(document, {"schema_version", "kind", "crowns"});
-        // Used from here: its regions claimed, a rule over one another kind's document already stands in for left out.
-        const std::vector<bool> kept = data::stand_ins::Claim(kKind.name, native_config::Current(), stood);
-        crowns.clear();
-        for (std::size_t i = 0; i < read.size(); i++) {
-            if (kept[i]) {
-                crowns.push_back(std::move(read[i]));
-            }
-        }
-        read_one = true;
+        // Used from here: its regions claimed once the reading is done, a rule over one another kind's document in a later pack stands in
+        // for left out.
+        used = std::move(read);
+        claimed = std::move(stood);
+        source = native_config::Current();
     });
-    if (!read_one) {
-        data::stand_ins::Claim(kKind.name, {}, {});
-    }
-    game::crowns::SetRules(std::move(crowns));
+    g_read = std::move(used);
+    Use(data::stand_ins::Claim(kKind.name, source, claimed, Use));
 }
 
 } // namespace dc::world::vegetation
