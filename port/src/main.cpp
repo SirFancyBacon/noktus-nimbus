@@ -161,7 +161,7 @@ Options g_options;
                  "                     talks (DC_TOWN_TALK=1)\n"
                  "  --town-interior N  enter the town's interior N (i01h01) once it walks (DC_TOWN_INTERIOR)\n"
                  "  --dungeon-ura      swap to the floor's back side once the dungeon plays, at its entrance\n"
-                 "  --dungeon-open X   once a floor plays, open the nearest atla or chest (DC_DUNGEON_OPEN)\n",
+                 "  --dungeon-open X   once a floor plays, open the nearest atla, chest or large_chest (DC_DUNGEON_OPEN)\n",
                  program);
     std::exit(kExitUsage);
 }
@@ -552,7 +552,7 @@ int Run(int argc, const char **argv) {
         options.dungeon_open = std::getenv("DC_DUNGEON_OPEN");
     }
     if (options.dungeon_open != nullptr && *options.dungeon_open != '\0' && !GameSetDungeonOpen(options.dungeon_open)) {
-        std::fprintf(stderr, "bad --dungeon-open: %s (atla or chest)\n", options.dungeon_open);
+        std::fprintf(stderr, "bad --dungeon-open: %s (atla, chest or large_chest)\n", options.dungeon_open);
         std::exit(kExitUsage);
     }
     if (options.jump != nullptr && *options.jump != '\0' && !GameSetJump(options.jump)) {

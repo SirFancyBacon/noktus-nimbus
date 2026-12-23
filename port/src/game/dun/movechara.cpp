@@ -191,17 +191,25 @@ void ArriveOnUraSide() {
     std::fprintf(stderr, "--dungeon-ura: standing at the back side's way in, cell %d,%d\n", cell % kMapCells, cell / kMapCells);
 }
 
-// Test hook (--dungeon-open): stands the character leading at the nearest Atla (Toan only, as the game has it) or chest that opens without a
-// script, and opens it as Cross there would. False, and said, when there's none to open.
+// Test hook (--dungeon-open): stands the character leading at the nearest Atla (Toan only, as the game has it), chest that opens without a
+// script, or large chest (its trap taken off), and opens it as Cross there would. False, and said, when there's none to open.
 bool OpenNearest(app::DungeonOpen what) {
     int   nearest = -1;
     float closest = 0.0f;
+    int   chests = 0;
+    int   large = 0;
     for (int i = 0; i < static_cast<int>(std::size(NowDngMap->events)); i++) {
         DUNGEON_EVENT &event = NowDngMap->events[i];
+        if (event.kind == DNG_EVENT_TREASURE_BOX) {
+            chests++;
+            large += NowDngMap->boxes[event.index].kind == TREASURE_BOX_LARGE ? 1 : 0;
+        }
         const bool     opens = what == app::DungeonOpen::Atla
                                    ? event.kind == DNG_EVENT_ATRA && NowDngMap->atra[event.index].used != 0 && UserStatus->cur_chara == CHARA_TOAN
                                    : event.kind == DNG_EVENT_TREASURE_BOX &&
-                                     (NowDngMap->boxes[event.index].kind != TREASURE_BOX_LARGE || NowDngMap->boxes[event.index].trap_no == 0);
+                                     (what == app::DungeonOpen::LargeChest ? NowDngMap->boxes[event.index].kind == TREASURE_BOX_LARGE
+                                                                            : NowDngMap->boxes[event.index].kind != TREASURE_BOX_LARGE ||
+                                                                                  NowDngMap->boxes[event.index].trap_no == 0);
         const float    distance = DistVector(event.pos, CharaFrame->position);
         if (opens && (nearest < 0 || distance < closest)) {
             nearest = i;
@@ -209,11 +217,17 @@ bool OpenNearest(app::DungeonOpen what) {
         }
     }
     if (nearest < 0) {
-        std::fprintf(stderr, what == app::DungeonOpen::Atla && UserStatus->cur_chara != CHARA_TOAN ? "--dungeon-open: only Toan takes an Atla, and he isn't leading\n"
-                                                                                                    : "--dungeon-open: nothing of that kind to open on this floor\n");
+        if (what == app::DungeonOpen::Atla && UserStatus->cur_chara != CHARA_TOAN) {
+            std::fprintf(stderr, "--dungeon-open: only Toan takes an Atla, and he isn't leading\n");
+        } else {
+            std::fprintf(stderr, "--dungeon-open: nothing of that kind to open on this floor (%d chests, %d large)\n", chests, large);
+        }
         return false;
     }
     const DUNGEON_EVENT &event = NowDngMap->events[nearest];
+    if (what == app::DungeonOpen::LargeChest) {
+        NowDngMap->boxes[event.index].trap_no = 0; // its trap taken off, so it opens as one without
+    }
     CharaMain.SetPosition(const_cast<float *>(event.pos));
     driveNoInterpolate = 1; // his motion starts afresh, as the Atla opening's own move does
     iventActive = nearest;

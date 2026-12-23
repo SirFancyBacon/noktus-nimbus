@@ -375,8 +375,8 @@ base's model (export-model), keep its node names, and change the mesh.
   culling stay the base's.
 - The weapon menu loads one model a place in the character's run and custom model, so two weapons share it only when both
   match. An orphan shows its base's model.
-- Not yet seen in the game: a custom model in a chest (no chest held a custom weapon in the checks); in hand and in the
-  weapon menu, checked.
+- Checked in the game: in hand and in the weapon menu; in a large chest (2026-12-22: a custom dagger's own `pickup` model, the
+  game's chest dagger exported and repainted, drawn as the chest opened, `--dungeon-open large_chest`).
 
 ## Icon pictures
 

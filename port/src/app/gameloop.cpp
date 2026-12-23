@@ -859,7 +859,10 @@ bool GameTakeDungeonUra() {
 
 bool GameSetDungeonOpen(const char *what) {
     const std::string_view asked = what;
-    g_dungeon_open = asked == "atla" ? DungeonOpen::Atla : asked == "chest" ? DungeonOpen::Chest : DungeonOpen::None;
+    g_dungeon_open = asked == "atla"          ? DungeonOpen::Atla
+                     : asked == "chest"       ? DungeonOpen::Chest
+                     : asked == "large_chest" ? DungeonOpen::LargeChest
+                                              : DungeonOpen::None;
     return g_dungeon_open != DungeonOpen::None;
 }
 

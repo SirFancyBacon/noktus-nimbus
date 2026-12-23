@@ -182,11 +182,12 @@ void GameSetDungeonUra();
  */
 bool GameTakeDungeonUra();
 
-/** What --dungeon-open opens: nothing, the nearest Atla, or the nearest chest. */
-enum class DungeonOpen : int { None, Atla, Chest };
+/** What --dungeon-open opens: nothing, the nearest Atla, the nearest chest, or the nearest large chest. */
+enum class DungeonOpen : int { None, Atla, Chest, LargeChest };
 
 /**
- * Test hook: once a dungeon floor plays, stand Toan at the nearest Atla ("atla") or chest ("chest") and open it, as Cross there would. False for
+ * Test hook: once a dungeon floor plays, stand Toan at the nearest Atla ("atla"), chest ("chest") or large chest ("large_chest", where weapons
+ * are) and open it, as Cross there would. False for
  * anything else.
  */
 bool GameSetDungeonOpen(const char *what);

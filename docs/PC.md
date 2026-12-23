@@ -112,7 +112,7 @@ a language the data lacks, and its English button reads as the disc's art does.
 | `--jump MODE[:MAP]` | test hook: start in a mode (see "Test hooks"); also `DC_JUMP` |
 | `--fast-load` | test hook: loading-screen holds and fades of a few ticks; also `DC_FAST_LOAD=1` |
 | `--town-menu N`, `--town-shop N`, `--town-event N` | test hooks: open a town menu or a shop, or raise a town program (see "Test hooks") |
-| `--town-clock H`, `--town-interior NAME`, `--town-talk`, `--dungeon-ura`, `--dungeon-open atla\|chest` | test hooks: set the town's clock, enter an interior, stand before the nearest villager, swap to a floor's back side, or open the nearest Atla or chest (see "Test hooks") |
+| `--town-clock H`, `--town-interior NAME`, `--town-talk`, `--dungeon-ura`, `--dungeon-open atla\|chest\|large_chest` | test hooks: set the town's clock, enter an interior, stand before the nearest villager, swap to a floor's back side, or open the nearest Atla or chest (see "Test hooks") |
 | `--give ITEM,...` | test hook: items and weapons the party is given when a town or dungeon starts (see "Test hooks"); also `DC_GIVE` |
 | `--party N` | test hook: the party made up to N members when a town or dungeon starts (see "Test hooks"); also `DC_PARTY` |
 | `--monster-near D` | test hook: the nearest monster brought D in front of the player once a dungeon floor has one (see "Test hooks"); also `DC_MONSTER_NEAR` |
@@ -690,12 +690,12 @@ For tests and debugging only; nothing the game does depends on them.
   the town walks, through `GotoInterior`, at the time of day the clock shows.
 - `--dungeon-ura` swaps to the floor's back side once the dungeon plays, as the script's request does, and stands the player one cell into
   the room from the back side's entrance. A floor without one (the story's fixed maps, the bosses' floors) says so and stays as it is.
-- `--dungeon-open atla|chest` (or `DC_DUNGEON_OPEN`) once a floor plays and Cross would be taken, stands the character leading
+- `--dungeon-open atla|chest|large_chest` (or `DC_DUNGEON_OPEN`) once a floor plays and Cross would be taken, stands the character leading
   at the nearest Atla (Toan only, as the game has it), or chest that opens without a script (a small one, or a large one with
-  no trap), and opens it as Cross there would, so the openings' close-ups can be captured without walking to one. The camera
+  no trap; `large_chest` the nearest large one, where weapons are, its trap taken off), and opens it as Cross there would, so the openings' close-ups can be captured without walking to one. The camera
   follows from where it was, and with Smooth Motion a chest nearer than a jump can show a tick's slide to it; captures, drawn
   at ticks, don't. Floors are laid out at random, so a floor may have none, which is said and leaves the floor as it is; the
-  same build and inputs lay a floor out the same way each run. Anything but `atla` or `chest` exits with status 2.
+  same build and inputs lay a floor out the same way each run. Anything but `atla`, `chest` or `large_chest` exits with status 2.
 - The town (`EditLoop`, `ps2/src/editloop.cpp:2041`) and the dungeon
   (`GameLoop`, `ps2/src/dun/gameloop.cpp:2087`) leave on Select held with
   Start (in the town after a fade); their loop results send the game to
