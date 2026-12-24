@@ -83,6 +83,29 @@ pictures that came out black, writes `tour.md` with the findings by kind and by 
 `tour.md` alone. A sub map or interior reached without its story's state
 can stop where play never would, so a finding there is to be judged, not taken as a bug.
 
+## Baseline
+
+Before each release, `baseline.py` measures how fast the game is on the owner's machine, to compare with the last release's (ROADMAP E3):
+
+    sdk.sh "python3 tools/harness/baseline.py run --build port/build/sdk-release --out <machine>/<version>.json"
+    python3 tools/harness/baseline.py compare <machine>/<last>.json <machine>/<version>.json
+
+- **What it times:** from the game's load trace (`DC_PERF_TRANSITIONS=1`), the start (from just after the command line is read to the
+  first mode's first tick, the attract movie's, with the saves' seeding and 60 warm-up ticks) and a town's load from the saves'
+  autosave (the first mode the game loads, from where it began to the walk revealed). Each run has its own save folder, so the
+  renderer's pipeline cache starts empty, as on a first start; the driver's own shader cache keeps from run to run. And the GPU's mean and worst frame times in fifteen of the scenes at
+  1920 by 1080, from the renderer's reports during play (every 300 ticks, the first and the one at exit left out).
+- **How:** each figure is the median of its runs: three for a scene (`--repeats`), five for a load (`--load-repeats`), which is over in
+  seconds, so a moment's other work on the machine moves it far more. Leave the machine otherwise idle while it runs. It needs a release build (a debug build's times mean little) and a real
+  GPU: it refuses a software driver and a debug build, and `compare` refuses baselines from different GPUs or sizes.
+- **Slower:** `compare` marks a load more than 15 % and 50 ms slower, a mean frame more than 10 % and 0.1 ms, a worst frame more than 25 %
+  and 0.5 ms, and exits 1 if any is, or if the new baseline leaves out something the last measured. A load that doesn't finish stops
+  the run.
+- **Where they go:** a baseline holds timings, the GPU's name and the commit, nothing of the disc, but it belongs to one machine: keep them
+  beside the other runs (MoonSea), a folder per machine.
+- **Not timed:** a dungeon floor's load, which happens within its mode after the floor select, where the load trace doesn't reach; and the
+  CPU's frame times, which the renderer reports only with a window.
+
 ## References
 
 The default reference, `reference/linear-default`, holds the pictures Noktus made when the linear scene became Chronicle's default (2026-11-12), with the weakened depth of field and Soft Focus as its switch; `reference/linear-off` holds that build's with `DC_NOKTUS_LINEAR=0`. `reference/noktus-text-once` holds those from after Chronicle painted text's edges once (d58b3a55), which moved the letters' soft shadows by up to 13 levels in ten menu scenes and changed nothing else, accepted by the owner on 2026-11-09: before shadows faded with the fog, the modern depth of field and haze, and the `mayor_morning` scene. `reference/noktus-blended` holds those from step 6, slice 5, when what blends outside the world's own layers went back to front. `reference/noktus-nearest` holds those from slice 4's nearest first, and `reference/noktus-opaque-first` those from before it, opaque first in the game's order. `reference/noktus-interface` holds those from slice 3, when the interface got a target of its own. `reference/noktus-frozen` holds the last pictures Noktus made with the old renderer beside it. The old renderer left Chronicle's build at step 13 (2026-11-25), and with it `perf.py`, `mirror.py`, `between.py` and `capture.py --renderer`,

@@ -78,6 +78,9 @@ The `Release` workflow (`.github/workflows/release.yml`) builds and publishes re
       tools/release/changelog.py release CHANGELOG.md 1.0.0-rc.2 --date 2026-11-30
 
   Without its own section, a release's draft lists Unreleased. `changelog.py --test` runs its cases.
+- **Before a release:** measure the performance baseline on the owner's machine and compare it with the last release's
+  (`tools/harness/baseline.py`, [the harness's README](../tools/harness/README.md), "Baseline"). Anything it marks slower is looked into
+  before the release goes out.
 - **Which version:** `tools/release/plan.py` works out each version (`plan.py --test` runs its cases).
 
 The Linux build runs in an Ubuntu 22.04 container (`tools/linux-release/`):
