@@ -11,7 +11,8 @@ layout(early_fragment_tests) in;
 #define POINT_LIGHTS_READ
 #include "lights.glsl"
 layout(set = 0, binding = 3) uniform sampler2DArrayShadow shadow_map; // the sun's cascades
-layout(set = 0, binding = 7) uniform sampler2D occlusion; // with kOccluded: ambient occlusion at half the screen's size, r reaching, g eye distance
+layout(set = 0, binding = 7) uniform sampler2D occlusion; // with kOccluded: ambient occlusion at half the screen's size, r reaching, g eye distance,
+                                                          // a leaves
 layout(set = 0, binding = 9) uniform sampler2D detail_normal; // with kObjectDetail: a normal map tilting the normal at each pixel
 layout(set = 0, binding = 10) uniform sampler2D detail_occlusion; // with kObjectDetailOcclusion: how much of the ambient reaches each texel
 layout(set = 0, binding = 12) uniform sampler2D path_map;         // with kObjectPath: a path's ground, its height and its edge (path.glsl)
@@ -446,8 +447,11 @@ float SunReaches(vec3 facing, out float covered) {
 }
 
 // How much of the light that casts no real shadow reaches this pixel, 0 to 1 (step 9): the frame's ambient occlusion, worked out at half the screen's size, taken from the four
-// texels around the pixel by how near each lies to the pixel's own eye distance as well as by where, so it doesn't bleed across an edge. Where none lies
-// near, the pixel isn't in the solid world the occlusion was made from (glass, or something posed differently): all of it.
+// texels around the pixel by how near each lies to the pixel's own eye distance as well as by where, so it doesn't bleed across an edge, and from
+// texels of its own kind, leaves (kObjectVolume) or not: a speck of ground showing between a fern's fronds, too small for the half-size picture to
+// hold, would otherwise take a frond's darkness and go black. Leaves with no texel of leaves near (a frond too thin for the half-size picture)
+// take what's there, as they take only a share of it. Where none lies near, the pixel isn't in the solid world the occlusion was made from (glass,
+// or something posed differently, or that speck of ground): all of it.
 float OcclusionReaches() {
     if ((surface.flags & kOccluded) == 0u || (object.flags & kObjectOccluded) == 0u) {
         return 1.0;
@@ -458,20 +462,22 @@ float OcclusionReaches() {
     const vec2  along = at - vec2(corner);
     const ivec2 last = textureSize(occlusion, 0) - 1;
     const float distance_ = max(v_cluster.z, 1e-3);
-    float       reaching = 0.0;
-    float       weights = 0.0;
-    float       nearest = 1e30;
+    const bool  leaves = (object.flags & kObjectVolume) != 0u;
+    vec2        reaching = vec2(0.0); // of its own kind; of any
+    vec2        weights = vec2(0.0);
+    vec2        nearest = vec2(1e30);
     for (int i = 0; i < 4; i++) {
         const ivec2 offset = ivec2(i & 1, i >> 1);
-        const vec2  texel = texelFetch(occlusion, clamp(corner + offset, ivec2(0), last), 0).rg;
+        const vec4  texel = texelFetch(occlusion, clamp(corner + offset, ivec2(0), last), 0);
         const vec2  share = mix(1.0 - along, along, vec2(offset));
         const float apart = abs(texel.g - distance_) / distance_;
         const float weight = (share.x * share.y + 1e-3) / (apart + 0.01);
-        nearest = min(nearest, apart);
-        reaching += texel.r * weight;
-        weights += weight;
+        const float own = (texel.a > 0.5) == leaves ? 1.0 : 0.0;
+        nearest = min(nearest, vec2(own > 0.0 ? apart : 1e30, apart));
+        reaching += texel.r * weight * vec2(own, 1.0);
+        weights += weight * vec2(own, 1.0);
     }
-    return nearest < 0.1 ? reaching / weights : 1.0;
+    return nearest.x < 0.1 ? reaching.x / weights.x : leaves && nearest.y < 0.1 ? reaching.y / weights.y : 1.0;
 }
 
 // How much of the ambient and the scene's lights the contact shadows leave this pixel, 0 to 1: under each, a squat ellipsoid standing on the ground

@@ -55,6 +55,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
   resampled to 48 kHz with a better filter, and Ogg Vorbis files are no longer cut to 16 bits first. docs/SOUNDTRACK.md.
 - Menus: metal on a pack's models, such as weapons in the weapon menu, reflects a soft studio of lights rather than a plain sky and
   ground, so a blade shows light and dark bands that move along it as it turns. Rougher metal shows them blurred.
+- Ambient occlusion: something standing in front of a wall or the floor, such as a lamp, a person or a step, no longer leaves a dark
+  halo on what's behind it. The shade stays where things meet.
 - Rivers and lakes no longer show the old water texture's tiles and seams on their surface: they keep its colour, with the new water's own
   waves and reflections. Waterfalls keep it as before.
 - The load and save screens' single-digit file numbers sit centred in their tab, rather than leaving a gap after "FILE".
@@ -109,6 +111,7 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Fixed
 
+- Black specks no longer show on the ground between a fern's fronds, and the shade under fronds lying close over a bank is softer.
 - The launcher no longer lists a second, switched-off Generated Vegetation pack when this version is unpacked over rc.5's folder: the old
   pack left behind is High Detail Meshes under its old name, and isn't listed.
 - The game no longer writes the original's debug lines to its log on every hit on a monster and every kill, and as a floor's key and

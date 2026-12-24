@@ -55,6 +55,20 @@ when they darken where the ambient lights them, direct light (the sun, fires) un
   meet the ground and pulls the halo in. Chronicle's `DC_NOKTUS_AO_STRENGTH` and `DC_NOKTUS_AO_RADIUS` tune them by eye.
 - Tested: `noktus_light`, a corner darkens the ambient and eases out, an open wall doesn't; a light casting no shadow and a fire's are darkened,
   the sun's under its shadows isn't.
+- 2026-12-23, the owner's choice: a visibility bitmask (Therrien et al. 2023) counts each slice. Its half circle over the surface is 32
+  sectors, and what's seen hides only the sectors between its front and a point 0.3 of the radius behind it, where GTAO took all it stood in
+  front of as solid. The light through the open sectors is weighed by GTAO's cosine, so with no thickness limit it is close to GTAO's (across the harness's 15 scenes, a third of one 8-bit colour level apart on average). It takes away
+  the halo behind what stands in front of a wall or the floor (a lamp in the mine shaft, a villager, Toan on the steps), keeping the shade
+  where things meet. About 0.02 to 0.1 ms more at 1920 by 1080.
+- The same day, the black specks between a fern's fronds (rc.6): the surface's normal came from its neighbours' depths, and a texel of
+  bank showing alone between fronds took them for its neighbours, its normal lying nearly edge on and its own surface hiding its light.
+  The depth first now writes the slope of the triangle drawn at each texel beside the character mask (shadow.frag, `dFdx` and `dFdy` of
+  the depth as a share of it), and `occlusion.frag` builds the normal from that. The mask also marks a volume of leaves (`kShadowLeaves`,
+  as `kObjectVolume`), and what isn't leaves never takes from leaves, in the blur or in `draw2d.frag`'s `OcclusionReaches`: a speck of bank
+  too small for the half-size picture had taken a frond's darkness. Leaves take from both, as before, since they take only a share of the
+  occlusion. That also lightens the dark smear a fern or bush left on the ground beside it, the ground keeping its own shade. Measured in
+  Wise Owl Forest at 3840 by 2160, pixels with almost no ambient left (not foliage, under 0.02; the leaves rules change only leaves) went from 782 to 153, isolated ones from
+  255 to 36; what remains is the crease where a frond lies on the bank.
 
 Measured on the RTX 3070 at 1920 by 1080: 0.1 to 0.5 ms a frame with GTAO (0.1 to 0.3 with the first sampling).
 

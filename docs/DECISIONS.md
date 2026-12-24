@@ -32,7 +32,8 @@ someone to add later, but don't cater to them.
   switch (`DC_AUDIO_ENGINE=kazarov`) to compare until the owner says, the audio settings and the Options screen carrying over unchanged.
 - **Ambient occlusion is GTAO** (the owner, 2026-11-15: "I am not a fan of screenspace ambient occlusion; I prefer ... Ground Truth Ambient
   Occlusion"). Still worked out from the screen's depth, as GTAO is, but the light between each slice's horizons is integrated as the ground truth
-  has it: [STEP9_PLAN.md](STEP9_PLAN.md).
+  has it: [STEP9_PLAN.md](STEP9_PLAN.md). Since 2026-12-23 (the owner: "Sounds like we should use the visibility bitmask") each slice is counted
+  as a visibility bitmask, so what stands in front of a surface lets light past behind it; with no thickness limit it is close to GTAO's.
 - **Step 11's effects** (the owner, 2026-11-18, each as recommended in [STEP11_PLAN.md](STEP11_PLAN.md)): fire is drawn by Noktus now, brought
   forward from Stage 2 alone (flame, glow, light and heat from Chronicle's place, kind and size; smoke and other particles stay for Stage 2); the
   game's effects add as light, and stacked ones may pass white and bloom (measured: the bridge already lets stacks pass white and bloom, keeping each layer the game's; drawn as light they lost colour, so they stay on the bridge, the owner confirming on 2026-11-19: effects keep the game's look for Stage 1, made modern as Noktus's own in Stage 2, STEP11 slice 5); fog was to be mixed in linear light, remapped to keep the game's mid-distance, but seen in Matataki it washed the dark distance grey under a bright fog, so the game's mix stays by default and fog in light is a switch (the owner, 2026-11-18, STEP11 slice 6);

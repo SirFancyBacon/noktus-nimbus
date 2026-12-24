@@ -1,11 +1,14 @@
 #version 450
 
-// Ambient occlusion (step 9), as GTAO works it out (Jimenez et al., "Practical Real-Time Strategies for Accurate Indirect Occlusion", 2016; the owner's
-// choice of 2026-11-15): how much of the ambient reaches each pixel of the scene, from the depth of its solid world, drawn first at half the screen's
-// size. The hemisphere over a pixel is cut into slices through the eye; in each, the horizon on either side is the highest that what's around rises
-// within a radius in the world's units, and the share of light that comes in between the two horizons, weighed by the cosine on the surface, is worked
-// out exactly. What lies near the radius's edge counts less, to nothing at it. The slices and steps are turned by a 4 by 4 pattern, which the blur
-// after (occlusion_blur.frag) evens out.
+// Ambient occlusion (step 9): how much of the ambient reaches each pixel of the scene, from the depth of its solid world, drawn first at half the
+// screen's size. As GTAO cuts it (Jimenez et al., "Practical Real-Time Strategies for Accurate Indirect Occlusion", 2016; the owner's choice of
+// 2026-11-15), the hemisphere over a pixel is cut into slices through the eye, each sampled out to a radius in the world's units either side; as a
+// visibility bitmask counts it (Therrien et al., "Screen Space Indirect Lighting with Visibility Bitmask", 2023; the owner's, 2026-12-23), each slice's
+// half circle over the surface is 32 sectors, and what's seen there hides only the sectors between its front and a point a thickness behind it,
+// where GTAO took all it stood in front of as solid: a fern's frond in front of a bank shades it, but light still comes past it, and the bank behind
+// isn't black. The light through the open sectors is weighed by the cosine on the surface as GTAO's, so with no thickness limit it's close to GTAO's. What
+// lies near the radius's edge counts less, to nothing at it. The slices and steps are turned by a 4 by 4 pattern, which the blur after
+// (occlusion_blur.frag) evens out.
 
 layout(push_constant) uniform Occlusion {
     mat4  unproject;       // the scene's projection's inverse: (ndc x, ndc y, depth, 1) to the eye's space, over w
@@ -17,16 +20,20 @@ layout(push_constant) uniform Occlusion {
 } occlusion_;
 
 layout(set = 0, binding = 0) uniform sampler2D depth; // reversed (nearer is more, 0 nothing drawn), read nearest
-layout(set = 0, binding = 1) uniform sampler2D mask;  // 1 where a character was drawn: a character is darkened by the world alone, never by
-                                                      // itself (its hat's brim and hair over its face) or another
+layout(set = 0, binding = 1) uniform sampler2D mask;  // r: 1 where a character was drawn: a character is darkened by the world alone, never by
+                                                      // itself (its hat's brim and hair over its face) or another; g and b: the depth's
+                                                      // change a texel across and down, as a share of it, of the triangle drawn there; a: 1
+                                                      // where a volume of leaves was
 
-layout(location = 0) out vec4 out_color; // r: the share of the ambient that reaches, g: the eye distance (clip w), b: a character, for the blur and
+layout(location = 0) out vec4 out_color; // r: the share of the ambient that reaches, g: the eye distance (clip w), b: a character, a: leaves, for the blur and
                                          // the meshes
 
 const int   kSlices = 4;
 const int   kSteps = 4;         // each side of a slice
 const float kFalloff = 0.6;     // the outer share of the radius over which what's there fades to counting for nothing
 const float kAbove = 0.05;      // how far above the pixel's surface (the sine of 3 degrees) something must rise to count
+const int   kSectors = 32;      // each slice's half circle over the surface, one bit each
+const float kThickness = 0.3;   // how deep behind what's seen it's taken to reach, a share of the radius
 const float kPi = 3.14159265;
 const float kHalfPi = 1.57079633;
 const float kNothing = 65504.0; // the eye distance written where nothing was drawn: as far as half floats go
@@ -39,13 +46,11 @@ vec3 EyeAt(vec2 uv, float d) {
     return eye.xyz / eye.w;
 }
 
-// From a pixel to its neighbour on one side, or from the other side's to it: whichever lies nearer, so an edge doesn't bend the normal.
-vec3 Across(vec2 uv, vec3 here, vec2 step_) {
-    const float after = textureLod(depth, uv + step_, 0.0).r;
-    const float before = textureLod(depth, uv - step_, 0.0).r;
-    const vec3  forward = after > 0.0 ? EyeAt(uv + step_, after) - here : vec3(1e30);
-    const vec3  backward = before > 0.0 ? here - EyeAt(uv - step_, before) : vec3(1e30);
-    return dot(forward, forward) < dot(backward, backward) ? forward : backward;
+// The light a slice lets in from the view's direction to the angle h from it (on h's side, towards the slice's positive side above 0), weighed by
+// the cosine on a surface whose normal lies at n: GTAO's arc from 0 to h, given its sign so that it rises with h.
+float LightTo(float h, float n, float cos_n) {
+    const float arc = (cos_n + 2.0 * h * sin(n) - cos(2.0 * h - n)) / 4.0;
+    return h >= 0.0 ? arc : -arc;
 }
 
 void main() {
@@ -53,16 +58,22 @@ void main() {
     const float d = textureLod(depth, uv, 0.0).r;
     const vec4  eye = occlusion_.unproject * vec4(uv * 2.0 - 1.0, d, 1.0);
     if (!(d > 0.0) || !(eye.w > 0.0)) {
-        out_color = vec4(1.0, kNothing, 0.0, 1.0);
+        out_color = vec4(1.0, kNothing, 0.0, 0.0);
         return;
     }
-    const float character = textureLod(mask, uv, 0.0).r;
+    const vec4  drawn = textureLod(mask, uv, 0.0);
+    const float character = drawn.r;
+    const float leaves = drawn.a;
     const vec3  here = eye.xyz / eye.w;
     const float distance_ = min(1.0 / eye.w, kNothing);
     const float reach = occlusion_.radius * occlusion_.pixels_per_unit / distance_;
-    vec3        normal = cross(Across(uv, here, vec2(occlusion_.pixel.x, 0.0)), Across(uv, here, vec2(0.0, occlusion_.pixel.y)));
-    if (reach < 1.0 || !(dot(normal, normal) > 0.0) || any(isinf(normal)) || any(isnan(normal))) {
-        out_color = vec4(1.0, distance_, character, 1.0); // too far for its radius to cover a texel, or no surface to speak of
+    // The surface's normal from the slope of the triangle drawn here, not from the neighbours' depths: where a texel of ground shows alone between
+    // a fern's fronds, its neighbours are fronds, and a normal from them lay nearly edge on, the ground hiding its own light and going black.
+    vec3        normal = cross(EyeAt(uv + vec2(occlusion_.pixel.x, 0.0), d * (1.0 + drawn.g)) - here,
+                               EyeAt(uv + vec2(0.0, occlusion_.pixel.y), d * (1.0 + drawn.b)) - here);
+    // A slope below -1 would put the neighbour past the far plane (a surface edge on, just short of its horizon): no surface to speak of.
+    if (reach < 1.0 || !(drawn.g > -1.0) || !(drawn.b > -1.0) || !(dot(normal, normal) > 0.0) || any(isinf(normal)) || any(isnan(normal))) {
+        out_color = vec4(1.0, distance_, character, leaves); // too far for its radius to cover a texel, or no surface to speak of
         return;
     }
     normal = normalize(normal);
@@ -101,11 +112,13 @@ void main() {
         }
         const float cos_normal = clamp(dot(projected, view) / projected_length, -1.0, 1.0);
         const float n = atan(dot(projected, across), dot(projected, view)); // the normal's angle from the view, towards the slice's positive side
-        // Each side's horizon as its cosine from the view: none higher than the surface's own plane to start with.
-        const float lowest[2] = float[2](cos(n + kHalfPi), cos(n - kHalfPi));
-        float       highest[2] = lowest;
+        // The sectors from the surface's plane on the negative side (n - a quarter turn) to it on the positive side, each a 32nd of the half circle.
+        const float lowest = n - kHalfPi;
+        const float sector = kPi / float(kSectors);
+        uint        hidden = 0u;
         for (int side = 0; side < 2; side++) {
             const float sign_ = side == 0 ? 1.0 : -1.0;
+            const float edge = n + sign_ * kHalfPi; // the surface's own plane on this side
             for (int s = 0; s < kSteps && sampled; s++) {
                 // Bunched towards the pixel, where what meets it stands: a wall seen at a slant is foreshortened onto the screen.
                 const float along = (float(s) + start) / float(kSteps);
@@ -130,17 +143,36 @@ void main() {
                     continue;
                 }
                 const float weight = clamp((occlusion_.radius - apart) / (occlusion_.radius * kFalloff), 0.0, 1.0);
-                highest[side] = max(highest[side], mix(lowest[side], dot(way, view), weight));
+                if (!(weight > 0.0)) {
+                    continue;
+                }
+                // Its front and a point the thickness behind it (further from the eye), as angles from the view; nearer the radius's edge, both
+                // drawn back towards the surface's plane, so it hides less.
+                const vec3  behind = towards - view * (kThickness * occlusion_.radius);
+                const float front = mix(edge, sign_ * acos(clamp(dot(way, view), -1.0, 1.0)), weight);
+                const float back = mix(edge, sign_ * acos(clamp(dot(normalize(behind), view), -1.0, 1.0)), weight);
+                const float from = clamp((min(front, back) - lowest) / sector, 0.0, float(kSectors));
+                const float to = clamp((max(front, back) - lowest) / sector, 0.0, float(kSectors));
+                const uint  first_sector = uint(from + 0.5); // to the nearest sector's edge, neither side favoured
+                const uint  count = uint(to + 0.5) - first_sector;
+                if (count > 0u) {
+                    hidden |= (count >= 32u ? 0xFFFFFFFFu : (1u << count) - 1u) << first_sector;
+                }
             }
         }
-        // The horizons as angles from the view, held within a quarter turn of the normal, and the cosine-weighted light between them.
-        const float h1 = n + min(acos(clamp(highest[0], -1.0, 1.0)) - n, kHalfPi);
-        const float h0 = n + max(-acos(clamp(highest[1], -1.0, 1.0)) - n, -kHalfPi);
-        const float arc0 = (cos_normal + 2.0 * h0 * sin(n) - cos(2.0 * h0 - n)) / 4.0;
-        const float arc1 = (cos_normal + 2.0 * h1 * sin(n) - cos(2.0 * h1 - n)) / 4.0;
-        visible += projected_length * (arc0 + arc1);
+        // The light between the surface's planes, less what comes through each run of hidden sectors.
+        float light = LightTo(n + kHalfPi, n, cos_normal) - LightTo(lowest, n, cos_normal);
+        uint  left = hidden;
+        while (left != 0u) {
+            const int  run_from = findLSB(left);
+            const uint above = ~left & (0xFFFFFFFFu << uint(run_from));
+            const int  run_to = above == 0u ? kSectors : findLSB(above);
+            light -= LightTo(lowest + float(run_to) * sector, n, cos_normal) - LightTo(lowest + float(run_from) * sector, n, cos_normal);
+            left = run_to >= kSectors ? 0u : left & (0xFFFFFFFFu << uint(run_to));
+        }
+        visible += projected_length * max(light, 0.0);
     }
     // Strength 0 darkens nothing; pow(0, 0) isn't defined.
     const float reaching = occlusion_.strength > 0.0 ? pow(clamp(visible / float(kSlices), 0.0, 1.0), occlusion_.strength) : 1.0;
-    out_color = vec4(reaching, distance_, character, 1.0);
+    out_color = vec4(reaching, distance_, character, leaves);
 }

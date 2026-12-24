@@ -188,6 +188,7 @@ constexpr std::uint32_t kShadowKeepCoverage = 32;  // a cutout keeps its coverag
 constexpr std::uint32_t kShadowSway = 64;          // swayed by the wind, as on the screen (kObjectSway)
 constexpr std::uint32_t kShadowSwayLeaves = 128;   // its leaves each moving of themselves, as on the screen (kObjectSwayLeaves)
 constexpr std::uint32_t kShadowSwayStrands = 256;  // a strand's leaves each moving along its normal, as on the screen (kObjectSwayStrands)
+constexpr std::uint32_t kShadowLeaves = 512;       // ambient occlusion's depth: a volume of leaves, lit as one on the screen (kObjectVolume), marked in its mask
 
 // The ground grass grows from, drawn from above (ground_map.vert, ground_map.frag): its colour, and the grass's height in alpha.
 constexpr VkFormat kGroundFormat = VK_FORMAT_R16G16B16A16_SFLOAT;

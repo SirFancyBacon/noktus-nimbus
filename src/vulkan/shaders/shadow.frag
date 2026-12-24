@@ -16,7 +16,10 @@ layout(push_constant) uniform Caster {
 layout(location = 0) in vec2 v_uv;
 layout(location = 1) in float v_alpha;
 #ifdef MASK
-layout(location = 0) out vec4 out_mask; // ambient occlusion's depth first: 1 where a character is drawn
+// Ambient occlusion's depth first: r, 1 where a character is drawn; a, 1 where a volume of leaves is; g and b, how the depth changes a texel across and a texel down, as a share of
+// the depth. That's the slope of the very triangle drawn here (the depth is flat across a triangle on the screen), so occlusion.frag finds which
+// way the surface truly faces even where a texel of it shows alone between nearer things, which its neighbours' depths couldn't tell.
+layout(location = 0) out vec4 out_mask;
 #endif
 
 const uint kCutout = 1u;
@@ -24,10 +27,16 @@ const uint kNoTextureAlpha = 4u; // the texture's alpha doesn't count: missing_a
 const uint kBlackIsClear = 8u;   // and black texels are clear
 const uint kCharacter = 16u;     // with MASK: a character
 const uint kKeepCoverage = 32u;  // a cutout keeps its coverage at a distance, as on the screen (draw2d.frag)
+const uint kLeaves = 512u;       // with MASK: a volume of leaves
+#ifdef MASK
+const float kMostSlope = 65504.0; // as far as half floats go: a surface seen edge on
+#endif
 
 void main() {
 #ifdef MASK
-    out_mask = vec4((caster.flags & kCharacter) != 0u ? 1.0 : 0.0);
+    const float z = gl_FragCoord.z;
+    const vec2  slope = z > 0.0 ? clamp(vec2(dFdx(z), dFdy(z)) / z, -kMostSlope, kMostSlope) : vec2(0.0);
+    out_mask = vec4((caster.flags & kCharacter) != 0u ? 1.0 : 0.0, slope, (caster.flags & kLeaves) != 0u ? 1.0 : 0.0);
 #endif
     if ((caster.flags & kCutout) == 0u) {
         return;

@@ -4066,6 +4066,7 @@ private:
         VkBuffer     indices = VK_NULL_HANDLE;
         VkDeviceSize index_offset = 0;
         bool         character = false; // ambient occlusion's depth: drawn in the characters' pass, marked so in its mask
+        bool         leaves = false;    // and a volume of leaves (kObjectVolume), marked so too
     };
 
     bool PlaceForDepth(const Tick &tick, std::size_t index, DepthDraw *draw) {
@@ -4098,7 +4099,7 @@ private:
         constants.alpha_reference = record.classed.rule == ClassRule::SoftEdges || material.alpha_test == AlphaTest::Always ? 0.5f : material.alpha_reference;
         constants.flags = (cutout ? kShadowCutout : 0u) | (record.draw.vertex_colors ? kShadowVertexAlpha : 0u) | (texture_alpha ? 0u : kShadowNoTextureAlpha) |
                           (material.black_is_clear ? kShadowBlackIsClear : 0u) | (draw.character ? kShadowCharacter : 0u) |
-                          (cutout && CoverageOn() ? kShadowKeepCoverage : 0u);
+                          (cutout && CoverageOn() ? kShadowKeepCoverage : 0u) | (draw.leaves ? kShadowLeaves : 0u);
         constants.missing_alpha = material.missing_alpha;
         constants.opacity = record.draw.opacity;
         if (const std::optional<SwayNow> sway = SwayFor(tick, record.draw, record.draw.transform)) {
@@ -4171,7 +4172,9 @@ private:
             const auto *mesh = std::get_if<Tick::Mesh>(&tick.commands[command]);
             DepthDraw   draw;
             if (mesh != nullptr && on_screen && Occludes(tick, command, mesh->index) && PlaceForDepth(tick, mesh->index, &draw)) {
+                const MeshDraw &mesh_draw = tick.meshes[mesh->index].draw;
                 draw.character = tick.passes[command] == Pass::Characters;
+                draw.leaves = mesh_draw.material.lit && mesh_draw.foliage && mesh_draw.volume; // as kObjectVolume is given
                 draws.push_back(draw);
             }
         }
