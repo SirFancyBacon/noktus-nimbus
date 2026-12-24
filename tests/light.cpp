@@ -903,7 +903,8 @@ int main() {
         const auto rough_paint = DrawFinish({.colour = red, .ambient = 1.0f, .roughness = 0.9f, .interface = interface});
         const auto smooth_paint = DrawFinish({.colour = red, .ambient = 1.0f, .roughness = 0.1f, .interface = interface});
         std::printf("  in a bright ambient: rough paint's blue %d, polished %d\n", rough_paint[2], smooth_paint[2]);
-        Check("a rough paint keeps its colour, a polished one shines", rough_paint[2] > 0 && rough_paint[2] < 10 && smooth_paint[2] > 20);
+        // In the interface it reflects the menus' studio (kObjectStudio), darker between its lights than the plain bright ambient, so less shows.
+        Check("a rough paint keeps its colour, a polished one shines", rough_paint[2] > 0 && rough_paint[2] < 10 && smooth_paint[2] > (interface ? 15 : 20));
         // Black paint and a metal as dark as a non-metal reflects (0.04, 56 of 255) scatter nothing and reflect alike, but for the share paint shows.
         const auto black_paint = DrawFinish({.colour = {0, 0, 0}, .ambient = 0.0f, .light = 1.0f, .roughness = 0.4f, .interface = interface});
         const auto dark_metal = DrawFinish({.colour = {56, 56, 56}, .ambient = 0.0f, .light = 1.0f, .metal = 1.0f, .roughness = 0.4f, .interface = interface});
