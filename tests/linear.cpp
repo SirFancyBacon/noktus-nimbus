@@ -332,10 +332,10 @@ int Fogged(bool in_light, float grey, noktus::Blend blend = noktus::Blend::Opaqu
     auto                                  renderer = noktus::CreateVulkanRenderer(host);
     const noktus::Color                   colour = {grey, grey, grey, alpha};
     const std::array<noktus::Vertex2D, 4> quad = {
-        noktus::Vertex2D{.x = 0,   .y = 0,   .depth = 1, .color = colour, .fog = 0.5f},
-        noktus::Vertex2D{.x = 640, .y = 0,   .depth = 1, .color = colour, .fog = 0.5f},
-        noktus::Vertex2D{.x = 640, .y = 480, .depth = 1, .color = colour, .fog = 0.5f},
-        noktus::Vertex2D{.x = 0,   .y = 480, .depth = 1, .color = colour, .fog = 0.5f}
+        noktus::Vertex2D{.x = 0,   .y = 0,   .depth = 1, .fog = 0.5f, .color = colour},
+        noktus::Vertex2D{.x = 640, .y = 0,   .depth = 1, .fog = 0.5f, .color = colour},
+        noktus::Vertex2D{.x = 640, .y = 480, .depth = 1, .fog = 0.5f, .color = colour},
+        noktus::Vertex2D{.x = 0,   .y = 480, .depth = 1, .fog = 0.5f, .color = colour}
     };
     noktus::Draw2D draw;
     draw.layer = noktus::Layer2D::World;

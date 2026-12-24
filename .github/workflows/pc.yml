@@ -1,7 +1,8 @@
-# The game (docs/PC.md), with the renderer, converter and launcher: builds with clang 22 and runs
-# the game's tests, the headless smoke runs of darkcloud among them, on Mesa's
-# lavapipe software Vulkan driver. Every library comes from Ubuntu's packages.
-# No game data is needed: the smoke tests build their own fixtures.
+# The game (docs/PC.md), with the renderer, converter and launcher: builds with clang 22, any
+# compiler warning failing the build, and runs the game's tests, the headless smoke runs of
+# darkcloud among them, and the renderer's and audio's own tests, on Mesa's lavapipe software
+# Vulkan driver. Every library comes from Ubuntu's packages. No game data is needed: the smoke
+# tests build their own fixtures.
 #
 # The Windows job (docs/WINDOWS.md) builds with tools/windows' scripts and runs
 # the cases that need no Vulkan device. The Flatpak job (docs/FLATPAK.md)
@@ -36,6 +37,13 @@ jobs:
       - name: Check the vanilla item IDs follow port/include/game/itemdata.hpp
         run: python3 scripts/port/item_ids.py --check
 
+      # The game reaches the renderer only through port/src/render's seam, and Noktus's public headers name nothing of the PS2's,
+      # Chronicle's or Kazarov's (docs/ARCHITECTURE.md).
+      - name: Check the renderer's boundary and interface
+        run: |
+          tools/check_boundary.sh
+          tools/check_interface.sh
+
       - name: Install the toolchain and libraries
         run: |
           sudo sed -i 's#http://azure.archive.ubuntu.com/ubuntu#https://archive.ubuntu.com/ubuntu#g' /etc/apt/apt-mirrors.txt
@@ -54,11 +62,13 @@ jobs:
           python3 tools/datapacks/build_schemas.py --check
           /tmp/schemas/bin/python tools/datapacks/validate.py --self-test --quiet
 
-      # lavapipe takes seconds to start each renderer, and some of Kazarov's GfxGpu cases start several.
+      # lavapipe takes seconds to start each renderer, and some of Kazarov's GfxGpu cases start several. Warnings stay at zero: any
+      # is an error here (CMAKE_COMPILE_WARNING_AS_ERROR, every target), the renderer's own tests built too (NOKTUS_TESTS).
       - name: Configure
         run: |
           cmake -S . -B port/build/pc -G Ninja -DCMAKE_BUILD_TYPE=Debug \
-            -DCMAKE_CXX_COMPILER=clang++-22 -DDC_TEST_TIMEOUT=60 -DDC_GPU_TEST_TIMEOUT=300
+            -DCMAKE_CXX_COMPILER=clang++-22 -DDC_TEST_TIMEOUT=60 -DDC_GPU_TEST_TIMEOUT=300 \
+            -DNOKTUS_TESTS=ON -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
 
       - name: Build
         run: cmake --build port/build/pc
@@ -72,7 +82,13 @@ jobs:
         run: |
           llvm-readobj --file-headers darkcloud | grep -q 'Type: SharedObject'
           env -u DC_DATA ctest --output-on-failure -j4 \
-            -E 'GEqualFiltersAroundQuantizedReferences|^GfxGpuDepthCopy[.]DepthPlanesOnACopiedDepthMatchPlaneByPlane$'
+            -E 'GEqualFiltersAroundQuantizedReferences|^GfxGpuDepthCopy[.]DepthPlanesOnACopiedDepthMatchPlaneByPlane$|^noktus_'
+
+      # The renderer's and audio's own tests open a window: SDL's offscreen driver gives Vulkan a headless surface, which lavapipe
+      # supports.
+      - name: Test the renderer and audio
+        working-directory: port/build/pc
+        run: SDL_VIDEO_DRIVER=offscreen env -u DC_DATA ctest --output-on-failure -j4 --no-tests=error -R '^noktus_'
 
       - name: Audit pointer truncations
         run: /usr/bin/python3 scripts/port/truncations.py --build port/build/pc --check

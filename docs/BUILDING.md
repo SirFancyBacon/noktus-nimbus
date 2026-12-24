@@ -96,7 +96,10 @@ The CI (`.github/workflows/pc.yml`) has three jobs. Each can be run before pushi
 - **Linux (build and test):** `tools/ci/linux.sh` runs this job on any Linux machine with Podman or Docker, whatever the
   distribution. It uses a container of the Ubuntu the runner uses (`tools/ci/Containerfile`), with the packages the job installs.
   - **The same steps:** `tools/ci/steps.py` reads the job's steps from the workflow and runs them in order, stopping at the first that
-    fails: the Flatpak sources and item ID checks, the datapack schemas, configure, build, the tests and the truncation audit.
+    fails: the Flatpak sources and item ID checks, the renderer's boundary and interface checks, the datapack schemas, configure,
+    build, the tests, the renderer's and audio's own tests and the truncation audit.
+  - **No warnings:** the job builds with any compiler warning as an error (`-DCMAKE_COMPILE_WARNING_AS_ERROR=ON`), the renderer's
+    own tests included (`-DNOKTUS_TESTS=ON`). They open a window, so they run with SDL's offscreen driver (`SDL_VIDEO_DRIVER=offscreen`).
   - **The same libraries:** the system ones the runner has, such as Ubuntu's nlohmann-json, which a local build may never meet.
   - **What it builds:** the working tree as it is, into `port/build/pc`, which is for these runs alone: its CMake cache holds the
     container's paths. It refuses to start while a submodule isn't at its pin (`git submodule update --init tools/kazarov`).
