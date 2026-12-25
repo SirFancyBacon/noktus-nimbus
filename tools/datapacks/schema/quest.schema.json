@@ -614,7 +614,7 @@
       "additionalProperties": false
     },
     "counter": {
-      "description": "What the quest counts from fishing's catches, or from the kills (Parser::ParseCounter).",
+      "description": "What the quest counts from fishing's catches, the kills, or the items picked up (Parser::ParseCounter).",
       "type": "object",
       "properties": {
         "count": {
@@ -623,7 +623,8 @@
             "fish_species",
             "largest_fish",
             "fish_points",
-            "monsters_killed"
+            "monsters_killed",
+            "items_picked_up"
           ]
         },
         "var": {
@@ -632,6 +633,9 @@
         },
         "species": {
           "description": "A species' ID (fish_caught, largest_fish), or a list of them (fish_species); monsters_killed's a monster's ID or a tag of monsters, or a list of either, any if left out."
+        },
+        "item": {
+          "description": "items_picked_up's: an item's ID or a tag of items, or a list of either, any if left out."
         },
         "place": {
           "type": "string",
@@ -797,6 +801,57 @@
               "min_size": {
                 "not": {},
                 "errorMessage": "monsters_killed counts by species alone (Parser::ParseCounter)"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "count": {
+                "const": "items_picked_up"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "item": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/item_or_tag"
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "$ref": "#/$defs/item_or_tag"
+                    }
+                  }
+                ]
+              },
+              "species": {
+                "not": {},
+                "errorMessage": "items_picked_up counts by item alone (Parser::ParseCounter)"
+              },
+              "place": {
+                "not": {},
+                "errorMessage": "items_picked_up counts by item alone (Parser::ParseCounter)"
+              },
+              "bait": {
+                "not": {},
+                "errorMessage": "items_picked_up counts by item alone (Parser::ParseCounter)"
+              },
+              "min_size": {
+                "not": {},
+                "errorMessage": "items_picked_up counts by item alone (Parser::ParseCounter)"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "item": {
+                "not": {},
+                "errorMessage": "only items_picked_up counts by item (Parser::ParseCounter)"
               }
             }
           }
@@ -1164,6 +1219,17 @@
         },
         {
           "$ref": "#/$defs/namespaced_id"
+        }
+      ]
+    },
+    "item_or_tag": {
+      "description": "An item's ID, or a tag of items (#namespace:name) for each of its items.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/item_id"
+        },
+        {
+          "$ref": "#/$defs/tag_ref"
         }
       ]
     },

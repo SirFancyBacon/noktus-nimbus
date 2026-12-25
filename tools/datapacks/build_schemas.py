@@ -1313,6 +1313,8 @@ STEP_VERBS = ["say", "say_then_close", "ask", "show_scene", "stage", "set_var", 
 BY_SPECIES = {"not": {}, "errorMessage": "fish_species counts by species alone (Parser::ParseCounter)"}
 NOT_SO = {"not": {}, "errorMessage": "cannot count fish_points so: it counts every catch's points (Parser::ParseCounter)"}
 KILLS_BY_SPECIES = {"not": {}, "errorMessage": "monsters_killed counts by species alone (Parser::ParseCounter)"}
+PICKUPS_BY_ITEM = {"not": {}, "errorMessage": "items_picked_up counts by item alone (Parser::ParseCounter)"}
+ONLY_PICKUPS = {"not": {}, "errorMessage": "only items_picked_up counts by item (Parser::ParseCounter)"}
 QUEST_DEFS = {
     "monster_or_tag": {"description": "A monster table entry's ID (enemies/species.cpp), such as vanilla:cave_bat, or a tag of monsters (#namespace:name).",
                        "anyOf": [{"type": "string", "enum": V["monsters"]}, {"$ref": "#/$defs/tag_ref"}]},
@@ -1362,12 +1364,13 @@ QUEST_DEFS = {
     }, ["look_of_shop"], "A custom shop (docs/QUEST_FRAMEWORK.md, \"Shops\"): goods of its own, or a shop's stock, one of them."),
              "oneOf": [{"required": ["goods"]}, {"required": ["stock"]}]},
     "counter": {
-        "description": "What the quest counts from fishing's catches, or from the kills (Parser::ParseCounter).",
+        "description": "What the quest counts from fishing's catches, the kills, or the items picked up (Parser::ParseCounter).",
         "type": "object",
         "properties": {
-            "count": {"enum": ["fish_caught", "fish_species", "largest_fish", "fish_points", "monsters_killed"]},
+            "count": {"enum": ["fish_caught", "fish_species", "largest_fish", "fish_points", "monsters_killed", "items_picked_up"]},
             "var": {"type": "string", "description": "The quest number it counts into."},
             "species": {"description": "A species' ID (fish_caught, largest_fish), or a list of them (fish_species); monsters_killed's a monster's ID or a tag of monsters, or a list of either, any if left out."},
+            "item": {"description": "items_picked_up's: an item's ID or a tag of items, or a list of either, any if left out."},
             "place": {"type": "string", "description": "A place's ID, such as vanilla:queens."},
             "bait": {"type": "string", "description": "A bait's item ID."},
             "min_size": {**INT32, "description": "The smallest size that counts; 0 if left out."},
@@ -1381,6 +1384,8 @@ QUEST_DEFS = {
             {"if": {"properties": {"count": {"const": "largest_fish"}}}, "then": {"properties": {"while_at": {"maxItems": 0, "errorMessage": "cannot count largest_fish so: it keeps the largest of the whole game, not only while_at (Parser::ParseCounter)"}}}},
             {"if": {"properties": {"count": {"const": "fish_points"}}}, "then": {"properties": {"while_at": {"maxItems": 0}, "species": NOT_SO, "place": NOT_SO, "bait": NOT_SO, "min_size": {"const": 0}}}},
             {"if": {"properties": {"count": {"const": "monsters_killed"}}}, "then": {"properties": {"species": {"anyOf": [{"$ref": "#/$defs/monster_or_tag"}, {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/monster_or_tag"}}]}, "place": KILLS_BY_SPECIES, "bait": KILLS_BY_SPECIES, "min_size": KILLS_BY_SPECIES}}},
+            {"if": {"properties": {"count": {"const": "items_picked_up"}}}, "then": {"properties": {"item": {"anyOf": [{"$ref": "#/$defs/item_or_tag"}, {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/item_or_tag"}}]}, "species": PICKUPS_BY_ITEM, "place": PICKUPS_BY_ITEM, "bait": PICKUPS_BY_ITEM, "min_size": PICKUPS_BY_ITEM}},
+             "else": {"properties": {"item": ONLY_PICKUPS}}},
         ],
     },
     "npc": obj({

@@ -25,6 +25,9 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
   they were, and no rule can take away a floor's key. docs/HOOKS.md.
 - Mods: a quest can count the monsters the player kills, of the species it names (or a tag of them), into its own numbers: its
   `monsters_killed` counter. docs/QUEST_FRAMEWORK.md.
+- Mods: a quest can count the items the player picks up from the world (off a dungeon floor, stolen from a monster, out of a
+  treasure box or a town's item box), of the items it names (or a tag of them), into its own numbers: its `items_picked_up`
+  counter, the first use of the new `vanilla:item.pickup` hook. docs/QUEST_FRAMEWORK.md, docs/HOOKS.md.
 - Mods: how many of an item a quick slot's stack holds: `quick_slot_max` on an item's row (1 to 99; retail's 9 without it), honoured by
   the item menu wherever it stacked to 9. docs/ITEM_FRAMEWORK.md, "Quick slots".
 - Mods: a pack can add a bag item to the game's groups of items that can't be thrown away or sold, that are thrown, and that are eaten or

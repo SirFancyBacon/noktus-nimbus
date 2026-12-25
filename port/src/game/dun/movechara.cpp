@@ -17,7 +17,6 @@
 #include "btactstatus.hpp"
 #include "btitem.hpp"
 #include "btmisc.hpp"
-#include "enemies/floors.hpp"
 #include "btsysscript.hpp"
 #include "camera.hpp"
 #include "camerafollow.hpp"
@@ -42,6 +41,7 @@
 #include "dungeonparts.hpp"
 #include "edit.hpp"
 #include "editloop3.hpp"
+#include "enemies/floors.hpp"
 #include "frame.hpp"
 #include "frameattr.hpp"
 #include "gamemode.hpp"
@@ -54,6 +54,7 @@
 #include "input/camera_zoom.hpp"
 #include "input/first_person_walk.hpp"
 #include "input/mouse_look.hpp"
+#include "item/hooks.hpp"
 #include "itembombeffect.hpp"
 #include "itemdata.hpp"
 #include "main.hpp"
@@ -752,11 +753,13 @@ void DunMoveChara() {
                                                 case ITEM_POINTY_CHESTNUT:
                                                 case ITEM_BLACK_KNIGHT_CREST:
                                                     static_cast<CDngStatusData *>(UserStatus)->GetItem(event, 0);
+                                                    item::DungeonItemPickedUp(item::PickupSource::Floor, event, 0);
                                                     BtGetGateKey_Init(event);
                                                     gameTask = GAME_TASK_GATE_KEY_LOOP;
                                                     break;
                                                 default:
                                                     BtGetAttach_Init(selectMapNo, event);
+                                                    item::DungeonItemPickedUp(item::PickupSource::Floor, event, BtGetTreasureboxSmall_itemVolume);
                                                     DngMessMan.hide_timer = 0x78;
                                                     SndSePlay(SE_ITEM_GET, -1, 0);
                                                     autoCamTrial();
@@ -772,10 +775,12 @@ void DunMoveChara() {
 
                                 if (run_steal) {
                                     if (UserStatus->CheckLife() != 0) {
-                                        int stolen = StealItem.checkEvent();
+                                        const int arrived = StealItem.ArrivedSlot();
+                                        int       stolen = StealItem.checkEvent();
 
                                         if (stolen != -1) {
                                             BtGetAttach_Init(selectMapNo, stolen);
+                                            item::StolenItemPickedUp(arrived, stolen, BtGetTreasureboxSmall_itemVolume);
                                             DngMessMan.hide_timer = 0x78;
                                             SndSePlay(SE_ITEM_GET, -1, 0);
                                             autoCamTrial();
@@ -2457,10 +2462,12 @@ void DunMoveChara() {
                     }
 
                     if (UserStatus->CheckLife() != 0) {
-                        int stolen = StealItem.checkEvent();
+                        const int arrived = StealItem.ArrivedSlot();
+                        int       stolen = StealItem.checkEvent();
 
                         if (stolen != -1) {
                             BtGetAttach_Init(selectMapNo, stolen);
+                            item::StolenItemPickedUp(arrived, stolen, BtGetTreasureboxSmall_itemVolume);
                             DngMessMan.hide_timer = 0x78;
                             SndSePlay(SE_ITEM_GET, -1, 0);
                         }

@@ -185,7 +185,8 @@ A text's `%1`, `%2`... are its `args`, each filled in as its step is reached: `{
 "id"}`; `{"item_count": "id"}`.
 
 **Counters** follow fishing's catches (docs/FISHING_FRAMEWORK.md, "Events and quests") and the kills
-(docs/HOOKS.md, `vanilla:combat.monster_killed`) into the quest's numbers, from when the quest is registered.
+(docs/HOOKS.md, `vanilla:combat.monster_killed`) and the items picked up (`vanilla:item.pickup`) into the quest's numbers,
+from when the quest is registered.
 `while_at` (stages) limits one to those stages.
 
 | Counter | Counts |
@@ -195,6 +196,7 @@ A text's `%1`, `%2`... are its `args`, each filled in as its step is reached: `{
 | `{"count": "largest_fish", "var": "record", ...filter}` | Keeps the largest catch's size. |
 | `{"count": "fish_points", "var": "points"}` | Each catch's points. |
 | `{"count": "monsters_killed", "var": "bats", "species": "#mypack:bats", "while_at": [...]}` | 1 for each kill the game counts of a species given: a monster's ID (`vanilla:cave_bat`), a tag of monsters, or a list of either; any monster when left out. A species the game lacks refuses the document. |
+| `{"count": "items_picked_up", "var": "bread", "item": "vanilla:bread", "while_at": [...]}` | Each item picked up from the world (a dungeon floor, a steal, a treasure box, a town item box) of an item given: an item's ID, a tag of items, or a list of either; any item when left out. A town box of several counts each. An item nothing loaded has refuses the document. |
 
 Anything a document cannot say (a retail takeover, a step the table lacks) is a quest in code, or a
 new step here. A document's own top-level fields this version does not read are reported and left

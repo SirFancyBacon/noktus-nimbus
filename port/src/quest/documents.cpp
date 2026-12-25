@@ -23,6 +23,7 @@
 #include "fishing/quests.hpp"
 #include "item/framework.hpp"
 #include "item/host.hpp"
+#include "item/quests.hpp"
 #include "localize/localize.hpp"
 #include "platform/datapacks.hpp"
 #include "platform/native_config.hpp"
@@ -872,7 +873,7 @@ private:
     }
 
     void ParseCounter(const Json &value, const std::string &where) {
-        const Json       &counter = Object(value, where, {"count", "var", "species", "place", "bait", "min_size", "while_at"});
+        const Json       &counter = Object(value, where, {"count", "var", "species", "item", "place", "bait", "min_size", "while_at"});
         const std::string count = String(Member(counter, "count", where), where + ".count");
         const std::string var = String(Member(counter, "var", where), where + ".var");
         fishing::Stages   while_at;
@@ -880,6 +881,30 @@ private:
             for (const Json &stage : ArrayOf(*stages_at, where + ".while_at")) {
                 while_at.push_back(Stage(stage, where + ".while_at"));
             }
+        }
+        if (count == "items_picked_up") {
+            if (Optional(counter, "species") != nullptr || Optional(counter, "place") != nullptr || Optional(counter, "bait") != nullptr ||
+                Optional(counter, "min_size") != nullptr) {
+                Fail(where, "items_picked_up counts by item alone");
+            }
+            std::vector<int> items;
+            if (const Json *named = Optional(counter, "item")) {
+                // An item, a tag of them, or a list of either; each item one a pack has.
+                const Json list = tags::Expand(named->is_array() ? *named : Json::array({*named}), tags::Of::Item, where + ".item");
+                for (const Json &one : list) {
+                    items.push_back(Number(ItemId(one, where + ".item")));
+                }
+                if (items.empty()) {
+                    Fail(where + ".item", "names no item");
+                }
+            }
+            counters.push_back([quest = id, var, items = std::move(items), while_at = std::move(while_at)] {
+                item::CountPickups(quest, var, items, while_at);
+            });
+            return;
+        }
+        if (Optional(counter, "item") != nullptr) {
+            Fail(where, std::format("{} counts no items: only items_picked_up counts by item", count));
         }
         if (count == "monsters_killed") {
             if (Optional(counter, "place") != nullptr || Optional(counter, "bait") != nullptr || Optional(counter, "min_size") != nullptr) {

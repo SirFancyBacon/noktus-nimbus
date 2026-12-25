@@ -398,8 +398,13 @@ def walk_quest(document):
         if isinstance(counter, dict):
             for s, stage in enumerate(counter.get("while_at", []) if isinstance(counter.get("while_at"), list) else []):
                 stages.append((stage, f"$.counters[{i}].while_at[{s}]"))
-            # monsters_killed names monster species, which the quest's own check below takes; the rest name fish.
-            named = counter.get("species") if counter.get("count") != "monsters_killed" else None
+            # monsters_killed names monster species, which the quest's own check below takes; items_picked_up names none (the
+            # schema refuses species on it); the rest name fish.
+            named = counter.get("species") if counter.get("count") not in ("monsters_killed", "items_picked_up") else None
+            # items_picked_up names items or tags of them.
+            picked = counter.get("item") if counter.get("count") == "items_picked_up" else None
+            for s, one in enumerate(picked if isinstance(picked, list) else [picked] if picked is not None else []):
+                items.append((one, f"$.counters[{i}].item" + (f"[{s}]" if isinstance(picked, list) else "")))
             for s, one in enumerate(named if isinstance(named, list) else [named] if named is not None else []):
                 species.append((one, f"$.counters[{i}].species" + (f"[{s}]" if isinstance(named, list) else "")))
             if "bait" in counter:

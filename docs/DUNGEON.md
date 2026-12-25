@@ -55,6 +55,8 @@ except that a clown list a pack makes all but impossible stops after as many tri
 
 A pack's hook rule can change what each box holds and its trap once the game has filled it (`vanilla:dungeon.chest_fill`,
 docs/HOOKS.md).
+Opening a box, picking up an item lying on the floor and stealing one from a monster reach `vanilla:item.pickup`
+(docs/HOOKS.md), an event whose handlers may keep the item where it is or give another.
 
 ## Floor select
 

@@ -69,6 +69,16 @@ public:
      * it carried, or -1 while none has.
      */
     int checkEvent();
+
+    /**
+     * The slot Set would start an item off in, or -1 while every slot is taken.
+     */
+    [[nodiscard]] int FreeSlot() const;
+
+    /**
+     * The slot checkEvent would free, or -1 while none has reached the player.
+     */
+    [[nodiscard]] int ArrivedSlot() const;
 };
 
 STATIC_ASSERT(sizeof(CStealItem) == 0x160);

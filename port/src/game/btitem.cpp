@@ -33,6 +33,7 @@
 #include "frame.hpp"
 #include "framevu1.hpp"
 #include "gamepad.hpp"
+#include "item/hooks.hpp"
 #include "item/host.hpp"
 #include "mainitemmodel.hpp"
 #include "mathutil.hpp"
@@ -54,6 +55,11 @@
 namespace dc::game {
 
 namespace {
+
+/**
+ * The treasure box presentations' step for a box a handler kept shut (vanilla:item.pickup): it ends at once, nothing shown.
+ */
+constexpr int kBoxKeptShut = 11;
 
 /**
  * Weapon each party member is handed when first brought into the party.
@@ -274,6 +280,19 @@ void BtGetTreasureboxBig_Init() {
         item_no = instead;
     }
 
+    // Handlers may keep the box shut or give another weapon, which an owned unique one swaps as the game's does; the pose and model
+    // follow the weapon they leave.
+    const int game_item = item_no;
+
+    if (!item::DungeonPickupGoesAhead(item::PickupSource::Chest, item_no, true)) {
+        BtGetTreasurebox_Sled = kBoxKeptShut;
+        return;
+    }
+
+    if (const int instead = item::TraitsOf(item_no).unique_instead; item_no != game_item && instead >= 0 && PlayerAllItemCheck(item_no) != 0) {
+        item_no = instead;
+    }
+
     TreasureboxBig_itemType = TREASUREBOX_POSE_DEFAULT;
 
     if (DngStatus()->CheckWeaponUser(item_no) == CHARA_XIAO) {
@@ -443,6 +462,7 @@ int BtGetTreasureboxBig_Loop() {
                 TexManager.DeleteTextureBlock(0x1C);
                 TexManager.CleanUpTextureList();
                 DngStatus()->GetItem(TreasureboxBig_itemNo, 0);
+                item::DungeonItemPickedUp(item::PickupSource::Chest, TreasureboxBig_itemNo, 0, true);
                 NowCamera__3->FollowOn();
                 sceVu0CopyVector(position, CharaMain.pos);
                 position[2] += 10.0f;
@@ -480,6 +500,9 @@ int BtGetTreasureboxBig_Loop() {
                 done = 1;
             }
 
+            break;
+        case kBoxKeptShut:
+            done = 1;
             break;
         default:
             break;
@@ -525,11 +548,29 @@ void BtGetTreasureboxSmall_Init(int dungeon) {
 
     int size = 0;
 
-    NowDngMap->events[iventActive].kind = DNG_EVENT_NONE;
-
+    // An item with no model of its own comes as a Peridot, before handlers hear what the box gives.
     if (item::ModelName(item_no) == nullptr) {
         item_no = ITEM_ATTACH_PERIDOT;
     }
+
+    // Handlers may keep the box shut or give another item; one with no model comes as a Peridot too, where there's room for it.
+    const int game_item = item_no;
+
+    if (!item::DungeonPickupGoesAhead(item::PickupSource::Chest, item_no, false)) {
+        BtGetTreasurebox_Sled = kBoxKeptShut;
+        return;
+    }
+
+    if (item_no != game_item && item::ModelName(item_no) == nullptr) {
+        if (item::PickupFits(ITEM_ATTACH_PERIDOT)) {
+            item_no = ITEM_ATTACH_PERIDOT;
+        } else {
+            std::println("item.pickup: {} can't be picked up in place of {} (it has no model, and no room for the Peridot in its place); the game's stays", item_no, game_item);
+            item_no = game_item;
+        }
+    }
+
+    NowDngMap->events[iventActive].kind = DNG_EVENT_NONE;
 
     int volume = createAttachVolume(item_no, dungeon);
     std::println("get attach vol = {}", volume);
@@ -675,6 +716,8 @@ int BtGetTreasureboxSmall_Loop() {
                     DngStatus()->GetItem(BtGetTreasureboxSmall_itemNo, BtGetTreasureboxSmall_itemVolume);
                 }
 
+                item::DungeonItemPickedUp(item::PickupSource::Chest, BtGetTreasureboxSmall_itemNo, BtGetTreasureboxSmall_itemVolume);
+
                 sceVu0FVECTOR position;
 
                 sceVu0CopyVector(position, CharaMain.pos);
@@ -712,6 +755,9 @@ int BtGetTreasureboxSmall_Loop() {
                 done = 1;
             }
 
+            break;
+        case kBoxKeptShut:
+            done = 1;
             break;
         default:
             break;

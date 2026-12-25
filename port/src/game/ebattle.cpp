@@ -34,6 +34,7 @@
 #include "gamepad.hpp"
 #include "gameutil.hpp"
 #include "input/mouse_look.hpp"
+#include "item/hooks.hpp"
 #include "mainselect.hpp"
 #include "mapparts.hpp"
 #include "mathutil.hpp"
@@ -1954,19 +1955,21 @@ void EdMoveChara() {
                 int item = param->point->side;
                 int refused = EdCheckGetItem(item);
 
-                if (refused == 0) {
+                // A handler may keep the box shut (vanilla:item.pickup): no flag, nothing shown; another press asks again.
+                if (refused == 0 && item::TownBoxGoesAhead(item, param->point->linked_value)) {
                     EdSetMapFlag(param->point->completion_flag, 1);
                     int attach = -1;
 
-                    if (GetAddAttachItem(param->point->side) != 0) {
+                    if (GetAddAttachItem(item) != 0) {
                         attach = rand() % 3 + 1;
                     }
 
                     EdGetItem(item, param->point->linked_value, attach);
+                    item::TownBoxPickedUp(item, param->point->linked_value, attach);
                     EdItemGetMes(item, param->point->linked_value, attach, 40);
                     EdSetOpenItemBox(param->position, param->rotation);
                     SndSePlay(SE_BOX_OPEN, -1, 0);
-                } else {
+                } else if (refused != 0) {
                     DontGetItemMes(refused);
                     SndSePlay(SE_BOX_OPEN, -1, 0);
                 }

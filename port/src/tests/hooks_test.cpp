@@ -20,6 +20,7 @@
 #include "enemies/species.hpp"
 #include "hooks/hooks.hpp"
 #include "item/framework.hpp"
+#include "item/hooks.hpp"
 #include "item/host.hpp"
 #include "itemdata.hpp"
 #include "platform/datapacks.hpp"
@@ -80,6 +81,7 @@ protected:
         dungeon::FloorGeneratingHook().Clear();
         dungeon::FloorGeneratedHook().Clear();
         dungeon::ChestFillHook().Clear();
+        item::ItemPickupHook().Clear();
         quest::Clear();
         quest::SetGame(nullptr);
         datapacks::Clear();
@@ -442,12 +444,18 @@ TEST_F(HookRules, AnEventTakesNoRules) {
                                      {"if",   {{"species", "#a:undead"}}     },
                                      {"set",  {{"hp", 1}}                    }
     }));
+    Write("a", "hooks/a.no_pickup.json", Rule("a:no_pickup", {
+                                                                 {"hook", "vanilla:item.pickup"       },
+                                                                 {"if",   {{"item", "vanilla:bread"}} },
+                                                                 {"set",  {{"item", "vanilla:cheese"}}}
+    }));
     Load({"a"});
-    ASSERT_EQ(Problems().size(), 2u);
+    ASSERT_EQ(Problems().size(), 3u);
     for (const mod_report::Entry &problem : Problems()) {
         EXPECT_NE(problem.message.find("is an event, and rules adjust only value hooks"), std::string::npos) << problem.message;
     }
     EXPECT_FALSE(combat::MonsterKilledHook().Active());
+    EXPECT_FALSE(item::ItemPickupHook().Active());
 }
 
 TEST_F(HookRules, AQuestCountsTheKillsItAsksFor) {
@@ -503,6 +511,57 @@ TEST_F(HookRules, AQuestCountsTheKillsItAsksFor) {
     }
     combat::MonsterKilledHook().Clear();
     quest::Clear();
+}
+
+TEST_F(HookRules, AQuestCountsTheItemsPickedUpItAsksFor) {
+    Write("a", "tags/test.food.json", {
+                                          {"schema_version", 2                                  },
+                                          {"kind",           "tag"                              },
+                                          {"id",             "test:food"                        },
+                                          {"of",             "item"                             },
+                                          {"values",         {"vanilla:bread", "vanilla:cheese"}}
+    });
+    Load({"a"});
+    quest::RegisterDocument(nlohmann::json::parse(R"({
+        "schema_version": 2, "kind": "quest", "id": "test:gather", "stages": ["gathering", "done"],
+        "counters": [
+            { "count": "items_picked_up", "var": "food", "item": "#test:food", "while_at": ["gathering"] },
+            { "count": "items_picked_up", "var": "drinks", "item": ["vanilla:stamina_drink"] },
+            { "count": "items_picked_up", "var": "all" }
+        ]
+    })"));
+    ASSERT_TRUE(item::ItemPickupHook().Active());
+    item::ItemWasPickedUp({.item = game::ITEM_BREAD});
+    item::ItemWasPickedUp({.source = item::PickupSource::TownBox, .item = game::ITEM_CHEESE, .count = 3});
+    item::ItemWasPickedUp({.item = game::ITEM_STAMINA_DRINK});
+    item::ItemWasPickedUp({.item = game::ITEM_WEAPON_DAGGER});
+    const auto var = [](const std::string &name) {
+        const quest::Progress *progress = quest::FindProgress("test:gather");
+        return progress != nullptr && progress->vars.contains(name) ? progress->vars.at(name) : 0;
+    };
+    EXPECT_EQ(var("food"), 4) << "a town box's three cheeses count three";
+    EXPECT_EQ(var("drinks"), 1);
+    EXPECT_EQ(var("all"), 6);
+    // while_at: none counted once the quest has moved on.
+    ASSERT_TRUE(quest::ChangeStage("test:gather", "done"));
+    item::ItemWasPickedUp({.item = game::ITEM_BREAD});
+    EXPECT_EQ(var("food"), 4);
+    EXPECT_EQ(var("all"), 7);
+
+    // An item nothing loaded has, a tag of no items, a species, and an item on another counter refuse the document.
+    for (const char *counter : {R"({ "count": "items_picked_up", "var": "x", "item": "vanilla:no_such_thing" })",
+                                R"({ "count": "items_picked_up", "var": "x", "item": "#test:drinks" })",
+                                R"({ "count": "items_picked_up", "var": "x", "species": "vanilla:cave_bat" })",
+                                R"({ "count": "monsters_killed", "var": "x", "item": "vanilla:bread" })"}) {
+        nlohmann::json document = {
+            {"schema_version", 2                               },
+            {"kind",           "quest"                         },
+            {"id",             "test:bad"                      },
+            {"stages",         {"a"}                           },
+            {"counters",       {nlohmann::json::parse(counter)}}
+        };
+        EXPECT_THROW(quest::RegisterDocument(document), std::runtime_error) << counter;
+    }
 }
 
 TEST_F(HookRules, EnemyDropsKeepTheFloorsKeyAndTheWallet) {

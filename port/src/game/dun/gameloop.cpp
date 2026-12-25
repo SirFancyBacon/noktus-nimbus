@@ -62,6 +62,7 @@
 #include "hitmark.hpp"
 #include "hitvalue.hpp"
 #include "input/mouse_look.hpp"
+#include "item/hooks.hpp"
 #include "item/host.hpp"
 #include "itembombeffect.hpp"
 #include "itemdata.hpp"
@@ -1816,6 +1817,7 @@ void GameInit() {
     DebugInfomationInit();
     EdDSetFont(&DbgMsg);
     StealItem.Initialize(StealModel);
+    item::ForgetSteals();
     BtItemListCashFlag = 0;
     defCameraWait = 0;
     MonstorNameOff = 0;

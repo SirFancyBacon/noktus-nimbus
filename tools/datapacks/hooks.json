@@ -132,6 +132,30 @@
       "summary": "What a monster's death leaves on the floor, after the game's rolls (each given, -1 where not made) and before anything is placed: an item (or none) and money, both of which may drop. A key the monster drops stays."
     },
     {
+      "cancellable": true,
+      "id": "vanilla:item.pickup",
+      "input": {
+        "character": "character",
+        "count": "number",
+        "dungeon": "dungeon",
+        "floor": "number",
+        "item": "item",
+        "roll": "number",
+        "side": "floor_side",
+        "size": "box_size",
+        "source": "pickup_source",
+        "volume": "number"
+      },
+      "kind": "event",
+      "output": {
+        "item": "item"
+      },
+      "phase": "simulation",
+      "rules": false,
+      "since": "1.0.0",
+      "summary": "An item about to come into the bag from the world (a dungeon floor, a steal, a treasure box, a town item box), after the game's room check. Cancelled, it stays where it is; after handlers hear it once it's in the bag, with its attachment value."
+    },
+    {
       "cancellable": false,
       "id": "vanilla:shop.price",
       "input": {

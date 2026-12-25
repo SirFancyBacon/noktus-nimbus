@@ -70,6 +70,7 @@ it came in. `tools/datapacks/hooks.json` is that file, kept in step by a test; t
 | `vanilla:dungeon.chest_fill` | value | each treasure box the game fills on a random floor (`CDungeonMap::buildEventData`), after all its draws and before it's set down | `dungeon`, `floor`, `side` (`front` or `back`), `index` (the box's place among the floor's, from 0), `size_roll` (0 to 100), `size` (`small` or `large`), `source` (`drawn`, or `given`: the Map and the Magical Crystal), `item` (an item's ID, or a tag), `trap` (0 none, 1 to 5) | `item` (any item; never none), `trap` (0 to 5) |
 | `vanilla:dungeon.floor_generated` | event, a notice | a random floor and its back floor built (`BtCleatRandomMap`), each told once, the floor first | `dungeon`, `floor`, `side` (`front` or `back`), `seed`, `rooms`, `boxes`, `atla`, `gate_key` (the item that opens its gate) | none |
 | `vanilla:enemy.drops` | value | a death of a monster that can drop, after all the game's drop rolls and before anything is placed (`CMonstorUnit::Step`) | `slot`, `species`, `character` (who the game credits with the kill: `toan` to `osmond`, or `item`), `weapon`, `drop` (what the game dropped: `none`, `key`, `rare`, `attachment`, `money`), `rare_roll`, `attachment_roll`, `attachment_pick_roll`, `money_roll` (0 to 100; -1 for a roll the game didn't make), `item` (an item's ID, a tag, or `none`), `money` | `item` (any item, or `none`), `money` (rounded, 0 to 65,535) |
+| `vanilla:item.pickup` | event, cancellable | an item about to come into the bag from the world: one lying on a dungeon floor, one stolen from a monster, a dungeon's treasure box, a town's item box; after the game's room check; after handlers hear it once it's in the bag | `source` (`floor`, `stolen`, `chest`, `town_box`), `item`, `count` (1; a town box's own count), `dungeon` (`none` in a town), `floor` (from 1; 0 in a town), `side` (`front` or `back`), `size` (a box's, `small` or `large`; `small` for the rest), `character` (`toan` to `osmond`), `roll` (a steal's, 0 to 99; -1 for the rest), `volume` (the attachment value the game rolled, 1 to 3, as after handlers hear it; -1 before and for an item that rolls none) | before: `item`, an item that fits (below); never none |
 
 `monster_damage` notes: the rounding up and the Drain ability read the damage the rules leave; the Critical ability's one-in-a-hundred
 blow still takes the monster's whole HP. A hit the rules bring to 0 shows the game's "no damage" mark, and one they lift from 0 loses
@@ -127,3 +128,36 @@ reach it. A price no handler changes stays the game's, a pack's below 0 included
 raising them can make a sale pass the wallet's 65,535, which the shop refuses as it always has; one bringing a selling price
 to 0 shows 1 on a quick sale and pays nothing, as the game does for an item worth nothing. A quest's shop of its own goods
 list (`open_shop` with `goods`) begins no visit, so its prices don't reach the hook; one of a `stock` does.
+
+`item.pickup` notes: four places reach it. An item on a dungeon floor (a monster's drop) is asked as the player walks onto it,
+once the game has found room for it; a cancel leaves it lying there, with no message, until the player has walked away from
+it and come back, so it's never asked every frame. A bag too full for it never reaches the hook: the game's own message says
+so. An item stolen by a weapon with Steal is asked after the game's roll (under 10 of 100) and room check, on the hit; a cancel
+leaves it on the monster, for a later stealing hit's roll. With no room the game steals nothing and says nothing, and the hook
+isn't asked. A treasure box is asked as Cross opens it, after the game's room check (for a large box's weapon, room in its
+owner's row; an owned unique weapon is already swapped for the one the game gives in its place); a bag too full shows the
+game's message and doesn't reach the hook. A cancel keeps the box shut, with nothing shown, and the next Cross asks again. A
+large box with a trap runs its trap's program instead: one of trap 5 sets the box aside, and its item never reaches the hook;
+one of traps 1 to 4 reaches it only if the box is opened again once its program has taken the trap off (`_RESET_ITEM_TRAP`),
+which isn't checked in play. A town's item box is asked as it's opened, after the game's room check (a bag too full shows the
+game's message); a cancel leaves it shut, with nothing shown and no flag set. Gold on the floor, gifts from scripts and quests,
+fishing, the fish exchange and the shops don't reach it. The floor's keys and story items (items with the `DungeonKey`,
+`KeyItem` or `QuestItem` trait) are picked up whatever handlers say: they hear them, but can neither cancel nor change them;
+nor can a handler change another item into one, as giving a floor's key or a story item early could break the floor or the
+story. A changed item is kept only if a pack has it (not a save's placeholder for one), it isn't a key or a story item, a box's
+is of the box's kind (a weapon in a large box, anything else in a small one: a box keeps its look), the Map or the Magical
+Crystal comes from a small box (which sets them rather than bagging them), a town box of several gives no weapon (the room
+check is for one, and copies past the owner's row would be lost), and the bag has room for it as the game checks (for a
+weapon, a place in its owner's row of ten); otherwise the game's item is picked up. A large box swaps an owned unique weapon a
+handler gives as the game swaps its own, and a small box gives a Peridot for an item with no model, as the game does, where
+there's room for one (otherwise the game's item). The box's model, a large box's pose and the message follow the item the
+handlers leave. The after half comes once the item is in the bag: a floor item's the next time the game takes one (never
+while the player is down), a stolen one's once it has flown to the player, with the roll and the character of the hit, a
+box's as Cross closes its message; a floor item still waiting to be taken when the floor is left is lost, as in the game,
+and after handlers never hear it. Two items can each be found room for before either is bagged, as the game does, and the second then overflows the bag.
+Once a handler cancels or changes a pickup, the random numbers drawn after it follow (an attachment's value, a weapon's or an
+amulet's rolls), and a cancelled steal goes on rolling on later hits. A before handler shouldn't change the bag: the room it
+leaves is checked again only for a changed item. An item picked up this way is a plain item, without state of its own. A
+quest counts the items picked up with its `items_picked_up` counter (docs/QUEST_FRAMEWORK.md). Jeffie's API's
+`game.item_picked_up` is the after half here, with the same `source` and `character`; proposal 02's `where` is our `source`
+with `dungeon`, `floor` and `side`, and its `who` is `character`.

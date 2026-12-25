@@ -122,4 +122,24 @@ int CStealItem::checkEvent() {
     return -1;
 }
 
+int CStealItem::FreeSlot() const {
+    for (int i = 0; i < STEAL_ITEM_MAX; i++) {
+        if (this->state[i] == StealItemState::None) {
+            return i;
+        }
+    }
+
+    return -1;
+}
+
+int CStealItem::ArrivedSlot() const {
+    for (int i = 0; i < STEAL_ITEM_MAX; i++) {
+        if (this->state[i] == StealItemState::Arrived) {
+            return i;
+        }
+    }
+
+    return -1;
+}
+
 } // namespace dc::game

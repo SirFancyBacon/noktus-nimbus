@@ -11,6 +11,7 @@
 #include "dun/gameloop.hpp"
 #include "gameutil.hpp"
 #include "hitvalue.hpp"
+#include "item/hooks.hpp"
 #include "item/host.hpp"
 #include "mathutil.hpp"
 #include "menu_tree.hpp"
@@ -143,8 +144,14 @@ int CRandomItem::CheckPosition() {
         if (amount[i] == -1 && item_no[i] != -1) {
             int blocked = static_cast<CDngStatusData *>(UserStatus)->CheckItemGet(item_no[i]);
 
-            if (blocked == 0) {
-                pickup_event[i] = item_no[i];
+            int picked = item_no[i];
+
+            if (blocked == 0 && !item::DungeonPickupGoesAhead(item::PickupSource::Floor, picked)) {
+                // A handler cancelled it (vanilla:item.pickup): it stays, held as an item already told about (3, no message) until
+                // the player walks away.
+                pickup_blocked[i] = 3;
+            } else if (blocked == 0) {
+                pickup_event[i] = picked;
                 id[i] = -1;
             } else {
                 pickup_blocked[i] = blocked;

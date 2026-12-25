@@ -8,14 +8,16 @@
 #include <cstring>
 #include <format>
 #include <print>
-#include <utility>
 #include <string>
+#include <utility>
 
 #include "btactstatus.hpp"
 #include "btitem.hpp"
-#include "charaheight.hpp"
 #include "character.hpp"
+#include "charaheight.hpp"
 #include "collisiondata.hpp"
+#include "combat/hooks.hpp"
+#include "combat/trace.hpp"
 #include "dataalloc.hpp"
 #include "dataread.hpp"
 #include "dataset.hpp"
@@ -29,16 +31,15 @@
 #include "gameutil.hpp"
 #include "hitmark.hpp"
 #include "hitvalue.hpp"
+#include "item/hooks.hpp"
 #include "itemdata.hpp"
 #include "journal/bestiary.hpp"
-#include "menu_tree.hpp"
-#include "monster_combat.hpp"
-#include "combat/hooks.hpp"
-#include "combat/trace.hpp"
 #include "mathutil.hpp"
 #include "menu_inventory.hpp"
 #include "menu_misc.hpp"
+#include "menu_tree.hpp"
 #include "mglib.hpp"
+#include "monster_combat.hpp"
 #include "nowload.hpp"
 #include "platform/config.hpp"
 #include "randomitem.hpp"
@@ -1377,11 +1378,18 @@ MonsterDamageResult CMonstorUnit::CheckDmg() {
 
                     monster[current_monster].hit_element = element;
 
-                    if (monster[current_monster].steal_item != -1 && (effect[current_monster].hit_attributes & WEAPONFLAG_STEAL) && static_cast<int>(100.0f * static_cast<float>(rand()) / 2147483648.0f) < 10 && static_cast<CDngStatusData *>(UserStatus)->CheckItemGet(monster[current_monster].steal_item) == 0) {
-                        chara[current_monster][0].GetPosition(steal_position);
-                        steal_position[1] += 12.0f;
-                        StealItem.Set(steal_position, monster[current_monster].steal_item);
-                        monster[current_monster].steal_item = -1;
+                    // The roll, then the room, then the handlers (vanilla:item.pickup), in retail's order: a cancel leaves the item on
+                    // the monster for a later hit's roll.
+                    if (monster[current_monster].steal_item != -1 && (effect[current_monster].hit_attributes & WEAPONFLAG_STEAL)) {
+                        const int steal_roll = static_cast<int>(100.0f * static_cast<float>(rand()) / 2147483648.0f);
+                        int       stolen = monster[current_monster].steal_item;
+
+                        if (item::StealGoesAhead(stolen, steal_roll, StealItem.FreeSlot())) {
+                            chara[current_monster][0].GetPosition(steal_position);
+                            steal_position[1] += 12.0f;
+                            StealItem.Set(steal_position, stolen);
+                            monster[current_monster].steal_item = -1;
+                        }
                     }
 
                     int attacker = NowColData->hit[hit].owner;
