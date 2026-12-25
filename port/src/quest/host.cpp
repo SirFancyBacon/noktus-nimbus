@@ -452,6 +452,7 @@ bool QuestHostTakeShop(const char *speaker_model, int *shop_no) {
     for (const ShopGood &good : spec.goods) {
         shop.goods.emplace_back(good.item, good.price);
     }
+    shop.stock = spec.stock;
     if (spec.keeper == Shopkeeper::Speaker && speaker_model != nullptr) {
         shop.keeper = speaker_model;
     }

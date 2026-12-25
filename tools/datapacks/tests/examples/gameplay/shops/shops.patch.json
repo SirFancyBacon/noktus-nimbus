@@ -1,0 +1,13 @@
+{
+  "schema_version": 2,
+  "kind": "shop_patch",
+  "shops": [
+    { "shop": "vanilla:lana", "items": ["vanilla:throbbing_cherry", "vanilla:throbbing_cherry", "vanilla:gooey_peach"] },
+    { "shop": 2, "items": { "remove": ["vanilla:flapping_fish"], "add": ["vanilla:evy"] } },
+    { "keeper": "vanilla:keeper/suzy", "items": { "add": [
+      { "item": "vanilla:potato_cake", "price": 40 },
+      { "item": "vanilla:mighty_healing", "when": { "party_size_at_least": 3 } },
+      { "item": "#chronicle:snacks", "once": true } ] } },
+    { "shop": "chronicle:stall", "items": ["vanilla:antidote_drink", "vanilla:holy_water"] }
+  ]
+}

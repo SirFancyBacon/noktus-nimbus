@@ -1008,6 +1008,53 @@ for patch in (False, True):
         dungeons = {"type": "array", "items": row, "minItems": 7, "maxItems": 7}
     add(gameplay(name, f"Noktus {name}", description, {"dungeons": dungeons}, ["dungeons"], LOOT_DEFS))
 
+# ---- shops (port/src/shop/stock.cpp, docs/SHOPS.md) ----
+
+# The game's shops and keepers, from the shipped stock (shop::ExportStock).
+_SHOPS = json.loads((PORT / "gameplay/shops/stock.json").read_text())["shops"]
+SHOP_IDS = [shop["shop"] for shop in _SHOPS]
+SHOP_KEEPERS = sorted({shop["keeper"] for shop in _SHOPS})
+SHOP_DEFS = {
+    **WORLD_DEFS,
+    "shop_entry": {"description": "An item's ID or a tag of items; or {\"item\": ..., \"when\", \"price\", \"once\"}: sold only while its condition holds, "
+                                  "checked as the shop opens and after each deal; at its own buying price in this shop (every cell of that item, the first entry giving one); and, with once, only while the party doesn't carry it "
+                                  "(a quest's has_item) (docs/SHOPS.md; shop::Reader::Entry).",
+                   "anyOf": [{"$ref": "#/$defs/item_or_tag"},
+                             {"type": "object", "properties": {"item": {"$ref": "#/$defs/item_or_tag"}, "when": {"$ref": "#/$defs/world_condition"},
+                                                               "price": {"type": "integer", "minimum": 0, "maximum": 32767}, "once": {"type": "boolean"}},
+                              "required": ["item"], "additionalProperties": False}]},
+    "shop_items": {"description": "What the shop sells, in order, at most 20 with the packs' additions (the shop board shows 20). Repeats are kept.",
+                   "type": "array", "items": {"$ref": "#/$defs/shop_entry"}, "maxItems": 20},
+}
+add(gameplay("shop_stock", "Noktus shop_stock",
+             "gameplay/shops/stock.json: what each of the game's eighteen item shops sells (shop::LoadStock). Every shop, shop_no 0 to 17, once; the town "
+             "scripts choose a shop by its number.",
+             {"shops": {"type": "array", "minItems": 18, "maxItems": 18, "items": {
+                 "type": "object",
+                 "properties": {"shop": {"enum": SHOP_IDS}, "shop_no": {"type": "integer", "minimum": 0, "maximum": 17}, "keeper": {"enum": SHOP_KEEPERS},
+                                "items": {"$ref": "#/$defs/shop_items"}},
+                 "required": ["shop_no", "items"], "additionalProperties": False,
+                 # A shop's ID and keeper are its number's (Reader::Full).
+                 "allOf": [{"if": {"properties": {"shop_no": {"const": shop["shop_no"]}}, "required": ["shop_no"]},
+                            "then": {"properties": {"shop": {"const": shop["shop"]}, "keeper": {"const": shop["keeper"]}}}} for shop in _SHOPS]}}},
+             ["shops"], SHOP_DEFS))
+add(gameplay("shop_patch", "Noktus shop_patch",
+             "gameplay/shops/shops.patch.json: changes what shops sell (shop::LoadStock), Jeffie's shop_patch in Noktus's rows. Each pack's patch applies "
+             "over stock.json, the lowest priority's first; a row names a shop (by ID or number) or a keeper (every list of theirs), and its items: a list "
+             "replaces the goods, keeping the packs' additions; add puts entries after the goods, never a conflict; remove takes every copy of the items it "
+             "names, additions too. A pack's own shop ID no shop has makes that shop, given its items as a list. One that cannot be used is left out whole; "
+             "replacing what another pack replaced or took from is said, a conflict in the mod report.",
+             {"shops": {"type": "array", "items": {
+                 "type": "object",
+                 "properties": {"shop": {"description": "A shop's ID or number; or, with items as a list, a new shop's ID outside vanilla:.",
+                                         "anyOf": [{"enum": SHOP_IDS}, {"type": "integer", "minimum": 0, "maximum": 17}, {"$ref": "#/$defs/custom_id"}]},
+                                "keeper": {"enum": SHOP_KEEPERS},
+                                "items": list_edit({"$ref": "#/$defs/shop_entry"}, "The shop's goods, at most 20 with the additions.", 20, remove={"$ref": "#/$defs/item_or_tag"})},
+                 "required": ["items"],
+                 "oneOf": [{"required": ["shop"]}, {"required": ["keeper"]}],
+                 "additionalProperties": False}}},
+             ["shops"], SHOP_DEFS))
+
 # ---- enemies (port/src/enemies/floors.cpp, docs/ENEMIES.md) ----
 
 ENEMY_DEFS = {
@@ -1295,12 +1342,14 @@ QUEST_DEFS = {
     },
     "steps": {"type": "array", "items": {"$ref": "#/$defs/step"}},
     "choice": obj({"label": {"$ref": "#/$defs/text_key"}, "color": {"$ref": "#/$defs/color"}, "steps": {"$ref": "#/$defs/steps"}}, ["label", "steps"], "One of a question's choices."),
-    "shop": obj({
+    "shop": {**obj({
         "look_of_shop": {**INT32, "description": "The retail item shop the screen is laid out as."},
         "keeper": {"description": "speaker (the default) puts the villager spoken to behind the counter; retail keeps look_of_shop's.", "enum": ["speaker", "retail"], "default": "speaker"},
         "goods": {"type": "array", "items": obj({"item": {"$ref": "#/$defs/item_id"}, "price": {**INT32, "description": "Buying price; the shop clamps it to 0 to 32767 (custom_shop.cpp)."}}, ["item", "price"])},
+        "stock": {"description": "A shop's ID (docs/SHOPS.md) whose stock it sells, in place of goods: a pack's own (made by its shops.patch.json), which other packs can add to, or the game's. Checked as the quest is read (Parser::ParseShop).", "$ref": "#/$defs/namespaced_id"},
         "lines": {"description": "The shopkeeper's lines, by moment, each a text (Parser::ParseShop).", "type": "object", "propertyNames": {"enum": ["greeting", "browsing", "selling", "not_enough_money", "no_room", "confirm", "thanks", "goodbye"]}, "additionalProperties": {"$ref": "#/$defs/text_key"}},
-    }, ["look_of_shop", "goods"], "A custom shop (docs/QUEST_FRAMEWORK.md, \"Shops\")."),
+    }, ["look_of_shop"], "A custom shop (docs/QUEST_FRAMEWORK.md, \"Shops\"): goods of its own, or a shop's stock, one of them."),
+             "oneOf": [{"required": ["goods"]}, {"required": ["stock"]}]},
     "counter": {
         "description": "What the quest counts from fishing's catches (Parser::ParseCounter).",
         "type": "object",
@@ -2152,6 +2201,8 @@ FILE_MATCH = {
     "combat_monsters": [f"{G}combat/monsters.json"],
     "dungeon_loot": [f"{G}dungeon/loot.json"],
     "dungeon_loot_patch": [f"{G}dungeon/loot.patch.json"],
+    "shop_stock": [f"{G}shops/stock.json"],
+    "shop_patch": [f"{G}shops/shops.patch.json"],
     "enemy_floors": [f"{G}enemies/floors.json"],
     "enemy_floors_patch": [f"{G}enemies/floors.patch.json"],
     "qol_features": [f"{G}qol/features.json"],

@@ -1220,6 +1220,10 @@
             "additionalProperties": false
           }
         },
+        "stock": {
+          "description": "A shop's ID (docs/SHOPS.md) whose stock it sells, in place of goods: a pack's own (made by its shops.patch.json), which other packs can add to, or the game's. Checked as the quest is read (Parser::ParseShop).",
+          "$ref": "#/$defs/namespaced_id"
+        },
         "lines": {
           "description": "The shopkeeper's lines, by moment, each a text (Parser::ParseShop).",
           "type": "object",
@@ -1241,11 +1245,22 @@
         }
       },
       "required": [
-        "look_of_shop",
-        "goods"
+        "look_of_shop"
       ],
       "additionalProperties": false,
-      "description": "A custom shop (docs/QUEST_FRAMEWORK.md, \"Shops\")."
+      "description": "A custom shop (docs/QUEST_FRAMEWORK.md, \"Shops\"): goods of its own, or a shop's stock, one of them.",
+      "oneOf": [
+        {
+          "required": [
+            "goods"
+          ]
+        },
+        {
+          "required": [
+            "stock"
+          ]
+        }
+      ]
     },
     "species_id": {
       "description": "A fish species: vanilla:fish_0 to vanilla:fish_17, or a custom species' ID (fishing::FindSpecies).",

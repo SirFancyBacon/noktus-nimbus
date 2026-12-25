@@ -1,0 +1,1284 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/SirFancyBacon/noktus-nimbus/main/tools/datapacks/schema/shop_stock.schema.json",
+  "title": "Noktus shop_stock",
+  "description": "gameplay/shops/stock.json: what each of the game's eighteen item shops sells (shop::LoadStock). Every shop, shop_no 0 to 17, once; the town scripts choose a shop by its number.",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "$ref": "#/$defs/schema_version_2"
+    },
+    "kind": {
+      "description": "Must be shop_stock (native_config::Read, ReadEach).",
+      "const": "shop_stock"
+    },
+    "when": {
+      "$ref": "#/$defs/static_when"
+    },
+    "shops": {
+      "type": "array",
+      "minItems": 18,
+      "maxItems": 18,
+      "items": {
+        "type": "object",
+        "properties": {
+          "shop": {
+            "enum": [
+              "vanilla:gaffer",
+              "vanilla:mustache",
+              "vanilla:ruty",
+              "vanilla:suzy_1",
+              "vanilla:suzy_2",
+              "vanilla:suzy_3",
+              "vanilla:suzy_4",
+              "vanilla:lana",
+              "vanilla:jack",
+              "vanilla:brooke",
+              "vanilla:ledan",
+              "vanilla:fairy_king",
+              "vanilla:joker",
+              "vanilla:gaffer_early",
+              "vanilla:mustache_early",
+              "vanilla:queens_harbour",
+              "vanilla:fairy_king_gems",
+              "vanilla:fairy_king_attachments"
+            ]
+          },
+          "shop_no": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 17
+          },
+          "keeper": {
+            "enum": [
+              "vanilla:keeper/brooke",
+              "vanilla:keeper/fairy_king",
+              "vanilla:keeper/gaffer",
+              "vanilla:keeper/jack",
+              "vanilla:keeper/joker",
+              "vanilla:keeper/lana",
+              "vanilla:keeper/ledan",
+              "vanilla:keeper/mustache",
+              "vanilla:keeper/queens_harbour",
+              "vanilla:keeper/ruty",
+              "vanilla:keeper/suzy"
+            ]
+          },
+          "items": {
+            "$ref": "#/$defs/shop_items"
+          }
+        },
+        "required": [
+          "shop_no",
+          "items"
+        ],
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "shop_no": {
+                  "const": 0
+                }
+              },
+              "required": [
+                "shop_no"
+              ]
+            },
+            "then": {
+              "properties": {
+                "shop": {
+                  "const": "vanilla:gaffer"
+                },
+                "keeper": {
+                  "const": "vanilla:keeper/gaffer"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "shop_no": {
+                  "const": 1
+                }
+              },
+              "required": [
+                "shop_no"
+              ]
+            },
+            "then": {
+              "properties": {
+                "shop": {
+                  "const": "vanilla:mustache"
+                },
+                "keeper": {
+                  "const": "vanilla:keeper/mustache"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "shop_no": {
+                  "const": 2
+                }
+              },
+              "required": [
+                "shop_no"
+              ]
+            },
+            "then": {
+              "properties": {
+                "shop": {
+                  "const": "vanilla:ruty"
+                },
+                "keeper": {
+                  "const": "vanilla:keeper/ruty"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "shop_no": {
+                  "const": 3
+                }
+              },
+              "required": [
+                "shop_no"
+              ]
+            },
+            "then": {
+              "properties": {
+                "shop": {
+                  "const": "vanilla:suzy_1"
+                },
+                "keeper": {
+                  "const": "vanilla:keeper/suzy"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "shop_no": {
+                  "const": 4
+                }
+              },
+              "required": [
+                "shop_no"
+              ]
+            },
+            "then": {
+              "properties": {
+                "shop": {
+                  "const": "vanilla:suzy_2"
+                },
+                "keeper": {
+                  "const": "vanilla:keeper/suzy"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "shop_no": {
+                  "const": 5
+                }
+              },
+              "required": [
+                "shop_no"
+              ]
+            },
+            "then": {
+              "properties": {
+                "shop": {
+                  "const": "vanilla:suzy_3"
+                },
+                "keeper": {
+                  "const": "vanilla:keeper/suzy"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "shop_no": {
+                  "const": 6
+                }
+              },
+              "required": [
+                "shop_no"
+              ]
+            },
+            "then": {
+              "properties": {
+                "shop": {
+                  "const": "vanilla:suzy_4"
+                },
+                "keeper": {
+                  "const": "vanilla:keeper/suzy"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "shop_no": {
+                  "const": 7
+                }
+              },
+              "required": [
+                "shop_no"
+              ]
+            },
+            "then": {
+              "properties": {
+                "shop": {
+                  "const": "vanilla:lana"
+                },
+                "keeper": {
+                  "const": "vanilla:keeper/lana"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "shop_no": {
+                  "const": 8
+                }
+              },
+              "required": [
+                "shop_no"
+              ]
+            },
+            "then": {
+              "properties": {
+                "shop": {
+                  "const": "vanilla:jack"
+                },
+                "keeper": {
+                  "const": "vanilla:keeper/jack"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "shop_no": {
+                  "const": 9
+                }
+              },
+              "required": [
+                "shop_no"
+              ]
+            },
+            "then": {
+              "properties": {
+                "shop": {
+                  "const": "vanilla:brooke"
+                },
+                "keeper": {
+                  "const": "vanilla:keeper/brooke"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "shop_no": {
+                  "const": 10
+                }
+              },
+              "required": [
+                "shop_no"
+              ]
+            },
+            "then": {
+              "properties": {
+                "shop": {
+                  "const": "vanilla:ledan"
+                },
+                "keeper": {
+                  "const": "vanilla:keeper/ledan"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "shop_no": {
+                  "const": 11
+                }
+              },
+              "required": [
+                "shop_no"
+              ]
+            },
+            "then": {
+              "properties": {
+                "shop": {
+                  "const": "vanilla:fairy_king"
+                },
+                "keeper": {
+                  "const": "vanilla:keeper/fairy_king"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "shop_no": {
+                  "const": 12
+                }
+              },
+              "required": [
+                "shop_no"
+              ]
+            },
+            "then": {
+              "properties": {
+                "shop": {
+                  "const": "vanilla:joker"
+                },
+                "keeper": {
+                  "const": "vanilla:keeper/joker"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "shop_no": {
+                  "const": 13
+                }
+              },
+              "required": [
+                "shop_no"
+              ]
+            },
+            "then": {
+              "properties": {
+                "shop": {
+                  "const": "vanilla:gaffer_early"
+                },
+                "keeper": {
+                  "const": "vanilla:keeper/gaffer"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "shop_no": {
+                  "const": 14
+                }
+              },
+              "required": [
+                "shop_no"
+              ]
+            },
+            "then": {
+              "properties": {
+                "shop": {
+                  "const": "vanilla:mustache_early"
+                },
+                "keeper": {
+                  "const": "vanilla:keeper/mustache"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "shop_no": {
+                  "const": 15
+                }
+              },
+              "required": [
+                "shop_no"
+              ]
+            },
+            "then": {
+              "properties": {
+                "shop": {
+                  "const": "vanilla:queens_harbour"
+                },
+                "keeper": {
+                  "const": "vanilla:keeper/queens_harbour"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "shop_no": {
+                  "const": 16
+                }
+              },
+              "required": [
+                "shop_no"
+              ]
+            },
+            "then": {
+              "properties": {
+                "shop": {
+                  "const": "vanilla:fairy_king_gems"
+                },
+                "keeper": {
+                  "const": "vanilla:keeper/fairy_king"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "shop_no": {
+                  "const": 17
+                }
+              },
+              "required": [
+                "shop_no"
+              ]
+            },
+            "then": {
+              "properties": {
+                "shop": {
+                  "const": "vanilla:fairy_king_attachments"
+                },
+                "keeper": {
+                  "const": "vanilla:keeper/fairy_king"
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "kind",
+    "shops"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "dungeon": {
+      "description": "A dungeon by its ID (world::Dungeon); the bare name or number earlier documents gave still reads.",
+      "anyOf": [
+        {
+          "enum": [
+            "vanilla:divine_beast_cave",
+            "vanilla:wise_owl_forest",
+            "vanilla:shipwreck",
+            "vanilla:sun_and_moon_temple",
+            "vanilla:moon_sea",
+            "vanilla:gallery_of_time",
+            "vanilla:demon_shaft"
+          ]
+        },
+        {
+          "description": "The dungeon's bare name, as earlier documents gave it.",
+          "enum": [
+            "divine_beast_cave",
+            "wise_owl_forest",
+            "shipwreck",
+            "sun_and_moon_temple",
+            "moon_sea",
+            "gallery_of_time",
+            "demon_shaft"
+          ]
+        },
+        {
+          "description": "The dungeon's number, as earlier documents gave it.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 6
+        }
+      ]
+    },
+    "item_id": {
+      "description": "An item's ID: a vanilla one (listed) or a custom item's, namespace:name (item::ValidId). Whether an item has it is checked by validate.py --check-ids.",
+      "anyOf": [
+        {
+          "enum": [
+            "vanilla:attach_fire",
+            "vanilla:attach_ice",
+            "vanilla:attach_thunder",
+            "vanilla:attach_wind",
+            "vanilla:attach_holy",
+            "vanilla:item_86",
+            "vanilla:item_87",
+            "vanilla:item_88",
+            "vanilla:item_89",
+            "vanilla:attach_synthesis_sphere",
+            "vanilla:attach_attack",
+            "vanilla:attach_endurance",
+            "vanilla:attach_speed",
+            "vanilla:attach_magical_power",
+            "vanilla:attach_garnet",
+            "vanilla:attach_amethyst",
+            "vanilla:attach_aquamarine",
+            "vanilla:attach_diamond",
+            "vanilla:attach_emerald",
+            "vanilla:attach_pearl",
+            "vanilla:attach_ruby",
+            "vanilla:attach_peridot",
+            "vanilla:attach_sapphire",
+            "vanilla:attach_opal",
+            "vanilla:attach_topaz",
+            "vanilla:attach_turquoise",
+            "vanilla:attach_sun",
+            "vanilla:item_108",
+            "vanilla:item_109",
+            "vanilla:item_110",
+            "vanilla:attach_dinoslayer",
+            "vanilla:attach_undead_buster",
+            "vanilla:attach_sea_killer",
+            "vanilla:attach_stone_breaker",
+            "vanilla:attach_plant_buster",
+            "vanilla:attach_beast_buster",
+            "vanilla:attach_sky_hunter",
+            "vanilla:attach_metalbreaker",
+            "vanilla:attach_mimic_breaker",
+            "vanilla:attach_mage_slayer",
+            "vanilla:item_121",
+            "vanilla:item_122",
+            "vanilla:item_123",
+            "vanilla:item_124",
+            "vanilla:item_125",
+            "vanilla:item_126",
+            "vanilla:item_127",
+            "vanilla:item_128",
+            "vanilla:item_129",
+            "vanilla:item_130",
+            "vanilla:item_131",
+            "vanilla:anti_freeze_amulet",
+            "vanilla:anticurseamulet",
+            "vanilla:antigoo_amulet",
+            "vanilla:antidote_amulet",
+            "vanilla:fluffy_doughnut",
+            "vanilla:fish_candy",
+            "vanilla:grass_cake",
+            "vanilla:witch_parfait",
+            "vanilla:scorpion_jerky",
+            "vanilla:carrot_cookie",
+            "vanilla:dummy",
+            "vanilla:item_143",
+            "vanilla:item_144",
+            "vanilla:regular_water",
+            "vanilla:tasty_water",
+            "vanilla:premium_water",
+            "vanilla:bread",
+            "vanilla:premium_chicken",
+            "vanilla:stamina_drink",
+            "vanilla:antidote_drink",
+            "vanilla:holy_water",
+            "vanilla:soap",
+            "vanilla:mighty_healing",
+            "vanilla:cheese",
+            "vanilla:unused_156",
+            "vanilla:item_157",
+            "vanilla:item_158",
+            "vanilla:bomb",
+            "vanilla:stone",
+            "vanilla:fire_gem",
+            "vanilla:ice_gem",
+            "vanilla:thunder_gem",
+            "vanilla:wind_gem",
+            "vanilla:holy_gem",
+            "vanilla:throbbing_cherry",
+            "vanilla:gooey_peach",
+            "vanilla:bomb_nuts",
+            "vanilla:poisonous_apple",
+            "vanilla:mellow_banana",
+            "vanilla:medusa_powder",
+            "vanilla:hardening_powder",
+            "vanilla:warp_powder",
+            "vanilla:stand_in_powder",
+            "vanilla:escape_powder",
+            "vanilla:revival_powder",
+            "vanilla:repair_powder",
+            "vanilla:powerup_powder",
+            "vanilla:pocket",
+            "vanilla:fruit_of_eden",
+            "vanilla:treasure_key",
+            "vanilla:gourd",
+            "vanilla:auto_repair_powder",
+            "vanilla:item_184",
+            "vanilla:fishing_rod",
+            "vanilla:carrot",
+            "vanilla:potato_cake",
+            "vanilla:minon",
+            "vanilla:battan",
+            "vanilla:petite_fish",
+            "vanilla:saving_book",
+            "vanilla:gold_bullion",
+            "vanilla:evy",
+            "vanilla:item_194",
+            "vanilla:dran_s_crest",
+            "vanilla:shiny_stone",
+            "vanilla:mimi",
+            "vanilla:red_berry",
+            "vanilla:prickly",
+            "vanilla:candy",
+            "vanilla:hook",
+            "vanilla:king_s_slate",
+            "vanilla:gun_powder",
+            "vanilla:clock_hands",
+            "vanilla:pointy_chestnut",
+            "vanilla:black_knight_crest",
+            "vanilla:horned_key",
+            "vanilla:moon_grass_seed",
+            "vanilla:music_box_key",
+            "vanilla:sun_signet",
+            "vanilla:moon_signet",
+            "vanilla:admission_ticket",
+            "vanilla:sun_sword",
+            "vanilla:item_214",
+            "vanilla:item_215",
+            "vanilla:bone_key",
+            "vanilla:moustache_key",
+            "vanilla:shipcabin_key",
+            "vanilla:stone_key",
+            "vanilla:handle",
+            "vanilla:pitchdark_key",
+            "vanilla:silver_key",
+            "vanilla:item_223",
+            "vanilla:tram_oil",
+            "vanilla:sun_dew",
+            "vanilla:flapping_fish",
+            "vanilla:rotten_fish",
+            "vanilla:secret_path_key",
+            "vanilla:bravery_launch",
+            "vanilla:flapping_duster",
+            "vanilla:crystal_eyeball",
+            "vanilla:item_232",
+            "vanilla:map",
+            "vanilla:magical_crystal",
+            "vanilla:dran_s_feather",
+            "vanilla:cave_key",
+            "vanilla:changing_potion",
+            "vanilla:worldmap",
+            "vanilla:bone_pendant",
+            "vanilla:odd_tone_flute",
+            "vanilla:magical_lamp",
+            "vanilla:moon_orb",
+            "vanilla:shell_ring",
+            "vanilla:search_warrant",
+            "vanilla:ice_block",
+            "vanilla:small_ice",
+            "vanilla:tiny_ice",
+            "vanilla:flame_key",
+            "vanilla:hunter_s_earring",
+            "vanilla:ointment_leaf",
+            "vanilla:foundation",
+            "vanilla:clay_doll",
+            "vanilla:manual",
+            "vanilla:sun_sphere",
+            "vanilla:almighty_pass",
+            "vanilla:item_256",
+            "vanilla:weapon_dagger_broken",
+            "vanilla:weapon_dagger",
+            "vanilla:weapon_baselard",
+            "vanilla:weapon_gladius",
+            "vanilla:weapon_wise_owl_sword",
+            "vanilla:weapon_crysknife",
+            "vanilla:weapon_antique_sword",
+            "vanilla:weapon_buster_sword",
+            "vanilla:weapon_kitchen_knife",
+            "vanilla:weapon_tsukikage",
+            "vanilla:weapon_sun_sword",
+            "vanilla:weapon_serpent_sword",
+            "vanilla:weapon_macho_sword",
+            "vanilla:weapon_shamshir",
+            "vanilla:weapon_heaven_s_cloud",
+            "vanilla:weapon_lamb_s_sword",
+            "vanilla:weapon_dark_cloud",
+            "vanilla:weapon_brave_ark",
+            "vanilla:weapon_big_bang",
+            "vanilla:weapon_atlamillia_sword",
+            "vanilla:weapon_weapon_no_277",
+            "vanilla:weapon_mardan_eins",
+            "vanilla:weapon_mardan_twei",
+            "vanilla:weapon_arise_mardan",
+            "vanilla:weapon_aga_s_sword",
+            "vanilla:weapon_evilcise",
+            "vanilla:weapon_small_sword",
+            "vanilla:weapon_sand_breaker",
+            "vanilla:weapon_drain_seeker",
+            "vanilla:weapon_chopper",
+            "vanilla:weapon_choora",
+            "vanilla:weapon_claymore",
+            "vanilla:weapon_maneater",
+            "vanilla:weapon_bone_rapier",
+            "vanilla:weapon_sax",
+            "vanilla:weapon_7branch_sword",
+            "vanilla:weapon_dusack",
+            "vanilla:weapon_cross_hinder",
+            "vanilla:weapon_7thheaven",
+            "vanilla:weapon_sword_of_zeus",
+            "vanilla:weapon_chronicle_sword",
+            "vanilla:weapon_chronicle2",
+            "vanilla:weapon_woodenslingshot_broken",
+            "vanilla:weapon_wooden_slingshot",
+            "vanilla:weapon_steel_slingshot",
+            "vanilla:weapon_bandit_slingshot",
+            "vanilla:weapon_steve",
+            "vanilla:weapon_bone_slingshot",
+            "vanilla:weapon_hardshooter",
+            "vanilla:weapon_double_impact",
+            "vanilla:weapon_dragon_s_y",
+            "vanilla:weapon_divinebeasttitle",
+            "vanilla:weapon_angel_shooter",
+            "vanilla:weapon_flamingo",
+            "vanilla:weapon_matador",
+            "vanilla:weapon_super_steve",
+            "vanilla:weapon_ange_gear",
+            "vanilla:weapon_mallet_broken",
+            "vanilla:weapon_mallet",
+            "vanilla:weapon_steel_hammer",
+            "vanilla:weapon_magical_hammer",
+            "vanilla:weapon_battle_ax",
+            "vanilla:weapon_turtle_shell",
+            "vanilla:weapon_big_bucks_hammer",
+            "vanilla:weapon_frozen_tuna",
+            "vanilla:weapon_gaia_hammer",
+            "vanilla:weapon_last_judgement",
+            "vanilla:weapon_tall_hammer",
+            "vanilla:weapon_satan_s_ax",
+            "vanilla:weapon_unused_326",
+            "vanilla:weapon_plate_hammer",
+            "vanilla:weapon_trial_hammer",
+            "vanilla:weapon_inferno",
+            "vanilla:item_330",
+            "vanilla:weapon_gold_ring_broken",
+            "vanilla:weapon_gold_ring",
+            "vanilla:weapon_bandit_s_ring",
+            "vanilla:weapon_crystal_ring",
+            "vanilla:weapon_platinum_ring",
+            "vanilla:weapon_goddess_ring",
+            "vanilla:weapon_fairy_s_ring",
+            "vanilla:weapon_destruction_ring",
+            "vanilla:weapon_satan_s_ring",
+            "vanilla:weapon_athena_s_armlet",
+            "vanilla:weapon_mobius_ring",
+            "vanilla:weapon_unused_342",
+            "vanilla:weapon_pocklekul",
+            "vanilla:weapon_thorn_armlet",
+            "vanilla:weapon_secret_armlet",
+            "vanilla:item_346",
+            "vanilla:weapon_fighting_stick_broken",
+            "vanilla:weapon_fighting_stick",
+            "vanilla:weapon_javelin",
+            "vanilla:weapon_halbert",
+            "vanilla:weapon_de_sanga",
+            "vanilla:weapon_scorpion",
+            "vanilla:weapon_partisan",
+            "vanilla:weapon_mirage",
+            "vanilla:weapon_terra_sword",
+            "vanilla:weapon_hercules_wrath",
+            "vanilla:weapon_babel_s_spear",
+            "vanilla:weapon_unused_358",
+            "vanilla:weapon_5_foot_nail",
+            "vanilla:weapon_cactus",
+            "vanilla:item_361",
+            "vanilla:item_362",
+            "vanilla:weapon_machine_gun_broken",
+            "vanilla:weapon_machine_gun",
+            "vanilla:weapon_jackal",
+            "vanilla:weapon_launcher",
+            "vanilla:weapon_launcherv2",
+            "vanilla:weapon_blessing_gun",
+            "vanilla:weapon_skunk",
+            "vanilla:weapon_g_crusher",
+            "vanilla:weapon_hexa_blaster",
+            "vanilla:weapon_star_breaker",
+            "vanilla:weapon_supernova",
+            "vanilla:weapon_snail",
+            "vanilla:weapon_swallow",
+            "vanilla:item_376"
+          ]
+        },
+        {
+          "$ref": "#/$defs/namespaced_id"
+        }
+      ]
+    },
+    "item_or_tag": {
+      "description": "An item's ID, or a tag of items (#namespace:name) for each of its items.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/item_id"
+        },
+        {
+          "$ref": "#/$defs/tag_ref"
+        }
+      ]
+    },
+    "namespaced_id": {
+      "description": "namespace:name, each part lower-case letters, digits and underscores (item::ValidId, port/src/item/framework.cpp).",
+      "type": "string",
+      "pattern": "^[a-z0-9_]+:[a-z0-9_]+$",
+      "patternErrorMessage": "Should be namespace:name, each part lower-case letters, digits and underscores (item::ValidId, port/src/item/framework.cpp)."
+    },
+    "schema_version_2": {
+      "description": "The kind's schema version, 2 for every kind today (native_config::Kind, port/src/platform/native_config.hpp). A document of an older version is brought up to it as it is read; one of a later version is refused, saying so, and the next document is tried (docs/DOCUMENTS.md, \"Versions\").",
+      "const": 2
+    },
+    "shop_entry": {
+      "description": "An item's ID or a tag of items; or {\"item\": ..., \"when\", \"price\", \"once\"}: sold only while its condition holds, checked as the shop opens and after each deal; at its own buying price in this shop (every cell of that item, the first entry giving one); and, with once, only while the party doesn't carry it (a quest's has_item) (docs/SHOPS.md; shop::Reader::Entry).",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/item_or_tag"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "item": {
+              "$ref": "#/$defs/item_or_tag"
+            },
+            "when": {
+              "$ref": "#/$defs/world_condition"
+            },
+            "price": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 32767
+            },
+            "once": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "item"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "shop_items": {
+      "description": "What the shop sells, in order, at most 20 with the packs' additions (the shop board shows 20). Repeats are kept.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/shop_entry"
+      },
+      "maxItems": 20
+    },
+    "static_when": {
+      "description": "A document's own condition, checked as it's read: which packs are loaded, and all, any and not of that. One not met leaves the document out without a report, so a lower one is used instead (native_config::Holds; docs/DOCUMENTS.md, \"Conditions\").",
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "pack_loaded": {
+          "description": "A pack is loaded, by its manifest's id (else its folder's name).",
+          "type": "string",
+          "minLength": 1
+        },
+        "all": {
+          "description": "Every condition holds.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/static_when"
+          }
+        },
+        "any": {
+          "description": "One condition holds.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/static_when"
+          }
+        },
+        "not": {
+          "$ref": "#/$defs/static_when",
+          "description": "The condition does not hold."
+        }
+      }
+    },
+    "tag_ref": {
+      "description": "A tag, #namespace:name, standing for its members in their order (tags::Expand, docs/DOCUMENTS.md \"Tags\"); the game's own items' traits are #vanilla:trait/<trait>.",
+      "type": "string",
+      "pattern": "^#[a-z0-9_]+:[a-z0-9_]+(/[a-z0-9_]+)*$",
+      "patternErrorMessage": "Should be a tag, #namespace:name, standing for its members in their order (tags::Expand, docs/DOCUMENTS.md \"Tags\"); the game's own items' traits are #vanilla:trait/<trait>."
+    },
+    "town": {
+      "description": "A town with villagers by its ID (world::Town, quest/documents.cpp); the bare name or number earlier documents gave still reads.",
+      "anyOf": [
+        {
+          "enum": [
+            "vanilla:norune",
+            "vanilla:matataki",
+            "vanilla:queens",
+            "vanilla:muska_lacka",
+            "vanilla:yellow_drops"
+          ]
+        },
+        {
+          "description": "The town's bare name, as earlier documents gave it.",
+          "enum": [
+            "norune",
+            "matataki",
+            "queens",
+            "muska_lacka",
+            "yellow_drops"
+          ]
+        },
+        {
+          "description": "The town's number, as earlier documents gave it.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4
+        }
+      ]
+    },
+    "trait": {
+      "description": "An item trait (Parser::ParseCondition), or a tag of items (#namespace:name), its items counted together.",
+      "anyOf": [
+        {
+          "enum": [
+            "fish",
+            "bait",
+            "rod",
+            "key_item",
+            "quest_item",
+            "dungeon_key"
+          ]
+        },
+        {
+          "$ref": "#/$defs/tag_ref"
+        }
+      ]
+    },
+    "world_condition": {
+      "description": "A condition in the quests' vocabulary but a quest's own (at_stage, at_stages, var_at_least): an object with one member (quest::ParseWorldCondition).",
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "has_item": {
+          "description": "The player carries the item (count, 1 if left out).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/item_id"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "item": {
+                  "$ref": "#/$defs/item_id"
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": -2147483648,
+                  "maximum": 2147483647
+                }
+              },
+              "required": [
+                "item"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "has_item_with": {
+          "description": "Items with the trait between them (count, 1 if left out).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/trait"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "trait": {
+                  "$ref": "#/$defs/trait"
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": -2147483648,
+                  "maximum": 2147483647
+                }
+              },
+              "required": [
+                "trait"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "has_money": {
+          "type": "integer",
+          "minimum": -2147483648,
+          "maximum": 2147483647,
+          "description": "The player has this much money."
+        },
+        "floor_reached": {
+          "type": "object",
+          "properties": {
+            "dungeon": {
+              "$ref": "#/$defs/dungeon"
+            },
+            "floor": {
+              "type": "integer",
+              "minimum": -2147483648,
+              "maximum": 2147483647,
+              "description": "0 if left out."
+            }
+          },
+          "required": [
+            "dungeon"
+          ],
+          "additionalProperties": false,
+          "description": "The floor has been reached."
+        },
+        "dungeon_started": {
+          "$ref": "#/$defs/dungeon",
+          "description": "The dungeon has been entered."
+        },
+        "game_flag": {
+          "type": "integer",
+          "minimum": -2147483648,
+          "maximum": 2147483647,
+          "description": "The game flag is set."
+        },
+        "game_number_at_least": {
+          "type": "object",
+          "properties": {
+            "slot": {
+              "type": "integer",
+              "minimum": -2147483648,
+              "maximum": 2147483647
+            },
+            "value": {
+              "type": "integer",
+              "minimum": -2147483648,
+              "maximum": 2147483647
+            }
+          },
+          "required": [
+            "slot",
+            "value"
+          ],
+          "additionalProperties": false
+        },
+        "map_flag": {
+          "type": "object",
+          "properties": {
+            "map": {
+              "type": "integer",
+              "minimum": -2147483648,
+              "maximum": 2147483647
+            },
+            "flag": {
+              "type": "integer",
+              "minimum": -2147483648,
+              "maximum": 2147483647
+            }
+          },
+          "required": [
+            "map",
+            "flag"
+          ],
+          "additionalProperties": false
+        },
+        "part_placed": {
+          "type": "object",
+          "properties": {
+            "town": {
+              "$ref": "#/$defs/town"
+            },
+            "part": {
+              "type": "integer",
+              "minimum": -2147483648,
+              "maximum": 2147483647
+            }
+          },
+          "required": [
+            "town",
+            "part"
+          ],
+          "additionalProperties": false
+        },
+        "part_complete": {
+          "type": "object",
+          "properties": {
+            "town": {
+              "$ref": "#/$defs/town"
+            },
+            "part": {
+              "type": "integer",
+              "minimum": -2147483648,
+              "maximum": 2147483647
+            }
+          },
+          "required": [
+            "town",
+            "part"
+          ],
+          "additionalProperties": false
+        },
+        "event_done": {
+          "type": "object",
+          "properties": {
+            "town": {
+              "$ref": "#/$defs/town"
+            },
+            "part": {
+              "type": "integer",
+              "minimum": -2147483648,
+              "maximum": 2147483647
+            }
+          },
+          "required": [
+            "town",
+            "part"
+          ],
+          "additionalProperties": false
+        },
+        "request_met": {
+          "type": "object",
+          "properties": {
+            "town": {
+              "$ref": "#/$defs/town"
+            },
+            "request": {
+              "type": "integer",
+              "minimum": -2147483648,
+              "maximum": 2147483647
+            }
+          },
+          "required": [
+            "town",
+            "request"
+          ],
+          "additionalProperties": false
+        },
+        "villager_home": {
+          "type": "object",
+          "properties": {
+            "town": {
+              "$ref": "#/$defs/town"
+            },
+            "villager": {
+              "type": "integer",
+              "minimum": -2147483648,
+              "maximum": 2147483647
+            }
+          },
+          "required": [
+            "town",
+            "villager"
+          ],
+          "additionalProperties": false
+        },
+        "party_member": {
+          "description": "The character is in the party: a name or 0 to 5.",
+          "anyOf": [
+            {
+              "enum": [
+                "toan",
+                "xiao",
+                "goro",
+                "ruby",
+                "ungaga",
+                "osmond"
+              ]
+            },
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 5
+            }
+          ]
+        },
+        "caught_a_fish": {
+          "description": "The player has caught a fish in this save. Must be true.",
+          "const": true
+        },
+        "pack_loaded": {
+          "description": "A pack is loaded, by its manifest's id (else its folder's name); known as the documents are read.",
+          "type": "string",
+          "minLength": 1
+        },
+        "party_size_at_least": {
+          "description": "At least this many have joined the party, 1 to 6.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 6
+        },
+        "in_dungeon": {
+          "description": "The dungeon being played is this one, or one of these.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/dungeon"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/dungeon"
+              },
+              "minItems": 1
+            }
+          ]
+        },
+        "floor_between": {
+          "type": "object",
+          "properties": {
+            "from": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "to": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "from",
+            "to"
+          ],
+          "additionalProperties": false,
+          "description": "A floor from `from` to `to`, counted from 1 as the floor select counts them, is being played."
+        },
+        "all": {
+          "description": "Every condition holds.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/world_condition"
+          }
+        },
+        "any": {
+          "description": "One condition holds.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/world_condition"
+          }
+        },
+        "not": {
+          "$ref": "#/$defs/world_condition",
+          "description": "The condition does not hold."
+        }
+      }
+    }
+  }
+}

@@ -26,6 +26,7 @@
 #include "platform/native_config.hpp"
 #include "platform/vfs.hpp"
 #include "quest/framework.hpp"
+#include "shop/stock.hpp"
 #include "tags/tags.hpp"
 #include "world/ids.hpp"
 
@@ -827,7 +828,7 @@ private:
     }
 
     ShopSpec ParseShop(const Json &value, const std::string &where) const {
-        const Json &shop = Object(value, where, {"look_of_shop", "keeper", "goods", "lines"});
+        const Json &shop = Object(value, where, {"look_of_shop", "keeper", "goods", "stock", "lines"});
         ShopSpec    spec;
         spec.look_of_shop = IntAt(shop, "look_of_shop", where);
         if (const Json *keeper = Optional(shop, "keeper")) {
@@ -837,7 +838,17 @@ private:
             }
             spec.keeper = name == "speaker" ? Shopkeeper::Speaker : Shopkeeper::Retail;
         }
-        const Json &goods = Array(shop, "goods", where);
+        // Goods of its own, or a shop's stock (docs/SHOPS.md), which other packs can add to.
+        if (const Json *stock = Optional(shop, "stock")) {
+            if (Optional(shop, "goods") != nullptr) {
+                Fail(where, "gives goods and stock; give one");
+            }
+            spec.stock = String(*stock, where + ".stock");
+            if (dc::shop::Find(spec.stock) == nullptr) {
+                Fail(where + ".stock", std::format("no shop is {}", spec.stock));
+            }
+        }
+        const Json &goods = spec.stock.empty() ? Array(shop, "goods", where) : Json::array();
         for (size_t index = 0; index < goods.size(); index++) {
             const std::string at = std::format("{}.goods[{}]", where, index);
             const Json       &good = Object(goods[index], at, {"item", "price"});

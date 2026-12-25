@@ -177,7 +177,7 @@ steps when not, and the steps after it either way.
 | `{"set_map_flag": {"map": 0, "flag": 12}}`, `{"clear_map_flag": ...}` | A map's flag (map 0 to 79, flag 1 to 511), the map now in play's live. |
 | `{"show_item_received": "id", "then": [...], "else": [...]}` | Section 9; `else` where the town cannot show it, and says so in a page. |
 | `{"if": {condition}, "then": [...], "else": [...]}` | |
-| `{"open_shop": {"look_of_shop": 0, "keeper": "speaker", "goods": [{"item": "id", "price": 30}], "lines": {"greeting": "name"}}}` | Section 5: ends the conversation and opens the shop. `keeper` is `speaker` (the default) or `retail`; `lines` are `greeting`, `browsing`, `selling`, `not_enough_money`, `no_room`, `confirm`, `thanks`, `goodbye`. |
+| `{"open_shop": {"look_of_shop": 0, "keeper": "speaker", "goods": [{"item": "id", "price": 30}], "lines": {"greeting": "name"}}}` | Section 5: ends the conversation and opens the shop. `goods` or, in their place, `stock`: a shop's ID whose stock it sells (docs/SHOPS.md, "A pack's own shop"). `keeper` is `speaker` (the default) or `retail`; `lines` are `greeting`, `browsing`, `selling`, `not_enough_money`, `no_room`, `confirm`, `thanks`, `goodbye`. |
 
 A text's `%1`, `%2`... are its `args`, each filled in as its step is reached: `{"var": "times"}`;
 `{"var_left": "inland", "of": 7}` (7 less the number); `{"system_text": 10, "or": "Norune Village"}`
@@ -242,7 +242,7 @@ prices, a shopkeeper and lines of its own. Retail's shops keep theirs:
 
 | What | How the custom shop gives it |
 |---|---|
-| Goods | `GetItemShopList` (the port's, in `port/src/game/shop.cpp`, with retail's lists) gives the custom shop's while it is open. |
+| Goods | `GetItemShopList` (the port's, in `port/src/game/shop.cpp`, the shops' stock otherwise: docs/SHOPS.md) gives the custom shop's while it is open. |
 | Shopkeeper | `ItemShopGetPacFileName` and `ItemShopGetImgFileName` (the port's, in `shop.cpp`) give the keeper's character file. A villager's town model (`gedit/e01/chara/p13a.chr`) loads as a shopkeeper's does: the same pack, model and `<model>01.img`, and the shop plays only motions 0 and 3, which every villager has. |
 | Lines | A message file of the shop's own lines is laid over the shopkeeper's window (`CommonMenuMes3`, `ClsMesSetMessageOverlay`): item shop *n*'s lines are messages 4000 + *n* &times; 100 and an offset for the moment. |
 | Prices | The screen reads them from retail's `PriceList` through a function only `shop.cpp` can call, so the custom shop's buying prices are laid over that table for the visit and put back when the screen closes (`CommonShopLoop`). |
@@ -251,7 +251,9 @@ A quest's `ShopSpec` gives:
 
 - `look_of_shop`: the retail item shop the screen is laid out as: where the shopkeeper stands, and the
   lines the quest does not give.
-- `goods`: items and buying prices.
+- `goods`: items and buying prices. Or `stock`, a shop's ID (docs/SHOPS.md): it sells that shop's stock as the game's shops
+  do, other packs' additions included, its list read again after each deal, each at its entry's price or the item's own, a pack's custom items among them (the
+  `goods` prices are laid over `PriceList`, which holds only the game's items).
 - `keeper`: `Shopkeeper::Speaker` (the default) puts the villager the conversation was with behind the
   counter; `Shopkeeper::Retail` keeps `look_of_shop`'s. A model the data does not have, or one too large
   for the screen's buffer (1 MB; retail's largest town model is 641 KB), falls back to

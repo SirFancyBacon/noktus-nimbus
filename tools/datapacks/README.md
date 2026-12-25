@@ -63,6 +63,7 @@ export's `hashes/` folder are skipped.
 - `buildup.patch.json`: each link (its `from` and `into`) once.
 - `dungeon_keys`: each dungeon once, and each item once in the whole file.
 - `dungeon_loot`: each dungeon once.
+- `shop_stock`: each shop (`shop` and `shop_no`) once.
 - `enemy_floors`: each dungeon once, with every one of its floors (15, 17, 18, 18, 15, 26, 100), front and back.
 - `enemy_floors_patch`: each dungeon once, and each floor number one the dungeon has.
 - `fish`: each kind once, and `id` is `vanilla:fish_<kind>`.
@@ -146,6 +147,8 @@ gave still read (docs/DOCUMENTS.md).
 | `dungeon_rules` | `gameplay/dungeon/rules.json` | `dungeon::LoadRules` (`port/src/dungeon/rules.cpp`) |
 | `dungeon_loot` | `gameplay/dungeon/loot.json` | `dungeon::LoadLoot` (`loot.cpp`) |
 | `dungeon_loot_patch` | `gameplay/dungeon/loot.patch.json` | same |
+| `shop_stock` | `gameplay/shops/stock.json` | `shop::LoadStock` (`port/src/shop/stock.cpp`, docs/SHOPS.md) |
+| `shop_patch` | `gameplay/shops/shops.patch.json` | same |
 | `enemy_floors` | `gameplay/enemies/floors.json` | `enemies::LoadFloors` (`port/src/enemies/floors.cpp`, docs/ENEMIES.md) |
 | `enemy_floors_patch` | `gameplay/enemies/floors.patch.json` | same |
 | `qol_features` | `gameplay/qol/features.json` | `qol::Load` (`port/src/qol/features.cpp`) |
@@ -203,7 +206,7 @@ Shared pieces:
   matches the current language, `en_gb`, `en_us` or the first given.
 - **Duplicate JSON keys** are errors. The game silently keeps the last.
 - **`1.0` is not an integer** in `validate.py`. The game's JSON library keeps it a float, and the readers want integers.
-- **Unknown item and weapon IDs are errors** under `--check-ids` in `dungeon_keys`, `dungeon_loot` and build-up links,
+- **Unknown item and weapon IDs are errors** under `--check-ids` in `dungeon_keys`, `dungeon_loot`, the shops' stock and build-up links,
   and a build-up link the game would leave out is an error. The game reports them and carries on.
 - **Weapon IDs in links** are the named weapons and the pack's own. The game also takes a link to one of retail's five
   unnamed weapon rows (`vanilla:item_330` and the like) when owner and place allow it.

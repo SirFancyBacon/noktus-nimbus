@@ -67,6 +67,7 @@
 #include "platform/paths.hpp"
 #include "qol/features.hpp"
 #include "quest/documents.hpp"
+#include "shop/stock.hpp"
 #include "quest/host.hpp"
 #include "render/draw2d.hpp"
 #include "render/gs_state.hpp"
@@ -1056,6 +1057,7 @@ int RunGame([[maybe_unused]] int argc, [[maybe_unused]] char **argv) {
     tags::Load();
     dungeon::LoadRules();
     dungeon::LoadLoot();
+    dc::shop::LoadStock();
     enemies::LoadFloors();
     world::wind::Load();
     world::grass::Load();

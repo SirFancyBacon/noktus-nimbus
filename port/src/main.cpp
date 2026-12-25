@@ -57,6 +57,7 @@
 #include "render/passes.hpp"
 #include "render/screen.hpp"
 #include "save/save_state.hpp"
+#include "shop/stock.hpp"
 #include "snd.hpp"
 #include "sound/backend.hpp"
 #include "sound/soundtrack.hpp"
@@ -465,7 +466,7 @@ int Run(int argc, const char **argv) {
     if (options.export_gameplay != nullptr) {
         // The tables are compiled in, so this needs no disc data, no window and no game.
         const std::filesystem::path directory = PathsFromUtf8(options.export_gameplay);
-        return item::Export(directory) && fishing::Export(directory) && dungeon::ExportRules(directory) && dungeon::ExportLoot(directory) &&
+        return item::Export(directory) && fishing::Export(directory) && dungeon::ExportRules(directory) && dungeon::ExportLoot(directory) && dc::shop::ExportStock(directory) &&
                        enemies::ExportFloors(directory) && qol::Export(directory) && georama::Export(directory)
                    ? kExitOk
                    : kExitFailure;

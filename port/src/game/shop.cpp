@@ -8,6 +8,7 @@
 #include <cstring>
 #include <map>
 #include <memory>
+#include <optional>
 #include <print>
 #include <utility>
 
@@ -36,6 +37,7 @@
 #include "quest/custom_shop.hpp"
 #include "rect.hpp"
 #include "savedata.hpp"
+#include "shop/stock.hpp"
 #include "shop_menu.hpp"
 #include "snd.hpp"
 #include "stockitem.hpp"
@@ -675,6 +677,11 @@ s16 GetItemMoney(int item_no, int sell) {
         return price->sell_price;
     }
 
+    // An entry of the shop's stock may give it a price of its own (docs/SHOPS.md).
+    if (const std::optional<int> own = dc::shop::VisitPrice(item_no)) {
+        return static_cast<s16>(*own);
+    }
+
     return price->buy_price;
 }
 
@@ -734,9 +741,10 @@ int CommonShopLoop() {
         }
     }
 
-    // A custom shop's prices were laid over retail's for this visit.
+    // A custom shop's prices were laid over retail's for this visit, and a shop's own came from its stock.
     if (done != 0) {
         CustomShopEnd();
+        dc::shop::EndVisit();
     }
 
     return done;

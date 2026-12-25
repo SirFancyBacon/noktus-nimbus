@@ -1,0 +1,502 @@
+// nlohmann/json before the game headers, whose one-letter macros it cannot stand.
+#include <gtest/gtest.h>
+#include <nlohmann/json.hpp>
+
+#include <algorithm>
+#include <array>
+#include <filesystem>
+#include <format>
+#include <fstream>
+#include <map>
+#include <string>
+#include <vector>
+
+#include "item/framework.hpp"
+#include "item/host.hpp"
+#include "itemdata.hpp"
+#include "platform/datapacks.hpp"
+#include "platform/mod_report.hpp"
+#include "platform/native_config.hpp"
+#include "quest/custom_shop.hpp"
+#include "quest/documents.hpp"
+#include "quest/framework.hpp"
+#include "shop.hpp"
+#include "shop/stock.hpp"
+#include "tags/tags.hpp"
+#include "tests/platform_fixture.hpp"
+
+namespace dc::test {
+
+using namespace dc::game;
+using namespace dc::platform;
+
+namespace {
+
+namespace fs = std::filesystem;
+
+// Retail's ItemShopList2, as quest/custom_shop.cpp held it before the stock documents.
+// clang-format off
+const std::array<std::array<s16, 20>, 18> kRetail = {{
+    {ITEM_BREAD, ITEM_REGULAR_WATER, ITEM_REPAIR_POWDER, ITEM_AUTO_REPAIR_POWDER, ITEM_ESCAPE_POWDER, ITEM_STAND_IN_POWDER, ITEM_REVIVAL_POWDER, ITEM_ANTIDOTE_DRINK, ITEM_SOAP, ITEM_BOMB, ITEM_DRAN_S_FEATHER, ITEM_ATTACH_ATTACK, ITEM_ATTACH_ENDURANCE, ITEM_ATTACH_FIRE, ITEM_ATTACH_ICE, ITEM_ATTACH_THUNDER, ITEM_ATTACH_WIND, ITEM_ATTACH_HOLY, ITEM_ATTACH_DINOSLAYER, ITEM_GOLD_BULLION},
+    {ITEM_BREAD, ITEM_CHEESE, ITEM_TASTY_WATER, ITEM_REVIVAL_POWDER, ITEM_REPAIR_POWDER, ITEM_AUTO_REPAIR_POWDER, ITEM_STAND_IN_POWDER, ITEM_ESCAPE_POWDER, ITEM_ATTACH_PLANT_BUSTER, ITEM_ANTIDOTE_DRINK, ITEM_SOAP, ITEM_DRAN_S_FEATHER, ITEM_GOLD_BULLION, ITEM_WEAPON_WISE_OWL_SWORD, ITEM_MIMI, ITEM_PRICKLY, -1},
+    {ITEM_FLAPPING_FISH, ITEM_FLAPPING_FISH, ITEM_FLAPPING_FISH, ITEM_EVY, ITEM_EVY, ITEM_PETITE_FISH, ITEM_PETITE_FISH, ITEM_ICE_BLOCK, ITEM_ICE_BLOCK, ITEM_ICE_BLOCK, ITEM_REGULAR_WATER, ITEM_TASTY_WATER, ITEM_PREMIUM_WATER, ITEM_STAND_IN_POWDER, -1},
+    {ITEM_REGULAR_WATER, ITEM_TASTY_WATER, ITEM_PREMIUM_WATER, ITEM_STAMINA_DRINK, ITEM_ANTIDOTE_DRINK, ITEM_HOLY_WATER, -1},
+    {ITEM_REGULAR_WATER, ITEM_TASTY_WATER, ITEM_PREMIUM_WATER, ITEM_BREAD, ITEM_STAMINA_DRINK, ITEM_ATTACH_ATTACK, ITEM_ATTACH_ENDURANCE, ITEM_ATTACH_SPEED, ITEM_ATTACH_MAGICAL_POWER, -1},
+    {ITEM_REGULAR_WATER, ITEM_TASTY_WATER, ITEM_PREMIUM_WATER, ITEM_STAMINA_DRINK, ITEM_CHEESE, ITEM_ATTACH_FIRE, ITEM_ATTACH_ICE, ITEM_ATTACH_THUNDER, ITEM_ATTACH_WIND, ITEM_ATTACH_HOLY, -1},
+    {ITEM_REGULAR_WATER, ITEM_TASTY_WATER, ITEM_PREMIUM_WATER, ITEM_STAMINA_DRINK, ITEM_PREMIUM_CHICKEN, ITEM_BOMB, ITEM_ATTACH_SEA_KILLER, ITEM_ATTACH_MAGE_SLAYER, ITEM_ATTACH_UNDEAD_BUSTER, -1},
+    {ITEM_THROBBING_CHERRY, ITEM_GOOEY_PEACH, ITEM_BOMB_NUTS, ITEM_POISONOUS_APPLE, ITEM_MELLOW_BANANA, ITEM_REPAIR_POWDER, ITEM_REVIVAL_POWDER, ITEM_STAND_IN_POWDER, -1},
+    {ITEM_WEAPON_KITCHEN_KNIFE, ITEM_WEAPON_GLADIUS, ITEM_WEAPON_BONE_SLINGSHOT, ITEM_WEAPON_BIG_BUCKS_HAMMER, ITEM_WEAPON_PLATINUM_RING, ITEM_REPAIR_POWDER, ITEM_AUTO_REPAIR_POWDER, ITEM_STAND_IN_POWDER, ITEM_REVIVAL_POWDER, ITEM_ESCAPE_POWDER, ITEM_DRAN_S_FEATHER, ITEM_GOLD_BULLION, -1},
+    {ITEM_PREMIUM_WATER, ITEM_CHEESE, ITEM_PREMIUM_CHICKEN, ITEM_MIGHTY_HEALING, ITEM_BOMB, ITEM_REPAIR_POWDER, ITEM_AUTO_REPAIR_POWDER, ITEM_STAND_IN_POWDER, ITEM_REVIVAL_POWDER, ITEM_ESCAPE_POWDER, ITEM_ATTACH_WIND, ITEM_ATTACH_STONE_BREAKER, ITEM_ATTACH_SKY_HUNTER, ITEM_DRAN_S_FEATHER, ITEM_GOLD_BULLION, ITEM_POTATO_CAKE, -1},
+    {ITEM_REGULAR_WATER, ITEM_TASTY_WATER, ITEM_PREMIUM_WATER, ITEM_PREMIUM_CHICKEN, ITEM_BOMB, ITEM_ATTACH_BEAST_BUSTER, ITEM_STAND_IN_POWDER, ITEM_REVIVAL_POWDER, ITEM_ESCAPE_POWDER, ITEM_REPAIR_POWDER, ITEM_AUTO_REPAIR_POWDER, ITEM_DRAN_S_FEATHER, ITEM_WEAPON_JACKAL, ITEM_WEAPON_SNAIL, ITEM_GOLD_BULLION, -1},
+    {ITEM_PREMIUM_WATER, ITEM_PREMIUM_CHICKEN, ITEM_MIGHTY_HEALING, ITEM_STAND_IN_POWDER, ITEM_REVIVAL_POWDER, ITEM_ESCAPE_POWDER, ITEM_REPAIR_POWDER, ITEM_AUTO_REPAIR_POWDER, ITEM_DRAN_S_FEATHER, ITEM_GOLD_BULLION, -1},
+    {ITEM_FIRE_GEM, ITEM_ICE_GEM, ITEM_THUNDER_GEM, ITEM_WIND_GEM, ITEM_HOLY_GEM, ITEM_ATTACH_FIRE, ITEM_ATTACH_ICE, ITEM_ATTACH_THUNDER, ITEM_ATTACH_WIND, ITEM_ATTACH_HOLY, ITEM_ATTACH_SEA_KILLER, ITEM_ATTACH_MAGE_SLAYER, ITEM_GOLD_BULLION, -1},
+    {ITEM_BREAD, ITEM_REGULAR_WATER, ITEM_REPAIR_POWDER, ITEM_AUTO_REPAIR_POWDER, ITEM_REVIVAL_POWDER, ITEM_STAND_IN_POWDER, ITEM_ESCAPE_POWDER, ITEM_ANTIDOTE_DRINK, ITEM_GOLD_BULLION, -1},
+    {ITEM_BREAD, ITEM_CHEESE, ITEM_TASTY_WATER, ITEM_REVIVAL_POWDER, ITEM_REPAIR_POWDER, ITEM_AUTO_REPAIR_POWDER, ITEM_STAND_IN_POWDER, ITEM_ESCAPE_POWDER, ITEM_ATTACH_PLANT_BUSTER, ITEM_ANTIDOTE_DRINK, ITEM_SOAP, ITEM_DRAN_S_FEATHER, ITEM_GOLD_BULLION, -1},
+    {ITEM_PREMIUM_WATER, ITEM_CHEESE, ITEM_HOLY_WATER, ITEM_SOAP, ITEM_MIGHTY_HEALING, ITEM_BOMB, ITEM_STAND_IN_POWDER, ITEM_REVIVAL_POWDER, ITEM_ESCAPE_POWDER, ITEM_REPAIR_POWDER, ITEM_AUTO_REPAIR_POWDER, ITEM_DRAN_S_FEATHER, ITEM_GOLD_BULLION, -1},
+    {ITEM_ATTACH_GARNET, ITEM_ATTACH_AMETHYST, ITEM_ATTACH_AQUAMARINE, ITEM_ATTACH_DIAMOND, ITEM_ATTACH_EMERALD, ITEM_ATTACH_PEARL, ITEM_ATTACH_RUBY, ITEM_ATTACH_PERIDOT, ITEM_ATTACH_SAPPHIRE, ITEM_ATTACH_OPAL, ITEM_ATTACH_TOPAZ, ITEM_ATTACH_TURQUOISE, -1},
+    {ITEM_ATTACH_ATTACK, ITEM_ATTACH_ENDURANCE, ITEM_ATTACH_SPEED, ITEM_ATTACH_MAGICAL_POWER, ITEM_ATTACH_DINOSLAYER, ITEM_ATTACH_UNDEAD_BUSTER, ITEM_ATTACH_SEA_KILLER, ITEM_ATTACH_STONE_BREAKER, ITEM_ATTACH_PLANT_BUSTER, ITEM_ATTACH_BEAST_BUSTER, ITEM_ATTACH_SKY_HUNTER, ITEM_ATTACH_MAGE_SLAYER, -1},
+}};
+// clang-format on
+
+std::vector<int> Items(const std::vector<shop::Good> &goods) {
+    std::vector<int> items;
+    for (const shop::Good &good : goods) {
+        items.push_back(good.item);
+    }
+    return items;
+}
+
+// The game the goods' conditions ask, as quests ask theirs: only what these cases use answers.
+class StubGame final : public quest::IGame {
+public:
+    std::map<int, int> items;
+    int                party = 1;
+
+    [[nodiscard]] int ItemCount(int item) const override {
+        const auto found = items.find(item);
+        return found != items.end() ? found->second : 0;
+    }
+
+    bool GiveItem(int) override { return false; }
+
+    bool TakeItem(int) override { return false; }
+
+    [[nodiscard]] int Money() const override { return 0; }
+
+    bool SpendMoney(int) override { return false; }
+
+    void EarnMoney(int) override {}
+
+    [[nodiscard]] bool HasItemAnywhere(int item) const override { return ItemCount(item) > 0; }
+
+    [[nodiscard]] int DeepestFloor(int) const override { return 0; }
+
+    [[nodiscard]] int DungeonCount(int) const override { return 0; }
+
+    [[nodiscard]] bool GameFlag(int) const override { return false; }
+
+    void SetGameFlag(int, bool) override {}
+
+    [[nodiscard]] int GameNumber(int) const override { return 0; }
+
+    void SetGameNumber(int, int) override {}
+
+    [[nodiscard]] bool MapFlag(int, int) const override { return false; }
+
+    void SetMapFlag(int, int, bool) override {}
+
+    [[nodiscard]] bool PartObtained(int, int) const override { return false; }
+
+    [[nodiscard]] int PartPlaced(int, int) const override { return 0; }
+
+    [[nodiscard]] bool PartComplete(int, int) const override { return false; }
+
+    [[nodiscard]] bool PartEventDone(int, int) const override { return false; }
+
+    [[nodiscard]] bool RequestMet(int, int) const override { return false; }
+
+    [[nodiscard]] bool VillagerHome(int, int) const override { return false; }
+
+    [[nodiscard]] int PartySize() const override { return party; }
+
+    [[nodiscard]] std::string TalkLine(int) const override { return {}; }
+
+    [[nodiscard]] std::string SystemText(int) const override { return {}; }
+
+    void OpenShop(quest::ShopSpec) override {}
+
+    bool ShowItemReceived(int) override { return false; }
+};
+
+// A data folder with a datapacks folder beside it, and a game for the goods' conditions.
+class ShopStock : public ::testing::Test {
+protected:
+    StubGame game;
+    fs::path directory = fs::canonical(fs::temp_directory_path()) / std::format("dc_shops_{}", ProcessId());
+    fs::path data = directory / "data";
+
+    void SetUp() override {
+        fs::remove_all(directory);
+        fs::create_directories(data);
+        quest::SetGame(&game);
+        mod_report::Clear();
+    }
+
+    void TearDown() override {
+        shop::EndVisit();
+        quest::SetGame(nullptr);
+        datapacks::Clear();
+        item::Load();
+        tags::Clear();
+        shop::LoadStock();
+        item::Clear();
+        mod_report::Clear();
+        fs::remove_all(directory);
+    }
+
+    void Pack(const std::string &pack, const std::string &path, const nlohmann::json &document) const {
+        const fs::path file = directory / "datapacks" / pack / "gameplay" / path;
+        fs::create_directories(file.parent_path());
+        std::ofstream(file) << document.dump();
+    }
+
+    void Order(const std::string &packs) const {
+        fs::create_directories(directory / "datapacks");
+        std::ofstream(directory / "datapacks/datapacks.json") << R"({"schema_version":1,"load_order":[)" + packs + "]}";
+        datapacks::Load(data, {});
+        item::Load();
+        tags::Load();
+        shop::LoadStock();
+    }
+
+    static nlohmann::json Patch(const nlohmann::json &rows) {
+        return {
+            {"schema_version", 2           },
+            {"kind",           "shop_patch"},
+            {"shops",          rows        }
+        };
+    }
+
+    static std::vector<int> Goods(int shop_no) {
+        return Items(shop::Find(shop_no)->goods);
+    }
+
+    static std::vector<int> Sold(std::string_view id) {
+        return Items(shop::OnSale(*shop::Find(id)));
+    }
+
+    // The list a visit hands the board, up to its end.
+    static std::vector<int> Visited(int shop_no) {
+        const s16       *list = shop::BeginVisit(shop_no);
+        std::vector<int> items;
+        for (int i = 0; i < shop::kBoardGoods && list[i] >= 0; i++) {
+            items.push_back(list[i]);
+        }
+        shop::EndVisit();
+        return items;
+    }
+
+    static std::vector<mod_report::Entry> Of(mod_report::Kind kind) {
+        std::vector<mod_report::Entry> found;
+        std::ranges::copy_if(mod_report::Entries(), std::back_inserter(found), [kind](const mod_report::Entry &entry) { return entry.kind == kind; });
+        return found;
+    }
+};
+
+std::vector<int> RetailList(int shop_no) {
+    std::vector<int> items;
+    for (const s16 item : kRetail[static_cast<std::size_t>(shop_no)]) {
+        if (item < 0) {
+            break;
+        }
+        items.push_back(item);
+    }
+    return items;
+}
+
+} // namespace
+
+TEST_F(ShopStock, WithoutPacksEveryShopSellsRetailsList) {
+    Order("");
+    for (int shop_no = 0; shop_no < shop::kRetailShops; shop_no++) {
+        EXPECT_EQ(Goods(shop_no), RetailList(shop_no)) << shop_no;
+        EXPECT_EQ(Visited(shop_no), RetailList(shop_no)) << shop_no;
+        EXPECT_EQ(shop::Find(shop_no)->shop_no, shop_no);
+    }
+    // ShopNoInput lets 18 to 20 through; shop 0 stands in, as custom_shop.cpp's RetailShop had it.
+    for (int shop_no = 18; shop_no <= 20; shop_no++) {
+        EXPECT_EQ(Visited(shop_no), RetailList(0)) << shop_no;
+    }
+    EXPECT_EQ(shop::Find("vanilla:gaffer_early")->shop_no, 13);
+    EXPECT_EQ(shop::Find("vanilla:suzy_4")->keeper, "vanilla:keeper/suzy");
+    EXPECT_FALSE(shop::VisitPrice(ITEM_BREAD).has_value());
+}
+
+TEST_F(ShopStock, TheExportLoadsBackAsCompiled) {
+    ASSERT_TRUE(shop::ExportStock(directory / "datapacks/exported"));
+    Order(R"("exported")");
+    for (int shop_no = 0; shop_no < shop::kRetailShops; shop_no++) {
+        EXPECT_EQ(Goods(shop_no), RetailList(shop_no)) << shop_no;
+    }
+    EXPECT_TRUE(Of(mod_report::Kind::Problem).empty());
+
+    // The document is what's read: one shop changed in it is changed in the game.
+    const fs::path file = directory / "datapacks/exported/gameplay/shops/stock.json";
+    nlohmann::json document = nlohmann::json::parse(std::ifstream(file));
+    document["shops"][7]["items"] = {"vanilla:cheese"};
+    std::ofstream(file) << document.dump();
+    Order(R"("exported")");
+    EXPECT_EQ(Goods(7), std::vector<int>{ITEM_CHEESE});
+    EXPECT_EQ(Goods(8), RetailList(8));
+
+    // A shop's ID and keeper are its number's: one renamed refuses the document, and the compiled lists stand.
+    document["shops"][7]["keeper"] = "vanilla:keeper/jack";
+    std::ofstream(file) << document.dump();
+    Order(R"("exported")");
+    EXPECT_EQ(Goods(7), RetailList(7));
+}
+
+TEST_F(ShopStock, TheTrackedDocumentIsTheExport) {
+    ASSERT_TRUE(shop::ExportStock(directory / "exported"));
+    const fs::path tracked = fs::path(__FILE__).parent_path().parent_path().parent_path() / "gameplay/shops/stock.json";
+    EXPECT_EQ(nlohmann::json::parse(std::ifstream(tracked)), nlohmann::json::parse(std::ifstream(directory / "exported/gameplay/shops/stock.json")));
+}
+
+TEST_F(ShopStock, APatchReplacesAddsAndRemovesAndKeepsRepeats) {
+    Pack("a", "shops/shops.patch.json",
+         Patch({
+             {{"shop", "vanilla:lana"}, {"items", {"vanilla:cheese", "vanilla:cheese", "vanilla:bread"}}                               },
+             {{"shop", 2},              {"items", {{"remove", {"vanilla:flapping_fish"}}, {"add", {"vanilla:bread", "vanilla:bread"}}}}},
+    }));
+    Order(R"("a")");
+    EXPECT_EQ(Goods(7), (std::vector<int>{ITEM_CHEESE, ITEM_CHEESE, ITEM_BREAD}));
+    // remove takes every copy, as Noktus's patches do (docs/DOCUMENTS.md, "Patches"); add goes after the goods.
+    std::vector<int> ruty = RetailList(2);
+    std::erase(ruty, ITEM_FLAPPING_FISH);
+    ruty.push_back(ITEM_BREAD);
+    ruty.push_back(ITEM_BREAD);
+    EXPECT_EQ(Visited(2), ruty);
+}
+
+TEST_F(ShopStock, AdditionsSurviveALaterPacksReplacement) {
+    Pack("adds", "shops/shops.patch.json", Patch({
+                                               {{"shop", "vanilla:jack"}, {"items", {{"add", {"vanilla:cheese"}}}}}
+    }));
+    Pack("rotates", "shops/shops.patch.json", Patch({
+                                                  {{"shop", "vanilla:jack"}, {"items", {"vanilla:bread"}}}
+    }));
+    Order(R"("adds","rotates")");
+    EXPECT_EQ(Visited(8), (std::vector<int>{ITEM_BREAD, ITEM_CHEESE}));
+    EXPECT_TRUE(Of(mod_report::Kind::Conflict).empty());
+}
+
+TEST_F(ShopStock, TwoReplacementsConflictAndTheLaterWins) {
+    Pack("one", "shops/shops.patch.json", Patch({
+                                              {{"shop", "vanilla:lana"}, {"items", {"vanilla:cheese"}}}
+    }));
+    Pack("two", "shops/shops.patch.json", Patch({
+                                              {{"shop", "vanilla:lana"}, {"items", {"vanilla:bread"}}}
+    }));
+    Order(R"("one","two")");
+    EXPECT_EQ(Goods(7), std::vector<int>{ITEM_BREAD});
+    const auto conflicts = Of(mod_report::Kind::Conflict);
+    ASSERT_EQ(conflicts.size(), 1u);
+    EXPECT_EQ(conflicts[0].part, "vanilla:lana items");
+}
+
+TEST_F(ShopStock, AKeeperRowChangesEveryListOfThatKeeper) {
+    Pack("a", "shops/shops.patch.json", Patch({
+                                            {{"keeper", "vanilla:keeper/suzy"}, {"items", {{"add", {"vanilla:cheese"}}}}}
+    }));
+    Order(R"("a")");
+    for (int shop_no = 3; shop_no <= 6; shop_no++) {
+        std::vector<int> expected = RetailList(shop_no);
+        expected.push_back(ITEM_CHEESE);
+        EXPECT_EQ(Visited(shop_no), expected) << shop_no;
+    }
+    EXPECT_EQ(Visited(7), RetailList(7));
+}
+
+TEST_F(ShopStock, EntriesTakeTagsConditionsPricesAndOnce) {
+    Pack("a", "tags/a.snacks.json",
+         {
+             {"schema_version", 2                                  },
+             {"kind",           "tag"                              },
+             {"id",             "a:snacks"                         },
+             {"of",             "item"                             },
+             {"values",         {"vanilla:cheese", "vanilla:bread"}}
+    });
+    Pack("a", "shops/shops.patch.json",
+         Patch({
+             {{"shop", "vanilla:ruty"},
+              {"items",
+               {"#a:snacks",
+                {{"item", "vanilla:premium_chicken"}, {"price", 7}},
+                {{"item", "vanilla:mighty_healing"}, {"when", {{"party_size_at_least", 3}}}},
+                {{"item", "vanilla:potato_cake"}, {"once", true}}}}},
+    }));
+    Order(R"("a")");
+    EXPECT_EQ(Sold("vanilla:ruty"), (std::vector<int>{ITEM_CHEESE, ITEM_BREAD, ITEM_PREMIUM_CHICKEN, ITEM_POTATO_CAKE}));
+    shop::BeginVisit(2);
+    EXPECT_EQ(shop::VisitPrice(ITEM_PREMIUM_CHICKEN), 7);
+    EXPECT_FALSE(shop::VisitPrice(ITEM_CHEESE).has_value());
+    shop::EndVisit();
+    EXPECT_FALSE(shop::VisitPrice(ITEM_PREMIUM_CHICKEN).has_value());
+    // Carrying it, the party isn't sold another.
+    game.items[ITEM_POTATO_CAKE] = 1;
+    EXPECT_EQ(Sold("vanilla:ruty"), (std::vector<int>{ITEM_CHEESE, ITEM_BREAD, ITEM_PREMIUM_CHICKEN}));
+    // Checked as the shop opens: three in the party, and the healing is sold.
+    game.party = 3;
+    EXPECT_EQ(Sold("vanilla:ruty"), (std::vector<int>{ITEM_CHEESE, ITEM_BREAD, ITEM_PREMIUM_CHICKEN, ITEM_MIGHTY_HEALING}));
+}
+
+TEST_F(ShopStock, APacksOwnShopIsMadeAndOthersAddToIt) {
+    Pack("herbs", "shops/shops.patch.json", Patch({
+                                                {{"shop", "herbs:stall"}, {"items", {"vanilla:antidote_drink"}}}
+    }));
+    Pack("more", "shops/shops.patch.json", Patch({
+                                               {{"shop", "herbs:stall"}, {"items", {{"add", {"vanilla:holy_water"}}}}}
+    }));
+    Order(R"("herbs","more")");
+    ASSERT_NE(shop::Find("herbs:stall"), nullptr);
+    EXPECT_EQ(shop::Find("herbs:stall")->shop_no, -1);
+    EXPECT_EQ(Sold("herbs:stall"), (std::vector<int>{ITEM_ANTIDOTE_DRINK, ITEM_HOLY_WATER}));
+}
+
+TEST_F(ShopStock, APatchThatCantBeUsedIsLeftOutWhole) {
+    nlohmann::json many = nlohmann::json::array();
+    for (int i = 0; i < 21; i++) {
+        many.push_back("vanilla:bread");
+    }
+    Pack("full", "shops/shops.patch.json", Patch({
+                                               {{"shop", "vanilla:lana"}, {"items", {"vanilla:cheese"}}},
+                                               {{"shop", "vanilla:jack"}, {"items", many}              }
+    }));
+    Pack("bad", "shops/shops.patch.json", Patch({
+                                              {{"shop", "vanilla:no_such_keeper"}, {"items", {"vanilla:bread"}}}
+    }));
+    Pack("both", "shops/shops.patch.json", Patch({
+                                               {{"shop", "vanilla:lana"}, {"keeper", "vanilla:keeper/lana"}, {"items", {"vanilla:bread"}}}
+    }));
+    Order(R"("full","bad","both")");
+    EXPECT_EQ(Goods(7), RetailList(7));
+    EXPECT_EQ(Goods(8), RetailList(8));
+    EXPECT_EQ(Of(mod_report::Kind::Problem).size(), 3u);
+}
+
+TEST_F(ShopStock, AnItemNothingLoadedHasIsLeftOutAndSaid) {
+    Pack("a", "shops/shops.patch.json", Patch({
+                                            {{"shop", "vanilla:lana"}, {"items", {{"add", {"other:honey", "vanilla:bread"}}}}}
+    }));
+    Order(R"("a")");
+    std::vector<int> expected = RetailList(7);
+    expected.push_back(ITEM_BREAD);
+    EXPECT_EQ(Visited(7), expected);
+    EXPECT_EQ(Of(mod_report::Kind::Problem).size(), 1u);
+}
+
+TEST_F(ShopStock, AQuestsShopSellsAStockAtItsPrices) {
+    Pack("herbs", "shops/shops.patch.json",
+         Patch({
+             {{"shop", "herbs:stall"}, {"items", {{{"item", "vanilla:antidote_drink"}, {"price", 5}}, "vanilla:holy_water"}}}
+    }));
+    Order(R"("herbs")");
+    quest::CustomShop shop;
+    shop.look = 2;
+    shop.stock = "herbs:stall";
+    EXPECT_EQ(quest::CustomShopBegin(shop), 2);
+    EXPECT_EQ(GetItemShopList(2)[0], ITEM_ANTIDOTE_DRINK);
+    EXPECT_EQ(GetItemShopList(2)[1], ITEM_HOLY_WATER);
+    EXPECT_EQ(GetItemShopList(2)[2], -1);
+    EXPECT_EQ(shop::VisitPrice(ITEM_ANTIDOTE_DRINK), 5);
+    EXPECT_FALSE(shop::VisitPrice(ITEM_HOLY_WATER).has_value());
+    quest::CustomShopEnd();
+    shop::EndVisit();
+    EXPECT_EQ(Visited(2), RetailList(2));
+}
+
+TEST_F(ShopStock, AQuestDocumentNamesAShopThatIsThere) {
+    Order("");
+    const auto quest = [](const nlohmann::json &shop) {
+        return nlohmann::json{
+            {"schema_version", 2                                                                                                },
+            {"kind",           "quest"                                                                                          },
+            {"id",             "test:stall"                                                                                     },
+            {"stages",         {"open"}                                                                                         },
+            {"options",        {{{"npc", {{"town", 0}, {"villager", 1}}}, {"label", "buy"}, {"steps", {{{"open_shop", shop}}}}}}},
+            {"text",           {{"buy", "Buy"}}                                                                                 }
+        };
+    };
+    EXPECT_THROW(quest::RegisterDocument(quest({
+                     {"look_of_shop", 0             },
+                     {"stock",        "test:nowhere"}
+    })),
+                 std::runtime_error);
+    EXPECT_THROW(quest::RegisterDocument(quest({
+                     {"look_of_shop", 0                      },
+                     {"stock",        "vanilla:lana"         },
+                     {"goods",        nlohmann::json::array()}
+    })),
+                 std::runtime_error);
+    EXPECT_NO_THROW(quest::RegisterDocument(quest({
+        {"look_of_shop", 0             },
+        {"stock",        "vanilla:lana"}
+    })));
+    quest::Clear();
+}
+
+TEST_F(ShopStock, RemoveTakesOtherPacksAdditionsAndReplacingAfterItIsAConflict) {
+    Pack("adds", "shops/shops.patch.json", Patch({
+                                               {{"shop", "vanilla:jack"}, {"items", {{"add", {"vanilla:cheese", "vanilla:bread"}}}}}
+    }));
+    Pack("removes", "shops/shops.patch.json", Patch({
+                                                  {{"shop", "vanilla:jack"}, {"items", {{"remove", {"vanilla:cheese", "vanilla:gold_bullion"}}}}}
+    }));
+    Pack("replaces", "shops/shops.patch.json", Patch({
+                                                   {{"shop", "vanilla:jack"}, {"items", {"vanilla:bomb"}}}
+    }));
+    Order(R"("adds","removes")");
+    std::vector<int> jack = RetailList(8);
+    std::erase(jack, ITEM_GOLD_BULLION);
+    jack.push_back(ITEM_BREAD);
+    EXPECT_EQ(Visited(8), jack);
+    EXPECT_TRUE(Of(mod_report::Kind::Conflict).empty());
+
+    Order(R"("adds","removes","replaces")");
+    EXPECT_EQ(Visited(8), (std::vector<int>{ITEM_BOMB, ITEM_BREAD}));
+    const auto conflicts = Of(mod_report::Kind::Conflict);
+    ASSERT_EQ(conflicts.size(), 1u);
+    EXPECT_EQ(conflicts[0].part, "vanilla:jack items");
+}
+
+TEST_F(ShopStock, AKeeperRowIsRefusedWholeWhenOneOfTheirShopsWouldPass20) {
+    // Gaffer's full list has 20: adding to his keeper changes neither of his lists.
+    Pack("a", "shops/shops.patch.json", Patch({
+                                            {{"keeper", "vanilla:keeper/gaffer"}, {"items", {{"add", {"vanilla:cheese"}}}}}
+    }));
+    Order(R"("a")");
+    EXPECT_EQ(Goods(0), RetailList(0));
+    EXPECT_EQ(Visited(13), RetailList(13));
+    EXPECT_EQ(Of(mod_report::Kind::Problem).size(), 1u);
+}
+
+TEST_F(ShopStock, TheListIsReadAgainAfterEachDealInAQuestsShopToo) {
+    Pack("herbs", "shops/shops.patch.json",
+         Patch({
+             {{"shop", "herbs:stall"}, {"items", {{{"item", "vanilla:potato_cake"}, {"once", true}}, "vanilla:holy_water"}}}
+    }));
+    Order(R"("herbs")");
+    quest::CustomShop shop;
+    shop.look = 2;
+    shop.stock = "herbs:stall";
+    quest::CustomShopBegin(shop);
+    EXPECT_EQ(GetItemShopList(2)[0], ITEM_POTATO_CAKE);
+    // Bought: the board, filled again after the deal, no longer sells it.
+    game.items[ITEM_POTATO_CAKE] = 1;
+    EXPECT_EQ(GetItemShopList(2)[0], ITEM_HOLY_WATER);
+    EXPECT_EQ(GetItemShopList(2)[1], -1);
+    quest::CustomShopEnd();
+    shop::EndVisit();
+}
+
+} // namespace dc::test

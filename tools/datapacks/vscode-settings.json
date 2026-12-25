@@ -134,6 +134,18 @@
     },
     {
       "fileMatch": [
+        "**/gameplay/shops/stock.json"
+      ],
+      "url": "https://raw.githubusercontent.com/SirFancyBacon/noktus-nimbus/main/tools/datapacks/schema/shop_stock.schema.json"
+    },
+    {
+      "fileMatch": [
+        "**/gameplay/shops/shops.patch.json"
+      ],
+      "url": "https://raw.githubusercontent.com/SirFancyBacon/noktus-nimbus/main/tools/datapacks/schema/shop_patch.schema.json"
+    },
+    {
+      "fileMatch": [
         "**/gameplay/enemies/floors.json"
       ],
       "url": "https://raw.githubusercontent.com/SirFancyBacon/noktus-nimbus/main/tools/datapacks/schema/enemy_floors.schema.json"

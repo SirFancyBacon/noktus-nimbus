@@ -555,6 +555,11 @@ def check_document(path, kind, document):
                 for field in ("chests", "back_floor_chests"):
                     if isinstance(row, dict) and isinstance(row.get(field), list):
                         duplicates(row[field], "floor", f"$.dungeons[{index}].{field}", errors, "floor")
+    elif kind == "shop_stock":
+        rows = document.get("shops")
+        if isinstance(rows, list):
+            duplicates(rows, "shop_no", "$.shops", errors, "shop_no")
+            duplicates(rows, "shop", "$.shops", errors, "shop")
     elif kind == "fish":
         rows = document.get("fish")
         if isinstance(rows, list):
@@ -817,6 +822,12 @@ def cross_checks(path, kind, document, world):
                     for o, offer in enumerate(offers if isinstance(offers, list) else []):
                         for at, value in list_entries(offer, f"$.dungeons[{index}].{field}.{half}[{o}]"):
                             item(value, at)
+    elif kind in ("shop_stock", "shop_patch"):
+        for index, row in enumerate(document.get("shops", []) if isinstance(document.get("shops"), list) else []):
+            if isinstance(row, dict):
+                # An entry with a condition, price or once names its item (or tag) in "item".
+                for at, value in list_entries(row.get("items"), f"$.shops[{index}].items"):
+                    item(value.get("item"), at + ".item") if isinstance(value, dict) else item(value, at)
     elif kind in ("fish", "fish_species"):
         rows = document.get("fish") if kind == "fish" else [document]
         for index, row in enumerate(rows if isinstance(rows, list) else []):

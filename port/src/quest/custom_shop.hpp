@@ -33,6 +33,7 @@ enum class CustomShopLine {
 struct CustomShop {
     int                                   look = 0; /**< Retail item shop laid out as; gives lines not set here. */
     std::vector<std::pair<int, int>>      goods;    /**< Item and buying price. */
+    std::string                           stock;    /**< A shop's ID (docs/SHOPS.md) selling in place of goods; empty for goods. */
     std::string                           keeper;   /**< Shopkeeper character file; empty means look's own. */
     std::map<CustomShopLine, std::string> lines;    /**< Markup text, as GameTextEncode reads it. */
 };

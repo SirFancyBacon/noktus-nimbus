@@ -67,6 +67,7 @@ enum class ShopLine : uint8_t {
 struct ShopSpec {
     int                                    look_of_shop = 0;
     std::vector<ShopGood>                  goods;
+    std::string                            stock; /**< A shop's ID (docs/SHOPS.md) selling in place of goods. */
     Shopkeeper                             keeper = Shopkeeper::Speaker;
     std::vector<std::pair<ShopLine, Text>> lines;
 };

@@ -127,7 +127,8 @@ instead of listing IDs: `#namespace:name`. A tag is a document of its own, `game
 - **Where a tag can be named** (as the documents are read at start-up, `tags::Expand`, its members in its order):
   the dungeons' box lists and the clown's offers (docs/DUNGEON.md), whole or edited, where every member counts towards the
   list's most (128 items a box list, 64 an offer) and a member listed twice is drawn twice as often; the floors' species lists
-  (docs/ENEMIES.md), where a species already listed isn't put in again and the members count towards the nine; and a
+  (docs/ENEMIES.md), where a species already listed isn't put in again and the members count towards the nine; the
+  shops' goods (docs/SHOPS.md), where every member counts towards the shop's 20; and a
   quest's `has_item_with`, which counts the tag's items together (docs/QUEST_FRAMEWORK.md). Naming a tag nothing gives
   refuses the document, as a bad value does. The validator checks a tag is named rightly, but can't count its members
   against those limits.
@@ -192,7 +193,7 @@ Any gameplay document may say when it applies (2026-12-22), with `when` beside i
   any `when` is checked, so a file whose `when` isn't met can still be listed as used.
 - Where the game reads a document's data at use time, an entry may carry a `when` checked then, in the quests'
   vocabulary (docs/QUEST_FRAMEWORK.md, section 3) but for a quest's own `at_stage`, `at_stages` and `var_at_least`:
-  today the dungeons' box lists (docs/DUNGEON.md, "Loot"). The quests' vocabulary has `pack_loaded`,
+  today the dungeons' box lists (docs/DUNGEON.md, "Loot") and the shops' goods (docs/SHOPS.md). The quests' vocabulary has `pack_loaded`,
   `party_size_at_least`, `in_dungeon` and `floor_between` as well (`quest::ParseWorldCondition`).
 
 ## What is reported
@@ -260,6 +261,7 @@ A patch names only what it changes; everything it doesn't name stays as the docu
 | `weapon_buildup_patch` | the build-up chart (docs/ITEM_FRAMEWORK.md, "Build-up") | a link's `from` and `into` | its needs, or `remove` |
 | `dungeon_loot_patch` | the dungeons' loot (docs/DUNGEON.md, "Loot") | `dungeon` | `chests` and `back_floor_chests` (all lists, or by floor), `clown` and `back_floor_clown` (the halves named, each offer a list), `turned_down` (the items named) |
 | `enemy_floors_patch` | the floor lists (docs/ENEMIES.md) | `dungeon` | `floors` and `back_floors`, by floor number |
+| `shop_patch` | the shops' stock (docs/SHOPS.md) | `shop` (an ID or number) or `keeper` (every list of theirs) | `items`: a list replaces the goods, keeping the packs' additions; `add` is never a conflict; a pack's own new shop |
 
 The other kinds have no patch: a pack replaces their document whole (fishing's tables, Georama's, the dungeon rules
 and keys, QoL, the wind, the grass, the vegetation), or adds documents of its own, one a file (custom items, weapons and attachments, fish species,

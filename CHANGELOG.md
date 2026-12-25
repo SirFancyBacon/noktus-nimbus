@@ -10,6 +10,10 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Added
 
+- Mods: shops' stock as documents. A pack can add its items and weapons to a shop (up to the 20 the shop board shows), take goods out or replace a shop's list, give an
+  entry its own price in that shop, sell it only once a condition holds (a floor reached, an event done) or only while the party doesn't
+  have one, and make a shop of its own that a quest opens and other packs can add to. Several packs adding to one shop all keep theirs.
+  The game's shops sell what they always did. docs/SHOPS.md.
 - Mods: a pack can be shared as a ZIP and used as it is: put `<name>.zip` in the Mods folder, or use the launcher's new Add a pack (ZIP)
   button, and turn it on in the Mods page. docs/DOCUMENTS.md, "Packs".
 - Options, Mods: the packs' own settings. Each pack with settings is listed; choose one to open its page, where its settings are

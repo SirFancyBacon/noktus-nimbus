@@ -347,7 +347,7 @@ A pack adds an attachment with a document of its own, `gameplay/items/attachment
   `GetAttachData` (its own row, numbered as itself), `item::KindOf` an attachment, its sort kind its base's
   (`GetAttachKind`), storage finds it, and its pickup message is an attachment's.
 - **Getting them:** dungeon loot and fishing prizes name items by ID, so they take custom attachments as they are;
-  quest documents' `give_item` gives attachments too; shops wait for the shop stock documents.
+  quest documents' `give_item` gives attachments too; shops sell them through their stock (docs/SHOPS.md).
 - **Saves:** `save.dat` holds a custom attachment as its base, with its own values in its copy, wherever it lies (carried,
   in storage, in a hole of a character's or a stored weapon); `chronicle.dat`'s `WATT` chunk says which were custom, and
   loading gives them their numbers back. A synthesis sphere made from a custom weapon is held in `save.dat` as made from
