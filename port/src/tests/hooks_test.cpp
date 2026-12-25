@@ -418,6 +418,18 @@ TEST(Hooks, MonsterKilledGoesAheadUnlessTheLastWordCancels) {
     mod_report::Clear();
 }
 
+TEST_F(HookRules, AHookOfAListTakesNoRules) {
+    Write("a", "hooks/a.stock.json", Rule("a:stock", {
+                                                         {"hook", "vanilla:shop.stock"  },
+                                                         {"if",   {{"shop", "#a:shops"}}},
+                                                         {"set",  {{"shop_no", 1}}      }
+    }));
+    Load({"a"});
+    // Refused for what it is before its match (a tag where the field takes none) is looked at.
+    ASSERT_EQ(Problems().size(), 1u);
+    EXPECT_TRUE(Problems()[0].message.contains("vanilla:shop.stock takes no rules")) << Problems()[0].message;
+}
+
 TEST_F(HookRules, AnEventTakesNoRules) {
     Write("a", "hooks/a.spare.json", Rule("a:spare", {
                                                          {"hook", "vanilla:combat.monster_killed"},
@@ -882,6 +894,20 @@ TEST_F(HookRules, ARuleFillsTheBoxes) {
     chest = {.dungeon = 0, .floor = 1, .given = true, .item = game::ITEM_MAP};
     dungeon::RunChestFill(chest);
     EXPECT_EQ(chest.item, game::ITEM_MAP);
+}
+
+TEST_F(HookRules, ASavesPlaceholderIsNeitherDroppedNorBoxed) {
+    Load({});
+    const int orphan = item::OrphanNumber("gone:herb");
+    ASSERT_TRUE(item::IsOrphan(orphan));
+    combat::EnemyDropsHook().Add([orphan](combat::EnemyDrops &drops) { drops.item = orphan; }, 0, "orphan");
+    dungeon::ChestFillHook().Add([orphan](dungeon::ChestFill &chest) { chest.item = orphan; }, 0, "orphan");
+    combat::EnemyDrops drops{.drop = combat::DropKind::Rare, .item = game::ITEM_STAMINA_DRINK};
+    combat::RunEnemyDrops(drops);
+    EXPECT_EQ(drops.item, game::ITEM_STAMINA_DRINK);
+    dungeon::ChestFill chest{.item = game::ITEM_BREAD};
+    dungeon::RunChestFill(chest);
+    EXPECT_EQ(chest.item, game::ITEM_BREAD);
 }
 
 } // namespace dc::test

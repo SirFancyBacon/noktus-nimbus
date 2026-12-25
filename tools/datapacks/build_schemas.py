@@ -2116,8 +2116,9 @@ HOOK_DEFS = {
     "monster_id": {"description": "A monster table entry's ID (enemies/species.cpp), such as vanilla:cave_bat.", "type": "string", "enum": V["monsters"]},
     "change": {"description": "Each output the rule changes, and the number, or for set an ID where the output takes one (hooks::Rule).", "type": "object", "minProperties": 1},
 }
-# Rules adjust only value hooks; an event takes handlers from code and scripts (hooks::Event).
-VALUE_HOOKS = [hook for hook in HOOKS if hook["kind"] == "value"]
+# Rules adjust only the hooks the dump says take them (hooks::Hook::TakesRules): value hooks with a number or an ID to change.
+# An event, or a value hook of a list (shop.stock), takes handlers from code and scripts.
+VALUE_HOOKS = [hook for hook in HOOKS if hook["rules"]]
 hook_cases = []
 for hook in VALUE_HOOKS:
     matchable = {name: {"anyOf": [HOOK_MATCH[kind], {"type": "array", "minItems": 1, "items": HOOK_MATCH[kind]}]} for name, kind in hook["input"].items() if kind in HOOK_MATCH}
@@ -2132,7 +2133,7 @@ add(gameplay(
     "hook_rule", "Noktus hook_rule",
     "gameplay/hooks/<namespace>.<name>.json: a fixed adjustment to one of the game's decisions (hooks::LoadRules; docs/HOOKS.md). One rule a file, named for its ID (':' as '.'); a later pack's file of a rule replaces an earlier's. The rule matches the hook's inputs (if), may hold only under a condition (condition), and sets, multiplies and adds to its outputs in that order; rules run by priority, then load order. One that can't be used is reported and left out.",
     {"id": {"$ref": "#/$defs/custom_id", "description": "The rule's ID, in the pack's namespace."},
-     "hook": {"description": "Which value hook (tools/datapacks/hooks.json, darkcloud --dump-hooks); an event takes no rules.", "enum": [hook["id"] for hook in VALUE_HOOKS]},
+     "hook": {"description": "Which value hook (tools/datapacks/hooks.json, darkcloud --dump-hooks); an event, or a hook of a list, takes no rules.", "enum": [hook["id"] for hook in VALUE_HOOKS]},
      "priority": {"description": "Higher runs first; 0 if left out.", "type": "integer", "minimum": -1000, "maximum": 1000, "default": 0},
      "if": {"description": "The hook's inputs a case must have: a value, or a list of them; items and species may be tags, and an item that may be none takes none.", "type": "object"},
      "condition": {"$ref": "#/$defs/world_condition", "description": "Holds each time the hook runs (quest::ParseWorldCondition); the document's own when is packs loaded, at start-up."},

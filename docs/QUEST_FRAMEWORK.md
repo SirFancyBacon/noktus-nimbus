@@ -254,7 +254,7 @@ A quest's `ShopSpec` gives:
 - `look_of_shop`: the retail item shop the screen is laid out as: where the shopkeeper stands, and the
   lines the quest does not give.
 - `goods`: items and buying prices. Or `stock`, a shop's ID (docs/SHOPS.md): it sells that shop's stock as the game's shops
-  do, other packs' additions included, its list read again after each deal, each at its entry's price or the item's own, a pack's custom items among them (the
+  do, other packs' additions included, its list read again after each deal settled on the board, each at its entry's price or the item's own, a pack's custom items among them (the
   `goods` prices are laid over `PriceList`, which holds only the game's items).
 - `keeper`: `Shopkeeper::Speaker` (the default) puts the villager the conversation was with behind the
   counter; `Shopkeeper::Retail` keeps `look_of_shop`'s. A model the data does not have, or one too large

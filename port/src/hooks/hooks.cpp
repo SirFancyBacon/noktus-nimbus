@@ -117,8 +117,8 @@ Rule ParseRule(const Json &document, std::string_view source, const std::string 
     if (hook == nullptr) {
         throw std::runtime_error(std::format("no hook is {}", rule.hook));
     }
-    if (hook->Declared().kind != Kind::Value) {
-        hook->CheckRule(rule); // an event's refusal, before its fields are looked at
+    if (!hook->TakesRules()) {
+        hook->CheckRule(rule); // an event's refusal, or a value hook's a rule can change nothing of, before its fields are looked at
     }
     if (const auto priority = document.find("priority"); priority != document.end()) {
         if (!priority->is_number_integer() || priority->get<double>() < -1000.0 || priority->get<double>() > 1000.0) {
@@ -220,6 +220,7 @@ Json DumpDocument() {
             {"input",       Fields(declared.input) },
             {"output",      Fields(declared.output)},
             {"cancellable", declared.cancellable   },
+            {"rules",       hook->TakesRules()     },
             {"since",       declared.since         },
             {"summary",     declared.summary       }
         });

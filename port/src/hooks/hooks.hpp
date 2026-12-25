@@ -109,6 +109,11 @@ public:
     virtual void CheckRule(const Rule &rule) const = 0;
 
     /**
+     * Whether hook_rule documents can change anything of it: a value hook with a number or an ID to change; never an event.
+     */
+    [[nodiscard]] virtual bool TakesRules() const = 0;
+
+    /**
      * Adds a rule CheckRule passed as a handler.
      */
     virtual void AddRule(const Rule &rule) = 0;
@@ -333,6 +338,10 @@ public:
 
     void CheckRule(const Rule &rule) const override { (void) Compile(rule); }
 
+    [[nodiscard]] bool TakesRules() const override {
+        return std::ranges::any_of(fields_, [](const FieldAccess<Context> &access) { return access.set || access.set_id; });
+    }
+
     void AddRule(const Rule &rule) override { handlers_.Add(Compile(rule), rule.priority, rule.source, true); }
 
 private:
@@ -353,6 +362,10 @@ private:
             Rule::Change                change;
         };
 
+        // A hook none of whose fields is a number or an ID a rule could change (a list) takes no rules at all.
+        if (!TakesRules()) {
+            throw std::runtime_error(Declared().id + " takes no rules: what it changes is neither a number nor an ID");
+        }
         std::vector<Match>  matches;
         std::vector<Change> changes;
         for (const auto &[name, values] : rule.match) {
@@ -486,6 +499,8 @@ public:
     }
 
     void AddRule(const Rule &rule) override { CheckRule(rule); }
+
+    [[nodiscard]] bool TakesRules() const override { return false; }
 
     void ClearRules() override {}
 

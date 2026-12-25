@@ -20,7 +20,8 @@ Two things of proposal 02 aren't here yet: a reason given with a cancel, and the
 handlers would see. A before handler changes only what its event lets it; the rest of what it sees stays the game's.
 
 Handlers of value hooks come from a pack's `hook_rule` documents: a fixed adjustment, no script. Events take handlers from the
-game's own code (a quest's counters) and, once scripting is in, from scripts; a rule naming an event is refused.
+game's own code (a quest's counters) and, once scripting is in, from scripts; a rule naming an event is refused, and so is
+one naming a value hook whose value is neither a number nor an ID (a shop's list of goods), which takes handlers as events do.
 
 ## Rules
 
@@ -56,13 +57,14 @@ game's own code (a quest's counters) and, once scripting is in, from scripts; a 
 
 ## The hooks
 
-`darkcloud --dump-hooks FILE` writes every hook's declaration (kind `hook_points`): its ID, kind, inputs, outputs and the version
+`darkcloud --dump-hooks FILE` writes every hook's declaration (kind `hook_points`): its ID, kind, inputs, outputs, whether rules take it and the version
 it came in. `tools/datapacks/hooks.json` is that file, kept in step by a test; the validator's schema is built from it.
 
 | Hook | Kind | Where | Inputs | Outputs |
 |---|---|---|---|---|
 | `vanilla:combat.monster_damage` | value | every hit on a monster, after the game's formula (`CMonstorUnit::CheckDmg`), before it's rounded up and taken from its HP | `character` (`toan` to `osmond`, or `item` for a thrown item's hit), `weapon` (the character's weapon's ID, or a tag), `element` (`fire`, `ice`, `thunder`, `wind`, `holy`, `none`), `species` (the monster's ID, or a tag), `hp`, `max_hp`, `damage` | `damage`, never below 0 |
 | `vanilla:combat.monster_killed` | event, cancellable | a monster's HP has come to 0, by a hit (`CMonstorUnit::CheckDmg`) or its poison, before the game counts the kill and runs its death program; after handlers hear it once counted | `slot` (0 to 15), `source` (`hit` or `poison`), `character` (`toan` to `osmond`, `item`, or `none` for poison), `weapon`, `element`, `species`, `max_hp`, `overkill` (how much more the blow did than the HP left), `hp` | before: `hp`, the HP a cancelled kill leaves (1 to `max_hp`; 1 if not given) |
+| `vanilla:shop.stock` | value, no rules | what a shop sells, each time its board is filled (`shop::BeginVisit`: as it opens, and after a deal settled on the board), after its documents and their conditions | `shop` (its ID), `shop_no` (0 to 17; -1 a pack's), `keeper`, `goods` | `goods` (items, each with its price in the shop or -1 for its own; an item's first price is every copy's): at most 60, items no pack has left out, prices 0 to 32,767 |
 | `vanilla:dungeon.floor_generating` | value | a random floor about to be built (`CDungeonMap::buildRandomMap`), after the game has drawn its seed and before it seeds the random numbers with it | `dungeon` (its ID), `floor` (from 1), `seed` (the game's, 0 to 21,474) | `seed`, rounded, 0 to 2,147,483,647 |
 | `vanilla:dungeon.chest_fill` | value | each treasure box the game fills on a random floor (`CDungeonMap::buildEventData`), after all its draws and before it's set down | `dungeon`, `floor`, `side` (`front` or `back`), `index` (the box's place among the floor's, from 0), `size_roll` (0 to 100), `size` (`small` or `large`), `source` (`drawn`, or `given`: the Map and the Magical Crystal), `item` (an item's ID, or a tag), `trap` (0 none, 1 to 5) | `item` (any item; never none), `trap` (0 to 5) |
 | `vanilla:dungeon.floor_generated` | event, a notice | a random floor and its back floor built (`BtCleatRandomMap`), each told once, the floor first | `dungeon`, `floor`, `side` (`front` or `back`), `seed`, `rooms`, `boxes`, `atla`, `gate_key` (the item that opens its gate) | none |
@@ -106,3 +108,11 @@ on their box lists, the weapons held; for the Atla and the back floor, the Atla 
 `dungeon` and give a `condition` of `floor_between`; one seed given to several floors builds the same rooms and stairs on
 each. The seed isn't saved: resuming a floor builds it again from a new one unless a rule gives it. The floor's layout (how
 many rooms) isn't the hook's.
+
+`shop.stock` notes: the board is filled as the shop opens and again after a deal settled on it (a quick buy or sale, made
+without the board, doesn't fill it), and a quest's shop of a `stock` fills it twice as it opens; so a handler gives the same
+list each time within a visit, or the goods shift under the player. Each fill copies the goods with rolls of their own (a
+weapon's, but for a character's first weapon; Dran's Feather's; an amulet's), so a handler adding, taking away or reordering
+such goods changes how many random numbers a fill draws, or which good draws which: the shop is then a modded one. A quest's
+shop of its own goods list (`open_shop` with `goods`) doesn't reach the hook; one of a `stock` does. Neither an item no pack has
+nor a save's placeholder for one is sold (nor dropped or put in a box, by `enemy.drops` and `chest_fill`).

@@ -20,7 +20,7 @@
       "description": "The rule's ID, in the pack's namespace."
     },
     "hook": {
-      "description": "Which value hook (tools/datapacks/hooks.json, darkcloud --dump-hooks); an event takes no rules.",
+      "description": "Which value hook (tools/datapacks/hooks.json, darkcloud --dump-hooks); an event, or a hook of a list, takes no rules.",
       "enum": [
         "vanilla:combat.monster_damage",
         "vanilla:dungeon.chest_fill",

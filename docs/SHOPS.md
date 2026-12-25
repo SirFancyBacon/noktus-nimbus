@@ -60,8 +60,9 @@ its `items`:
   - `once`: sold only while the party doesn't carry one, as a quest's `has_item` counts it. A single deal can still take
     several, since a cell never runs out.
 
-  The conditions are checked as the shop opens and again after each deal, when the screen reads its list again (retail's
-  `IncludeBuyItem2`), so a `once` good leaves the board once bought.
+  The conditions are checked as the shop opens and again after each deal settled on the board, when the screen reads its
+  list again (retail's `IncludeBuyItem2`), so a `once` good leaves the board after such a deal. A quick buy, made without
+  the board, leaves it there until the next deal or visit.
 - **At most 60** goods a shop, additions and entries with conditions counted. A patch leaving more is refused whole, as one
   naming a shop or keeper there isn't.
 - **The board grows** for a shop selling more than retail's 20 (`ShopBoardCells`, `game/shop.cpp`): its goods and ten cells more
@@ -80,12 +81,13 @@ the game's:
 { "open_shop": { "look_of_shop": 2, "keeper": "speaker", "stock": "mypack:herb_stall" } }
 ```
 
-A shop selling a stock sells as the game's shops do: its list read again after each deal, a pack's custom items at their own
-price or the entry's.
+A shop selling a stock sells as the game's shops do: its list read again after each deal settled on the board, a pack's custom
+items at their own price or the entry's.
 
 ## How it works
 
 `shop::LoadStock` reads the stock and the patches at start-up, after the items and the tags. Whenever the screen fills its
-board (as the shop opens and after each deal), `GetItemShopList` asks `shop::BeginVisit` for what it sells now; the entries' prices hold until the shop closes (`shop::VisitPrice`, read by the
+board (as the shop opens and after each deal settled on it), `GetItemShopList` asks `shop::BeginVisit` for what it sells now; the entries' prices hold until the shop closes (`shop::VisitPrice`, read by the
 screen's `GetItemMoney`; `CommonShopLoop` ends the visit). Shop numbers 18 to 20, which `ShopNoInput` lets through and retail
-read past its lists for, sell shop 0's.
+read past its lists for, sell shop 0's. Before the board takes the list, handlers of `vanilla:shop.stock` may change it
+(docs/HOOKS.md): the game's own code today, scripts once scripting is in; packs change lists with their documents.

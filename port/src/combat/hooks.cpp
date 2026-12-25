@@ -262,8 +262,9 @@ hooks::Point<EnemyDrops> &EnemyDropsHook() {
 void RunEnemyDrops(EnemyDrops &drops) {
     EnemyDrops told = drops;
     g_enemy_drops.Run(told);
-    // Only the outputs come back. A key the floor needs isn't the handlers' to take; an item no pack has leaves retail's.
-    if (drops.drop != DropKind::Key && (told.item < 0 || item::Find(told.item) != nullptr)) {
+    // Only the outputs come back. A key the floor needs isn't the handlers' to take; an item no pack has (or a save's
+    // placeholder for one) leaves retail's.
+    if (drops.drop != DropKind::Key && (told.item < 0 || (item::Find(told.item) != nullptr && !item::IsOrphan(told.item)))) {
         drops.item = told.item < 0 ? -1 : told.item;
     }
     drops.money = std::clamp(told.money, 0, kMostMoney);

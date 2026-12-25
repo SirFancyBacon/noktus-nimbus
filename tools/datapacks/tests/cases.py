@@ -140,6 +140,7 @@ CASES = [
     ("hook_rule-chest-unknown", "hook_rule", f"{EX}/gameplay/hooks/chronicle.untrapped_chests.json", "chronicle.untrapped_chests.json", setin(["set", "item"], "vanilla:breadd"), "no item is called vanilla:breadd", True),
     ("hook_rule-chest-size", "hook_rule", f"{EX}/gameplay/hooks/chronicle.untrapped_chests.json", "chronicle.untrapped_chests.json", setin(["if", "size"], "huge"), "'huge' is not one of"),
     ("hook_rule-chest-scale-item", "hook_rule", f"{EX}/gameplay/hooks/chronicle.untrapped_chests.json", "chronicle.untrapped_chests.json", lambda d: d.update(add={"item": 1}), "is not one of ['trap']"),
+    ("hook_rule-shop-stock", "hook_rule", f"{EX}/gameplay/hooks/chronicle.untrapped_chests.json", "chronicle.untrapped_chests.json", apply(setin(["hook"], "vanilla:shop.stock"), lambda d: d.pop("if")), "is not one of"),
     ("hook_rule-not-weapon", "hook_rule", f"{EX}/gameplay/hooks/chronicle.holy_vs_undead.json", "chronicle.holy_vs_undead.json", setin(["if", "weapon"], "vanilla:bread"), "vanilla:bread is not a weapon", True),
     # fishing
     ("fish-id", "fish", f"{GAME}/fishing/fish.json", "fish.json", setin(["fish", 3, "id"], "vanilla:fish_4"), "must be vanilla:fish_3"),

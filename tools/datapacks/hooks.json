@@ -17,6 +17,7 @@
         "damage": "number"
       },
       "phase": "simulation",
+      "rules": true,
       "since": "1.0.0",
       "summary": "What a hit on a monster does, after the game's formula and before it's rounded up and taken from its HP."
     },
@@ -39,6 +40,7 @@
         "hp": "number"
       },
       "phase": "simulation",
+      "rules": false,
       "since": "1.0.0",
       "summary": "A monster's HP has come to 0, by a hit or its poison, before the game counts the kill. Cancelled, it lives on with hp (at least 1); after handlers hear the kill once it's counted."
     },
@@ -62,6 +64,7 @@
         "trap": "number"
       },
       "phase": "simulation",
+      "rules": true,
       "since": "1.0.0",
       "summary": "A treasure box the game has filled on a random floor, after all its draws and before it's set down: the item (any item; a weapon's box is large, the rest small) and the trap (0 none, 1 to 5; only a large box keeps one)."
     },
@@ -81,6 +84,7 @@
       "kind": "event",
       "output": {},
       "phase": "simulation",
+      "rules": false,
       "since": "1.0.0",
       "summary": "A random floor and its back floor have been built, each told once (side front, then back): its seed, rooms, treasure boxes, Atla and gate key. A notice: only after handlers hear it."
     },
@@ -97,6 +101,7 @@
         "seed": "number"
       },
       "phase": "simulation",
+      "rules": true,
       "since": "1.0.0",
       "summary": "A random floor about to be built, after the game has drawn its seed (0 to 21,474) and before it seeds the random numbers with it: the seed, 0 to 2,147,483,647. Its rooms and stairs are the seed's; the rest is only while the party, floor limit, box lists, weapons held and Atla collected are the same."
     },
@@ -122,8 +127,27 @@
         "money": "number"
       },
       "phase": "simulation",
+      "rules": true,
       "since": "1.0.0",
       "summary": "What a monster's death leaves on the floor, after the game's rolls (each given, -1 where not made) and before anything is placed: an item (or none) and money, both of which may drop. A key the monster drops stays."
+    },
+    {
+      "cancellable": false,
+      "id": "vanilla:shop.stock",
+      "input": {
+        "goods": "goods",
+        "keeper": "keeper",
+        "shop": "shop",
+        "shop_no": "number"
+      },
+      "kind": "value",
+      "output": {
+        "goods": "goods"
+      },
+      "phase": "simulation",
+      "rules": false,
+      "since": "1.0.0",
+      "summary": "What a shop sells (items, each with its price in this shop or -1 for its own; an item's first price is every copy's), as its documents and their conditions leave it, each time the board is filled (as the shop opens, and after a deal settled on the board): at most 60. Takes no hook_rule documents: shops.patch documents change lists."
     }
   ],
   "kind": "hook_points",

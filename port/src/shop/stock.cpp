@@ -23,6 +23,7 @@
 #include "platform/native_config.hpp"
 #include "platform/paths.hpp"
 #include "quest/documents.hpp"
+#include "shop/hooks.hpp"
 #include "tags/tags.hpp"
 
 namespace dc::shop {
@@ -438,10 +439,21 @@ s16 *BeginVisit(int shop_no) {
 }
 
 s16 *BeginVisit(const Stock &stock) {
+    std::vector<StockGood> goods;
+    for (const Good &good : OnSale(stock)) {
+        goods.push_back({.item = good.item, .price = good.price});
+    }
+    // vanilla:shop.stock: the handlers' goods, in place of what the documents left; before the visit starts, so a handler ending
+    // one ends the last.
+    if (ShopStockHook().Active()) {
+        ShopStock told{.shop = stock.id, .shop_no = stock.shop_no, .keeper = stock.keeper, .goods = std::move(goods)};
+        RunShopStock(told);
+        goods = std::move(told.goods);
+    }
     Visit &visit = g_visit.emplace();
     visit.list.fill(-1);
     std::size_t count = 0;
-    for (const Good &good : OnSale(stock)) {
+    for (const StockGood &good : goods) {
         visit.list[count++] = static_cast<s16>(good.item);
         if (good.price >= 0) {
             visit.prices.emplace(good.item, good.price);

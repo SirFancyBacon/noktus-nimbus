@@ -20,12 +20,13 @@
 #include "quest/custom_shop.hpp"
 #include "quest/documents.hpp"
 #include "quest/framework.hpp"
-#include "tests/stub_game.hpp"
 #include "shop.hpp"
+#include "shop/hooks.hpp"
 #include "shop/stock.hpp"
 #include "shop_menu.hpp"
 #include "tags/tags.hpp"
 #include "tests/platform_fixture.hpp"
+#include "tests/stub_game.hpp"
 
 namespace dc::test {
 
@@ -84,6 +85,7 @@ protected:
 
     void TearDown() override {
         shop::EndVisit();
+        shop::ShopStockHook().Clear();
         quest::SetGame(nullptr);
         datapacks::Clear();
         item::Load();
@@ -452,6 +454,102 @@ TEST_F(ShopStock, TheListIsReadAgainAfterEachDealInAQuestsShopToo) {
     EXPECT_EQ(GetItemShopList(2)[1], -1);
     quest::CustomShopEnd();
     shop::EndVisit();
+}
+
+TEST_F(ShopStock, AHandlerChangesWhatAShopSellsAndTheGameChecksIt) {
+    Order("");
+    const std::vector<int>   retail = Visited(2);
+    std::vector<std::string> told;
+    shop::ShopStockHook().Add(
+        [&told](shop::ShopStock &stock) {
+            told.push_back(std::format("{} {} {} {}", stock.shop, stock.shop_no, stock.keeper.empty(), stock.goods.size()));
+            stock.shop = "a:elsewhere";
+            stock.goods = {
+                {.item = ITEM_CHEESE, .price = 9},
+                {.item = 30000},
+                {.item = ITEM_BREAD, .price = -5},
+                {.item = ITEM_PREMIUM_CHICKEN, .price = 99999}
+            };
+            stock.goods.resize(70, {.item = ITEM_BREAD});
+        },
+        0, "test");
+    // Only the goods come back: an item no pack has left out, prices in range, at most 60.
+    const s16       *list = shop::BeginVisit(2);
+    std::vector<int> items;
+    for (int i = 0; i < shop::kMostGoods && list[i] >= 0; i++) {
+        items.push_back(list[i]);
+    }
+    EXPECT_EQ(list[shop::kMostGoods], -1);
+    ASSERT_EQ(items.size(), static_cast<std::size_t>(shop::kMostGoods));
+    EXPECT_EQ(items[0], ITEM_CHEESE);
+    EXPECT_EQ(items[1], ITEM_BREAD);
+    EXPECT_EQ(items[2], ITEM_PREMIUM_CHICKEN);
+    EXPECT_EQ(shop::VisitPrice(ITEM_CHEESE), 9);
+    EXPECT_FALSE(shop::VisitPrice(ITEM_BREAD).has_value());
+    EXPECT_EQ(shop::VisitPrice(ITEM_PREMIUM_CHICKEN), 0x7FFF);
+    shop::EndVisit();
+    ASSERT_EQ(told.size(), 1u);
+    EXPECT_EQ(told[0], std::format("vanilla:ruty 2 false {}", retail.size()));
+    // A save's placeholder for an item no pack has isn't sold.
+    shop::ShopStockHook().Clear();
+    const int orphan = item::OrphanNumber("gone:herb");
+    ASSERT_TRUE(item::IsOrphan(orphan));
+    shop::ShopStockHook().Add([orphan](shop::ShopStock &stock) { stock.goods = {{.item = orphan}, {.item = ITEM_CHEESE}}; }, 0, "orphan");
+    EXPECT_EQ(Visited(2), std::vector<int>{ITEM_CHEESE});
+    // An item twice: the first price given is every copy's, as in a document.
+    shop::ShopStockHook().Clear();
+    shop::ShopStockHook().Add([](shop::ShopStock &stock) { stock.goods = {
+                                                               {.item = ITEM_BREAD},
+                                                               {.item = ITEM_BREAD, .price = 5},
+                                                               {.item = ITEM_BREAD, .price = 8}
+ }; }, 0,
+                              "twice");
+    EXPECT_EQ(Visited(2), (std::vector<int>{ITEM_BREAD, ITEM_BREAD, ITEM_BREAD}));
+    shop::BeginVisit(2);
+    EXPECT_EQ(shop::VisitPrice(ITEM_BREAD), 5);
+    shop::EndVisit();
+    // Without handlers, the documents' list.
+    shop::ShopStockHook().Clear();
+    EXPECT_EQ(Visited(2), retail);
+}
+
+TEST_F(ShopStock, AQuestsShopOfAStockReachesTheHook) {
+    Pack("herbs", "shops/shops.patch.json",
+         Patch({
+             {{"shop", "herbs:stall"}, {"items", {"vanilla:holy_water"}}}
+    }));
+    Order(R"("herbs")");
+    std::vector<std::string> told;
+    shop::ShopStockHook().Add(
+        [&told](shop::ShopStock &stock) {
+            told.push_back(std::format("{} {}", stock.shop, stock.shop_no));
+            stock.goods.push_back({.item = ITEM_BREAD, .price = 3});
+        },
+        0, "test");
+    quest::CustomShop shop;
+    shop.look = 2;
+    shop.stock = "herbs:stall";
+    quest::CustomShopBegin(shop);
+    EXPECT_EQ(GetItemShopList(2)[0], ITEM_HOLY_WATER);
+    EXPECT_EQ(GetItemShopList(2)[1], ITEM_BREAD);
+    EXPECT_EQ(GetItemShopList(2)[2], -1);
+    EXPECT_EQ(shop::VisitPrice(ITEM_BREAD), 3);
+    quest::CustomShopEnd();
+    shop::EndVisit();
+    ASSERT_FALSE(told.empty());
+    EXPECT_EQ(told[0], "herbs:stall -1");
+    // A quest's shop of its own goods doesn't reach it.
+    told.clear();
+    quest::CustomShop own;
+    own.look = 2;
+    own.goods = {
+        {ITEM_CHEESE, 4}
+    };
+    quest::CustomShopBegin(own);
+    EXPECT_EQ(GetItemShopList(2)[0], ITEM_CHEESE);
+    EXPECT_EQ(GetItemShopList(2)[1], -1);
+    quest::CustomShopEnd();
+    EXPECT_TRUE(told.empty());
 }
 
 TEST(ShopBoard, ABoardOfMoreThan20GoodsGrowsInRowsOfFive) {

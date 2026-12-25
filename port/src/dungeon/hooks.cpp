@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "item/framework.hpp"
+#include "item/host.hpp"
 #include "tags/tags.hpp"
 #include "world/ids.hpp"
 
@@ -185,8 +186,8 @@ hooks::Point<ChestFill> &ChestFillHook() {
 void RunChestFill(ChestFill &chest) {
     ChestFill told = chest;
     g_chest_fill.Run(told);
-    // Only the item and the trap come back: an item no pack has leaves the game's, and the trap is one of the game's.
-    if (told.item >= 0 && item::Find(told.item) != nullptr) {
+    // Only the item and the trap come back: an item no pack has (or a save's placeholder for one) leaves the game's, and the trap is one of the game's.
+    if (told.item >= 0 && item::Find(told.item) != nullptr && !item::IsOrphan(told.item)) {
         chest.item = told.item;
     }
     chest.trap = std::clamp(told.trap, 0, kMostTrap);
