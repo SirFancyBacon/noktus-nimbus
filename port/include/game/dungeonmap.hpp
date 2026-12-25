@@ -497,6 +497,13 @@ struct BuiltCell {
 };
 
 /**
+ * vanilla:dungeon.chest_fill on a box buildEventData has filled, before it's set down (floor_no counted from 0, place_atla 0 for the back
+ * floor): runs the handlers, if any, and leaves the item, its box's kind (a weapon's large, the rest small, as the game's lists have
+ * them; the game's own where the item stays) and the trap (a large box's only).
+ */
+void FillChest(int floor_no, int place_atla, int index, float size_roll, int &item_no, int &kind, int &trap_no);
+
+/**
  * How many random floors buildRandomMap has built (their first builds): changes with each new floor, as the seed may not, a pack's rule
  * giving floors one seed.
  */

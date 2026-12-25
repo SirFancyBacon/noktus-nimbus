@@ -253,6 +253,12 @@ void GetPieroItem(int map_no, int ura_dungeon, int *item0, int *item1);
 int PresetSmallItemNo_Get(int map_no, int floor_no, int special, int small);
 
 /**
+ * Whether a box of the size draws the item: a large box weapons, a small box the rest. Retail tells them by number; a custom
+ * item by its kind.
+ */
+bool BoxDraws(int item_no, bool small);
+
+/**
  * One box of a map part where an item can be put down, as two corners at a
  * tenth of world scale.
  */

@@ -46,4 +46,41 @@ hooks::Event<FloorGenerated> &FloorGeneratedHook();
 
 void FloorWasGenerated(const FloorGenerated &floor);
 
+/**
+ * vanilla:dungeon.chest_fill: a treasure box the game has filled on a random floor (CDungeonMap::buildEventData), after all of its
+ * draws (its size, its item, its trap, and the Map and Magical Crystal the floor's first two boxes are given) and before it's set
+ * down. Handlers may change the item and the trap; the box's size follows the item, as the game's lists do: a weapon's is large,
+ * the rest small, and only a large box has a trap.
+ */
+struct ChestFill {
+    /** The dungeon, numbered as selectMapNo numbers them. */
+    int dungeon = -1;
+    /** The floor, counted from 1. */
+    int floor = 0;
+    /** On the back floor; otherwise the floor itself. The declaration's side: front or back. */
+    bool back = false;
+    /** The box's place among the floor's boxes, from 0. */
+    int index = 0;
+    /** The game's roll for its size, 0 to 100: 88 or more gives a large box, from the third box on. */
+    float size_roll = -1.0f;
+    /** A large box (a weapon's); otherwise small. The declaration's size: small or large. A rule's item changes it with the item,
+        for the rules after it; the game works the size out again from the item handlers leave. */
+    bool large = false;
+    /** The Map or the Magical Crystal the game gives the floor's first two boxes; otherwise drawn from the list. The declaration's
+        source: drawn or given. */
+    bool given = false;
+    /** The item in it: what handlers change (any item a pack has; never none, as a box is always filled). */
+    int item = -1;
+    /** Its trap: what handlers change, 0 none or the game's traps 1 to 5; a small box has none. */
+    int trap = 0;
+};
+
+hooks::Point<ChestFill> &ChestFillHook();
+
+/**
+ * Runs the handlers on a filled box and checks what they leave: an item no pack has leaves the game's; the trap 0 to 5. The box's
+ * size and whether it keeps the trap are the caller's to work out from the item.
+ */
+void RunChestFill(ChestFill &chest);
+
 } // namespace dc::dungeon

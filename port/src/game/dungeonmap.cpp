@@ -2378,6 +2378,36 @@ int CDungeonMap::SetTreasureBox(float *pos, int item_no, int kind, int trap_no) 
     return event_no;
 }
 
+void FillChest(int floor_no, int place_atla, int index, float size_roll, int &item_no, int &kind, int &trap_no) {
+    if (!dungeon::ChestFillHook().Active()) {
+        return;
+    }
+
+    dungeon::ChestFill chest{.dungeon = selectMapNo,
+                             .floor = floor_no + 1,
+                             .back = place_atla == 0,
+                             .index = index,
+                             .size_roll = size_roll,
+                             .large = kind == TREASURE_BOX_LARGE,
+                             .given = place_atla != 0 && index < 2, // the Map and the Magical Crystal, set after the draw
+                             .item = item_no,
+                             .trap = trap_no};
+    const int          chest_item = item_no;
+    dungeon::RunChestFill(chest);
+
+    if (chest.item != item_no) {
+        item_no = chest.item;
+        kind = BoxDraws(item_no, false) ? TREASURE_BOX_LARGE : TREASURE_BOX_SMALL;
+    }
+
+    const int game_trap = trap_no;
+    trap_no = kind == TREASURE_BOX_LARGE ? chest.trap : 0;
+
+    if (chest.item != chest_item || trap_no != game_trap) {
+        std::println("box {} holds {} with trap {} (the game's {} with trap {})", index, item_no, trap_no, chest_item, game_trap);
+    }
+}
+
 void CDungeonMap::buildEventData(int floor_no, int enabled, int place_atla) {
     float box_pos[4];
     float object_pos[4];
@@ -2420,7 +2450,9 @@ void CDungeonMap::buildEventData(int floor_no, int enabled, int place_atla) {
         }
 
         if (valid != 0) {
-            if ((100.0f * static_cast<float>(rand())) / 2147483648.0f >= 88.0f && object_count >= 2) {
+            const float size_roll = (100.0f * static_cast<float>(rand())) / 2147483648.0f;
+
+            if (size_roll >= 88.0f && object_count >= 2) {
                 int item_no = PresetSmallItemNo_Get(selectMapNo, floor_no, special, 0);
 
                 if (item_no != -1) {
@@ -2430,7 +2462,9 @@ void CDungeonMap::buildEventData(int floor_no, int enabled, int place_atla) {
                         trap_no = 1;
                     }
 
-                    this->SetTreasureBox(box_pos, item_no, TREASURE_BOX_LARGE, trap_no);
+                    int kind = TREASURE_BOX_LARGE;
+                    FillChest(floor_no, place_atla, object_count, size_roll, item_no, kind, trap_no);
+                    this->SetTreasureBox(box_pos, item_no, kind, trap_no);
                     object_count++;
                 }
             } else {
@@ -2447,7 +2481,10 @@ void CDungeonMap::buildEventData(int floor_no, int enabled, int place_atla) {
                 }
 
                 if (item_no != -1) {
-                    this->SetTreasureBox(box_pos, item_no, TREASURE_BOX_SMALL, 0);
+                    int kind = TREASURE_BOX_SMALL;
+                    int trap_no = 0;
+                    FillChest(floor_no, place_atla, object_count, size_roll, item_no, kind, trap_no);
+                    this->SetTreasureBox(box_pos, item_no, kind, trap_no);
                     object_count++;
                 }
             }

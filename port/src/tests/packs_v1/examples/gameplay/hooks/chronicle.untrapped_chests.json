@@ -1,0 +1,8 @@
+{
+  "schema_version": 2,
+  "kind": "hook_rule",
+  "id": "chronicle:untrapped_chests",
+  "hook": "vanilla:dungeon.chest_fill",
+  "if": { "size": "large", "side": "front", "source": "drawn" },
+  "set": { "trap": 0 }
+}

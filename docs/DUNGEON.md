@@ -53,6 +53,9 @@ its list. Where items may lie on each map part, and how many floors a dungeon ha
 The draws are retail's, random number for random number (`DungeonLoot.WithoutPacksBoxesAndTheClownDrawAsRetailDid`),
 except that a clown list a pack makes all but impossible stops after as many tries as a box gets.
 
+A pack's hook rule can change what each box holds and its trap once the game has filled it (`vanilla:dungeon.chest_fill`,
+docs/HOOKS.md).
+
 ## Floor select
 
 The floor select is drawn on the UI framework (docs/UI_FRAMEWORK.md) as retail drew it, and takes the

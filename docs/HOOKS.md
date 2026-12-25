@@ -64,6 +64,7 @@ it came in. `tools/datapacks/hooks.json` is that file, kept in step by a test; t
 | `vanilla:combat.monster_damage` | value | every hit on a monster, after the game's formula (`CMonstorUnit::CheckDmg`), before it's rounded up and taken from its HP | `character` (`toan` to `osmond`, or `item` for a thrown item's hit), `weapon` (the character's weapon's ID, or a tag), `element` (`fire`, `ice`, `thunder`, `wind`, `holy`, `none`), `species` (the monster's ID, or a tag), `hp`, `max_hp`, `damage` | `damage`, never below 0 |
 | `vanilla:combat.monster_killed` | event, cancellable | a monster's HP has come to 0, by a hit (`CMonstorUnit::CheckDmg`) or its poison, before the game counts the kill and runs its death program; after handlers hear it once counted | `slot` (0 to 15), `source` (`hit` or `poison`), `character` (`toan` to `osmond`, `item`, or `none` for poison), `weapon`, `element`, `species`, `max_hp`, `overkill` (how much more the blow did than the HP left), `hp` | before: `hp`, the HP a cancelled kill leaves (1 to `max_hp`; 1 if not given) |
 | `vanilla:dungeon.floor_generating` | value | a random floor about to be built (`CDungeonMap::buildRandomMap`), after the game has drawn its seed and before it seeds the random numbers with it | `dungeon` (its ID), `floor` (from 1), `seed` (the game's, 0 to 21,474) | `seed`, rounded, 0 to 2,147,483,647 |
+| `vanilla:dungeon.chest_fill` | value | each treasure box the game fills on a random floor (`CDungeonMap::buildEventData`), after all its draws and before it's set down | `dungeon`, `floor`, `side` (`front` or `back`), `index` (the box's place among the floor's, from 0), `size_roll` (0 to 100), `size` (`small` or `large`), `source` (`drawn`, or `given`: the Map and the Magical Crystal), `item` (an item's ID, or a tag), `trap` (0 none, 1 to 5) | `item` (any item; never none), `trap` (0 to 5) |
 | `vanilla:dungeon.floor_generated` | event, a notice | a random floor and its back floor built (`BtCleatRandomMap`), each told once, the floor first | `dungeon`, `floor`, `side` (`front` or `back`), `seed`, `rooms`, `boxes`, `atla`, `gate_key` (the item that opens its gate) | none |
 | `vanilla:enemy.drops` | value | a death of a monster that can drop, after all the game's drop rolls and before anything is placed (`CMonstorUnit::Step`) | `slot`, `species`, `character` (who the game credits with the kill: `toan` to `osmond`, or `item`), `weapon`, `drop` (what the game dropped: `none`, `key`, `rare`, `attachment`, `money`), `rare_roll`, `attachment_roll`, `attachment_pick_roll`, `money_roll` (0 to 100; -1 for a roll the game didn't make), `item` (an item's ID, a tag, or `none`), `money` | `item` (any item, or `none`), `money` (rounded, 0 to 65,535) |
 
@@ -90,6 +91,13 @@ drops before this, and isn't the hook's. `character` is the game's record of the
 the floor (one of 16), which it never clears, across floors, dungeons and loads: a poison kill keeps an earlier kill's record
 (Toan's where no blow has killed there yet), and an attachment drops only where that record is a thrown item's. `weapon` is that character's weapon as the death ends, not
 necessarily the blow's.
+
+`chest_fill` notes: the game draws each box's size (a roll of 88 or more, from the third box on, gives a large one), then its
+item from the floor's list for that size (docs/DUNGEON.md, "Loot"), then a large box's trap; the floor's first two boxes are
+then given the Map and the Magical Crystal (the back floor's aren't), which a rule leaves alone by matching `source` `drawn`. The hook comes after all of that, so every later draw
+stays the game's. The box's size follows the item, as the lists have it: a weapon given to a small box makes it large, and any
+other item makes a large box small, at once for the rules after it, which match the box it will be. Only a large box keeps a trap; a small box made large has none unless a handler gives one.
+A box always holds an item, as the game builds a floor until its boxes are placed, so `none` is refused.
 
 `floor_generating` notes: the game still draws its own seed first, so the random numbers after the floor are the given seed's,
 as they are the game's. Only random floors reach it, once each: their back floor goes on from the same seed. A seed builds the

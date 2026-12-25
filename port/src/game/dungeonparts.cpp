@@ -1710,15 +1710,6 @@ int TurnDownChance(int dungeon, int item_no) {
     return rate;
 }
 
-// Whether a box of the size draws the item: a large box weapons, a small box the rest. Retail tells
-// them by number; a custom item by its kind.
-bool BoxDraws(int item_no, bool small) {
-    if (item_no >= item::kCustomFirst) {
-        return (item::KindOf(item_no) == item::Kind::Weapon) != small;
-    }
-    return small ? item_no >= ITEM_ATTACH_START && item_no < ITEM_WEAPON_START : item_no >= ITEM_WEAPON_START;
-}
-
 /* Draws candidates until one passes its turn-down chance, or returns -1 once the tries run out. */
 int DrawCandidate(const std::vector<int> &candidates, int dungeon) {
     const int count = static_cast<int>(candidates.size());
@@ -1754,6 +1745,13 @@ int DrawCandidate(const std::vector<int> &candidates, int dungeon) {
 }
 
 } // namespace
+
+bool BoxDraws(int item_no, bool small) {
+    if (item_no >= item::kCustomFirst) {
+        return (item::KindOf(item_no) == item::Kind::Weapon) != small;
+    }
+    return small ? item_no >= ITEM_ATTACH_START && item_no < ITEM_WEAPON_START : item_no >= ITEM_WEAPON_START;
+}
 
 /* The chance out of a hundred that each item is turned down when a treasure box draws it comes from
    the dungeon's loot, which GetPieroItem also reads for the clown's offers. */

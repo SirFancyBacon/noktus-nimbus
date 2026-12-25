@@ -44,6 +44,29 @@
     },
     {
       "cancellable": false,
+      "id": "vanilla:dungeon.chest_fill",
+      "input": {
+        "dungeon": "dungeon",
+        "floor": "number",
+        "index": "number",
+        "item": "item",
+        "side": "floor_side",
+        "size": "box_size",
+        "size_roll": "number",
+        "source": "box_source",
+        "trap": "number"
+      },
+      "kind": "value",
+      "output": {
+        "item": "item",
+        "trap": "number"
+      },
+      "phase": "simulation",
+      "since": "1.0.0",
+      "summary": "A treasure box the game has filled on a random floor, after all its draws and before it's set down: the item (any item; a weapon's box is large, the rest small) and the trap (0 none, 1 to 5; only a large box keeps one)."
+    },
+    {
+      "cancellable": false,
       "id": "vanilla:dungeon.floor_generated",
       "input": {
         "atla": "number",

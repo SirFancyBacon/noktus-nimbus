@@ -23,6 +23,7 @@
       "description": "Which value hook (tools/datapacks/hooks.json, darkcloud --dump-hooks); an event takes no rules.",
       "enum": [
         "vanilla:combat.monster_damage",
+        "vanilla:dungeon.chest_fill",
         "vanilla:dungeon.floor_generating",
         "vanilla:enemy.drops"
       ]
@@ -211,6 +212,175 @@
             "propertyNames": {
               "enum": [
                 "damage"
+              ]
+            },
+            "additionalProperties": {
+              "type": "number"
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "hook": {
+            "const": "vanilla:dungeon.chest_fill"
+          }
+        },
+        "required": [
+          "hook"
+        ]
+      },
+      "then": {
+        "properties": {
+          "if": {
+            "type": "object",
+            "properties": {
+              "dungeon": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "vanilla:divine_beast_cave",
+                      "vanilla:wise_owl_forest",
+                      "vanilla:shipwreck",
+                      "vanilla:sun_and_moon_temple",
+                      "vanilla:moon_sea",
+                      "vanilla:gallery_of_time",
+                      "vanilla:demon_shaft"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "enum": [
+                        "vanilla:divine_beast_cave",
+                        "vanilla:wise_owl_forest",
+                        "vanilla:shipwreck",
+                        "vanilla:sun_and_moon_temple",
+                        "vanilla:moon_sea",
+                        "vanilla:gallery_of_time",
+                        "vanilla:demon_shaft"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "item": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/item_or_tag"
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "$ref": "#/$defs/item_or_tag"
+                    }
+                  }
+                ]
+              },
+              "side": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "front",
+                      "back"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "enum": [
+                        "front",
+                        "back"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "size": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "small",
+                      "large"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "enum": [
+                        "small",
+                        "large"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "source": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "drawn",
+                      "given"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "enum": [
+                        "drawn",
+                        "given"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "set": {
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": {
+              "enum": [
+                "item",
+                "trap"
+              ]
+            },
+            "properties": {
+              "item": {
+                "description": "An item's ID.",
+                "$ref": "#/$defs/item_id"
+              },
+              "trap": {
+                "type": "number"
+              }
+            }
+          },
+          "multiply": {
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": {
+              "enum": [
+                "trap"
+              ]
+            },
+            "additionalProperties": {
+              "type": "number"
+            }
+          },
+          "add": {
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": {
+              "enum": [
+                "trap"
               ]
             },
             "additionalProperties": {

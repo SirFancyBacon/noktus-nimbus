@@ -888,7 +888,7 @@ def cross_checks(path, kind, document, world):
         # set gives an item's ID where the output takes one: an item nothing loaded has refuses the rule (hooks::Point::Compile).
         outputs = declared.get("output", {})
         for field, value in (document.get("set") or {}).items() if isinstance(document.get("set"), dict) else []:
-            if outputs.get(field) == "item_or_none" and isinstance(value, str) and value != "none":
+            if outputs.get(field) in ("item", "item_or_none") and isinstance(value, str) and value != "none":
                 item(value, f"$.set.{field}")
     elif kind == "tag":
         ident, of = document.get("id"), document.get("of")

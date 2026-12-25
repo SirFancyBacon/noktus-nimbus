@@ -14,7 +14,9 @@
 #include <vector>
 
 #include "combat/hooks.hpp"
+#include "dun/gameloop.hpp"
 #include "dungeon/hooks.hpp"
+#include "dungeonmap.hpp"
 #include "enemies/species.hpp"
 #include "hooks/hooks.hpp"
 #include "item/framework.hpp"
@@ -77,6 +79,7 @@ protected:
         combat::EnemyDropsHook().Clear();
         dungeon::FloorGeneratingHook().Clear();
         dungeon::FloorGeneratedHook().Clear();
+        dungeon::ChestFillHook().Clear();
         quest::Clear();
         quest::SetGame(nullptr);
         datapacks::Clear();
@@ -751,6 +754,134 @@ TEST_F(HookRules, ARulePinsAFloorsSeed) {
     floor = {.dungeon = 4, .floor = 3, .seed = 100};
     dungeon::RunFloorGenerating(floor);
     EXPECT_EQ(floor.seed, 4243);
+}
+
+TEST_F(HookRules, ChestFillKeepsARealItemAndTheBoxFollowsIt) {
+    Load({});
+
+    struct Cleared {
+        ~Cleared() { dungeon::ChestFillHook().Clear(); }
+    } cleared;
+
+    dungeon::ChestFill to;
+    // The handler gives a whole context: only the item and the trap come back, an item no pack has (or none) leaving the game's.
+    dungeon::ChestFillHook().Add([&to](dungeon::ChestFill &chest) { chest = to; }, 0, "test");
+    to = {.dungeon = 3, .floor = 9, .back = true, .index = 7, .large = true, .item = 30000, .trap = 9};
+    dungeon::ChestFill chest{.dungeon = 1, .floor = 2, .index = 3, .item = game::ITEM_BREAD};
+    dungeon::RunChestFill(chest);
+    EXPECT_EQ(chest.item, game::ITEM_BREAD);
+    EXPECT_EQ(chest.trap, 5);
+    EXPECT_EQ(chest.dungeon, 1);
+    EXPECT_FALSE(chest.large);
+    to = {.item = -1, .trap = -2};
+    dungeon::RunChestFill(chest);
+    EXPECT_EQ(chest.item, game::ITEM_BREAD);
+    EXPECT_EQ(chest.trap, 0);
+
+    // The game's box: a weapon given to a small box makes it large, keeping the trap given; a large box given bread is small,
+    // without its trap; an item kept keeps the game's size.
+    int item = game::ITEM_BREAD;
+    int kind = game::TREASURE_BOX_SMALL;
+    int trap = 0;
+    to = {.item = game::ITEM_WEAPON_DAGGER, .trap = 3};
+    game::FillChest(1, 1, 3, 40.0f, item, kind, trap);
+    EXPECT_EQ(item, game::ITEM_WEAPON_DAGGER);
+    EXPECT_EQ(kind, game::TREASURE_BOX_LARGE);
+    EXPECT_EQ(trap, 3);
+    to = {.item = game::ITEM_BREAD, .trap = 3};
+    game::FillChest(1, 1, 3, 90.0f, item, kind, trap);
+    EXPECT_EQ(kind, game::TREASURE_BOX_SMALL);
+    EXPECT_EQ(trap, 0);
+    to = {.item = game::ITEM_BREAD, .trap = 4};
+    game::FillChest(1, 1, 3, 40.0f, item, kind, trap);
+    EXPECT_EQ(kind, game::TREASURE_BOX_SMALL) << "the game's size where the item stays";
+    EXPECT_EQ(trap, 0);
+    // A weapon for another weapon: the box stays large and keeps the trap given.
+    item = game::ITEM_WEAPON_DAGGER;
+    kind = game::TREASURE_BOX_LARGE;
+    trap = 2;
+    to = {.item = game::ITEM_WEAPON_BASELARD, .trap = 3};
+    game::FillChest(1, 1, 3, 90.0f, item, kind, trap);
+    EXPECT_EQ(item, game::ITEM_WEAPON_BASELARD);
+    EXPECT_EQ(kind, game::TREASURE_BOX_LARGE);
+    EXPECT_EQ(trap, 3);
+    // What the handlers are told of the box: the floor's first two are the Map and the Crystal the game gives (front floor only),
+    // the floor counted from 1.
+    dungeon::ChestFillHook().Clear();
+    std::vector<std::string> told;
+    dungeon::ChestFillHook().Add(
+        [&told](dungeon::ChestFill &chest) { told.push_back(std::format("{} {} {} {} {}", chest.floor, chest.back, chest.index, chest.given, chest.large)); }, 0,
+        "told");
+    for (const auto &[place_atla, index] : {
+             std::pair{1, 0},
+             std::pair{1, 1},
+             std::pair{1, 2},
+             std::pair{0, 0}
+    }) {
+        item = game::ITEM_BREAD;
+        kind = game::TREASURE_BOX_SMALL;
+        trap = 0;
+        game::FillChest(4, place_atla, index, 10.0f, item, kind, trap);
+    }
+    EXPECT_EQ(told, (std::vector<std::string>{"5 false 0 true false", "5 false 1 true false", "5 false 2 false false", "5 true 0 false false"}));
+    // Without handlers, nothing changes.
+    dungeon::ChestFillHook().Clear();
+    item = game::ITEM_WEAPON_DAGGER;
+    kind = game::TREASURE_BOX_LARGE;
+    trap = 2;
+    game::FillChest(1, 1, 3, 90.0f, item, kind, trap);
+    EXPECT_EQ(item, game::ITEM_WEAPON_DAGGER);
+    EXPECT_EQ(kind, game::TREASURE_BOX_LARGE);
+    EXPECT_EQ(trap, 2);
+}
+
+TEST_F(HookRules, ARuleFillsTheBoxes) {
+    auto chest_rule = [](const std::string &id, nlohmann::json body) {
+        body["hook"] = "vanilla:dungeon.chest_fill";
+        return Rule(id, std::move(body));
+    };
+    Write("a", "hooks/a.no_traps.json", chest_rule("a:no_traps", {
+                                                                     {"if",  {{"size", "large"}}},
+                                                                     {"set", {{"trap", 0}}      }
+    }));
+    Write("a", "hooks/a.bread_behind.json", chest_rule("a:bread_behind", {
+                                                                             {"if",  {{"side", "back"}, {"dungeon", "vanilla:shipwreck"}}},
+                                                                             {"set", {{"item", "vanilla:bread"}}                         }
+    }));
+    Write("a", "hooks/a.cheese.json", chest_rule("a:cheese", {
+                                                                 {"if",  {{"size", "small"}, {"source", "drawn"}}},
+                                                                 {"set", {{"item", "vanilla:cheese"}}            }
+    }));
+    Write("b", "hooks/b.empty.json", chest_rule("b:empty", {
+                                                               {"set", {{"item", "none"}}}
+    }));
+    Write("b", "hooks/b.huge.json", chest_rule("b:huge", {
+                                                             {"if",  {{"size", "huge"}}},
+                                                             {"set", {{"trap", 1}}     }
+    }));
+    Load({"a", "b"});
+    ASSERT_TRUE(dungeon::ChestFillHook().Active());
+    const std::vector<mod_report::Entry> problems = Problems();
+    EXPECT_EQ(problems.size(), 2u);
+    EXPECT_TRUE(std::ranges::any_of(problems, [](const mod_report::Entry &entry) { return entry.message.contains("none is not a value item holds"); }));
+    EXPECT_TRUE(std::ranges::any_of(problems, [](const mod_report::Entry &entry) { return entry.message.contains("is not a value size holds"); }));
+    // The shipwreck's back floor: bread in the large box makes it small for the rules after, so the small boxes' cheese takes it
+    // and the large boxes' trap rule doesn't (its trap goes with the large box, as FillChest drops a small box's).
+    dungeon::ChestFill chest{.dungeon = 2, .floor = 4, .back = true, .large = true, .item = game::ITEM_WEAPON_DAGGER, .trap = 4};
+    dungeon::RunChestFill(chest);
+    EXPECT_EQ(chest.item, game::ITEM_CHEESE);
+    EXPECT_EQ(chest.trap, 4);
+    chest = {.dungeon = 2, .floor = 4, .back = false, .large = true, .item = game::ITEM_WEAPON_DAGGER, .trap = 4};
+    dungeon::RunChestFill(chest);
+    EXPECT_EQ(chest.trap, 0);
+    EXPECT_EQ(chest.item, game::ITEM_WEAPON_DAGGER);
+    // A small box drawn: cheese; the Map the game gives the first: kept.
+    chest = {.dungeon = 0, .floor = 1, .item = game::ITEM_BREAD};
+    dungeon::RunChestFill(chest);
+    EXPECT_EQ(chest.item, game::ITEM_CHEESE);
+    chest = {.dungeon = 0, .floor = 1, .given = true, .item = game::ITEM_MAP};
+    dungeon::RunChestFill(chest);
+    EXPECT_EQ(chest.item, game::ITEM_MAP);
 }
 
 } // namespace dc::test

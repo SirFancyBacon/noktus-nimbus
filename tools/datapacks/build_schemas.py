@@ -2101,11 +2101,15 @@ HOOK_MATCH = {
     "item_or_none": {"anyOf": [{"$ref": "#/$defs/item_or_tag"}, {"const": "none"}]},
     "drop_kind": {"enum": ["none", "key", "rare", "attachment", "money"]},
     "dungeon": {"enum": DUNGEON_IDS},
+    "floor_side": {"enum": ["front", "back"]},
+    "box_size": {"enum": ["small", "large"]},
+    "box_source": {"enum": ["drawn", "given"]},
 }
 # What set gives each kind of output; multiply and add take only numbers (hooks::Point::Compile).
 HOOK_SET = {
     "number": {"type": "number"},
     "item_or_none": {"description": "An item's ID, or none.", "anyOf": [{"$ref": "#/$defs/item_id"}, {"const": "none"}]},
+    "item": {"description": "An item's ID.", "$ref": "#/$defs/item_id"},
 }
 HOOK_DEFS = {
     **WORLD_DEFS,
