@@ -128,6 +128,7 @@ CASES = [
     ("hook_rule-output", "hook_rule", f"{EX}/gameplay/hooks/chronicle.holy_vs_undead.json", "chronicle.holy_vs_undead.json", setin(["multiply", "hp"], 2), "is not one of ['damage']"),
     ("hook_rule-nothing", "hook_rule", f"{EX}/gameplay/hooks/chronicle.holy_vs_undead.json", "chronicle.holy_vs_undead.json", lambda d: d.pop("multiply"), "needs one of set, multiply, add"),
     ("hook_rule-species", "hook_rule", f"{EX}/gameplay/hooks/chronicle.holy_vs_undead.json", "chronicle.holy_vs_undead.json", setin(["if", "species", 1], "#chronicle:ghosts"), "no tag of monsters is called #chronicle:ghosts", True),
+    ("hook_rule-event", "hook_rule", f"{EX}/gameplay/hooks/chronicle.holy_vs_undead.json", "chronicle.holy_vs_undead.json", apply(setin(["hook"], "vanilla:combat.monster_killed"), lambda d: d.pop("if")), "is not one of"),
     ("hook_rule-not-weapon", "hook_rule", f"{EX}/gameplay/hooks/chronicle.holy_vs_undead.json", "chronicle.holy_vs_undead.json", setin(["if", "weapon"], "vanilla:bread"), "vanilla:bread is not a weapon", True),
     # fishing
     ("fish-id", "fish", f"{GAME}/fishing/fish.json", "fish.json", setin(["fish", 3, "id"], "vanilla:fish_4"), "must be vanilla:fish_3"),
@@ -164,6 +165,9 @@ CASES = [
     ("quest-condition", "quest", f"{EF}/gameplay/quests/rutys_rods.json", "rutys_rods.json", text_edit('{ "caught_a_fish": true }', '{ "caught_a_fish": true, "game_flag": 3 }'), "has too many properties"),
     ("quest-item", "quest", f"{EF}/gameplay/quests/rutys_rods.json", "rutys_rods.json", text_edit('"give_item": "chronicle:sea_rod"', '"give_item": "chronicle:sea_rodd"'), "no item is called chronicle:sea_rodd", True),
     ("quest-missing-stages", "quest", f"{GAME}/quests/carls_slingshot.json", "carls_slingshot.json", setin(["stages"], None), "'stages' is required"),
+    ("quest-kills-bait", "quest", f"{EX}/gameplay/quests/chronicle.bait_shop.json", "chronicle.bait_shop.json", lambda d: d.setdefault("counters", []).append({"count": "monsters_killed", "var": "bats", "species": "vanilla:cave_bat", "bait": "vanilla:bread"}), "monsters_killed counts by species alone"),
+    ("quest-kills-species", "quest", f"{EX}/gameplay/quests/chronicle.bait_shop.json", "chronicle.bait_shop.json", lambda d: d.setdefault("counters", []).append({"count": "monsters_killed", "var": "bats", "species": "vanilla:fish_3"}), "\"vanilla:fish_3\" is not one of the"),
+    ("quest-kills-tag", "quest", f"{EX}/gameplay/quests/chronicle.bait_shop.json", "chronicle.bait_shop.json", lambda d: d.setdefault("counters", []).append({"count": "monsters_killed", "var": "ghosts", "species": ["#chronicle:undead", "#chronicle:ghosts"]}), "no tag of monsters is called #chronicle:ghosts", True),
     ("quest-counter", "quest", f"{EF}/gameplay/quests/rutys_rods.json", "rutys_rods.json", lambda d: d["counters"][0].update(min_size=10), "fish_species counts by species alone"),
     # georama
     ("georama_parts-range", "georama_parts", f"{EX}/gameplay/georama/parts.json", "parts.json", setin(["towns", 0, "parts", 0, "part"], 24), "24 is greater than the maximum of 23"),

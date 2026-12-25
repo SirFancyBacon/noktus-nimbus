@@ -13,12 +13,14 @@
 #include <vector>
 
 #include "combat/hooks.hpp"
+#include "enemies/species.hpp"
 #include "hooks/hooks.hpp"
 #include "item/framework.hpp"
 #include "item/host.hpp"
 #include "itemdata.hpp"
 #include "platform/datapacks.hpp"
 #include "platform/mod_report.hpp"
+#include "quest/documents.hpp"
 #include "quest/framework.hpp"
 #include "tags/tags.hpp"
 #include "tests/platform_fixture.hpp"
@@ -69,6 +71,8 @@ protected:
     }
 
     void TearDown() override {
+        combat::MonsterKilledHook().Clear();
+        quest::Clear();
         quest::SetGame(nullptr);
         datapacks::Clear();
         hooks::LoadRules();
@@ -347,6 +351,138 @@ TEST_F(HookRules, ALaterPacksFileOfARuleReplacesTheEarliers) {
     // Without the packs, no rule and retail's damage.
     Load({});
     EXPECT_FALSE(combat::MonsterDamageHook().Active());
+}
+
+TEST(Hooks, MonsterKilledGoesAheadUnlessTheLastWordCancels) {
+    mod_report::Clear();
+    hooks::Event<combat::MonsterKilled> &hook = combat::MonsterKilledHook();
+    ASSERT_FALSE(hook.Active()) << "no handler: the one branch";
+
+    // Its handlers hold this test's locals: taken away however the test ends.
+    struct Cleared {
+        ~Cleared() { combat::MonsterKilledHook().Clear(); }
+    } cleared;
+
+    std::vector<std::string> heard;
+    hook.AddBefore(
+        [&](combat::MonsterKilled &kill) {
+            heard.push_back("first");
+            kill.cancelled = true;
+            kill.hp = 500;
+            // Not outputs: the game keeps its own.
+            kill.max_hp = 9999;
+            kill.species = 7;
+        },
+        5, "first");
+    hook.AddBefore([](combat::MonsterKilled &) { throw std::runtime_error("broken"); }, 3, "broken");
+    hook.AddAfter([&](const combat::MonsterKilled &kill) { heard.push_back(std::format("after {}", kill.hp)); }, 0, "after");
+    hook.AddCancelled([&](const combat::MonsterKilled &kill) { heard.push_back(std::format("cancelled {} species {}", kill.hp, kill.species)); }, 0, "cancelled");
+    ASSERT_TRUE(hook.Active());
+
+    // Cancelled: it keeps the HP it was given, no more than its real most; the cancelled handlers hear it as the game has it, the
+    // after ones don't.
+    combat::MonsterKilled kill{.slot = 3, .species = 0, .max_hp = 120, .overkill = 9};
+    EXPECT_FALSE(combat::MonsterKillGoesAhead(kill));
+    EXPECT_EQ(kill.hp, 120);
+    EXPECT_EQ(heard, (std::vector<std::string>{"first", "cancelled 120 species 0"}));
+    EXPECT_EQ(kill.max_hp, 120);
+    EXPECT_EQ(kill.species, 0);
+    ASSERT_EQ(Problems().size(), 1u) << "the broken handler is switched off and reported";
+    EXPECT_NE(Problems()[0].message.find("broken"), std::string::npos);
+
+    // A cancel that gives no HP leaves it 1.
+    heard.clear();
+    hook.AddBefore([](combat::MonsterKilled &kill) { kill.hp = 0; }, 4, "no hp");
+    kill = {.max_hp = 120};
+    EXPECT_FALSE(combat::MonsterKillGoesAhead(kill));
+    EXPECT_EQ(kill.hp, 1);
+
+    // A later handler may undo the cancel: the kill goes ahead with 0 HP, and the after handlers hear it once it's counted.
+    heard.clear();
+    hook.AddBefore([](combat::MonsterKilled &kill) { kill.cancelled = false; }, -1, "undo");
+    kill = {.max_hp = 120};
+    EXPECT_TRUE(combat::MonsterKillGoesAhead(kill));
+    EXPECT_EQ(kill.hp, 0);
+    combat::MonsterWasKilled(kill);
+    EXPECT_EQ(heard, (std::vector<std::string>{"first", "after 0"}));
+    hook.Clear();
+    EXPECT_FALSE(hook.Active());
+    mod_report::Clear();
+}
+
+TEST_F(HookRules, AnEventTakesNoRules) {
+    Write("a", "hooks/a.spare.json", Rule("a:spare", {
+                                                         {"hook", "vanilla:combat.monster_killed"},
+                                                         {"set",  {{"hp", 1}}                    }
+    }));
+    // An if naming a tag is refused for the same reason, not for its field.
+    Write("a", "hooks/a.spare_undead.json",
+          Rule("a:spare_undead", {
+                                     {"hook", "vanilla:combat.monster_killed"},
+                                     {"if",   {{"species", "#a:undead"}}     },
+                                     {"set",  {{"hp", 1}}                    }
+    }));
+    Load({"a"});
+    ASSERT_EQ(Problems().size(), 2u);
+    for (const mod_report::Entry &problem : Problems()) {
+        EXPECT_NE(problem.message.find("is an event, and rules adjust only value hooks"), std::string::npos) << problem.message;
+    }
+    EXPECT_FALSE(combat::MonsterKilledHook().Active());
+}
+
+TEST_F(HookRules, AQuestCountsTheKillsItAsksFor) {
+    Write("a", "tags/test.bats.json", {
+                                          {"schema_version", 2                   },
+                                          {"kind",           "tag"               },
+                                          {"id",             "test:bats"         },
+                                          {"of",             "monster"           },
+                                          {"values",         {"vanilla:cave_bat"}}
+    });
+    Load({"a"});
+    quest::RegisterDocument(nlohmann::json::parse(R"({
+        "schema_version": 2, "kind": "quest", "id": "test:hunt", "stages": ["hunting", "done"],
+        "counters": [
+            { "count": "monsters_killed", "var": "bats", "species": "#test:bats", "while_at": ["hunting"] },
+            { "count": "monsters_killed", "var": "skeletons", "species": ["vanilla:skeleton_soldier"] },
+            { "count": "monsters_killed", "var": "all" }
+        ]
+    })"));
+    const int bat = enemies::SpeciesEntry("vanilla:cave_bat");
+    const int skeleton = enemies::SpeciesEntry("vanilla:skeleton_soldier");
+    ASSERT_GE(bat, 0);
+    ASSERT_GE(skeleton, 0);
+    combat::MonsterWasKilled({.species = bat});
+    combat::MonsterWasKilled({.species = bat});
+    combat::MonsterWasKilled({.species = skeleton});
+    combat::MonsterWasKilled({.species = -1});
+    const auto var = [](const std::string &name) {
+        const quest::Progress *progress = quest::FindProgress("test:hunt");
+        return progress != nullptr && progress->vars.contains(name) ? progress->vars.at(name) : 0;
+    };
+    EXPECT_EQ(var("bats"), 2);
+    EXPECT_EQ(var("skeletons"), 1);
+    EXPECT_EQ(var("all"), 4);
+    // while_at: none counted once the quest has moved on.
+    ASSERT_TRUE(quest::ChangeStage("test:hunt", "done"));
+    combat::MonsterWasKilled({.species = bat});
+    EXPECT_EQ(var("bats"), 2);
+    EXPECT_EQ(var("all"), 5);
+
+    // A species the game lacks, a tag of no monsters, and a fishing field refuse the document.
+    for (const char *counter : {R"({ "count": "monsters_killed", "var": "x", "species": "vanilla:fish_3" })",
+                                R"({ "count": "monsters_killed", "var": "x", "species": "#test:ghosts" })",
+                                R"({ "count": "monsters_killed", "var": "x", "bait": "vanilla:bread" })"}) {
+        nlohmann::json document = {
+            {"schema_version", 2                               },
+            {"kind",           "quest"                         },
+            {"id",             "test:bad"                      },
+            {"stages",         {"a"}                           },
+            {"counters",       {nlohmann::json::parse(counter)}}
+        };
+        EXPECT_THROW(quest::RegisterDocument(document), std::runtime_error) << counter;
+    }
+    combat::MonsterKilledHook().Clear();
+    quest::Clear();
 }
 
 } // namespace dc::test

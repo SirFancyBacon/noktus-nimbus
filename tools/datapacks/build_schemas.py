@@ -1312,7 +1312,10 @@ STEP_OBJECT = chain([
 STEP_VERBS = ["say", "say_then_close", "ask", "show_scene", "stage", "set_var", "add_var", "give_item", "take_item", "show_item_received", "give_money", "take_money", "if", "open_shop", "say_talk_line", "set_game_flag", "clear_game_flag", "set_game_number", "add_game_number", "set_map_flag", "clear_map_flag"]
 BY_SPECIES = {"not": {}, "errorMessage": "fish_species counts by species alone (Parser::ParseCounter)"}
 NOT_SO = {"not": {}, "errorMessage": "cannot count fish_points so: it counts every catch's points (Parser::ParseCounter)"}
+KILLS_BY_SPECIES = {"not": {}, "errorMessage": "monsters_killed counts by species alone (Parser::ParseCounter)"}
 QUEST_DEFS = {
+    "monster_or_tag": {"description": "A monster table entry's ID (enemies/species.cpp), such as vanilla:cave_bat, or a tag of monsters (#namespace:name).",
+                       "anyOf": [{"type": "string", "enum": V["monsters"]}, {"$ref": "#/$defs/tag_ref"}]},
     "game_number": obj({"slot": {"description": "0 to 31.", "type": "integer", "minimum": 0, "maximum": 31}, "value": INT32}, ["slot", "value"], "One of the game's numbers (quest/documents.cpp, checked as the document is read)."),
     "map_flag": obj({"map": {"description": "0 to 79.", "type": "integer", "minimum": 0, "maximum": 79}, "flag": {"description": "1 to 511.", "type": "integer", "minimum": 1, "maximum": 511}}, ["map", "flag"], "A map's flag; the map in play's is live."),
     "stage_name": STAGE_NAME,
@@ -1359,12 +1362,12 @@ QUEST_DEFS = {
     }, ["look_of_shop"], "A custom shop (docs/QUEST_FRAMEWORK.md, \"Shops\"): goods of its own, or a shop's stock, one of them."),
              "oneOf": [{"required": ["goods"]}, {"required": ["stock"]}]},
     "counter": {
-        "description": "What the quest counts from fishing's catches (Parser::ParseCounter).",
+        "description": "What the quest counts from fishing's catches, or from the kills (Parser::ParseCounter).",
         "type": "object",
         "properties": {
-            "count": {"enum": ["fish_caught", "fish_species", "largest_fish", "fish_points"]},
+            "count": {"enum": ["fish_caught", "fish_species", "largest_fish", "fish_points", "monsters_killed"]},
             "var": {"type": "string", "description": "The quest number it counts into."},
-            "species": {"description": "A species' ID (fish_caught, largest_fish), or a list of them (fish_species)."},
+            "species": {"description": "A species' ID (fish_caught, largest_fish), or a list of them (fish_species); monsters_killed's a monster's ID or a tag of monsters, or a list of either, any if left out."},
             "place": {"type": "string", "description": "A place's ID, such as vanilla:queens."},
             "bait": {"type": "string", "description": "A bait's item ID."},
             "min_size": {**INT32, "description": "The smallest size that counts; 0 if left out."},
@@ -1377,6 +1380,7 @@ QUEST_DEFS = {
             {"if": {"properties": {"count": {"enum": ["fish_caught", "largest_fish"]}}}, "then": {"properties": {"species": {"$ref": "#/$defs/species_id"}}}},
             {"if": {"properties": {"count": {"const": "largest_fish"}}}, "then": {"properties": {"while_at": {"maxItems": 0, "errorMessage": "cannot count largest_fish so: it keeps the largest of the whole game, not only while_at (Parser::ParseCounter)"}}}},
             {"if": {"properties": {"count": {"const": "fish_points"}}}, "then": {"properties": {"while_at": {"maxItems": 0}, "species": NOT_SO, "place": NOT_SO, "bait": NOT_SO, "min_size": {"const": 0}}}},
+            {"if": {"properties": {"count": {"const": "monsters_killed"}}}, "then": {"properties": {"species": {"anyOf": [{"$ref": "#/$defs/monster_or_tag"}, {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/monster_or_tag"}}]}, "place": KILLS_BY_SPECIES, "bait": KILLS_BY_SPECIES, "min_size": KILLS_BY_SPECIES}}},
         ],
     },
     "npc": obj({
@@ -2100,8 +2104,10 @@ HOOK_DEFS = {
     "monster_id": {"description": "A monster table entry's ID (enemies/species.cpp), such as vanilla:cave_bat.", "type": "string", "enum": V["monsters"]},
     "change": {"description": "Each output the rule changes, and the number (hooks::Rule).", "type": "object", "minProperties": 1, "additionalProperties": {"type": "number"}},
 }
+# Rules adjust only value hooks; an event takes handlers from code and scripts (hooks::Event).
+VALUE_HOOKS = [hook for hook in HOOKS if hook["kind"] == "value"]
 hook_cases = []
-for hook in HOOKS:
+for hook in VALUE_HOOKS:
     matchable = {name: {"anyOf": [HOOK_MATCH[kind], {"type": "array", "minItems": 1, "items": HOOK_MATCH[kind]}]} for name, kind in hook["input"].items() if kind in HOOK_MATCH}
     outputs = list(hook["output"])
     change = {"type": "object", "minProperties": 1, "propertyNames": {"enum": outputs}, "additionalProperties": {"type": "number"}}
@@ -2112,7 +2118,7 @@ add(gameplay(
     "hook_rule", "Noktus hook_rule",
     "gameplay/hooks/<namespace>.<name>.json: a fixed adjustment to one of the game's decisions (hooks::LoadRules; docs/HOOKS.md). One rule a file, named for its ID (':' as '.'); a later pack's file of a rule replaces an earlier's. The rule matches the hook's inputs (if), may hold only under a condition (condition), and sets, multiplies and adds to its outputs in that order; rules run by priority, then load order. One that can't be used is reported and left out.",
     {"id": {"$ref": "#/$defs/custom_id", "description": "The rule's ID, in the pack's namespace."},
-     "hook": {"description": "Which hook (tools/datapacks/hooks.json, darkcloud --dump-hooks).", "enum": [hook["id"] for hook in HOOKS]},
+     "hook": {"description": "Which value hook (tools/datapacks/hooks.json, darkcloud --dump-hooks); an event takes no rules.", "enum": [hook["id"] for hook in VALUE_HOOKS]},
      "priority": {"description": "Higher runs first; 0 if left out.", "type": "integer", "minimum": -1000, "maximum": 1000, "default": 0},
      "if": {"description": "The hook's inputs a case must have: a value, or a list of them; items and species may be tags.", "type": "object"},
      "condition": {"$ref": "#/$defs/world_condition", "description": "Holds each time the hook runs (quest::ParseWorldCondition); the document's own when is packs loaded, at start-up."},

@@ -17,7 +17,9 @@
 #include <stdexcept>
 #include <string_view>
 
+#include "combat/quests.hpp"
 #include "data/data_read.hpp"
+#include "enemies/species.hpp"
 #include "fishing/quests.hpp"
 #include "item/framework.hpp"
 #include "item/host.hpp"
@@ -878,6 +880,31 @@ private:
             for (const Json &stage : ArrayOf(*stages_at, where + ".while_at")) {
                 while_at.push_back(Stage(stage, where + ".while_at"));
             }
+        }
+        if (count == "monsters_killed") {
+            if (Optional(counter, "place") != nullptr || Optional(counter, "bait") != nullptr || Optional(counter, "min_size") != nullptr) {
+                Fail(where, "monsters_killed counts by species alone");
+            }
+            std::vector<int> species;
+            if (const Json *kinds = Optional(counter, "species")) {
+                // A species, a tag of them, or a list of either; packs add no species, so each must be the game's.
+                const Json list = tags::Expand(kinds->is_array() ? *kinds : Json::array({*kinds}), tags::Of::Monster, where + ".species");
+                for (const Json &kind : list) {
+                    const std::string id = String(kind, where + ".species");
+                    const int         entry = enemies::SpeciesEntry(id);
+                    if (entry < 0) {
+                        Fail(where + ".species", std::format("{} is no monster species", id));
+                    }
+                    species.push_back(entry);
+                }
+                if (species.empty()) {
+                    Fail(where + ".species", "names no species");
+                }
+            }
+            counters.push_back([quest = id, var, species = std::move(species), while_at = std::move(while_at)] {
+                combat::CountKills(quest, var, species, while_at);
+            });
+            return;
         }
         if (count == "fish_species") {
             if (Optional(counter, "place") != nullptr || Optional(counter, "bait") != nullptr || Optional(counter, "min_size") != nullptr) {

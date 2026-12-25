@@ -19,6 +19,28 @@
       "phase": "simulation",
       "since": "1.0.0",
       "summary": "What a hit on a monster does, after the game's formula and before it's rounded up and taken from its HP."
+    },
+    {
+      "cancellable": true,
+      "id": "vanilla:combat.monster_killed",
+      "input": {
+        "character": "character",
+        "element": "element",
+        "hp": "number",
+        "max_hp": "number",
+        "overkill": "number",
+        "slot": "number",
+        "source": "kill_source",
+        "species": "species",
+        "weapon": "item"
+      },
+      "kind": "event",
+      "output": {
+        "hp": "number"
+      },
+      "phase": "simulation",
+      "since": "1.0.0",
+      "summary": "A monster's HP has come to 0, by a hit or its poison, before the game counts the kill. Cancelled, it lives on with hp (at least 1); after handlers hear the kill once it's counted."
     }
   ],
   "kind": "hook_points",

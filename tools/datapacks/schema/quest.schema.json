@@ -614,7 +614,7 @@
       "additionalProperties": false
     },
     "counter": {
-      "description": "What the quest counts from fishing's catches (Parser::ParseCounter).",
+      "description": "What the quest counts from fishing's catches, or from the kills (Parser::ParseCounter).",
       "type": "object",
       "properties": {
         "count": {
@@ -622,7 +622,8 @@
             "fish_caught",
             "fish_species",
             "largest_fish",
-            "fish_points"
+            "fish_points",
+            "monsters_killed"
           ]
         },
         "var": {
@@ -630,7 +631,7 @@
           "description": "The quest number it counts into."
         },
         "species": {
-          "description": "A species' ID (fish_caught, largest_fish), or a list of them (fish_species)."
+          "description": "A species' ID (fish_caught, largest_fish), or a list of them (fish_species); monsters_killed's a monster's ID or a tag of monsters, or a list of either, any if left out."
         },
         "place": {
           "type": "string",
@@ -757,6 +758,45 @@
               },
               "min_size": {
                 "const": 0
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "count": {
+                "const": "monsters_killed"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "species": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/monster_or_tag"
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "$ref": "#/$defs/monster_or_tag"
+                    }
+                  }
+                ]
+              },
+              "place": {
+                "not": {},
+                "errorMessage": "monsters_killed counts by species alone (Parser::ParseCounter)"
+              },
+              "bait": {
+                "not": {},
+                "errorMessage": "monsters_killed counts by species alone (Parser::ParseCounter)"
+              },
+              "min_size": {
+                "not": {},
+                "errorMessage": "monsters_killed counts by species alone (Parser::ParseCounter)"
               }
             }
           }
@@ -1149,6 +1189,186 @@
       ],
       "additionalProperties": false,
       "description": "A map's flag; the map in play's is live."
+    },
+    "monster_or_tag": {
+      "description": "A monster table entry's ID (enemies/species.cpp), such as vanilla:cave_bat, or a tag of monsters (#namespace:name).",
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "vanilla:master_jacket",
+            "vanilla:skeleton_soldier",
+            "vanilla:statue",
+            "vanilla:dasher",
+            "vanilla:werewolf",
+            "vanilla:flifli",
+            "vanilla:hornet",
+            "vanilla:halloween",
+            "vanilla:cannibal_plant",
+            "vanilla:earth_digger",
+            "vanilla:sunday",
+            "vanilla:monday",
+            "vanilla:tuesday",
+            "vanilla:wednesday",
+            "vanilla:thursday",
+            "vanilla:friday",
+            "vanilla:saturday",
+            "vanilla:witch_hellza",
+            "vanilla:witch_illza",
+            "vanilla:gunny",
+            "vanilla:gyon",
+            "vanilla:pirates_chariot",
+            "vanilla:auntie_medu",
+            "vanilla:captain",
+            "vanilla:corcea",
+            "vanilla:golem",
+            "vanilla:mr_blare",
+            "vanilla:dune",
+            "vanilla:titan",
+            "vanilla:king_mimic_divine_beast_cave",
+            "vanilla:mimic_divine_beast_cave",
+            "vanilla:king_mimic_sun_and_moon_temple",
+            "vanilla:mimic_sun_and_moon_temple",
+            "vanilla:king_mimic_moon_sea",
+            "vanilla:mimic_moon_sea",
+            "vanilla:arthur",
+            "vanilla:ghost",
+            "vanilla:alexander",
+            "vanilla:heart",
+            "vanilla:club",
+            "vanilla:diamond",
+            "vanilla:spade",
+            "vanilla:joker",
+            "vanilla:bomber_head",
+            "vanilla:mummy",
+            "vanilla:lich",
+            "vanilla:curse_dancer",
+            "vanilla:living_armor",
+            "vanilla:white_fang",
+            "vanilla:moon_bug",
+            "vanilla:phantom",
+            "vanilla:dragon",
+            "vanilla:cave_bat",
+            "vanilla:evil_bat",
+            "vanilla:hell_pockle",
+            "vanilla:rash_dasher",
+            "vanilla:steel_giant",
+            "vanilla:blizzard",
+            "vanilla:moon_digger",
+            "vanilla:dark_flower",
+            "vanilla:cursed_rose",
+            "vanilla:billy",
+            "vanilla:vulcan",
+            "vanilla:crabby_hermit",
+            "vanilla:space_gyon",
+            "vanilla:blue_dragon",
+            "vanilla:black_dragon",
+            "vanilla:mask_of_prajna",
+            "vanilla:crescent_baron",
+            "vanilla:rockanoff",
+            "vanilla:king_mimic_wise_owl_forest",
+            "vanilla:mimic_wise_owl_forest",
+            "vanilla:king_mimic_shipwreck",
+            "vanilla:mimic_shipwreck",
+            "vanilla:king_mimic_gallery_of_time",
+            "vanilla:mimic_gallery_of_time",
+            "vanilla:ice_arrow",
+            "vanilla:sam",
+            "vanilla:dran",
+            "vanilla:master_utan",
+            "vanilla:ice_queen",
+            "vanilla:kings_curse_coffin",
+            "vanilla:kings_curse",
+            "vanilla:minotaur_joe",
+            "vanilla:dark_genie",
+            "vanilla:dark_genie_right_hand",
+            "vanilla:dark_genie_left_hand",
+            "vanilla:dark_genie_effect_c17_hikari",
+            "vanilla:dark_genie_companion_c17_kaze",
+            "vanilla:dark_genie_companion_c17_beem",
+            "vanilla:dark_genie_companion_c17_beem_s",
+            "vanilla:wine_keg",
+            "vanilla:ice_aura",
+            "vanilla:dark_genie_companion_c17_syougeki",
+            "vanilla:gol",
+            "vanilla:sil",
+            "vanilla:yammich",
+            "vanilla:statue_dog",
+            "vanilla:opar",
+            "vanilla:haley_holey",
+            "vanilla:king_prickly",
+            "vanilla:ice_barrier",
+            "vanilla:ice_prison",
+            "vanilla:ice_meteor",
+            "vanilla:ice_tornado",
+            "vanilla:gacious",
+            "vanilla:dark_genie_final_form",
+            "vanilla:dark_genie_final_summon_last_mc",
+            "vanilla:dark_genie_final_ground_wave_last_gw1",
+            "vanilla:dark_genie_final_beam",
+            "vanilla:dark_genie_final_beam_small",
+            "vanilla:gemron_fire",
+            "vanilla:nikapous",
+            "vanilla:white_fang_enhanced",
+            "vanilla:arthur_enhanced",
+            "vanilla:sil_enhanced",
+            "vanilla:halloween_enhanced",
+            "vanilla:master_jacket_enhanced",
+            "vanilla:vulcan_enhanced",
+            "vanilla:mummy_enhanced",
+            "vanilla:diamond_enhanced",
+            "vanilla:gemron_ice",
+            "vanilla:horn_head",
+            "vanilla:auntie_medu_enhanced",
+            "vanilla:rockanoff_enhanced",
+            "vanilla:yammich_enhanced",
+            "vanilla:witch_hellza_enhanced",
+            "vanilla:steel_giant_enhanced",
+            "vanilla:club_enhanced",
+            "vanilla:corcea_enhanced",
+            "vanilla:mimic_demon_shaft",
+            "vanilla:king_mimic_demon_shaft",
+            "vanilla:gemron_thunder",
+            "vanilla:bishop_q",
+            "vanilla:cave_bat_enhanced",
+            "vanilla:gol_enhanced",
+            "vanilla:mask_of_prajna_enhanced",
+            "vanilla:gyon_enhanced",
+            "vanilla:spade_enhanced",
+            "vanilla:rash_dasher_enhanced",
+            "vanilla:captain_enhanced",
+            "vanilla:mimic_demon_shaft_enhanced",
+            "vanilla:king_mimic_demon_shaft_enhanced",
+            "vanilla:gemron_wind",
+            "vanilla:silver_gear",
+            "vanilla:alexander_enhanced",
+            "vanilla:heart_enhanced",
+            "vanilla:bomber_head_enhanced",
+            "vanilla:crabby_hermit_enhanced",
+            "vanilla:cursed_rose_enhanced",
+            "vanilla:pirates_chariot_enhanced",
+            "vanilla:space_gyon_enhanced",
+            "vanilla:mimic_demon_shaft_enhanced_2",
+            "vanilla:king_mimic_demon_shaft_enhanced_2",
+            "vanilla:gemron_holy",
+            "vanilla:gacious_enhanced",
+            "vanilla:evil_bat_enhanced",
+            "vanilla:crescent_baron_enhanced",
+            "vanilla:statue_dog_enhanced",
+            "vanilla:joker_enhanced",
+            "vanilla:lich_enhanced",
+            "vanilla:titan_enhanced",
+            "vanilla:living_armor_enhanced",
+            "vanilla:mimic_demon_shaft_enhanced_3",
+            "vanilla:king_mimic_demon_shaft_enhanced_3",
+            "vanilla:black_knight",
+            "vanilla:black_knight_mount"
+          ]
+        },
+        {
+          "$ref": "#/$defs/tag_ref"
+        }
+      ]
     },
     "namespaced_id": {
       "description": "namespace:name, each part lower-case letters, digits and underscores (item::ValidId, port/src/item/framework.cpp).",

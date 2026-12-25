@@ -28,9 +28,9 @@ enum class Of;
 namespace dc::hooks {
 
 enum class Kind {
-    Value,  /**< A handler adjusts a value the game computed. */
-    Before, /**< A handler may change or cancel what's about to happen. */
-    After,  /**< A notice of what happened. */
+    Value, /**< A handler adjusts a value the game computed. */
+    Event, /**< A happening (Jeffie's proposal 02): before handlers may change or cancel it; after handlers hear what happened, cancelled ones
+              what didn't. */
 };
 
 /**
@@ -48,8 +48,8 @@ struct Declaration {
     std::string        id;
     Kind               kind = Kind::Value;
     std::string        phase = "simulation";
-    std::vector<Field> input;
-    std::vector<Field> output;
+    std::vector<Field> input;  /**< What a handler sees; an event's after and cancelled handlers see it as the before handlers left it. */
+    std::vector<Field> output; /**< What a handler may change: a value hook's value, an event's before handlers' changes. */
     bool               cancellable = false;
     std::string        since = "1.0.0";
     std::string        summary;
@@ -166,37 +166,39 @@ struct FieldAccess {
 };
 
 /**
- * A hook whose handlers see and change a Context.
+ * A hook's handlers of one kind, taking Arg (a context, or a const one), in the order they run: by priority (higher first), then
+ * in the order added.
  */
-template <class Context>
-class Point final : public Hook {
+template <class Arg>
+class Handlers {
 public:
-    using Handler = std::function<void(Context &)>;
+    using Handler = std::function<void(Arg)>;
 
-    Point(Declaration declaration, std::vector<FieldAccess<Context>> fields) : Hook(std::move(declaration)), fields_(std::move(fields)) {}
-
-    /**
-     * Whether any handler would run: the one branch retail's code pays when none does.
-     */
     [[nodiscard]] bool Active() const { return !entries_.empty(); }
 
     /**
-     * Adds a handler; they run by priority (higher first), then in the order added. Added from inside a handler, it takes effect
-     * once the run in progress ends.
+     * Adds a handler. Added from inside a run, it takes effect once the run ends. rule: given by a hook_rule document.
      */
-    void Add(Handler handler, int priority, std::string owner) { Insert(std::move(handler), priority, std::move(owner), false); }
+    void Add(Handler handler, int priority, std::string owner, bool rule = false) {
+        if (running_) {
+            pending_.push_back({.priority = priority, .owner = std::move(owner), .handler = std::move(handler), .rule = rule});
+            return;
+        }
+        entries_.push_back({.priority = priority, .order = next_++, .owner = std::move(owner), .handler = std::move(handler), .rule = rule});
+        std::ranges::stable_sort(entries_, [](const Entry &a, const Entry &b) { return a.priority != b.priority ? a.priority > b.priority : a.order < b.order; });
+    }
 
     /**
-     * Runs the handlers in order, each seeing what the one before it left. One that throws is taken away and reported. A handler
-     * that runs this hook again reaches no handler: the outer run's are already busy.
+     * Runs the handlers in order. One that throws is taken away and reported under hook. A run from inside a run reaches no
+     * handler: the outer run's are already busy.
      */
-    void Run(Context &context) {
+    void Run(std::string_view hook, Arg context) {
         if (running_) {
             return;
         }
         std::vector<std::size_t> failed;
         {
-            // Whatever leaves the loop, the hook isn't left running.
+            // Whatever leaves the loop, the handlers aren't left running.
             struct Running {
                 bool &flag;
 
@@ -213,10 +215,10 @@ public:
                     entries_[i].handler(context);
                 } catch (const std::exception &error) {
                     failed.push_back(i);
-                    ReportFailure(Declared().id, entries_[i].owner, error.what());
+                    ReportFailure(hook, entries_[i].owner, error.what());
                 } catch (...) {
                     failed.push_back(i);
-                    ReportFailure(Declared().id, entries_[i].owner, "it threw something that isn't an error");
+                    ReportFailure(hook, entries_[i].owner, "it threw something that isn't an error");
                 }
             }
         }
@@ -228,17 +230,75 @@ public:
             Remove(clear_rules_only_);
         }
         for (Entry &entry : pending_) {
-            Insert(std::move(entry.handler), entry.priority, std::move(entry.owner), entry.rule);
+            Add(std::move(entry.handler), entry.priority, std::move(entry.owner), entry.rule);
         }
         pending_.clear();
     }
 
     /**
+     * Takes away every handler, or only those rules gave. From inside a run, once the run ends.
+     */
+    void Remove(bool rules_only) {
+        if (running_) {
+            clear_pending_ = true;
+            clear_rules_only_ = clear_rules_only_ && rules_only;
+            return;
+        }
+        std::erase_if(entries_, [rules_only](const Entry &entry) { return !rules_only || entry.rule; });
+        std::erase_if(pending_, [rules_only](const Entry &entry) { return !rules_only || entry.rule; });
+        clear_rules_only_ = true;
+    }
+
+private:
+    struct Entry {
+        int         priority = 0;
+        int         order = 0;
+        std::string owner;
+        Handler     handler;
+        bool        rule = false;
+    };
+
+    std::vector<Entry> entries_;
+    std::vector<Entry> pending_; /**< Added while a run was in progress. */
+    int                next_ = 0;
+    bool               running_ = false;
+    bool               clear_pending_ = false;
+    bool               clear_rules_only_ = true;
+};
+
+/**
+ * A hook whose handlers see and change a Context.
+ */
+template <class Context>
+class Point final : public Hook {
+public:
+    using Handler = std::function<void(Context &)>;
+
+    Point(Declaration declaration, std::vector<FieldAccess<Context>> fields) : Hook(std::move(declaration)), fields_(std::move(fields)) {}
+
+    /**
+     * Whether any handler would run: the one branch retail's code pays when none does.
+     */
+    [[nodiscard]] bool Active() const { return handlers_.Active(); }
+
+    /**
+     * Adds a handler; they run by priority (higher first), then in the order added. Added from inside a handler, it takes effect
+     * once the run in progress ends.
+     */
+    void Add(Handler handler, int priority, std::string owner) { handlers_.Add(std::move(handler), priority, std::move(owner)); }
+
+    /**
+     * Runs the handlers in order, each seeing what the one before it left. One that throws is taken away and reported. A handler
+     * that runs this hook again reaches no handler: the outer run's are already busy.
+     */
+    void Run(Context &context) { handlers_.Run(Declared().id, context); }
+
+    /**
      * Takes away every handler.
      */
-    void Clear() { Remove(false); }
+    void Clear() { handlers_.Remove(false); }
 
-    void ClearRules() override { Remove(true); }
+    void ClearRules() override { handlers_.Remove(true); }
 
     [[nodiscard]] std::optional<tags::Of> TagsOf(std::string_view field) const override {
         const FieldAccess<Context> *access = Access(field);
@@ -252,40 +312,12 @@ public:
 
     void CheckRule(const Rule &rule) const override { (void) Compile(rule); }
 
-    void AddRule(const Rule &rule) override { Insert(Compile(rule), rule.priority, rule.source, true); }
+    void AddRule(const Rule &rule) override { handlers_.Add(Compile(rule), rule.priority, rule.source, true); }
 
 private:
-    struct Entry {
-        int         priority = 0;
-        int         order = 0;
-        std::string owner;
-        Handler     handler;
-        bool        rule = false; /**< Given by a hook_rule document. */
-    };
-
     const FieldAccess<Context> *Access(std::string_view name) const {
         const auto found = std::ranges::find(fields_, name, [](const FieldAccess<Context> &access) { return access.field.name; });
         return found != fields_.end() ? &*found : nullptr;
-    }
-
-    void Insert(Handler handler, int priority, std::string owner, bool rule) {
-        if (running_) {
-            pending_.push_back({.priority = priority, .owner = std::move(owner), .handler = std::move(handler), .rule = rule});
-            return;
-        }
-        entries_.push_back({.priority = priority, .order = next_++, .owner = std::move(owner), .handler = std::move(handler), .rule = rule});
-        std::ranges::stable_sort(entries_, [](const Entry &a, const Entry &b) { return a.priority != b.priority ? a.priority > b.priority : a.order < b.order; });
-    }
-
-    void Remove(bool rules_only) {
-        if (running_) {
-            clear_pending_ = true;
-            clear_rules_only_ = clear_rules_only_ && rules_only;
-            return;
-        }
-        std::erase_if(entries_, [rules_only](const Entry &entry) { return !rules_only || entry.rule; });
-        std::erase_if(pending_, [rules_only](const Entry &entry) { return !rules_only || entry.rule; });
-        clear_rules_only_ = true;
     }
 
     // A rule as a handler: its matches, its condition, then its changes. Throws for a rule the hook can't use.
@@ -343,12 +375,69 @@ private:
     }
 
     std::vector<FieldAccess<Context>> fields_;
-    std::vector<Entry>                entries_;
-    std::vector<Entry>                pending_; /**< Added while a run was in progress. */
-    int                               next_ = 0;
-    bool                              running_ = false;
-    bool                              clear_pending_ = false;
-    bool                              clear_rules_only_ = true;
+    Handlers<Context &>               handlers_;
+};
+
+/**
+ * A happening's hook (Kind::Event): before handlers see a Context and may change what the declaration's output names or cancel it
+ * (Context's cancelled; a later handler may undo an earlier's cancel, the last word winning); then the game checks what they left
+ * and either goes ahead, after which after handlers hear it with the final values, or doesn't, and cancelled handlers hear it.
+ * hook_rule documents adjust only value hooks: an event takes handlers from code (and, once scripting is in, scripts).
+ */
+template <class Context>
+class Event final : public Hook {
+public:
+    using Before = std::function<void(Context &)>;
+    using Notice = std::function<void(const Context &)>;
+
+    explicit Event(Declaration declaration) : Hook(std::move(declaration)) {}
+
+    /**
+     * Whether any handler would run, of any half: the one branch retail's code pays when none does.
+     */
+    [[nodiscard]] bool Active() const { return before_.Active() || after_.Active() || cancelled_.Active(); }
+
+    void AddBefore(Before handler, int priority, std::string owner) { before_.Add(std::move(handler), priority, std::move(owner)); }
+
+    void AddAfter(Notice handler, int priority, std::string owner) { after_.Add(std::move(handler), priority, std::move(owner)); }
+
+    void AddCancelled(Notice handler, int priority, std::string owner) { cancelled_.Add(std::move(handler), priority, std::move(owner)); }
+
+    /**
+     * Runs the before handlers, each seeing what the one before it left. The game then checks the context and calls After or
+     * Cancelled.
+     */
+    void RunBefore(Context &context) { before_.Run(Declared().id, context); }
+
+    void RunAfter(const Context &context) { after_.Run(Declared().id, context); }
+
+    void RunCancelled(const Context &context) { cancelled_.Run(Declared().id, context); }
+
+    /**
+     * Takes away every handler.
+     */
+    void Clear() {
+        before_.Remove(false);
+        after_.Remove(false);
+        cancelled_.Remove(false);
+    }
+
+    void CheckRule(const Rule & /*rule*/) const override {
+        throw std::runtime_error(Declared().id + " is an event, and rules adjust only value hooks");
+    }
+
+    void AddRule(const Rule &rule) override { CheckRule(rule); }
+
+    void ClearRules() override {}
+
+    [[nodiscard]] std::optional<tags::Of> TagsOf(std::string_view /*field*/) const override { return std::nullopt; }
+
+    [[nodiscard]] Fit CheckValue(std::string_view /*field*/, const std::string & /*value*/) const override { return Fit::Fits; }
+
+private:
+    Handlers<Context &>       before_;
+    Handlers<const Context &> after_;
+    Handlers<const Context &> cancelled_;
 };
 
 } // namespace dc::hooks

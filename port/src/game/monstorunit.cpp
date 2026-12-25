@@ -1188,11 +1188,32 @@ MonsterDamageResult CMonstorUnit::CheckDmg() {
             result = MonsterDamageResult::Hit;
 
             if (monster[current_monster].hp <= 0) {
-                monster[current_monster].hp = 0;
-                alive_count--;
-                result = MonsterDamageResult::Killed;
-                static_cast<CDngStatusData *>(UserStatus)->AddKills();
-                journal::bestiary::NoteDefeated(monster[current_monster].base_model);
+                // vanilla:combat.monster_killed (docs/HOOKS.md): a cancelled kill leaves the monster alive with the HP its handlers gave.
+                combat::MonsterKilled kill;
+                const bool            told = combat::MonsterKilledHook().Active();
+
+                if (told) {
+                    kill = {.slot = current_monster,
+                            .poison = true,
+                            .character = -2,
+                            .species = MonsterCombatSpecies(current_monster),
+                            .max_hp = monster[current_monster].max_hp,
+                            .overkill = -monster[current_monster].hp};
+                }
+
+                if (told && !combat::MonsterKillGoesAhead(kill)) {
+                    monster[current_monster].hp = kill.hp;
+                } else {
+                    monster[current_monster].hp = 0;
+                    alive_count--;
+                    result = MonsterDamageResult::Killed;
+                    static_cast<CDngStatusData *>(UserStatus)->AddKills();
+                    journal::bestiary::NoteDefeated(monster[current_monster].base_model);
+
+                    if (told) {
+                        combat::MonsterWasKilled(kill);
+                    }
+                }
             }
 
             chara[current_monster][0].GetPosition(poison_position);
@@ -1606,19 +1627,45 @@ MonsterDamageResult CMonstorUnit::CheckDmg() {
                     }
 
                     BtActStatus.monstor_target = owner;
+                    const int hp_before = monster[current_monster].hp;
                     monster[current_monster].hp -= amount;
                     journal::bestiary::NoteSeen(monster[current_monster].base_model);
 
                     if (monster[current_monster].hp <= 0) {
-                        monster[current_monster].last_attacker = owner;
-                        monster[current_monster].hp = 0;
-                        alive_count--;
-                        result = MonsterDamageResult::Killed;
-                        static_cast<CDngStatusData *>(UserStatus)->AddKills();
-                        journal::bestiary::NoteDefeated(monster[current_monster].base_model);
+                        // vanilla:combat.monster_killed (docs/HOOKS.md): a cancelled kill leaves the monster alive with the HP its
+                        // handlers gave, the blow a plain hit. Retail counts a monster again when a blow lands in the frame its poison
+                        // killed it; the hook hears only the first kill.
+                        combat::MonsterKilled kill;
+                        const bool            told = combat::MonsterKilledHook().Active() && hp_before > 0;
 
-                        if (monster[current_monster].event_flag2 != -1) {
-                            monster[current_monster].event_flag2_pending = 1;
+                        if (told) {
+                            const WEAPON_HAVE *held = owner >= 0 && owner < 6 ? EquippedWeapon(owner) : nullptr;
+                            kill = {.slot = current_monster,
+                                    .character = owner < 6 ? owner : -1,
+                                    .weapon = held != nullptr ? held->item_no : -1,
+                                    .element = element_flags != 0 && element < WEAPON_ELEMENT_NONE ? element : -1,
+                                    .species = MonsterCombatSpecies(current_monster),
+                                    .max_hp = monster[current_monster].max_hp,
+                                    .overkill = -monster[current_monster].hp};
+                        }
+
+                        if (told && !combat::MonsterKillGoesAhead(kill)) {
+                            monster[current_monster].hp = kill.hp;
+                        } else {
+                            monster[current_monster].last_attacker = owner;
+                            monster[current_monster].hp = 0;
+                            alive_count--;
+                            result = MonsterDamageResult::Killed;
+                            static_cast<CDngStatusData *>(UserStatus)->AddKills();
+                            journal::bestiary::NoteDefeated(monster[current_monster].base_model);
+
+                            if (monster[current_monster].event_flag2 != -1) {
+                                monster[current_monster].event_flag2_pending = 1;
+                            }
+
+                            if (told) {
+                                combat::MonsterWasKilled(kill);
+                            }
                         }
                     }
 

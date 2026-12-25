@@ -38,8 +38,7 @@ std::vector<Hook *> &Registry() {
 }
 
 std::string_view KindName(Kind kind) {
-    return kind == Kind::Value ? "value" : kind == Kind::Before ? "before"
-                                                                : "after";
+    return kind == Kind::Value ? "value" : "event";
 }
 
 Json Fields(const std::vector<Field> &fields) {
@@ -117,6 +116,9 @@ Rule ParseRule(const Json &document, std::string_view source, const std::string 
     const Hook *hook = Find(rule.hook);
     if (hook == nullptr) {
         throw std::runtime_error(std::format("no hook is {}", rule.hook));
+    }
+    if (hook->Declared().kind != Kind::Value) {
+        hook->CheckRule(rule); // an event's refusal, before its fields are looked at
     }
     if (const auto priority = document.find("priority"); priority != document.end()) {
         if (!priority->is_number_integer() || priority->get<double>() < -1000.0 || priority->get<double>() > 1000.0) {

@@ -93,6 +93,28 @@ std::vector<hooks::FieldAccess<MonsterDamage>> MonsterDamageFields() {
 
 hooks::Point<MonsterDamage> g_monster_damage(MonsterDamageDeclared(), MonsterDamageFields());
 
+hooks::Declaration MonsterKilledDeclared() {
+    return {
+        .id = "vanilla:combat.monster_killed",
+        .kind = hooks::Kind::Event,
+        .input = {{.name = "slot", .type = "number"},
+                  {.name = "source", .type = "kill_source"},
+                  {.name = "character", .type = "character"},
+                  {.name = "weapon", .type = "item"},
+                  {.name = "element", .type = "element"},
+                  {.name = "species", .type = "species"},
+                  {.name = "max_hp", .type = "number"},
+                  {.name = "overkill", .type = "number"},
+                  {.name = "hp", .type = "number"}},
+        .output = {{.name = "hp", .type = "number"}},
+        .cancellable = true,
+        .summary = "A monster's HP has come to 0, by a hit or its poison, before the game counts the kill. Cancelled, it lives on with hp "
+                   "(at least 1); after handlers hear the kill once it's counted.",
+    };
+}
+
+hooks::Event<MonsterKilled> g_monster_killed(MonsterKilledDeclared());
+
 } // namespace
 
 hooks::Point<MonsterDamage> &MonsterDamageHook() {
@@ -112,6 +134,30 @@ float RunMonsterDamage(MonsterDamage hit, int &immune) {
         immune = 1;
     }
     return damage;
+}
+
+hooks::Event<MonsterKilled> &MonsterKilledHook() {
+    return g_monster_killed;
+}
+
+bool MonsterKillGoesAhead(MonsterKilled &kill) {
+    kill.hp = 0;
+    kill.cancelled = false;
+    MonsterKilled told = kill;
+    g_monster_killed.RunBefore(told);
+    // Only the outputs come back (hp, and the cancel): what the kill was stays the game's.
+    if (!told.cancelled) {
+        return true;
+    }
+    // Cancelled: it keeps at least 1 HP, and no more than its most.
+    kill.cancelled = true;
+    kill.hp = std::clamp(told.hp, 1, std::max(kill.max_hp, 1));
+    g_monster_killed.RunCancelled(kill);
+    return false;
+}
+
+void MonsterWasKilled(const MonsterKilled &kill) {
+    g_monster_killed.RunAfter(kill);
 }
 
 } // namespace dc::combat

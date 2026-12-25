@@ -398,7 +398,8 @@ def walk_quest(document):
         if isinstance(counter, dict):
             for s, stage in enumerate(counter.get("while_at", []) if isinstance(counter.get("while_at"), list) else []):
                 stages.append((stage, f"$.counters[{i}].while_at[{s}]"))
-            named = counter.get("species")
+            # monsters_killed names monster species, which the quest's own check below takes; the rest name fish.
+            named = counter.get("species") if counter.get("count") != "monsters_killed" else None
             for s, one in enumerate(named if isinstance(named, list) else [named] if named is not None else []):
                 species.append((one, f"$.counters[{i}].species" + (f"[{s}]" if isinstance(named, list) else "")))
             if "bait" in counter:
@@ -916,6 +917,13 @@ def cross_checks(path, kind, document, world):
         for value, where in places:
             if isinstance(value, str) and value not in world.places:
                 warnings.append((where, f"{value} is not a fishing place ({', '.join(sorted(world.places))})"))
+        # A monsters_killed counter's species are the game's by ID (the schema checks them) or tags of monsters, here.
+        for i, counter in enumerate(document.get("counters", []) if isinstance(document.get("counters"), list) else []):
+            if isinstance(counter, dict) and counter.get("count") == "monsters_killed":
+                named = counter.get("species")
+                for s, one in enumerate(named if isinstance(named, list) else [named] if named is not None else []):
+                    if isinstance(one, str) and one.startswith("#"):
+                        tag(one, f"$.counters[{i}].species" + (f"[{s}]" if isinstance(named, list) else ""), "monster")
         ident = document.get("id")
         if world.langs and isinstance(ident, str) and isinstance(document.get("text"), dict):
             for language, keys in sorted(world.langs.items()):
