@@ -54,10 +54,11 @@ list(REMOVE_DUPLICATES device_suites)
 list(TRANSFORM device_suites APPEND ".*")
 list(JOIN device_suites ":" device_filter)
 set(device_filter "*GfxGpu*.*:${device_filter}")
-# Cases that write tens of thousands of files: seconds on Linux, but on Windows each file's creation and deletion is
-# slow enough (more so under an antivirus) that they outrun the default limit.
-set(DC_SLOW_TEST_TIMEOUT 300 CACHE STRING "Seconds a case that writes many files may run")
-set(slow_filter "DataArchive.PacksAndReadsPastClassicEntryLimit")
+# Slow cases. One writes tens of thousands of files: seconds on Linux, but on Windows each file's creation and deletion is
+# slow enough (more so under an antivirus) that it outruns the default limit. The floor select's case draws the board both
+# ways in 672 states: about 17 seconds of a Debug build alone, past the CI's 60 on its runner beside three other cases.
+set(DC_SLOW_TEST_TIMEOUT 300 CACHE STRING "Seconds a slow case may run")
+set(slow_filter "DataArchive.PacksAndReadsPastClassicEntryLimit:MenuTree.TheShippedFloorSelectDrawsWhatRetailDrew")
 gtest_discover_tests(darkcloud_tests
     DISCOVERY_MODE PRE_TEST
     TEST_FILTER -PlatformClock.*:${device_filter}:${slow_filter}
