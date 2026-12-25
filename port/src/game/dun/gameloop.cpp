@@ -16,9 +16,10 @@
 #include <print>
 #include <set>
 #include <string>
-#include <utility>
 #include <string_view>
+#include <utility>
 
+#include "action_events.hpp"
 #include "battlemenu.hpp"
 #include "btactstatus.hpp"
 #include "btitem.hpp"
@@ -26,15 +27,14 @@
 #include "btsysscript.hpp"
 #include "camera.hpp"
 #include "camerafollow.hpp"
-#include "charaheight.hpp"
 #include "character.hpp"
+#include "charaheight.hpp"
 #include "clothread.hpp"
 #include "clsmes.hpp"
-#include "action_events.hpp"
 #include "collision.hpp"
+#include "collisiondata.hpp"
 #include "combat/actions.hpp"
 #include "combat/trace.hpp"
-#include "collisiondata.hpp"
 #include "data/pack_models.hpp"
 #include "dataalloc.hpp"
 #include "dataread.hpp"
@@ -44,11 +44,13 @@
 #include "dngmessageman.hpp"
 #include "dngstatusdata.hpp"
 #include "dranmapfield.hpp"
+#include "dungeon/hooks.hpp"
 #include "dungeoneventman.hpp"
 #include "dungeonmap.hpp"
 #include "dungeonparts.hpp"
 #include "edit.hpp"
 #include "editloop3.hpp"
+#include "enemies/floors.hpp"
 #include "frame.hpp"
 #include "frameattr.hpp"
 #include "framevu1.hpp"
@@ -60,10 +62,9 @@
 #include "hitmark.hpp"
 #include "hitvalue.hpp"
 #include "input/mouse_look.hpp"
-#include "itembombeffect.hpp"
 #include "item/host.hpp"
+#include "itembombeffect.hpp"
 #include "itemdata.hpp"
-#include "enemies/floors.hpp"
 #include "journal/bestiary.hpp"
 #include "main.hpp"
 #include "mainitemmodel.hpp"
@@ -3390,6 +3391,20 @@ void BtCleatRandomMap() {
 
     NowDngMap = &MainDungeonMap;
     NowEventMan = &DngEventMan;
+
+    if (dungeon::FloorGeneratedHook().Active()) {
+        for (const CDungeonMap *built : {&MainDungeonMap, &UraDungeonMap}) {
+            dungeon::FloorWasGenerated({.dungeon = selectMapNo,
+                                        .floor = UserStatus->cur_floor + 1,
+                                        .back = built == &UraDungeonMap,
+                                        .seed = built->map_seed,
+                                        .rooms = built->room_num,
+                                        .boxes = built->box_num,
+                                        .atla = built->atra_num,
+                                        .gate_key = built->gate_key_no});
+        }
+    }
+
     UserStatus->ClearEventFlag();
     BtUraDongeon = 0;
     BtEquipMap = 0;

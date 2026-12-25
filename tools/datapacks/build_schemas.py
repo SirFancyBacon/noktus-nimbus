@@ -2100,6 +2100,7 @@ HOOK_MATCH = {
     "species": {"anyOf": [{"$ref": "#/$defs/monster_id"}, {"$ref": "#/$defs/tag_ref"}]},
     "item_or_none": {"anyOf": [{"$ref": "#/$defs/item_or_tag"}, {"const": "none"}]},
     "drop_kind": {"enum": ["none", "key", "rare", "attachment", "money"]},
+    "dungeon": {"enum": DUNGEON_IDS},
 }
 # What set gives each kind of output; multiply and add take only numbers (hooks::Point::Compile).
 HOOK_SET = {

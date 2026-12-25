@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "combat/hooks.hpp"
+#include "dungeon/hooks.hpp"
 #include "dungeon/loot.hpp"
 #include "dungeon/rules.hpp"
 #include "enemies/floors.hpp"
@@ -174,12 +175,13 @@ TEST_F(PacksV1, EveryVersionOneDocumentLoadsWithNothingRefusedOrReported) {
     EXPECT_FALSE(std::ranges::contains(species(0, 2), enemies::SpeciesEntry("vanilla:dasher"))) << "and takes away";
     EXPECT_EQ(species(2, 0), (std::vector<int>{enemies::SpeciesEntry("vanilla:cave_bat"), enemies::SpeciesEntry("vanilla:statue")}))
         << "a dungeon by its number";
-    // Hook rules: one on the damage, one setting a skeleton's drop to bread with half its money.
+    // Hook rules: one on the damage, one setting a skeleton's drop to bread with half its money, one pinning a floor's seed.
     EXPECT_TRUE(combat::MonsterDamageHook().Active());
     combat::EnemyDrops drops{.species = enemies::SpeciesEntry("vanilla:skeleton_soldier"), .drop = combat::DropKind::Money, .money = 40};
     combat::RunEnemyDrops(drops);
     EXPECT_EQ(drops.item, ITEM_BREAD) << "a rule sets an item by its ID";
     EXPECT_EQ(drops.money, 20);
+    EXPECT_TRUE(dungeon::FloorGeneratingHook().Active()) << "a rule pinning a floor's seed";
 
     // What the packs add: custom items, weapons and attachments, with pack pictures and models; a species; quests.
     for (const char *id : {"chronicle:glow_worm", "blades:frost_dagger", "gems:ice_shard", "forms:lamp", "forms:ice_blade", "forms:ice_gem"}) {

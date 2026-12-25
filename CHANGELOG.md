@@ -13,6 +13,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 - Mods: hooks, places where the game makes a decision and a pack takes part. The first is a hit's damage on a monster: a pack's rule can
   multiply, add to or set it, for a character, a weapon (or a tag of weapons), an element, a monster (or a tag of monsters), and only while
   a condition holds (`gameplay/hooks/`). docs/HOOKS.md.
+- Mods: a pack's rule can give a random floor its seed, so the floor's rooms, stairs and boxes come out the same each visit while the
+  party, the weapons held and the packs' box lists are the same (`vanilla:dungeon.floor_generating`). docs/DUNGEON.md, "Random floors".
 - Mods: what a monster's death drops: a pack's rule can give another item (or none) and more or less money, by the monster (or a tag of
   monsters), by what the game dropped, by who made the kill and with what weapon (`vanilla:enemy.drops`). The game's own rolls stay as
   they were, and no rule can take away a floor's key. docs/HOOKS.md.

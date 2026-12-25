@@ -497,6 +497,12 @@ struct BuiltCell {
 };
 
 /**
+ * How many random floors buildRandomMap has built (their first builds): changes with each new floor, as the seed may not, a pack's rule
+ * giving floors one seed.
+ */
+int RandomFloorsBuilt();
+
+/**
  * Lays out a floor's grid from the random numbers to come, as buildRandomMap does: the rooms, the corridors joining them, their objects,
  * the back floor's entrance and, on a first build, the dividing walls and the stairs, then the map parts. Returns the grid row by row,
  * and leaves the rooms in the builder's room list.

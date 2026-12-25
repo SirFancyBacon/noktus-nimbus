@@ -7,12 +7,18 @@
 
 namespace dc::test {
 
-// A game for tests whose documents' conditions ask it (quest::SetGame): the items carried and the party's size answer; the rest
-// says no.
+// A game for tests whose documents' conditions ask it (quest::SetGame): the items carried, the party's size and the dungeon and floor
+// the player is in answer; the rest says no.
 class StubGame final : public quest::IGame {
 public:
     std::map<int, int> items;
     int                party = 1;
+    int                dungeon = -1; /**< The dungeon the player is in; -1 none. */
+    int                floor = -1;   /**< Its floor, counted from 1; -1 none. */
+
+    [[nodiscard]] int Dungeon() const override { return dungeon; }
+
+    [[nodiscard]] int Floor() const override { return floor; }
 
     [[nodiscard]] int ItemCount(int item) const override {
         const auto found = items.find(item);

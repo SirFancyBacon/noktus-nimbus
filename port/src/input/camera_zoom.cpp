@@ -131,7 +131,8 @@ void DungeonZoomApply(CCameraFollow *camera, CDungeonMap *map, bool lock_on, flo
     // Retail's distance relaxation can expand beyond the last validated zoom destination.
     // Keep its collision contraction; validate every expansion ourselves before Step uses it.
     camera->SetDistance(std::min(camera->distance, previous_distance));
-    Prepare(g_dungeon, camera, map, map->map_seed, 60.0f);
+    // A new random floor starts at the normal distance (keyed on the seed before, but a pack may give floors one seed).
+    Prepare(g_dungeon, camera, map, RandomFloorsBuilt(), 60.0f);
     if (ConfigGet().mouse_zoom) {
         Read(g_dungeon, 60.0f);
     }

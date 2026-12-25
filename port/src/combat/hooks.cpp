@@ -36,11 +36,6 @@ hooks::Declaration MonsterDamageDeclared() {
     };
 }
 
-// A match value among a fixed list of words.
-std::function<hooks::Fit(const std::string &)> OneOf(std::vector<std::string_view> words) {
-    return [words = std::move(words)](const std::string &value) { return std::ranges::contains(words, value) ? hooks::Fit::Fits : hooks::Fit::Wrong; };
-}
-
 // The fields hooks share, read from a context's member.
 template <class Context>
 hooks::FieldAccess<Context> CharacterField(int Context::*member) {
@@ -53,7 +48,7 @@ hooks::FieldAccess<Context> CharacterField(int Context::*member) {
         const int character = context.*member;
         return character >= 0 && character < static_cast<int>(kCharacters.size()) ? std::string(kCharacters[static_cast<std::size_t>(character)]) : std::string("item");
     };
-    access.fits = OneOf(characters);
+    access.fits = hooks::OneOf(characters);
     return access;
 }
 
@@ -92,15 +87,6 @@ hooks::FieldAccess<Context> SpeciesField(int Context::*member) {
     return access;
 }
 
-template <class Context, class Number>
-hooks::FieldAccess<Context> NumberField(std::string name, Number Context::*member) {
-    hooks::FieldAccess<Context> access{
-        .field = {.name = std::move(name), .type = "number"}
-    };
-    access.number = [member](const Context &context) { return static_cast<double>(context.*member); };
-    return access;
-}
-
 std::vector<hooks::FieldAccess<MonsterDamage>> MonsterDamageFields() {
     std::vector<std::string_view> elements(item::kWeaponElements.begin(), item::kWeaponElements.end());
     elements.emplace_back("none");
@@ -114,10 +100,10 @@ std::vector<hooks::FieldAccess<MonsterDamage>> MonsterDamageFields() {
                             ? std::string(item::kWeaponElements[static_cast<std::size_t>(hit.element)])
                             : std::string("none");
              },
-                                  .fits = OneOf(elements)},
+                                  .fits = hooks::OneOf(elements)},
         SpeciesField(&MonsterDamage::species),
-        NumberField("hp", &MonsterDamage::hp),
-        NumberField("max_hp", &MonsterDamage::max_hp),
+        hooks::NumberField("hp", &MonsterDamage::hp),
+        hooks::NumberField("max_hp", &MonsterDamage::max_hp),
         {.field = {.name = "damage", .type = "number"},
                                   .number = [](const MonsterDamage &hit) { return static_cast<double>(hit.damage); },
                                   .set = [](MonsterDamage &hit, double value) { hit.damage = static_cast<float>(value); }},
@@ -177,7 +163,7 @@ std::vector<hooks::FieldAccess<EnemyDrops>> EnemyDropsFields() {
         .field = {.name = "drop", .type = "drop_kind"}
     };
     drop.text = [](const EnemyDrops &drops) { return std::string(kDropKinds[static_cast<std::size_t>(drops.drop)]); };
-    drop.fits = OneOf(std::vector<std::string_view>(kDropKinds.begin(), kDropKinds.end()));
+    drop.fits = hooks::OneOf(std::vector<std::string_view>(kDropKinds.begin(), kDropKinds.end()));
 
     hooks::FieldAccess<EnemyDrops> dropped{
         .field = {.name = "item", .type = "item_or_none"},
@@ -204,19 +190,19 @@ std::vector<hooks::FieldAccess<EnemyDrops>> EnemyDropsFields() {
         drops.item = def != nullptr ? def->number : -1;
     };
 
-    hooks::FieldAccess<EnemyDrops> money = NumberField("money", &EnemyDrops::money);
+    hooks::FieldAccess<EnemyDrops> money = hooks::NumberField("money", &EnemyDrops::money);
     money.set = [](EnemyDrops &drops, double value) { drops.money = static_cast<int>(std::lround(std::clamp(value, 0.0, static_cast<double>(kMostMoney)))); };
 
     return {
-        NumberField("slot", &EnemyDrops::slot),
+        hooks::NumberField("slot", &EnemyDrops::slot),
         SpeciesField(&EnemyDrops::species),
         CharacterField(&EnemyDrops::character),
         WeaponField(&EnemyDrops::weapon),
         std::move(drop),
-        NumberField("rare_roll", &EnemyDrops::rare_roll),
-        NumberField("attachment_roll", &EnemyDrops::attachment_roll),
-        NumberField("attachment_pick_roll", &EnemyDrops::attachment_pick_roll),
-        NumberField("money_roll", &EnemyDrops::money_roll),
+        hooks::NumberField("rare_roll", &EnemyDrops::rare_roll),
+        hooks::NumberField("attachment_roll", &EnemyDrops::attachment_roll),
+        hooks::NumberField("attachment_pick_roll", &EnemyDrops::attachment_pick_roll),
+        hooks::NumberField("money_roll", &EnemyDrops::money_roll),
         std::move(dropped),
         std::move(money),
     };

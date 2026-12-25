@@ -1,0 +1,9 @@
+{
+  "schema_version": 2,
+  "kind": "hook_rule",
+  "id": "chronicle:owl_third_floor",
+  "hook": "vanilla:dungeon.floor_generating",
+  "if": { "dungeon": "vanilla:wise_owl_forest" },
+  "condition": { "floor_between": { "from": 3, "to": 3 } },
+  "set": { "seed": 4242 }
+}

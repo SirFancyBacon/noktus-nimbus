@@ -85,6 +85,22 @@ what the limit is in the words the dungeon says it with on arrival (`dunmsd00`, 
   applies there, and is not warned of. A fixed limit wins over a rolled one, as the script sets it
   last.
 
+## Random floors
+
+A random floor is built from a seed the game draws as the floor starts (0 to 21,474), from the random numbers running at that
+moment: everything drawn since the last floor (the floor select, for one, draws a number each frame it's open). Its back floor
+is built straight after, from the numbers that seed goes on to give.
+
+A seed doesn't decide a floor alone. Its rooms and stairs are the seed's, but the characters' key parts set into them depend on
+the party size and the floor limit, and the boxes on those, on the packs and the conditions on their box lists, and on the
+weapons held (a held weapon is turned down less in boxes, and each box turned down draws again). The floor's Atla, and its
+whole back floor, depend on the Atla collected as well.
+
+A pack's hook rule can give another seed (`vanilla:dungeon.floor_generating`, docs/HOOKS.md). A seed given to several floors
+builds the same rooms and stairs on each, as the layout doesn't read the floor's number. Handlers in the game's code hear the
+finished floors through `vanilla:dungeon.floor_generated`. Story floors and boss floors are built from fixed maps and reach
+neither.
+
 ## Events
 
 Changes to how a dungeon's events play, each off unless `gameplay/dungeon/rules.json` turns it on, so

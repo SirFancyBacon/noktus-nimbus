@@ -168,6 +168,25 @@ struct FieldAccess {
 };
 
 /**
+ * A text field's fits for a fixed list of words: one of them fits, anything else is wrong.
+ */
+inline std::function<Fit(const std::string &)> OneOf(std::vector<std::string_view> words) {
+    return [words = std::move(words)](const std::string &value) { return std::ranges::contains(words, value) ? Fit::Fits : Fit::Wrong; };
+}
+
+/**
+ * A field read as a number from a context's member, for handlers to see; one a rule changes adds its set.
+ */
+template <class Context, class Number>
+FieldAccess<Context> NumberField(std::string name, Number Context::*member) {
+    FieldAccess<Context> access{
+        .field = {.name = std::move(name), .type = "number"}
+    };
+    access.number = [member](const Context &context) { return static_cast<double>(context.*member); };
+    return access;
+}
+
+/**
  * A hook's handlers of one kind, taking Arg (a context, or a const one), in the order they run: by priority (higher first), then
  * in the order added.
  */
@@ -416,11 +435,32 @@ public:
      */
     [[nodiscard]] bool Active() const { return before_.Active() || after_.Active() || cancelled_.Active(); }
 
-    void AddBefore(Before handler, int priority, std::string owner) { before_.Add(std::move(handler), priority, std::move(owner)); }
+    /**
+     * Adds a before handler. A notice (an event with nothing to change and no cancel) takes none: throws std::logic_error.
+     */
+    void AddBefore(Before handler, int priority, std::string owner) {
+        if (IsNotice()) {
+            throw std::logic_error(Declared().id + " is a notice: it takes only after handlers");
+        }
+        before_.Add(std::move(handler), priority, std::move(owner));
+    }
 
     void AddAfter(Notice handler, int priority, std::string owner) { after_.Add(std::move(handler), priority, std::move(owner)); }
 
-    void AddCancelled(Notice handler, int priority, std::string owner) { cancelled_.Add(std::move(handler), priority, std::move(owner)); }
+    /**
+     * Adds a cancelled handler; an event that can't be cancelled takes none: throws std::logic_error.
+     */
+    void AddCancelled(Notice handler, int priority, std::string owner) {
+        if (!Declared().cancellable) {
+            throw std::logic_error(Declared().id + " can't be cancelled: it takes no cancelled handlers");
+        }
+        cancelled_.Add(std::move(handler), priority, std::move(owner));
+    }
+
+    /**
+     * An event with nothing a before handler may change and no cancel: the game tells only its after handlers.
+     */
+    [[nodiscard]] bool IsNotice() const { return Declared().output.empty() && !Declared().cancellable; }
 
     /**
      * Runs the before handlers, each seeing what the one before it left. The game then checks the context and calls After or

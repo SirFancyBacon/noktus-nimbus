@@ -44,6 +44,41 @@
     },
     {
       "cancellable": false,
+      "id": "vanilla:dungeon.floor_generated",
+      "input": {
+        "atla": "number",
+        "boxes": "number",
+        "dungeon": "dungeon",
+        "floor": "number",
+        "gate_key": "item",
+        "rooms": "number",
+        "seed": "number",
+        "side": "floor_side"
+      },
+      "kind": "event",
+      "output": {},
+      "phase": "simulation",
+      "since": "1.0.0",
+      "summary": "A random floor and its back floor have been built, each told once (side front, then back): its seed, rooms, treasure boxes, Atla and gate key. A notice: only after handlers hear it."
+    },
+    {
+      "cancellable": false,
+      "id": "vanilla:dungeon.floor_generating",
+      "input": {
+        "dungeon": "dungeon",
+        "floor": "number",
+        "seed": "number"
+      },
+      "kind": "value",
+      "output": {
+        "seed": "number"
+      },
+      "phase": "simulation",
+      "since": "1.0.0",
+      "summary": "A random floor about to be built, after the game has drawn its seed (0 to 21,474) and before it seeds the random numbers with it: the seed, 0 to 2,147,483,647. Its rooms and stairs are the seed's; the rest is only while the party, floor limit, box lists, weapons held and Atla collected are the same."
+    },
+    {
+      "cancellable": false,
       "id": "vanilla:enemy.drops",
       "input": {
         "attachment_pick_roll": "number",

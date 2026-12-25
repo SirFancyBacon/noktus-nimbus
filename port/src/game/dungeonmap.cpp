@@ -20,6 +20,7 @@
 #include "character.hpp"
 #include "dataset.hpp"
 #include "dun/gameloop.hpp"
+#include "dungeon/hooks.hpp"
 #include "dungeonparts.hpp"
 #include "firelight.hpp"
 #include "frame.hpp"
@@ -3365,13 +3366,36 @@ std::array<BuiltCell, 400> BuildFloorGrid(int room_max, int first_build) {
     return grid;
 }
 
+namespace {
+
+int random_floors_built = 0;
+
+} // namespace
+
+int RandomFloorsBuilt() {
+    return random_floors_built;
+}
+
 void CDungeonMap::buildRandomMap(int room_max, int first_build) {
     int i;
 
-    // A floor that is built for the first time picks the seed it is built from.
+    // A floor that is built for the first time picks the seed it is built from; vanilla:dungeon.floor_generating may give another.
     if (first_build != 0) {
         this->map_seed = static_cast<int>(static_cast<float>(rand()) / 100000.0f);
+
+        if (dungeon::FloorGeneratingHook().Active()) {
+            dungeon::FloorGenerating floor{.dungeon = selectMapNo, .floor = UserStatus->cur_floor + 1, .seed = this->map_seed};
+            dungeon::RunFloorGenerating(floor);
+
+            if (floor.seed != this->map_seed) {
+                std::println("floor seed {} (the game's {})", floor.seed, this->map_seed);
+            }
+
+            this->map_seed = floor.seed;
+        }
+
         srand(this->map_seed);
+        random_floors_built++;
     }
 
     for (i = 0; i < 48; i++) {

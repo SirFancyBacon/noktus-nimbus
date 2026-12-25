@@ -13,7 +13,8 @@ A hook is one of two kinds, after Jeffie's proposals 01 and 02:
 - **An event** is a happening (a monster killed). Its **before** handlers run first and may change what the event lets them
   or **cancel** it: one handler may undo an earlier one's cancel, and the last word wins. The game then checks what they
   left and either goes ahead, after which the **after** handlers hear what happened with the final values, or doesn't, and
-  the **cancelled** handlers hear it.
+  the **cancelled** handlers hear it. An event with nothing to change and no cancel is a **notice** (a floor built): only
+  after handlers hear it.
 
 Two things of proposal 02 aren't here yet: a reason given with a cancel, and the list of who changed an event that its after
 handlers would see. A before handler changes only what its event lets it; the rest of what it sees stays the game's.
@@ -62,6 +63,8 @@ it came in. `tools/datapacks/hooks.json` is that file, kept in step by a test; t
 |---|---|---|---|---|
 | `vanilla:combat.monster_damage` | value | every hit on a monster, after the game's formula (`CMonstorUnit::CheckDmg`), before it's rounded up and taken from its HP | `character` (`toan` to `osmond`, or `item` for a thrown item's hit), `weapon` (the character's weapon's ID, or a tag), `element` (`fire`, `ice`, `thunder`, `wind`, `holy`, `none`), `species` (the monster's ID, or a tag), `hp`, `max_hp`, `damage` | `damage`, never below 0 |
 | `vanilla:combat.monster_killed` | event, cancellable | a monster's HP has come to 0, by a hit (`CMonstorUnit::CheckDmg`) or its poison, before the game counts the kill and runs its death program; after handlers hear it once counted | `slot` (0 to 15), `source` (`hit` or `poison`), `character` (`toan` to `osmond`, `item`, or `none` for poison), `weapon`, `element`, `species`, `max_hp`, `overkill` (how much more the blow did than the HP left), `hp` | before: `hp`, the HP a cancelled kill leaves (1 to `max_hp`; 1 if not given) |
+| `vanilla:dungeon.floor_generating` | value | a random floor about to be built (`CDungeonMap::buildRandomMap`), after the game has drawn its seed and before it seeds the random numbers with it | `dungeon` (its ID), `floor` (from 1), `seed` (the game's, 0 to 21,474) | `seed`, rounded, 0 to 2,147,483,647 |
+| `vanilla:dungeon.floor_generated` | event, a notice | a random floor and its back floor built (`BtCleatRandomMap`), each told once, the floor first | `dungeon`, `floor`, `side` (`front` or `back`), `seed`, `rooms`, `boxes`, `atla`, `gate_key` (the item that opens its gate) | none |
 | `vanilla:enemy.drops` | value | a death of a monster that can drop, after all the game's drop rolls and before anything is placed (`CMonstorUnit::Step`) | `slot`, `species`, `character` (who the game credits with the kill: `toan` to `osmond`, or `item`), `weapon`, `drop` (what the game dropped: `none`, `key`, `rare`, `attachment`, `money`), `rare_roll`, `attachment_roll`, `attachment_pick_roll`, `money_roll` (0 to 100; -1 for a roll the game didn't make), `item` (an item's ID, a tag, or `none`), `money` | `item` (any item, or `none`), `money` (rounded, 0 to 65,535) |
 
 `monster_damage` notes: the rounding up and the Drain ability read the damage the rules leave; the Critical ability's one-in-a-hundred
@@ -87,3 +90,11 @@ drops before this, and isn't the hook's. `character` is the game's record of the
 the floor (one of 16), which it never clears, across floors, dungeons and loads: a poison kill keeps an earlier kill's record
 (Toan's where no blow has killed there yet), and an attachment drops only where that record is a thrown item's. `weapon` is that character's weapon as the death ends, not
 necessarily the blow's.
+
+`floor_generating` notes: the game still draws its own seed first, so the random numbers after the floor are the given seed's,
+as they are the game's. Only random floors reach it, once each: their back floor goes on from the same seed. A seed builds the
+same floor only while the rest of what the build reads is the same (the party, the floor's limit, the packs and the conditions
+on their box lists, the weapons held; for the Atla and the back floor, the Atla collected: docs/DUNGEON.md, "Random floors"). To pin one floor, match its
+`dungeon` and give a `condition` of `floor_between`; one seed given to several floors builds the same rooms and stairs on
+each. The seed isn't saved: resuming a floor builds it again from a new one unless a rule gives it. The floor's layout (how
+many rooms) isn't the hook's.

@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "combat/hooks.hpp"
+#include "dungeon/hooks.hpp"
 #include "enemies/species.hpp"
 #include "hooks/hooks.hpp"
 #include "item/framework.hpp"
@@ -74,6 +75,8 @@ protected:
     void TearDown() override {
         combat::MonsterKilledHook().Clear();
         combat::EnemyDropsHook().Clear();
+        dungeon::FloorGeneratingHook().Clear();
+        dungeon::FloorGeneratedHook().Clear();
         quest::Clear();
         quest::SetGame(nullptr);
         datapacks::Clear();
@@ -648,6 +651,106 @@ TEST(Hooks, WhatADeathPlacesFollowsTheGameUnlessHandlersChangeIt) {
     EXPECT_EQ(placed(nothing, {.item = game::ITEM_BREAD, .money = 7}), std::pair(false, true));
     EXPECT_EQ(placed(coins, {.money = 0}), std::pair(false, false));
     EXPECT_EQ(placed(no_coins, {.money = 0}), std::pair(false, true));
+}
+
+TEST(Hooks, FloorGeneratingKeepsTheSeedInRange) {
+    struct Cleared {
+        ~Cleared() { dungeon::FloorGeneratingHook().Clear(); }
+    } cleared;
+
+    dungeon::FloorGenerating floor{.dungeon = 1, .floor = 3, .seed = 100};
+    dungeon::FloorGenerating to;
+    // The handler gives a whole context: only the seed comes back, in range.
+    dungeon::FloorGeneratingHook().Add([&to](dungeon::FloorGenerating &generating) { generating = to; }, 0, "test");
+    to = {.dungeon = 4, .floor = 9, .seed = -5};
+    dungeon::RunFloorGenerating(floor);
+    EXPECT_EQ(floor.dungeon, 1);
+    EXPECT_EQ(floor.floor, 3);
+    EXPECT_EQ(floor.seed, 0);
+    to = {.seed = 2'000'000'000};
+    dungeon::RunFloorGenerating(floor);
+    EXPECT_EQ(floor.seed, 2'000'000'000) << "wider than the game's 0 to 21,474";
+}
+
+TEST(Hooks, ANoticeTakesOnlyAfterHandlers) {
+    struct Cleared {
+        ~Cleared() { dungeon::FloorGeneratedHook().Clear(); }
+    } cleared;
+
+    auto &hook = dungeon::FloorGeneratedHook();
+    EXPECT_TRUE(hook.IsNotice());
+    EXPECT_THROW(hook.AddBefore([](dungeon::FloorGenerated &) {}, 0, "before"), std::logic_error);
+    EXPECT_THROW(hook.AddCancelled([](const dungeon::FloorGenerated &) {}, 0, "cancelled"), std::logic_error);
+    EXPECT_FALSE(hook.Active());
+    std::vector<std::string> heard;
+    hook.AddAfter([&heard](const dungeon::FloorGenerated &floor) { heard.push_back(std::format("{} {} {}", floor.floor, floor.back, floor.rooms)); }, 0, "after");
+    dungeon::FloorWasGenerated({.floor = 2, .rooms = 6});
+    dungeon::FloorWasGenerated({.floor = 2, .back = true, .rooms = 5});
+    EXPECT_EQ(heard, (std::vector<std::string>{"2 false 6", "2 true 5"}));
+    EXPECT_FALSE(combat::MonsterKilledHook().IsNotice()) << "a cancellable event isn't";
+}
+
+TEST_F(HookRules, ARulePinsAFloorsSeed) {
+    auto floor_rule = [](const std::string &id, nlohmann::json body) {
+        body["hook"] = "vanilla:dungeon.floor_generating";
+        return Rule(id, std::move(body));
+    };
+    Write("a", "hooks/a.owl_three.json", floor_rule("a:owl_three", {
+                                                                       {"if",        {{"dungeon", "vanilla:wise_owl_forest"}}     },
+                                                                       {"condition", {{"floor_between", {{"from", 3}, {"to", 3}}}}},
+                                                                       {"set",       {{"seed", 4242}}                             }
+    }));
+    Write("a", "hooks/a.offset.json", floor_rule("a:offset", {
+                                                                 {"if",       {{"dungeon", "vanilla:wise_owl_forest"}}},
+                                                                 {"add",      {{"seed", 1}}                           },
+                                                                 {"priority", -1                                      }
+    }));
+    Write("a", "hooks/a.below.json", floor_rule("a:below", {
+                                                               {"if",  {{"dungeon", "vanilla:shipwreck"}}},
+                                                               {"set", {{"seed", -5}}                    }
+    }));
+    Write("a", "hooks/a.fraction.json", floor_rule("a:fraction", {
+                                                                     {"if",  {{"dungeon", "vanilla:moon_sea"}}},
+                                                                     {"set", {{"seed", 4242.6}}               }
+    }));
+    Write("a", "hooks/a.huge.json", floor_rule("a:huge", {
+                                                             {"if",  {{"dungeon", "vanilla:gallery_of_time"}}},
+                                                             {"set", {{"seed", 3e9}}                         }
+    }));
+    Write("b", "hooks/b.no_place.json", floor_rule("b:no_place", {
+                                                                     {"if",  {{"dungeon", "vanilla:atlantis"}}},
+                                                                     {"set", {{"seed", 1}}                    }
+    }));
+    Load({"a", "b"});
+    ASSERT_TRUE(dungeon::FloorGeneratingHook().Active());
+    ASSERT_EQ(Problems().size(), 1u);
+    EXPECT_TRUE(Problems()[0].message.contains("is not a value dungeon holds"));
+    // The forest's third floor: the pinned seed, then the lower priority's 1 more.
+    game.dungeon = 1;
+    game.floor = 3;
+    dungeon::FloorGenerating floor{.dungeon = 1, .floor = 3, .seed = 100};
+    dungeon::RunFloorGenerating(floor);
+    EXPECT_EQ(floor.seed, 4243);
+    floor = {.dungeon = 5, .floor = 3, .seed = 100};
+    dungeon::RunFloorGenerating(floor);
+    EXPECT_EQ(floor.seed, std::numeric_limits<int>::max());
+    // Its fourth: the game's seed, plus 1.
+    game.floor = 4;
+    floor = {.dungeon = 1, .floor = 4, .seed = 100};
+    dungeon::RunFloorGenerating(floor);
+    EXPECT_EQ(floor.seed, 101);
+    // Another dungeon: the game's.
+    game.dungeon = 0;
+    floor = {.dungeon = 0, .floor = 3, .seed = 100};
+    dungeon::RunFloorGenerating(floor);
+    EXPECT_EQ(floor.seed, 100);
+    // A rule's seed comes to a whole number, never below 0.
+    floor = {.dungeon = 2, .floor = 3, .seed = 100};
+    dungeon::RunFloorGenerating(floor);
+    EXPECT_EQ(floor.seed, 0);
+    floor = {.dungeon = 4, .floor = 3, .seed = 100};
+    dungeon::RunFloorGenerating(floor);
+    EXPECT_EQ(floor.seed, 4243);
 }
 
 } // namespace dc::test
