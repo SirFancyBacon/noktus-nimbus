@@ -1,0 +1,10 @@
+{
+  "schema_version": 2,
+  "kind": "hook_rule",
+  "id": "chronicle:holy_vs_undead",
+  "hook": "vanilla:combat.monster_damage",
+  "if": { "element": "holy", "species": ["vanilla:skeleton_soldier", "#chronicle:undead"], "character": ["toan", "osmond"] },
+  "condition": { "game_flag": 120 },
+  "multiply": { "damage": 2 },
+  "priority": 10
+}

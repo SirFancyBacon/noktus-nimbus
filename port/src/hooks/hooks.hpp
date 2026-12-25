@@ -67,10 +67,11 @@ struct Rule {
     std::function<bool()>                                      when;  /**< Its condition; empty for always. */
 
     struct Change {
-        std::string           field;
-        std::optional<double> set;
-        std::optional<double> multiply;
-        std::optional<double> add;
+        std::string                field;
+        std::optional<double>      set;
+        std::optional<double>      multiply;
+        std::optional<double>      add;
+        std::optional<std::string> set_id; /**< set's value for a field that takes an ID (an item, or none) rather than a number. */
     };
 
     std::vector<Change> changes;
@@ -163,6 +164,7 @@ struct FieldAccess {
     std::function<Fit(const std::string &)>     fits;   /**< Whether a match value suits the field; empty for any. */
     std::function<double(const Context &)>      number; /**< For a change; empty when the field can't be changed. */
     std::function<void(Context &, double)>      set;
+    std::function<void(Context &, const std::string &)> set_id; /**< For a field set to an ID (fits says which suit); empty otherwise. */
 };
 
 /**
@@ -343,8 +345,21 @@ private:
         }
         for (const Rule::Change &change : rule.changes) {
             const FieldAccess<Context> *access = Access(change.field);
-            if (access == nullptr || !access->set) {
+            if (access == nullptr || (!access->set && !access->set_id)) {
                 throw std::runtime_error(change.field + " is not something " + Declared().id + " lets a rule change");
+            }
+            if (access->set_id) {
+                // A field of IDs is only set, to an ID that suits it and is loaded.
+                if (!change.set_id || change.multiply || change.add) {
+                    throw std::runtime_error(change.field + " takes an ID to set, not a number");
+                }
+                if (const Fit fit = access->fits ? access->fits(*change.set_id) : Fit::Fits; fit == Fit::Wrong) {
+                    throw std::runtime_error(*change.set_id + " is not a value " + change.field + " holds");
+                } else if (fit == Fit::Unknown) {
+                    throw std::runtime_error("nothing loaded is " + *change.set_id + ", so the rule can't set " + change.field + " to it");
+                }
+            } else if (change.set_id) {
+                throw std::runtime_error(change.field + " takes a number, not " + *change.set_id);
             }
             changes.push_back({access, change});
         }
@@ -362,6 +377,10 @@ private:
             }
             // Set, then multiply, then add, each change on what the one before left.
             for (const Change &change : changes) {
+                if (change.change.set_id) {
+                    change.access->set_id(context, *change.change.set_id);
+                    continue;
+                }
                 double value = change.access->number(context);
                 value = change.change.set.value_or(value);
                 value *= change.change.multiply.value_or(1.0);

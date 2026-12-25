@@ -150,6 +150,14 @@ Rule ParseRule(const Json &document, std::string_view source, const std::string 
         for (const auto &[field, value] : found->items()) {
             Rule::Change &change = changes[field];
             change.field = field;
+            // set may give an ID, for a field that takes one (the hook checks which).
+            if (std::string_view(op) == "set" && value.is_string()) {
+                change.set_id = value.get<std::string>();
+                continue;
+            }
+            if (std::string_view(op) == "set" && !value.is_number()) {
+                throw std::runtime_error(std::format("set.{} must be a number, or an ID where the field takes one", field));
+            }
             const double number = Number(value, std::format("{}.{}", op, field));
             if (std::string_view(op) == "set") {
                 change.set = number;

@@ -41,6 +41,31 @@
       "phase": "simulation",
       "since": "1.0.0",
       "summary": "A monster's HP has come to 0, by a hit or its poison, before the game counts the kill. Cancelled, it lives on with hp (at least 1); after handlers hear the kill once it's counted."
+    },
+    {
+      "cancellable": false,
+      "id": "vanilla:enemy.drops",
+      "input": {
+        "attachment_pick_roll": "number",
+        "attachment_roll": "number",
+        "character": "character",
+        "drop": "drop_kind",
+        "item": "item_or_none",
+        "money": "number",
+        "money_roll": "number",
+        "rare_roll": "number",
+        "slot": "number",
+        "species": "species",
+        "weapon": "item"
+      },
+      "kind": "value",
+      "output": {
+        "item": "item_or_none",
+        "money": "number"
+      },
+      "phase": "simulation",
+      "since": "1.0.0",
+      "summary": "What a monster's death leaves on the floor, after the game's rolls (each given, -1 where not made) and before anything is placed: an item (or none) and money, both of which may drop. A key the monster drops stays."
     }
   ],
   "kind": "hook_points",

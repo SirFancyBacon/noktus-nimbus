@@ -663,6 +663,10 @@ int SetGateKeyStack(int item) {
     return 0;
 }
 
+bool GateKeyStackTakes(int item) {
+    return item != -1 && !std::ranges::contains(gateKeyStack, item) && std::ranges::contains(gateKeyStack, -1);
+}
+
 char *NameExchg(char *name, [[maybe_unused]] int language) {
     nameblock = LanguageStr[LanguageCode];
     nameblock += name;

@@ -1,0 +1,9 @@
+{
+  "schema_version": 2,
+  "kind": "hook_rule",
+  "id": "chronicle:skeleton_bread",
+  "hook": "vanilla:enemy.drops",
+  "if": { "species": "vanilla:skeleton_soldier", "drop": ["none", "money"] },
+  "set": { "item": "vanilla:bread" },
+  "multiply": { "money": 0.5 }
+}

@@ -99,6 +99,27 @@ std::string MonstorFilePath(const char *name, const char *extension) {
     return std::format("dun/monstor/{}.{}", name, extension);
 }
 
+// The keys SetKey gives a monster to carry (each dungeon's, the forest's three): the ones the pick-up shows as a gate key.
+bool IsCarriedKey(int item) {
+    switch (item) {
+        case ITEM_DRAN_S_CREST:
+        case ITEM_SHINY_STONE:
+        case ITEM_RED_BERRY:
+        case ITEM_POINTY_CHESTNUT:
+        case ITEM_HOOK:
+        case ITEM_KING_S_SLATE:
+        case ITEM_GUN_POWDER:
+        case ITEM_CLOCK_HANDS:
+        case ITEM_BLACK_KNIGHT_CREST:
+            return true;
+        default:
+            return false;
+    }
+}
+
+// SelectAttachi's two rolls, for vanilla:enemy.drops (its signature is retail's): the drop roll, then the pick; -1 where not made.
+std::pair<int, int> attachment_rolls = {-1, -1};
+
 } // namespace
 
 // clang-format off
@@ -1022,12 +1043,14 @@ void CMonstorUnit::CheckViewLevel() {
 
 int CMonstorUnit::SelectAttachi() {
     auto chance = static_cast<int>(100.0f * static_cast<float>(rand()) / 2147483648.0f);
+    attachment_rolls = {chance, -1};
 
     if (chance > 70) {
         return -1;
     }
 
     chance = static_cast<int>(100.0f * static_cast<float>(rand()) / 2147483648.0f);
+    attachment_rolls.second = chance;
     bool changed = false;
     int  best = 0;
 
@@ -2311,46 +2334,101 @@ void CMonstorUnit::Step(int pause) {
                         }
 
                         if (monster[current_monster].kind != MONSTER_KIND_NO_LOCK_ON && monster[current_monster].drops_items != 0) {
-                            if (monster[current_monster].drop_item == -1 && monster[current_monster].rare_item != -1 && (100.0f * static_cast<float>(rand()) / 2147483648.0f) < 10.0f) {
-                                monster[current_monster].drop_item = monster[current_monster].rare_item;
+                            // Retail's rolls in its order, then vanilla:enemy.drops on the outcome, then what's left is placed.
+                            const int credited = monster[current_monster].last_attacker;
+                            // A key SetKey gave it; another item set before the rolls is one its place kept from the monster before.
+                            const bool         carried_key = IsCarriedKey(monster[current_monster].drop_item);
+                            const WEAPON_HAVE *credited_weapon = credited >= 0 && credited < 6 ? EquippedWeapon(credited) : nullptr;
+                            combat::EnemyDrops drops{.slot = current_monster,
+                                                     .species = MonsterCombatSpecies(current_monster),
+                                                     .character = credited >= 0 && credited < 6 ? credited : -1,
+                                                     .weapon = credited_weapon != nullptr ? credited_weapon->item_no : -1};
+
+                            if (monster[current_monster].drop_item == -1 && monster[current_monster].rare_item != -1) {
+                                drops.rare_roll = 100.0f * static_cast<float>(rand()) / 2147483648.0f;
+
+                                if (drops.rare_roll < 10.0f) {
+                                    monster[current_monster].drop_item = monster[current_monster].rare_item;
+                                }
                             }
 
                             if (monster[current_monster].drop_item != -1) {
-                                if (SetGateKeyStack(monster[current_monster].drop_item) != 0) {
-                                    chara[current_monster][0].GetPosition(key_position);
-                                    key_position[1] -= monster[current_monster].ground_distance;
-                                    RandomItem->Set(key_position, 1, -1, monster[current_monster].drop_item);
+                                // One of a key or rare item a floor: the stack takes it below, if it still drops.
+                                if (GateKeyStackTakes(monster[current_monster].drop_item)) {
+                                    drops.item = monster[current_monster].drop_item;
+                                    drops.drop = carried_key ? combat::DropKind::Key : combat::DropKind::Rare;
                                 }
                             } else {
+                                attachment_rolls = {-1, -1};
                                 int attachment = SelectAttachi();
+                                drops.attachment_roll = attachment_rolls.first;
+                                drops.attachment_pick_roll = attachment_rolls.second;
 
                                 if (monster[current_monster].last_attacker == -1 && attachment != -1) {
-                                    chara[current_monster][0].GetPosition(attachment_position);
-                                    attachment_position[1] -= monster[current_monster].ground_distance;
-                                    RandomItem->Set(attachment_position, 1, -1, attachment);
+                                    drops.item = attachment;
+                                    drops.drop = combat::DropKind::Attachment;
                                     monster[current_monster].drop_item = attachment;
                                 } else {
                                     monster[current_monster].drop_item = -1;
                                 }
                             }
 
-                            if (monster[current_monster].drop_item == -1 && static_cast<int>(100.0f * static_cast<float>(rand()) / 2147483648.0f) < monster[current_monster].money_chance) {
-                                int index = current_monster;
-                                int base = monster[index].money;
-                                int money = base + static_cast<int>((static_cast<float>(base) * static_cast<float>(rand()) / 2.0f) / 2147483648.0f);
-                                int attributes = effect[index].hit_attributes;
+                            if (monster[current_monster].drop_item == -1) {
+                                drops.money_roll = static_cast<int>(100.0f * static_cast<float>(rand()) / 2147483648.0f);
 
-                                if (attributes & WEAPONFLAG_MONEY_UP) {
-                                    money *= 2;
+                                if (drops.money_roll < monster[current_monster].money_chance) {
+                                    int index = current_monster;
+                                    int base = monster[index].money;
+                                    int money = base + static_cast<int>((static_cast<float>(base) * static_cast<float>(rand()) / 2.0f) / 2147483648.0f);
+                                    int attributes = effect[index].hit_attributes;
+
+                                    if (attributes & WEAPONFLAG_MONEY_UP) {
+                                        money *= 2;
+                                    }
+
+                                    if ((attributes & WEAPONFLAG_MONEY_DOWN) && money >= 2) {
+                                        money *= 0.5;
+                                    }
+
+                                    drops.money = money;
+                                    drops.drop = combat::DropKind::Money;
+                                }
+                            }
+
+                            const combat::EnemyDrops game = drops;
+
+                            if (combat::EnemyDropsHook().Active()) {
+                                combat::RunEnemyDrops(drops);
+
+                                if (combat::trace::On()) {
+                                    combat::trace::Say(std::format("monster {} drops item {} and {} money (the game's item {} and {})", current_monster, drops.item, drops.money, game.item, game.money));
+                                }
+                            }
+
+                            const combat::DropsPlaced placed = combat::WhatDropsPlace(game, drops);
+
+                            if (drops.item != -1) {
+                                // The key or rare item retail drops joins the floor's stack, as SetGateKeyStack took it.
+                                if (placed.stack) {
+                                    SetGateKeyStack(drops.item);
                                 }
 
-                                if ((attributes & WEAPONFLAG_MONEY_DOWN) && money >= 2) {
-                                    money *= 0.5;
-                                }
+                                float *item_position = drops.drop == combat::DropKind::Attachment ? attachment_position : key_position;
+                                chara[current_monster][0].GetPosition(item_position);
+                                item_position[1] -= monster[current_monster].ground_distance;
+                                RandomItem->Set(item_position, 1, -1, drops.item);
+                            }
 
-                                chara[index][0].GetPosition(money_position);
+                            if (placed.money) {
+                                chara[current_monster][0].GetPosition(money_position);
                                 money_position[1] -= monster[current_monster].ground_distance;
-                                RandomItem->Set(money_position, 1, money, -1);
+
+                                // Beside an item a handler also dropped (retail drops one or the other).
+                                if (drops.item != -1) {
+                                    money_position[0] -= 3.0f;
+                                }
+
+                                RandomItem->Set(money_position, 1, drops.money, -1);
                             }
                         }
                     }

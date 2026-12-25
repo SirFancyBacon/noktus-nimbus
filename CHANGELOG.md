@@ -13,6 +13,9 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 - Mods: hooks, places where the game makes a decision and a pack takes part. The first is a hit's damage on a monster: a pack's rule can
   multiply, add to or set it, for a character, a weapon (or a tag of weapons), an element, a monster (or a tag of monsters), and only while
   a condition holds (`gameplay/hooks/`). docs/HOOKS.md.
+- Mods: what a monster's death drops: a pack's rule can give another item (or none) and more or less money, by the monster (or a tag of
+  monsters), by what the game dropped, by who made the kill and with what weapon (`vanilla:enemy.drops`). The game's own rolls stay as
+  they were, and no rule can take away a floor's key. docs/HOOKS.md.
 - Mods: a quest can count the monsters the player kills, of the species it names (or a tag of them), into its own numbers: its
   `monsters_killed` counter. docs/QUEST_FRAMEWORK.md.
 - Mods: how many of an item a quick slot's stack holds: `quick_slot_max` on an item's row (1 to 99; retail's 9 without it), honoured by

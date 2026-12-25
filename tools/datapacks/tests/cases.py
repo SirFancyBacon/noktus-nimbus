@@ -129,6 +129,10 @@ CASES = [
     ("hook_rule-nothing", "hook_rule", f"{EX}/gameplay/hooks/chronicle.holy_vs_undead.json", "chronicle.holy_vs_undead.json", lambda d: d.pop("multiply"), "needs one of set, multiply, add"),
     ("hook_rule-species", "hook_rule", f"{EX}/gameplay/hooks/chronicle.holy_vs_undead.json", "chronicle.holy_vs_undead.json", setin(["if", "species", 1], "#chronicle:ghosts"), "no tag of monsters is called #chronicle:ghosts", True),
     ("hook_rule-event", "hook_rule", f"{EX}/gameplay/hooks/chronicle.holy_vs_undead.json", "chronicle.holy_vs_undead.json", apply(setin(["hook"], "vanilla:combat.monster_killed"), lambda d: d.pop("if")), "is not one of"),
+    ("hook_rule-drops-unknown-item", "hook_rule", f"{EX}/gameplay/hooks/chronicle.skeleton_bread.json", "chronicle.skeleton_bread.json", setin(["set", "item"], "vanilla:breadd"), "no item is called vanilla:breadd", True),
+    ("hook_rule-drops-number-item", "hook_rule", f"{EX}/gameplay/hooks/chronicle.skeleton_bread.json", "chronicle.skeleton_bread.json", setin(["set", "item"], 148), "148 is not valid here; it should be an ID"),
+    ("hook_rule-drops-scale-item", "hook_rule", f"{EX}/gameplay/hooks/chronicle.skeleton_bread.json", "chronicle.skeleton_bread.json", setin(["multiply", "item"], 2), "is not one of ['money']"),
+    ("hook_rule-drops-kind", "hook_rule", f"{EX}/gameplay/hooks/chronicle.skeleton_bread.json", "chronicle.skeleton_bread.json", setin(["if", "drop"], "boss"), "'boss' is not one of"),
     ("hook_rule-not-weapon", "hook_rule", f"{EX}/gameplay/hooks/chronicle.holy_vs_undead.json", "chronicle.holy_vs_undead.json", setin(["if", "weapon"], "vanilla:bread"), "vanilla:bread is not a weapon", True),
     # fishing
     ("fish-id", "fish", f"{GAME}/fishing/fish.json", "fish.json", setin(["fish", 3, "id"], "vanilla:fish_4"), "must be vanilla:fish_3"),

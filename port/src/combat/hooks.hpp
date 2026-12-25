@@ -61,4 +61,65 @@ bool MonsterKillGoesAhead(MonsterKilled &kill);
  */
 void MonsterWasKilled(const MonsterKilled &kill);
 
+/**
+ * What a monster's death drops (CMonstorUnit::Step), as retail decided it.
+ */
+enum class DropKind {
+    None,       /**< Nothing: no roll came up, or this key or rare item has dropped on the floor already (the gate key stack). */
+    Key,        /**< The floor's key the monster carried. */
+    Rare,       /**< The species' rare item (retail's 10%), or an item its place on the floor kept from the monster before. */
+    Attachment, /**< An attachment: only where the kill is credited to an item (a gem, a bomb). */
+    Money,
+};
+
+/**
+ * vanilla:enemy.drops: what a monster's death leaves on the floor, after all of retail's rolls and before anything is placed.
+ * Handlers may change the item and the money (both may drop); the rolls and retail's outcome are theirs to read. Only a monster
+ * that can drop reaches it (not one that can't be locked on to, nor one whose table entry drops nothing; such a monster drops only
+ * money it stole).
+ */
+struct EnemyDrops {
+    /** The monster's place on the floor, 0 to 15. */
+    int slot = -1;
+    /** The monster's species table entry; -1 where the floor's lists don't say. */
+    int species = -1;
+    /** Who the game credits with the kill: 0 Toan to 5 Osmond, -1 an item. Retail's record of the last kill by a blow in this
+        place on the floor (one of 16), never cleared, across floors and loads: a poison kill keeps an earlier one's (Toan's where
+        no blow has killed there yet). */
+    int character = -1;
+    /** That character's weapon as the death ends (not necessarily the blow's): its item number; -1 for an item. */
+    int weapon = -1;
+    /** What retail dropped. */
+    DropKind drop = DropKind::None;
+    /** Retail's rolls, 0 to 100: the rare item's (under 10 drops it); an attachment's (over 70 gives none), then its pick (under
+        30 the element it takes most damage from, never fire, else the family's slayer); money's (under the species' chance).
+        -1 for a roll retail didn't make. */
+    float rare_roll = -1.0f;
+    int   attachment_roll = -1;
+    int   attachment_pick_roll = -1;
+    int   money_roll = -1;
+    /** The item dropped: what handlers change (any item); -1 none. A key the monster drops stays whatever they give. */
+    int item = -1;
+    /** The money dropped: what handlers change, 0 to 65,535 (the wallet's most), rounded. */
+    int money = 0;
+};
+
+hooks::Point<EnemyDrops> &EnemyDropsHook();
+
+/**
+ * Runs the handlers on a death's drops and checks what they leave: an item no pack has, or a key taken away, leaves retail's item;
+ * money comes to a whole amount from 0 to 65,535.
+ */
+void RunEnemyDrops(EnemyDrops &drops);
+
+/**
+ * What a death places, from retail's drops (game) and what the handlers left (left; game itself where none ran).
+ */
+struct DropsPlaced {
+    bool stack = false; /**< The item is retail's key or rare item: the floor's gate key stack takes it. */
+    bool money = false; /**< Money is placed: more than 0, or retail's money as it rolled it (even 0). */
+};
+
+DropsPlaced WhatDropsPlace(const EnemyDrops &game, const EnemyDrops &left);
+
 } // namespace dc::combat

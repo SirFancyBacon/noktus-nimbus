@@ -2098,29 +2098,38 @@ HOOK_MATCH = {
     "item": {"$ref": "#/$defs/item_or_tag"},
     "element": {"enum": ["fire", "ice", "thunder", "wind", "holy", "none"]},
     "species": {"anyOf": [{"$ref": "#/$defs/monster_id"}, {"$ref": "#/$defs/tag_ref"}]},
+    "item_or_none": {"anyOf": [{"$ref": "#/$defs/item_or_tag"}, {"const": "none"}]},
+    "drop_kind": {"enum": ["none", "key", "rare", "attachment", "money"]},
+}
+# What set gives each kind of output; multiply and add take only numbers (hooks::Point::Compile).
+HOOK_SET = {
+    "number": {"type": "number"},
+    "item_or_none": {"description": "An item's ID, or none.", "anyOf": [{"$ref": "#/$defs/item_id"}, {"const": "none"}]},
 }
 HOOK_DEFS = {
     **WORLD_DEFS,
     "monster_id": {"description": "A monster table entry's ID (enemies/species.cpp), such as vanilla:cave_bat.", "type": "string", "enum": V["monsters"]},
-    "change": {"description": "Each output the rule changes, and the number (hooks::Rule).", "type": "object", "minProperties": 1, "additionalProperties": {"type": "number"}},
+    "change": {"description": "Each output the rule changes, and the number, or for set an ID where the output takes one (hooks::Rule).", "type": "object", "minProperties": 1},
 }
 # Rules adjust only value hooks; an event takes handlers from code and scripts (hooks::Event).
 VALUE_HOOKS = [hook for hook in HOOKS if hook["kind"] == "value"]
 hook_cases = []
 for hook in VALUE_HOOKS:
     matchable = {name: {"anyOf": [HOOK_MATCH[kind], {"type": "array", "minItems": 1, "items": HOOK_MATCH[kind]}]} for name, kind in hook["input"].items() if kind in HOOK_MATCH}
-    outputs = list(hook["output"])
-    change = {"type": "object", "minProperties": 1, "propertyNames": {"enum": outputs}, "additionalProperties": {"type": "number"}}
+    outputs = hook["output"]
+    numbers = [name for name, kind in outputs.items() if kind == "number"]
+    sets = {"type": "object", "minProperties": 1, "propertyNames": {"enum": list(outputs)}, "properties": {name: HOOK_SET[kind] for name, kind in outputs.items()}}
+    scales = {"type": "object", "minProperties": 1, "propertyNames": {"enum": numbers}, "additionalProperties": {"type": "number"}}
     hook_cases.append({"if": {"properties": {"hook": {"const": hook["id"]}}, "required": ["hook"]},
                        "then": {"properties": {"if": {"type": "object", "properties": matchable, "additionalProperties": False},
-                                               "set": change, "multiply": change, "add": change}}})
+                                               "set": sets, "multiply": scales, "add": scales}}})
 add(gameplay(
     "hook_rule", "Noktus hook_rule",
     "gameplay/hooks/<namespace>.<name>.json: a fixed adjustment to one of the game's decisions (hooks::LoadRules; docs/HOOKS.md). One rule a file, named for its ID (':' as '.'); a later pack's file of a rule replaces an earlier's. The rule matches the hook's inputs (if), may hold only under a condition (condition), and sets, multiplies and adds to its outputs in that order; rules run by priority, then load order. One that can't be used is reported and left out.",
     {"id": {"$ref": "#/$defs/custom_id", "description": "The rule's ID, in the pack's namespace."},
      "hook": {"description": "Which value hook (tools/datapacks/hooks.json, darkcloud --dump-hooks); an event takes no rules.", "enum": [hook["id"] for hook in VALUE_HOOKS]},
      "priority": {"description": "Higher runs first; 0 if left out.", "type": "integer", "minimum": -1000, "maximum": 1000, "default": 0},
-     "if": {"description": "The hook's inputs a case must have: a value, or a list of them; items and species may be tags.", "type": "object"},
+     "if": {"description": "The hook's inputs a case must have: a value, or a list of them; items and species may be tags, and an item that may be none takes none.", "type": "object"},
      "condition": {"$ref": "#/$defs/world_condition", "description": "Holds each time the hook runs (quest::ParseWorldCondition); the document's own when is packs loaded, at start-up."},
      "set": {"$ref": "#/$defs/change"},
      "multiply": {"$ref": "#/$defs/change"},

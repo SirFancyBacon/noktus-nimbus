@@ -6,8 +6,10 @@ and the game checks what they leave. With no handler a hook costs one check, so 
 
 A hook is one of two kinds, after Jeffie's proposals 01 and 02:
 
-- **A value hook** adjusts a number the game computed (a hit's damage). Its handlers run in order, each seeing what the one
-  before it left.
+- **A value hook** adjusts what the game decided (a hit's damage, what a death drops). Its handlers run in order, each seeing
+  what the one before it left. Where the decision is a chance, the game rolls first, as it always has, and the hook comes after:
+  handlers see each roll and the game's outcome and may change the outcome, never the rolls, so every roll after it stays
+  the game's.
 - **An event** is a happening (a monster killed). Its **before** handlers run first and may change what the event lets them
   or **cancel** it: one handler may undo an earlier one's cancel, and the last word wins. The game then checks what they
   left and either goes ahead, after which the **after** handlers hear what happened with the final values, or doesn't, and
@@ -34,14 +36,16 @@ game's own code (a quest's counters) and, once scripting is in, from scripts; a 
 - **`if`**: the hook's inputs a hit must have, each a value or a list of values; where the field's values are items or species, a
   tag (`#namespace:name`) stands for its members (docs/DOCUMENTS.md, "Tags"). Left out, it applies to every one. A value the field
   never holds (`"Toan"`, `"cold"`, an item that isn't a weapon, a species the game lacks: packs add none) refuses the rule; an
+  item field that may hold no item takes `none`; an
   item ID nothing loaded has is said and left out, so a rule can name another pack's items, and one left with no value at all is
-  refused.
+  refused. Numbers (a monster's `hp`, a roll) aren't matched on: they're for the game's own handlers and, once scripting is in, scripts.
 - **`condition`**: a condition in the quests' vocabulary (docs/DOCUMENTS.md, "Conditions"), checked each time the hook runs. (A
   `when` beside `kind` is every document's own: packs loaded, checked at start-up.)
-- **`set`, `multiply`, `add`**: the outputs it changes, applied in that order on what the rule before it left.
+- **`set`, `multiply`, `add`**: the outputs it changes, applied in that order on what the rule before it left. An output that is
+  an item is only set, to an item's ID or `none`; an ID nothing loaded has refuses the rule (it would have nothing to drop).
 - **`priority`**: -1000 to 1000, 0 if left out. Rules run highest first, then in the packs' load order.
 - **Checked by the game afterwards**: each hook says what it keeps in range (`monster_damage` never below 0; a number that isn't one
-  leaves the game's).
+  leaves the game's; `enemy.drops` keeps the money to the wallet's 0 to 65,535).
 - A rule that can't be used (no such hook, a field the hook can't match on or let change, a tag where the field takes none, a rule
   changing nothing, a `vanilla:` ID, a file not named for its ID) is reported and left out. A later pack's file of the same rule
   replaces an earlier pack's.
@@ -58,6 +62,7 @@ it came in. `tools/datapacks/hooks.json` is that file, kept in step by a test; t
 |---|---|---|---|---|
 | `vanilla:combat.monster_damage` | value | every hit on a monster, after the game's formula (`CMonstorUnit::CheckDmg`), before it's rounded up and taken from its HP | `character` (`toan` to `osmond`, or `item` for a thrown item's hit), `weapon` (the character's weapon's ID, or a tag), `element` (`fire`, `ice`, `thunder`, `wind`, `holy`, `none`), `species` (the monster's ID, or a tag), `hp`, `max_hp`, `damage` | `damage`, never below 0 |
 | `vanilla:combat.monster_killed` | event, cancellable | a monster's HP has come to 0, by a hit (`CMonstorUnit::CheckDmg`) or its poison, before the game counts the kill and runs its death program; after handlers hear it once counted | `slot` (0 to 15), `source` (`hit` or `poison`), `character` (`toan` to `osmond`, `item`, or `none` for poison), `weapon`, `element`, `species`, `max_hp`, `overkill` (how much more the blow did than the HP left), `hp` | before: `hp`, the HP a cancelled kill leaves (1 to `max_hp`; 1 if not given) |
+| `vanilla:enemy.drops` | value | a death of a monster that can drop, after all the game's drop rolls and before anything is placed (`CMonstorUnit::Step`) | `slot`, `species`, `character` (who the game credits with the kill: `toan` to `osmond`, or `item`), `weapon`, `drop` (what the game dropped: `none`, `key`, `rare`, `attachment`, `money`), `rare_roll`, `attachment_roll`, `attachment_pick_roll`, `money_roll` (0 to 100; -1 for a roll the game didn't make), `item` (an item's ID, a tag, or `none`), `money` | `item` (any item, or `none`), `money` (rounded, 0 to 65,535) |
 
 `monster_damage` notes: the rounding up and the Drain ability read the damage the rules leave; the Critical ability's one-in-a-hundred
 blow still takes the monster's whole HP. A hit the rules bring to 0 shows the game's "no damage" mark, and one they lift from 0 loses
@@ -68,3 +73,17 @@ program runs, not its death program), and nothing of the kill happens: no kill c
 counts a monster again when a blow lands in the frame its poison killed it; the hook hears only the first kill. A kill
 that goes ahead is counted as the game counts it (the dungeon's kills, the bestiary), and its rewards (weapon experience,
 drops, money) come later, as its death program ends. A quest counts kills with its `monsters_killed` counter (docs/QUEST_FRAMEWORK.md).
+
+`enemy.drops` notes: monsters that can't be locked on to, and those whose table entry drops nothing, drop nothing of their own
+(only money they stole) and never reach the hook. The game drops one thing: a key the monster carries; else its rare item (a roll under 10); else, for a kill
+by a thrown item only, an attachment (a roll over 70 gives none; then a roll under 30 picks the element it takes most damage
+from, though never fire, where one outweighs fire; otherwise its family's slayer); and if no item dropped, money (a roll under the species' chance; Money Up
+doubles it, Money Down halves it). A floor drops each key or rare item once: a second skeleton whose rare roll comes up drops
+nothing, not even money (`drop` is `none`), and so does a carried key the floor has dropped already. Handlers may drop an item
+and money both, the money beside the item. A key the monster drops stays whatever handlers give, though they may add money. A
+rare item a handler swaps for another no longer counts as the floor's one. A money roll that came to 0 still leaves its empty
+purse, which handlers can't take away; money they take from more than 0 to 0 leaves none. Money a monster stole from the player
+drops before this, and isn't the hook's. `character` is the game's record of the last kill by a blow in that monster's place on
+the floor (one of 16), which it never clears, across floors, dungeons and loads: a poison kill keeps an earlier kill's record
+(Toan's where no blow has killed there yet), and an attachment drops only where that record is a thrown item's. `weapon` is that character's weapon as the death ends, not
+necessarily the blow's.

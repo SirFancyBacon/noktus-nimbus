@@ -868,13 +868,16 @@ def cross_checks(path, kind, document, world):
                             tag(value, at, "monster")
     elif kind == "hook_rule":
         # The rule's if names items and species by ID or tag (hooks::Rule): what kind each input is comes from hooks.json.
-        inputs = next((hook["input"] for hook in HOOKS if hook["id"] == document.get("hook")), {})
+        declared = next((hook for hook in HOOKS if hook["id"] == document.get("hook")), {})
+        inputs = declared.get("input", {})
         for field, given in (document.get("if") or {}).items() if isinstance(document.get("if"), dict) else []:
             for i, value in enumerate(given if isinstance(given, list) else [given]):
                 at = f"$.if.{field}" + (f"[{i}]" if isinstance(given, list) else "")
                 if not isinstance(value, str):
                     continue
-                if inputs.get(field) == "item":
+                if inputs.get(field) == "item_or_none" and value != "none":
+                    item(value, at)
+                elif inputs.get(field) == "item":
                     item(value, at)
                     # A weapon field takes weapons (the game refuses the rule for another item: combat/hooks.cpp's fits).
                     if field == "weapon" and not value.startswith("#") and value in world.items and value not in world.weapons:
@@ -882,6 +885,11 @@ def cross_checks(path, kind, document, world):
                 elif inputs.get(field) == "species" and value.startswith("#"):
                     # A species' ID the schema checks; a tag, here.
                     tag(value, at, "monster")
+        # set gives an item's ID where the output takes one: an item nothing loaded has refuses the rule (hooks::Point::Compile).
+        outputs = declared.get("output", {})
+        for field, value in (document.get("set") or {}).items() if isinstance(document.get("set"), dict) else []:
+            if outputs.get(field) == "item_or_none" and isinstance(value, str) and value != "none":
+                item(value, f"$.set.{field}")
     elif kind == "tag":
         ident, of = document.get("id"), document.get("of")
         if isinstance(ident, str) and isinstance(of, str) and world.tags.get(ident, of) != of:

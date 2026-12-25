@@ -10,6 +10,7 @@
 #include <limits>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "combat/hooks.hpp"
@@ -72,6 +73,7 @@ protected:
 
     void TearDown() override {
         combat::MonsterKilledHook().Clear();
+        combat::EnemyDropsHook().Clear();
         quest::Clear();
         quest::SetGame(nullptr);
         datapacks::Clear();
@@ -483,6 +485,169 @@ TEST_F(HookRules, AQuestCountsTheKillsItAsksFor) {
     }
     combat::MonsterKilledHook().Clear();
     quest::Clear();
+}
+
+TEST_F(HookRules, EnemyDropsKeepTheFloorsKeyAndTheWallet) {
+    Load({});
+    ASSERT_FALSE(combat::EnemyDropsHook().Active());
+
+    struct Cleared {
+        ~Cleared() { combat::EnemyDropsHook().Clear(); }
+    } cleared;
+
+    combat::EnemyDrops to;
+    // The handler gives a whole context: only the item and the money come back.
+    combat::EnemyDropsHook().Add([&to](combat::EnemyDrops &drops) { drops = to; }, 0, "test");
+    to = {.species = 5, .drop = combat::DropKind::Money, .rare_roll = 50.0f, .item = game::ITEM_ATTACH_START, .money = 70000};
+    combat::EnemyDrops drops{.slot = 3, .species = 1, .drop = combat::DropKind::Rare, .rare_roll = 4.0f, .item = game::ITEM_STAMINA_DRINK};
+    combat::RunEnemyDrops(drops);
+    EXPECT_EQ(drops.item, game::ITEM_ATTACH_START);
+    EXPECT_EQ(drops.money, 0xFFFF) << "the wallet's most";
+    EXPECT_EQ(drops.drop, combat::DropKind::Rare);
+    EXPECT_EQ(drops.species, 1);
+    EXPECT_EQ(drops.rare_roll, 4.0f);
+    // A key the monster carried always drops; money beside it may change.
+    to = {.item = -1, .money = 5};
+    drops = {.drop = combat::DropKind::Key, .item = game::ITEM_HOOK};
+    combat::RunEnemyDrops(drops);
+    EXPECT_EQ(drops.item, game::ITEM_HOOK);
+    EXPECT_EQ(drops.money, 5);
+    // An item no pack has leaves retail's; money below 0 is none, an item below 0 none.
+    to = {.item = 30000, .money = -4};
+    drops = {.drop = combat::DropKind::Money, .money = 40};
+    combat::RunEnemyDrops(drops);
+    EXPECT_EQ(drops.item, -1);
+    EXPECT_EQ(drops.money, 0);
+    to = {.item = -7, .money = 40};
+    drops = {.drop = combat::DropKind::Attachment, .item = game::ITEM_ATTACH_START};
+    combat::RunEnemyDrops(drops);
+    EXPECT_EQ(drops.item, -1);
+    EXPECT_EQ(drops.money, 40);
+    EXPECT_TRUE(Problems().empty());
+}
+
+TEST_F(HookRules, ARuleSetsTheDroppedItemByItsId) {
+    auto drops_rule = [](const std::string &id, nlohmann::json body) {
+        body["hook"] = "vanilla:enemy.drops";
+        return Rule(id, std::move(body));
+    };
+    Write("a", "hooks/a.bread_for_money.json", drops_rule("a:bread_for_money", {
+                                                                                   {"if",  {{"drop", "money"}, {"species", "vanilla:skeleton_soldier"}}},
+                                                                                   {"set", {{"item", "vanilla:bread"}}                                 }
+    }));
+    Write("a", "hooks/a.no_fire.json", drops_rule("a:no_fire", {
+                                                                   {"if",  {{"item", "#a:fires"}}},
+                                                                   {"set", {{"item", "none"}}    }
+    }));
+    Write("a", "hooks/a.richer.json", drops_rule("a:richer", {
+                                                                 {"multiply", {{"money", 1.5}}},
+                                                                 {"add",      {{"money", 0.4}}},
+                                                                 {"priority", -1              }
+    }));
+    Write("a", "tags/a.fires.json",
+          {
+              {"schema_version", 2                      },
+              {"kind",           "tag"                  },
+              {"id",             "a:fires"              },
+              {"of",             "item"                 },
+              {"values",         {"vanilla:attach_fire"}}
+    });
+    Write("a", "hooks/a.nothing_dropped.json", drops_rule("a:nothing_dropped", {
+                                                                                   {"if",  {{"item", "none"}, {"drop", "none"}}},
+                                                                                   {"set", {{"money", 3}}                      }
+    }));
+    Write("a", "hooks/a.no_keys.json", drops_rule("a:no_keys", {
+                                                                   {"if",  {{"drop", "key"}} },
+                                                                   {"set", {{"item", "none"}}}
+    }));
+    // What a rule can't do: an item field takes an ID to set, a number field a number; the ID must suit and be loaded.
+    Write("b", "hooks/b.number_item.json", drops_rule("b:number_item", {
+                                                                           {"set", {{"item", 148}}}
+    }));
+    Write("b", "hooks/b.double_item.json", drops_rule("b:double_item", {
+                                                                           {"multiply", {{"item", 2}}}
+    }));
+    Write("b", "hooks/b.unloaded.json", drops_rule("b:unloaded", {
+                                                                     {"set", {{"item", "c:sword"}}}
+    }));
+    Write("b", "hooks/b.no_id.json", drops_rule("b:no_id", {
+                                                               {"set", {{"item", "bread"}}}
+    }));
+    Write("b", "hooks/b.id_money.json", drops_rule("b:id_money", {
+                                                                     {"set", {{"money", "vanilla:bread"}}}
+    }));
+    Write("b", "hooks/b.boss.json", drops_rule("b:boss", {
+                                                             {"if",  {{"drop", "boss"}}},
+                                                             {"set", {{"money", 1}}    }
+    }));
+    Load({"a", "b"});
+    ASSERT_TRUE(combat::EnemyDropsHook().Active());
+    const std::vector<mod_report::Entry> problems = Problems();
+    EXPECT_EQ(problems.size(), 6u);
+    const auto said = [&problems](const std::string &rule, const std::string &text) {
+        return std::ranges::any_of(problems, [&](const mod_report::Entry &entry) { return (entry.source + entry.message).contains(rule) && entry.message.contains(text); });
+    };
+    EXPECT_TRUE(said("number_item", "item takes an ID to set, not a number"));
+    EXPECT_TRUE(said("double_item", "item takes an ID to set, not a number"));
+    EXPECT_TRUE(said("unloaded", "nothing loaded is c:sword"));
+    EXPECT_TRUE(said("no_id", "bread is not a value item holds"));
+    EXPECT_TRUE(said("id_money", "money takes a number, not vanilla:bread"));
+    EXPECT_TRUE(said("boss", "is not a value drop holds"));
+    const int skeleton = enemies::SpeciesEntry("vanilla:skeleton_soldier");
+    ASSERT_GE(skeleton, 0);
+    // A skeleton's money: bread beside it, and the money 1.5 times and rounded.
+    combat::EnemyDrops drops{.species = skeleton, .drop = combat::DropKind::Money, .money = 41};
+    combat::RunEnemyDrops(drops);
+    EXPECT_EQ(drops.item, game::ITEM_BREAD);
+    EXPECT_EQ(drops.money, 62);
+    // Another species' money: only the money.
+    drops = {.species = 0, .drop = combat::DropKind::Money, .money = 10};
+    combat::RunEnemyDrops(drops);
+    EXPECT_EQ(drops.item, -1);
+    EXPECT_EQ(drops.money, 15);
+    // The fire attachment, by its tag: none.
+    drops = {.species = 0, .drop = combat::DropKind::Attachment, .item = game::ITEM_ATTACH_START};
+    combat::RunEnemyDrops(drops);
+    EXPECT_EQ(drops.item, -1);
+    EXPECT_EQ(drops.money, 0);
+    // Nothing dropped matches item none: 3, then 1.5 times and 0.4 more.
+    drops = {.species = 0, .drop = combat::DropKind::None};
+    combat::RunEnemyDrops(drops);
+    EXPECT_EQ(drops.item, -1);
+    EXPECT_EQ(drops.money, 5);
+    // A rule can't take away a key.
+    drops = {.species = 0, .drop = combat::DropKind::Key, .item = game::ITEM_HOOK};
+    combat::RunEnemyDrops(drops);
+    EXPECT_EQ(drops.item, game::ITEM_HOOK);
+}
+
+TEST(Hooks, WhatADeathPlacesFollowsTheGameUnlessHandlersChangeIt) {
+    using combat::DropKind;
+    const auto placed = [](combat::EnemyDrops game, const combat::EnemyDrops &left) {
+        const combat::DropsPlaced place = combat::WhatDropsPlace(game, left);
+        return std::pair{place.stack, place.money};
+    };
+    // No handlers (what they leave is the game's): the key and rare item stacked, money placed as rolled, even 0.
+    const combat::EnemyDrops key{.drop = DropKind::Key, .item = game::ITEM_HOOK};
+    const combat::EnemyDrops rare{.drop = DropKind::Rare, .item = game::ITEM_STAMINA_DRINK};
+    const combat::EnemyDrops attachment{.drop = DropKind::Attachment, .item = game::ITEM_ATTACH_START};
+    const combat::EnemyDrops coins{.drop = DropKind::Money, .money = 12};
+    const combat::EnemyDrops no_coins{.drop = DropKind::Money, .money = 0};
+    const combat::EnemyDrops nothing{.drop = DropKind::None};
+    EXPECT_EQ(placed(key, key), std::pair(true, false));
+    EXPECT_EQ(placed(rare, rare), std::pair(true, false));
+    EXPECT_EQ(placed(attachment, attachment), std::pair(false, false));
+    EXPECT_EQ(placed(coins, coins), std::pair(false, true));
+    EXPECT_EQ(placed(no_coins, no_coins), std::pair(false, true));
+    EXPECT_EQ(placed(nothing, nothing), std::pair(false, false));
+    // A rare item swapped or taken away isn't the floor's one; a key kept is.
+    EXPECT_EQ(placed(rare, {.item = game::ITEM_BREAD}), std::pair(false, false));
+    EXPECT_EQ(placed(rare, {.item = -1}), std::pair(false, false));
+    EXPECT_EQ(placed(key, {.item = game::ITEM_HOOK, .money = 5}), std::pair(true, true));
+    // Money the handlers give is placed; money they take away isn't, though retail's rolled 0 they leave stays.
+    EXPECT_EQ(placed(nothing, {.item = game::ITEM_BREAD, .money = 7}), std::pair(false, true));
+    EXPECT_EQ(placed(coins, {.money = 0}), std::pair(false, false));
+    EXPECT_EQ(placed(no_coins, {.money = 0}), std::pair(false, true));
 }
 
 } // namespace dc::test

@@ -187,6 +187,12 @@ STATIC_ASSERT(sizeof(CCollisionData) == 96 * sizeof(COLLISION_HIT) + 0x190);
 int SetGateKeyStack(int item);
 
 /**
+ * Whether SetGateKeyStack would take item, taking nothing: a death's drops ask before their hook (vanilla:enemy.drops) and take
+ * the item only if it still drops.
+ */
+bool GateKeyStackTakes(int item);
+
+/**
  * Empties the list of key items waiting to be dropped.
  */
 void ClearGateKeyStack();
