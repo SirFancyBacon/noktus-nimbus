@@ -1,0 +1,8 @@
+{
+  "schema_version": 2,
+  "kind": "hook_rule",
+  "id": "chronicle:ruty_buys_dear",
+  "hook": "vanilla:shop.price",
+  "if": { "shop": "vanilla:ruty", "side": "sell", "item": "#chronicle:snacks" },
+  "multiply": { "price": 1.5 }
+}

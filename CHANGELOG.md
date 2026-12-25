@@ -13,6 +13,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 - Mods: hooks, places where the game makes a decision and a pack takes part. The first is a hit's damage on a monster: a pack's rule can
   multiply, add to or set it, for a character, a weapon (or a tag of weapons), an element, a monster (or a tag of monsters), and only while
   a condition holds (`gameplay/hooks/`). docs/HOOKS.md.
+- Mods: a pack's rule can change what an item costs or fetches in a shop: by shop, keeper, item (or a tag of items) and buying or
+  selling (`vanilla:shop.price`). docs/HOOKS.md.
 - Mods: a pack's rule can change what a treasure box holds and its trap once the game has filled it: by dungeon, front or back
   floor, box size and item (or a tag of items). A weapon makes the box large; only large boxes have traps
   (`vanilla:dungeon.chest_fill`). docs/HOOKS.md.

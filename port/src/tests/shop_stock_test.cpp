@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "hooks/hooks.hpp"
 #include "item/framework.hpp"
 #include "item/host.hpp"
 #include "itemdata.hpp"
@@ -86,8 +87,11 @@ protected:
     void TearDown() override {
         shop::EndVisit();
         shop::ShopStockHook().Clear();
+        shop::ShopPriceHook().Clear();
+        item::ClearCopies();
         quest::SetGame(nullptr);
         datapacks::Clear();
+        hooks::LoadRules();
         item::Load();
         tags::Clear();
         shop::LoadStock();
@@ -550,6 +554,139 @@ TEST_F(ShopStock, AQuestsShopOfAStockReachesTheHook) {
     EXPECT_EQ(GetItemShopList(2)[1], -1);
     quest::CustomShopEnd();
     EXPECT_TRUE(told.empty());
+}
+
+TEST_F(ShopStock, APriceIsWorkedOutOnceAVisit) {
+    Order("");
+    int asked = 0;
+    shop::ShopPriceHook().Add(
+        [&asked](shop::ShopPrice &price) {
+            asked++;
+            price.price = price.sell ? price.price * 2 : 40000;
+        },
+        0, "test");
+    // No visit: the game's price.
+    EXPECT_EQ(shop::VisitItemPrice(ITEM_BREAD, true, 15), 15);
+    EXPECT_EQ(asked, 0);
+    shop::BeginVisit(2);
+    EXPECT_EQ(shop::VisitItemPrice(ITEM_BREAD, true, 15), 30);
+    EXPECT_EQ(shop::VisitItemPrice(ITEM_BREAD, true, 15), 30);
+    EXPECT_EQ(shop::VisitItemPrice(ITEM_BREAD, false, 30), 0x7FFF) << "at most 32,767";
+    EXPECT_EQ(asked, 2) << "once a visit for each item and side";
+    // Another price from the game for the item (a quest's own price laid over): worked out again.
+    EXPECT_EQ(shop::VisitItemPrice(ITEM_BREAD, true, 20), 40);
+    EXPECT_EQ(asked, 3);
+    // The visit starts again after a deal: worked out again.
+    shop::BeginVisit(2);
+    EXPECT_EQ(shop::VisitItemPrice(ITEM_BREAD, true, 15), 30);
+    EXPECT_EQ(asked, 4);
+    shop::EndVisit();
+    shop::ShopPriceHook().Clear();
+    shop::BeginVisit(2);
+    EXPECT_EQ(shop::VisitItemPrice(ITEM_BREAD, true, 15), 15) << "no handlers: the game's";
+    shop::EndVisit();
+}
+
+TEST_F(ShopStock, ARuleChangesAPriceByShopItemAndSide) {
+    const auto rule = [](const std::string &id, nlohmann::json body) {
+        body["schema_version"] = 2;
+        body["kind"] = "hook_rule";
+        body["id"] = id;
+        body["hook"] = "vanilla:shop.price";
+        return body;
+    };
+    Pack("a", "hooks/a.cheap_bread.json", rule("a:cheap_bread", {
+                                                                    {"if",       {{"item", "vanilla:bread"}, {"side", "sell"}}},
+                                                                    {"multiply", {{"price", 0.5}}                             }
+    }));
+    Pack("a", "hooks/a.ruty_dear.json", rule("a:ruty_dear", {
+                                                                {"if",  {{"shop", "vanilla:ruty"}, {"side", "buy"}}},
+                                                                {"add", {{"price", 3}}                             }
+    }));
+    Pack("a", "hooks/a.nowhere.json", rule("a:nowhere", {
+                                                            {"if",  {{"shop", "b:stall"}}},
+                                                            {"set", {{"price", 1}}       }
+    }));
+    Pack("a", "hooks/a.wrong_side.json", rule("a:wrong_side", {
+                                                                  {"if",  {{"side", "steal"}}},
+                                                                  {"set", {{"price", 1}}     }
+    }));
+    Order(R"("a")");
+    hooks::LoadRules();
+    // Another pack's shop not loaded: said and left out, leaving nothing to match, so refused (two lines); a side no price has:
+    // refused.
+    EXPECT_EQ(Of(mod_report::Kind::Problem).size(), 3u);
+    shop::BeginVisit(2); // vanilla:ruty
+    EXPECT_EQ(shop::VisitItemPrice(ITEM_BREAD, true, 15), 8);
+    EXPECT_EQ(shop::VisitItemPrice(ITEM_BREAD, false, 30), 33);
+    EXPECT_EQ(shop::VisitItemPrice(ITEM_CHEESE, true, 20), 20);
+    shop::EndVisit();
+    shop::BeginVisit(0);
+    EXPECT_EQ(shop::VisitItemPrice(ITEM_BREAD, false, 30), 30) << "another shop";
+    // A price no rule changes stays the game's, below 0 too.
+    EXPECT_EQ(shop::VisitItemPrice(ITEM_CHEESE, false, -100), -100);
+    shop::EndVisit();
+}
+
+TEST_F(ShopStock, APriceRuleMatchesKeeperTagsAndACopysItem) {
+    const auto rule = [](const std::string &id, nlohmann::json body) {
+        body["schema_version"] = 2;
+        body["kind"] = "hook_rule";
+        body["id"] = id;
+        body["hook"] = "vanilla:shop.price";
+        return body;
+    };
+    Pack("a", "tags/a.snacks.json", {
+                                        {"schema_version", 2                 },
+                                        {"kind",           "tag"             },
+                                        {"id",             "a:snacks"        },
+                                        {"of",             "item"            },
+                                        {"values",         {"vanilla:cheese"}}
+    });
+    Pack("a", "hooks/a.snacks.json", rule("a:snacks", {
+                                                          {"if",  {{"item", "#a:snacks"}}},
+                                                          {"add", {{"price", 1}}         }
+    }));
+    Pack("a", "hooks/a.charm.json", rule("a:charm", {
+                                                        {"if",       {{"item", "test:charm"}}},
+                                                        {"multiply", {{"price", 3}}          }
+    }));
+    Pack("a", "hooks/a.keeper.json", rule("a:keeper", {
+                                                          {"if",  {{"keeper", "vanilla:keeper/gaffer"}}},
+                                                          {"add", {{"price", 100}}                     }
+    }));
+    Pack("a", "hooks/a.no_keeper.json", rule("a:no_keeper", {
+                                                                {"if",  {{"keeper", "vanilla:keeper/rutty"}}},
+                                                                {"set", {{"price", 1}}                      }
+    }));
+    Pack("a", "hooks/a.typo.json", rule("a:typo", {
+                                                      {"if",  {{"shop", "vanilla:rutty"}}},
+                                                      {"set", {{"price", 1}}             }
+    }));
+    Order(R"("a")");
+    // An item with state lies in the bag under a handle: priced as its item.
+    item::ClearCopies();
+    item::Register(item::Def{.id = "test:charm", .number = item::kCustomFirst, .state = {{"luck", 1.0}}});
+    hooks::LoadRules();
+    // A keeper or a game's shop that isn't one: refused.
+    EXPECT_EQ(Of(mod_report::Kind::Problem).size(), 2u);
+    const int handle = item::NewCopy(*item::Find("test:charm"));
+    ASSERT_GE(handle, item::kHandleFirst);
+    shop::BeginVisit(2); // Ruty's
+    EXPECT_EQ(shop::VisitItemPrice(ITEM_CHEESE, true, 10), 11);
+    EXPECT_EQ(shop::VisitItemPrice(handle, true, 10), 30);
+    shop::EndVisit();
+    const shop::Stock *gaffer = nullptr;
+    for (int shop_no = 0; shop_no < shop::kRetailShops && gaffer == nullptr; shop_no++) {
+        if (shop::Find(shop_no)->keeper == "vanilla:keeper/gaffer") {
+            gaffer = shop::Find(shop_no);
+        }
+    }
+    ASSERT_NE(gaffer, nullptr);
+    shop::BeginVisit(*gaffer);
+    EXPECT_EQ(shop::VisitItemPrice(ITEM_BREAD, false, 30), 130);
+    shop::EndVisit();
+    item::ClearCopies();
 }
 
 TEST(ShopBoard, ABoardOfMoreThan20GoodsGrowsInRowsOfFive) {

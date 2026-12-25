@@ -695,16 +695,17 @@ s16 GetItemMoney(int item_no, int sell) {
         return 0;
     }
 
+    int value = price->buy_price;
+
     if (sell != 0) {
-        return price->sell_price;
+        value = price->sell_price;
+    } else if (const std::optional<int> own = dc::shop::VisitPrice(item_no)) {
+        // An entry of the shop's stock may give it a price of its own (docs/SHOPS.md).
+        value = *own;
     }
 
-    // An entry of the shop's stock may give it a price of its own (docs/SHOPS.md).
-    if (const std::optional<int> own = dc::shop::VisitPrice(item_no)) {
-        return static_cast<s16>(*own);
-    }
-
-    return price->buy_price;
+    // vanilla:shop.price, worked out once a visit (the screens ask every frame).
+    return static_cast<s16>(dc::shop::VisitItemPrice(item_no, sell != 0, value));
 }
 
 } // namespace

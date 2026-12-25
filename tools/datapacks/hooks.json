@@ -133,6 +133,26 @@
     },
     {
       "cancellable": false,
+      "id": "vanilla:shop.price",
+      "input": {
+        "item": "item",
+        "keeper": "keeper",
+        "price": "number",
+        "shop": "shop",
+        "shop_no": "number",
+        "side": "price_side"
+      },
+      "kind": "value",
+      "output": {
+        "price": "number"
+      },
+      "phase": "simulation",
+      "rules": true,
+      "since": "1.0.0",
+      "summary": "What an item costs (side buy) or fetches (side sell) in the shop being visited, after the game's price (a stock entry's own for buying, else the item's): a whole number from 0 to 32,767. Worked out the first time a visit asks for each item and side; the visit starts again after a deal settled on the board."
+    },
+    {
+      "cancellable": false,
       "id": "vanilla:shop.stock",
       "input": {
         "goods": "goods",

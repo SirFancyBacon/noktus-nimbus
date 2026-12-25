@@ -25,7 +25,8 @@
         "vanilla:combat.monster_damage",
         "vanilla:dungeon.chest_fill",
         "vanilla:dungeon.floor_generating",
-        "vanilla:enemy.drops"
+        "vanilla:enemy.drops",
+        "vanilla:shop.price"
       ]
     },
     "priority": {
@@ -669,6 +670,204 @@
             "propertyNames": {
               "enum": [
                 "money"
+              ]
+            },
+            "additionalProperties": {
+              "type": "number"
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "hook": {
+            "const": "vanilla:shop.price"
+          }
+        },
+        "required": [
+          "hook"
+        ]
+      },
+      "then": {
+        "properties": {
+          "if": {
+            "type": "object",
+            "properties": {
+              "item": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/item_or_tag"
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "$ref": "#/$defs/item_or_tag"
+                    }
+                  }
+                ]
+              },
+              "keeper": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "vanilla:keeper/brooke",
+                      "vanilla:keeper/fairy_king",
+                      "vanilla:keeper/gaffer",
+                      "vanilla:keeper/jack",
+                      "vanilla:keeper/joker",
+                      "vanilla:keeper/lana",
+                      "vanilla:keeper/ledan",
+                      "vanilla:keeper/mustache",
+                      "vanilla:keeper/queens_harbour",
+                      "vanilla:keeper/ruty",
+                      "vanilla:keeper/suzy"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "enum": [
+                        "vanilla:keeper/brooke",
+                        "vanilla:keeper/fairy_king",
+                        "vanilla:keeper/gaffer",
+                        "vanilla:keeper/jack",
+                        "vanilla:keeper/joker",
+                        "vanilla:keeper/lana",
+                        "vanilla:keeper/ledan",
+                        "vanilla:keeper/mustache",
+                        "vanilla:keeper/queens_harbour",
+                        "vanilla:keeper/ruty",
+                        "vanilla:keeper/suzy"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "shop": {
+                "anyOf": [
+                  {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "vanilla:gaffer",
+                          "vanilla:mustache",
+                          "vanilla:ruty",
+                          "vanilla:suzy_1",
+                          "vanilla:suzy_2",
+                          "vanilla:suzy_3",
+                          "vanilla:suzy_4",
+                          "vanilla:lana",
+                          "vanilla:jack",
+                          "vanilla:brooke",
+                          "vanilla:ledan",
+                          "vanilla:fairy_king",
+                          "vanilla:joker",
+                          "vanilla:gaffer_early",
+                          "vanilla:mustache_early",
+                          "vanilla:queens_harbour",
+                          "vanilla:fairy_king_gems",
+                          "vanilla:fairy_king_attachments"
+                        ]
+                      },
+                      {
+                        "$ref": "#/$defs/custom_id"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "vanilla:gaffer",
+                            "vanilla:mustache",
+                            "vanilla:ruty",
+                            "vanilla:suzy_1",
+                            "vanilla:suzy_2",
+                            "vanilla:suzy_3",
+                            "vanilla:suzy_4",
+                            "vanilla:lana",
+                            "vanilla:jack",
+                            "vanilla:brooke",
+                            "vanilla:ledan",
+                            "vanilla:fairy_king",
+                            "vanilla:joker",
+                            "vanilla:gaffer_early",
+                            "vanilla:mustache_early",
+                            "vanilla:queens_harbour",
+                            "vanilla:fairy_king_gems",
+                            "vanilla:fairy_king_attachments"
+                          ]
+                        },
+                        {
+                          "$ref": "#/$defs/custom_id"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              "side": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "buy",
+                      "sell"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "enum": [
+                        "buy",
+                        "sell"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "set": {
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": {
+              "enum": [
+                "price"
+              ]
+            },
+            "properties": {
+              "price": {
+                "type": "number"
+              }
+            }
+          },
+          "multiply": {
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": {
+              "enum": [
+                "price"
+              ]
+            },
+            "additionalProperties": {
+              "type": "number"
+            }
+          },
+          "add": {
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": {
+              "enum": [
+                "price"
               ]
             },
             "additionalProperties": {

@@ -90,6 +90,17 @@ s16 *BeginVisit(const Stock &stock);
 std::optional<int> VisitPrice(int item);
 
 /**
+ * What an item costs (or fetches, sell) in the shop being visited, from the game's price: vanilla:shop.price's handlers' answer,
+ * worked out once a visit for each item and side; the game's price when no visit is begun or no handler runs.
+ */
+int VisitItemPrice(int item, bool sell, int game_price);
+
+/**
+ * Whether a keeper's ID is one of the game's shops' (vanilla:keeper/...).
+ */
+bool IsKeeper(std::string_view keeper);
+
+/**
  * Ends a visit; nothing when none was begun.
  */
 void EndVisit();

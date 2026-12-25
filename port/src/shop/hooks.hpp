@@ -42,4 +42,31 @@ hooks::Point<ShopStock> &ShopStockHook();
  */
 void RunShopStock(ShopStock &stock);
 
+/**
+ * vanilla:shop.price: what an item costs, or fetches, in the shop being visited: the game's price (a stock entry's own for buying,
+ * else the item's), before the shop shows or charges it. Worked out the first time a visit asks for each item and side, as the
+ * screen asks every frame it draws, and kept for the visit: the visit starts again after a deal settled on the board.
+ */
+struct ShopPrice {
+    /** The shop's ID. */
+    std::string shop;
+    /** The game's number for it, 0 to 17; -1 for a pack's shop. */
+    int shop_no = -1;
+    /** Its keeper's ID, or empty. */
+    std::string keeper;
+    /** The item (a copy with state of its own as its item). */
+    int item = -1;
+    /** Selling it to the shop; otherwise buying. The declaration's side: buy or sell. */
+    bool sell = false;
+    /** The price: what handlers change, a whole number from 0 to 32,767. */
+    int price = 0;
+};
+
+hooks::Point<ShopPrice> &ShopPriceHook();
+
+/**
+ * Runs the handlers on a price and checks what they leave: only the price comes back, 0 to 32,767 where a handler changed it.
+ */
+void RunShopPrice(ShopPrice &price);
+
 } // namespace dc::shop

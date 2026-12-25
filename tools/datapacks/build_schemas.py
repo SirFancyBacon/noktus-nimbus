@@ -2104,6 +2104,10 @@ HOOK_MATCH = {
     "floor_side": {"enum": ["front", "back"]},
     "box_size": {"enum": ["small", "large"]},
     "box_source": {"enum": ["drawn", "given"]},
+    # A shop by its ID (the game's or a pack's), its keeper among the game's, and a price's side (shop/hooks.cpp).
+    "shop": {"anyOf": [{"enum": SHOP_IDS}, {"$ref": "#/$defs/custom_id"}]},
+    "keeper": {"enum": SHOP_KEEPERS},
+    "price_side": {"enum": ["buy", "sell"]},
 }
 # What set gives each kind of output; multiply and add take only numbers (hooks::Point::Compile).
 HOOK_SET = {

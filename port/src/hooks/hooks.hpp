@@ -154,7 +154,7 @@ bool Dump(const std::filesystem::path &file);
 
 /**
  * Reads every pack's hook_rule documents (gameplay/hooks/) onto the hooks, after taking away the rules read before (other
- * handlers stay). Rules of one priority run in the packs' load order. After the items, tags and species they name.
+ * handlers stay). Rules of one priority run in the packs' load order. After the items, tags, species and shops they name.
  */
 void LoadRules();
 

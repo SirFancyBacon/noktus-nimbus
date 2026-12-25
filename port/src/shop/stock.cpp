@@ -111,6 +111,11 @@ std::vector<Stock> g_stock; // The game's eighteen by number, then the packs' ow
 struct Visit {
     std::array<s16, kMostGoods + 1> list{};
     std::map<int, int>              prices; // By item: the first entry giving a price sets it for every cell of that item.
+    std::string                     shop;   // The shop's ID, number and keeper, for vanilla:shop.price.
+    int                             shop_no = -1;
+    std::string                     keeper;
+    // vanilla:shop.price's answers, by item and side (sell): the game's price they were worked out from, and the answer.
+    std::map<std::pair<int, bool>, std::pair<int, int>> hooked;
 };
 
 std::optional<Visit> g_visit;
@@ -451,6 +456,9 @@ s16 *BeginVisit(const Stock &stock) {
         goods = std::move(told.goods);
     }
     Visit &visit = g_visit.emplace();
+    visit.shop = stock.id;
+    visit.shop_no = stock.shop_no;
+    visit.keeper = stock.keeper;
     visit.list.fill(-1);
     std::size_t count = 0;
     for (const StockGood &good : goods) {
@@ -468,6 +476,25 @@ std::optional<int> VisitPrice(int item) {
     }
     const auto found = g_visit->prices.find(item);
     return found != g_visit->prices.end() ? std::optional<int>(found->second) : std::nullopt;
+}
+
+bool IsKeeper(std::string_view keeper) {
+    return std::ranges::contains(kRetailKeepers, keeper);
+}
+
+int VisitItemPrice(int item, bool sell, int game_price) {
+    if (!g_visit || !ShopPriceHook().Active()) {
+        return game_price;
+    }
+    const std::pair<int, bool> key{item, sell};
+    if (const auto found = g_visit->hooked.find(key); found != g_visit->hooked.end() && found->second.first == game_price) {
+        return found->second.second;
+    }
+    // A copy with state of its own (a caught fish's size) is priced as its item, and handlers see the item.
+    ShopPrice told{.shop = g_visit->shop, .shop_no = g_visit->shop_no, .keeper = g_visit->keeper, .item = item::Definition(item), .sell = sell, .price = game_price};
+    RunShopPrice(told);
+    g_visit->hooked.insert_or_assign(key, std::pair{game_price, told.price});
+    return told.price;
 }
 
 void EndVisit() {

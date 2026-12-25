@@ -90,4 +90,5 @@ items at their own price or the entry's.
 board (as the shop opens and after each deal settled on it), `GetItemShopList` asks `shop::BeginVisit` for what it sells now; the entries' prices hold until the shop closes (`shop::VisitPrice`, read by the
 screen's `GetItemMoney`; `CommonShopLoop` ends the visit). Shop numbers 18 to 20, which `ShopNoInput` lets through and retail
 read past its lists for, sell shop 0's. Before the board takes the list, handlers of `vanilla:shop.stock` may change it
-(docs/HOOKS.md): the game's own code today, scripts once scripting is in; packs change lists with their documents.
+(docs/HOOKS.md): the game's own code today, scripts once scripting is in; packs change lists with their documents. A pack's
+hook rule can change what goods cost or fetch in a shop (`vanilla:shop.price`, docs/HOOKS.md).

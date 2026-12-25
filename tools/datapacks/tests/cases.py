@@ -141,6 +141,10 @@ CASES = [
     ("hook_rule-chest-size", "hook_rule", f"{EX}/gameplay/hooks/chronicle.untrapped_chests.json", "chronicle.untrapped_chests.json", setin(["if", "size"], "huge"), "'huge' is not one of"),
     ("hook_rule-chest-scale-item", "hook_rule", f"{EX}/gameplay/hooks/chronicle.untrapped_chests.json", "chronicle.untrapped_chests.json", lambda d: d.update(add={"item": 1}), "is not one of ['trap']"),
     ("hook_rule-shop-stock", "hook_rule", f"{EX}/gameplay/hooks/chronicle.untrapped_chests.json", "chronicle.untrapped_chests.json", apply(setin(["hook"], "vanilla:shop.stock"), lambda d: d.pop("if")), "is not one of"),
+    ("hook_rule-price-side", "hook_rule", f"{EX}/gameplay/hooks/chronicle.ruty_buys_dear.json", "chronicle.ruty_buys_dear.json", setin(["if", "side"], "steal"), "'steal' is not one of"),
+    ("hook_rule-price-keeper", "hook_rule", f"{EX}/gameplay/hooks/chronicle.ruty_buys_dear.json", "chronicle.ruty_buys_dear.json", setin(["if", "keeper"], "vanilla:keeper/nobody"), "is not one of"),
+    ("hook_rule-price-shop", "hook_rule", f"{EX}/gameplay/hooks/chronicle.ruty_buys_dear.json", "chronicle.ruty_buys_dear.json", setin(["if", "shop"], "vanilla:rutty"), "\"vanilla:rutty\" does not match the form"),
+    ("hook_rule-price-output", "hook_rule", f"{EX}/gameplay/hooks/chronicle.ruty_buys_dear.json", "chronicle.ruty_buys_dear.json", lambda d: d.update(set={"item": "vanilla:bread"}), "'item' is not one of ['price']"),
     ("hook_rule-not-weapon", "hook_rule", f"{EX}/gameplay/hooks/chronicle.holy_vs_undead.json", "chronicle.holy_vs_undead.json", setin(["if", "weapon"], "vanilla:bread"), "vanilla:bread is not a weapon", True),
     # fishing
     ("fish-id", "fish", f"{GAME}/fishing/fish.json", "fish.json", setin(["fish", 3, "id"], "vanilla:fish_4"), "must be vanilla:fish_3"),
