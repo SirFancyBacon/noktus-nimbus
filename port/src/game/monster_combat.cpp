@@ -377,6 +377,10 @@ void Trace(CMonstorUnit &unit, int m, int entry) {
 
 } // namespace
 
+int MonsterCombatSpecies(int monster) {
+    return monster >= 0 && monster < 16 ? g_entry[static_cast<std::size_t>(monster)] : -1;
+}
+
 void MonsterCombatNoteKind(int slot, int entry) {
     if (slot >= 0 && slot < 9) {
         g_kind_entry[static_cast<std::size_t>(slot)] = entry;

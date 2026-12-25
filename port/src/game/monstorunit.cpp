@@ -33,6 +33,7 @@
 #include "journal/bestiary.hpp"
 #include "menu_tree.hpp"
 #include "monster_combat.hpp"
+#include "combat/hooks.hpp"
 #include "combat/trace.hpp"
 #include "mathutil.hpp"
 #include "menu_inventory.hpp"
@@ -1566,6 +1567,19 @@ MonsterDamageResult CMonstorUnit::CheckDmg() {
 
                     if (damage <= 0.0f) {
                         damage = 0;
+                    }
+
+                    // vanilla:combat.monster_damage (docs/HOOKS.md): the packs' rules and scripts adjust the formula's result.
+                    if (combat::MonsterDamageHook().Active()) {
+                        const WEAPON_HAVE *held = owner >= 0 && owner < 6 ? EquippedWeapon(owner) : nullptr;
+                        damage = combat::RunMonsterDamage({.character = owner < 6 ? owner : -1,
+                                                           .weapon = held != nullptr ? held->item_no : -1,
+                                                           .element = element_flags != 0 && element < WEAPON_ELEMENT_NONE ? element : -1,
+                                                           .species = MonsterCombatSpecies(index),
+                                                           .hp = monster[index].hp,
+                                                           .max_hp = monster[index].max_hp,
+                                                           .damage = damage},
+                                                          immune);
                     }
 
                     auto amount = static_cast<int>(damage);

@@ -129,7 +129,8 @@ instead of listing IDs: `#namespace:name`. A tag is a document of its own, `game
   the dungeons' box lists and the clown's offers (docs/DUNGEON.md), whole or edited, where every member counts towards the
   list's most (128 items a box list, 64 an offer) and a member listed twice is drawn twice as often; the floors' species lists
   (docs/ENEMIES.md), where a species already listed isn't put in again and the members count towards the nine; the
-  shops' goods (docs/SHOPS.md), where every member counts towards the shop's 60; and a
+  shops' goods (docs/SHOPS.md), where every member counts towards the shop's 60; a hook rule's `if` (docs/HOOKS.md), on fields
+  of items or species; and a
   quest's `has_item_with`, which counts the tag's items together (docs/QUEST_FRAMEWORK.md). Naming a tag nothing gives
   refuses the document, as a bad value does. The validator checks a tag is named rightly, but can't count its members
   against those limits.
@@ -205,7 +206,8 @@ Any gameplay document may say when it applies (2026-12-22), with `when` beside i
   any `when` is checked, so a file whose `when` isn't met can still be listed as used.
 - Where the game reads a document's data at use time, an entry may carry a `when` checked then, in the quests'
   vocabulary (docs/QUEST_FRAMEWORK.md, section 3) but for a quest's own `at_stage`, `at_stages` and `var_at_least`:
-  today the dungeons' box lists (docs/DUNGEON.md, "Loot") and the shops' goods (docs/SHOPS.md). The quests' vocabulary has `pack_loaded`,
+  today the dungeons' box lists (docs/DUNGEON.md, "Loot"), the shops' goods (docs/SHOPS.md) and a hook rule as a whole, its
+  `condition` (docs/HOOKS.md). The quests' vocabulary has `pack_loaded`,
   `party_size_at_least`, `in_dungeon` and `floor_between` as well (`quest::ParseWorldCondition`).
 
 ## What is reported

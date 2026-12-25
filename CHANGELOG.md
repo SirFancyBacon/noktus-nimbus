@@ -10,6 +10,9 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Added
 
+- Mods: hooks, places where the game makes a decision and a pack takes part. The first is a hit's damage on a monster: a pack's rule can
+  multiply, add to or set it, for a character, a weapon (or a tag of weapons), an element, a monster (or a tag of monsters), and only while
+  a condition holds (`gameplay/hooks/`). docs/HOOKS.md.
 - Mods: how many of an item a quick slot's stack holds: `quick_slot_max` on an item's row (1 to 99; retail's 9 without it), honoured by
   the item menu wherever it stacked to 9. docs/ITEM_FRAMEWORK.md, "Quick slots".
 - Mods: a pack can add a bag item to the game's groups of items that can't be thrown away or sold, that are thrown, and that are eaten or

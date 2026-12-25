@@ -33,6 +33,8 @@ SHIPPED = [PORT / "gameplay", PORT / "datapacks", PORT / "lang",
            PORT / "src/tests/packs_v1"]
 SCHEMAS = HERE / "schema"
 VANILLA = json.loads((HERE / "vanilla.json").read_text(encoding="utf-8"))
+# The hooks a rule may name, and each one's inputs (darkcloud --dump-hooks, docs/HOOKS.md).
+HOOKS = json.loads((HERE / "hooks.json").read_text())["hooks"]
 LANGUAGES = {"ja_jp", "en_us", "en_gb", "fr_fr", "de_de", "it_it", "es_es"}
 BY_NAME = {"datapacks.json": "datapacks", "modpack.json": "modpack", "config.json": "config", "soundtrack.json": "soundtrack"}
 COMMENTS_ALLOWED = {"config", "soundtrack"}  # config.cpp and soundtrack.cpp parse with comments on
@@ -569,6 +571,8 @@ def check_document(path, kind, document):
                     if isinstance(row.get("fish_kind"), int) and "id" in row and row["id"] != f"vanilla:fish_{row['fish_kind']}":
                         errors.append((f"$.fish[{index}].id", f"fish_kind {row['fish_kind']} must be vanilla:fish_{row['fish_kind']}, not {row['id']}"))
                     check_sizes(row, f"$.fish[{index}]", errors)
+    elif kind == "hook_rule":
+        file_named_for(path, document, errors, "hook rule")
     elif kind == "fish_species":
         file_named_for(path, document, errors, "species")
         check_sizes(document, "$", errors)
@@ -861,6 +865,22 @@ def cross_checks(path, kind, document, world):
                     for at, value in list_entries(change, f"$.dungeons[{index}].{side}[{json.dumps(key)}]"):
                         if isinstance(value, str) and value.startswith("#"):
                             tag(value, at, "monster")
+    elif kind == "hook_rule":
+        # The rule's if names items and species by ID or tag (hooks::Rule): what kind each input is comes from hooks.json.
+        inputs = next((hook["input"] for hook in HOOKS if hook["id"] == document.get("hook")), {})
+        for field, given in (document.get("if") or {}).items() if isinstance(document.get("if"), dict) else []:
+            for i, value in enumerate(given if isinstance(given, list) else [given]):
+                at = f"$.if.{field}" + (f"[{i}]" if isinstance(given, list) else "")
+                if not isinstance(value, str):
+                    continue
+                if inputs.get(field) == "item":
+                    item(value, at)
+                    # A weapon field takes weapons (the game refuses the rule for another item: combat/hooks.cpp's fits).
+                    if field == "weapon" and not value.startswith("#") and value in world.items and value not in world.weapons:
+                        errors.append((at, f"{value} is not a weapon; the game refuses the rule"))
+                elif inputs.get(field) == "species" and value.startswith("#"):
+                    # A species' ID the schema checks; a tag, here.
+                    tag(value, at, "monster")
     elif kind == "tag":
         ident, of = document.get("id"), document.get("of")
         if isinstance(ident, str) and isinstance(of, str) and world.tags.get(ident, of) != of:

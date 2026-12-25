@@ -2085,6 +2085,42 @@ add(gameplay(
                   "items": {"anyOf": [{"$ref": "#/$defs/namespaced_id"}, {"$ref": "#/$defs/tag_ref"}]}}},
     ["id", "of"]))
 
+# ---- hook rules (port/src/hooks/hooks.cpp, docs/HOOKS.md), from the hooks' declarations (darkcloud --dump-hooks) ----
+
+HOOKS = json.loads((HERE / "hooks.json").read_text())["hooks"]
+# How a rule's if names each kind of input; numbers aren't matched on.
+HOOK_MATCH = {
+    "character": {"enum": ["toan", "xiao", "goro", "ruby", "ungaga", "osmond", "item"]},
+    "item": {"$ref": "#/$defs/item_or_tag"},
+    "element": {"enum": ["fire", "ice", "thunder", "wind", "holy", "none"]},
+    "species": {"anyOf": [{"$ref": "#/$defs/monster_id"}, {"$ref": "#/$defs/tag_ref"}]},
+}
+HOOK_DEFS = {
+    **WORLD_DEFS,
+    "monster_id": {"description": "A monster table entry's ID (enemies/species.cpp), such as vanilla:cave_bat.", "type": "string", "enum": V["monsters"]},
+    "change": {"description": "Each output the rule changes, and the number (hooks::Rule).", "type": "object", "minProperties": 1, "additionalProperties": {"type": "number"}},
+}
+hook_cases = []
+for hook in HOOKS:
+    matchable = {name: {"anyOf": [HOOK_MATCH[kind], {"type": "array", "minItems": 1, "items": HOOK_MATCH[kind]}]} for name, kind in hook["input"].items() if kind in HOOK_MATCH}
+    outputs = list(hook["output"])
+    change = {"type": "object", "minProperties": 1, "propertyNames": {"enum": outputs}, "additionalProperties": {"type": "number"}}
+    hook_cases.append({"if": {"properties": {"hook": {"const": hook["id"]}}, "required": ["hook"]},
+                       "then": {"properties": {"if": {"type": "object", "properties": matchable, "additionalProperties": False},
+                                               "set": change, "multiply": change, "add": change}}})
+add(gameplay(
+    "hook_rule", "Noktus hook_rule",
+    "gameplay/hooks/<namespace>.<name>.json: a fixed adjustment to one of the game's decisions (hooks::LoadRules; docs/HOOKS.md). One rule a file, named for its ID (':' as '.'); a later pack's file of a rule replaces an earlier's. The rule matches the hook's inputs (if), may hold only under a condition (condition), and sets, multiplies and adds to its outputs in that order; rules run by priority, then load order. One that can't be used is reported and left out.",
+    {"id": {"$ref": "#/$defs/custom_id", "description": "The rule's ID, in the pack's namespace."},
+     "hook": {"description": "Which hook (tools/datapacks/hooks.json, darkcloud --dump-hooks).", "enum": [hook["id"] for hook in HOOKS]},
+     "priority": {"description": "Higher runs first; 0 if left out.", "type": "integer", "minimum": -1000, "maximum": 1000, "default": 0},
+     "if": {"description": "The hook's inputs a case must have: a value, or a list of them; items and species may be tags.", "type": "object"},
+     "condition": {"$ref": "#/$defs/world_condition", "description": "Holds each time the hook runs (quest::ParseWorldCondition); the document's own when is packs loaded, at start-up."},
+     "set": {"$ref": "#/$defs/change"},
+     "multiply": {"$ref": "#/$defs/change"},
+     "add": {"$ref": "#/$defs/change"}},
+    ["id", "hook"], HOOK_DEFS, {"allOf": hook_cases, "anyOf": [{"required": ["set"]}, {"required": ["multiply"]}, {"required": ["add"]}]}))
+
 # ---- published sound (port/src/sound/published.cpp) ----
 
 
@@ -2228,6 +2264,7 @@ FILE_MATCH = {
     "vegetation": [f"{G}visuals/vegetation.json"],
     "music": [f"{G}audio/music.json"],
     "tag": [f"{G}tags/*.json"],
+    "hook_rule": [f"{G}hooks/*.json"],
     "datapacks": ["**/datapacks/datapacks.json"],
     "copies": ["**/copies.json"],
     "modpack": ["**/modpack.json"],

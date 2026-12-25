@@ -43,6 +43,7 @@ from then on: it shows the last start's, so start the game again after changing 
 | UI scenes (a board or a menu a quest shows, HUD elements, journal pages; the game's pictures or the pack's own) and themes (looks over the game's) | docs/UI_FRAMEWORK.md, "Scenes from packs" |
 | Fishing: fish, species, places, prizes, the bite and fight | docs/FISHING_FRAMEWORK.md |
 | Shops: what each sells, from when, at what price; a pack's own shop | docs/SHOPS.md |
+| The game's decisions (a hit's damage...): rules that adjust them | docs/HOOKS.md |
 | Dungeons: loot, the clown, rules | docs/DUNGEON.md |
 | The monsters on each floor | docs/ENEMIES.md |
 | The Georama: towns' parts, Atla | docs/GEORAMA.md |

@@ -35,6 +35,11 @@ void MonsterCombatPlaceEnds(CMonstorUnit &unit, int monster);
 void MonsterCombatReleased(int monster);
 
 /**
+ * The species table entry a live monster (0 to 15) was set up from, or -1.
+ */
+int MonsterCombatSpecies(int monster);
+
+/**
  * The other end of monster `monster`'s body slot `slot` where it's a capsule (docs/COMBAT_ACTIONS.md, "Capsules") placed since it filled
  * the slot, or none (a sphere, or a capsule not yet drawn, which tests as the sphere at its point).
  */

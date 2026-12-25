@@ -20,6 +20,7 @@
 #include "quest/custom_shop.hpp"
 #include "quest/documents.hpp"
 #include "quest/framework.hpp"
+#include "tests/stub_game.hpp"
 #include "shop.hpp"
 #include "shop/stock.hpp"
 #include "shop_menu.hpp"
@@ -66,68 +67,6 @@ std::vector<int> Items(const std::vector<shop::Good> &goods) {
     }
     return items;
 }
-
-// The game the goods' conditions ask, as quests ask theirs: only what these cases use answers.
-class StubGame final : public quest::IGame {
-public:
-    std::map<int, int> items;
-    int                party = 1;
-
-    [[nodiscard]] int ItemCount(int item) const override {
-        const auto found = items.find(item);
-        return found != items.end() ? found->second : 0;
-    }
-
-    bool GiveItem(int) override { return false; }
-
-    bool TakeItem(int) override { return false; }
-
-    [[nodiscard]] int Money() const override { return 0; }
-
-    bool SpendMoney(int) override { return false; }
-
-    void EarnMoney(int) override {}
-
-    [[nodiscard]] bool HasItemAnywhere(int item) const override { return ItemCount(item) > 0; }
-
-    [[nodiscard]] int DeepestFloor(int) const override { return 0; }
-
-    [[nodiscard]] int DungeonCount(int) const override { return 0; }
-
-    [[nodiscard]] bool GameFlag(int) const override { return false; }
-
-    void SetGameFlag(int, bool) override {}
-
-    [[nodiscard]] int GameNumber(int) const override { return 0; }
-
-    void SetGameNumber(int, int) override {}
-
-    [[nodiscard]] bool MapFlag(int, int) const override { return false; }
-
-    void SetMapFlag(int, int, bool) override {}
-
-    [[nodiscard]] bool PartObtained(int, int) const override { return false; }
-
-    [[nodiscard]] int PartPlaced(int, int) const override { return 0; }
-
-    [[nodiscard]] bool PartComplete(int, int) const override { return false; }
-
-    [[nodiscard]] bool PartEventDone(int, int) const override { return false; }
-
-    [[nodiscard]] bool RequestMet(int, int) const override { return false; }
-
-    [[nodiscard]] bool VillagerHome(int, int) const override { return false; }
-
-    [[nodiscard]] int PartySize() const override { return party; }
-
-    [[nodiscard]] std::string TalkLine(int) const override { return {}; }
-
-    [[nodiscard]] std::string SystemText(int) const override { return {}; }
-
-    void OpenShop(quest::ShopSpec) override {}
-
-    bool ShowItemReceived(int) override { return false; }
-};
 
 // A data folder with a datapacks folder beside it, and a game for the goods' conditions.
 class ShopStock : public ::testing::Test {

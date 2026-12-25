@@ -1,0 +1,354 @@
+#pragma once
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <exception>
+#include <filesystem>
+#include <functional>
+#include <optional>
+#include <set>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+// The kinds of tags (tags/tags.hpp), declared here so this header needs no JSON before the game's headers.
+namespace dc::tags {
+enum class Of;
+} // namespace dc::tags
+
+/**
+ * Hook points (docs/HOOKS.md, after Jeffie's proposal 01): named places where the game makes a decision and lets mods take part.
+ * Each hook declares what a handler sees and what it may change; retail's code computes its result as before, then the handlers
+ * adjust it, by priority and then the packs' load order, and the engine checks what they leave. With no handler a hook costs one
+ * branch. Handlers come from hook_rule documents (a datapack's fixed adjustment) and, once scripting is in, from scripts.
+ */
+namespace dc::hooks {
+
+enum class Kind {
+    Value,  /**< A handler adjusts a value the game computed. */
+    Before, /**< A handler may change or cancel what's about to happen. */
+    After,  /**< A notice of what happened. */
+};
+
+/**
+ * One of a hook's fields: what a handler sees, or may change.
+ */
+struct Field {
+    std::string name;
+    std::string type; /**< "character", "item", "element", "species", "number", "flag"... as --dump-hooks writes it. */
+};
+
+/**
+ * What a hook is, as --dump-hooks writes it for the API's document and the validator.
+ */
+struct Declaration {
+    std::string        id;
+    Kind               kind = Kind::Value;
+    std::string        phase = "simulation";
+    std::vector<Field> input;
+    std::vector<Field> output;
+    bool               cancellable = false;
+    std::string        since = "1.0.0";
+    std::string        summary;
+};
+
+/**
+ * A hook_rule document as read (docs/HOOKS.md, "Rules"), its matches and its changes, before a hook compiles it.
+ */
+struct Rule {
+    std::string                                                id;
+    std::string                                                source; /**< The file it came from, for reports and the load order. */
+    std::string                                                hook;
+    int                                                        priority = 0;
+    std::vector<std::pair<std::string, std::set<std::string>>> match; /**< An input field and the values it may hold (tags expanded). */
+    std::function<bool()>                                      when;  /**< Its condition; empty for always. */
+
+    struct Change {
+        std::string           field;
+        std::optional<double> set;
+        std::optional<double> multiply;
+        std::optional<double> add;
+    };
+
+    std::vector<Change> changes;
+};
+
+/**
+ * Whether a rule's match value suits a field.
+ */
+enum class Fit {
+    Fits,
+    Unknown, /**< An ID nothing loaded has: said, and left out of the match. */
+    Wrong,   /**< Not a value the field holds: refuses the rule. */
+};
+
+/**
+ * Said when a handler fails: it's switched off for the session and reported, never breaking the game.
+ */
+void ReportFailure(std::string_view hook, std::string_view owner, std::string_view message);
+
+/**
+ * A hook of any kind, as the registry and the rule loader see it.
+ */
+class Hook {
+public:
+    explicit Hook(Declaration declaration);
+    virtual ~Hook();
+    Hook(const Hook &) = delete;
+    Hook &operator=(const Hook &) = delete;
+
+    [[nodiscard]] const Declaration &Declared() const { return declaration_; }
+
+    /**
+     * Checks a rule against the hook's fields, adding nothing; throws std::runtime_error naming what's wrong.
+     */
+    virtual void CheckRule(const Rule &rule) const = 0;
+
+    /**
+     * Adds a rule CheckRule passed as a handler.
+     */
+    virtual void AddRule(const Rule &rule) = 0;
+
+    /**
+     * Takes away the handlers rules gave (the packs are read again), keeping the others.
+     */
+    virtual void ClearRules() = 0;
+
+    /**
+     * How a rule's match names its tags: the kind of tag a text field's values are, or none.
+     */
+    [[nodiscard]] virtual std::optional<tags::Of> TagsOf(std::string_view field) const = 0;
+
+    /**
+     * Whether a match value suits a field (after tags are expanded).
+     */
+    [[nodiscard]] virtual Fit CheckValue(std::string_view field, const std::string &value) const = 0;
+
+private:
+    Declaration declaration_;
+};
+
+/**
+ * Every hook declared, in the order declared.
+ */
+const std::vector<Hook *> &All();
+
+/**
+ * A hook by its ID, or null.
+ */
+Hook *Find(std::string_view id);
+
+/**
+ * Writes every hook's declaration to file as JSON (kind hook_points). False when it can't be written.
+ */
+bool Dump(const std::filesystem::path &file);
+
+/**
+ * Reads every pack's hook_rule documents (gameplay/hooks/) onto the hooks, after taking away the rules read before (other
+ * handlers stay). Rules of one priority run in the packs' load order. After the items, tags and species they name.
+ */
+void LoadRules();
+
+/**
+ * How a rule reads a field of a hook's context: as text for matching, as a number for a change.
+ */
+template <class Context>
+struct FieldAccess {
+    Field                                       field;
+    std::optional<tags::Of>                     tags;   /**< Values matched may be tags of this kind. */
+    std::function<std::string(const Context &)> text;   /**< For matching; empty when the field isn't matched on. */
+    std::function<Fit(const std::string &)>     fits;   /**< Whether a match value suits the field; empty for any. */
+    std::function<double(const Context &)>      number; /**< For a change; empty when the field can't be changed. */
+    std::function<void(Context &, double)>      set;
+};
+
+/**
+ * A hook whose handlers see and change a Context.
+ */
+template <class Context>
+class Point final : public Hook {
+public:
+    using Handler = std::function<void(Context &)>;
+
+    Point(Declaration declaration, std::vector<FieldAccess<Context>> fields) : Hook(std::move(declaration)), fields_(std::move(fields)) {}
+
+    /**
+     * Whether any handler would run: the one branch retail's code pays when none does.
+     */
+    [[nodiscard]] bool Active() const { return !entries_.empty(); }
+
+    /**
+     * Adds a handler; they run by priority (higher first), then in the order added. Added from inside a handler, it takes effect
+     * once the run in progress ends.
+     */
+    void Add(Handler handler, int priority, std::string owner) { Insert(std::move(handler), priority, std::move(owner), false); }
+
+    /**
+     * Runs the handlers in order, each seeing what the one before it left. One that throws is taken away and reported. A handler
+     * that runs this hook again reaches no handler: the outer run's are already busy.
+     */
+    void Run(Context &context) {
+        if (running_) {
+            return;
+        }
+        std::vector<std::size_t> failed;
+        {
+            // Whatever leaves the loop, the hook isn't left running.
+            struct Running {
+                bool &flag;
+
+                explicit Running(bool &running) : flag(running) { flag = true; }
+
+                ~Running() { flag = false; }
+
+                Running(const Running &) = delete;
+                Running &operator=(const Running &) = delete;
+            } running(running_);
+
+            for (std::size_t i = 0; i < entries_.size(); i++) {
+                try {
+                    entries_[i].handler(context);
+                } catch (const std::exception &error) {
+                    failed.push_back(i);
+                    ReportFailure(Declared().id, entries_[i].owner, error.what());
+                } catch (...) {
+                    failed.push_back(i);
+                    ReportFailure(Declared().id, entries_[i].owner, "it threw something that isn't an error");
+                }
+            }
+        }
+        for (auto index = failed.rbegin(); index != failed.rend(); ++index) {
+            entries_.erase(entries_.begin() + static_cast<std::ptrdiff_t>(*index));
+        }
+        if (clear_pending_) {
+            clear_pending_ = false;
+            Remove(clear_rules_only_);
+        }
+        for (Entry &entry : pending_) {
+            Insert(std::move(entry.handler), entry.priority, std::move(entry.owner), entry.rule);
+        }
+        pending_.clear();
+    }
+
+    /**
+     * Takes away every handler.
+     */
+    void Clear() { Remove(false); }
+
+    void ClearRules() override { Remove(true); }
+
+    [[nodiscard]] std::optional<tags::Of> TagsOf(std::string_view field) const override {
+        const FieldAccess<Context> *access = Access(field);
+        return access != nullptr ? access->tags : std::nullopt;
+    }
+
+    [[nodiscard]] Fit CheckValue(std::string_view field, const std::string &value) const override {
+        const FieldAccess<Context> *access = Access(field);
+        return access == nullptr || !access->fits ? Fit::Fits : access->fits(value);
+    }
+
+    void CheckRule(const Rule &rule) const override { (void) Compile(rule); }
+
+    void AddRule(const Rule &rule) override { Insert(Compile(rule), rule.priority, rule.source, true); }
+
+private:
+    struct Entry {
+        int         priority = 0;
+        int         order = 0;
+        std::string owner;
+        Handler     handler;
+        bool        rule = false; /**< Given by a hook_rule document. */
+    };
+
+    const FieldAccess<Context> *Access(std::string_view name) const {
+        const auto found = std::ranges::find(fields_, name, [](const FieldAccess<Context> &access) { return access.field.name; });
+        return found != fields_.end() ? &*found : nullptr;
+    }
+
+    void Insert(Handler handler, int priority, std::string owner, bool rule) {
+        if (running_) {
+            pending_.push_back({.priority = priority, .owner = std::move(owner), .handler = std::move(handler), .rule = rule});
+            return;
+        }
+        entries_.push_back({.priority = priority, .order = next_++, .owner = std::move(owner), .handler = std::move(handler), .rule = rule});
+        std::ranges::stable_sort(entries_, [](const Entry &a, const Entry &b) { return a.priority != b.priority ? a.priority > b.priority : a.order < b.order; });
+    }
+
+    void Remove(bool rules_only) {
+        if (running_) {
+            clear_pending_ = true;
+            clear_rules_only_ = clear_rules_only_ && rules_only;
+            return;
+        }
+        std::erase_if(entries_, [rules_only](const Entry &entry) { return !rules_only || entry.rule; });
+        std::erase_if(pending_, [rules_only](const Entry &entry) { return !rules_only || entry.rule; });
+        clear_rules_only_ = true;
+    }
+
+    // A rule as a handler: its matches, its condition, then its changes. Throws for a rule the hook can't use.
+    Handler Compile(const Rule &rule) const {
+        struct Match {
+            const FieldAccess<Context> *access;
+            std::set<std::string>       values;
+        };
+
+        struct Change {
+            const FieldAccess<Context> *access;
+            Rule::Change                change;
+        };
+
+        std::vector<Match>  matches;
+        std::vector<Change> changes;
+        for (const auto &[name, values] : rule.match) {
+            const FieldAccess<Context> *access = Access(name);
+            if (access == nullptr || !access->text) {
+                throw std::runtime_error(name + " is not something " + Declared().id + " can match on");
+            }
+            matches.push_back({access, values});
+        }
+        for (const Rule::Change &change : rule.changes) {
+            const FieldAccess<Context> *access = Access(change.field);
+            if (access == nullptr || !access->set) {
+                throw std::runtime_error(change.field + " is not something " + Declared().id + " lets a rule change");
+            }
+            changes.push_back({access, change});
+        }
+        if (changes.empty()) {
+            throw std::runtime_error("a rule changes nothing");
+        }
+        return [matches = std::move(matches), changes = std::move(changes), when = rule.when](Context &context) {
+            for (const Match &match : matches) {
+                if (!match.values.contains(match.access->text(context))) {
+                    return;
+                }
+            }
+            if (when && !when()) {
+                return;
+            }
+            // Set, then multiply, then add, each change on what the one before left.
+            for (const Change &change : changes) {
+                double value = change.access->number(context);
+                value = change.change.set.value_or(value);
+                value *= change.change.multiply.value_or(1.0);
+                value += change.change.add.value_or(0.0);
+                if (!std::isfinite(value)) {
+                    throw std::runtime_error(change.change.field + " came to a number that isn't one");
+                }
+                change.access->set(context, value);
+            }
+        };
+    }
+
+    std::vector<FieldAccess<Context>> fields_;
+    std::vector<Entry>                entries_;
+    std::vector<Entry>                pending_; /**< Added while a run was in progress. */
+    int                               next_ = 0;
+    bool                              running_ = false;
+    bool                              clear_pending_ = false;
+    bool                              clear_rules_only_ = true;
+};
+
+} // namespace dc::hooks

@@ -1,0 +1,26 @@
+{
+  "hooks": [
+    {
+      "cancellable": false,
+      "id": "vanilla:combat.monster_damage",
+      "input": {
+        "character": "character",
+        "damage": "number",
+        "element": "element",
+        "hp": "number",
+        "max_hp": "number",
+        "species": "species",
+        "weapon": "item"
+      },
+      "kind": "value",
+      "output": {
+        "damage": "number"
+      },
+      "phase": "simulation",
+      "since": "1.0.0",
+      "summary": "What a hit on a monster does, after the game's formula and before it's rounded up and taken from its HP."
+    }
+  ],
+  "kind": "hook_points",
+  "schema_version": 2
+}

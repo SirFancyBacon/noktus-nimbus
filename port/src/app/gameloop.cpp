@@ -22,6 +22,7 @@
 #include "app/presence.hpp"
 #include "battle_globals.hpp"
 #include "battlemenu.hpp"
+#include "hooks/hooks.hpp"
 #include "menu_misc.hpp"
 #include "battlemenu/main_ring.hpp"
 #include "btsysscript.hpp"
@@ -1071,6 +1072,8 @@ int RunGame([[maybe_unused]] int argc, [[maybe_unused]] char **argv) {
     ui::node::LoadUiDocuments();
     combat::LoadActions();
     combat::monsters::LoadMonsters();
+    // After the items, tags and species the rules name, and the quests' conditions they share (docs/HOOKS.md).
+    hooks::LoadRules();
     // The packs' model files' changes to the motions, worked out while the game starts (docs/STANDARD_MOTIONS.md, "From packs").
     data::pack_motions::Prepare();
     std::println(stderr, "documents: packs, strings and gameplay documents loaded in {:.1f} ms",

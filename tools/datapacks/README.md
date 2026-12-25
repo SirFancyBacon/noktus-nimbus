@@ -15,9 +15,10 @@ and take from, dungeon and town IDs, item rows by `id`, the pack manifest's vers
 | --- | --- |
 | `schema/<kind>.schema.json` | One schema per document kind, JSON Schema draft 2020-12. Each stands alone: the shared pieces are copied into its own `$defs`. |
 | `validate.py` | The validator. |
+| `hooks.json` | The game's hook points (`darkcloud --dump-hooks`, docs/HOOKS.md): each one's inputs and outputs, which `hook_rule`'s schema and checks are built from. A test keeps it the build's. |
 | `vanilla.json` | What the validator needs from the game: retail's item IDs, table rows, fixed fields, weapon holes, weapons' characters and places, attachments, baits, fish species, places, monster IDs and each dungeon's floor count. |
 | `vscode-settings.json` | A `json.schemas` block for VS Code. |
-| `build_schemas.py` | Writes the three above from this checkout. |
+| `build_schemas.py` | Writes `schema/`, `vanilla.json` and `vscode-settings.json` from this checkout (`hooks.json` comes from `darkcloud --dump-hooks`). |
 | `tests/examples/` | Hand-written documents, one or more of each kind the game doesn't ship. All must pass. |
 | `tests/cases.py` | The broken cases: a shipped document or an example, each with one mistake, and the text it must fail with. |
 
@@ -149,6 +150,7 @@ gave still read (docs/DOCUMENTS.md).
 | `dungeon_loot_patch` | `gameplay/dungeon/loot.patch.json` | same |
 | `shop_stock` | `gameplay/shops/stock.json` | `shop::LoadStock` (`port/src/shop/stock.cpp`, docs/SHOPS.md) |
 | `shop_patch` | `gameplay/shops/shops.patch.json` | same |
+| `hook_rule` | `gameplay/hooks/<namespace>.<name>.json` | `hooks::LoadRules` (`port/src/hooks/hooks.cpp`, docs/HOOKS.md) |
 | `enemy_floors` | `gameplay/enemies/floors.json` | `enemies::LoadFloors` (`port/src/enemies/floors.cpp`, docs/ENEMIES.md) |
 | `enemy_floors_patch` | `gameplay/enemies/floors.patch.json` | same |
 | `qol_features` | `gameplay/qol/features.json` | `qol::Load` (`port/src/qol/features.cpp`) |
