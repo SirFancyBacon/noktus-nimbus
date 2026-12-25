@@ -1,0 +1,8 @@
+{
+  "schema_version": 2,
+  "kind": "items_patch",
+  "items": [
+    { "id": "vanilla:bread", "quick_slot_max": 20 },
+    { "id": "vanilla:repair_powder", "stack_kind": 0, "quick_slot_max": 5 }
+  ]
+}

@@ -89,6 +89,13 @@
       "description": "What a shop pays (s16). 0 if left out (item::PutOptional).",
       "default": 0
     },
+    "quick_slot_max": {
+      "description": "The most a quick slot's stack of the item holds, 1 to 99 (the counters' two digits); retail's 9 if left out. It matters where stack_kind is 0 (item::QuickSlotMost; docs/ITEM_FRAMEWORK.md, \"Quick slots\"). A stack a save holds past a later limit is used up, never added to.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 99,
+      "default": 9
+    },
     "icon": {
       "description": "A retail icon number, -1 for none (the default), or a picture in the packs (item::ParseCustom, docs/ITEM_FRAMEWORK.md \"Icon pictures\").",
       "anyOf": [

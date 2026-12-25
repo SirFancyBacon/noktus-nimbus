@@ -143,6 +143,12 @@ game::ITEM_DATA *CustomItemData(int number);
 bool KindIs(int number, game::ItemKindFlag bit);
 
 /**
+ * The most a quick slot's stack of an item holds (its QuickSlot trait's, from quick_slot_max: docs/ITEM_FRAMEWORK.md, "Quick slots"):
+ * retail's 9 for an item that gives none or isn't registered; a copy's handle as its item.
+ */
+int QuickSlotMost(int number);
+
+/**
  * A custom weapon's row of WeaponList's kind (its base's, with what its document states), or null.
  */
 game::WEAPON_DATA *CustomWeaponData(int number);

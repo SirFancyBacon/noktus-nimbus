@@ -381,6 +381,11 @@ TABLES = [
     ("prices", "prices", PRICE_FIELDS, "prices.json", "PriceList: buy and sell prices."),
 ]
 
+QUICK_SLOT_MAX = {
+    "description": "The most a quick slot's stack of the item holds, 1 to 99 (the counters' two digits); retail's 9 if left out. It matters where stack_kind is 0 (item::QuickSlotMost; docs/ITEM_FRAMEWORK.md, \"Quick slots\"). A stack a save holds past a later limit is used up, never added to.",
+    "type": "integer", "minimum": 1, "maximum": 99, "default": 9,
+}
+
 MODEL = {
     "description": "The item's model file name in lower-case letters, digits and underscores (\"\" is retail's empty name), or null for none (item::ModelName, ValidModel). Only rows with a model entry (item numbers 81 to 255) may name one.",
     "anyOf": [{"type": "string", "pattern": "^[a-z0-9_]*$"}, {"type": "null"}],
@@ -397,6 +402,8 @@ for kind, rows, fields, path, what in TABLES:
         row_props.update(copy.deepcopy(fields))
         row = {"type": "object", "properties": row_props, "required": [] if patch else [*fields], "anyOf": [{"required": ["id"]}, {"required": ["item_no"]}],
                "additionalProperties": False}
+        if kind == "items":
+            row["properties"]["quick_slot_max"] = copy.deepcopy(QUICK_SLOT_MAX)
         if kind == "item_common":
             row["properties"]["model"] = copy.deepcopy(MODEL)
             no_model = [n for n in numbers if n not in V["models"]]
@@ -444,6 +451,7 @@ for key, value in {**ITEM_FIELDS, **PRICE_FIELDS}.items():
     value["description"] += " 0 if left out (item::PutOptional)."
     value["default"] = 0
     item_props[key] = value
+item_props["quick_slot_max"] = copy.deepcopy(QUICK_SLOT_MAX)
 item_props.update({
     "icon": {
         "description": "A retail icon number, -1 for none (the default), or a picture in the packs (item::ParseCustom, docs/ITEM_FRAMEWORK.md \"Icon pictures\").",

@@ -1296,6 +1296,81 @@ nlohmann::json CustomItem(const std::string &id) {
     };
 }
 
+TEST_F(ItemDocuments, ARowMayRaiseTheMostAQuickSlotsStackHolds) {
+    Order("");
+    EXPECT_EQ(item::QuickSlotMost(ITEM_BREAD), 9) << "retail's";
+    Pack("bigger", "items.patch.json", {
+                                           {"schema_version", 2                                                              },
+                                           {"kind",           "items_patch"                                                  },
+                                           {"items",          {{{"id", "vanilla:bread"}, {"quick_slot_max", 20}}, {{"id", "vanilla:bomb"}, {"vol", 1}}}}
+    });
+    Pack("too_big", "items.patch.json", {
+                                            {"schema_version", 2                                                   },
+                                            {"kind",           "items_patch"                                       },
+                                            {"items",          {{{"id", "vanilla:cheese"}, {"quick_slot_max", 100}}}}
+    });
+    Pack("own", "custom/chronicle.berry.json", [] {
+        nlohmann::json berry = CustomItem("chronicle:berry");
+        berry["stack_kind"] = ITEM_STACK_MULTI;
+        berry["quick_slot_max"] = 30;
+        return berry;
+    }());
+    Order(R"("bigger","too_big","own")");
+    EXPECT_EQ(item::QuickSlotMost(ITEM_BREAD), 20);
+    ASSERT_NE(item::Find(ITEM_BREAD)->Get<item::QuickSlot>(), nullptr);
+    EXPECT_EQ(item::Find(ITEM_BREAD)->Get<item::QuickSlot>()->most, 20);
+    EXPECT_EQ(item::QuickSlotMost(ITEM_BOMB), 9) << "a row that doesn't say keeps retail's";
+    EXPECT_EQ(item::QuickSlotMost(ITEM_CHEESE), 9) << "past 99 the patch is refused";
+    ASSERT_NE(item::Find("chronicle:berry"), nullptr);
+    EXPECT_EQ(item::QuickSlotMost(item::Find("chronicle:berry")->number), 30);
+
+    // Without the packs, retail's 9 again.
+    Order("");
+    EXPECT_EQ(item::QuickSlotMost(ITEM_BREAD), 9);
+}
+
+TEST_F(ItemDocuments, AFullItemsDocumentMayGiveTheMostAndTwoPacksGivingItConflict) {
+    // The exported table, with one row given a most: the rest keep retail's 9.
+    ASSERT_TRUE(item::Export(directory / "datapacks/full"));
+    const fs::path file = directory / "datapacks/full/gameplay/items/items.json";
+    nlohmann::json document = nlohmann::json::parse(std::ifstream(file));
+    for (nlohmann::json &row : document["items"]) {
+        if (row["id"] == "vanilla:cheese") {
+            row["quick_slot_max"] = 12;
+        }
+    }
+    std::ofstream(file) << document.dump();
+    Pack("one", "items.patch.json", {{"schema_version", 2}, {"kind", "items_patch"}, {"items", {{{"id", "vanilla:bread"}, {"quick_slot_max", 15}}}}});
+    Pack("two", "items.patch.json", {{"schema_version", 2}, {"kind", "items_patch"}, {"items", {{{"id", "vanilla:bread"}, {"quick_slot_max", 25}}}}});
+    platform::mod_report::Clear();
+    Order(R"("full","one","two")");
+    EXPECT_EQ(item::QuickSlotMost(ITEM_CHEESE), 12);
+    EXPECT_EQ(item::QuickSlotMost(ITEM_TASTY_WATER), 9);
+    EXPECT_EQ(item::QuickSlotMost(ITEM_BREAD), 25) << "the later pack wins";
+    EXPECT_TRUE(std::ranges::any_of(platform::mod_report::Entries(), [](const platform::mod_report::Entry &entry) {
+        return entry.kind == platform::mod_report::Kind::Conflict && entry.part == "vanilla:bread quick_slot_max";
+    }));
+}
+
+TEST_F(ItemDocuments, ACopysHandleHasItsItemsQuickSlotMost) {
+    item::ClearCopies();
+    Pack("own", "custom/chronicle.charm.json", [] {
+        nlohmann::json charm = CustomItem("chronicle:charm");
+        charm["stack_kind"] = ITEM_STACK_MULTI;
+        charm["quick_slot_max"] = 4;
+        charm["state"] = {{"luck", 1.0}};
+        charm["state_version"] = 1;
+        return charm;
+    }());
+    Order(R"("own")");
+    const item::Def *charm = item::Find("chronicle:charm");
+    ASSERT_NE(charm, nullptr);
+    const int handle = item::NewCopy(*charm);
+    ASSERT_GE(handle, item::kHandleFirst);
+    EXPECT_EQ(item::QuickSlotMost(handle), 4);
+    item::ClearCopies();
+}
+
 TEST_F(ItemDocuments, ACustomItemGetsANumberAboveRetailsAndRowsOfItsOwn) {
     Pack("rods", "custom/chronicle.rod_2.json", CustomItem("chronicle:rod_2"));
     Order(R"("rods")");

@@ -52,6 +52,7 @@ enum class Stack : uint8_t {
  */
 struct QuickSlot {
     Stack stack = Stack::Multi; /**< Whether copies stack there. */
+    int   most = 9;             /**< The most a stack holds, 1 to 99 (quick_slot_max); retail's 9. */
 };
 
 /**

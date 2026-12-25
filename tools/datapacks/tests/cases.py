@@ -122,6 +122,7 @@ CASES = [
     ("shop_stock-wrong-id", "shop_stock", f"{GAME}/shops/stock.json", "stock.json", setin(["shops", 3, "shop"], "vanilla:lana"), "was expected"),
     ("shop_stock-wrong-keeper", "shop_stock", f"{GAME}/shops/stock.json", "stock.json", setin(["shops", 0, "keeper"], "vanilla:keeper/lana"), "was expected"),
     ("shop_patch-vanilla-typo", "shop_patch", f"{EX}/gameplay/shops/shops.patch.json", "shops.patch.json", setin(["shops", 0, "shop"], "vanilla:lanna"), "is not valid here"),
+    ("items_patch-quick-slot-max", "items_patch", f"{EX}/gameplay/items/items.patch.json", "items.patch.json", setin(["items", 0, "quick_slot_max"], 100), "is greater than the maximum of 99"),
     # fishing
     ("fish-id", "fish", f"{GAME}/fishing/fish.json", "fish.json", setin(["fish", 3, "id"], "vanilla:fish_4"), "must be vanilla:fish_3"),
     ("fish-sizes", "fish", f"{GAME}/fishing/fish.json", "fish.json", lambda d: d["fish"][0].update(max_size=d["fish"][0]["min_size"]), "must be above min_size"),

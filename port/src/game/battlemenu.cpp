@@ -4759,7 +4759,7 @@ int ItemMenuMainKey() {
 
                                             if (slot_data->stack_kind == ITEM_STACK_MULTI) {
                                                 if (*slot_item == BtlHaveItemPt->item_no) {
-                                                    if (*slot_qty < 9) {
+                                                    if (*slot_qty < item::QuickSlotMost(BtlHaveItemPt->item_no)) {
                                                         stack = 1;
                                                     } else {
                                                         ok = 0;
@@ -5209,7 +5209,7 @@ int ItemMenuMainKey() {
                                     status->active_item_vol[slot] = held_vol;
                                     BtlHaveItemPt->volume = vol;
                                     *slot_qty = 1;
-                                } else if (*slot_item == held && held >= ITEM_DUNGEON_START && *slot_qty < 9) {
+                                } else if (*slot_item == held && held >= ITEM_DUNGEON_START && *slot_qty < item::QuickSlotMost(held)) {
                                     switch (GetItemData(held)->stack_kind) {
                                         case ITEM_STACK_SINGLE: {
                                             MenuDataSwap(slot_item, &BtlHaveItemPt->item_no);
@@ -5336,13 +5336,14 @@ int ItemMenuMainKey() {
                                 int space = IconAutoGet.GetSpace();
                                 int qty = *slot_qty;
                                 int total = qty + moving;
+                                int most = item::QuickSlotMost(*slot_item);
 
-                                if (total >= 9 || space < 0) {
+                                if (total >= most || space < 0) {
                                     ComMenuSePlay(MENU_SOUND_REFUSE);
                                 } else {
                                     s16 held = BtlHaveItemPt->item_no;
 
-                                    if (held >= ITEM_DUNGEON_START && held == *slot_item && total == 8) {
+                                    if (held >= ITEM_DUNGEON_START && held == *slot_item && total == most - 1) {
                                         *slot_qty = qty + 1;
                                         BtlHaveItemPt->item_no = 0;
                                         ComMenuSePlay(MENU_SOUND_CONFIRM);
@@ -5440,7 +5441,7 @@ int ItemMenuMainKey() {
                                     s16 slot_item = MenuItemPackPt->quick_item_slot[slot];
                                     int moving = IconAutoGet.GetMoveIconGole(slot, slot_item);
 
-                                    if ((data->stack_kind == ITEM_STACK_MULTI && slot_item == item_no && MenuItemPackPt->quick_item_qty[slot] + moving < 9) || (data->stack_kind == ITEM_STACK_SINGLE && slot_item < ITEM_DUNGEON_START)) {
+                                    if ((data->stack_kind == ITEM_STACK_MULTI && slot_item == item_no && MenuItemPackPt->quick_item_qty[slot] + moving < item::QuickSlotMost(item_no)) || (data->stack_kind == ITEM_STACK_SINGLE && slot_item < ITEM_DUNGEON_START)) {
                                         same = 1;
                                         break;
                                     }

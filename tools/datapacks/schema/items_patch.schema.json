@@ -326,6 +326,13 @@
             "minimum": -2147483648,
             "maximum": 2147483647,
             "description": "Quick slots (ITEM_DATA::stack_kind, s32): 0 stacks, 1 sits alone, 2 never goes in one. 0 and 1 give the QuickSlot trait."
+          },
+          "quick_slot_max": {
+            "description": "The most a quick slot's stack of the item holds, 1 to 99 (the counters' two digits); retail's 9 if left out. It matters where stack_kind is 0 (item::QuickSlotMost; docs/ITEM_FRAMEWORK.md, \"Quick slots\"). A stack a save holds past a later limit is used up, never added to.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 99,
+            "default": 9
           }
         },
         "required": [],

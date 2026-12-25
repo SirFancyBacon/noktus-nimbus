@@ -31,7 +31,7 @@ which no code reads.
 | `Consumable` | eaten or drunk: heals HP, restores water, grants a status; its volume | `ITEMKINDF_CONSUMABLE` (0x04), `ITEM_DATA::use_flags`, `vol` |
 | `Throwable` | thrown: bombs, gems, fruit, stones, Holy Water | `ITEMKINDF_THROWN` (0x02) |
 | `Kept` | can't be thrown away or sold: key items, story items, the fishing rod, the allies' favourite foods | `ITEMKINDF_KEPT` (0x10) |
-| `QuickSlot` | may go in a quick-use slot, stacking or not | `ITEM_DATA::stack_kind` |
+| `QuickSlot` | may go in a quick-use slot, stacking or not, and the most a stack there holds | `ITEM_DATA::stack_kind`; `quick_slot_max` ("Quick slots"), retail's 9 |
 | `Attachment` | stats, elements, monster effectiveness | `AttachList` |
 | `Weapon` | owner, base stats, durability, holes | `WeaponList` |
 | `Bait` | how far fish notice it, whether it is a lure, what species that don't name it think of it | `esa_info` (eaten, liked by none but those that name it) |
@@ -43,6 +43,16 @@ which no code reads.
 
 The registry refuses an invalid ID, an ID or number registered twice, and a `Weapon` that is also
 `Consumable` or an `Attachment`.
+
+### Quick slots
+
+An `items` row, a patch's or a custom item's, may give `quick_slot_max`: the most a quick slot's stack of the item holds,
+1 to 99 (the counters' two digits). Left out, it's retail's 9, which retail wrote into the item menu's code. The item menu
+asks it (`item::QuickSlotMost`) wherever it stacked to 9: moving a held item onto its slot, sending one there with Triangle
+("To active item"), and filling a slot with "Set the same item". It matters for items that stack (`stack_kind` 0); for one
+that sits alone (1), a limit of 1 only keeps Circle from swapping a held copy back into its slot. A stack a save holds past a
+lower limit (its pack gone, say) is used up as usual, and nothing is added to it: a copy taken out of it stays in hand on
+Circle, to be set down on the board, as retail's return does to a slot that's full again.
 
 ## Documents
 
@@ -131,7 +141,7 @@ changes, each named by its `id` (or its `item_no`, or both when they agree) with
 ```
 
 Every table takes one (`item_common`, `items`, `attachments`, `weapons`, `bait`, `prices`; an
-`item_common` row may name a `model`). Each pack's patch is applied, the lowest priority's first, over
+`item_common` row may name a `model`, an `items` row a `quick_slot_max`, "Quick slots" above). Each pack's patch is applied, the lowest priority's first, over
 the table as the full documents left it, so patches of different items combine and a later pack's
 field wins. A patch is checked whole as a full document is: a field retail cannot hold, a fixed field,
 an item the table does not hold or one listed twice refuses that pack's patch, reported, and the
@@ -212,7 +222,8 @@ A pack adds a bag item with a document of its own, `gameplay/items/custom/<names
 ```
 
 The file's name must be the ID with `.` for `:`, and `vanilla:` is retail's. The fields are
-`ITEM_LIST`'s and `PriceList`'s under retail's names, 0 where left out; `icon`, a retail icon number or a picture
+`ITEM_LIST`'s and `PriceList`'s under retail's names, 0 where left out; `quick_slot_max` (9 where left out, "Quick slots");
+`icon`, a retail icon number or a picture
 (below);
 `model`, a model in `dun/item/main_data`; `text`, the name and description by language file, falling
 back to English and then to the first given; and an optional `bait` with its `radius`, `lure` (true for
