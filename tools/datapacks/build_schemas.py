@@ -324,7 +324,7 @@ ITEM_FIELDS = {
     "sort_key": field(S16, "Menu sort group (ITEM_DATA::sort_key, s16): 0 none, 1 food, 2 throwing, 3 powder, 4 dungeon quest item (QuestItem trait), 5 story item (KeyItem), 6 goods, 7 fish (Fish), 8 rotten fish."),
     "unk_02": field(S16, "Unknown (ITEM_DATA::unk_02, s16)."),
     "use_flags": field(U32, "What using it does (ITEM_DATA::use_flags, u32): 0x20 grants a status, 0x40 heals HP, 0x80 restores water."),
-    "kind_flags": field(S16, "Kind bits (ITEM_DATA::kind_flags, s16): 0x4 consumed on use (Consumable trait), 0x10 throwable (Throwable), 0x20 random properties."),
+    "kind_flags": field(S16, "Kind bits (ITEM_DATA::kind_flags, s16): 0x1 using it has an effect, 0x2 thrown (Throwable trait), 0x4 eaten or drunk (Consumable), 0x8 unknown and unread, 0x10 kept: can't be thrown away or sold (Kept), 0x20 a random effect. A pack adds to the traits' groups through their tags instead of these bits where it can (docs/DOCUMENTS.md, \"Tags\")."),
     "vol": field(S16, "Volume a fresh copy starts with (ITEM_DATA::vol, s16)."),
     "vol_range": field(S16, "Random range of the volume (ITEM_DATA::vol_range, s16)."),
     "unk_0E": field(S16, "Unknown (ITEM_DATA::unk_0E, s16)."),
@@ -2067,7 +2067,7 @@ add(gameplay(
 
 add(gameplay(
     "tag", "Noktus tag",
-    "gameplay/tags/<namespace>.<name>.json: a group of items, monster species or fish species that any pack can add to, named by documents' lists as #namespace:name (tags::Load, port/src/tags/tags.cpp; docs/DOCUMENTS.md, \"Tags\"). Every pack's file of one tag is merged, the lowest priority's first. The file must be named for its ID, ':' and '/' as '.'. The game's own #vanilla:trait/<trait> tags can't be given by a pack.",
+    "gameplay/tags/<namespace>.<name>.json: a group of items, monster species or fish species that any pack can add to, named by documents' lists as #namespace:name (tags::Load, port/src/tags/tags.cpp; docs/DOCUMENTS.md, \"Tags\"). Every pack's file of one tag is merged, the lowest priority's first. The file must be named for its ID, ':' and '/' as '.'. A pack may add to the game's own #vanilla:trait/<trait> tags, which the game's rules ask (thrown, eaten or drunk, kept), but not replace them; it gives no other vanilla: tag.",
     {"id": {"description": "The tag's ID: namespace:name, with / between a name's parts.", "type": "string", "pattern": "^[a-z0-9_]+:[a-z0-9_]+(/[a-z0-9_]+)*$"},
      "of": {"description": "What it groups; every pack's file of the tag must say the same.", "enum": ["item", "monster", "fish"]},
      "replace": {"description": "Throws away what earlier packs gave the tag, said as a conflict. False if left out.", "type": "boolean", "default": False},

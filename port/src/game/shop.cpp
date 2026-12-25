@@ -3245,7 +3245,7 @@ void ItemShopSelectKey2() {
                 ITEM_DATA *data = GetItemData(item_no);
 
                 if (data != nullptr) {
-                    if (data->kind_flags & ITEMKINDF_THROWABLE) {
+                    if (item::KindIs(item_no, ITEMKINDF_KEPT)) {
                         enable = false;
                     }
 
@@ -3944,7 +3944,7 @@ int ItemShopKey2() {
                                     if (item::KindOf(target) == item::Kind::Item) {
                                         ITEM_DATA *data = GetItemData(target);
 
-                                        if (data != nullptr && ((data->kind_flags & 0x10) || ShopHaveItemPt->item_no == ITEM_FISHING_ROD)) {
+                                        if (data != nullptr && (item::KindIs(target, ITEMKINDF_KEPT) || ShopHaveItemPt->item_no == ITEM_FISHING_ROD)) {
                                             enable = false;
                                             SetItemShopTalkMode(SHOP_TALK_CANNOT_SELL, SHOP_MSG_TALKING);
                                         }

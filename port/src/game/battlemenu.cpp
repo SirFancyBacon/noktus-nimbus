@@ -4849,13 +4849,13 @@ int ItemMenuMainKey() {
                                     if (sound > 0) {
                                         u32 use = data->use_flags;
 
-                                        if ((use & 0x80) && (data->kind_flags & 4)) {
+                                        if ((use & 0x80) && item::KindIs(BtlHaveItemPt->item_no, ITEMKINDF_CONSUMABLE)) {
                                             effect = WEP_EFFECT_CURE_DRINK;
                                             effect_x = -5.0f;
                                             effect_y = -3.0f;
                                         }
 
-                                        if ((use & 0x40) && (data->kind_flags & 4)) {
+                                        if ((use & 0x40) && item::KindIs(BtlHaveItemPt->item_no, ITEMKINDF_CONSUMABLE)) {
                                             effect = WEP_EFFECT_CURE_HEAL_HP;
                                             effect_x = -5.5f;
                                             effect_y = -6.0f;

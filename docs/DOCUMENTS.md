@@ -120,9 +120,10 @@ instead of listing IDs: `#namespace:name`. A tag is a document of its own, `game
   one under `optional` is left out without a word, so a pack can name another pack's things without depending on it. A tag
   that includes itself, through others or not, is said and the include left out.
 - **The game's own tags:** each of the items' traits (docs/ITEM_FRAMEWORK.md, "Traits") as `#vanilla:trait/<trait>`:
-  `consumable`, `throwable`, `quick_slot`, `attachment`, `weapon`, `bait`, `rod`, `fish`, `sellable`, `key_item`,
-  `quest_item`, `dungeon_key`. `vanilla:` is the game's own namespace, as for items: a pack can't give a tag in it, and makes
-  one of its own that includes it.
+  `consumable`, `throwable`, `kept`, `quick_slot`, `attachment`, `weapon`, `bait`, `rod`, `fish`, `sellable`, `key_item`,
+  `quest_item`, `dungeon_key`. `vanilla:` is the game's own namespace, as for items: a pack gives no other tag in it, and
+  makes one of its own that includes it. A pack may **add** to a trait's tag, its own `vanilla.trait.<trait>.json` (never
+  `replace`, never taking the game's members out), and the game's rules ask three of them (below).
 - **Each tag is worked out on its own**, so one inside a loop gets the same members whichever tag the loop is met from.
 - **Where a tag can be named** (as the documents are read at start-up, `tags::Expand`, its members in its order):
   the dungeons' box lists and the clown's offers (docs/DUNGEON.md), whole or edited, where every member counts towards the
@@ -133,8 +134,19 @@ instead of listing IDs: `#namespace:name`. A tag is a document of its own, `game
   refuses the document, as a bad value does. The validator checks a tag is named rightly, but can't count its members
   against those limits.
 - A tag's file lies directly in `gameplay/tags/`; one in a folder under it isn't read.
-- Tags are read after the items and the fish species, before the documents that name them (`tags::Load`). The game's
-  rules still ask the traits themselves, not their tags.
+- Tags are read after the items and the fish species, before the documents that name them (`tags::Load`).
+- **The game's rules ask three trait tags** where retail read the item's kind bit (`item::KindIs`), so a member, a pack's
+  item, the game's or another pack's, behaves as one there (bag items):
+  - `#vanilla:trait/kept`: the trash refuses it and shops won't buy it (retail's key items, story items, fishing rod and
+    the allies' favourite foods);
+  - `#vanilla:trait/throwable`: in a quick slot it's thrown, and used on a character in a dungeon it does its thrown effect
+    (bombs, gems, fruit, stones, Holy Water);
+  - `#vanilla:trait/consumable`: using it heals and quenches by its own values (the waters, bread, chicken, cheese, Mellow
+    Banana).
+
+  Without packs each holds exactly the items whose row has the bit. A tag says only that an item is one; what it does comes
+  from its own data (`use_flags`, `vol`; a thrown item's effect from retail's code for that item), so a new item added to
+  `throwable` is thrown but has no effect of its own.
 
 ## Pack settings
 

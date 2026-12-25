@@ -19,7 +19,7 @@
 namespace dc::item {
 
 /**
- * Using the item uses it up.
+ * Eaten or drunk: using it heals, quenches or grants a status by its own values, and uses it up.
  */
 struct Consumable {
     bool heals_hp = false;       /**< Restores HP. */
@@ -30,9 +30,14 @@ struct Consumable {
 };
 
 /**
- * The item can be thrown.
+ * Thrown: in a quick slot, using it throws it (bombs, gems, fruit, stones, Holy Water).
  */
 struct Throwable {};
+
+/**
+ * Kept: can't be thrown away or sold (key items, story items, the fishing rod, the allies' favourite foods).
+ */
+struct Kept {};
 
 /**
  * How copies of an item sit in a quick-use slot.
@@ -148,7 +153,7 @@ struct Def {
     State       state;             /**< What a new copy starts with; empty where every copy is alike. */
     int         state_version = 0; /**< The version of state's keys, for migrating saved copies. */
 
-    std::tuple<std::optional<Consumable>, std::optional<Throwable>, std::optional<QuickSlot>,
+    std::tuple<std::optional<Consumable>, std::optional<Throwable>, std::optional<Kept>, std::optional<QuickSlot>,
                std::optional<Attachment>, std::optional<Weapon>, std::optional<Bait>, std::optional<Rod>, std::optional<Fish>,
                std::optional<Sellable>, std::optional<KeyItem>, std::optional<QuestItem>, std::optional<DungeonKey>>
         traits; /**< Every trait the item has. */

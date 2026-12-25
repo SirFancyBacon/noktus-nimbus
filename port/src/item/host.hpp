@@ -136,6 +136,13 @@ game::COM_ITEM_INFO *CustomCommonInfo(int number);
 game::ITEM_DATA *CustomItemData(int number);
 
 /**
+ * Whether a bag item is in the group one of retail's kind bits stands for, for the game's rules that read the bit
+ * (docs/ITEM_FRAMEWORK.md, "Traits"): ITEMKINDF_THROWN, ITEMKINDF_CONSUMABLE and ITEMKINDF_KEPT ask the trait's tag
+ * (#vanilla:trait/throwable, consumable, kept), which packs add to; any other bit, or before the tags load, the item's row.
+ */
+bool KindIs(int number, game::ItemKindFlag bit);
+
+/**
  * A custom weapon's row of WeaponList's kind (its base's, with what its document states), or null.
  */
 game::WEAPON_DATA *CustomWeaponData(int number);

@@ -1199,7 +1199,8 @@ TEST_F(ItemDocuments, EveryVanillaItemIsRegisteredWithTheTraitsItsRowsGive) {
         if (info.kind == ITEMKIND_ITEM && info.index >= 0 && std::cmp_less(info.index, std::size(ITEM_LIST))) {
             const ITEM_DATA &row = ITEM_LIST[info.index];
             EXPECT_EQ(def->Has<item::Consumable>(), (row.kind_flags & ITEMKINDF_CONSUMABLE) != 0) << def->id;
-            EXPECT_EQ(def->Has<item::Throwable>(), (row.kind_flags & ITEMKINDF_THROWABLE) != 0) << def->id;
+            EXPECT_EQ(def->Has<item::Throwable>(), (row.kind_flags & ITEMKINDF_THROWN) != 0) << def->id;
+            EXPECT_EQ(def->Has<item::Kept>(), (row.kind_flags & ITEMKINDF_KEPT) != 0) << def->id;
             EXPECT_EQ(def->Has<item::QuickSlot>(), row.stack_kind != ITEM_STACK_NEVER) << def->id;
             EXPECT_EQ(def->Has<item::Fish>(), row.sort_key == ITEM_SORT_FISH) << def->id;
             EXPECT_EQ(def->Has<item::KeyItem>(), row.sort_key == ITEM_SORT_KEY_ITEM) << def->id;

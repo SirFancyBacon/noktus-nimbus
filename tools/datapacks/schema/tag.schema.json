@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/SirFancyBacon/noktus-nimbus/main/tools/datapacks/schema/tag.schema.json",
   "title": "Noktus tag",
-  "description": "gameplay/tags/<namespace>.<name>.json: a group of items, monster species or fish species that any pack can add to, named by documents' lists as #namespace:name (tags::Load, port/src/tags/tags.cpp; docs/DOCUMENTS.md, \"Tags\"). Every pack's file of one tag is merged, the lowest priority's first. The file must be named for its ID, ':' and '/' as '.'. The game's own #vanilla:trait/<trait> tags can't be given by a pack.",
+  "description": "gameplay/tags/<namespace>.<name>.json: a group of items, monster species or fish species that any pack can add to, named by documents' lists as #namespace:name (tags::Load, port/src/tags/tags.cpp; docs/DOCUMENTS.md, \"Tags\"). Every pack's file of one tag is merged, the lowest priority's first. The file must be named for its ID, ':' and '/' as '.'. A pack may add to the game's own #vanilla:trait/<trait> tags, which the game's rules ask (thrown, eaten or drunk, kept), but not replace them; it gives no other vanilla: tag.",
   "type": "object",
   "properties": {
     "schema_version": {

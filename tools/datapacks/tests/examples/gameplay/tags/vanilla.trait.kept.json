@@ -1,0 +1,8 @@
+{
+  "schema_version": 2,
+  "kind": "tag",
+  "id": "vanilla:trait/kept",
+  "of": "item",
+  "values": ["vanilla:gold_bullion"],
+  "optional": ["otherpack:lucky_charm"]
+}

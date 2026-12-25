@@ -22,12 +22,15 @@ changing `enum Item`. CI runs it with `--check`.
 `item::Def` (`port/src/item/framework.hpp`) is an item's ID, number and traits. Code asks whether an
 item has the trait it cares about (`def->Has<item::Bait>()`, `def->Get<item::Sellable>()`), and
 `item::With<T>()` lists every item with a trait. Documents name the items with a trait as the game's tag of it,
-`#vanilla:trait/<trait>` (docs/DOCUMENTS.md, "Tags").
+`#vanilla:trait/<trait>` (docs/DOCUMENTS.md, "Tags"); packs add to those tags, and the game's rules for thrown, eaten
+or drunk and kept items ask them (`item::KindIs`). The other kind bits: 0x01, using it has an effect; 0x20, a random one; 0x08, carried by 53 rows,
+which no code reads.
 
 | Trait | Says | Vanilla items get it from |
 |---|---|---|
-| `Consumable` | heals HP, restores water, grants a status; its volume | `ITEM_DATA::use_flags`, `kind_flags`, `vol` |
-| `Throwable` | can be thrown | `ITEMKINDF_THROWABLE` |
+| `Consumable` | eaten or drunk: heals HP, restores water, grants a status; its volume | `ITEMKINDF_CONSUMABLE` (0x04), `ITEM_DATA::use_flags`, `vol` |
+| `Throwable` | thrown: bombs, gems, fruit, stones, Holy Water | `ITEMKINDF_THROWN` (0x02) |
+| `Kept` | can't be thrown away or sold: key items, story items, the fishing rod, the allies' favourite foods | `ITEMKINDF_KEPT` (0x10) |
 | `QuickSlot` | may go in a quick-use slot, stacking or not | `ITEM_DATA::stack_kind` |
 | `Attachment` | stats, elements, monster effectiveness | `AttachList` |
 | `Weapon` | owner, base stats, durability, holes | `WeaponList` |

@@ -10,6 +10,9 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Added
 
+- Mods: a pack can add a bag item to the game's groups of items that can't be thrown away or sold, that are thrown, and that are eaten or
+  drunk (`#vanilla:trait/kept`, `throwable`, `consumable`), and the game treats it so: a quest item of its own the trash refuses and
+  shops won't buy, say. docs/DOCUMENTS.md, "Tags".
 - Mods: shops' stock as documents. A pack can add its items and weapons to a shop (up to 60 goods; past 20, the shop board grows and scrolls), take goods out or replace a shop's list, give an
   entry its own price in that shop, sell it only once a condition holds (a floor reached, an event done) or only while the party doesn't
   have one, and make a shop of its own that a quest opens and other packs can add to. Several packs adding to one shop all keep theirs.

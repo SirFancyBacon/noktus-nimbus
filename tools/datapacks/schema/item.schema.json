@@ -44,7 +44,7 @@
       "type": "integer",
       "minimum": -32768,
       "maximum": 32767,
-      "description": "Kind bits (ITEM_DATA::kind_flags, s16): 0x4 consumed on use (Consumable trait), 0x10 throwable (Throwable), 0x20 random properties. 0 if left out (item::PutOptional).",
+      "description": "Kind bits (ITEM_DATA::kind_flags, s16): 0x1 using it has an effect, 0x2 thrown (Throwable trait), 0x4 eaten or drunk (Consumable), 0x8 unknown and unread, 0x10 kept: can't be thrown away or sold (Kept), 0x20 a random effect. A pack adds to the traits' groups through their tags instead of these bits where it can (docs/DOCUMENTS.md, \"Tags\"). 0 if left out (item::PutOptional).",
       "default": 0
     },
     "vol": {

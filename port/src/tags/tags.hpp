@@ -12,6 +12,7 @@
 
 #include <string>
 #include <string_view>
+#include <unordered_set>
 #include <vector>
 
 namespace dc::tags {
@@ -37,6 +38,11 @@ bool IsReference(const nlohmann::json &value);
  * member is one a loaded item or species has.
  */
 const std::vector<std::string> *Members(std::string_view id, Of of);
+
+/**
+ * An item tag's members by number, for the game's rules (item::KindIs), or null for no item tag of that ID (or before Load).
+ */
+const std::unordered_set<int> *ItemNumbers(std::string_view id);
 
 /**
  * A document's list with each tag reference in it replaced by the tag's members, in their order; the rest as it was. A list given as an

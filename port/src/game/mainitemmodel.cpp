@@ -327,7 +327,7 @@ int CActiveItemPack::CheckStatusType() {
     const ITEM_DATA *data =
         item_no >= item::kCustomFirst ? item::CustomItemData(item_no) : &ITEM_LIST[item_no - ITEM_ATTACH_START];
 
-    if (data != nullptr && (data->kind_flags & 2) != 0) {
+    if (data != nullptr && item::KindIs(item_no, ITEMKINDF_THROWN)) {
         return ACTIVE_ITEM_ACTION;
     }
 

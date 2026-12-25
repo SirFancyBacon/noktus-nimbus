@@ -674,7 +674,7 @@ def check_settings(path, document, errors):
 # ---- checks across files (--check-ids) ----
 
 # The items' traits the game publishes as tags, #vanilla:trait/<trait> (tags::Publish).
-TRAIT_TAGS = ("consumable", "throwable", "quick_slot", "attachment", "weapon", "bait", "rod", "fish", "sellable", "key_item", "quest_item",
+TRAIT_TAGS = ("consumable", "throwable", "kept", "quick_slot", "attachment", "weapon", "bait", "rod", "fish", "sellable", "key_item", "quest_item",
               "dungeon_key")
 
 
@@ -865,8 +865,12 @@ def cross_checks(path, kind, document, world):
         ident, of = document.get("id"), document.get("of")
         if isinstance(ident, str) and isinstance(of, str) and world.tags.get(ident, of) != of:
             errors.append(("$.of", f"{ident} groups {world.tags[ident]}s in another file of it; every file of a tag must say the same"))
+        # A pack adds to the game's trait tags, which its rules ask, but gives no other vanilla: tag and replaces none (tags::Read).
         if isinstance(ident, str) and ident.startswith("vanilla:"):
-            errors.append(("$.id", f"{ident}: vanilla: is the game's own namespace; name the tag in your pack's (it may include #vanilla: tags; tags::Load refuses it)"))
+            if ident.removeprefix("vanilla:trait/") not in TRAIT_TAGS:
+                errors.append(("$.id", f"{ident}: vanilla: is the game's own namespace; name the tag in your pack's (it may include #vanilla: tags; tags::Load refuses it)"))
+            elif document.get("replace") is True:
+                errors.append(("$.replace", f"{ident}: a pack adds to the game's tags; it can't replace them (tags::Load refuses it)"))
         for field in ("values",):
             for i, value in enumerate(document.get(field, []) if isinstance(document.get(field), list) else []):
                 where = f"$.{field}[{i}]"

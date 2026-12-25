@@ -472,8 +472,10 @@ enum ItemUseFlag {
  */
 // clang-format off
 enum ItemKindFlag {
-    ITEMKINDF_CONSUMABLE = 0x0004, /**< Item is consumed on use. */
-    ITEMKINDF_THROWABLE  = 0x0010, /**< Item can be thrown. */
+    ITEMKINDF_USABLE     = 0x0001, /**< Using it has an effect (a status, escaping, repairing...). */
+    ITEMKINDF_THROWN     = 0x0002, /**< It's thrown: in a quick slot it's a throw (bombs, gems, fruit, stones, Holy Water). */
+    ITEMKINDF_CONSUMABLE = 0x0004, /**< Eaten or drunk: heals, quenches. */
+    ITEMKINDF_KEPT       = 0x0010, /**< Kept: the trash refuses it and shops won't buy it (key items, the fishing rod...). */
     ITEMKINDF_RANDOM     = 0x0020, /**< Item has random properties. */
 };
 

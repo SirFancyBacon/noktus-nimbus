@@ -2578,7 +2578,7 @@ int IsEnableTrushThrow(int item_no) {
                     const ITEM_DATA *data = GetItemData(item_no);
 
                     if (data != nullptr) {
-                        enable = (data->kind_flags & 0x10) == 0;
+                        enable = !item::KindIs(item_no, ITEMKINDF_KEPT);
                     }
 
                     break;

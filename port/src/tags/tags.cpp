@@ -11,6 +11,7 @@
 #include <regex>
 #include <set>
 #include <stdexcept>
+#include <unordered_set>
 #include <utility>
 
 #include "enemies/species.hpp"
@@ -45,6 +46,7 @@ struct Raw {
 
 std::map<std::string, Raw, std::less<>>                      g_raw;
 std::map<std::string, std::vector<std::string>, std::less<>> g_members;
+std::map<std::string, std::unordered_set<int>, std::less<>>  g_item_numbers; // An item tag's members by number, for the rules.
 
 bool ValidTagId(std::string_view id) {
     static const std::regex pattern("^[a-z0-9_]+:[a-z0-9_]+(/[a-z0-9_]+)*$");
@@ -93,6 +95,7 @@ void Publish() {
     };
     publish("consumable", item::With<item::Consumable>());
     publish("throwable", item::With<item::Throwable>());
+    publish("kept", item::With<item::Kept>());
     publish("quick_slot", item::With<item::QuickSlot>());
     publish("attachment", item::With<item::Attachment>());
     publish("weapon", item::With<item::Weapon>());
@@ -154,11 +157,17 @@ void Read(const std::string &file, native_config::Changes &changes) {
         const std::vector<std::string> optional = Values(document, "optional");
         native_config::NoteUnknown(document, {"schema_version", "kind", "id", "of", "replace", "values", "optional"});
 
-        if (id.starts_with("vanilla:")) {
-            // The game's own namespace, as for items and fish: a later version may publish a tag of any name in it.
-            throw std::runtime_error(std::format("{}: vanilla: is the game's own; name the tag in your pack's namespace (it may include #vanilla: tags)", id));
-        }
         const auto found = g_raw.find(id);
+        if (id.starts_with("vanilla:")) {
+            // The game's own namespace, as for items and fish: a later version may publish a tag of any name in it. A pack may add to
+            // the traits' tags, which the game's rules ask (docs/DOCUMENTS.md, "Tags"), but never take the game's members out.
+            if (found == g_raw.end() || !found->second.published) {
+                throw std::runtime_error(std::format("{}: vanilla: is the game's own; name the tag in your pack's namespace (it may include #vanilla: tags)", id));
+            }
+            if (replace) {
+                throw std::runtime_error(std::format("{}: a pack adds to the game's tags; it can't replace them", id));
+            }
+        }
         if (found != g_raw.end() && found->second.of != of) {
             throw std::runtime_error(std::format("{} groups {}s, not {}s", id, OfName(found->second.of), OfName(of)));
         }
@@ -231,6 +240,12 @@ void Resolve() {
     for (const auto &[id, raw] : g_raw) {
         std::vector<std::string> out;
         gather(id, out);
+        if (raw.of == Of::Item) {
+            std::unordered_set<int> &numbers = g_item_numbers[id];
+            for (const std::string &member : out) {
+                numbers.insert(item::Find(member)->number);
+            }
+        }
         g_members[id] = std::move(out);
     }
 }
@@ -240,6 +255,7 @@ void Resolve() {
 void Clear() {
     g_raw.clear();
     g_members.clear();
+    g_item_numbers.clear();
 }
 
 void Load() {
@@ -265,6 +281,11 @@ const std::vector<std::string> *Members(std::string_view id, Of of) {
     }
     const auto found = g_members.find(id);
     return found != g_members.end() ? &found->second : nullptr;
+}
+
+const std::unordered_set<int> *ItemNumbers(std::string_view id) {
+    const auto found = g_item_numbers.find(id);
+    return found != g_item_numbers.end() ? &found->second : nullptr;
 }
 
 Json Expand(const Json &list, Of of, std::string_view where) {

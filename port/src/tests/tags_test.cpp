@@ -3,6 +3,7 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <array>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -14,6 +15,7 @@
 #include "enemies/floors.hpp"
 #include "enemies/species.hpp"
 #include "item/framework.hpp"
+#include "item/host.hpp"
 #include "itemdata.hpp"
 #include "platform/datapacks.hpp"
 #include "platform/mod_report.hpp"
@@ -140,14 +142,67 @@ TEST_F(Tags, AMemberNothingHasIsSaidUnlessOptional) {
     EXPECT_NE(problems[0].message.find("test:none"), std::string::npos) << problems[0].message;
 }
 
-TEST_F(Tags, TheGamePublishesTheTraitsAsTagsPacksCannotChange) {
+TEST_F(Tags, TheGamePublishesTheTraitsAsTagsPacksOnlyAddTo) {
     Write("a", "tags/vanilla.trait.fish.json", Tag("vanilla:trait/fish", "item", {"test:bread"}));
     Write("a", "tags/vanilla.all_food.json", Tag("vanilla:all_food", "item", {"test:bread"}));
-    Load({"a"});
+    Write("b", "tags/vanilla.trait.fish.json", Tag("vanilla:trait/fish", "item", {"test:cheese"}, true));
+    Load({"a", "b"});
     EXPECT_EQ(MembersOf("vanilla:all_food"), Ids{"<no such tag>"}) << "vanilla: is the game's own namespace";
-    EXPECT_EQ(MembersOf("vanilla:trait/fish"), Ids{"test:fish"});
-    EXPECT_EQ(Of(mod_report::Kind::Problem).size(), 2u) << "both of the pack's files refused";
+    EXPECT_EQ(MembersOf("vanilla:trait/fish"), (Ids{"test:fish", "test:bread"})) << "added to, never replaced";
+    EXPECT_EQ(Of(mod_report::Kind::Problem).size(), 2u) << "the made-up vanilla: tag and the replacement refused";
     EXPECT_EQ(MembersOf("vanilla:trait/fish", tags::Of::Monster), Ids{"<no such tag>"}) << "a tag of items isn't one of monsters";
+}
+
+TEST_F(Tags, TheRulesAskTheTraitsTagsAndWithoutPacksMatchTheBits) {
+    // Without tags loaded, the rules read the item's row, as retail did.
+    item::Load();
+    std::vector<int> items;
+    for (const item::Def *def : item::With<item::Sellable>()) {
+        items.push_back(def->number);
+    }
+    const auto bits = [&] {
+        std::vector<std::array<bool, 3>> out;
+        for (const int number : items) {
+            const game::ITEM_DATA *data = game::GetItemData(number);
+            const int              flags = data != nullptr ? data->kind_flags : 0;
+            out.push_back({(flags & game::ITEMKINDF_THROWN) != 0, (flags & game::ITEMKINDF_CONSUMABLE) != 0, (flags & game::ITEMKINDF_KEPT) != 0});
+        }
+        return out;
+    }();
+    const auto asked = [&] {
+        std::vector<std::array<bool, 3>> out;
+        for (const int number : items) {
+            out.push_back({item::KindIs(number, game::ITEMKINDF_THROWN), item::KindIs(number, game::ITEMKINDF_CONSUMABLE), item::KindIs(number, game::ITEMKINDF_KEPT)});
+        }
+        return out;
+    };
+    EXPECT_EQ(asked(), bits);
+    // Loaded without packs, each tag holds exactly the items with the bit: bombs are thrown, the rod is kept, bread is eaten.
+    Load({});
+    EXPECT_EQ(asked(), bits);
+    EXPECT_TRUE(item::KindIs(game::ITEM_BOMB, game::ITEMKINDF_THROWN));
+    EXPECT_FALSE(item::KindIs(game::ITEM_FISHING_ROD, game::ITEMKINDF_THROWN));
+    EXPECT_TRUE(item::KindIs(game::ITEM_FISHING_ROD, game::ITEMKINDF_KEPT));
+    EXPECT_TRUE(item::KindIs(game::ITEM_BREAD, game::ITEMKINDF_CONSUMABLE));
+    // A pack's addition makes the item one in that rule.
+    Write("a", "tags/vanilla.trait.kept.json", Tag("vanilla:trait/kept", "item", {"vanilla:bread"}));
+    Load({"a"});
+    EXPECT_TRUE(item::KindIs(game::ITEM_BREAD, game::ITEMKINDF_KEPT));
+    EXPECT_FALSE(item::KindIs(game::ITEM_CHEESE, game::ITEMKINDF_KEPT));
+}
+
+TEST_F(Tags, ACopysHandleAnswersAsItsItemInTheRules) {
+    // An item with state lies in the bag under a handle; the rules see its item.
+    item::ClearCopies();
+    item::Register(item::Def{.id = "test:charm", .number = item::kCustomFirst, .state = {{"luck", 1.0}}});
+    Write("a", "tags/vanilla.trait.kept.json", Tag("vanilla:trait/kept", "item", {"test:charm"}));
+    Load({"a"});
+    const int handle = item::NewCopy(*item::Find("test:charm"));
+    ASSERT_GE(handle, item::kHandleFirst);
+    EXPECT_TRUE(item::KindIs(handle, game::ITEMKINDF_KEPT));
+    EXPECT_TRUE(item::KindIs(item::kCustomFirst, game::ITEMKINDF_KEPT));
+    EXPECT_FALSE(item::KindIs(handle, game::ITEMKINDF_THROWN));
+    item::ClearCopies();
 }
 
 TEST_F(Tags, AWrongDocumentIsRefused) {

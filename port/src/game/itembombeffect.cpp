@@ -108,7 +108,7 @@ void usedActiveItem(CUserStatus *status, int item) {
 
     const ITEM_DATA &data = *row;
 
-    if ((data.kind_flags & ITEMKINDF_CONSUMABLE) != 0) {
+    if (item::KindIs(item, ITEMKINDF_CONSUMABLE)) {
         const bool heals = (data.use_flags & ITEMUSE_HEAL_HP) != 0;
 
         if (heals) {

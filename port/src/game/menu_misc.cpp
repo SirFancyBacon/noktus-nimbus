@@ -174,7 +174,7 @@ int ItemUseFunc(CUserStatus *status, int item_no, int chara, int target, WEAPON_
         return 0;
     }
 
-    if ((data->kind_flags & ITEMKINDF_CONSUMABLE) && target == ITEM_USE_ON_CHARA) {
+    if (item::KindIs(item_no, ITEMKINDF_CONSUMABLE) && target == ITEM_USE_ON_CHARA) {
         if (item_no != ITEM_MELLOW_BANANA) {
             if ((data->use_flags & ITEMUSE_HEAL_HP) && 0 < now_hp && now_hp < max_hp) {
                 int add = (&data->vol)[value_no];
@@ -394,7 +394,7 @@ int ItemUseFunc(CUserStatus *status, int item_no, int chara, int target, WEAPON_
         }
     }
 
-    if (BtlMenuMode == BATTLE_MENU_MODE_DUNGEON && !(old_condition & AILMENT_KNOCKED_OUT) && now_hp > 0 && (data->kind_flags & 2) && target == ITEM_USE_ON_CHARA) {
+    if (BtlMenuMode == BATTLE_MENU_MODE_DUNGEON && !(old_condition & AILMENT_KNOCKED_OUT) && now_hp > 0 && item::KindIs(item_no, ITEMKINDF_THROWN) && target == ITEM_USE_ON_CHARA) {
         int before = status->ailments[chara];
 
         if (data->use_flags & 0x100) {

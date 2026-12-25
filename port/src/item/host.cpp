@@ -24,6 +24,7 @@
 #include <tuple>
 #include <type_traits>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -44,6 +45,7 @@
 #include "savedata.hpp"
 #include "shop.hpp"
 #include "stockitem.hpp"
+#include "tags/tags.hpp"
 #include "text/gametext.hpp"
 
 namespace dc::item {
@@ -600,8 +602,11 @@ void ItemTraits(Def &def, const ITEM_DATA &data) {
                             .volume = data.vol,
                             .volume_range = data.vol_range});
     }
-    if ((data.kind_flags & ITEMKINDF_THROWABLE) != 0) {
+    if ((data.kind_flags & ITEMKINDF_THROWN) != 0) {
         def.With(Throwable{});
+    }
+    if ((data.kind_flags & ITEMKINDF_KEPT) != 0) {
+        def.With(Kept{});
     }
     if (data.stack_kind == ITEM_STACK_MULTI || data.stack_kind == ITEM_STACK_SINGLE) {
         def.With(QuickSlot{.stack = data.stack_kind == ITEM_STACK_MULTI ? Stack::Multi : Stack::Single});
@@ -1674,6 +1679,19 @@ std::vector<CustomWeaponLinks> CustomWeaponBuilds() {
         }
     }
     return links;
+}
+
+bool KindIs(int number, ItemKindFlag bit) {
+    const std::string_view tag = bit == ITEMKINDF_THROWN       ? "vanilla:trait/throwable"
+                                 : bit == ITEMKINDF_CONSUMABLE ? "vanilla:trait/consumable"
+                                 : bit == ITEMKINDF_KEPT       ? "vanilla:trait/kept"
+                                                               : std::string_view{};
+    if (const std::unordered_set<int> *members = tag.empty() ? nullptr : tags::ItemNumbers(tag)) {
+        // A copy's handle (an item with state) is its item's (docs/ITEM_FRAMEWORK.md, "Copies").
+        return members->contains(Definition(number));
+    }
+    const ITEM_DATA *data = GetItemData(number);
+    return data != nullptr && (data->kind_flags & bit) != 0;
 }
 
 const ITEM_MONEY_ENTRY *CustomPrice(int number) {
