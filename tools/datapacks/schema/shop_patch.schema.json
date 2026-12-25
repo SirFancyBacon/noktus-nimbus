@@ -71,14 +71,14 @@
             ]
           },
           "items": {
-            "description": "The shop's goods, at most 20 with the additions. Given as a list, it replaces the one before; as an object, \"remove\" takes away every copy of each entry it names, then \"add\" puts its entries at the end, so packs adding to one list all keep theirs (docs/DOCUMENTS.md, \"Patches\").",
+            "description": "The shop's goods, at most 60 with the additions. Given as a list, it replaces the one before; as an object, \"remove\" takes away every copy of each entry it names, then \"add\" puts its entries at the end, so packs adding to one list all keep theirs (docs/DOCUMENTS.md, \"Patches\").",
             "anyOf": [
               {
                 "type": "array",
                 "items": {
                   "$ref": "#/$defs/shop_entry"
                 },
-                "maxItems": 20
+                "maxItems": 60
               },
               {
                 "type": "object",

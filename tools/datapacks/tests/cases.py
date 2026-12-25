@@ -111,7 +111,7 @@ CASES = [
     ("dungeon_loot_patch-floor", "dungeon_loot_patch", f"{EX}/gameplay/dungeon/loot.patch.json", "loot.patch.json", setin(["dungeons", 0, "chests", 1, "floor"], "middle"), "'middle' is not one of ['lower', 'upper']"),
     ("shop_stock-missing-shop", "shop_stock", f"{GAME}/shops/stock.json", "stock.json", lambda d: d["shops"].pop(), "is too short"),
     ("shop_stock-twice", "shop_stock", f"{GAME}/shops/stock.json", "stock.json", setin(["shops", 1, "shop_no"], 0), "shop_no 0 is listed twice"),
-    ("shop_stock-full", "shop_stock", f"{GAME}/shops/stock.json", "stock.json", lambda d: d["shops"][0]["items"].append("vanilla:cheese"), "is too long"),
+    ("shop_stock-full", "shop_stock", f"{GAME}/shops/stock.json", "stock.json", lambda d: d["shops"][0]["items"].extend(["vanilla:cheese"] * 41), "is too long"),
     ("shop_stock-unknown-item", "shop_stock", f"{GAME}/shops/stock.json", "stock.json", lambda d: d["shops"][2]["items"].append("vanilla:no_such_thing"), "no item is called vanilla:no_such_thing", True),
     ("shop_patch-both", "shop_patch", f"{EX}/gameplay/shops/shops.patch.json", "shops.patch.json", setin(["shops", 0, "keeper"], "vanilla:keeper/lana"), "give only one of shop, keeper"),
     ("shop_patch-price", "shop_patch", f"{EX}/gameplay/shops/shops.patch.json", "shops.patch.json", setin(["shops", 2, "items", "add", 0, "price"], 40000), "is greater than the maximum of 32767"),

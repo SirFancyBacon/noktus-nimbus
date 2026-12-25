@@ -10,7 +10,7 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Added
 
-- Mods: shops' stock as documents. A pack can add its items and weapons to a shop (up to the 20 the shop board shows), take goods out or replace a shop's list, give an
+- Mods: shops' stock as documents. A pack can add its items and weapons to a shop (up to 60 goods; past 20, the shop board grows and scrolls), take goods out or replace a shop's list, give an
   entry its own price in that shop, sell it only once a condition holds (a floor reached, an event done) or only while the party doesn't
   have one, and make a shop of its own that a quest opens and other packs can add to. Several packs adding to one shop all keep theirs.
   The game's shops sell what they always did. docs/SHOPS.md.

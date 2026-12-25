@@ -239,6 +239,22 @@ STATIC_ASSERT(sizeof(ShopIconMove) == 0x10C);
 int ShopNoInput(int *tex_block, int shop_no, int mode);
 
 /**
+ * The item shop board's cells: retail's 30, or more for a shop of more than 20 goods (docs/SHOPS.md), in rows of five.
+ */
+int ShopBoardCells();
+
+/**
+ * The cells of the board for a shop of so many goods: retail's 30 up to 20 goods, otherwise the goods and ten more, in rows of five.
+ */
+int ShopBoardCellsFor(int goods);
+
+/**
+ * Keeps the cursor, while it's on the shop's board, and the rows shown within a board of so many cells: after a deal the board
+ * is filled again, and may be shorter.
+ */
+void ShopFitCursorToBoard(int cells);
+
+/**
  * Clears the shop's held item, weapon and attachment lists.
  */
 void InitAllHaveData();

@@ -2,6 +2,7 @@
 
 #include <libvu0.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -220,7 +221,28 @@ ITEM_PACK *ShopUserItemPack(CUserStatus *user_status) {
     return &user_status->item_pack;
 }
 
+// The item shop's board: retail's 30 cells (20 goods, 10 for what the player sells), or for a shop of more goods (docs/SHOPS.md)
+// those and ten more, in rows of five. Retail's allocations in ItemShopMemoryAlloc hold the longest.
+constexpr int kRetailBoardCells = 30;
+constexpr int kMostBoardCells = (dc::shop::kMostGoods + 10 + 4) / 5 * 5;
+int           g_board_cells = kRetailBoardCells;
+
 } // namespace
+
+int ShopBoardCells() {
+    return g_board_cells;
+}
+
+int ShopBoardCellsFor(int goods) {
+    return goods <= dc::shop::kBoardGoods ? kRetailBoardCells : (std::min(goods, dc::shop::kMostGoods) + 10 + 4) / 5 * 5;
+}
+
+void ShopFitCursorToBoard(int cells) {
+    while (ShopMenu.side == SHOP_SIDE_STOCK && ShopMenu.board.cursor >= cells) {
+        ShopMenu.board.cursor -= 5;
+    }
+    ShopMenu.stock_top_row = static_cast<u8>(std::clamp(static_cast<int>(ShopMenu.stock_top_row), 0, std::max(0, cells / 5 - 4)));
+}
 
 ITEM_MONEY_ENTRY PriceList[296] = {
     {300,  150 },
@@ -733,7 +755,7 @@ int CommonShopLoop() {
         case SHOP_KIND_ITEM: {
             int  cursor = ShopMenu.board.cursor;
             bool leaving = ShopMenu.ready != 0 && ShopMenu.talk_mode == SHOP_TALK_NONE && ShopMenu.side == SHOP_SIDE_STOCK &&
-                           ((GamePad.Down(PAD_RIGHT) && cursor % 5 == 4) || (GamePad.Down(PAD_DOWN) && cursor >= 25));
+                           ((GamePad.Down(PAD_RIGHT) && cursor % 5 == 4) || (GamePad.Down(PAD_DOWN) && cursor >= ShopBoardCells() - 5));
             PadHoldDown(leaving ? PAD_CROSS | PAD_TRIANGLE : 0);
             done = ItemShopLoop2();
             PadHoldDown(0);
@@ -2219,7 +2241,7 @@ int SellMoneyCheck2() {
     int total = 0;
     int i;
 
-    for (i = 0; i < 30; i++) {
+    for (i = 0; i < g_board_cells; i++) {
         if (ShopBoardInfo[i] == SHOP_SLOT_PLAYER_ITEM) {
             int item_no = ShopListPt[i].item_no;
 
@@ -2249,7 +2271,7 @@ void IncludeBuyItem2() {
     int          i;
     int          j;
 
-    for (i = 0; i < 30; i++) {
+    for (i = 0; i < g_board_cells; i++) {
         if (ShopBoardInfo[i] == SHOP_SLOT_PLAYER_ITEM) {
             ShopBoardInfo[i] = SHOP_SLOT_EMPTY;
             memset(&ShopListPt[i], 0, sizeof(SHOP_ITEMLIST));
@@ -2295,7 +2317,7 @@ int CheckBuyItemFunc2() {
     int flags = 1;
     int shop_slot;
 
-    for (shop_slot = 0; shop_slot < 30; shop_slot++) {
+    for (shop_slot = 0; shop_slot < g_board_cells; shop_slot++) {
         if (ShopBoardInfo[shop_slot] == SHOP_SLOT_PLAYER_ITEM) {
             flags |= 2;
             break;
@@ -2385,7 +2407,7 @@ void ShopSpecialFunc() {
         }
 
         if (found) {
-            for (i = 0; i < 30; i++) {
+            for (i = 0; i < g_board_cells; i++) {
                 if (ShopListPt[i].item_no == 5 && ShopBoardInfo[i] == SHOP_SLOT_SHOP_GOOD) {
                     memset(&ShopListPt[i], 0, sizeof(SHOP_ITEMLIST));
                     ShopBoardInfo[i] = SHOP_SLOT_EMPTY;
@@ -2730,7 +2752,7 @@ void ShopCancelGoodReturn2() {
     }
 
     // Put the goods on the shop board back on the board they came from.
-    for (int i = 0; i < 30; i++) {
+    for (int i = 0; i < g_board_cells; i++) {
         if (ShopBoardInfo[i] == SHOP_SLOT_PLAYER_ITEM) {
             int item_no = ShopListPt[i].item_no;
 
@@ -2774,7 +2796,7 @@ void ShopCancelGoodReturn2() {
     // Refill the emptied shop slots from the work buffer.
     int next = 0;
 
-    for (int i = 0; i < 30; i++) {
+    for (int i = 0; i < g_board_cells; i++) {
         if (ShopListPt[i].item_no < ITEM_ATTACH_START) {
             if (next > count) {
                 break;
@@ -3001,16 +3023,18 @@ void ItemShopGetImgFileName(int shop_kind, int shop_no, char *file_name) {
 }
 
 void ItemShopMemoryAlloc() {
+    // Retail's sizes are bytes, which the arena counts as quadwords: room enough for the longest board (docs/SHOPS.md).
+    static_assert(kMostBoardCells * sizeof(s32) <= std::size_t{0x78} * 16 && kMostBoardCells * sizeof(SHOP_ITEMLIST) <= std::size_t{0x1D88} * 16);
     ShopBoardInfo = reinterpret_cast<s32 *>(ShopCashBuffer.Alloc(0x78));
     ItemBoardInfo = reinterpret_cast<s32 *>(ShopCashBuffer.Alloc(0x190));
     WeaponBoardInfo = reinterpret_cast<s32(*)[10]>(ShopCashBuffer.Alloc(0xF0));
     AttachBoardInfo = reinterpret_cast<s32 *>(ShopCashBuffer.Alloc(0xA0));
-    memset(ShopBoardInfo, 0, 0x78);
+    memset(ShopBoardInfo, 0, kMostBoardCells * sizeof(s32));
     memset(ItemBoardInfo, 0, 0x190);
     memset(WeaponBoardInfo, 0, 0xF0);
     memset(AttachBoardInfo, 0, 0xA0);
     ShopListPt = reinterpret_cast<SHOP_ITEMLIST *>(ShopCashBuffer.Alloc(0x1D88));
-    memset(ShopListPt, 0, 0x1D88);
+    memset(ShopListPt, 0, kMostBoardCells * sizeof(SHOP_ITEMLIST));
     ShopWorkBuf = reinterpret_cast<SHOP_ITEMLIST *>(ShopCashBuffer.Alloc(0x1D88));
 }
 
@@ -3073,7 +3097,15 @@ namespace {
 void ItemShopGoodInitialize(int shop_no) {
     s16 *list = GetItemShopList(shop_no);
 
-    for (int i = 0; i < 20; i++) {
+    // A shop of more than retail's 20 goods has a longer board; read again after each deal, it may grow or shrink.
+    int goods = 0;
+    while (goods < dc::shop::kMostGoods && list[goods] >= 0) {
+        goods++;
+    }
+    const int good_cells = std::max(goods, dc::shop::kBoardGoods);
+    g_board_cells = ShopBoardCellsFor(goods);
+
+    for (int i = 0; i < good_cells; i++) {
         s16 item_no = list[i];
 
         if (item_no >= ITEM_ATTACH_START) {
@@ -3105,10 +3137,12 @@ void ItemShopGoodInitialize(int shop_no) {
         }
     }
 
-    for (int i = 20; i < 30; i++) {
+    for (int i = good_cells; i < g_board_cells; i++) {
         ShopBoardInfo[i] = SHOP_SLOT_EMPTY;
         memset(&ShopListPt[i], 0, sizeof(SHOP_ITEMLIST));
     }
+
+    ShopFitCursorToBoard(g_board_cells);
 
     ShopSpecialFunc();
     InitAllHaveData();
@@ -3126,7 +3160,7 @@ void InitItemShop2(int *tex_block, int shop_no, int mode) {
     ShopMenu.board.cursor = 0;
     ShopMenu.side = SHOP_SIDE_STOCK;
     ShopMenu.stock_top_row = 0;
-    ShopMenu.stock_scroll = 142.0f + 114.0f * ShopMenu.stock_top_row / 6.0f;
+    ShopMenu.stock_scroll = 142.0f + 114.0f * ShopMenu.stock_top_row / static_cast<float>(g_board_cells / 5);
     ShopMenu.stock_y = 0x7E - ShopMenu.stock_top_row * 0x28;
     ShopMenu.cursor_x = 86.0f;
     ShopMenu.cursor_y = 152.0f;
@@ -3158,7 +3192,7 @@ void ItemShopSelectKey2() {
     }
 
     if (GamePad.Down(PAD_DOWN) != 0) {
-        if (ShopMenu.board.cursor >= 25) {
+        if (ShopMenu.board.cursor >= g_board_cells - 5) {
             ShopMenu.side = SHOP_SIDE_CHECK_BUTTON;
         } else {
             ShopMenu.board.cursor += 5;
@@ -3182,8 +3216,8 @@ void ItemShopSelectKey2() {
         }
     }
 
-    if (ShopMenu.side == SHOP_SIDE_STOCK && ShopMenu.board.cursor > 30) {
-        while (ShopMenu.board.cursor > 30) {
+    if (ShopMenu.side == SHOP_SIDE_STOCK && ShopMenu.board.cursor > g_board_cells) {
+        while (ShopMenu.board.cursor > g_board_cells) {
             ShopMenu.board.cursor -= 5;
         }
 
@@ -3404,7 +3438,7 @@ void ItemShopSelectKey2() {
                 used++;
             }
 
-            for (int k = 0; k < 30; k++) {
+            for (int k = 0; k < g_board_cells; k++) {
                 if (page >= 0 && page == WhatIsKindofItem(ShopListPt[k].item_no) && ShopBoardInfo[k] == SHOP_SLOT_PLAYER_ITEM) {
                     if (page == BOARD_PAGE_WEAPON) {
                         if (owner == WhoIsWeaponEquip(ShopListPt[k].item_no)) {
@@ -4012,7 +4046,7 @@ int ItemShopKey2() {
                             case SHOP_SLOT_SHOP_GOOD: {
                                 int free = -1;
 
-                                for (int i = 0; i < 30; i++) {
+                                for (int i = 0; i < g_board_cells; i++) {
                                     if (ShopBoardInfo[i] == SHOP_SLOT_EMPTY) {
                                         free = i;
                                         break;
@@ -4112,7 +4146,7 @@ int ItemShopKey2() {
                 }
 
                 if (GamePad.Down2(PAD_R1)) {
-                    for (int i = 0; i < 30; i++) {
+                    for (int i = 0; i < g_board_cells; i++) {
                         std::println(" {} \tis \t\t{}", i, ShopBoardInfo[i]);
                     }
                 }
@@ -4511,7 +4545,7 @@ void SetShopBoard(ui::node::ScreenValues &values, const std::string &under, cons
     const int y = static_cast<int>(at.y);
     const int row_y = EaseStock(y);
 
-    SetGoodsBoard(values, under, x, y, row_y, x + 0x16, 30, 30, ShopMenu.stock_scroll, ShopMenu.stock_top_row, ShopBoard, [](int cell) {
+    SetGoodsBoard(values, under, x, y, row_y, x + 0x16, ShopBoardCells(), ShopBoardCells(), ShopMenu.stock_scroll, ShopMenu.stock_top_row, ShopBoard, [](int cell) {
         const SHOP_ITEMLIST &good = ShopListPt[cell];
         BoardItem            item{good.item_no, 0};
         if (item::AttachmentRoll(good.item_no) >= 0) {
@@ -4523,7 +4557,7 @@ void SetShopBoard(ui::node::ScreenValues &values, const std::string &under, cons
         return item;
     });
     // A ticket on each, but for the one under the cursor, which has its price instead.
-    SetShopTickets(values, under + "tickets.", 0x16, row_y + 6, y, 30, y + 9, y + 0xA9, [](int cell) {
+    SetShopTickets(values, under + "tickets.", 0x16, row_y + 6, y, ShopBoardCells(), y + 9, y + 0xA9, [](int cell) {
         const int  state = ShopBoardInfo[cell];
         const bool shown = state != SHOP_SLOT_EMPTY && ShopListPt[cell].item_no >= ITEM_ATTACH_START &&
                            !(ShopMenu.side == SHOP_SIDE_STOCK && cell == ShopMenu.board.cursor);

@@ -128,7 +128,7 @@ instead of listing IDs: `#namespace:name`. A tag is a document of its own, `game
   the dungeons' box lists and the clown's offers (docs/DUNGEON.md), whole or edited, where every member counts towards the
   list's most (128 items a box list, 64 an offer) and a member listed twice is drawn twice as often; the floors' species lists
   (docs/ENEMIES.md), where a species already listed isn't put in again and the members count towards the nine; the
-  shops' goods (docs/SHOPS.md), where every member counts towards the shop's 20; and a
+  shops' goods (docs/SHOPS.md), where every member counts towards the shop's 60; and a
   quest's `has_item_with`, which counts the tag's items together (docs/QUEST_FRAMEWORK.md). Naming a tag nothing gives
   refuses the document, as a bad value does. The validator checks a tag is named rightly, but can't count its members
   against those limits.

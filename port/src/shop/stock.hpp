@@ -22,9 +22,15 @@ namespace dc::shop {
 inline constexpr int kRetailShops = 18;
 
 /**
- * What the shop board shows of a shop's goods: its other ten cells hold what the player sells there.
+ * The goods retail's shop board holds; its other ten cells hold what the player sells there. A shop of more has a longer
+ * board (game/shop.cpp, ShopBoardCells).
  */
 inline constexpr int kBoardGoods = 20;
+
+/**
+ * The most goods a shop may have.
+ */
+inline constexpr int kMostGoods = 60;
 
 /**
  * One entry of a shop's list.
@@ -63,7 +69,7 @@ const Stock *Find(int shop_no);
 const Stock *Find(std::string_view id);
 
 /**
- * What a shop sells now, in order: its goods, then the additions, each whose condition holds; at most kBoardGoods.
+ * What a shop sells now, in order: its goods, then the additions, each whose condition holds; at most kMostGoods.
  */
 std::vector<Good> OnSale(const Stock &stock);
 

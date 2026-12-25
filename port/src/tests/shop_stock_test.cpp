@@ -22,6 +22,7 @@
 #include "quest/framework.hpp"
 #include "shop.hpp"
 #include "shop/stock.hpp"
+#include "shop_menu.hpp"
 #include "tags/tags.hpp"
 #include "tests/platform_fixture.hpp"
 
@@ -189,7 +190,7 @@ protected:
     static std::vector<int> Visited(int shop_no) {
         const s16       *list = shop::BeginVisit(shop_no);
         std::vector<int> items;
-        for (int i = 0; i < shop::kBoardGoods && list[i] >= 0; i++) {
+        for (int i = 0; i < shop::kMostGoods && list[i] >= 0; i++) {
             items.push_back(list[i]);
         }
         shop::EndVisit();
@@ -365,7 +366,7 @@ TEST_F(ShopStock, APacksOwnShopIsMadeAndOthersAddToIt) {
 
 TEST_F(ShopStock, APatchThatCantBeUsedIsLeftOutWhole) {
     nlohmann::json many = nlohmann::json::array();
-    for (int i = 0; i < 21; i++) {
+    for (int i = 0; i < 61; i++) {
         many.push_back("vanilla:bread");
     }
     Pack("full", "shops/shops.patch.json", Patch({
@@ -469,12 +470,27 @@ TEST_F(ShopStock, RemoveTakesOtherPacksAdditionsAndReplacingAfterItIsAConflict) 
     EXPECT_EQ(conflicts[0].part, "vanilla:jack items");
 }
 
-TEST_F(ShopStock, AKeeperRowIsRefusedWholeWhenOneOfTheirShopsWouldPass20) {
-    // Gaffer's full list has 20: adding to his keeper changes neither of his lists.
-    Pack("a", "shops/shops.patch.json", Patch({
-                                            {{"keeper", "vanilla:keeper/gaffer"}, {"items", {{"add", {"vanilla:cheese"}}}}}
+TEST_F(ShopStock, AShopMayPass20AndAKeeperRowIsRefusedWholeWhenOneOfTheirShopsWouldPass60) {
+    // Gaffer's full list takes more: his board grows (game/shop.cpp, ShopBoardCells).
+    Pack("more", "shops/shops.patch.json", Patch({
+                                               {{"keeper", "vanilla:keeper/gaffer"}, {"items", {{"add", {"vanilla:cheese", "vanilla:holy_water"}}}}}
     }));
-    Order(R"("a")");
+    Order(R"("more")");
+    std::vector<int> gaffer = RetailList(0);
+    gaffer.push_back(ITEM_CHEESE);
+    gaffer.push_back(ITEM_HOLY_WATER);
+    EXPECT_EQ(Visited(0), gaffer);
+    EXPECT_TRUE(Of(mod_report::Kind::Problem).empty());
+
+    // 41 more would take his full list past 60 though his short one has room: neither changes.
+    nlohmann::json many = nlohmann::json::array();
+    for (int i = 0; i < 41; i++) {
+        many.push_back("vanilla:bread");
+    }
+    Pack("too_many", "shops/shops.patch.json", Patch({
+                                                   {{"keeper", "vanilla:keeper/gaffer"}, {"items", {{"add", many}}}}
+    }));
+    Order(R"("too_many")");
     EXPECT_EQ(Goods(0), RetailList(0));
     EXPECT_EQ(Visited(13), RetailList(13));
     EXPECT_EQ(Of(mod_report::Kind::Problem).size(), 1u);
@@ -497,6 +513,33 @@ TEST_F(ShopStock, TheListIsReadAgainAfterEachDealInAQuestsShopToo) {
     EXPECT_EQ(GetItemShopList(2)[1], -1);
     quest::CustomShopEnd();
     shop::EndVisit();
+}
+
+TEST(ShopBoard, ABoardOfMoreThan20GoodsGrowsInRowsOfFive) {
+    EXPECT_EQ(ShopBoardCellsFor(0), 30);
+    EXPECT_EQ(ShopBoardCellsFor(20), 30);
+    EXPECT_EQ(ShopBoardCellsFor(21), 35);
+    EXPECT_EQ(ShopBoardCellsFor(25), 35);
+    EXPECT_EQ(ShopBoardCellsFor(26), 40);
+    EXPECT_EQ(ShopBoardCellsFor(60), 70);
+}
+
+TEST(ShopBoard, AShorterBoardKeepsTheCursorOnItButLeavesThePlayersOwn) {
+    const ShopMenuWork were = ShopMenu;
+    ShopMenu.side = SHOP_SIDE_STOCK;
+    ShopMenu.board.cursor = 52;
+    ShopMenu.stock_top_row = 7;
+    ShopFitCursorToBoard(35);
+    EXPECT_EQ(ShopMenu.board.cursor, 32);
+    EXPECT_EQ(ShopMenu.stock_top_row, 3);
+    // On the player's own board the cursor counts that board's cells.
+    ShopMenu.side = SHOP_SIDE_PERSONAL;
+    ShopMenu.board.cursor = 52;
+    ShopMenu.stock_top_row = 1;
+    ShopFitCursorToBoard(30);
+    EXPECT_EQ(ShopMenu.board.cursor, 52);
+    EXPECT_EQ(ShopMenu.stock_top_row, 1);
+    ShopMenu = were;
 }
 
 } // namespace dc::test

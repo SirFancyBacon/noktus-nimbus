@@ -108,8 +108,8 @@ constexpr std::array<std::string_view, kRetailShops> kRetailKeepers = {
 std::vector<Stock> g_stock; // The game's eighteen by number, then the packs' own.
 
 struct Visit {
-    std::array<s16, kBoardGoods + 1> list{};
-    std::map<int, int>               prices; // By item: the first entry giving a price sets it for every cell of that item.
+    std::array<s16, kMostGoods + 1> list{};
+    std::map<int, int>              prices; // By item: the first entry giving a price sets it for every cell of that item.
 };
 
 std::optional<Visit> g_visit;
@@ -253,8 +253,8 @@ struct Reader {
     }
 
     static void CheckSize(const Stock &stock, std::string_view where) {
-        if (stock.goods.size() + stock.added.size() > kBoardGoods) {
-            throw std::runtime_error(std::format("{} holds more than {} goods, the most the shop board shows", where, kBoardGoods));
+        if (stock.goods.size() + stock.added.size() > kMostGoods) {
+            throw std::runtime_error(std::format("{} holds more than {} goods", where, kMostGoods));
         }
     }
 
@@ -420,7 +420,7 @@ std::vector<Good> OnSale(const Stock &stock) {
     std::vector<Good> goods;
     for (const std::vector<Good> *list : {&stock.goods, &stock.added}) {
         for (const Good &good : *list) {
-            if (goods.size() < kBoardGoods && (!good.when || good.when())) {
+            if (goods.size() < kMostGoods && (!good.when || good.when())) {
                 goods.push_back(good);
             }
         }

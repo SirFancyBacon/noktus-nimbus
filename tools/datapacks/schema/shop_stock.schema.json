@@ -876,12 +876,12 @@
       ]
     },
     "shop_items": {
-      "description": "What the shop sells, in order, at most 20 with the packs' additions (the shop board shows 20). Repeats are kept.",
+      "description": "What the shop sells, in order, at most 60 with the packs' additions; past retail's 20 the shop board grows. Repeats are kept.",
       "type": "array",
       "items": {
         "$ref": "#/$defs/shop_entry"
       },
-      "maxItems": 20
+      "maxItems": 60
     },
     "static_when": {
       "description": "A document's own condition, checked as it's read: which packs are loaded, and all, any and not of that. One not met leaves the document out without a report, so a lower one is used instead (native_config::Holds; docs/DOCUMENTS.md, \"Conditions\").",

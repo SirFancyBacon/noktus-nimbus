@@ -59,7 +59,7 @@ constexpr std::array<std::array<const char *, kRetailShops>, 2> kRetailKeeperIma
 
 struct Open {
     CustomShop                       shop;
-    std::array<s16, kShopGoods>      goods{};
+    std::array<s16, dc::shop::kMostGoods + 1> goods{}; // A stock's, up to its most; goods of its own, kShopGoods - 1.
     std::vector<std::pair<int, s16>> prices; // Retail's buying prices laid over, to put back.
     std::string                      keeper_image;
     GameTextFile                     lines;

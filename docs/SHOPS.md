@@ -62,9 +62,11 @@ its `items`:
 
   The conditions are checked as the shop opens and again after each deal, when the screen reads its list again (retail's
   `IncludeBuyItem2`), so a `once` good leaves the board once bought.
-- **At most 20** goods a shop, additions and entries with conditions counted: what the shop board shows beside its ten cells
-  for what the player sells. A patch leaving more is refused whole, as one naming a shop or keeper there isn't. Odd Gaffer's
-  `vanilla:gaffer` already holds 20, so adding to it (or to `vanilla:keeper/gaffer`) needs a `remove` in the same row.
+- **At most 60** goods a shop, additions and entries with conditions counted. A patch leaving more is refused whole, as one
+  naming a shop or keeper there isn't.
+- **The board grows** for a shop selling more than retail's 20 (`ShopBoardCells`, `game/shop.cpp`): its goods and ten cells more
+  for what the player sells, in rows of five, scrolling as retail's does. A shop of 20 or fewer has retail's 30 cells, as it
+  looked. Read again after a deal, a board may grow or shrink.
 - **An item no loaded item has** is reported and left out, so a pack can add another pack's item without depending on it.
 
 ## A pack's own shop
