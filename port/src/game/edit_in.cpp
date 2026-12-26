@@ -2205,4 +2205,8 @@ void CommandWATER_SHAKE(void **arguments) {
 }
 } // namespace
 
+bool EditInWalking() {
+    return GameMode == EdInMode::WALK;
+}
+
 } // namespace dc::game

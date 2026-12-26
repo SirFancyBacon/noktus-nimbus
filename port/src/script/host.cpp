@@ -23,6 +23,7 @@
 #include "platform/hitches.hpp"
 #include "platform/mod_report.hpp"
 #include "platform/vfs.hpp"
+#include "quest/framework.hpp"
 #include "script/host.hpp"
 #include "script/vm.hpp"
 #include "script/watchdog.hpp"
@@ -92,14 +93,6 @@ std::string_view Site(std::string_view message) {
 // A memory size as messages say it: in MB where it's a whole number of them, else in KB.
 std::string Size(std::size_t bytes) {
     return bytes % (1 << 20) == 0 ? std::format("{} MB", bytes >> 20) : std::format("{} KB", bytes >> 10);
-}
-
-// A call's failure, as the API returns it: nil, message, code.
-int Fail(lua_State *thread, std::string_view message, const char *code) {
-    lua_pushnil(thread);
-    lua_pushlstring(thread, message.data(), message.size());
-    lua_pushstring(thread, code);
-    return 3;
 }
 
 } // namespace
@@ -203,23 +196,32 @@ struct Host::Impl {
         lua_State *state = vm.State();
         lua_callbacks(state)->userdata = this;
         lua_callbacks(state)->onallocate = Allocated;
-        // The game's own globals, before they're read-only again: game, its tables read-only too, and print to the log.
+        // The game's own globals, before they're read-only again: print to the log, and game, a table of each domain's calls (script/api.hpp),
+        // every one read-only.
         lua_setreadonly(state, LUA_GLOBALSINDEX, false);
         lua_pushcfunction(state, Print, "print");
         lua_setglobal(state, "print");
-        lua_createtable(state, 0, 2);
-        lua_createtable(state, 0, 2);
-        lua_pushcfunction(state, Subscribe, "subscribe");
-        lua_setfield(state, -2, "subscribe");
-        lua_pushcfunction(state, Unsubscribe, "unsubscribe");
-        lua_setfield(state, -2, "unsubscribe");
-        lua_setreadonly(state, -1, true);
-        lua_setfield(state, -2, "events");
-        lua_createtable(state, 0, 1);
-        lua_pushcfunction(state, Wait, "wait");
-        lua_setfield(state, -2, "wait");
-        lua_setreadonly(state, -1, true);
-        lua_setfield(state, -2, "runtime");
+        lua_newtable(state);
+        for (const Call &call : Calls()) {
+            const std::string domain(call.domain);
+            const std::string name(call.name);
+            lua_getfield(state, -1, domain.c_str());
+            if (lua_isnil(state, -1)) {
+                lua_pop(state, 1);
+                lua_newtable(state);
+                lua_pushvalue(state, -1);
+                lua_setfield(state, -3, domain.c_str());
+            }
+            lua_pushlightuserdata(state, const_cast<Call *>(&call));
+            lua_pushcclosure(state, Dispatch, name.c_str(), 1);
+            lua_setfield(state, -2, name.c_str());
+            lua_pop(state, 1);
+        }
+        lua_pushnil(state);
+        while (lua_next(state, -2) != 0) {
+            lua_setreadonly(state, -1, true);
+            lua_pop(state, 1);
+        }
         lua_setreadonly(state, -1, true);
         lua_setglobal(state, "game");
         lua_setreadonly(state, LUA_GLOBALSINDEX, true);
@@ -363,6 +365,75 @@ struct Host::Impl {
             return;
         }
         host.watchdog.Raise();
+    }
+
+    // Every call goes through here: one that needs a save in play fails without one (as the game starts, on the title), one that changes
+    // the save while the player isn't walking freely, and one given what it doesn't take.
+    static int Dispatch(lua_State *thread) {
+        const auto *call = static_cast<const Call *>(lua_touserdata(thread, lua_upvalueindex(1)));
+        if (call->phase != Phase::Any) {
+            const quest::IGame *game = quest::Game();
+            if (game == nullptr || !game->InPlay()) {
+                return Fail(thread, std::format("game.{}.{} needs a save being played: not on the title, nor as the game starts", call->domain, call->name),
+                            "phase_violation");
+            }
+            if (call->phase == Phase::Free && !game->FreePlay()) {
+                return Fail(thread, std::format("game.{}.{} changes the save only while the player walks freely: not in a menu, a talk, an event, "
+                                                "fishing or a game over",
+                                                call->domain, call->name),
+                            "phase_violation");
+            }
+        }
+        if (std::optional<std::string> wrong = WrongArguments(thread, *call)) {
+            return Fail(thread, *wrong, "invalid_argument");
+        }
+        return call->function(thread);
+    }
+
+    // What's wrong with the arguments a call was given, by how it takes them, or nothing.
+    static std::optional<std::string> WrongArguments(lua_State *thread, const Call &call) {
+        const int given = lua_gettop(thread);
+        switch (call.args) {
+            case Args::Positional:
+                return std::nullopt;
+            case Args::None:
+                return given == 0 ? std::nullopt : std::optional(std::format("game.{}.{} takes nothing", call.domain, call.name));
+            case Args::OptionalTable:
+                if (given == 0 || (given == 1 && lua_isnil(thread, 1))) {
+                    return std::nullopt;
+                }
+                [[fallthrough]];
+            case Args::Table:
+                break;
+        }
+        if (given != 1 || !lua_istable(thread, 1)) {
+            return std::format("game.{}.{} takes one table: {{{}}}", call.domain, call.name, call.fields);
+        }
+        // Every key one of the fields: a misspelt one would otherwise be ignored, and the call do something it wasn't asked.
+        lua_pushnil(thread);
+        while (lua_next(thread, 1) != 0) {
+            lua_pop(thread, 1);
+            const char       *key = lua_type(thread, -1) == LUA_TSTRING ? lua_tostring(thread, -1) : nullptr;
+            const bool        known = key != nullptr && HasWord(call.fields, key);
+            const std::string name = key != nullptr ? key : "a key that isn't a name";
+            if (!known) {
+                lua_pop(thread, 1);
+                return std::format("game.{}.{} doesn't take {}: it takes {{{}}}", call.domain, call.name, name, call.fields);
+            }
+        }
+        return std::nullopt;
+    }
+
+    // Whether a space-separated list has the word.
+    static bool HasWord(std::string_view list, std::string_view word) {
+        for (std::size_t start = 0; start < list.size();) {
+            const std::size_t end = std::min(list.find(' ', start), list.size());
+            if (list.substr(start, end - start) == word) {
+                return true;
+            }
+            start = end + 1;
+        }
+        return false;
     }
 
     static int Print(lua_State *thread) {
@@ -749,6 +820,15 @@ struct Host::Impl {
         }
     }
 };
+
+std::span<const Call> RuntimeCalls() {
+    static const std::array kCalls = {
+        Call{.domain = "events",  .name = "subscribe",   .summary = "Calls a function with an event's payload each time the event is sent; returns a token.", .takes = "(event: string, callback: (payload: {[string]: any}) -> ())", .returns = "number", .phase = Phase::Any, .function = Host::Impl::Subscribe,   .args = Args::Positional},
+        Call{.domain = "events",  .name = "unsubscribe", .summary = "Stops a subscription game.events.subscribe made.",                                       .takes = "(token: number)",                                             .returns = "true",   .phase = Phase::Any, .function = Host::Impl::Unsubscribe, .args = Args::Positional},
+        Call{.domain = "runtime", .name = "wait",        .summary = "Suspends the handler or main script for 1 to 5,184,000 ticks.",                          .takes = "(ticks: number)",                                             .returns = "()",     .phase = Phase::Any, .function = Host::Impl::Wait,        .args = Args::Positional},
+    };
+    return kCalls;
+}
 
 Host::Host(Limits limits, PrintSink print) : impl_(std::make_unique<Impl>(limits, std::move(print))) {}
 

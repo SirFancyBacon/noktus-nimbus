@@ -72,8 +72,24 @@ struct ShopSpec {
     std::vector<std::pair<ShopLine, Text>> lines;
 };
 
+// What the save holds (CSaveData's game_flags, game_int_flag and map_flags), which a quest's step and a script's call must name within.
+inline constexpr int kGameFlags = 256 * 32;
+inline constexpr int kGameNumbers = 32;
+inline constexpr int kMaps = 80;
+inline constexpr int kMapFlags = 16 * 32; /**< A map's flags are 1 to kMapFlags - 1. */
+
 /**
- * What a quest can ask of the game and do to it.
+ * A character's life and water, as the party's gauges hold them.
+ */
+struct Life {
+    int    hp = 0;
+    int    max_hp = 0;
+    double water = 0.0; /**< As the gauge holds it, ten to a drop. */
+    double max_water = 0.0;
+};
+
+/**
+ * What a quest, or a pack's script (script/calls.cpp), can ask of the game and do to it.
  */
 class IGame {
 public:
@@ -179,6 +195,37 @@ public:
      * The floor being played, counted from 1 as the floor select counts them, or -1 outside a dungeon.
      */
     virtual int Floor() const { return -1; }
+
+    /**
+     * Whether a save is being played: in a town or a dungeon, not on the title, a movie or a loading screen. Scripts' calls that read or
+     * change the save need one.
+     */
+    virtual bool InPlay() const { return true; }
+
+    /**
+     * Whether the player walks freely: in play, with no menu, talk, event, fishing or game over that the game's own code is in the middle
+     * of. Scripts' calls that change the save need it, as code partway through a menu or an event doesn't expect the bag or the money
+     * to change under it.
+     */
+    virtual bool FreePlay() const { return InPlay(); }
+
+    /**
+     * The character being played, 0 Toan to 5 Osmond.
+     */
+    virtual int ActiveCharacter() const { return 0; }
+
+    /**
+     * A character's life and water (0 Toan to 5 Osmond).
+     */
+    virtual Life CharacterLife(int character) const = 0;
+    /**
+     * Sets a character's life at once, 1 to its maximum (a gauge moving stops where it's set).
+     */
+    virtual void SetCharacterHp(int character, int hp) = 0;
+    /**
+     * Sets a character's water at once, 0 to its maximum.
+     */
+    virtual void SetCharacterWater(int character, double water) = 0;
 
     /**
      * Line message of the town's villager message file, the one the NPCs' own conversations come

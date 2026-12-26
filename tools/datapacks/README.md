@@ -16,6 +16,7 @@ and take from, dungeon and town IDs, item rows by `id`, the pack manifest's vers
 | `schema/<kind>.schema.json` | One schema per document kind, JSON Schema draft 2020-12. Each stands alone: the shared pieces are copied into its own `$defs`. |
 | `validate.py` | The validator. |
 | `hooks.json` | The game's hook points (`darkcloud --dump-hooks`, docs/HOOKS.md): each one's inputs and outputs, which `hook_rule`'s schema and checks are built from. A test keeps it the build's. |
+| `script_api.json` | The calls scripts make and the events they hear (`darkcloud --dump-script-api`, docs/SCRIPTING.md): each call's arguments and result as Luau types, its phase and permission. A test keeps it the build's. |
 | `vanilla.json` | What the validator needs from the game: retail's item IDs, table rows, fixed fields, weapon holes, weapons' characters and places, attachments, baits, fish species, places, monster IDs and each dungeon's floor count. |
 | `vscode-settings.json` | A `json.schemas` block for VS Code. |
 | `build_schemas.py` | Writes `schema/`, `vanilla.json` and `vscode-settings.json` from this checkout (`hooks.json` comes from `darkcloud --dump-hooks`). |

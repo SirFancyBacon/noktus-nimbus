@@ -17,10 +17,13 @@
 #include "dialog/npc.hpp"
 #include "dngstatusdata.hpp"
 #include "dun/gameloop.hpp"
+#include "ebattle.hpp"
 #include "edit.hpp"
+#include "edit_in.hpp"
 #include "editground.hpp"
 #include "editloop.hpp"
 #include "editloop3.hpp"
+#include "editmapscript.hpp"
 #include "editmenu.hpp"
 #include "editpartsinfo.hpp"
 #include "gamemode.hpp"
@@ -28,8 +31,8 @@
 #include "itemdata.hpp"
 #include "localize/localize.hpp"
 #include "main.hpp"
-#include "menuetc.hpp"
 #include "menu_save.hpp"
+#include "menuetc.hpp"
 #include "platform/files.hpp"
 #include "quest/custom_shop.hpp"
 #include "quest/framework.hpp"
@@ -51,6 +54,14 @@ namespace fs = std::filesystem;
 
 constexpr const char *kFileName = "quests.json";
 constexpr int         kMostMoney = 0xFFFF;
+
+// The party's characters, Toan to Osmond.
+constexpr int kCharacters = 6;
+
+// Whether a character's life is 0 or headed there.
+bool Dying(const CDngStatusData &status, int character) {
+    return character < 0 || character >= kCharacters || status.hp[character] <= 0 || (status.life_step[character] != 0 && status.next_hp[character] <= 0);
+}
 
 CDngStatusData *Status() {
     return SaveData != nullptr ? SaveData->GetDngStatus() : nullptr;
@@ -293,6 +304,52 @@ public:
     [[nodiscard]] int Dungeon() const override { return mode == GAME_MODE_DUNGEON ? selectMapNo : -1; }
 
     [[nodiscard]] int Floor() const override { return mode == GAME_MODE_DUNGEON && UserStatus != nullptr ? UserStatus->cur_floor + 1 : -1; }
+
+    [[nodiscard]] bool InPlay() const override { return SaveData != nullptr && (mode == GAME_MODE_EDIT || mode == GAME_MODE_DUNGEON); }
+
+    [[nodiscard]] bool FreePlay() const override {
+        if (mode == GAME_MODE_EDIT) {
+            // An interior runs inside the town's map jump, with a mode of its own.
+            const bool walking = EdInteriorFlag != 0 ? EditInWalking() : GameMode == ED_MODE_WALK && EdMoveCharaInfo.fishing == 0;
+            return InPlay() && walking && key_lock == 0;
+        }
+        // In a dungeon, under the player's control (not a menu, the floor select, an event), and not on the way to a game over.
+        const CDngStatusData *status = Status();
+        return InPlay() && gameTask == GAME_TASK_PLAY && status != nullptr && !Dying(*status, status->cur_chara);
+    }
+
+    [[nodiscard]] int ActiveCharacter() const override {
+        const CDngStatusData *status = Status();
+        return status != nullptr ? status->cur_chara : 0;
+    }
+
+    // A gauge still moving counts as where it's headed: damage drains the life gauge over frames, and a character whose gauge is headed
+    // to 0 is already on the way to being knocked out (CUserStatus::CheckLife).
+    [[nodiscard]] Life CharacterLife(int character) const override {
+        const CDngStatusData *status = Status();
+        if (status == nullptr || character < 0 || character >= kCharacters) {
+            return {};
+        }
+        return {.hp = status->life_step[character] != 0 ? status->next_hp[character] : status->hp[character],
+                .max_hp = status->max_hp[character],
+                .water = status->drink_step[character] != 0 ? status->drink_next[character] : status->water_now[character],
+                .max_water = status->water_max[character]};
+    }
+
+    void SetCharacterHp(int character, int hp) override {
+        CDngStatusData *status = Status();
+        if (status != nullptr && character >= 0 && character < kCharacters) {
+            status->SetNextLife(character, static_cast<s16>(std::clamp<int>(hp, 1, std::max<int>(1, status->max_hp[character]))), 0.0f);
+        }
+    }
+
+    void SetCharacterWater(int character, double water) override {
+        CDngStatusData *status = Status();
+        if (status != nullptr && character >= 0 && character < kCharacters) {
+            status->AddDrink(character, 0, 0.0f); // a gauge moving settles where it was headed first
+            status->water_now[character] = static_cast<float>(std::clamp(water, 0.0, static_cast<double>(status->water_max[character])));
+        }
+    }
 
     [[nodiscard]] std::string TalkLine(int message) const override {
         return DialogNpcTalkLine(message);

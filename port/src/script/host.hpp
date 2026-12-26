@@ -19,6 +19,8 @@
 #include <variant>
 #include <vector>
 
+#include "script/api.hpp"
+
 namespace dc::script {
 
 /** The events the game sends scripts. */
@@ -106,6 +108,8 @@ public:
 private:
     struct Impl;
     std::unique_ptr<Impl> impl_;
+
+    friend std::span<const Call> RuntimeCalls(); // its calls are the host's own
 };
 
 /**

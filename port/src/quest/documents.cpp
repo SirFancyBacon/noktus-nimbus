@@ -48,12 +48,6 @@ constexpr native_config::Kind kKind{.name = "quest"};
     throw std::runtime_error(std::format("{}: {}", where, message));
 }
 
-// What the save holds (CSaveData's game_flags, game_int_flag and map_flags), which a step must name within.
-constexpr int kGameFlags = 256 * 32;
-constexpr int kGameNumbers = 32;
-constexpr int kMaps = 80;
-constexpr int kMapFlags = 16 * 32;
-
 int InRange(int value, int least, int most, const std::string &where) {
     if (value < least || value > most) {
         Fail(where, std::format("{} is not from {} to {}", value, least, most));

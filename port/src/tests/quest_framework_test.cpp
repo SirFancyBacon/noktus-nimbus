@@ -115,6 +115,12 @@ public:
 
     [[nodiscard]] int PartySize() const override { return party; }
 
+    [[nodiscard]] quest::Life CharacterLife(int) const override { return {}; }
+
+    void SetCharacterHp(int, int) override {}
+
+    void SetCharacterWater(int, double) override {}
+
     [[nodiscard]] int Dungeon() const override { return dungeon; }
 
     [[nodiscard]] int Floor() const override { return floor; }

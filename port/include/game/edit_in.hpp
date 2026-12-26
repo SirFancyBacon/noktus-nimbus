@@ -46,6 +46,12 @@ int EditInInit(float time, char *name);
 int EditInLoop();
 
 /**
+ * Whether the player walks the interior (its own mode, which the town's GameMode doesn't show: the town stays in its map jump while an
+ * interior runs), not talking, in an event, a menu or at its door. For scripts' calls that change the save (quest::IGame::FreePlay).
+ */
+bool EditInWalking();
+
+/**
  * Finds the map jump the player is standing on and facing.
  */
 EPARTS_FUNC_DATA *SearchMapJump(float *position, float *rotation);

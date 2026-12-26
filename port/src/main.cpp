@@ -60,6 +60,7 @@
 #include "render/passes.hpp"
 #include "render/screen.hpp"
 #include "save/save_state.hpp"
+#include "script/api.hpp"
 #include "script/host.hpp"
 #include "shop/stock.hpp"
 #include "snd.hpp"
@@ -109,6 +110,7 @@ struct Options {
     const char  *export_text = nullptr;
     const char  *export_gameplay = nullptr;
     const char  *dump_hooks = nullptr;
+    const char  *dump_script_api = nullptr;
     const char  *export_monster_combat = nullptr;
     const char  *font = nullptr;
     const char  *seed_save = nullptr;
@@ -143,6 +145,7 @@ Options g_options;
                  "                     gameplay documents, a starting point for a datapack (docs/ITEM_FRAMEWORK.md,\n"
                  "                     docs/GEORAMA.md)\n"
                  "  --dump-hooks FILE  write every hook point's declaration to FILE as JSON (docs/HOOKS.md)\n"
+                 "  --dump-script-api FILE  write every script call and event to FILE as JSON (docs/SCRIPTING.md)\n"
                  "  --export-monster-combat FILE  write every monster's combat spheres, as the disc's scripts set them, to\n"
                  "                     FILE as a monsters' document, a starting point for a datapack (docs/COMBAT_ACTIONS.md)\n"
                  "  --font FILE        draw message text from this TrueType font (else lang/font.ttf)\n"
@@ -244,6 +247,8 @@ Options ParseOptions(int argc, const char **argv) {
             options.export_gameplay = value();
         } else if (arg == "--dump-hooks") {
             options.dump_hooks = value();
+        } else if (arg == "--dump-script-api") {
+            options.dump_script_api = value();
         } else if (arg == "--export-monster-combat") {
             options.export_monster_combat = value();
         } else if (arg == "--font") {
@@ -482,6 +487,10 @@ int Run(int argc, const char **argv) {
     if (options.dump_hooks != nullptr) {
         // The hooks are declared in the code, so this needs no disc data, no window and no game.
         return hooks::Dump(PathsFromUtf8(options.dump_hooks)) ? kExitOk : kExitFailure;
+    }
+    if (options.dump_script_api != nullptr) {
+        // As the hooks: declared in the code.
+        return script::DumpCalls(PathsFromUtf8(options.dump_script_api)) ? kExitOk : kExitFailure;
     }
     if (const char *speakers = std::getenv("DC_SPEAKER_TEST")) {
         // Noktus's audio on the real speakers, before the game uses it; needs no disc data, no window and no game.

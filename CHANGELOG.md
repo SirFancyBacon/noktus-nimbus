@@ -15,6 +15,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 - Mods: a pack can run Luau scripts. Its `scripts/main.luau` runs as the game starts, sandboxed, and can subscribe to events (the game
   starting and closing, so far) and wait some ticks; each pack has a budget of time a tick and of memory, and a script's error is
   reported without stopping the game. docs/SCRIPTING.md.
+- Mods: scripts read and change the save: money, items, the party's life and water, story and map flags and the game's numbers
+  (`game.economy`, `game.items`, `game.party`, `game.player`, `game.world`), as a quest's steps do. docs/SCRIPTING.md, "Calls".
 - Mods: hooks, places where the game makes a decision and a pack takes part. The first is a hit's damage on a monster: a pack's rule can
   multiply, add to or set it, for a character, a weapon (or a tag of weapons), an element, a monster (or a tag of monsters), and only while
   a condition holds (`gameplay/hooks/`). docs/HOOKS.md.

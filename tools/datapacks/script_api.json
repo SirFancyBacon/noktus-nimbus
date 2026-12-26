@@ -1,0 +1,194 @@
+{
+  "calls": [
+    {
+      "name": "events.subscribe",
+      "permission": "game.read",
+      "phase": "any",
+      "returns": "number",
+      "summary": "Calls a function with an event's payload each time the event is sent; returns a token.",
+      "takes": "(event: string, callback: (payload: {[string]: any}) -> ())"
+    },
+    {
+      "name": "events.unsubscribe",
+      "permission": "game.read",
+      "phase": "any",
+      "returns": "true",
+      "summary": "Stops a subscription game.events.subscribe made.",
+      "takes": "(token: number)"
+    },
+    {
+      "name": "runtime.wait",
+      "permission": "game.read",
+      "phase": "any",
+      "returns": "()",
+      "summary": "Suspends the handler or main script for 1 to 5,184,000 ticks.",
+      "takes": "(ticks: number)"
+    },
+    {
+      "name": "session.get",
+      "permission": "game.read",
+      "phase": "any",
+      "returns": "{kind: \"title\" | \"story\"}",
+      "summary": "Whether a save is being played (story) or not (title).",
+      "takes": "()"
+    },
+    {
+      "name": "economy.get",
+      "permission": "game.read",
+      "phase": "play",
+      "returns": "{currency: \"gilda\", amount: number, max_amount: number}",
+      "summary": "The money the party holds, and the most the wallet holds.",
+      "takes": "()"
+    },
+    {
+      "name": "economy.add",
+      "permission": "game.write",
+      "phase": "free",
+      "returns": "{currency: \"gilda\", previous: number, amount: number, added: number}",
+      "summary": "Gives the party 1 to 32,767 Gilda, up to the wallet's most.",
+      "takes": "(request: {amount: number})"
+    },
+    {
+      "name": "economy.spend",
+      "permission": "game.write",
+      "phase": "free",
+      "returns": "{currency: \"gilda\", previous: number, amount: number, spent: number}",
+      "summary": "Takes 1 to 32,767 Gilda from the party, only if it has them.",
+      "takes": "(request: {amount: number})"
+    },
+    {
+      "name": "items.count",
+      "permission": "game.read",
+      "phase": "play",
+      "returns": "{id: string, count: number}",
+      "summary": "How many of a bag item the player carries.",
+      "takes": "(request: {id: string})"
+    },
+    {
+      "name": "items.give",
+      "permission": "game.write",
+      "phase": "free",
+      "returns": "{id: string, requested: number, added: number}",
+      "summary": "Gives 1 to 999 of a bag item, one at a time as a pickup does, while there's room.",
+      "takes": "(request: {id: string, count: number?})"
+    },
+    {
+      "name": "items.remove",
+      "permission": "game.write",
+      "phase": "free",
+      "returns": "{id: string, requested: number, removed: number, remaining: number}",
+      "summary": "Takes up to 1 to 999 of a bag item the player carries.",
+      "takes": "(request: {id: string, count: number?})"
+    },
+    {
+      "name": "party.list",
+      "permission": "game.read",
+      "phase": "play",
+      "returns": "{{id: string, character_id: number, active: boolean}}",
+      "summary": "Who has joined the party, in the game's order, and who is being played.",
+      "takes": "()"
+    },
+    {
+      "name": "party.active",
+      "permission": "game.read",
+      "phase": "play",
+      "returns": "{id: string, character_id: number, active: true}",
+      "summary": "The character being played.",
+      "takes": "()"
+    },
+    {
+      "name": "player.get",
+      "permission": "game.read",
+      "phase": "play",
+      "returns": "{character: string, character_id: number, hp: number, max_hp: number, water: number, max_water: number}",
+      "summary": "A character's life and water: the one being played, or one named.",
+      "takes": "(request: {character: string?}?)"
+    },
+    {
+      "name": "player.heal",
+      "permission": "game.write",
+      "phase": "free",
+      "returns": "{character: string, character_id: number, hp: number, max_hp: number, water: number, max_water: number, healed: number}",
+      "summary": "Heals a character who isn't knocked out by 1 to 32,767, up to their most.",
+      "takes": "(request: {amount: number, character: string?})"
+    },
+    {
+      "name": "player.set",
+      "permission": "game.write",
+      "phase": "free",
+      "returns": "{character: string, character_id: number, hp: number, max_hp: number, water: number, max_water: number, previous_hp: number, previous_water: number, changed: boolean}",
+      "summary": "Sets one of a character's life (1 to its most) or water (0 to its most), at once.",
+      "takes": "(request: {hp: number?, water: number?, character: string?})"
+    },
+    {
+      "name": "world.get",
+      "permission": "game.read",
+      "phase": "play",
+      "returns": "{context: \"town\" | \"dungeon\", dungeon: string?, floor: number?}",
+      "summary": "Where the player is: a town, or a dungeon (by its ID) and floor.",
+      "takes": "()"
+    },
+    {
+      "name": "world.story_flag_get",
+      "permission": "game.read",
+      "phase": "play",
+      "returns": "{id: number, value: boolean}",
+      "summary": "One of the save's story flags, 0 to 8,191, as the towns' scripts read it.",
+      "takes": "(query: {id: number})"
+    },
+    {
+      "name": "world.story_flag_set",
+      "permission": "game.write",
+      "phase": "free",
+      "returns": "{id: number, previous: boolean, value: boolean, changed: boolean}",
+      "summary": "Sets or clears a story flag: only one whose meaning is known.",
+      "takes": "(request: {id: number, value: boolean})"
+    },
+    {
+      "name": "world.map_flag_get",
+      "permission": "game.read",
+      "phase": "play",
+      "returns": "{map_id: number, flag_id: number, value: boolean}",
+      "summary": "One of a map's flags (maps 0 to 79, flags 1 to 511), as the towns' scripts read it.",
+      "takes": "(query: {map_id: number, flag_id: number})"
+    },
+    {
+      "name": "world.map_flag_set",
+      "permission": "game.write",
+      "phase": "free",
+      "returns": "{map_id: number, flag_id: number, previous: boolean, value: boolean, changed: boolean}",
+      "summary": "Sets or clears a map's flag.",
+      "takes": "(request: {map_id: number, flag_id: number, value: boolean})"
+    },
+    {
+      "name": "world.number_get",
+      "permission": "game.read",
+      "phase": "play",
+      "returns": "{slot: number, value: number}",
+      "summary": "One of the save's 32 game numbers, as the towns' scripts read it.",
+      "takes": "(query: {slot: number})"
+    },
+    {
+      "name": "world.number_set",
+      "permission": "game.write",
+      "phase": "free",
+      "returns": "{slot: number, previous: number, value: number, changed: boolean}",
+      "summary": "Sets one of the save's game numbers.",
+      "takes": "(request: {slot: number, value: number})"
+    }
+  ],
+  "events": [
+    {
+      "alias": "runtime.started",
+      "name": "game.runtime.started",
+      "summary": "Every pack's main script has run: on the first tick after start-up."
+    },
+    {
+      "alias": "runtime.stopping",
+      "name": "game.runtime.stopping",
+      "summary": "The game is closing: the last thing scripts hear."
+    }
+  ],
+  "kind": "script_api",
+  "schema_version": 1
+}

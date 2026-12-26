@@ -1,9 +1,12 @@
 # Scripting
 
 A pack can run its own code: Luau scripts (Luau 0.740, `port/src/script/`), on the game's tick, sandboxed, each pack within a
-budget of time and memory. The script API so far is the runtime's own: subscribing to events and waiting some ticks. The
-calls into the game's frameworks, scripts attached to things by ID, script state in saves and the hooks' script handlers
-come next (roadmap phase C), with the events they send.
+budget of time and memory. Scripts subscribe to events, wait some ticks, and read and change the save through calls
+(`game.<domain>.<name>`). Scripts attached to things by ID, script state in saves and the hooks' script handlers come next
+(roadmap phase C), with more events and calls.
+
+Every call and event is listed, with its arguments and result as Luau types, in `tools/datapacks/script_api.json`
+(`darkcloud --dump-script-api`), which a test keeps the build's.
 
 ## A pack's scripts
 
@@ -41,6 +44,53 @@ doesn't run.
 Jeffie's API (its `tools/modapi`) names these two `runtime.started` and `runtime.stopping`; those names subscribe to them too.
 As the game stops, handlers waiting don't resume, and events posted before aren't delivered.
 
+## Calls
+
+Calls are made as `game.<domain>.<name>(...)`, most with one table of named fields. A field the call doesn't take is refused
+(`invalid_argument`), so a misspelt one never passes unseen, and a call that takes nothing refuses anything given. Things are
+named by their IDs, as documents name them: an item as `vanilla:bread` or a pack's own, a dungeon as
+`vanilla:divine_beast_cave`, a character as `toan` to `osmond`.
+
+Every call but `session.get` and the runtime's needs a save being played, in a town or a dungeon: as the game starts (a main
+script's first run) and on the title it returns `nil, message, "phase_violation"`. A call that changes the save needs more: the
+player walking freely, with no menu, talk, event, fishing or game over in progress, as the game's own code partway through one
+doesn't expect the bag or the money to change under it; otherwise `"phase_violation"` again, and a script may wait a tick and
+try again. Calls change the save as a quest's steps do, through the same code (docs/QUEST_FRAMEWORK.md).
+
+| Call | Does |
+|---|---|
+| `session.get()` | `{kind}`: `"story"` while a save is being played, else `"title"` |
+| `economy.get()` | `{currency = "gilda", amount, max_amount}` (65,535) |
+| `economy.add({amount})` | gives 1 to 32,767 Gilda up to the wallet's most: `{currency, previous, amount, added}` |
+| `economy.spend({amount})` | takes 1 to 32,767 Gilda, failing (`"failed"`) and taking nothing where the party has less: `{currency, previous, amount, spent}` |
+| `items.count({id})` | how many of a bag item the player carries: `{id, count}` |
+| `items.give({id, count})` | gives `count` (1 to 999, 1 if left out) of a bag item one at a time as a pickup does, while the bag has room: `{id, requested, added}` |
+| `items.remove({id, count})` | takes up to `count` of a bag item the player carries: `{id, requested, removed, remaining}` |
+| `party.list()` | who has joined, in the game's order: `{{id, character_id, active}, ...}` |
+| `party.active()` | the character being played: `{id, character_id, active = true}` |
+| `player.get({character})` | a character's `{character, character_id, hp, max_hp, water, max_water}`: the one being played, or `character` (one in the party, or `"active"`) |
+| `player.heal({amount, character})` | heals 1 to 32,767 up to the most: the record above and `healed` |
+| `player.set({hp or water, character})` | sets one of life (1 to the most) or water (0 to the most) at once: the record, `previous_hp`, `previous_water` and `changed` |
+| `world.get()` | `{context = "town" or "dungeon", dungeon, floor}` (the last two in a dungeon) |
+| `world.story_flag_get({id})`, `world.story_flag_set({id, value})` | the save's story flags, 0 to 8,191, as the towns' scripts read and set them: `{id, value}`, `{id, previous, value, changed}`; set only one whose meaning is known |
+| `world.map_flag_get({map_id, flag_id})`, `world.map_flag_set({map_id, flag_id, value})` | a map's flags, maps 0 to 79 and flags 1 to 511 |
+| `world.number_get({slot})`, `world.number_set({slot, value})` | the save's 32 game numbers |
+
+A character's life and water are read where their gauges are headed: damage drains a gauge over some frames, and a character
+whose life is headed to 0 counts as knocked out. `heal` and `set` refuse a character knocked out (`"failed"`): reviving is the
+game's own.
+
+The names and shapes are Jeffie's API's (its `tools/modapi`), with these differences:
+
+- **Ours alone:** `items.count`, `world.number_get` and `world.number_set`; `player.get` taking a `character`.
+- **One ID scheme:** items only by ID, never by number (`item_no`); `world.get`'s `dungeon` as its ID, its `context` `"town"`
+  (Jeffie's `"georama"`), and no area or map numbers yet.
+- **The bag's items only** in `items.*` for now: weapons and attachments are refused (`invalid_argument`), where Jeffie's take
+  attachments; no `remaining_capacity`.
+- **Stricter, for the save's sake:** `player.set` and `heal` refuse a character knocked out and `set` takes life from 1 (Jeffie's
+  from 0); map flags start at 1 (0 isn't one); a call without a save fails as `phase_violation` (Jeffie's `failed`), and one
+  that changes the save needs the player walking freely.
+
 ## Waiting
 
 `game.runtime.wait(ticks)` suspends the handler (or the main script) it's called in for a whole number of ticks, 1 to
@@ -51,9 +101,9 @@ library's callback, it returns `nil, message, "phase_violation"` and doesn't wai
 
 ## Failures
 
-A call that fails returns `nil, message, code` and changes nothing, so `assert(game.events.subscribe(...))` raises the
-message. The codes are Jeffie's: `invalid_argument` (a call given what it doesn't take) and `phase_violation` (a call where it
-can't be made).
+A call that fails returns `nil, message, code` and changes nothing, so `assert(game.items.give({id = "vanilla:bread"}))`
+raises the message. The codes are Jeffie's: `invalid_argument` (a call given what it doesn't take), `phase_violation` (a call
+where or when it can't be made) and `failed` (one the game can't do now: money the party doesn't have).
 
 A script error never stops the game. It's written to the log as `luau: <pack>/scripts/main.luau:<line>: <message>` with a
 traceback, and to the mod report as a problem of the pack's (docs/DOCUMENTS.md, "What is reported"), once for each place it
