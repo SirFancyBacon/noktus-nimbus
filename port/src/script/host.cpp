@@ -412,7 +412,7 @@ struct Host::Impl {
     // the save while the player isn't walking freely, and one given what it doesn't take.
     static int Dispatch(lua_State *thread) {
         const auto *call = static_cast<const Call *>(lua_touserdata(thread, lua_upvalueindex(1)));
-        if (call->phase != Phase::Any) {
+        if (call->phase == Phase::Play || call->phase == Phase::Free) {
             const quest::IGame *game = quest::Game();
             if (game == nullptr || !game->InPlay()) {
                 return Fail(thread, std::format("game.{}.{} needs a save being played: not on the title, nor as the game starts", call->domain, call->name),
@@ -1173,6 +1173,11 @@ struct Host::Impl {
         }
     }
 };
+
+std::string_view CallingPack(lua_State *thread) {
+    const Host::Impl::Pack *pack = Host::Impl::Of(thread).running.pack;
+    return pack != nullptr ? std::string_view(pack->id) : std::string_view();
+}
 
 std::span<const Call> RuntimeCalls() {
     static const std::array kCalls = {

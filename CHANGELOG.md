@@ -23,6 +23,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 - Mods: scripts attached to things, as Papyrus attaches them in Skyrim: a `script_attach` document gives a pack's script to items, monster
   species, dungeons, towns or fish (by ID or tag), with values for the properties it declares; each thing gets its own instance, and the
   script's handlers (`on_used`, `on_defeated`, `on_entered`...) hear that thing's events. docs/SCRIPTING.md, "Scripts attached to things".
+- Mods: scripts keep state in the save: each pack a store of its own (`game.save.get`, `set`, `migrate`), written as the game saves and
+  read back as a save loads. docs/SCRIPTING.md, "State in saves".
 - Mods: hooks, places where the game makes a decision and a pack takes part. The first is a hit's damage on a monster: a pack's rule can
   multiply, add to or set it, for a character, a weapon (or a tag of weapons), an element, a monster (or a tag of monsters), and only while
   a condition holds (`gameplay/hooks/`). docs/HOOKS.md.

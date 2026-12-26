@@ -3,8 +3,8 @@
 A pack can run its own code: Luau scripts (Luau 0.740, `port/src/script/`), on the game's tick, sandboxed, each pack within a
 budget of time and memory. Scripts subscribe to events, are attached to things (an item, a monster species, a dungeon, a town,
 a fish) whose events they hear on the thing's own instance, wait some ticks, and read and change the save through calls
-(`game.<domain>.<name>`). Script state in saves and the hooks' script handlers come next (roadmap phase C), with more events and
-calls.
+(`game.<domain>.<name>`), and keep state in the save. The hooks' script handlers come next (roadmap phase C), with more events
+and calls.
 
 Every call and event is listed, with its arguments and result as Luau types, in `tools/datapacks/script_api.json`
 (`darkcloud --dump-script-api`), which a test keeps the build's.
@@ -78,8 +78,9 @@ Calls are made as `game.<domain>.<name>(...)`, most with one table of named fiel
 named by their IDs, as documents name them: an item as `vanilla:bread` or a pack's own, a dungeon as
 `vanilla:divine_beast_cave`, a character as `toan` to `osmond`.
 
-Every call but `session.get` and the runtime's needs a save being played, in a town or a dungeon: as the game starts (a main
-script's first run) and on the title it returns `nil, message, "phase_violation"`. A call that changes the save needs more: the
+Every call but `session.get`, `save.get`, `save.version` and the runtime's needs a save being played, in a town or a dungeon: as
+the game starts (a main script's first run) and on the title it returns `nil, message, "phase_violation"` (the store calls count
+a save from the moment it loads: "State in saves"). A call that changes the save needs more: the
 player walking freely, with no menu, talk, event, fishing or game over in progress, as the game's own code partway through one
 doesn't expect the bag or the money to change under it; otherwise `"phase_violation"` again, and a script may wait a tick and
 try again. Calls change the save as a quest's steps do, through the same code (docs/QUEST_FRAMEWORK.md).
@@ -117,6 +118,40 @@ The names and shapes are Jeffie's API's (its `tools/modapi`), with these differe
 - **Stricter, for the save's sake:** `player.set` and `heal` refuse a character knocked out and `set` takes life from 1 (Jeffie's
   from 0); map flags start at 1 (0 isn't one); a call without a save fails as `phase_violation` (Jeffie's `failed`), and one
   that changes the save needs the player walking freely.
+
+## State in saves
+
+Each pack has a store of its own, kept in the save (`chronicle.dat` beside its `save.dat`): written as the game saves, read back
+as a save loads; a new game, or a save made without it, starts every store empty. A pack switched off keeps its store in the
+save, to find again when it's switched on.
+
+A save being played is one loaded, or a new game, from then until the title: its stores are there from the moment it loads, while the
+title is still on the screen, so a `game.save.loaded` handler can read and move them. (A developer's `--jump` into a town or a
+dungeon without `load` plays a save whose stores start empty.)
+
+| Call | Does |
+|---|---|
+| `save.get(key)` | a copy of the value kept under `key` (1 to 128 bytes of UTF-8 text), or `nil`; with no save being played, `nil` |
+| `save.set(key, value)` | keeps a copy of `value`: true or false, a finite number, a UTF-8 string, or a table that is a list (keys 1 to n, nothing else, no hole) or has string keys only, at most 32 tables deep; anything else raises an error. `nil` takes the key away. A store holds about 128 KiB as JSON (`"failed"` past it). Needs a save being played |
+| `save.version()` | the store's version, 0 at first (and with no save being played) |
+| `save.migrate({from_version, to_version, set, delete})` | moves the store from its version to the next (`to_version` must be one more): `delete`'s keys (a list) taken away, then `set`'s (a table) set, all or none; a key in both is refused. `{migrated, version}`, `migrated` false where the store is there already, and `"failed"` where it's at another version. Needs a save being played |
+
+A store arrives with its save, so a script moves it up as the save loads: in its `game.save.loaded` handler, one `save.migrate` a
+version until `save.version()` is the script's own.
+
+These are Jeffie's API's, with these differences:
+
+- His store is a file of the mod's own, written at each `save.set` and shared by every save; ours goes in the save, so a store
+  follows its save as the player saves and loads, and a new game starts it empty.
+- His store's version is read at the reserved key `__moonmod_schema_version`; ours with `save.version()`.
+- His `save.migrate` runs only as the mod loads, and answers `{migrated = true, from_version, to_version}`; ours runs while a save
+  is played (a store comes with its save) and answers `{migrated, version}`.
+- A value that can't be kept is an `"invalid_argument"` in his; ours raises the error, saying why. A store past its size is his
+  `"invalid_argument"`, ours `"failed"`.
+- A table must come back as it went in, so a list with a hole, or with names too, is refused, as is a key or a string that isn't
+  UTF-8 text.
+- `save.set(key, nil)` takes the key away (a store loaded past its size only shrinks); `save.get` gives `nil` with no save being
+  played.
 
 ## Scripts attached to things
 

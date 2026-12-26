@@ -21,6 +21,8 @@ namespace dc::script {
 enum class Phase : std::uint8_t {
     Any,  /**< Whenever a script runs. */
     Play, /**< While a save is being played (quest::IGame::InPlay): not on the title, nor as the game starts. */
+    Save, /**< While a save is being played, from the moment it loads, its events on the title included (game.save's store calls, which
+             check it themselves: script/state.hpp). */
     Free, /**< While the player walks freely (quest::IGame::FreePlay): no menu, talk, event, fishing or game over the game's own code is in
              the middle of, which wouldn't expect the save to change under it. Calls that change the save. */
 };
@@ -58,11 +60,17 @@ std::span<const Call> RuntimeCalls();
 /** The frameworks' calls (script/calls.cpp). */
 std::span<const Call> GameCalls();
 
+/** game.save.*: a pack's state in saves (script/state.cpp). */
+std::span<const Call> StateCalls();
+
 /** Every call, the runtime's and the frameworks'. */
 std::span<const Call> Calls();
 
 /** Writes every call and event (script::Events) to file as JSON, as --dump-script-api does. False when it can't be written. */
 bool DumpCalls(const std::filesystem::path &file);
+
+/** The ID of the pack whose script is making a call on thread; empty with none running. */
+std::string_view CallingPack(lua_State *thread);
 
 /** A call's failure, as the API returns it: nil, message, code ("invalid_argument", "phase_violation", "failed"). */
 int Fail(lua_State *thread, std::string_view message, const char *code);

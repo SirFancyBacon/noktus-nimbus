@@ -15,6 +15,7 @@ std::span<const Call> Calls() {
     static const std::vector<Call> calls = [] {
         std::vector<Call> all(RuntimeCalls().begin(), RuntimeCalls().end());
         all.insert(all.end(), GameCalls().begin(), GameCalls().end());
+        all.insert(all.end(), StateCalls().begin(), StateCalls().end());
         return all;
     }();
     return calls;
@@ -36,6 +37,7 @@ bool DumpCalls(const std::filesystem::path &file) {
             {"takes",      call.takes                                                                           },
             {"returns",    call.returns                                                                         },
             {"phase",      call.phase == Phase::Any ? "any" : call.phase == Phase::Play ? "play"
+                                                     : call.phase == Phase::Save   ? "save"
                                                                                    : "free"},
             {"permission", call.permission == Permission::Read ? "game.read" : "game.write"                     },
         });

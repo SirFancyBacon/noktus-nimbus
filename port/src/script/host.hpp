@@ -145,6 +145,7 @@ private:
     std::unique_ptr<Impl> impl_;
 
     friend std::span<const Call> RuntimeCalls(); // its calls are the host's own
+    friend std::string_view      CallingPack(lua_State *thread);
 };
 
 /**

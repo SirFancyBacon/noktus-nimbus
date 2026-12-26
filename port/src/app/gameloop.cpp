@@ -79,6 +79,7 @@
 #include "savedata.hpp"
 #include "script/bridges.hpp"
 #include "script/host.hpp"
+#include "script/state.hpp"
 #include "shop/stock.hpp"
 #include "snd.hpp"
 #include "sound/soundtrack.hpp"
@@ -284,6 +285,7 @@ void ModeInit(int &title_ran, int &exist_data, bool &skip_title) {
             LangsetInit();
             break;
         case GAME_MODE_TITLE:
+            script::CloseStores();
             LoadSystemMessage();
             GlobalNameInit();
             SndInitialize(4, 30, 4, 5);
@@ -431,6 +433,10 @@ void ApplyJump() {
     OldMapNo = -1;
     NextMapNo = -1;
     GamePad.AutoRepeatOff();
+    // Straight into a town or a dungeon with no save loaded: played as a save whose scripts' stores start empty.
+    if (!g_jump.load && (g_jump.mode == GAME_MODE_EDIT || g_jump.mode == GAME_MODE_DUNGEON)) {
+        script::LoadStateChunk(nullptr);
+    }
     switch (g_jump.load ? GAME_MODE_MENU : g_jump.mode) {
         case GAME_MODE_EDIT:
             // A town is entered without NextMapNo: told as a jump made and taken at once.
@@ -1069,6 +1075,7 @@ int RunGame([[maybe_unused]] int argc, [[maybe_unused]] char **argv) {
     LocalizeReloadLanguage();
     item::Load();
     journal::RegisterSaveChunk();
+    script::RegisterSaveChunk(); // the packs' scripts' state kept in saves
     journal::bestiary::RegisterSaveChunk();
     fishing::Load();
     // After the items and the fish species they name, before the documents that name them.
