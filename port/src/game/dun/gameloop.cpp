@@ -52,6 +52,7 @@
 #include "edit.hpp"
 #include "editloop3.hpp"
 #include "enemies/floors.hpp"
+#include "enemies/hooks.hpp"
 #include "frame.hpp"
 #include "frameattr.hpp"
 #include "framevu1.hpp"
@@ -3435,7 +3436,7 @@ void BtCleatFreeMap() {
 
 void BtArrengeMonstor() {
     NowMonstorUnit->CleanViewMonstor(BtUraDongeon);
-    NowMonstorUnit->ArrangementPos(&MainDungeonMap, 15, -1, 0);
+    NowMonstorUnit->ArrangementPos(&MainDungeonMap, 15, -1, 0, enemies::SpawnSource::Floor);
 }
 
 void BtLoadMonstor(int ura) {

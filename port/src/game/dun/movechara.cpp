@@ -42,6 +42,7 @@
 #include "edit.hpp"
 #include "editloop3.hpp"
 #include "enemies/floors.hpp"
+#include "enemies/hooks.hpp"
 #include "frame.hpp"
 #include "frameattr.hpp"
 #include "gamemode.hpp"
@@ -1952,7 +1953,7 @@ void DunMoveChara() {
                 unit_now->CleanViewMonstor(ura);
                 BtSetEventExtendTable();
                 BtLoadMonstor(1);
-                NowMonstorUnit->ArrangementPos(&UraDungeonMap, 8, -1, 0);
+                NowMonstorUnit->ArrangementPos(&UraDungeonMap, 8, -1, 0, enemies::SpawnSource::BackFloor);
                 NowDngMap->DrawMapCalc(NowDngMap->map_type);
                 lightingMode = 1;
             } else {
@@ -1977,7 +1978,7 @@ void DunMoveChara() {
                 MainMonstorUnit.CleanViewMonstor(ura);
                 BtSetEventExtendTable();
                 BtLoadMonstor(0);
-                MainMonstorUnit.ArrangementPos(&MainDungeonMap, 0xF, -1, 0);
+                MainMonstorUnit.ArrangementPos(&MainDungeonMap, 0xF, -1, 0, enemies::SpawnSource::FloorReturn);
                 NowDngMap->DrawMapCalc(NowDngMap->map_type);
                 lightingMode = 0;
             }
@@ -2116,7 +2117,7 @@ void DunMoveChara() {
             BtSetEventExtendTable();
             BtLoadMonstor(0);
             NowMonstorUnit->CleanViewMonstor(BtUraDongeon);
-            NowMonstorUnit->ArrangementPos(NowDngMap, DebugStatus[13], -1, 0);
+            NowMonstorUnit->ArrangementPos(NowDngMap, DebugStatus[13], -1, 0, enemies::SpawnSource::Debug);
             gameTask = GAME_TASK_PLAY;
             break;
         }
@@ -2136,7 +2137,7 @@ void DunMoveChara() {
             BtSetEventExtendTable();
             BtLoadMonstor(0);
             NowMonstorUnit->CleanViewMonstor(BtUraDongeon);
-            NowMonstorUnit->ArrangementPos(NowDngMap, DebugStatus[15], DebugStatus[14], 0);
+            NowMonstorUnit->ArrangementPos(NowDngMap, DebugStatus[15], DebugStatus[14], 0, enemies::SpawnSource::Debug);
             gameTask = GAME_TASK_PLAY;
             break;
         }

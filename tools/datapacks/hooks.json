@@ -161,6 +161,47 @@
     },
     {
       "cancellable": true,
+      "id": "vanilla:enemy.spawn",
+      "input": {
+        "can_cancel": "flag",
+        "can_change": "flag",
+        "can_move": "flag",
+        "defense": "number",
+        "drawn_species": "species",
+        "dungeon": "dungeon",
+        "event_flag": "number",
+        "floor": "number",
+        "has_position": "flag",
+        "max_hp": "number",
+        "remaining": "number",
+        "reward_exp": "number",
+        "reward_money": "number",
+        "side": "floor_side",
+        "slot": "number",
+        "source": "spawn_source",
+        "species": "species",
+        "x": "number",
+        "y": "number",
+        "z": "number"
+      },
+      "kind": "event",
+      "output": {
+        "defense": "number",
+        "max_hp": "number",
+        "reward_exp": "number",
+        "reward_money": "number",
+        "species": "species",
+        "x": "number",
+        "y": "number",
+        "z": "number"
+      },
+      "phase": "simulation",
+      "rules": false,
+      "since": "1.0.0",
+      "summary": "A monster about to be placed on a dungeon floor, after the game has drawn its place and kind or a dungeon's program named it. Before handlers may change its species (among the floor's loaded kinds), position and four stats, or cancel it where it allows; after handlers hear it on the floor, its stats applied."
+    },
+    {
+      "cancellable": true,
       "id": "vanilla:item.pickup",
       "input": {
         "character": "party_character",

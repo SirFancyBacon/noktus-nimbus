@@ -2,12 +2,16 @@
 
 #include <libvu0.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdlib>
 #include <cstring>
 #include <format>
+#include <functional>
 #include <print>
+#include <span>
 #include <string>
 #include <utility>
 
@@ -26,6 +30,8 @@
 #include "dun/gameloop.hpp"
 #include "dungeonmap.hpp"
 #include "dungeonparts.hpp"
+#include "enemies/floors.hpp"
+#include "enemies/hooks.hpp"
 #include "frame.hpp"
 #include "framevu1.hpp"
 #include "gameutil.hpp"
@@ -496,22 +502,73 @@ void CMonstorUnit::SetMapSymbols(ui::node::ScreenValues &values) {
     values.Set("monsters", static_cast<double>(shown));
 }
 
+namespace {
+
+// How far a moved monster's height may be from its placement box's ground (vanilla:enemy.spawn).
+constexpr float kSpawnRise = 1.0f;
+
+// Whether a place is apart from the monsters standing, as ArrangementPos places them: none within 25, fewer than 3 within 480.
+bool ApartFromMonsters(CMonstorUnit &unit, float *position) {
+    sceVu0FVECTOR existing;
+    bool          close = false;
+
+    for (int i = 0; i < 16; i++) {
+        if (unit.monster[i].state != -1) {
+            CCharacter *character = &unit.chara[i][0];
+            character->GetPosition(existing);
+
+            if (DistVector(existing, position) <= 25.0f) {
+                close = true;
+            }
+        }
+    }
+
+    if (close) {
+        return false;
+    }
+
+    int nearby = 0;
+
+    for (int i = 0; i < 16; i++) {
+        if (unit.monster[i].state != -1) {
+            CCharacter *character = &unit.chara[i][0];
+            character->GetPosition(existing);
+
+            if (DistVector(existing, position) <= 480.0f) {
+                nearby++;
+            }
+        }
+    }
+
+    return nearby < 3;
+}
+
+// Whether a monster standing in the places SetKey draws from (0 to alive_count - 1) holds no key yet, so that a draw could still
+// give it one.
+bool KeyCarrierLeft(const CMonstorUnit &unit) {
+    const int count = std::min(unit.alive_count, 16);
+
+    for (int i = 0; i < count; i++) {
+        if (unit.monster[i].state != -1 && unit.monster[i].drop_item == -1) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+} // namespace
+
 void CMonstorUnit::SetKey() {
     int                          key_index = 0;
     constexpr std::array<int, 3> keys = {ITEM_SHINY_STONE, ITEM_RED_BERRY, ITEM_POINTY_CHESTNUT};
 
-    if (back_dungeon != 0) {
+    // None on a back floor and the Shipwreck's 17th, three in the Wise Owl Forest, else one: enemies::FloorKeys, which
+    // vanilla:enemy.spawn's cancels count with too.
+    int remaining = enemies::FloorKeys(selectMapNo, UserStatus->cur_floor, back_dungeon != 0);
+
+    if (remaining == 0) {
         return;
-    }
-
-    if (selectMapNo == DUNGEON_SHIPWRECK && UserStatus->cur_floor == 16) {
-        return;
-    }
-
-    int remaining = 1;
-
-    if (selectMapNo == DUNGEON_WISE_OWL_FOREST) {
-        remaining = 3;
     }
 
     if (alive_count <= 1) {
@@ -521,6 +578,13 @@ void CMonstorUnit::SetKey() {
     int attempts = 0;
 
     for (;;) {
+        // The port's guard: with no monster left that a draw could give a key, retail would draw for ever. Its own floors never
+        // come to that (fifteen monsters for at most three keys); a pack's cancels, with placements that then fail, could leave
+        // the Wise Owl Forest two monsters for its three keys. It draws nothing, so a floor retail finishes is as before.
+        if (!KeyCarrierLeft(*this)) {
+            return;
+        }
+
         auto index = static_cast<int>(static_cast<float>(alive_count) * static_cast<float>(rand()) / 2147483648.0f);
 
         if (index < 0 || index >= alive_count) {
@@ -591,9 +655,8 @@ int CMonstorUnit::CheckEventFlag2() {
     return -1;
 }
 
-void CMonstorUnit::ArrangementPos(CDungeonMap *map, int count, int model_no, int /*unused*/) {
+void CMonstorUnit::ArrangementPos(CDungeonMap *map, int count, int model_no, int /*unused*/, enemies::SpawnSource source) {
     sceVu0FVECTOR        position;
-    sceVu0FVECTOR        existing;
     std::array<bool, 10> used{};
 
     for (int n = 0; n < count; n++) {
@@ -610,57 +673,138 @@ void CMonstorUnit::ArrangementPos(CDungeonMap *map, int count, int model_no, int
             SearchiDoPutArea(map->cells, 0, 0, 20, 20, position);
 
             if (map->CheckTreasureBox(position, 20.0f) != 0 && map->CheckAtra(position, 20.0f) != 0 && map->CheckTrapCircle(position, 20.0f) == nullptr) {
-                bool close = false;
+                if (ApartFromMonsters(*this, position)) {
+                    int selected = model_no;
 
-                for (int i = 0; i < 16; i++) {
-                    if (monster[i].state != -1) {
-                        CCharacter *character = &chara[i][0];
-                        character->GetPosition(existing);
+                    if (model_no == -1) {
+                        selected = static_cast<int>(static_cast<float>(model_count) * static_cast<float>(rand()) / 2147483648.0f);
 
-                        if (DistVector(existing, position) <= 25.0f) {
-                            close = true;
-                        }
-                    }
-                }
-
-                if (!close) {
-                    int nearby = 0;
-
-                    for (int i = 0; i < 16; i++) {
-                        if (monster[i].state != -1) {
-                            CCharacter *character = &chara[i][0];
-                            character->GetPosition(existing);
-
-                            if (DistVector(existing, position) <= 480.0f) {
-                                nearby++;
+                        if (model[selected].kind != MONSTER_KIND_NORMAL && model[selected].kind != MONSTER_KIND_MIMIC_SMALL) {
+                            if (used[selected]) {
+                                continue;
                             }
+
+                            used[selected] = true;
                         }
                     }
 
-                    if (nearby < 3) {
-                        int selected = model_no;
+                    // vanilla:enemy.spawn, once every draw for this monster is made. A cancel counts as placed, so nothing more is
+                    // drawn for it.
+                    enemies::EnemySpawn spawn;
+                    const SpawnAsked    answer = enemies::EnemySpawnHook().Active() ? AskSpawn(source, map, selected, position, true, -1, count - n - 1, spawn) : SpawnAsked::NotAsked;
 
-                        if (model_no == -1) {
-                            selected = static_cast<int>(static_cast<float>(model_count) * static_cast<float>(rand()) / 2147483648.0f);
-
-                            if (model[selected].kind != MONSTER_KIND_NORMAL && model[selected].kind != MONSTER_KIND_MIMIC_SMALL) {
-                                if (used[selected]) {
-                                    continue;
-                                }
-
-                                used[selected] = true;
-                            }
-                        }
-
-                        SetupViewMonstor(selected, position, -1);
-                        placed = true;
+                    if (answer != SpawnAsked::Cancelled) {
+                        SetupViewMonstor(selected, position, -1, answer == SpawnAsked::GoesAhead ? &spawn : nullptr);
                     }
+
+                    placed = true;
                 }
             }
         }
     }
 
     SetKey();
+}
+
+SpawnAsked CMonstorUnit::AskSpawn(enemies::SpawnSource source, CDungeonMap *map, int &model_no, float *position, bool given, int event_flag, int remaining, enemies::EnemySpawn &spawn) {
+    // A monster SetupViewMonstor leaves out (a kind the floor didn't load, no free place) never reaches the handlers.
+    const int loaded = std::min(model_count, enemies::kMostFloorSpecies);
+
+    if (model_no < 0 || model_no >= loaded) {
+        return SpawnAsked::NotAsked;
+    }
+
+    int slot = -1;
+
+    for (int i = 0; i < 16; i++) {
+        if (monster[i].state == -1) {
+            slot = i;
+            break;
+        }
+    }
+
+    if (slot == -1) {
+        return SpawnAsked::NotAsked;
+    }
+
+    std::array<enemies::SpawnKind, enemies::kMostFloorSpecies> kinds{};
+
+    for (int k = 0; k < loaded; k++) {
+        const MONSTOR_MODEL &kind = model[k];
+        kinds[static_cast<std::size_t>(k)] = {.species = MonsterCombatKindSpecies(k),
+                                              .boss = kind.kind == MONSTER_KIND_NO_LOCK_ON,
+                                              .repeats = kind.kind == MONSTER_KIND_NORMAL || kind.kind == MONSTER_KIND_MIMIC_SMALL,
+                                              .max_hp = kind.max_hp,
+                                              .defense = kind.defense,
+                                              .reward_exp = kind.exp,
+                                              .reward_money = kind.money};
+    }
+
+    const enemies::SpawnKind &drawn = kinds[static_cast<std::size_t>(model_no)];
+    const bool                back = back_dungeon != 0;
+    spawn = {.dungeon = selectMapNo,
+             .floor = UserStatus->cur_floor + 1,
+             .back = back,
+             .source = source,
+             .slot = slot,
+             .kind = model_no,
+             .species = drawn.species,
+             .drawn_species = drawn.species,
+             .event_flag = event_flag,
+             .has_position = given,
+             .x = given ? position[0] : 0.0f,
+             .y = given ? position[1] : 0.0f,
+             .z = given ? position[2] : 0.0f,
+             .max_hp = drawn.max_hp,
+             .defense = drawn.defense,
+             .reward_exp = drawn.reward_exp,
+             .reward_money = drawn.reward_money,
+             .remaining = remaining};
+
+    // A moved monster stands only where the game itself could place one: in the floor's placement boxes (on their ground), clear of
+    // boxes, Atla, trap circles and the monsters standing. Nothing here draws a random number.
+    std::function<bool(float, float, float)> stands = [this, map](float x, float y, float z) {
+        sceVu0FVECTOR at = {x, y, z, 1.0f};
+        return map != nullptr && OnPutArea(map->cells, 0, 0, 20, 20, at, kSpawnRise) && map->CheckTreasureBox(at, 20.0f) != 0 && map->CheckAtra(at, 20.0f) != 0 &&
+               map->CheckTrapCircle(at, 20.0f) == nullptr && ApartFromMonsters(*this, at);
+    };
+    const enemies::SpawnFloor floor{.kinds = std::span<const enemies::SpawnKind>(kinds.data(), static_cast<std::size_t>(loaded)),
+                                    .placed = alive_count,
+                                    .needed = enemies::CarriersNeeded(selectMapNo, UserStatus->cur_floor, back),
+                                    .stands = std::move(stands)};
+
+    if (!enemies::SpawnGoesAhead(spawn, floor)) {
+        return SpawnAsked::Cancelled;
+    }
+
+    model_no = spawn.kind;
+
+    if (given) {
+        position[0] = spawn.x;
+        position[1] = spawn.y;
+        position[2] = spawn.z;
+    }
+
+    return SpawnAsked::GoesAhead;
+}
+
+void ApplySpawnStats(MONSTOR &placed, const MONSTOR_MODEL &kind, const enemies::EnemySpawn &spawn) {
+    if (spawn.max_hp != kind.max_hp) {
+        placed.max_hp = spawn.max_hp;
+        placed.hp = spawn.max_hp;
+    }
+
+    if (spawn.defense != kind.defense) {
+        placed.defense = static_cast<s16>(spawn.defense);
+    }
+
+    if (spawn.reward_exp != kind.exp) {
+        placed.exp = spawn.reward_exp;
+    }
+
+    if (spawn.reward_money != kind.money) {
+        placed.money = spawn.reward_money;
+    }
 }
 
 void CMonstorUnit::AllBin2() {
@@ -2605,7 +2749,7 @@ int CMonstorUnit::SetupBaseModel(int slot, int model_no, int texture_block, CDat
     return 1;
 }
 
-int CMonstorUnit::SetupViewMonstor(int model_no, float *position, int event_flag) {
+int CMonstorUnit::SetupViewMonstor(int model_no, float *position, int event_flag, const enemies::EnemySpawn *spawn) {
     // A kind the floor never loaded holds the last floor's model and script, in an arena since reset: retail's lists
     // never ask for one, but a pack's can (docs/ENEMIES.md), with an empty list on a built floor or a story floor's
     // list shorter than its script's slots. The monster is left out rather than run.
@@ -2719,6 +2863,13 @@ int CMonstorUnit::SetupViewMonstor(int model_no, float *position, int event_flag
     MonsterCombatAfterSetup(*this, current_monster);
     script_state[current_monster] = 0;
     alive_count++;
+
+    // vanilla:enemy.spawn: the stats handlers changed from the kind's, over whatever its program 1 set; then its after handlers.
+    if (spawn != nullptr) {
+        ApplySpawnStats(monster[current_monster], model[model_no], *spawn);
+        enemies::MonsterWasSpawned(*spawn);
+    }
+
     return 1;
 }
 

@@ -1794,10 +1794,18 @@ int PresetSmallItemNo_Get(int map_no, int floor_no, int special, int small) {
     return DrawCandidate(candidates, map_no);
 }
 
-int SearchiDoPutArea(MAPPARTS *cells, int x, int y, int width, int height, float *pos) {
-    using Quad = std::array<std::array<float, 3>, 4>;
+namespace {
 
-    auto                  quads = std::make_unique<Quad[]>(kMaxPutQuads);
+/** A placement box SearchiDoPutArea gathers: its four corners in the world. */
+using PutQuad = std::array<std::array<float, 3>, 4>;
+
+/**
+ * Gathers the placement boxes of a rectangular group of cells into quads (at most kMaxPutQuads), as SearchiDoPutArea always has;
+ * returns how many. Draws no random numbers.
+ */
+int GatherPutQuads(MAPPARTS *cells, int x, int y, int width, int height, PutQuad *quads) {
+    using Quad = PutQuad;
+
     std::array<float, 4>  px{};
     std::array<float, 4>  py{};
     std::array<float, 4>  pz{};
@@ -1862,27 +1870,60 @@ int SearchiDoPutArea(MAPPARTS *cells, int x, int y, int width, int height, float
         }
     }
 
-    const Quad &quad = quads[RandBelow(static_cast<float>(count))];
-    float       max_x = quad[0][0];
-    float       min_x = max_x;
-    float       max_z = quad[0][2];
-    float       min_z = max_z;
+    return count;
+}
+
+/** A placement box's extent on the ground, as SearchiDoPutArea draws a place within it. */
+struct PutBounds {
+    float min_x;
+    float max_x;
+    float min_z;
+    float max_z;
+};
+
+PutBounds BoundsOf(const PutQuad &quad) {
+    PutBounds bounds{.min_x = quad[0][0], .max_x = quad[0][0], .min_z = quad[0][2], .max_z = quad[0][2]};
 
     for (int corner = 1; corner < 4; corner++) {
-        min_x = std::min(min_x, quad[corner][0]);
-        max_x = std::max(max_x, quad[corner][0]);
-
-        min_z = std::min(min_z, quad[corner][2]);
-        max_z = std::max(max_z, quad[corner][2]);
+        bounds.min_x = std::min(bounds.min_x, quad[corner][0]);
+        bounds.max_x = std::max(bounds.max_x, quad[corner][0]);
+        bounds.min_z = std::min(bounds.min_z, quad[corner][2]);
+        bounds.max_z = std::max(bounds.max_z, quad[corner][2]);
     }
 
-    const float span_x = max_x - min_x;
-    const float span_z = max_z - min_z;
-    pos[0] = min_x + ScaledRand(span_x);
+    return bounds;
+}
+
+} // namespace
+
+int SearchiDoPutArea(MAPPARTS *cells, int x, int y, int width, int height, float *pos) {
+    auto      quads = std::make_unique<PutQuad[]>(kMaxPutQuads);
+    const int count = GatherPutQuads(cells, x, y, width, height, quads.get());
+
+    const PutQuad  &quad = quads[RandBelow(static_cast<float>(count))];
+    const PutBounds bounds = BoundsOf(quad);
+    const float     span_x = bounds.max_x - bounds.min_x;
+    const float     span_z = bounds.max_z - bounds.min_z;
+    pos[0] = bounds.min_x + ScaledRand(span_x);
     pos[1] = quad[0][1];
-    pos[2] = min_z + ScaledRand(span_z);
+    pos[2] = bounds.min_z + ScaledRand(span_z);
     pos[3] = 1.0f;
     return count;
+}
+
+bool OnPutArea(MAPPARTS *cells, int x, int y, int width, int height, const float *pos, float rise) {
+    auto      quads = std::make_unique<PutQuad[]>(kMaxPutQuads);
+    const int count = GatherPutQuads(cells, x, y, width, height, quads.get());
+
+    for (int i = 0; i < count; i++) {
+        const PutBounds bounds = BoundsOf(quads[i]);
+
+        if (pos[0] >= bounds.min_x && pos[0] <= bounds.max_x && pos[2] >= bounds.min_z && pos[2] <= bounds.max_z && std::fabs(pos[1] - quads[i][0][1]) <= rise) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /**

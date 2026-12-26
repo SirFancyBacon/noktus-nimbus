@@ -106,6 +106,9 @@ builds the same rooms and stairs on each, as the layout doesn't read the floor's
 finished floors through `vanilla:dungeon.floor_generated`. Story floors and boss floors are built from fixed maps and reach
 neither.
 
+Once a floor is built (`_SET_RANDOM_MAP`), the floor's program places its monsters (`_LOAD_MONSTOR`), and each monster it places
+reaches `vanilla:enemy.spawn`.
+
 ## Events
 
 Changes to how a dungeon's events play, each off unless `gameplay/dungeon/rules.json` turns it on, so

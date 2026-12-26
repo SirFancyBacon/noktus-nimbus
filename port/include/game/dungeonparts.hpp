@@ -297,6 +297,12 @@ extern ITEM_FREE_AREA *ItemFreeAreaAll[7];
 int SearchiDoPutArea(MAPPARTS *cells, int x, int y, int width, int height, float *pos);
 
 /**
+ * Whether a position lies in one of the placement boxes SearchiDoPutArea would draw a place from in the same cells (within a box's
+ * extent on the ground, its height within rise of the box's), drawing no random numbers. The port's.
+ */
+bool OnPutArea(MAPPARTS *cells, int x, int y, int width, int height, const float *pos, float rise);
+
+/**
  * Selects the atla identifiers that appear on a floor.
  */
 int BtAtraFloorCyoice(int map_no, int floor_no, int *atra_no);

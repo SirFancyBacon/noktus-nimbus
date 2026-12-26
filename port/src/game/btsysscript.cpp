@@ -29,6 +29,7 @@
 #include "editloop.hpp"
 #include "editloop3.hpp"
 #include "editpartsinfo.hpp"
+#include "enemies/hooks.hpp"
 #include "frame.hpp"
 #include "item/host.hpp"
 #include "itembombeffect.hpp"
@@ -618,7 +619,9 @@ int _SET_EVENT_SW(RS_STACKDATA *stack, int /*argument_count*/) {
 int _SET_MONSTOR_ID(RS_STACKDATA *stack, int argument_count) {
     int   model_no = GetStackInt(stack++);
     int   event_flag = -1;
-    float pos[3];
+    // Retail leaves the position unset where the program gives none (one or two arguments); the port starts it at 0 rather than
+    // reading what the stack held. Of the monsters placed so, only the Ice Queen's program 1 was checked to place itself.
+    float pos[3] = {};
 
     if (argument_count == 2 && GetStackInt(stack++)) {
         BtLoadMonstor(0);
@@ -650,7 +653,15 @@ int _SET_MONSTOR_ID(RS_STACKDATA *stack, int argument_count) {
         }
     }
 
-    NowMonstorUnit->SetupViewMonstor(model_no, pos, event_flag);
+    // vanilla:enemy.spawn: a program's spawn, its position the program's where it gave one.
+    enemies::EnemySpawn spawn;
+    const bool          given = argument_count == 5 || argument_count == 6;
+    const SpawnAsked    answer = enemies::EnemySpawnHook().Active() ? NowMonstorUnit->AskSpawn(enemies::SpawnSource::Script, NowDngMap, model_no, pos, given, event_flag, 0, spawn) : SpawnAsked::NotAsked;
+
+    if (answer != SpawnAsked::Cancelled) {
+        NowMonstorUnit->SetupViewMonstor(model_no, pos, event_flag, answer == SpawnAsked::GoesAhead ? &spawn : nullptr);
+    }
+
     return 1;
 }
 

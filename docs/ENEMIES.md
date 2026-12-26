@@ -29,6 +29,8 @@ What a pack can't do, or must take care with:
 - **A built floor with an empty list** has no monsters.
 - **The models share one arena:** nine large species can overrun it, which stops the game with the arena's message.
 - **Bosses and their parts** load as any species, but they need their own floor's script and map to work.
+- **A monster at a time** isn't a list's: a handler of `vanilla:enemy.spawn` (docs/HOOKS.md) may change a spawn's
+  species to another of the floor's loaded kinds, its place and its stats, or cancel it, but adds no species to a floor.
 
 It is read as the item documents are (docs/ITEM_FRAMEWORK.md, "Datapacks"), with a copy as compiled tracked in
 `port/gameplay/enemies/floors.json`. Each pack's `floors.patch.json` (kind `enemy_floors_patch`) then applies over

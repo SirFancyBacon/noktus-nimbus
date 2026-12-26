@@ -13,6 +13,11 @@ namespace dc::ui::node {
 class ScreenValues;
 }
 
+namespace dc::enemies {
+enum class SpawnSource;
+struct EnemySpawn;
+} // namespace dc::enemies
+
 namespace dc::game {
 
 /**
@@ -59,6 +64,15 @@ enum MonsterFamily {
 // clang-format on
 
 class CDungeonMap;
+
+/**
+ * What CMonstorUnit::AskSpawn did with a spawn (the port's).
+ */
+enum class SpawnAsked {
+    NotAsked,  /**< It didn't ask: SetupViewMonstor will leave the monster out (a kind not loaded, no free place). */
+    GoesAhead, /**< Asked, and it goes ahead: the spawn it filled is what SetupViewMonstor applies. */
+    Cancelled, /**< Asked, and a handler cancelled it. */
+};
 
 /**
  * Records what one monster of the floor is doing.
@@ -361,13 +375,21 @@ public:
     int CheckEventFlag2();
 
     /**
-     * Places monsters on the floor, apart from the others.
+     * Places monsters on the floor, apart from the others. source (the port's) is what places them, for vanilla:enemy.spawn.
      *
      * @mangled ArrangementPos__12CMonstorUnitFP11CDungeonMapiii
      * @address 0x1D7FC0
      * @size 0x398
      */
-    void ArrangementPos(CDungeonMap *map, int count, int model_no, int unused);
+    void ArrangementPos(CDungeonMap *map, int count, int model_no, int unused, enemies::SpawnSource source);
+
+    /**
+     * Asks vanilla:enemy.spawn's before handlers (the port's; only while the hook has handlers) about a monster of the floor's kind
+     * model_no about to be placed at position (given: whether the game gave one) on map, with remaining placements still to come.
+     * Where it goes ahead, model_no and position are as the handlers left them and spawn is filled with what SetupViewMonstor
+     * applies; spawn is filled whenever it asked.
+     */
+    SpawnAsked AskSpawn(enemies::SpawnSource source, CDungeonMap *map, int &model_no, float *position, bool given, int event_flag, int remaining, enemies::EnemySpawn &spawn);
 
     /**
      * Starts a timed status on every monster of the floor.
@@ -519,16 +541,23 @@ public:
     int SetupBaseModel(int slot, int model_no, int texture_block, CDataAlloc2<1> *alloc);
 
     /**
-     * Puts a loaded monster model on the floor at a position.
+     * Puts a loaded monster model on the floor at a position. spawn (the port's): what vanilla:enemy.spawn's before handlers left
+     * (AskSpawn), whose stats are applied once its program 1 has run, and after handlers then hear it; null without handlers.
      *
      * @mangled SetupViewMonstor__12CMonstorUnitFiPfi
      * @address 0x1E02B0
      * @size 0x138C
      */
-    int SetupViewMonstor(int model_no, float *position, int event_flag);
+    int SetupViewMonstor(int model_no, float *position, int event_flag, const enemies::EnemySpawn *spawn = nullptr);
 };
 
 STATIC_ASSERT(sizeof(CMonstorUnit) == 0x60750);
+
+/**
+ * vanilla:enemy.spawn's stats on a monster just placed of a kind (the port's): each of the four the spawn holds other than the
+ * kind's is written (max_hp with its HP), the rest left as its program 1 left them.
+ */
+void ApplySpawnStats(MONSTOR &placed, const MONSTOR_MODEL &kind, const enemies::EnemySpawn &spawn);
 
 /**
  * Animation frame and phase of one rendered bee.

@@ -3,7 +3,9 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstdlib>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -17,12 +19,15 @@
 #include "dun/gameloop.hpp"
 #include "dungeon/hooks.hpp"
 #include "dungeonmap.hpp"
+#include "dungeonparts.hpp"
+#include "enemies/hooks.hpp"
 #include "enemies/species.hpp"
 #include "hooks/hooks.hpp"
 #include "item/framework.hpp"
 #include "item/hooks.hpp"
 #include "item/host.hpp"
 #include "itemdata.hpp"
+#include "monstorunit.hpp"
 #include "platform/datapacks.hpp"
 #include "platform/mod_report.hpp"
 #include "quest/documents.hpp"
@@ -514,14 +519,19 @@ TEST_F(HookRules, AnEventTakesNoRules) {
                                                            {"if",   {{"item", "vanilla:bread"}} },
                                                            {"set",  {{"item", "vanilla:cheese"}}}
     }));
+    Write("a", "hooks/a.tough.json", Rule("a:tough", {
+                                                         {"hook",     "vanilla:enemy.spawn"},
+                                                         {"multiply", {{"max_hp", 2}}      }
+    }));
     Load({"a"});
-    ASSERT_EQ(Problems().size(), 4u);
+    ASSERT_EQ(Problems().size(), 5u);
     for (const mod_report::Entry &problem : Problems()) {
         EXPECT_NE(problem.message.find("is an event, and rules adjust only value hooks"), std::string::npos) << problem.message;
     }
     EXPECT_FALSE(combat::MonsterKilledHook().Active());
     EXPECT_FALSE(item::ItemPickupHook().Active());
     EXPECT_FALSE(item::ItemUseHook().Active());
+    EXPECT_FALSE(enemies::EnemySpawnHook().Active());
 }
 
 TEST_F(HookRules, AQuestCountsTheKillsItAsksFor) {
@@ -1221,6 +1231,363 @@ TEST_F(HookRules, ARuleChangesTheHitsOnThePlayer) {
     EXPECT_EQ(hit(0, -1, PlayerHitSource::Other, 2, true, false, 5), 0) << "a bomb's guarded hit stays 0";
     EXPECT_EQ(hit(3, -1, PlayerHitSource::Other, 2, false, true, 50), 1) << "Ruby, half her HP";
     EXPECT_EQ(hit(0, -1, PlayerHitSource::Other, 2, false, true, 50), 50) << "not Ruby";
+}
+
+namespace {
+
+// A floor's loaded kinds for the spawn tests: two ordinary monsters, a King Mimic and a boss.
+constexpr int kSkeleton = 10;
+constexpr int kBat = 11;
+constexpr int kKingMimic = 163;
+constexpr int kBoss = 76;
+
+const std::vector<enemies::SpawnKind> &SpawnKinds() {
+    static const std::vector<enemies::SpawnKind> kinds = {
+        {.species = kSkeleton, .repeats = true, .max_hp = 100, .defense = 5, .reward_exp = 10, .reward_money = 20},
+        {.species = kBat, .repeats = true, .max_hp = 200, .defense = 8, .reward_exp = 15, .reward_money = 30},
+        {.species = kKingMimic, .max_hp = 900, .defense = 20, .reward_exp = 50, .reward_money = 300},
+        {.species = kBoss, .boss = true, .max_hp = 5000, .defense = 40, .reward_exp = 0, .reward_money = 0},
+    };
+    return kinds;
+}
+
+// Ground from 0 to 1,000 in x and z, 0 to 10 high.
+bool OnTestGround(float x, float y, float z) {
+    return x >= 0.0f && x < 1000.0f && z >= 0.0f && z < 1000.0f && y >= 0.0f && y <= 10.0f;
+}
+
+enemies::SpawnFloor SpawnFloorOf(int placed, int needed) {
+    return {.kinds = SpawnKinds(), .placed = placed, .needed = needed, .stands = OnTestGround};
+}
+
+// A random floor's spawn of the kind at index, as the game builds it.
+enemies::EnemySpawn GameSpawn(int kind, enemies::SpawnSource source = enemies::SpawnSource::Floor) {
+    const enemies::SpawnKind &of = SpawnKinds()[static_cast<std::size_t>(kind)];
+    return {.dungeon = game::DUNGEON_DIVINE_BEAST_CAVE,
+            .floor = 3,
+            .source = source,
+            .slot = 2,
+            .kind = kind,
+            .species = of.species,
+            .drawn_species = of.species,
+            .x = 100.0f,
+            .y = 4.0f,
+            .z = 200.0f,
+            .max_hp = of.max_hp,
+            .defense = of.defense,
+            .reward_exp = of.reward_exp,
+            .reward_money = of.reward_money,
+            .remaining = 10};
+}
+
+struct SpawnHookCleared {
+    SpawnHookCleared() = default;
+    SpawnHookCleared(const SpawnHookCleared &) = delete;
+    SpawnHookCleared &operator=(const SpawnHookCleared &) = delete;
+
+    ~SpawnHookCleared() {
+        enemies::EnemySpawnHook().Clear();
+        mod_report::Clear();
+    }
+};
+
+} // namespace
+
+TEST(Hooks, EnemySpawnGoesAheadUnlessTheLastWordCancels) {
+    mod_report::Clear();
+    hooks::Event<enemies::EnemySpawn> &hook = enemies::EnemySpawnHook();
+    ASSERT_FALSE(hook.Active()) << "no handler: the one branch";
+    const SpawnHookCleared cleared;
+
+    std::vector<std::string> heard;
+    hook.AddBefore(
+        [&heard](enemies::EnemySpawn &spawn) {
+            heard.push_back(std::format("first {} {} {}", spawn.can_cancel, spawn.can_change, spawn.can_move));
+            spawn.cancelled = true;
+            spawn.max_hp = 150;
+            // Not outputs: the game keeps its own.
+            spawn.slot = 9;
+            spawn.event_flag = 4;
+            spawn.remaining = 0;
+        },
+        5, "first");
+    hook.AddBefore([](enemies::EnemySpawn &) { throw std::runtime_error("broken"); }, 3, "broken");
+    hook.AddAfter([&heard](const enemies::EnemySpawn &spawn) { heard.push_back(std::format("after {} slot {}", spawn.max_hp, spawn.slot)); }, 0, "after");
+    hook.AddCancelled([&heard](const enemies::EnemySpawn &spawn) { heard.push_back(std::format("cancelled {} slot {}", spawn.max_hp, spawn.slot)); }, 0, "cancelled");
+    ASSERT_TRUE(hook.Active());
+
+    // Cancelled: the cancelled handlers hear it as the game has it, with the checked stats; the after ones don't.
+    enemies::EnemySpawn spawn = GameSpawn(0);
+    EXPECT_FALSE(enemies::SpawnGoesAhead(spawn, SpawnFloorOf(4, 2)));
+    EXPECT_TRUE(spawn.cancelled);
+    EXPECT_EQ(heard, (std::vector<std::string>{"first true true true", "cancelled 150 slot 2"}));
+    EXPECT_EQ(spawn.event_flag, -1);
+    EXPECT_EQ(spawn.remaining, 10);
+    ASSERT_EQ(Problems().size(), 1u) << "the broken handler is switched off and reported";
+    EXPECT_NE(Problems()[0].message.find("broken"), std::string::npos);
+
+    // A later handler may undo the cancel: it goes ahead, and the after handlers hear it once it stands on the floor.
+    heard.clear();
+    hook.AddBefore([](enemies::EnemySpawn &spawn) { spawn.cancelled = false; }, -1, "undo");
+    spawn = GameSpawn(0);
+    EXPECT_TRUE(enemies::SpawnGoesAhead(spawn, SpawnFloorOf(4, 2)));
+    EXPECT_FALSE(spawn.cancelled);
+    EXPECT_EQ(spawn.max_hp, 150);
+    enemies::MonsterWasSpawned(spawn);
+    EXPECT_EQ(heard, (std::vector<std::string>{"first true true true", "after 150 slot 2"}));
+    hook.Clear();
+    EXPECT_FALSE(hook.Active());
+}
+
+TEST(Hooks, ASpawnsSpeciesStaysAmongTheFloorsKinds) {
+    const enemies::SpawnFloor floor = SpawnFloorOf(0, 0);
+    const auto                to = [&floor](const enemies::EnemySpawn &game, int species) {
+        enemies::EnemySpawn told = game;
+        told.species = species;
+        return enemies::Checked(game, told, floor);
+    };
+    enemies::EnemySpawn game = GameSpawn(0);
+    game.can_change = true;
+
+    // Another ordinary kind of the floor: its kind and its stats follow.
+    const enemies::EnemySpawn bat = to(game, kBat);
+    EXPECT_EQ(bat.species, kBat);
+    EXPECT_EQ(bat.kind, 1);
+    EXPECT_EQ(bat.max_hp, 200);
+    EXPECT_EQ(bat.defense, 8);
+    EXPECT_EQ(bat.reward_exp, 15);
+    EXPECT_EQ(bat.reward_money, 30);
+    EXPECT_EQ(bat.drawn_species, kSkeleton);
+
+    // A species the floor didn't load, a boss, a King Mimic: the game's stays.
+    EXPECT_EQ(to(game, 12).species, kSkeleton);
+    EXPECT_EQ(to(game, -1).species, kSkeleton);
+    EXPECT_EQ(to(game, kBoss).species, kSkeleton);
+    EXPECT_EQ(to(game, kKingMimic).species, kSkeleton);
+    EXPECT_EQ(to(game, kKingMimic).max_hp, 100);
+    // Nor does a boss become another.
+    EXPECT_EQ(to(GameSpawn(3), kSkeleton).species, kBoss);
+    // A King Mimic may become an ordinary monster.
+    EXPECT_EQ(to(GameSpawn(2), kBat).species, kBat);
+    EXPECT_FALSE(enemies::SpeciesChangeAllowed(SpawnKinds()[0], SpawnKinds()[1], enemies::SpawnSource::Script));
+    EXPECT_TRUE(enemies::SpeciesChangeAllowed(SpawnKinds()[0], SpawnKinds()[1], enemies::SpawnSource::Debug));
+    EXPECT_EQ(enemies::KindOf(SpawnKinds(), kKingMimic), 2);
+    EXPECT_EQ(enemies::KindOf(SpawnKinds(), 12), -1);
+
+    // A stat a handler changed stands over the new kind's; the rest are the new kind's.
+    enemies::EnemySpawn told = game;
+    told.species = kBat;
+    told.reward_money = 999;
+    const enemies::EnemySpawn rich_bat = enemies::Checked(game, told, floor);
+    EXPECT_EQ(rich_bat.reward_money, 999);
+    EXPECT_EQ(rich_bat.max_hp, 200);
+}
+
+TEST(Hooks, ASpawnsStatsAndPlaceAreKeptInRange) {
+    const enemies::SpawnFloor floor = SpawnFloorOf(0, 0);
+    enemies::EnemySpawn       game = GameSpawn(0);
+
+    enemies::EnemySpawn told = game;
+    told.max_hp = 0;
+    told.defense = 40000;
+    told.reward_exp = -3;
+    told.reward_money = 70000;
+    enemies::EnemySpawn checked = enemies::Checked(game, told, floor);
+    EXPECT_EQ(checked.max_hp, 1);
+    EXPECT_EQ(checked.defense, 32767);
+    EXPECT_EQ(checked.reward_exp, 0);
+    EXPECT_EQ(checked.reward_money, 65535) << "the wallet's most";
+    told.max_hp = 2'000'000;
+    EXPECT_EQ(enemies::Checked(game, told, floor).max_hp, 1'000'000);
+
+    // A position on the floor's ground moves it; one off it, or not a number, leaves the game's.
+    told = game;
+    told.x = 500.0f;
+    told.y = 9.0f;
+    told.z = 600.0f;
+    checked = enemies::Checked(game, told, floor);
+    EXPECT_EQ(checked.x, 500.0f);
+    EXPECT_EQ(checked.y, 9.0f);
+    EXPECT_EQ(checked.z, 600.0f);
+    told.x = 1500.0f;
+    EXPECT_EQ(enemies::Checked(game, told, floor).x, 100.0f);
+    told.x = 500.0f;
+    told.y = 50.0f;
+    EXPECT_EQ(enemies::Checked(game, told, floor).x, 100.0f) << "off the ground";
+    told.y = 9.0f;
+    told.x = std::numeric_limits<float>::quiet_NaN();
+    EXPECT_EQ(enemies::Checked(game, told, floor).x, 100.0f);
+    told.x = 500.0f;
+    told.y = std::numeric_limits<float>::infinity();
+    EXPECT_EQ(enemies::Checked(game, told, floor).y, 4.0f);
+
+    // A spawn that can't move (one given no position, a program's, a boss) keeps its place.
+    told = game;
+    told.x = 500.0f;
+    game.has_position = false;
+    EXPECT_EQ(enemies::Checked(game, told, floor).x, 100.0f);
+    enemies::EnemySpawn unplaced = GameSpawn(0, enemies::SpawnSource::Script);
+    unplaced.has_position = false;
+    EXPECT_FALSE(enemies::MoveAllowed(unplaced, SpawnKinds()[0]));
+    EXPECT_FALSE(enemies::MoveAllowed(GameSpawn(3), SpawnKinds()[3]));
+    EXPECT_TRUE(enemies::MoveAllowed(GameSpawn(0, enemies::SpawnSource::BackFloor), SpawnKinds()[0]));
+}
+
+TEST(Hooks, ACancelKeepsTheFloorsCarriers) {
+    using game::DUNGEON_DIVINE_BEAST_CAVE;
+    using game::DUNGEON_SHIPWRECK;
+    using game::DUNGEON_WISE_OWL_FOREST;
+    EXPECT_EQ(enemies::CarriersNeeded(DUNGEON_DIVINE_BEAST_CAVE, 2, false), 2);
+    EXPECT_EQ(enemies::CarriersNeeded(DUNGEON_WISE_OWL_FOREST, 2, false), 3) << "a key each for three";
+    EXPECT_EQ(enemies::CarriersNeeded(DUNGEON_WISE_OWL_FOREST, 2, true), 0) << "a back floor gets no key";
+    EXPECT_EQ(enemies::CarriersNeeded(DUNGEON_SHIPWRECK, 16, false), 0) << "nor the Shipwreck's 17th floor";
+    EXPECT_EQ(enemies::CarriersNeeded(DUNGEON_SHIPWRECK, 15, false), 2);
+    EXPECT_EQ(enemies::FloorKeys(DUNGEON_WISE_OWL_FOREST, 2, false), 3);
+    EXPECT_EQ(enemies::FloorKeys(DUNGEON_DIVINE_BEAST_CAVE, 2, false), 1);
+    EXPECT_EQ(enemies::FloorKeys(DUNGEON_SHIPWRECK, 16, false), 0);
+
+    using enemies::CancelRefusal;
+    // Placed so far and still to come, without this one, must keep the carriers.
+    enemies::EnemySpawn spawn = GameSpawn(0);
+    spawn.remaining = 1;
+    EXPECT_EQ(enemies::WhyNoCancel(spawn, SpawnFloorOf(1, 2)), CancelRefusal::None);
+    EXPECT_EQ(enemies::WhyNoCancel(spawn, SpawnFloorOf(0, 2)), CancelRefusal::Carriers);
+    EXPECT_EQ(enemies::WhyNoCancel(spawn, SpawnFloorOf(1, 3)), CancelRefusal::Carriers) << "the forest's three";
+    EXPECT_EQ(enemies::WhyNoCancel(spawn, SpawnFloorOf(2, 3)), CancelRefusal::None);
+    spawn.remaining = 0;
+    EXPECT_EQ(enemies::WhyNoCancel(spawn, SpawnFloorOf(0, 0)), CancelRefusal::None) << "a back floor's last";
+
+    // Refused, the cancel is ignored: the monster is placed, and the refusal said once.
+    const SpawnHookCleared cleared;
+    mod_report::Clear();
+    enemies::EnemySpawnHook().AddBefore([](enemies::EnemySpawn &spawn) { spawn.cancelled = true; }, 0, "cancel");
+    int heard = 0;
+    enemies::EnemySpawnHook().AddCancelled([&heard](const enemies::EnemySpawn &) { heard++; }, 0, "cancelled");
+    for (int i = 0; i < 2; i++) {
+        spawn = GameSpawn(0);
+        spawn.remaining = 0;
+        EXPECT_TRUE(enemies::SpawnGoesAhead(spawn, SpawnFloorOf(1, 2)));
+        EXPECT_FALSE(spawn.can_cancel);
+        EXPECT_FALSE(spawn.cancelled);
+    }
+    EXPECT_EQ(heard, 0);
+    ASSERT_EQ(Problems().size(), 1u);
+    EXPECT_TRUE(Problems()[0].message.contains("the floor keeps at least 2 monsters, for its key")) << Problems()[0].message;
+    // With one more to come, it stands.
+    spawn = GameSpawn(0);
+    spawn.remaining = 1;
+    EXPECT_FALSE(enemies::SpawnGoesAhead(spawn, SpawnFloorOf(1, 2)));
+    EXPECT_EQ(heard, 1);
+}
+
+TEST(Hooks, AStorySpawnCantBeCancelledOrChanged) {
+    const SpawnHookCleared cleared;
+    mod_report::Clear();
+    enemies::EnemySpawnHook().AddBefore(
+        [](enemies::EnemySpawn &spawn) {
+            spawn.cancelled = true;
+            spawn.species = kBat;
+            spawn.x = 500.0f;
+            spawn.defense = 99;
+        },
+        0, "everything");
+
+    // A program's spawn: only its stats change.
+    enemies::EnemySpawn spawn = GameSpawn(0, enemies::SpawnSource::Script);
+    spawn.remaining = 0;
+    EXPECT_TRUE(enemies::SpawnGoesAhead(spawn, SpawnFloorOf(5, 2)));
+    EXPECT_FALSE(spawn.can_cancel);
+    EXPECT_FALSE(spawn.can_change);
+    EXPECT_FALSE(spawn.can_move);
+    EXPECT_EQ(spawn.species, kSkeleton);
+    EXPECT_EQ(spawn.x, 100.0f);
+    EXPECT_EQ(spawn.defense, 99);
+
+    // A monster whose death runs a program, from anywhere.
+    spawn = GameSpawn(0, enemies::SpawnSource::Debug);
+    spawn.event_flag = 197;
+    EXPECT_EQ(enemies::WhyNoCancel(spawn, SpawnFloorOf(5, 2)), enemies::CancelRefusal::Story);
+
+    // A boss on a random floor's list: neither cancelled, changed nor moved; its stats change.
+    spawn = GameSpawn(3);
+    EXPECT_TRUE(enemies::SpawnGoesAhead(spawn, SpawnFloorOf(5, 2)));
+    EXPECT_EQ(spawn.species, kBoss);
+    EXPECT_EQ(spawn.x, 100.0f);
+    EXPECT_EQ(spawn.defense, 99);
+
+    ASSERT_EQ(Problems().size(), 2u) << "each refusal's reason said once";
+    EXPECT_TRUE(Problems()[0].message.contains("a dungeon's program places"));
+    EXPECT_TRUE(Problems()[1].message.contains("a boss"));
+}
+
+TEST(Hooks, AMovedSpawnStandsOnlyInThePlacementBoxes) {
+    const int saved_map = game::selectMapNo;
+
+    struct Restored {
+        int map;
+
+        ~Restored() { game::selectMapNo = map; }
+    } restored{saved_map};
+
+    // One cell with a part the Divine Beast Cave puts things on.
+    game::selectMapNo = game::DUNGEON_DIVINE_BEAST_CAVE;
+    std::array<game::MAPPARTS, 400> cells{};
+    for (game::MAPPARTS &cell : cells) {
+        cell.parts_no = -1;
+    }
+    cells[(5 * 20) + 5].parts_no = game::ItemFreeAreaAll[game::DUNGEON_DIVINE_BEAST_CAVE][0].parts_no;
+
+    // Every place the game draws there passes; its height off, or a place away from the cell, doesn't.
+    std::srand(11);
+    for (int i = 0; i < 50; i++) {
+        sceVu0FVECTOR position{};
+        ASSERT_GT(game::SearchiDoPutArea(cells.data(), 0, 0, 20, 20, position), 0);
+        EXPECT_TRUE(game::OnPutArea(cells.data(), 0, 0, 20, 20, position, 0.0f));
+        position[1] += 5.0f;
+        EXPECT_FALSE(game::OnPutArea(cells.data(), 0, 0, 20, 20, position, 1.0f));
+        position[1] -= 5.0f;
+        position[0] += 1000.0f;
+        EXPECT_FALSE(game::OnPutArea(cells.data(), 0, 0, 20, 20, position, 1.0f));
+    }
+
+    // It draws no random numbers.
+    const float at[4] = {800.0f, 0.0f, 800.0f, 1.0f};
+    std::srand(5);
+    (void) game::OnPutArea(cells.data(), 0, 0, 20, 20, at, 1.0f);
+    const int after = std::rand();
+    std::srand(5);
+    EXPECT_EQ(after, std::rand());
+}
+
+TEST(Hooks, ASpawnsStatsAreWrittenOnlyWhereTheyDifferFromItsKinds) {
+    game::MONSTOR_MODEL kind{};
+    kind.max_hp = 100;
+    kind.defense = 5;
+    kind.exp = 10;
+    kind.money = 20;
+    // As its program 1 might have left it.
+    game::MONSTOR placed{};
+    placed.max_hp = 120;
+    placed.hp = 90;
+    placed.defense = 6;
+    placed.exp = 11;
+    placed.money = 21;
+
+    enemies::EnemySpawn spawn{.max_hp = 100, .defense = 5, .reward_exp = 10, .reward_money = 20};
+    game::ApplySpawnStats(placed, kind, spawn);
+    EXPECT_EQ(placed.max_hp, 120) << "the kind's: left as it was";
+    EXPECT_EQ(placed.hp, 90);
+    EXPECT_EQ(placed.defense, 6);
+    EXPECT_EQ(placed.exp, 11);
+    EXPECT_EQ(placed.money, 21);
+
+    spawn.max_hp = 300;
+    spawn.reward_money = 70;
+    game::ApplySpawnStats(placed, kind, spawn);
+    EXPECT_EQ(placed.max_hp, 300);
+    EXPECT_EQ(placed.hp, 300);
+    EXPECT_EQ(placed.defense, 6);
+    EXPECT_EQ(placed.money, 70);
 }
 
 } // namespace dc::test

@@ -40,6 +40,11 @@ void MonsterCombatReleased(int monster);
 int MonsterCombatSpecies(int monster);
 
 /**
+ * The species table entry the floor's kind `slot` (0 to 8) was loaded from, or -1.
+ */
+int MonsterCombatKindSpecies(int slot);
+
+/**
  * The other end of monster `monster`'s body slot `slot` where it's a capsule (docs/COMBAT_ACTIONS.md, "Capsules") placed since it filled
  * the slot, or none (a sphere, or a capsule not yet drawn, which tests as the sphere at its point).
  */

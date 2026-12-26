@@ -47,7 +47,8 @@ one naming a value hook whose value is neither a number nor an ID (a shop's list
   an item is only set, to an item's ID or `none`; an ID nothing loaded has refuses the rule (it would have nothing to drop).
 - **`priority`**: -1000 to 1000, 0 if left out. Rules run highest first, then in the packs' load order.
 - **Checked by the game afterwards**: each hook says what it keeps in range (`monster_damage` never below 0; a number that isn't one
-  leaves the game's; `player_damage` whole, 0 to 32,767; `enemy.drops` keeps the money to the wallet's 0 to 65,535).
+  leaves the game's; `player_damage` whole, 0 to 32,767; `enemy.drops` keeps the money to the wallet's 0 to 65,535; `enemy.spawn`
+  keeps its species among the floor's loaded kinds and its stats in range).
 - A rule that can't be used (no such hook, a field the hook can't match on or let change, a tag where the field takes none, a rule
   changing nothing, a `vanilla:` ID, a file not named for its ID) is reported and left out. A later pack's file of the same rule
   replaces an earlier pack's.
@@ -71,6 +72,7 @@ it came in. `tools/datapacks/hooks.json` is that file, kept in step by a test; t
 | `vanilla:dungeon.chest_fill` | value | each treasure box the game fills on a random floor (`CDungeonMap::buildEventData`), after all its draws and before it's set down | `dungeon`, `floor`, `side` (`front` or `back`), `index` (the box's place among the floor's, from 0), `size_roll` (0 to 100), `size` (`small` or `large`), `source` (`drawn`, or `given`: the Map and the Magical Crystal), `item` (an item's ID, or a tag), `trap` (0 none, 1 to 5) | `item` (any item; never none), `trap` (0 to 5) |
 | `vanilla:dungeon.floor_generated` | event, a notice | a random floor and its back floor built (`BtCleatRandomMap`), each told once, the floor first | `dungeon`, `floor`, `side` (`front` or `back`), `seed`, `rooms`, `boxes`, `atla`, `gate_key` (the item that opens its gate) | none |
 | `vanilla:enemy.drops` | value | a death of a monster that can drop, after all the game's drop rolls and before anything is placed (`CMonstorUnit::Step`) | `slot`, `species`, `character` (who the game credits with the kill: `toan` to `osmond`, or `item`), `weapon`, `drop` (what the game dropped: `none`, `key`, `rare`, `attachment`, `money`), `rare_roll`, `attachment_roll`, `attachment_pick_roll`, `money_roll` (0 to 100; -1 for a roll the game didn't make), `item` (an item's ID, a tag, or `none`), `money` | `item` (any item, or `none`), `money` (rounded, 0 to 65,535) |
+| `vanilla:enemy.spawn` | event, cancellable | a monster about to be placed on a dungeon floor: the floor's random monsters as it starts (`CMonstorUnit::ArrangementPos`), the back floor's and the new ones on coming back up, the debug menu's, and those a dungeon's program places (`_SET_MONSTOR_ID`); after the game has drawn its place and kind, before it takes its place; after handlers hear it once it stands on the floor | `dungeon`, `floor` (from 1), `side` (`front` or `back`), `source` (`floor`, `back_floor`, `floor_return`, `script`, `debug`), `slot` (the place it will take, 0 to 15), `species`, `drawn_species` (the game's), `event_flag` (the program its death runs; -1 none), `has_position` (whether the game gave one), `x`, `y`, `z`, `max_hp`, `defense`, `reward_exp`, `reward_money`, `can_cancel`, `can_change`, `can_move` (what the game allows, below), `remaining` (placements still to come in the same placing) | before: `species` (another of the floor's loaded kinds), `x`, `y`, `z` (where the game itself could place a monster), `max_hp` (1 to 1,000,000), `defense` and `reward_exp` (0 to 32,767), `reward_money` (0 to 65,535) |
 | `vanilla:item.pickup` | event, cancellable | an item about to come into the bag from the world: one lying on a dungeon floor, one stolen from a monster, a dungeon's treasure box, a town's item box; after the game's room check; after handlers hear it once it's in the bag | `source` (`floor`, `stolen`, `chest`, `town_box`), `item`, `count` (1; a town box's own count), `dungeon` (`none` in a town), `floor` (from 1; 0 in a town), `side` (`front` or `back`), `size` (a box's, `small` or `large`; `small` for the rest), `character` (`toan` to `osmond`), `roll` (a steal's, 0 to 99; -1 for the rest), `volume` (the attachment value the game rolled, 1 to 3, as after handlers hear it; -1 before and for an item that rolls none) | before: `item`, an item that fits (below); never none |
 | `vanilla:item.use` | event, cancellable | an item about to be used, once the game has found it would do something: on a character from the item menu (`ItemUseFunc`), Repair Powder or Powerup Powder on a weapon from the item menu, the weapon menu or a board, or eaten, drunk, thrown or a repair from a dungeon quick slot; after handlers hear it once its item is spent | `item`, `source` (`menu` or `quick_slot`), `action` (`use`, `eat`, `drink`, `repair`, `throw`, `level_up`), `character` (whom it's used on, a powder's weapon's owner, or who uses a quick slot: `toan` to `osmond`), `target` (`character` or `weapon`), `weapon` (the weapon, as it was before the use; `none` for the rest), `place` (`town` or `dungeon`) | none: before handlers may only cancel |
 | `vanilla:item.use_amount` | value | each amount an item gives as it's used on a character from the item menu (`ItemUseFunc`) or eaten or drunk from a dungeon quick slot (`usedActiveItem`), after the game's amount and before it's applied | `item` (its ID, or a tag), `source` (`menu` or `quick_slot`), `effect` (`heal`, `water`, `max_hp`, `max_water`, `defense`, `bag`), `character` (`toan` to `osmond`), `now` (what it adds to, before), `most` (the game's cap on the result; -1 none), `roll` (the favourite food's draw; -1 for the rest), `amount` | `amount`, rounded, of the game's sign and range (below) |
@@ -125,6 +127,37 @@ drops before this, and isn't the hook's. `character` is the game's record of the
 the floor (one of 16), which it never clears, across floors, dungeons and loads: a poison kill keeps an earlier kill's record
 (Toan's where no blow has killed there yet), and an attachment drops only where that record is a thrown item's. `weapon` is that character's weapon as the death ends, not
 necessarily the blow's.
+
+`enemy.spawn` notes: the game draws first. A random monster's place takes three random numbers and its kind one, and the hook
+comes once every draw for it is made; a handler draws nothing, and a cancel counts as placed, so nothing more is drawn for that
+monster. Nothing of it is then placed (no place among the floor's monsters, no death program, no drops, no treasure box for a
+mimic), and the next monster takes the place it would have had. Every later placement tests its distance from the monsters
+already standing, so a cancel or a move changes how many numbers the monsters after it draw: the floor is then a modded one,
+the same each time for the same handlers. So does a species change to or from Haley Holey, whose program 1 draws a number.
+A species change could also change how many numbers the game draws giving out the floor's key, were the two kinds' drops
+different; but every kind a species may change to or from drops, in the game's monster table. A species change is kept only
+to another of the kinds the floor loaded (a pack adds a species to a floor through its list, docs/ENEMIES.md), never to or from
+a monster that can't be locked on to (the bosses, their parts, the Wine Keg, Gacious), and never to a King Mimic, which a floor
+places once. The new kind's stats come with it once every before handler has run, but for any of the four a handler changed:
+the handlers after one that changes the species still see the drawn kind's stats, so a handler that changes the species
+should set the stats it wants too. A move is kept only where the game itself could place a monster: in the floor's placement
+boxes (the free areas of its parts that the game draws a monster's place from), with `y` within 1 of their ground, and clear
+of treasure boxes, Atla, trap circles and the monsters already standing, as the game tests its own places; so a monster can't
+be put in a wall or off the ground, where it could carry the floor's key out of reach. Stats are applied after the monster's
+program 1 has run, and only those that differ from its kind's; no program 1 of the game's sets them, as far as checked (each
+program 1's operations read, the dinosaurs' one call deep; not run). A cancel is refused, and the monster placed, where
+`can_cancel` says so: a monster a dungeon's program places (a story or boss fight, whose story waits on it dying, and which may
+place by slot), one whose death runs a program, one that can't be locked on to, and one that would leave a front floor too few
+monsters for its key: 2, or 3 in the Wise Owl Forest, which gives three keys, counting the monsters placed so far and those
+still to come (a back floor and the Shipwreck's 17th floor get no key, and need none). That count takes every placement still
+to come as placed, which the game's own placing may still fail; should a floor be left fewer monsters than keys to give, the
+game gives out as many as there are monsters, where the game would look for more for ever (its own floors never come to that).
+A refused cancel is said once in the mod report for each reason. A program's spawn and a boss allow only their stats to
+change: `can_change` and `can_move` are false. After handlers hear the spawn's own values: a program's spawn given no place
+has `x`, `y` and `z` 0, though its program 1 has placed the monster by then, and the stats are the spawn's, not anything its
+program 1 may have set since. The after half comes while the floor is still being placed, before the game gives one monster
+the floor's key, so an after handler can't tell which carries it. Nothing a handler does is saved. A handler mustn't place,
+damage or remove monsters from inside the hook.
 
 `chest_fill` notes: the game draws each box's size (a roll of 88 or more, from the third box on, gives a large one), then its
 item from the floor's list for that size (docs/DUNGEON.md, "Loot"), then a large box's trap; the floor's first two boxes are
