@@ -17,6 +17,22 @@
       "takes": "(token: number)"
     },
     {
+      "name": "hooks.add",
+      "permission": "game.read",
+      "phase": "any",
+      "returns": "number",
+      "summary": "Takes part in a hook's decision: calls a function with the hook's fields as the game decides, keeping the outputs it changes; returns a token.",
+      "takes": "(hook: string, handler: (fields: {[string]: any}) -> (), options: {priority: number?}?)"
+    },
+    {
+      "name": "hooks.remove",
+      "permission": "game.read",
+      "phase": "any",
+      "returns": "true",
+      "summary": "Takes away a handler game.hooks.add added.",
+      "takes": "(token: number)"
+    },
+    {
       "name": "runtime.wait",
       "permission": "game.read",
       "phase": "any",

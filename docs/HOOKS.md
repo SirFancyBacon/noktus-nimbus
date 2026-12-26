@@ -19,9 +19,10 @@ A hook is one of two kinds, after Jeffie's proposals 01 and 02:
 Two things of proposal 02 aren't here yet: a reason given with a cancel, and the list of who changed an event that its after
 handlers would see. A before handler changes only what its event lets it; the rest of what it sees stays the game's.
 
-Handlers of value hooks come from a pack's `hook_rule` documents: a fixed adjustment, no script. Events take handlers from the
-game's own code (a quest's counters) and, once scripting is in, from scripts; a rule naming an event is refused, and so is
-one naming a value hook whose value is neither a number nor an ID (a shop's list of goods), which takes handlers as events do.
+Handlers of value hooks come from a pack's `hook_rule` documents (a fixed adjustment, no script) and from scripts
+(`game.hooks.add`, docs/SCRIPTING.md, "Hooks"), every value hook but `shop.stock`. Events take handlers from the game's own code (a
+quest's counters), and scripts hear them as events once they've happened; a rule naming an event is refused, and so is one naming a
+value hook whose value is neither a number nor an ID (a shop's list of goods), which takes handlers as events do.
 
 ## Rules
 
@@ -40,7 +41,7 @@ one naming a value hook whose value is neither a number nor an ID (a shop's list
   never holds (`"Toan"`, `"cold"`, an item that isn't a weapon, a species the game lacks: packs add none) refuses the rule; an
   item field that may hold no item takes `none`; an
   item ID nothing loaded has is said and left out, so a rule can name another pack's items, and one left with no value at all is
-  refused. Numbers (a monster's `hp`, a roll) aren't matched on: they're for the game's own handlers and, once scripting is in, scripts.
+  refused. Numbers (a monster's `hp`, a roll) aren't matched on: they're for the game's own handlers and scripts.
   An ID-like number is the exception (a villager, a message): it's matched as a whole number, or a list of them, in its range,
   and a rule only sets it, to a whole number it may hold, never multiplying or adding to it.
 - **`condition`**: a condition in the quests' vocabulary (docs/DOCUMENTS.md, "Conditions"), checked each time the hook runs. (A

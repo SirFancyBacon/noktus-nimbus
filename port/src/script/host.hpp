@@ -80,6 +80,8 @@ struct Limits {
     int           overruns = 3;            /**< A pack whose scripts are stopped for running past their time this many times... */
     std::uint64_t overrun_ticks = 600;     /**< ...within this many ticks is suspended for the session. */
     std::size_t   queued = 4096;           /**< Handlers waiting for a pack's turn, past which more of its events are dropped. */
+    double        hook_ms = 2.0;           /**< A hook handler's time, each call: the game waits on its answer. */
+    double        hook_tick_ms = 8.0;      /**< A pack's hook handlers' time together, a tick: past it, they're skipped until the next. */
 };
 
 /** Where a script's print goes: by default the log, as "luau: <pack>: <text>". */

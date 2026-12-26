@@ -1,0 +1,374 @@
+#include <gtest/gtest.h>
+
+#include <format>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "dungeon/hooks.hpp"
+#include "hooks/hooks.hpp"
+#include "platform/mod_report.hpp"
+#include "quest/framework.hpp"
+#include "script/host.hpp"
+#include "script/state.hpp"
+#include "tests/stub_game.hpp"
+
+// Scripts' handlers on hooks (game.hooks.add; docs/SCRIPTING.md, "Hooks"): run at once as the game decides, the outputs they leave checked
+// as a rule's changes are.
+namespace dc::test {
+
+namespace {
+
+using namespace std::string_literals;
+
+struct Hit {
+    std::string species = "vanilla:dran";
+    double      damage = 10.0;
+    std::string item = "vanilla:bread";
+};
+
+std::vector<hooks::FieldAccess<Hit>> HitFields() {
+    const auto fits = [](const std::string &value) {
+        return value == "vanilla:bread" || value == "vanilla:cheese" || value == "none" ? hooks::Fit::Fits
+               : value.starts_with("vanilla:")                                          ? hooks::Fit::Unknown
+                                                                                        : hooks::Fit::Wrong;
+    };
+    return {
+        {.field = {.name = "species", .type = "species"}, .text = [](const Hit &hit) { return hit.species; }},
+        {.field = {.name = "damage", .type = "number"},
+         .number = [](const Hit &hit) { return hit.damage; },
+         .set = [](Hit &hit, double value) { hit.damage = value; }},
+        {.field = {.name = "item", .type = "item"},
+         .text = [](const Hit &hit) { return hit.item; },
+         .fits = fits,
+         .set_id = [](Hit &hit, const std::string &value) { hit.item = value; }},
+    };
+}
+
+hooks::Declaration HitDeclared() {
+    return {
+        .id = "test:script_hit",
+        .kind = hooks::Kind::Value,
+        .input = {{.name = "species", .type = "species"}, {.name = "damage", .type = "number"}, {.name = "item", .type = "item"}},
+        .output = {{.name = "damage", .type = "number"}, {.name = "item", .type = "item"}}
+    };
+}
+
+struct Plain {};
+
+class ScriptHooks : public ::testing::Test {
+protected:
+    StubGame            game;
+    hooks::Point<Hit>   hook{HitDeclared(), HitFields()};
+    hooks::Event<Plain> event{
+        hooks::Declaration{.id = "test:script_event", .kind = hooks::Kind::Event, .cancellable = true}
+    };
+    std::vector<std::string> printed;
+    std::function<void()>    on_print;
+    script::Host             host{Limits(), [this](std::string_view pack, std::string_view text) {
+                          printed.push_back(std::format("{}: {}", pack, text));
+                          if (on_print) {
+                              on_print();
+                          }
+                                  }};
+
+    static script::Limits Limits() {
+        script::Limits limits;
+        limits.pack_ms = 60000.0;
+        limits.total_ms = 60000.0;
+        limits.start_ms = 60000.0;
+        limits.hook_ms = 20.0;
+        limits.hook_tick_ms = 60000.0;
+        return limits;
+    }
+
+    void SetUp() override {
+        platform::mod_report::Clear();
+        quest::SetGame(&game);
+        script::LoadStateChunk(nullptr);
+    }
+
+    void TearDown() override {
+        script::CloseStores();
+        quest::SetGame(nullptr);
+        platform::mod_report::Clear();
+    }
+
+    void Add(std::string_view pack, std::string_view source) {
+        ASSERT_TRUE(host.AddPack(pack, std::format("{}/scripts/main.luau", pack), source, pack)) << platform::mod_report::Entries().back().message;
+    }
+
+    Hit Run(Hit hit = {}) {
+        hook.Run(hit);
+        return hit;
+    }
+
+    [[nodiscard]] bool Reported(std::string_view part) const {
+        return std::ranges::any_of(platform::mod_report::Entries(), [part](const platform::mod_report::Entry &entry) { return entry.message.contains(part); });
+    }
+};
+
+} // namespace
+
+TEST_F(ScriptHooks, AHandlerSeesTheFieldsAndChangesTheOutputs) {
+    Add("a", R"(
+        game.hooks.add("test:script_hit", function(hit)
+            print(hit.species, hit.damage, hit.item)
+            hit.damage = hit.damage * 2
+            if hit.species == "vanilla:dran" then hit.item = "vanilla:cheese" end
+            hit.species = "vanilla:other" -- an input: left as the game's
+        end)
+    )");
+    const Hit hit = Run();
+    EXPECT_EQ(hit.damage, 20.0);
+    EXPECT_EQ(hit.item, "vanilla:cheese");
+    EXPECT_EQ(hit.species, "vanilla:dran");
+    ASSERT_EQ(printed.size(), 1u);
+    EXPECT_EQ(printed[0], "a: vanilla:dran\t10\tvanilla:bread");
+}
+
+TEST_F(ScriptHooks, HandlersRunByPriorityThenOrderWithTheGamesOwn) {
+    hook.Add([](Hit &hit) { hit.damage += 1; }, 0, "game");
+    Add("a", R"(
+        game.hooks.add("test:script_hit", function(hit) hit.damage = hit.damage * 10 end, {priority = 5})
+        game.hooks.add("test:script_hit", function(hit) hit.damage = hit.damage - 3 end, {priority = -5})
+    )");
+    Add("b", R"(game.hooks.add("test:script_hit", function(hit) hit.damage = hit.damage / 2 end, {priority = 5}))");
+    EXPECT_EQ(Run().damage, (((10.0 * 10) / 2) + 1) - 3);
+}
+
+TEST_F(ScriptHooks, AHandlerNeitherWaitsNorChangesTheSave) {
+    Add("a", R"(
+        game.hooks.add("test:script_hit", function(hit)
+            print(game.save.set("k", 1))
+            print(game.runtime.wait(1))
+            print(game.save.get("k"))
+            hit.damage = 1
+        end)
+    )");
+    EXPECT_EQ(Run().damage, 1.0);
+    ASSERT_EQ(printed.size(), 3u);
+    EXPECT_EQ(printed[0], "a: nil\tgame.save.set changes the save, which a hook's handler doesn't: the game is partway through deciding\tphase_violation");
+    EXPECT_EQ(printed[1], "a: nil\tgame.runtime.wait doesn't wait in a hook's handler: the game waits on its answer\tphase_violation");
+    EXPECT_EQ(printed[2], "a: nil") << "reads still work";
+}
+
+TEST_F(ScriptHooks, AHandlerThatFailsChangesNothingAndIsSwitchedOff) {
+    Add("a", R"(
+        local calls = 0
+        game.hooks.add("test:script_hit", function(hit)
+            calls += 1
+            print(calls)
+            hit.damage = 99
+            error("oops")
+        end)
+    )");
+    EXPECT_EQ(Run().damage, 10.0);
+    EXPECT_EQ(Run().damage, 10.0);
+    EXPECT_EQ(printed.size(), 1u) << "switched off after the first";
+    EXPECT_TRUE(Reported("oops"));
+    EXPECT_TRUE(Reported("its handler 1 on test:script_hit is switched off for the session"));
+    EXPECT_FALSE(hook.Active());
+}
+
+TEST_F(ScriptHooks, AnOutputOfTheWrongTypeChangesNothing) {
+    Add("a", R"(
+        game.hooks.add("test:script_hit", function(hit) hit.item = "vanilla:cheese"; hit.damage = "lots" end)
+    )");
+    const Hit hit = Run();
+    EXPECT_EQ(hit.damage, 10.0);
+    EXPECT_EQ(hit.item, "vanilla:bread") << "none of its outputs kept";
+    EXPECT_TRUE(Reported("on test:script_hit is switched off for the session: it left damage string, not a number"));
+    EXPECT_FALSE(hook.Active());
+}
+
+TEST_F(ScriptHooks, TheHookChecksWhatAHandlerLeaves) {
+    Add("a", R"(
+        game.hooks.add("test:script_hit", function(hit) hit.item = "vanilla:missing" end)
+        game.hooks.add("test:script_hit", function(hit) hit.damage = 0/0 end)
+        game.hooks.add("test:script_hit", function(hit) hit.item = "toan" end)
+    )");
+    const Hit hit = Run();
+    EXPECT_EQ(hit.item, "vanilla:bread");
+    EXPECT_EQ(hit.damage, 10.0);
+    EXPECT_TRUE(Reported("nothing loaded is vanilla:missing, so item can't be set to it"));
+    EXPECT_TRUE(Reported("damage was left a number that isn't one"));
+    EXPECT_TRUE(Reported("toan is not a value item holds"));
+    EXPECT_FALSE(hook.Active()) << "each switched off";
+}
+
+TEST_F(ScriptHooks, AHandlerPastItsTimeIsStoppedAndCountsAsAnOverrun) {
+    Add("a", R"(
+        local first = true
+        game.hooks.add("test:script_hit", function(hit)
+            hit.damage = 5
+            if first then first = false; while true do end end
+        end)
+    )");
+    EXPECT_EQ(Run().damage, 10.0) << "stopped: nothing kept";
+    EXPECT_TRUE(Reported("ran past its time as a hook's handler"));
+    EXPECT_TRUE(hook.Active()) << "kept: a stop for time is an overrun, not a failure";
+    EXPECT_EQ(Run().damage, 5.0);
+}
+
+TEST_F(ScriptHooks, APacksHookTimeEachTickIsBounded) {
+    script::Limits limits = Limits();
+    limits.hook_ms = 1000.0;
+    limits.hook_tick_ms = 8.0;
+    script::Host busy(limits, [](std::string_view, std::string_view) {});
+    ASSERT_TRUE(busy.AddPack("c", "c/scripts/main.luau", R"(
+        local calls = 0
+        game.hooks.add("test:script_hit", function(hit)
+            calls += 1
+            if calls == 1 then
+                local start = os.clock()
+                while os.clock() - start < 0.003 do end
+            elseif calls == 2 then
+                while true do end
+            end
+            hit.damage += 1
+        end)
+    )",
+                             "c"));
+    EXPECT_EQ(Run().damage, 11.0) << "3 ms of its 8";
+    EXPECT_EQ(Run().damage, 10.0) << "stopped where the tick's budget ran out";
+    EXPECT_EQ(Run().damage, 10.0) << "skipped: the tick's budget is spent";
+    EXPECT_TRUE(Reported("its hook handlers took their 8 ms of a tick, and the rest were skipped until the next"));
+    EXPECT_TRUE(busy.Running("c")) << "the budget running out is no overrun";
+    busy.Deliver();
+    EXPECT_EQ(Run().damage, 11.0) << "a new tick";
+}
+
+TEST_F(ScriptHooks, EachPackHasItsOwnHookTime) {
+    script::Limits limits = Limits();
+    limits.hook_ms = 1000.0;
+    limits.hook_tick_ms = 8.0;
+    script::Host two(limits, [](std::string_view, std::string_view) {});
+    ASSERT_TRUE(two.AddPack("c", "c/scripts/main.luau", R"(game.hooks.add("test:script_hit", function(hit) while true do end end, {priority = 1}))", "c"));
+    ASSERT_TRUE(two.AddPack("d", "d/scripts/main.luau", R"(game.hooks.add("test:script_hit", function(hit) hit.damage += 1 end))", "d"));
+    EXPECT_EQ(Run().damage, 11.0) << "c's time spent, d's not";
+    EXPECT_EQ(Run().damage, 11.0);
+}
+
+TEST_F(ScriptHooks, APackHoldsAtMost256HookHandlers) {
+    Add("a", R"(
+        for i = 1, 256 do assert(game.hooks.add("test:script_hit", function() end)) end
+        print(game.hooks.add("test:script_hit", function() end))
+    )");
+    ASSERT_EQ(printed.size(), 1u);
+    EXPECT_EQ(printed[0], "a: nil\ta pack may hold at most 256 hook handlers\tinvalid_argument");
+}
+
+TEST_F(ScriptHooks, ARealHookTakesAHandler) {
+    Add("a", R"(
+        game.hooks.add("vanilla:dungeon.floor_generating", function(floor)
+            print(floor.dungeon, floor.floor)
+            if floor.dungeon == "vanilla:divine_beast_cave" then floor.seed = 1234 end
+        end)
+    )");
+    dungeon::FloorGenerating floor{.dungeon = 0, .floor = 3, .seed = 77};
+    dungeon::FloorGeneratingHook().Run(floor);
+    EXPECT_EQ(floor.seed, 1234);
+    ASSERT_EQ(printed.size(), 1u);
+    EXPECT_EQ(printed[0], "a: vanilla:divine_beast_cave\t3");
+}
+
+TEST_F(ScriptHooks, OneBadOutputKeepsNoneOfThem) {
+    Add("a", R"(game.hooks.add("test:script_hit", function(hit) hit.item = "vanilla:cheese"; hit.damage = 0/0 end))");
+    const Hit hit = Run();
+    EXPECT_EQ(hit.item, "vanilla:bread");
+    EXPECT_EQ(hit.damage, 10.0);
+    EXPECT_TRUE(Reported("damage was left a number that isn't one"));
+}
+
+TEST_F(ScriptHooks, AHandlerTheHookRefusedIsGoneFromItsPack) {
+    Add("a", R"(
+        local token = game.hooks.add("test:script_hit", function(hit) hit.item = "toan" end)
+        game.events.subscribe("game.save.loaded", function() print(game.hooks.remove(token)) end)
+    )");
+    Run();
+    host.Post(script::Event::SaveLoaded, {});
+    host.Deliver();
+    ASSERT_EQ(printed.size(), 1u);
+    EXPECT_EQ(printed[0], "a: nil\tgame.hooks.remove takes a token the pack's game.hooks.add returned, not yet removed\tinvalid_argument");
+}
+
+TEST_F(ScriptHooks, AHandlerAddedByAHandlerJoinsTheNextRun) {
+    Add("a", R"(
+        local added = false
+        game.hooks.add("test:script_hit", function(hit)
+            hit.damage += 1
+            if not added then
+                added = true
+                game.hooks.add("test:script_hit", function(hit) hit.damage *= 2 end)
+            end
+        end)
+    )");
+    EXPECT_EQ(Run().damage, 11.0);
+    EXPECT_EQ(Run().damage, 22.0);
+}
+
+TEST_F(ScriptHooks, ARemovedHandlerHearsNothing) {
+    Add("a", R"(
+        local token = game.hooks.add("test:script_hit", function(hit) hit.damage = 1 end)
+        print(game.hooks.remove(token))
+        print(game.hooks.remove(token))
+    )");
+    EXPECT_EQ(Run().damage, 10.0);
+    ASSERT_EQ(printed.size(), 2u);
+    EXPECT_EQ(printed[0], "a: true");
+    EXPECT_EQ(printed[1], "a: nil\tgame.hooks.remove takes a token the pack's game.hooks.add returned, not yet removed\tinvalid_argument");
+    EXPECT_FALSE(hook.Active());
+}
+
+TEST_F(ScriptHooks, WhatAHookTakesIsChecked) {
+    Add("a", R"(
+        print(game.hooks.add("test:nothing", function() end))
+        print(game.hooks.add("test:script_event", function() end))
+        print(game.hooks.add("test:script_hit", 5))
+        print(game.hooks.add("test:script_hit", function() end, {priority = 1001}))
+        print(game.hooks.add("test:script_hit", function() end, {priority = 1.5}))
+        print(game.hooks.add("test:script_hit", function() end, {prio = 1}))
+    )");
+    ASSERT_EQ(printed.size(), 6u);
+    EXPECT_EQ(printed[0], "a: nil\tgame.hooks.add takes a hook's ID, as tools/datapacks/hooks.json lists them\tinvalid_argument");
+    EXPECT_EQ(printed[1], "a: nil\ttest:script_event takes no scripts' handlers yet: value hooks whose fields are numbers or text do\tinvalid_argument");
+    EXPECT_EQ(printed[2], "a: nil\tgame.hooks.add takes a function, called with the hook's fields\tinvalid_argument");
+    for (std::size_t i = 3; i < 6; i++) {
+        EXPECT_EQ(printed[i], "a: nil\tgame.hooks.add's options are {priority}, a whole number from -1000 to 1000\tinvalid_argument") << i;
+    }
+    EXPECT_FALSE(hook.Active());
+}
+
+TEST_F(ScriptHooks, AHookReachedInsideAScriptSkipsScriptsHandlers) {
+    Add("a", R"(game.hooks.add("test:script_hit", function(hit) hit.damage = 1 end))");
+    Hit inside;
+    on_print = [&] { hook.Run(inside); };
+    Add("b", R"(print("running"))");
+    EXPECT_EQ(inside.damage, 10.0) << "the VM runs one script at a time";
+    on_print = nullptr;
+    EXPECT_EQ(Run().damage, 1.0);
+}
+
+TEST_F(ScriptHooks, AStoppedHostsHandlersAreGone) {
+    {
+        script::Host other(Limits(), [](std::string_view, std::string_view) {});
+        ASSERT_TRUE(other.AddPack("c", "c/scripts/main.luau", R"(game.hooks.add("test:script_hit", function(hit) hit.damage = 3 end))", "c"));
+        EXPECT_EQ(Run().damage, 3.0);
+    }
+    EXPECT_FALSE(hook.Active());
+    EXPECT_EQ(Run().damage, 10.0);
+}
+
+TEST(ScriptHooksGame, EveryValueHookTakesScriptsButAList) {
+    for (const hooks::Hook *each : hooks::All()) {
+        const hooks::Declaration &declared = each->Declared();
+        if (!declared.id.starts_with("vanilla:")) {
+            continue;
+        }
+        const bool expected = declared.kind == hooks::Kind::Value && declared.id != "vanilla:shop.stock";
+        EXPECT_EQ(each->TakesScripts(), expected) << declared.id;
+    }
+}
+
+} // namespace dc::test

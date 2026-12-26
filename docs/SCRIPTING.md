@@ -3,8 +3,8 @@
 A pack can run its own code: Luau scripts (Luau 0.740, `port/src/script/`), on the game's tick, sandboxed, each pack within a
 budget of time and memory. Scripts subscribe to events, are attached to things (an item, a monster species, a dungeon, a town,
 a fish) whose events they hear on the thing's own instance, wait some ticks, and read and change the save through calls
-(`game.<domain>.<name>`), and keep state in the save. The hooks' script handlers come next (roadmap phase C), with more events
-and calls.
+(`game.<domain>.<name>`), keep state in the save, and take part in the game's decisions through hooks. Events' before handlers
+come next, with more events and calls.
 
 Every call and event is listed, with its arguments and result as Luau types, in `tools/datapacks/script_api.json`
 (`darkcloud --dump-script-api`), which a test keeps the build's.
@@ -212,6 +212,48 @@ return Bread
 A handler gets the event's payload, as a subscription does, in the attaching pack's turn and time; several scripts attached to
 one thing all hear it, in the packs' load order. An attached handler counts as a listener: the event's hook has its handler only
 while one is attached or subscribed. `tools/datapacks/script_api.json` lists the handlers with the calls and events.
+
+## Hooks
+
+A hook is a place where the game makes a decision (docs/HOOKS.md): a hit's damage, what a death drops, a box's item. A pack's
+`hook_rule` documents adjust one by a fixed rule; a script's handler can decide anything a rule can, with code:
+
+```lua
+-- Toan's hits on Dran do double damage once story flag 120 is set.
+game.hooks.add("vanilla:combat.monster_damage", function(hit)
+    if hit.species == "vanilla:dran" and hit.character == "toan" and game.world.story_flag_get({ id = 120 }).value then
+        hit.damage = hit.damage * 2
+    end
+end, { priority = 10 })
+```
+
+| Call | Does |
+|---|---|
+| `hooks.add(hook, handler, {priority}?)` | adds a handler on a hook, by its ID; returns a token. `priority`: -1000 to 1000, 0 if left out |
+| `hooks.remove(token)` | takes the handler away |
+
+- The handler is called at once, as the game decides, with a table of the hook's fields (docs/HOOKS.md lists each hook's): a
+  number, or text for words and IDs. What it leaves in the outputs is kept, checked as a rule's changes are (an ID nothing
+  loaded has, or a number that isn't one, switches the handler off); changing an input does nothing.
+- Handlers, scripts' and rules' alike, run highest priority first, then in the order added; each sees what the one before it
+  left. The game's own checks come after them all (each hook says what it keeps in range).
+- Every value hook takes scripts' handlers but `vanilla:shop.stock`, whose goods are a list; events don't yet.
+- The game waits on the handler, so it has 2 ms each call. It can't wait (`game.runtime.wait`) or change the save (calls that
+  do return `"phase_violation"`); it may read anything. On Windows a handler that runs on can take up to about 16 ms before
+  it's stopped.
+- A pack's hook handlers have 8 ms together each tick, a backstop against a stall: once that's spent, the pack's handlers are
+  skipped until the next tick, so the game decides without them, even partway through a run of decisions (a shop's board
+  priced, a floor's boxes filled: some with the pack's say, the rest without). A handler cut short as it runs out changes
+  nothing. That's reported, once a session, and counts no overrun.
+- A handler stopped for its 2 ms changes nothing and counts as an overrun (3 within 600 ticks suspends the pack). One that
+  raises an error, or leaves an output of the wrong type (text for a number) or one the hook refuses, changes nothing (none of
+  its outputs is kept), is reported and is switched off for the session.
+- A hook reached while a script runs (a call of a script's that leads the game to a decision) skips scripts' handlers: the VM
+  runs one script at a time. Rules and the game's own handlers still run, unless it's the hook already running (a handler
+  running its own hook again reaches no handler, as docs/HOOKS.md says).
+
+Jeffie's API has no handler of this kind: its `combat.register_formula` and `combat.register_player_formula` are declarative
+modifiers, which `hook_rule` documents are here, and `scripts.override` replaces a few of the game's own programs.
 
 ## Waiting
 

@@ -20,6 +20,7 @@
 #include <vector>
 
 #include "app/gameloop.hpp"
+#include "hooks/hooks.hpp"
 #include "noktus/pack_manifest.hpp"
 #include "platform/datapacks.hpp"
 #include "platform/hitches.hpp"
@@ -71,6 +72,10 @@ constexpr std::string_view kGame = "noktus-nimbus";
 // A pack's subscriptions to one event (as Jeffie's API allows), and to every name together.
 constexpr std::size_t kMostSubscriptions = 128;
 constexpr std::size_t kMostPackSubscriptions = 1024;
+// A pack's handlers on hooks (game.hooks.add), across every hook.
+constexpr std::size_t kMostHookHandlers = 256;
+// A hook handler's priority, as a hook_rule's.
+constexpr double kMostHookPriority = 1000.0;
 // The places a pack's errors are reported from, past which the rest aren't.
 constexpr std::size_t kMostReports = 32;
 // The longest wait, in ticks: a day at 60 a second.
@@ -168,6 +173,14 @@ struct Host::Impl {
         int   self;
     };
 
+    // A script's handler on a hook (game.hooks.add): the hook, the function, and the owner the hook knows it by.
+    struct HookHandler {
+        int          token;
+        hooks::Hook *hook;
+        int          function;
+        std::string  owner;
+    };
+
     struct Pack {
         std::string                          id;
         std::string                          chunk; // its main script, as messages name it
@@ -185,6 +198,9 @@ struct Host::Impl {
         std::size_t                          reports = 0;    // places its errors were reported from
         std::vector<Instance>                instances;      // its attached scripts' handlers
         std::vector<int>                     held;           // the things' selves, held while their instances are
+        std::vector<HookHandler>             hook_handlers;  // its handlers on hooks, by token (from next_token, as subscriptions)
+        double                               hook_spent_ms = 0.0;   // its hook handlers' time this tick (Limits::hook_tick_ms)
+        bool                                 hook_skipping = false; // their time this tick is spent: the rest skipped until the next
         std::unordered_map<std::string, int> scripts;        // its attached scripts' tables, by path: each run once, however many documents attach it
         // By event, each routing key ("<payload field>\n<thing's ID>") to the instances it reaches: one lookup a post.
         std::array<std::unordered_map<std::string, std::vector<std::size_t>>, static_cast<std::size_t>(Event::Count)> routes;
@@ -211,6 +227,7 @@ struct Host::Impl {
         Check         check = Check::None;
         std::string   why;            // a stop's message, decided once and raised at every safepoint after
         std::uint64_t wait_ticks = 0; // set by game.runtime.wait as it yields
+        bool          sync = false;   // a hook's handler, the game waiting on its answer: it can't wait, nor change the save
     };
 
     Limits                                                  limits;
@@ -231,6 +248,8 @@ struct Host::Impl {
     Attaching                                              *attaching_now = nullptr; // the attach running, the only one AttachBody serves: its top level may not subscribe
     std::size_t                                             collections = 0;         // full collections made for packs' memory
     Running                                                 running;
+    Stop                                                    last_stop = Stop::None; // how the last Run's script was stopped, if it was
+    std::string                                             last_error;             // and the error it raised, if it did
     std::set<std::string>                                   said; // the places errors were reported from, by pack
 
     Impl(Limits chosen, PrintSink sink) : limits(chosen), print(std::move(sink)), vm(chosen.total_bytes), watchdog(vm.State(), Interrupt) {
@@ -311,7 +330,7 @@ struct Host::Impl {
             }
         } else if (running.stop == Stop::None) {
             running.stop = Stop::Time;
-            running.why = "ran past the pack's time this tick";
+            running.why = running.sync ? "ran past its time as a hook's handler" : "ran past the pack's time this tick";
         }
         // Where the running function is (level 0 here, as the interrupt makes no call of its own), as an error raised by the script would say.
         lua_rawcheckstack(thread, 2); // at a safepoint the frame's top may be the stack's: room for the two pushes
@@ -412,6 +431,10 @@ struct Host::Impl {
     // the save while the player isn't walking freely, and one given what it doesn't take.
     static int Dispatch(lua_State *thread) {
         const auto *call = static_cast<const Call *>(lua_touserdata(thread, lua_upvalueindex(1)));
+        if (call->permission == Permission::Write && Of(thread).running.sync) {
+            return Fail(thread, std::format("game.{}.{} changes the save, which a hook's handler doesn't: the game is partway through deciding", call->domain, call->name),
+                        "phase_violation");
+        }
         if (call->phase == Phase::Play || call->phase == Phase::Free) {
             const quest::IGame *game = quest::Game();
             if (game == nullptr || !game->InPlay()) {
@@ -560,6 +583,9 @@ struct Host::Impl {
         if (!is_number || ticks != std::floor(ticks) || ticks < 1.0 || ticks > kMostWait) {
             return Fail(thread, std::format("game.runtime.wait takes a whole number of ticks, 1 to {}", static_cast<std::int64_t>(kMostWait)), "invalid_argument");
         }
+        if (host.running.sync) {
+            return Fail(thread, "game.runtime.wait doesn't wait in a hook's handler: the game waits on its answer", "phase_violation");
+        }
         if (thread != host.running.thread || lua_isyieldable(thread) == 0) {
             return Fail(thread, "game.runtime.wait waits only in the thread the game runs a handler or a main script in: not in a coroutine of the script's own, a "
                                 "metamethod or a library's callback",
@@ -567,6 +593,183 @@ struct Host::Impl {
         }
         host.running.wait_ticks = static_cast<std::uint64_t>(ticks);
         return lua_yield(thread, 0);
+    }
+
+    static int AddHook(lua_State *thread) {
+        Impl &host = Of(thread);
+        Pack *pack = host.running.pack;
+        if (pack == nullptr) {
+            luaL_error(thread, "game.hooks.add called with no pack's script running");
+        }
+        if (host.attaching_now != nullptr) {
+            return Fail(thread, "an attached script adds no hook handlers as it's attached", "phase_violation");
+        }
+        std::size_t       length = 0;
+        const char       *chars = lua_type(thread, 1) == LUA_TSTRING ? lua_tolstring(thread, 1, &length) : nullptr;
+        const std::string id = chars != nullptr ? std::string(chars, length) : std::string();
+        hooks::Hook      *hook = hooks::Find(id);
+        if (hook == nullptr) {
+            return Fail(thread, "game.hooks.add takes a hook's ID, as tools/datapacks/hooks.json lists them", "invalid_argument");
+        }
+        if (!hook->TakesScripts()) {
+            return Fail(thread, std::format("{} takes no scripts' handlers yet: value hooks whose fields are numbers or text do", id), "invalid_argument");
+        }
+        if (!lua_isfunction(thread, 2)) {
+            return Fail(thread, "game.hooks.add takes a function, called with the hook's fields", "invalid_argument");
+        }
+        double priority = 0.0;
+        if (!lua_isnoneornil(thread, 3)) {
+            bool fits = lua_istable(thread, 3);
+            if (fits) {
+                lua_pushnil(thread);
+                while (lua_next(thread, 3) != 0) {
+                    const bool known = lua_type(thread, -2) == LUA_TSTRING && std::string_view(lua_tostring(thread, -2)) == "priority";
+                    fits = fits && known && lua_type(thread, -1) == LUA_TNUMBER;
+                    lua_pop(thread, 1);
+                }
+                lua_rawgetfield(thread, 3, "priority");
+                priority = lua_isnumber(thread, -1) != 0 ? lua_tonumber(thread, -1) : 0.0;
+                lua_pop(thread, 1);
+            }
+            if (!fits || priority != std::floor(priority) || std::abs(priority) > kMostHookPriority) {
+                return Fail(thread, "game.hooks.add's options are {priority}, a whole number from -1000 to 1000", "invalid_argument");
+            }
+        }
+        if (pack->hook_handlers.size() >= kMostHookHandlers) {
+            return Fail(thread, std::format("a pack may hold at most {} hook handlers", kMostHookHandlers), "invalid_argument");
+        }
+        const int   token = pack->next_token++;
+        std::string owner = std::format("{} (hook handler {})", pack->file, token);
+        pack->hook_handlers.push_back({.token = token, .hook = hook, .function = lua_ref(thread, 2), .owner = owner});
+        hook->AddScript([&host, pack, token](std::vector<hooks::ScriptValue> &values) { host.RunHook(*pack, token, values); },
+                        [&host, pack, token](const std::string &why) { host.SwitchOff(*pack, token, why); }, static_cast<int>(priority), std::move(owner));
+        lua_pushinteger(thread, token);
+        return 1;
+    }
+
+    static int RemoveHook(lua_State *thread) {
+        Impl &host = Of(thread);
+        Pack *pack = host.running.pack;
+        if (pack == nullptr) {
+            luaL_error(thread, "game.hooks.remove called with no pack's script running");
+        }
+        const double number = lua_type(thread, 1) == LUA_TNUMBER ? lua_tonumber(thread, 1) : 0.0;
+        const auto   found = number == std::floor(number) && number >= 1.0 && number <= static_cast<double>(pack->next_token)
+                                 ? std::ranges::find(pack->hook_handlers, static_cast<int>(number), &HookHandler::token)
+                                 : pack->hook_handlers.end();
+        if (found == pack->hook_handlers.end()) {
+            return Fail(thread, "game.hooks.remove takes a token the pack's game.hooks.add returned, not yet removed", "invalid_argument");
+        }
+        host.DropHook(*pack, found);
+        lua_pushboolean(thread, 1);
+        return 1;
+    }
+
+    // A hook handler let go: the hook forgets it (once its run ends, if it's running), and its function goes.
+    void DropHook(Pack &pack, std::vector<HookHandler>::iterator handler) {
+        handler->hook->RemoveOwner(handler->owner);
+        lua_unref(vm.State(), handler->function);
+        pack.hook_handlers.erase(handler);
+    }
+
+    // A hook handler switched off for the session, said with why: found by its token, as a suspension during its run lets go of every
+    // handler the pack had.
+    void SwitchOff(Pack &pack, int token, std::string_view why) {
+        const auto handler = std::ranges::find(pack.hook_handlers, token, &HookHandler::token);
+        if (handler == pack.hook_handlers.end()) {
+            return;
+        }
+        Report(pack, std::format("{}: its handler {} on {} is switched off for the session: {}", pack.chunk, token, handler->hook->Declared().id, why), {}, true);
+        DropHook(pack, handler);
+    }
+
+    /**
+     * A hook's run reaching a script's handler: the fields as a table, the handler called on it at once (the game waits on it, within
+     * Limits::hook_ms and what's left of the pack's Limits::hook_tick_ms), and the outputs it left read back into values for the hook to
+     * check. Skipped inside another script's run (a call of a script's reaching a hook), as the VM runs one script at a time, and once the
+     * pack's hook time this tick is spent. A handler that fails or leaves an output of the wrong type changes nothing and is switched off;
+     * one stopped for its time changes nothing and counts as an overrun.
+     */
+    void RunHook(Pack &pack, int token, std::vector<hooks::ScriptValue> &values) {
+        const auto handler = std::ranges::find(pack.hook_handlers, token, &HookHandler::token);
+        if (handler == pack.hook_handlers.end() || !pack.on || running.pack != nullptr) {
+            return;
+        }
+        // The tick's budget is a backstop against a stall, not a handler's fault: spent, the pack's handlers are skipped for the tick
+        // (reported once a session), counting no overrun.
+        const double left_ms = limits.hook_tick_ms - pack.hook_spent_ms;
+        if (left_ms <= 0.0) {
+            if (!std::exchange(pack.hook_skipping, true)) {
+                Report(pack, std::format("{}: its hook handlers took their {} ms of a tick, and the rest were skipped until the next", pack.chunk, limits.hook_tick_ms),
+                       {}, true);
+            }
+            return;
+        }
+        const bool call_bound = limits.hook_ms <= left_ms;
+        const auto [thread, ref] = NewThread(pack);
+        lua_getref(thread, handler->function);
+        lua_createtable(thread, 0, static_cast<int>(values.size()));
+        for (const hooks::ScriptValue &value : values) {
+            lua_pushlstring(thread, value.name.data(), value.name.size());
+            if (value.text) {
+                lua_pushlstring(thread, value.word.data(), value.word.size());
+            } else {
+                lua_pushnumber(thread, value.number);
+            }
+            lua_rawset(thread, -3);
+        }
+        lua_pushvalue(thread, -1);
+        const int table = lua_ref(thread, -1);
+        lua_pop(thread, 1);
+        const Clock::time_point start = Clock::now();
+        watchdog.Arm(After(call_bound ? limits.hook_ms : left_ms));
+        const bool ran = Run(pack, thread, ref, 1, true);
+        watchdog.Disarm();
+        pack.hook_spent_ms += Ms(Clock::now() - start);
+        // The outputs it left, each of its field's type, kept only if all are.
+        std::optional<std::string>                              wrong;
+        std::vector<std::pair<std::size_t, hooks::ScriptValue>> left;
+        if (ran) {
+            lua_State *state = vm.State();
+            lua_getref(state, table);
+            for (std::size_t i = 0; i < values.size() && !wrong; i++) {
+                const hooks::ScriptValue &value = values[i];
+                if (!value.output) {
+                    continue;
+                }
+                lua_rawgetfield(state, -1, value.name.data());
+                if (value.text && lua_type(state, -1) == LUA_TSTRING) {
+                    std::size_t length = 0;
+                    const char *text = lua_tolstring(state, -1, &length);
+                    if (std::string_view(text, length) != value.word) {
+                        left.emplace_back(i, hooks::ScriptValue{.name = value.name, .text = true, .word = std::string(text, length), .output = true});
+                    }
+                } else if (!value.text && lua_type(state, -1) == LUA_TNUMBER) {
+                    if (const double number = lua_tonumber(state, -1); number != value.number) {
+                        left.emplace_back(i, hooks::ScriptValue{.name = value.name, .number = number, .output = true});
+                    }
+                } else {
+                    wrong = std::format("it left {} {}, not {}", value.name, luaL_typename(state, -1), value.text ? "text" : "a number");
+                }
+                lua_pop(state, 1);
+            }
+            lua_pop(state, 1);
+        }
+        lua_unref(vm.State(), table);
+        if (ran && !wrong) {
+            for (auto &[i, value] : left) {
+                values[i] = std::move(value);
+            }
+            return;
+        }
+        if (last_stop == Stop::Time) {
+            // The handler stays; an overrun only where its own time stopped it, not the tick's budget running out.
+            if (call_bound) {
+                Overran(pack);
+            }
+            return;
+        }
+        SwitchOff(pack, token, wrong ? *wrong : last_error);
     }
 
     // One more of an event's listeners (a subscription, an attached handler), and one fewer: the watcher hears the first and the last.
@@ -644,6 +847,9 @@ struct Host::Impl {
         for (auto &routes : pack.routes) {
             routes.clear();
         }
+        while (!pack.hook_handlers.empty()) {
+            DropHook(pack, pack.hook_handlers.begin());
+        }
         if (pack.thread_ref != LUA_NOREF) {
             lua_unref(vm.State(), pack.thread_ref);
             pack.thread_ref = LUA_NOREF;
@@ -682,9 +888,11 @@ struct Host::Impl {
      * with how it stopped: a wait keeps it until its tick, an error is reported, its time or memory overrun counted or the pack suspended. False
      * for an error.
      */
-    bool Run(Pack &pack, lua_State *thread, int ref, int arguments) {
+    bool Run(Pack &pack, lua_State *thread, int ref, int arguments, bool sync = false) {
+        last_stop = Stop::None;
+        last_error.clear();
         const Clock::time_point start = Clock::now();
-        running = {.pack = &pack, .thread = thread};
+        running = {.pack = &pack, .thread = thread, .sync = sync};
         vm.Arm(true);
         const int status = lua_resume(thread, nullptr, arguments);
         vm.Arm(false);
@@ -711,18 +919,23 @@ struct Host::Impl {
         }
         bool failed = status != LUA_OK;
         if (status == LUA_YIELD && ran.wait_ticks == 0) {
-            Report(pack, std::format("{}: a handler yielded other than by game.runtime.wait, and was stopped", pack.chunk));
+            last_error = std::format("{}: a handler yielded other than by game.runtime.wait, and was stopped", pack.chunk);
+            Report(pack, last_error);
         } else if (status != LUA_OK && status != LUA_YIELD) {
             const char *trace = lua_debugtrace(thread);
-            Report(pack, status == LUA_ERRMEM ? std::format("{}: the scripts ran out of memory", pack.chunk) : ErrorText(thread), trace != nullptr ? trace : "");
+            last_error = status == LUA_ERRMEM ? std::format("{}: the scripts ran out of memory", pack.chunk) : ErrorText(thread);
+            Report(pack, last_error, trace != nullptr ? trace : "");
         }
         lua_unref(vm.State(), ref);
+        last_stop = ran.stop;
         // A script that caught the stop in a pcall and ended has still run past its time or memory.
         if (ran.stop == Stop::Memory || status == LUA_ERRMEM) {
             Suspend(pack, "they ran out of memory");
             failed = true;
         } else if (ran.stop == Stop::Time) {
-            Overran(pack);
+            if (!sync) {
+                Overran(pack); // a hook's handler: RunHook decides
+            }
             failed = true;
         }
         if (Pack *heaviest = std::exchange(this->heaviest, nullptr); heaviest != nullptr && heaviest->on) {
@@ -1142,6 +1355,8 @@ struct Host::Impl {
         spent_ms = 0.0;
         for (const std::unique_ptr<Pack> &pack : packs) {
             pack->spent_ms = 0.0;
+            pack->hook_spent_ms = 0.0;
+            pack->hook_skipping = false;
         }
         // In load order; once every pack's time this tick is spent, those whose turn hasn't come wait, and the next tick starts with them.
         for (std::size_t n = 0; n < packs.size(); n++) {
@@ -1181,9 +1396,11 @@ std::string_view CallingPack(lua_State *thread) {
 
 std::span<const Call> RuntimeCalls() {
     static const std::array kCalls = {
-        Call{.domain = "events",  .name = "subscribe",   .summary = "Calls a function with an event's payload each time the event is sent; returns a token.", .takes = "(event: string, callback: (payload: {[string]: any}) -> ())", .returns = "number", .phase = Phase::Any, .function = Host::Impl::Subscribe,   .args = Args::Positional},
-        Call{.domain = "events",  .name = "unsubscribe", .summary = "Stops a subscription game.events.subscribe made.",                                       .takes = "(token: number)",                                             .returns = "true",   .phase = Phase::Any, .function = Host::Impl::Unsubscribe, .args = Args::Positional},
-        Call{.domain = "runtime", .name = "wait",        .summary = "Suspends the handler or main script for 1 to 5,184,000 ticks.",                          .takes = "(ticks: number)",                                             .returns = "()",     .phase = Phase::Any, .function = Host::Impl::Wait,        .args = Args::Positional},
+        Call{.domain = "events",  .name = "subscribe",   .summary = "Calls a function with an event's payload each time the event is sent; returns a token.",                                                         .takes = "(event: string, callback: (payload: {[string]: any}) -> ())",                             .returns = "number", .phase = Phase::Any, .function = Host::Impl::Subscribe,   .args = Args::Positional},
+        Call{.domain = "events",  .name = "unsubscribe", .summary = "Stops a subscription game.events.subscribe made.",                                                                                               .takes = "(token: number)",                                                                         .returns = "true",   .phase = Phase::Any, .function = Host::Impl::Unsubscribe, .args = Args::Positional},
+        Call{.domain = "hooks",   .name = "add",         .summary = "Takes part in a hook's decision: calls a function with the hook's fields as the game decides, keeping the outputs it changes; returns a token.", .takes = "(hook: string, handler: (fields: {[string]: any}) -> (), options: {priority: number?}?)", .returns = "number", .phase = Phase::Any, .function = Host::Impl::AddHook,     .args = Args::Positional},
+        Call{.domain = "hooks",   .name = "remove",      .summary = "Takes away a handler game.hooks.add added.",                                                                                                     .takes = "(token: number)",                                                                         .returns = "true",   .phase = Phase::Any, .function = Host::Impl::RemoveHook,  .args = Args::Positional},
+        Call{.domain = "runtime", .name = "wait",        .summary = "Suspends the handler or main script for 1 to 5,184,000 ticks.",                                                                                  .takes = "(ticks: number)",                                                                         .returns = "()",     .phase = Phase::Any, .function = Host::Impl::Wait,        .args = Args::Positional},
     };
     return kCalls;
 }

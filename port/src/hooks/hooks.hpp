@@ -90,6 +90,29 @@ enum class Fit {
 };
 
 /**
+ * One of a hook's fields as a script's handler sees it (script/host.cpp, game.hooks.add): a number, or text (a word or an ID), and whether
+ * the handler may change it. The hook's checks apply to what it leaves, as to a rule's changes. name views the field's own name, a whole
+ * std::string's: it ends in a zero byte.
+ */
+struct ScriptValue {
+    std::string_view name;
+    bool             text = false;
+    std::string      word;
+    double           number = 0.0;
+    bool             output = false;
+};
+
+/**
+ * A script's handler as a hook calls it: the fields, which it may change where they're outputs. It deals with its own failures.
+ */
+using ScriptHandler = std::function<void(std::vector<ScriptValue> &)>;
+
+/**
+ * Told when what a script's handler left fails the hook's checks: nothing it left was kept, and the handler's owner switches it off.
+ */
+using ScriptFailed = std::function<void(const std::string &why)>;
+
+/**
  * Said when a handler fails: it's switched off for the session and reported, never breaking the game.
  */
 void ReportFailure(std::string_view hook, std::string_view owner, std::string_view message);
@@ -141,6 +164,23 @@ public:
      * rather than words, IDs or tags.
      */
     [[nodiscard]] virtual bool TakesWholeNumbers(std::string_view field) const = 0;
+
+    /**
+     * Whether scripts' handlers can take part: a value hook whose every field is a number or text (not a list); events not yet.
+     */
+    [[nodiscard]] virtual bool TakesScripts() const { return false; }
+
+    /**
+     * Adds a script's handler, run by priority with the others: sees every field, and what it leaves of the outputs is set as a rule's
+     * change is, checked the same way, all of it or, where any fails (an ID that doesn't fit, a number that isn't one), none, failed told
+     * why. For a hook that TakesScripts; throws std::logic_error for another.
+     */
+    virtual void AddScript(ScriptHandler /*handler*/, ScriptFailed /*failed*/, int /*priority*/, std::string /*owner*/) {
+        throw std::logic_error(Declared().id + " takes no scripts' handlers");
+    }
+
+    /** Takes away every handler an owner added. */
+    virtual void RemoveOwner(std::string_view owner) = 0;
 
 private:
     Declaration declaration_;
@@ -383,10 +423,21 @@ public:
      */
     void Clear() { handlers_.Remove(false); }
 
-    /** Takes away every handler an owner added. */
-    void RemoveOwner(std::string_view owner) { handlers_.RemoveOwner(owner); }
+    void RemoveOwner(std::string_view owner) override { handlers_.RemoveOwner(owner); }
 
     void ClearRules() override { handlers_.Remove(true); }
+
+    [[nodiscard]] bool TakesScripts() const override {
+        return TakesRules() && std::ranges::all_of(fields_, [](const FieldAccess<Context> &access) { return access.set_id ? static_cast<bool>(access.text) : access.text || access.number; });
+    }
+
+    void AddScript(ScriptHandler handler, ScriptFailed failed, int priority, std::string owner) override {
+        if (!TakesScripts()) {
+            Hook::AddScript(std::move(handler), std::move(failed), priority, std::move(owner));
+        }
+        handlers_.Add([this, handler = std::move(handler), failed = std::move(failed)](Context &context) { RunScript(handler, failed, context); }, priority,
+                      std::move(owner));
+    }
 
     [[nodiscard]] std::optional<tags::Of> TagsOf(std::string_view field) const override {
         const FieldAccess<Context> *access = Access(field);
@@ -412,6 +463,64 @@ public:
     void AddRule(const Rule &rule) override { handlers_.Add(Compile(rule), rule.priority, rule.source, true); }
 
 private:
+    // A script's handler: every field as it sees it (an ID's or a word's text, else the number), then the outputs it changed, each checked
+    // as a rule's change is before any is set.
+    void RunScript(const ScriptHandler &handler, const ScriptFailed &failed, Context &context) const {
+        std::vector<ScriptValue> values;
+        values.reserve(fields_.size());
+        for (const FieldAccess<Context> &access : fields_) {
+            ScriptValue value{.name = access.field.name, .output = access.set || access.set_id};
+            if (access.number && !access.set_id) {
+                value.number = access.number(context);
+            } else {
+                value.text = true;
+                value.word = access.text(context);
+            }
+            values.push_back(std::move(value));
+        }
+        handler(values);
+        std::vector<std::size_t> changed;
+        for (std::size_t i = 0; i < fields_.size(); i++) {
+            const FieldAccess<Context> &access = fields_[i];
+            const ScriptValue          &value = values[i];
+            if (!value.output || (value.text ? value.word == access.text(context) : value.number == access.number(context))) {
+                continue;
+            }
+            if (std::optional<std::string> wrong = WrongScriptValue(access, value)) {
+                failed(*wrong);
+                return;
+            }
+            changed.push_back(i);
+        }
+        for (const std::size_t i : changed) {
+            if (fields_[i].set_id) {
+                fields_[i].set_id(context, values[i].word);
+            } else {
+                fields_[i].set(context, values[i].number);
+            }
+        }
+    }
+
+    // What's wrong with an output a script's handler left, by the checks a rule's change has, or nothing.
+    static std::optional<std::string> WrongScriptValue(const FieldAccess<Context> &access, const ScriptValue &value) {
+        if (access.set_id) {
+            const Fit fit = access.fits ? access.fits(value.word) : Fit::Fits;
+            if (fit == Fit::Unknown) {
+                return std::format("nothing loaded is {}, so {} can't be set to it", value.word, access.field.name);
+            }
+            return fit == Fit::Wrong ? std::optional(std::format("{} is not a value {} holds", value.word, access.field.name)) : std::nullopt;
+        }
+        if (!std::isfinite(value.number)) {
+            return access.field.name + " was left a number that isn't one";
+        }
+        constexpr double kMostWhole = 1e15;
+        if (access.whole_number && (std::trunc(value.number) != value.number || std::abs(value.number) > kMostWhole ||
+                                    (access.fits && access.fits(std::to_string(static_cast<long long>(value.number))) != Fit::Fits))) {
+            return std::format("{} is not a value {} holds", value.number, access.field.name);
+        }
+        return std::nullopt;
+    }
+
     const FieldAccess<Context> *Access(std::string_view name) const {
         const auto found = std::ranges::find(fields_, name, [](const FieldAccess<Context> &access) { return access.field.name; });
         return found != fields_.end() ? &*found : nullptr;
@@ -573,7 +682,7 @@ public:
     }
 
     /** Takes away every handler an owner added, of any half. */
-    void RemoveOwner(std::string_view owner) {
+    void RemoveOwner(std::string_view owner) override {
         before_.RemoveOwner(owner);
         after_.RemoveOwner(owner);
         cancelled_.RemoveOwner(owner);

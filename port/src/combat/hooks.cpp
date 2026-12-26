@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstddef>
 #include <functional>
+#include <limits>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -107,7 +108,10 @@ std::vector<hooks::FieldAccess<MonsterDamage>> MonsterDamageFields() {
         hooks::NumberField("max_hp", &MonsterDamage::max_hp),
         {.field = {.name = "damage", .type = "number"},
                                   .number = [](const MonsterDamage &hit) { return static_cast<double>(hit.damage); },
-                                  .set = [](MonsterDamage &hit, double value) { hit.damage = static_cast<float>(value); }},
+                                  .set = [](MonsterDamage &hit, double value) {
+                                      // Past a float's range the cast would be undefined: the largest float, which is still past any HP.
+                                      constexpr double kMost = std::numeric_limits<float>::max();
+                                      hit.damage = static_cast<float>(std::clamp(value, -kMost, kMost)); }},
     };
 }
 
