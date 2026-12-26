@@ -123,9 +123,12 @@ jobs:
           Copy-Item $env:VULKAN_RUNTIME/vulkan-1.dll port/build/windows
 
       # The renderer's cases run on Linux and macOS: this runner has a Vulkan loader but no driver, so the cases that
-      # need a device, labeled gpu (port/src/tests/CMakeLists.txt), cannot start here.
+      # need a device, labeled gpu (port/src/tests/CMakeLists.txt), cannot start here. Kazarov's MouseCapture cases need a
+      # desktop that keeps input focus on their window, which a hosted runner's desktop grants and takes away as it likes:
+      # they passed on 97c3674e and failed on bcc03f0a, nothing between them touching the mouse, the window or Kazarov.
+      # MouseCaptureState, which needs no window, still runs.
       - name: Test
-        run: ctest --test-dir port/build/windows --output-on-failure -j4 -LE gpu
+        run: ctest --test-dir port/build/windows --output-on-failure -j4 -LE gpu -E '^MouseCapture[.]'
 
       - name: Package the Windows build
         run: |
