@@ -77,6 +77,7 @@
 #include "save/extension.hpp"
 #include "save/save_slots.hpp"
 #include "savedata.hpp"
+#include "script/host.hpp"
 #include "shop/stock.hpp"
 #include "snd.hpp"
 #include "sound/soundtrack.hpp"
@@ -1086,6 +1087,8 @@ int RunGame([[maybe_unused]] int argc, [[maybe_unused]] char **argv) {
     data::pack_motions::Prepare();
     std::println(stderr, "documents: packs, strings and gameplay documents loaded in {:.1f} ms",
                  std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - documents_start).count());
+    // The packs' scripts, after the documents they read (docs/SCRIPTING.md); before the report, so what stopped one at start-up is in it.
+    script::Load();
     // For the launcher's Mods page: what the packs held that couldn't be used, and where two set the same thing.
     if (!platform::mod_report::Write(PathsSaveRoot() / "mod_report.json")) {
         std::println(stderr, "the mod report can't be written to the save folder");

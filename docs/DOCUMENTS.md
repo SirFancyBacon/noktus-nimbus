@@ -229,8 +229,9 @@ the data's path).
   picture two packs' documents stand models in for (docs/MODEL_FRAMEWORK.md, "Stand-ins"), where the later pack's keeps it. A
   pack changing the game's own data, or its own (one of its custom weapons' links, say), isn't a conflict.
 
-As the game starts it writes all of it (what it finds later in a run is in its log only), with the packs that weren't loaded ("Packs" above), to
-`mod_report.json` in the save folder, and the launcher's Mods page shows it from the last start:
+As the game starts it writes all of it, with the packs that weren't loaded ("Packs" above), to `mod_report.json` in the save folder, and
+again as it closes, with what it found during the run (a script's errors, docs/SCRIPTING.md; a hook's refusals, docs/HOOKS.md); the
+launcher's Mods page shows it from the last run:
 
 ```json
 {

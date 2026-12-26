@@ -1,0 +1,129 @@
+#pragma once
+
+/**
+ * @file
+ * The script host (docs/SCRIPTING.md; roadmap/MOD_API_LUAU.md, slice L2): packs' Luau scripts on the game's tick. Each pack's
+ * scripts/main.luau runs once at start-up, in the packs' load order, in a sandboxed thread of its own; it subscribes functions to events
+ * (game.events.subscribe), which the frameworks post as the tick runs and the host delivers once a tick, at its end (MGEndFrame), never
+ * between ticks. A handler or a main script may wait some ticks (game.runtime.wait). Each pack has a time budget a tick and a memory cap;
+ * a script error never stops the game: it is said in the log and, once for each place, in the mod report.
+ */
+
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <span>
+#include <string>
+#include <string_view>
+#include <variant>
+#include <vector>
+
+namespace dc::script {
+
+/** The events the game sends scripts. */
+enum class Event : std::uint8_t {
+    RuntimeStarted,  /**< game.runtime.started: every pack's main script has run; delivered on the first tick. */
+    RuntimeStopping, /**< game.runtime.stopping: the game is closing; delivered at once, the last thing scripts hear. */
+    Count,
+};
+
+struct EventInfo {
+    std::string_view name;  /**< As scripts subscribe to it: game.<area>.<event>. */
+    std::string_view alias; /**< The name Jeffie's API (pr16) gives it where that differs, which subscribes to it too; empty where none. */
+    std::string_view summary;
+};
+
+/** Every event the game sends, in Event's order. */
+std::span<const EventInfo> Events();
+
+/** A value of an event's payload. */
+using Value = std::variant<bool, std::int64_t, double, std::string>;
+
+/** One field of an event's payload: a script reads it as payload.<name>. */
+struct Field {
+    std::string name;
+    Value       value;
+};
+
+/** What scripts may take of the game's time and memory. */
+struct Limits {
+    double        pack_ms = 1.0;           /**< A pack's scripts' time a tick. */
+    double        total_ms = 4.0;          /**< Every pack's together, a tick: past it, the packs whose turn hasn't come wait for the next. */
+    double        start_ms = 50.0;         /**< A pack's main script's, as it runs at start-up. */
+    std::size_t   pack_bytes = 64 << 20;   /**< What a pack's scripts may hold, garbage collected before it's decided. */
+    std::size_t   total_bytes = 256 << 20; /**< What the VM may hold, the game's libraries and payloads too. */
+    int           overruns = 3;            /**< A pack whose scripts are stopped for running past their time this many times... */
+    std::uint64_t overrun_ticks = 600;     /**< ...within this many ticks is suspended for the session. */
+    std::size_t   queued = 4096;           /**< Handlers waiting for a pack's turn, past which more of its events are dropped. */
+};
+
+/** Where a script's print goes: by default the log, as "luau: <pack>: <text>". */
+using PrintSink = std::function<void(std::string_view pack, std::string_view text)>;
+
+class Host {
+public:
+    explicit Host(Limits limits = {}, PrintSink print = {});
+    ~Host();
+    Host(const Host &) = delete;
+    Host &operator=(const Host &) = delete;
+
+    /**
+     * Runs a pack's main script, source, named chunk in messages (its path as "<pack>/scripts/main.luau") and file in the mod report (as the
+     * log names the file). Packs are added in load order, which is the order their scripts run and hear each event in. False when the script
+     * didn't compile or stopped with an error: the pack's scripts stay off for the session, and what it had subscribed is dropped.
+     */
+    bool AddPack(std::string_view pack, std::string_view chunk, std::string_view source, std::string_view file);
+
+    /** Whether any script listens for an event: a framework builds the payload only then. */
+    [[nodiscard]] bool Listens(Event event) const;
+
+    /** Queues an event for every handler subscribed to it now, each in its pack's turn at the next delivery. Nothing when none listens. */
+    void Post(Event event, std::vector<Field> payload = {});
+
+    /**
+     * The tick's delivery point: a tick passes, then each pack in load order resumes the handlers whose wait is over, in the order they waited,
+     * and runs its queued handlers, in the order posted, while its own time this tick lasts; once every pack's time is spent, the packs whose
+     * turn hasn't come wait, and the next tick starts with them. What doesn't fit waits for the next tick.
+     */
+    void Deliver();
+
+    /** The game is closing: game.runtime.stopping is delivered at once, with the frame it closes on, and every pack's scripts stop. */
+    void Stop(std::int64_t frame);
+
+    /** The ticks delivered so far. */
+    [[nodiscard]] std::uint64_t Ticks() const;
+
+    /** Whether a pack's scripts run: added, its main script ran, and not suspended. */
+    [[nodiscard]] bool Running(std::string_view pack) const;
+
+    /** Handlers suspended by game.runtime.wait, across every pack. */
+    [[nodiscard]] std::size_t Waiting() const;
+
+    /** Full collections made because a pack's scripts, or every pack's, went past their memory. */
+    [[nodiscard]] std::size_t Collections() const;
+
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
+};
+
+/**
+ * The game's host: runs each loaded pack's scripts/main.luau, in load order, then posts game.runtime.started for the first tick. At start-up,
+ * after the documents (a script reads what they made). Packs with no scripts cost nothing: no VM is made.
+ */
+void Load();
+
+/** Whether a script listens for an event (Host::Listens); false with no scripts. */
+bool Listens(Event event);
+
+/** Posts an event to the game's scripts (Host::Post). */
+void Post(Event event, std::vector<Field> payload = {});
+
+/** The tick's delivery point (Host::Deliver): MGEndFrame, before the tick's work is timed as ended. One check with no scripts. */
+void Deliver();
+
+/** As the game closes (Host::Stop): the scripts hear game.runtime.stopping, and the VM goes. */
+void Stop();
+
+} // namespace dc::script

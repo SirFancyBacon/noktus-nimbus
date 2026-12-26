@@ -38,6 +38,7 @@ constexpr int kSchemaVersion = 1;
  * An enabled pack and the files it held when it loaded.
  */
 struct Pack {
+    std::string                                  id;   /**< Its manifest's ID, or its folder's name where it states none (Loaded). */
     std::string                                  root; /**< Its folder, as the log names it. */
     std::shared_ptr<const vfs::Mount>            mount;
     std::unordered_map<std::string, std::size_t> files; /**< Each file's entry, by its case-folded path. */
@@ -247,12 +248,14 @@ void Load(const std::filesystem::path &data_root, const std::filesystem::path &s
     }
     mod_report::SetOrder(std::move(order));
     std::erase_if(listed, [&check](const Listed &pack) { return check.refused.contains(pack.folder); });
+    std::map<std::string, std::string> ids; // each loaded pack's ID, by its folder
     for (const noktus::packs::Manifest &manifest : manifests) {
         const auto found = std::ranges::find(listed, manifest.folder, &Listed::folder);
         if (found == listed.end()) {
             continue;
         }
         loaded_ids.insert(manifest.id);
+        ids[manifest.folder] = manifest.id;
         if (!manifest.settings.empty() && settings.empty()) {
             settings_chosen = ConfigGet().pack_settings;
         }
@@ -265,7 +268,7 @@ void Load(const std::filesystem::path &data_root, const std::filesystem::path &s
     // the later pack winning. Listed by path, the winner's first.
     std::unordered_map<std::string, std::vector<std::filesystem::path>> holders;
     for (Listed &entry : std::views::reverse(listed)) {
-        Pack pack{.root = PathsDisplay(entry.path), .mount = std::move(entry.mount), .files = {}};
+        Pack pack{.id = ids[entry.folder], .root = PathsDisplay(entry.path), .mount = std::move(entry.mount), .files = {}};
         for (std::size_t file = 0; file < pack.mount->Count(); file++) {
             pack.files.emplace(vfs::FoldKey(pack.mount->Name(file)), file);
         }
@@ -418,6 +421,21 @@ vfs::Ref FindFirst(std::span<const std::string> alternatives) {
         }
     }
     return {};
+}
+
+std::vector<PackFile> FindInEach(std::string_view relative) {
+    std::vector<PackFile> found;
+    if (!vfs::SafeRelative(relative)) {
+        return found;
+    }
+    const std::string key = vfs::FoldKey(relative);
+    for (const Pack &pack : std::views::reverse(packs)) {
+        // A copy (copies.json) is another of the pack's files found at this path, not a file of its own here.
+        if (const auto file = pack.files.find(key); file != pack.files.end() && !pack.copies.contains(key)) {
+            found.push_back({.pack = pack.id, .file = vfs::Ref(pack.mount, file->second)});
+        }
+    }
+    return found;
 }
 
 std::vector<std::string> Members(std::string_view directory) {

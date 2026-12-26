@@ -1,0 +1,857 @@
+#include "lua.h"
+#include "lualib.h"
+
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <cmath>
+#include <deque>
+#include <format>
+#include <memory>
+#include <optional>
+#include <print>
+#include <set>
+#include <string>
+#include <type_traits>
+#include <utility>
+#include <variant>
+#include <vector>
+
+#include "app/gameloop.hpp"
+#include "noktus/pack_manifest.hpp"
+#include "platform/datapacks.hpp"
+#include "platform/hitches.hpp"
+#include "platform/mod_report.hpp"
+#include "platform/vfs.hpp"
+#include "script/host.hpp"
+#include "script/vm.hpp"
+#include "script/watchdog.hpp"
+
+namespace dc::script {
+
+namespace {
+
+namespace datapacks = platform::datapacks;
+namespace mod_report = platform::mod_report;
+using Clock = std::chrono::steady_clock;
+
+constexpr std::array<EventInfo, static_cast<std::size_t>(Event::Count)> kEvents = {
+    {
+     {.name = "game.runtime.started", .alias = "runtime.started", .summary = "Every pack's main script has run: on the first tick after start-up."},
+     {.name = "game.runtime.stopping", .alias = "runtime.stopping", .summary = "The game is closing: the last thing scripts hear."},
+     }
+};
+
+// The game, as the runtime events' payloads name it.
+constexpr std::string_view kGame = "noktus-nimbus";
+// A pack's subscriptions to one event (as Jeffie's API allows), and to every name together.
+constexpr std::size_t kMostSubscriptions = 128;
+constexpr std::size_t kMostPackSubscriptions = 1024;
+// The places a pack's errors are reported from, past which the rest aren't.
+constexpr std::size_t kMostReports = 32;
+// The longest wait, in ticks: a day at 60 a second.
+constexpr double kMostWait = 60.0 * 60.0 * 60.0 * 24.0;
+// Memory categories: 0 is the game's own (the libraries, the payloads); each pack's scripts take one of the rest.
+constexpr std::size_t kMostPacks = 255;
+
+// An event's name as Jeffie's API takes it: 2 to 96 of a-z, 0-9, '_', '.' and '-'.
+bool WellFormed(std::string_view name) {
+    return name.size() >= 2 && name.size() <= 96 && std::ranges::all_of(name, [](char c) {
+               return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '.' || c == '-';
+           });
+}
+
+// The event a name subscribes to, by its name or its alias; Count for one the game doesn't send (a name nobody posts never fires).
+Event Catalogued(std::string_view name) {
+    for (std::size_t i = 0; i < kEvents.size(); i++) {
+        if (kEvents[i].name == name || (!kEvents[i].alias.empty() && kEvents[i].alias == name)) {
+            return static_cast<Event>(i);
+        }
+    }
+    return Event::Count;
+}
+
+double Ms(Clock::duration duration) {
+    return std::chrono::duration<double, std::milli>(duration).count();
+}
+
+// Where an error was raised, for saying it once: its message up to "<chunk>:<line>:", or the whole message where it names no line.
+std::string_view Site(std::string_view message) {
+    for (std::size_t colon = message.find(':'); colon != std::string_view::npos; colon = message.find(':', colon + 1)) {
+        std::size_t end = colon + 1;
+        while (end < message.size() && message[end] >= '0' && message[end] <= '9') {
+            end++;
+        }
+        if (end > colon + 1 && end < message.size() && message[end] == ':') {
+            return message.substr(0, end + 1);
+        }
+    }
+    return message;
+}
+
+// A memory size as messages say it: in MB where it's a whole number of them, else in KB.
+std::string Size(std::size_t bytes) {
+    return bytes % (1 << 20) == 0 ? std::format("{} MB", bytes >> 20) : std::format("{} KB", bytes >> 10);
+}
+
+// A call's failure, as the API returns it: nil, message, code.
+int Fail(lua_State *thread, std::string_view message, const char *code) {
+    lua_pushnil(thread);
+    lua_pushlstring(thread, message.data(), message.size());
+    lua_pushstring(thread, code);
+    return 3;
+}
+
+} // namespace
+
+std::span<const EventInfo> Events() {
+    return kEvents;
+}
+
+struct Host::Impl {
+    // An event's payload, a read-only table every pack's handlers share, held until the last of them has run.
+    struct Payload {
+        lua_State *state;
+        int        table;
+
+        Payload(lua_State *owner, int ref) : state(owner), table(ref) {}
+
+        Payload(const Payload &) = delete;
+        Payload &operator=(const Payload &) = delete;
+
+        ~Payload() { lua_unref(state, table); }
+    };
+
+    struct Subscription {
+        int         token;
+        std::string event; // its name, an alias made the name it stands for
+        Event       catalogued;
+        int         function; // a reference to the function
+    };
+
+    // A handler suspended by game.runtime.wait, and the tick it resumes on.
+    struct Waiter {
+        lua_State    *thread;
+        int           ref;
+        std::uint64_t due;
+    };
+
+    // A handler waiting for its pack's turn: the subscription by token (one unsubscribed meanwhile doesn't run), and the payload.
+    struct Queued {
+        int                            token;
+        std::shared_ptr<const Payload> payload;
+    };
+
+    struct Pack {
+        std::string               id;
+        std::string               chunk; // its main script, as messages name it
+        std::string               file;  // and as the log names the file
+        int                       memcat = 0;
+        lua_State                *thread = nullptr; // its sandboxed thread, whose globals its scripts share
+        int                       thread_ref = LUA_NOREF;
+        bool                      on = false;
+        int                       next_token = 1;
+        std::vector<Subscription> subscriptions;
+        std::vector<Waiter>       waiters;
+        std::deque<Queued>        queued;
+        double                    spent_ms = 0.0; // this tick
+        std::deque<std::uint64_t> overruns;       // the ticks it ran past its time on, within Limits::overrun_ticks
+        std::size_t               reports = 0;    // places its errors were reported from
+    };
+
+    enum class Stop : std::uint8_t {
+        None,
+        Time,
+        Memory,
+    };
+
+    // The script running now, which the interrupt and the calls ask about.
+    // What an allocation asked the interrupt to check at the next safepoint, where a collection can run.
+    enum class Check : std::uint8_t {
+        None,
+        PackCap, // the pack's scripts past their memory
+        Total,   // every pack's past the line
+    };
+
+    struct Running {
+        Pack         *pack = nullptr;
+        lua_State    *thread = nullptr;
+        Stop          stop = Stop::None;
+        Check         check = Check::None;
+        std::string   why;            // a stop's message, decided once and raised at every safepoint after
+        std::uint64_t wait_ticks = 0; // set by game.runtime.wait as it yields
+    };
+
+    Limits                                                  limits;
+    PrintSink                                               print;
+    Vm                                                      vm;
+    Watchdog                                                watchdog; // after vm: its thread stops before the VM closes
+    std::vector<std::unique_ptr<Pack>>                      packs;    // in load order; after vm, so they let go of their references before it closes
+    std::array<int, static_cast<std::size_t>(Event::Count)> listeners{};
+    std::size_t                                             on = 0;
+    std::uint64_t                                           ticks = 0;
+    double                                                  spent_ms = 0.0;     // every pack's, this tick
+    std::size_t                                             first = 0;          // the pack whose turn comes first next tick
+    Pack                                                   *heaviest = nullptr; // to suspend once the run ends: every pack's memory past the line
+    std::size_t                                             total_recheck = 0;  // what the VM must reach before every pack's line is checked again (a check that found it under)
+    bool                                                    collecting = false; // a collection for a check is running
+    std::size_t                                             collections = 0;    // full collections made for packs' memory
+    Running                                                 running;
+    std::set<std::string>                                   said; // the places errors were reported from, by pack
+
+    Impl(Limits chosen, PrintSink sink) : limits(chosen), print(std::move(sink)), vm(chosen.total_bytes), watchdog(vm.State(), Interrupt) {
+        lua_State *state = vm.State();
+        lua_callbacks(state)->userdata = this;
+        lua_callbacks(state)->onallocate = Allocated;
+        // The game's own globals, before they're read-only again: game, its tables read-only too, and print to the log.
+        lua_setreadonly(state, LUA_GLOBALSINDEX, false);
+        lua_pushcfunction(state, Print, "print");
+        lua_setglobal(state, "print");
+        lua_createtable(state, 0, 2);
+        lua_createtable(state, 0, 2);
+        lua_pushcfunction(state, Subscribe, "subscribe");
+        lua_setfield(state, -2, "subscribe");
+        lua_pushcfunction(state, Unsubscribe, "unsubscribe");
+        lua_setfield(state, -2, "unsubscribe");
+        lua_setreadonly(state, -1, true);
+        lua_setfield(state, -2, "events");
+        lua_createtable(state, 0, 1);
+        lua_pushcfunction(state, Wait, "wait");
+        lua_setfield(state, -2, "wait");
+        lua_setreadonly(state, -1, true);
+        lua_setfield(state, -2, "runtime");
+        lua_setreadonly(state, -1, true);
+        lua_setglobal(state, "game");
+        lua_setreadonly(state, LUA_GLOBALSINDEX, true);
+    }
+
+    ~Impl() {
+        // The references go before the VM closes (it would free them anyway, but a payload unreferences as it's destroyed), and the VM stops
+        // calling back into the host, whose members go before it.
+        for (const std::unique_ptr<Pack> &pack : packs) {
+            Disable(*pack);
+        }
+        lua_callbacks(vm.State())->onallocate = nullptr;
+        lua_callbacks(vm.State())->userdata = nullptr;
+    }
+
+    Impl(const Impl &) = delete;
+    Impl &operator=(const Impl &) = delete;
+
+    static Impl &Of(lua_State *thread) { return *static_cast<Impl *>(lua_callbacks(thread)->userdata); }
+
+    /**
+     * Set only once a script must stop or its memory be checked (the watchdog sets it as the pack's time runs out, Allocated as memory goes past
+     * a line): a check is made once, with a full collection; a stop is raised at every call and loop's turn from then, so a pcall can't keep the
+     * script going, until the pack's turn ends.
+     */
+    static void Interrupt(lua_State *thread, int gc) {
+        if (gc >= 0) {
+            return; // a collector's step, where an error can't be raised
+        }
+        Impl    &host = Of(thread);
+        Running &running = host.running;
+        if (running.pack == nullptr) {
+            return; // the time ran out between two of the turn's scripts: the next isn't started
+        }
+        // The time first, once it has run out: memory checks asked between every two safepoints mustn't keep a script past it.
+        if (running.stop == Stop::None && running.check != Check::None && host.watchdog.Fired()) {
+            running.check = Check::None;
+        }
+        if (running.check != Check::None) {
+            if (std::optional<std::string> why = host.Judge(thread, *running.pack, std::exchange(running.check, Check::None))) {
+                running.stop = Stop::Memory;
+                running.why = std::move(*why);
+            } else {
+                host.watchdog.Lower(); // kept set if the time has run out meanwhile: the next safepoint stops it for that
+                return;
+            }
+        } else if (running.stop == Stop::None) {
+            running.stop = Stop::Time;
+            running.why = "ran past the pack's time this tick";
+        }
+        // Where the running function is (level 0 here, as the interrupt makes no call of its own), as an error raised by the script would say.
+        lua_rawcheckstack(thread, 2); // at a safepoint the frame's top may be the stack's: room for the two pushes
+        luaL_where(thread, 0);
+        lua_pushlstring(thread, running.why.data(), running.why.size());
+        lua_concat(thread, 2);
+        lua_error(thread);
+    }
+
+    /**
+     * What an allocation asked about a pack's memory: one full collection (what scripts hold counts their garbage), then the rule for its
+     * cause. Returns why the pack's script must stop, or nothing. At a safepoint of the pack's script, or after its run (thread the VM's).
+     */
+    std::optional<std::string> Judge(lua_State *thread, Pack &pack, Check check) {
+        collecting = true; // the collection's own reallocations (a stack shrunk, the strings' table) ask nothing
+        lua_gc(thread, LUA_GCCOLLECT, 0);
+        collecting = false;
+        collections++;
+        if (check == Check::PackCap) {
+            // Left below three quarters of its memory, the script goes on: the pack's next collection waits until it has allocated another
+            // quarter, as a full collection of the VM costs.
+            const std::size_t cap = limits.pack_bytes;
+            if (lua_totalbytes(thread, pack.memcat) > cap - (cap / 4)) {
+                return std::format("the pack's scripts held more than their {}, and more than {} of it live", Size(cap), Size(cap - (cap / 4)));
+            }
+            // Every pack's line in the same pass, where it would be asked at the next allocation.
+            if (!TotalDue()) {
+                return std::nullopt;
+            }
+        }
+        // Every pack's together, by what the packs hold (not the VM's pages, nor the game's own): past the line, the pack holding the most is
+        // suspended, at once if it's this one, else once the run ends. The line isn't asked about again until the VM has grown a sixteenth,
+        // short of where it refuses an allocation outright.
+        // Past that, it isn't asked about again until the VM falls back under it: the outright refusal is left to stop what grows on.
+        const std::size_t again = vm.Bytes() + (limits.total_bytes / 16);
+        total_recheck = again < limits.total_bytes - (limits.total_bytes / 32) ? again : limits.total_bytes;
+        if (PacksBytes() <= SoftTotal()) {
+            return std::nullopt;
+        }
+        Pack *most = Heaviest();
+        if (most == &pack) {
+            return std::format("every pack's scripts together hold more than {}, this pack's the most", Size(SoftTotal()));
+        }
+        heaviest = most;
+        return std::nullopt;
+    }
+
+    // Whether every pack's line is to be asked about: the VM past it, and past where the last answer said to ask again.
+    [[nodiscard]] bool TotalDue() const { return heaviest == nullptr && vm.Bytes() > std::max(SoftTotal(), total_recheck); }
+
+    // Past this, every pack's scripts are checked, below where the VM refuses an allocation outright (Limits::total_bytes), which can't collect.
+    [[nodiscard]] std::size_t SoftTotal() const { return limits.total_bytes - (limits.total_bytes / 8); }
+
+    // What every running pack's scripts hold.
+    [[nodiscard]] std::size_t PacksBytes() const {
+        std::size_t held = 0;
+        for (const std::unique_ptr<Pack> &pack : packs) {
+            held += pack->on ? lua_totalbytes(vm.State(), pack->memcat) : 0;
+        }
+        return held;
+    }
+
+    // The running pack holding the most memory.
+    [[nodiscard]] Pack *Heaviest() const {
+        Pack       *heaviest = nullptr;
+        std::size_t most = 0;
+        for (const std::unique_ptr<Pack> &pack : packs) {
+            const std::size_t held = pack->on ? lua_totalbytes(vm.State(), pack->memcat) : 0;
+            if (held > most) {
+                most = held;
+                heaviest = pack.get();
+            }
+        }
+        return heaviest;
+    }
+
+    // After each allocation: memory past a line is checked at the script's next call or loop's turn (an allocation can't collect or raise).
+    static void Allocated(lua_State *thread, void * /*block*/, std::size_t /*old_size*/, std::size_t /*new_size*/, std::uint8_t memcat, int /*type*/, int /*tag*/) {
+        Impl    &host = Of(thread);
+        Running &running = host.running;
+        if (running.pack == nullptr || running.stop != Stop::None || running.check != Check::None || host.collecting) {
+            return;
+        }
+        if (memcat == running.pack->memcat && lua_totalbytes(thread, memcat) > host.limits.pack_bytes) {
+            running.check = Check::PackCap;
+        } else if (host.TotalDue()) {
+            running.check = Check::Total;
+        } else {
+            if (host.vm.Bytes() <= host.SoftTotal()) {
+                host.total_recheck = 0;
+            }
+            return;
+        }
+        host.watchdog.Raise();
+    }
+
+    static int Print(lua_State *thread) {
+        const Impl    &host = Of(thread);
+        const Running &running = host.running;
+        std::string    text;
+        const int      count = lua_gettop(thread);
+        for (int i = 1; i <= count; i++) {
+            std::size_t length = 0;
+            const char *piece = luaL_tolstring(thread, i, &length);
+            text += i > 1 ? "\t" : "";
+            text.append(piece, length);
+            lua_pop(thread, 1);
+        }
+        const std::string_view pack = running.pack != nullptr ? std::string_view(running.pack->id) : std::string_view("?");
+        if (host.print) {
+            host.print(pack, text);
+        } else {
+            std::println(stderr, "luau: {}: {}", pack, text);
+        }
+        return 0;
+    }
+
+    static int Subscribe(lua_State *thread) {
+        Impl &host = Of(thread);
+        Pack *pack = host.running.pack;
+        if (pack == nullptr) {
+            luaL_error(thread, "game.events.subscribe called with no pack's script running");
+        }
+        std::size_t      length = 0;
+        const char      *chars = lua_type(thread, 1) == LUA_TSTRING ? lua_tolstring(thread, 1, &length) : nullptr;
+        std::string_view name = chars != nullptr ? std::string_view(chars, length) : std::string_view();
+        if (!WellFormed(name)) {
+            return Fail(thread, "game.events.subscribe takes an event's name: 2 to 96 of a-z, 0-9, _, . and -", "invalid_argument");
+        }
+        if (!lua_isfunction(thread, 2)) {
+            return Fail(thread, "game.events.subscribe takes a function, which is called with the event's payload", "invalid_argument");
+        }
+        const Event       event = Catalogued(name);
+        const std::string canonical(event != Event::Count ? kEvents[static_cast<std::size_t>(event)].name : name);
+        if (std::ranges::count(pack->subscriptions, canonical, &Subscription::event) >= static_cast<std::ptrdiff_t>(kMostSubscriptions)) {
+            return Fail(thread, std::format("a pack may subscribe to {} at most {} times", canonical, kMostSubscriptions), "invalid_argument");
+        }
+        if (pack->subscriptions.size() >= kMostPackSubscriptions) {
+            return Fail(thread, std::format("a pack may hold at most {} subscriptions", kMostPackSubscriptions), "invalid_argument");
+        }
+        const int token = pack->next_token++;
+        pack->subscriptions.push_back({.token = token, .event = canonical, .catalogued = event, .function = lua_ref(thread, 2)});
+        if (event != Event::Count) {
+            host.listeners[static_cast<std::size_t>(event)]++;
+        }
+        lua_pushinteger(thread, token);
+        return 1;
+    }
+
+    static int Unsubscribe(lua_State *thread) {
+        Impl &host = Of(thread);
+        Pack *pack = host.running.pack;
+        if (pack == nullptr) {
+            luaL_error(thread, "game.events.unsubscribe called with no pack's script running");
+        }
+        // A number, whole: not text that reads as one, nor one a fraction off a token.
+        const double number = lua_type(thread, 1) == LUA_TNUMBER ? lua_tonumber(thread, 1) : 0.0;
+        const auto   found = number == std::floor(number) && number >= 1.0 && number <= static_cast<double>(pack->next_token)
+                                 ? std::ranges::find(pack->subscriptions, static_cast<int>(number), &Subscription::token)
+                                 : pack->subscriptions.end();
+        if (found == pack->subscriptions.end()) {
+            return Fail(thread, "game.events.unsubscribe takes a token the pack's game.events.subscribe returned, not yet unsubscribed", "invalid_argument");
+        }
+        host.Forget(*found);
+        pack->subscriptions.erase(found);
+        lua_pushboolean(thread, 1);
+        return 1;
+    }
+
+    static int Wait(lua_State *thread) {
+        Impl        &host = Of(thread);
+        const bool   is_number = lua_type(thread, 1) == LUA_TNUMBER;
+        const double ticks = is_number ? lua_tonumber(thread, 1) : 0.0;
+        if (!is_number || ticks != std::floor(ticks) || ticks < 1.0 || ticks > kMostWait) {
+            return Fail(thread, std::format("game.runtime.wait takes a whole number of ticks, 1 to {}", static_cast<std::int64_t>(kMostWait)), "invalid_argument");
+        }
+        if (thread != host.running.thread || lua_isyieldable(thread) == 0) {
+            return Fail(thread, "game.runtime.wait waits only in the thread the game runs a handler or a main script in: not in a coroutine of the script's own, a "
+                                "metamethod or a library's callback",
+                        "phase_violation");
+        }
+        host.running.wait_ticks = static_cast<std::uint64_t>(ticks);
+        return lua_yield(thread, 0);
+    }
+
+    // A subscription dropped: its function's reference, and its count for Listens.
+    void Forget(const Subscription &subscription) {
+        lua_unref(vm.State(), subscription.function);
+        if (subscription.catalogued != Event::Count) {
+            listeners[static_cast<std::size_t>(subscription.catalogued)]--;
+        }
+    }
+
+    // Said in the log and the mod report, once for each place a pack's scripts go wrong.
+    // always: said past the cap on places too (a suspension, events dropped), so a pack never stops without its reason.
+    void Report(Pack &pack, std::string_view message, std::string_view trace = {}, bool always = false) {
+        if ((pack.reports >= kMostReports && !always) || !said.insert(std::format("{}\n{}", pack.id, Site(message))).second) {
+            return;
+        }
+        std::println(stderr, "luau: {}", message);
+        for (std::size_t start = 0; start < trace.size();) {
+            const std::size_t end = std::min(trace.find('\n', start), trace.size());
+            if (end > start) {
+                std::println(stderr, "luau:   {}", trace.substr(start, end - start));
+            }
+            start = end + 1;
+        }
+        mod_report::Add(mod_report::Kind::Problem, pack.file, message);
+        if (++pack.reports == kMostReports) {
+            const std::string rest = std::format("{}: its scripts went wrong in {} places; the rest aren't reported", pack.id, kMostReports);
+            std::println(stderr, "luau: {}", rest);
+            mod_report::Add(mod_report::Kind::Problem, pack.file, rest);
+        }
+    }
+
+    // A pack's scripts stop for the session: what they subscribed, the handlers waiting, those queued, and its thread are let go.
+    void Disable(Pack &pack) {
+        if (pack.on) {
+            pack.on = false;
+            on--;
+        }
+        for (const Subscription &subscription : pack.subscriptions) {
+            Forget(subscription);
+        }
+        pack.subscriptions.clear();
+        for (const Waiter &waiter : pack.waiters) {
+            lua_unref(vm.State(), waiter.ref);
+        }
+        pack.waiters.clear();
+        pack.queued.clear();
+        if (pack.thread_ref != LUA_NOREF) {
+            lua_unref(vm.State(), pack.thread_ref);
+            pack.thread_ref = LUA_NOREF;
+            pack.thread = nullptr;
+        }
+    }
+
+    void Suspend(Pack &pack, std::string_view why) {
+        Report(pack, std::format("{}: its scripts are suspended for the session: {}", pack.id, why), {}, true);
+        Disable(pack);
+        // What it held goes now, not as the collector comes to it: another pack shouldn't run out of memory on it.
+        lua_gc(vm.State(), LUA_GCCOLLECT, 0);
+    }
+
+    // A pack's scripts stopped for running past their time: often enough within Limits::overrun_ticks, and they're suspended.
+    void Overran(Pack &pack) {
+        pack.overruns.push_back(ticks);
+        while (!pack.overruns.empty() && ticks - pack.overruns.front() >= limits.overrun_ticks) {
+            pack.overruns.pop_front();
+        }
+        if (static_cast<int>(pack.overruns.size()) >= limits.overruns) {
+            Suspend(pack, std::format("stopped for running past their time {} times within {} ticks", pack.overruns.size(), limits.overrun_ticks));
+        }
+    }
+
+    // What's left of a pack's own time this tick: every pack's together decides only whether a pack's turn comes (Deliver), so no pack's
+    // script is stopped for time another pack took.
+    [[nodiscard]] double Allowance(const Pack &pack) const { return limits.pack_ms - pack.spent_ms; }
+
+    static Clock::time_point After(double ms) {
+        return Clock::now() + std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double, std::milli>(ms));
+    }
+
+    /**
+     * Starts or resumes thread, a pack's (held by ref), with arguments on its stack, within the deadline the watchdog was armed with, and deals
+     * with how it stopped: a wait keeps it until its tick, an error is reported, its time or memory overrun counted or the pack suspended. False
+     * for an error.
+     */
+    bool Run(Pack &pack, lua_State *thread, int ref, int arguments) {
+        const Clock::time_point start = Clock::now();
+        running = {.pack = &pack, .thread = thread};
+        vm.Arm(true);
+        const int status = lua_resume(thread, nullptr, arguments);
+        vm.Arm(false);
+        Running ran = std::exchange(running, {});
+        // A check asked after the script's last safepoint (an error raised, a C function as the handler) is answered here, outside it, so
+        // the interrupt left set doesn't stop the next script for time it didn't take.
+        if (ran.check != Check::None) {
+            watchdog.Lower();
+            if (ran.stop == Stop::None) {
+                if (std::optional<std::string> why = Judge(vm.State(), pack, ran.check)) {
+                    Report(pack, std::format("{}: {}", pack.chunk, *why));
+                    ran.stop = Stop::Memory;
+                }
+            }
+        }
+        const double ms = Ms(Clock::now() - start);
+        pack.spent_ms += ms;
+        spent_ms += ms;
+        platform::HitchScriptTime(pack.id, ms / 1000.0);
+
+        if (status == LUA_YIELD && ran.wait_ticks > 0 && ran.stop == Stop::None) {
+            pack.waiters.push_back({.thread = thread, .ref = ref, .due = ticks + ran.wait_ticks});
+            return true;
+        }
+        bool failed = status != LUA_OK;
+        if (status == LUA_YIELD && ran.wait_ticks == 0) {
+            Report(pack, std::format("{}: a handler yielded other than by game.runtime.wait, and was stopped", pack.chunk));
+        } else if (status != LUA_OK && status != LUA_YIELD) {
+            const char *trace = lua_debugtrace(thread);
+            Report(pack, status == LUA_ERRMEM ? std::format("{}: the scripts ran out of memory", pack.chunk) : ErrorText(thread), trace != nullptr ? trace : "");
+        }
+        lua_unref(vm.State(), ref);
+        // A script that caught the stop in a pcall and ended has still run past its time or memory.
+        if (ran.stop == Stop::Memory || status == LUA_ERRMEM) {
+            Suspend(pack, "they ran out of memory");
+            failed = true;
+        } else if (ran.stop == Stop::Time) {
+            Overran(pack);
+            failed = true;
+        }
+        if (Pack *heaviest = std::exchange(this->heaviest, nullptr); heaviest != nullptr && heaviest->on) {
+            Suspend(*heaviest, std::format("every pack's scripts together held more than {}, this pack's the most", Size(SoftTotal())));
+        }
+        return !failed;
+    }
+
+    // A new thread of a pack's, held by a reference: a handler's or its main script's, sharing the pack's globals and memory category.
+    std::pair<lua_State *, int> NewThread(const Pack &pack) {
+        lua_State *thread = lua_newthread(pack.thread);
+        const int  ref = lua_ref(pack.thread, -1);
+        lua_pop(pack.thread, 1);
+        return {thread, ref};
+    }
+
+    bool AddPack(std::string_view id, std::string_view chunk, std::string_view source, std::string_view file) {
+        auto &pack = *packs.emplace_back(std::make_unique<Pack>(Pack{.id = std::string(id), .chunk = std::string(chunk), .file = std::string(file)}));
+        if (packs.size() > kMostPacks) {
+            Report(pack, std::format("{}: more than {} packs have scripts; this one's don't run", id, kMostPacks));
+            return false;
+        }
+        lua_State *state = vm.State();
+        pack.memcat = static_cast<int>(packs.size());
+        pack.thread = lua_newthread(state);
+        // The category first: the pack's globals table, which luaL_sandboxthread makes, is the pack's memory too.
+        lua_setmemcat(pack.thread, pack.memcat);
+        luaL_sandboxthread(pack.thread);
+        pack.thread_ref = lua_ref(state, -1);
+        lua_pop(state, 1);
+
+        const auto [thread, ref] = NewThread(pack);
+        vm.Arm(true);
+        const std::optional<std::string> error = Vm::Load(thread, chunk, source);
+        vm.Arm(false);
+        if (error) {
+            Report(pack, *error);
+            lua_unref(state, ref);
+            Disable(pack);
+            return false;
+        }
+        pack.on = true;
+        on++;
+        watchdog.Arm(After(limits.start_ms));
+        const bool ran = Run(pack, thread, ref, 0);
+        watchdog.Disarm();
+        if (!ran && pack.on) {
+            Disable(pack);
+        }
+        pack.spent_ms = 0.0;
+        spent_ms = 0.0;
+        return pack.on;
+    }
+
+    void Post(Event event, std::vector<Field> fields) {
+        if (listeners[static_cast<std::size_t>(event)] == 0) {
+            return;
+        }
+        // The payload is the game's, never refused for a script's memory: a framework may post while a script runs (a call it makes).
+        const bool armed = vm.Armed();
+        vm.Arm(false);
+        lua_State *state = vm.State();
+        lua_createtable(state, 0, static_cast<int>(fields.size()));
+        for (const Field &field : fields) {
+            std::visit(
+                [state]<typename T>(const T &value) {
+                    if constexpr (std::is_same_v<T, bool>) {
+                        lua_pushboolean(state, value ? 1 : 0);
+                    } else if constexpr (std::is_same_v<T, std::int64_t>) {
+                        lua_pushnumber(state, static_cast<double>(value));
+                    } else if constexpr (std::is_same_v<T, double>) {
+                        lua_pushnumber(state, value);
+                    } else {
+                        lua_pushlstring(state, value.data(), value.size());
+                    }
+                },
+                field.value);
+            lua_setfield(state, -2, field.name.c_str());
+        }
+        lua_setreadonly(state, -1, true);
+        const auto payload = std::make_shared<const Payload>(state, lua_ref(state, -1));
+        lua_pop(state, 1);
+        vm.Arm(armed);
+        for (const std::unique_ptr<Pack> &pack : packs) {
+            for (const Subscription &subscription : pack->subscriptions) {
+                if (subscription.catalogued != event) {
+                    continue;
+                }
+                if (pack->queued.size() >= limits.queued) {
+                    Report(*pack, std::format("{}: its scripts fell behind: past {} handlers waiting, its events are dropped", pack->id, limits.queued), {}, true);
+                    break;
+                }
+                pack->queued.push_back({.token = subscription.token, .payload = payload});
+            }
+        }
+    }
+
+    // A pack's turn: the handlers whose wait is over (unless waits_end is false), then those queued, while its time lasts; the rest wait.
+    void Turn(Pack &pack, bool waits_end = true) {
+        const bool   woken = waits_end && std::ranges::any_of(pack.waiters, [this](const Waiter &waiter) { return waiter.due <= ticks; });
+        const double allowance = Allowance(pack);
+        if (!pack.on || (!woken && pack.queued.empty()) || allowance <= 0.0) {
+            return;
+        }
+        // The watchdog once for the turn, not for each script: what a pack has left this tick is its time from here.
+        const Clock::time_point deadline = After(allowance);
+        watchdog.Arm(deadline);
+        const auto in_time = [&pack, deadline] { return pack.on && Clock::now() < deadline; };
+        for (std::size_t i = 0; woken && i < pack.waiters.size() && in_time();) {
+            if (pack.waiters[i].due > ticks) {
+                i++;
+                continue;
+            }
+            const Waiter waiter = pack.waiters[i];
+            pack.waiters.erase(pack.waiters.begin() + static_cast<std::ptrdiff_t>(i));
+            Run(pack, waiter.thread, waiter.ref, 0);
+        }
+        while (!pack.queued.empty() && in_time()) {
+            const Queued queued = std::move(pack.queued.front());
+            pack.queued.pop_front();
+            const auto subscription = std::ranges::find(pack.subscriptions, queued.token, &Subscription::token);
+            if (subscription == pack.subscriptions.end()) {
+                continue; // unsubscribed since it was posted
+            }
+            const auto [thread, ref] = NewThread(pack);
+            lua_getref(thread, subscription->function);
+            lua_getref(thread, queued.payload->table);
+            Run(pack, thread, ref, 1);
+        }
+        watchdog.Disarm();
+    }
+
+    void Deliver() {
+        if (on == 0) {
+            return;
+        }
+        ticks++;
+        spent_ms = 0.0;
+        for (const std::unique_ptr<Pack> &pack : packs) {
+            pack->spent_ms = 0.0;
+        }
+        // In load order; once every pack's time this tick is spent, those whose turn hasn't come wait, and the next tick starts with them.
+        for (std::size_t n = 0; n < packs.size(); n++) {
+            const std::size_t i = (first + n) % packs.size();
+            if (spent_ms >= limits.total_ms) {
+                first = i;
+                return;
+            }
+            Turn(*packs[i]);
+        }
+        first = 0;
+    }
+
+    void Stop(std::int64_t frame) {
+        // Only the stopping handlers: waits don't end, nor are events posted before delivered (and a full queue can't drop the stopping).
+        for (const std::unique_ptr<Pack> &pack : packs) {
+            pack->queued.clear();
+        }
+        Post(Event::RuntimeStopping, {
+                                         {.name = "game",  .value = std::string(kGame)},
+                                         {.name = "frame", .value = frame             }
+        });
+        for (const std::unique_ptr<Pack> &pack : packs) {
+            pack->spent_ms = 0.0;
+            Turn(*pack, false);
+        }
+        for (const std::unique_ptr<Pack> &pack : packs) {
+            Disable(*pack);
+        }
+    }
+};
+
+Host::Host(Limits limits, PrintSink print) : impl_(std::make_unique<Impl>(limits, std::move(print))) {}
+
+Host::~Host() = default;
+
+bool Host::AddPack(std::string_view pack, std::string_view chunk, std::string_view source, std::string_view file) {
+    return impl_->AddPack(pack, chunk, source, file);
+}
+
+bool Host::Listens(Event event) const {
+    return impl_->listeners[static_cast<std::size_t>(event)] > 0;
+}
+
+void Host::Post(Event event, std::vector<Field> payload) {
+    impl_->Post(event, std::move(payload));
+}
+
+void Host::Deliver() {
+    impl_->Deliver();
+}
+
+void Host::Stop(std::int64_t frame) {
+    impl_->Stop(frame);
+}
+
+std::uint64_t Host::Ticks() const {
+    return impl_->ticks;
+}
+
+bool Host::Running(std::string_view pack) const {
+    return std::ranges::any_of(impl_->packs, [pack](const std::unique_ptr<Impl::Pack> &each) { return each->id == pack && each->on; });
+}
+
+std::size_t Host::Collections() const {
+    return impl_->collections;
+}
+
+std::size_t Host::Waiting() const {
+    std::size_t waiting = 0;
+    for (const std::unique_ptr<Impl::Pack> &pack : impl_->packs) {
+        waiting += pack->waiters.size();
+    }
+    return waiting;
+}
+
+namespace {
+
+// The game's host; none until a pack has scripts.
+std::unique_ptr<Host> g_host;
+
+} // namespace
+
+void Load() {
+    g_host.reset();
+    const Clock::time_point start = Clock::now();
+    std::size_t             found = 0;
+    std::size_t             running = 0;
+    for (const datapacks::PackFile &main : datapacks::FindInEach("scripts/main.luau")) {
+        found++;
+        std::vector<std::uint8_t> bytes;
+        const std::string         file = main.file.Display();
+        if (!vfs::Read(main.file, bytes)) {
+            std::println(stderr, "luau: {}: can't be read", file);
+            mod_report::Add(mod_report::Kind::Problem, file, "can't be read");
+            continue;
+        }
+        if (!g_host) {
+            g_host = std::make_unique<Host>();
+        }
+        const std::string_view source(reinterpret_cast<const char *>(bytes.data()), bytes.size());
+        running += g_host->AddPack(main.pack, std::format("{}/scripts/main.luau", main.pack), source, file) ? 1 : 0;
+    }
+    if (!g_host) {
+        return;
+    }
+    g_host->Post(Event::RuntimeStarted, {
+                                            {.name = "game",      .value = std::string(kGame)                  },
+                                            {.name = "api_major", .value = std::int64_t{noktus::packs::kModApi}}
+    });
+    std::println(stderr, "scripts: {} of {} packs' scripts running, started in {:.1f} ms", running, found, Ms(Clock::now() - start));
+}
+
+bool Listens(Event event) {
+    return g_host && g_host->Listens(event);
+}
+
+void Post(Event event, std::vector<Field> payload) {
+    if (g_host) {
+        g_host->Post(event, std::move(payload));
+    }
+}
+
+void Deliver() {
+    if (g_host) {
+        g_host->Deliver();
+    }
+}
+
+void Stop() {
+    if (g_host) {
+        g_host->Stop(app::GameFrameCount());
+        g_host.reset();
+    }
+}
+
+} // namespace dc::script

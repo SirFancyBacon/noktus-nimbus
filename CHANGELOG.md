@@ -12,6 +12,9 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 - High Detail Meshes: Norune's entrance gate is remade: timber posts and lintel, riveted iron collars with their fire cups, the low
   gate, and the village sign repainted at high resolution.
+- Mods: a pack can run Luau scripts. Its `scripts/main.luau` runs as the game starts, sandboxed, and can subscribe to events (the game
+  starting and closing, so far) and wait some ticks; each pack has a budget of time a tick and of memory, and a script's error is
+  reported without stopping the game. docs/SCRIPTING.md.
 - Mods: hooks, places where the game makes a decision and a pack takes part. The first is a hit's damage on a monster: a pack's rule can
   multiply, add to or set it, for a character, a weapon (or a tag of weapons), an element, a monster (or a tag of monsters), and only while
   a condition holds (`gameplay/hooks/`). docs/HOOKS.md.
@@ -91,6 +94,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Changed
 
+- The launcher's Mods page also shows what went wrong with packs while the game ran (a script's errors, a hook's refusals), written as
+  the game closes; before, only what the game found as it started.
 - Mods: a pack's model now replaces only the parts of the game's model it names; the rest stay the game's own. A model that left a
   part out to hide it needs an empty object of that part's name instead. docs/MODEL_FRAMEWORK.md, "Only the frames it names".
 - Custom soundtrack and packs' music: a recording now plays from the first time its song starts, however long it is, where before the

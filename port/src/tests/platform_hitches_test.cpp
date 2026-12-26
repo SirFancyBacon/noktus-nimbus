@@ -67,6 +67,34 @@ TEST(PlatformHitches, FileReadsSayHowManyFiles) {
     EXPECT_NE(line->find("file reads 25.0 (37 files)"), std::string::npos) << *line;
 }
 
+// Packs' scripts are named with their time, summed over the run, each pack in the order its scripts first ran.
+TEST(PlatformHitches, ScriptsSayEachPacksTime) {
+    HitchLog log(1.0 / 60.0);
+    TickWork first = Took(0.030);
+    first.loads[static_cast<unsigned>(load_profile::Kind::Read)] = 0.002;
+    first.scripts = {
+        {"slow_pack",  0.012},
+        {"quick_pack", 0.001}
+    };
+    TickWork second = Took(0.020);
+    second.scripts = {
+        {"quick_pack", 0.001},
+        {"slow_pack",  0.004}
+    };
+    EXPECT_FALSE(log.Note(first, 1).has_value());
+    EXPECT_FALSE(log.Note(second, 2).has_value());
+    const std::optional<std::string> line = log.Flush();
+    ASSERT_TRUE(line.has_value());
+    EXPECT_TRUE(line->ends_with("; of it reads 2.0, scripts 18.0 (slow_pack 16.0, quick_pack 2.0)")) << *line;
+
+    TickWork alone = Took(0.020);
+    alone.scripts = {
+        {"slow_pack", 0.015}
+    };
+    EXPECT_FALSE(log.Note(alone, 3).has_value());
+    EXPECT_TRUE(log.Flush()->ends_with("(and handing it over 0.0); of it scripts 15.0 (slow_pack 15.0)"));
+}
+
 TEST(PlatformHitches, TheTickLengthFollowsTheTickRate) {
     HitchLog log(1.0 / 60.0);
     log.SetTickLength(1.0 / 30.0);

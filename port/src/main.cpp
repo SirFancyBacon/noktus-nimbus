@@ -9,6 +9,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <print>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -23,18 +24,18 @@
 #include "battle_globals.hpp"
 #include "dun/gameloop.hpp"
 #include "dungeon/loot.hpp"
-#include "enemies/floors.hpp"
 #include "dungeon/rules.hpp"
+#include "enemies/floors.hpp"
 #include "fishing/host.hpp"
 #include "gamemode.hpp"
-#include "hooks/hooks.hpp"
-#include "monster_combat.hpp"
 #include "georama/tables.hpp"
 #include "gfx/gfx.hpp"
+#include "hooks/hooks.hpp"
 #include "item/host.hpp"
 #include "langset.hpp"
 #include "localize/localize.hpp"
 #include "menu_save.hpp"
+#include "monster_combat.hpp"
 #include "nowload.hpp"
 #include "options/menu_option.hpp"
 #include "options/quality_pick.hpp"
@@ -43,12 +44,13 @@
 #include "platform/config.hpp"
 #include "platform/crash_report.hpp"
 #include "platform/data_archive.hpp"
-#include "platform/discord.hpp"
 #include "platform/data_needed.hpp"
+#include "platform/discord.hpp"
 #include "platform/display.hpp"
 #include "platform/hitches.hpp"
 #include "platform/input.hpp"
 #include "platform/input_script.hpp"
+#include "platform/mod_report.hpp"
 #include "platform/paths.hpp"
 #include "platform/settings.hpp"
 #include "platform/speaker_test.hpp"
@@ -58,6 +60,7 @@
 #include "render/passes.hpp"
 #include "render/screen.hpp"
 #include "save/save_state.hpp"
+#include "script/host.hpp"
 #include "shop/stock.hpp"
 #include "snd.hpp"
 #include "sound/backend.hpp"
@@ -652,6 +655,11 @@ int Run(int argc, const char **argv) {
     ConfigAddChangeHook(LocalizeConfigChanged);
 
     int status = RunGame(argc, const_cast<char **>(argv));
+    // The scripts hear the game closing; then the mod report is written again, with what went wrong in play (a script's errors, a hook's refusals).
+    script::Stop();
+    if (!platform::mod_report::Write(PathsSaveRoot() / "mod_report.json")) {
+        std::println(stderr, "the mod report can't be written to the save folder");
+    }
     ConfigFlush(); // settings Options applied but hadn't written yet, when the game is closed with it open
     platform::HitchFlush();
     if (status == kExitOk && options.screenshot != nullptr) {

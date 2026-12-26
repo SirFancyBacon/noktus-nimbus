@@ -73,6 +73,19 @@ std::string PackOf(std::string_view file);
  */
 std::size_t PriorityOf(std::string_view file);
 
+/** A pack's own file at a path: the pack by its ID (as Loaded takes it), and the file. */
+struct PackFile {
+    std::string pack;
+    vfs::Ref    file;
+};
+
+/**
+ * Each loaded pack's own file at a relative data path, ignoring ASCII case, in load order (the earliest first, as a pack's scripts run): where
+ * Find answers which pack's file wins, this answers every pack's. Empty for a path no pack holds or one that is not a safe relative path; a
+ * copy (copies.json) is not a pack's own file here.
+ */
+std::vector<PackFile> FindInEach(std::string_view relative);
+
 /** Whether a pack is loaded (switched on, found, and not refused), by its manifest's ID or, where it states none, its folder's name. */
 bool Loaded(std::string_view id);
 

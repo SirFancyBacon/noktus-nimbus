@@ -22,6 +22,16 @@ double Ms(double seconds) {
     return seconds * 1000.0;
 }
 
+// Adds a pack's seconds to its entry, or a new entry at the end.
+void AddScriptTime(std::vector<std::pair<std::string, double>> &scripts, std::string_view pack, double seconds) {
+    const auto found = std::ranges::find(scripts, pack, &std::pair<std::string, double>::first);
+    if (found != scripts.end()) {
+        found->second += seconds;
+    } else {
+        scripts.emplace_back(pack, seconds);
+    }
+}
+
 } // namespace
 
 std::optional<std::string> HitchLog::Note(const TickWork &tick, std::int64_t frame) {
@@ -40,6 +50,9 @@ std::optional<std::string> HitchLog::Note(const TickWork &tick, std::int64_t fra
             sum_.loads[i] += tick.loads[i];
         }
         sum_.files += tick.files;
+        for (const auto &[pack, seconds] : tick.scripts) {
+            AddScriptTime(sum_.scripts, pack, seconds);
+        }
         return std::nullopt;
     }
     return Flush();
@@ -66,6 +79,17 @@ std::optional<std::string> HitchLog::Flush() {
             }
         }
     }
+    double scripts = 0.0;
+    for (const auto &[pack, seconds] : sum_.scripts) {
+        scripts += seconds;
+    }
+    if (scripts >= 0.00005) {
+        loads += std::format("{}scripts {:.1f} (", loads.empty() ? "; of it " : ", ", Ms(scripts));
+        for (std::size_t i = 0; i < sum_.scripts.size(); i++) {
+            loads += std::format("{}{} {:.1f}", i == 0 ? "" : ", ", sum_.scripts[i].first, Ms(sum_.scripts[i].second));
+        }
+        loads += ")";
+    }
     line += loads;
     ticks_ = 0;
     longest_ = 0.0;
@@ -85,6 +109,7 @@ struct GameThread {
     Clock::time_point                  handed;
     Clock::time_point                  wait_began;
     double                             waited = 0.0; // this tick, on the loading screen
+    std::vector<std::pair<std::string, double>> scripts;      // this tick, each pack's
     decltype(load_profile::counters)   loads_at_wake{};
 };
 
@@ -128,6 +153,7 @@ void HitchTickWorkBegins() {
         }
         const auto files = static_cast<unsigned>(load_profile::Kind::Files);
         tick.files = load_profile::counters[files].calls - state.loads_at_wake[files].calls;
+        tick.scripts = std::move(state.scripts);
         state.log.SetTickLength(1.0 / ClockTickRate());
         if (const std::optional<std::string> line = state.log.Note(tick, app::GameFrameCount())) {
             std::fprintf(stderr, "%s\n", line->c_str());
@@ -143,6 +169,7 @@ void HitchTickWorkBegins() {
     state.started = true;
     state.woke = now;
     state.waited = 0.0;
+    state.scripts.clear();
     state.loads_at_wake = load_profile::counters;
     HitchSamplerTickBegins();
 }
@@ -157,6 +184,10 @@ HitchLoadingWait::~HitchLoadingWait() {
     GameThread &state = State();
     state.waited += Seconds(Clock::now() - state.wait_began);
     HitchSamplerTickBegins();
+}
+
+void HitchScriptTime(std::string_view pack, double seconds) {
+    AddScriptTime(State().scripts, pack, seconds);
 }
 
 void HitchFlush() {

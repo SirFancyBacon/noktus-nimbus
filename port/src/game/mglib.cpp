@@ -28,9 +28,6 @@
 #include "platform/clock.hpp"
 #include "platform/hitches.hpp"
 #include "rect.hpp"
-#include "world/bending.hpp"
-#include "world/grass.hpp"
-#include "world/wind.hpp"
 #include "render/draw3d.hpp"
 #include "render/gs_state.hpp"
 #include "render/passes.hpp"
@@ -38,11 +35,15 @@
 #include "render/screen.hpp"
 #include "render/types.hpp"
 #include "renderinfo.hpp"
+#include "script/host.hpp"
 #include "text/caption_text.hpp"
 #include "text/textwipe.hpp"
 #include "texture.hpp"
 #include "ui/framework/buttons.hpp"
 #include "vu0_ops.hpp"
+#include "world/bending.hpp"
+#include "world/grass.hpp"
+#include "world/wind.hpp"
 
 namespace dc::game {
 
@@ -449,6 +450,8 @@ void MGBeginFrame() {
 // game asked not to wait twice (mgWaitVSync 0). The count only moves when the clock is pumped, so
 // it is pumped first to see whether a tick went by.
 void MGEndFrame() {
+    // The packs' scripts hear the tick's events at its end, on the tick, and their time is the tick's work (docs/SCRIPTING.md).
+    script::Deliver();
     platform::HitchTickWorkEnds();
     render::NoktusSetTarget(render::kMainTarget);
     DrawAreaCardOverGame();

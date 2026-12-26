@@ -30,7 +30,7 @@ and selling it would make money without end)
 
 A pack you add starts off: switch it on on the launcher's Mods page, save, and start the game. If anything in it can't
 be used, the game says so as it starts, in `mod_report.json` in the save folder, and the launcher's Mods page shows it
-from then on: it shows the last start's, so start the game again after changing a pack.
+from then on: it shows the last run's, so start the game again after changing a pack.
 
 ## What a pack can change
 
@@ -44,6 +44,7 @@ from then on: it shows the last start's, so start the game again after changing 
 | Fishing: fish, species, places, prizes, the bite and fight | docs/FISHING_FRAMEWORK.md |
 | Shops: what each sells, from when, at what price; a pack's own shop | docs/SHOPS.md |
 | The game's decisions (a hit's damage...): rules that adjust them | docs/HOOKS.md |
+| Code of the pack's own: Luau scripts on the game's events | docs/SCRIPTING.md |
 | Dungeons: loot, the clown, rules | docs/DUNGEON.md |
 | The monsters on each floor | docs/ENEMIES.md |
 | The Georama: towns' parts, Atla | docs/GEORAMA.md |
@@ -64,8 +65,9 @@ from then on: it shows the last start's, so start the game again after changing 
 - **Checking a pack:** `tools/datapacks` holds a JSON Schema for every document and a validator:
   `python tools/datapacks/validate.py --check-ids <pack>`. Pointed at the schemas (its README), an editor completes and
   checks a pack's files as they're typed.
-- **What the game found:** `mod_report.json` in the save folder, written as the game starts: problems, packs not
-  loaded, and conflicts with each pack's value (docs/DOCUMENTS.md, "What is reported").
+- **What the game found:** `mod_report.json` in the save folder, written as the game starts and again as it closes:
+  problems (a script's errors among them), packs not loaded, and conflicts with each pack's value (docs/DOCUMENTS.md, "What
+  is reported").
 
 ## What stays working
 

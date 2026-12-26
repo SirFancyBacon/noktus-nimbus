@@ -4,6 +4,9 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
 
 #include "platform/load_work_profile.hpp"
 
@@ -17,6 +20,8 @@ struct TickWork {
     /** Of the whole, each kind of loading work load_profile times. Kinds can hold one another (a model's build its textures), so they don't add up. */
     std::array<double, static_cast<unsigned>(load_profile::Kind::Count)> loads{};
     std::uint64_t files = 0; /**< Files the data gave. */
+    /** Of the whole, each pack's scripts (script/host.hpp), by the pack's ID, in the order they first ran. */
+    std::vector<std::pair<std::string, double>> scripts;
 };
 
 /**
@@ -53,6 +58,9 @@ void HitchHandedOver();
 
 /** The game's thread wakes for the next tick: MGEndFrame ends. A run of long ticks is written to stderr as it ends. */
 void HitchTickWorkBegins();
+
+/** A pack's scripts ran for seconds of the game's thread's tick work: its part of a hitch, named in the line. */
+void HitchScriptTime(std::string_view pack, double seconds);
 
 /** Writes a run still going, as the game ends. */
 void HitchFlush();
