@@ -25,6 +25,7 @@
       "cancellable": true,
       "id": "vanilla:combat.monster_killed",
       "input": {
+        "can_cancel": "flag",
         "character": "character",
         "element": "element",
         "hp": "number",
@@ -42,7 +43,7 @@
       "phase": "simulation",
       "rules": false,
       "since": "1.0.0",
-      "summary": "A monster's HP has come to 0, by a hit or its poison, before the game counts the kill. Cancelled, it lives on with hp (at least 1); after handlers hear the kill once it's counted."
+      "summary": "A monster's HP has come to 0, by a hit or its poison, before the game counts the kill. Cancelled, it lives on with hp (at least 1), where can_cancel says the cancel stands (not a boss, a monster whose death runs a program, nor a key carrier); after handlers hear the kill once it's counted."
     },
     {
       "cancellable": false,

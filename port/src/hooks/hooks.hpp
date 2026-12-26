@@ -100,6 +100,8 @@ struct ScriptValue {
     std::string      word;
     double           number = 0.0;
     bool             output = false;
+    bool             flag = false; /**< True or false (an event's cancelled), in truth, rather than a number or text. */
+    bool             truth = false;
 };
 
 /**
@@ -182,6 +184,9 @@ public:
     /** Takes away every handler an owner added. */
     virtual void RemoveOwner(std::string_view owner) = 0;
 
+    /** The fields a script's handler sees, by name, in order (for the test that they're the declaration's). */
+    [[nodiscard]] virtual std::vector<std::string> ScriptFields() const { return {}; }
+
 private:
     Declaration declaration_;
 };
@@ -222,6 +227,9 @@ struct FieldAccess {
     /** An ID-like number (a villager, a message): a rule's match gives whole numbers, compared with text (the number written out), and
         a rule only sets it, to a whole number fits takes. */
     bool whole_number = false;
+    /** What a script's handler sees of a field rules don't match on: as text, or as true or false. Empty for the rest. */
+    std::function<std::string(const Context &)> seen;
+    std::function<bool(const Context &)>        flag;
 };
 
 /**
@@ -266,6 +274,115 @@ FieldAccess<Context> WholeNumberField(std::string name, std::string type, int Co
     };
     access.number = [member](const Context &context) { return static_cast<double>(context.*member); };
     return access;
+}
+
+/**
+ * Whether a script's handler can see every field: each a number or text (an ID it may set is read as text).
+ */
+template <class Context>
+bool ScriptsSeeAll(const std::vector<FieldAccess<Context>> &fields) {
+    return !fields.empty() && std::ranges::all_of(fields, [](const FieldAccess<Context> &access) {
+        return access.set_id ? static_cast<bool>(access.text) : access.text || access.number || access.seen || access.flag;
+    });
+}
+
+template <class Context>
+std::vector<std::string> FieldNames(const std::vector<FieldAccess<Context>> &fields) {
+    std::vector<std::string> names;
+    for (const FieldAccess<Context> &access : fields) {
+        names.push_back(access.field.name);
+    }
+    return names;
+}
+
+/**
+ * What's wrong with an output a script's handler left, by the checks a rule's change has, or nothing.
+ */
+template <class Context>
+std::optional<std::string> WrongScriptValue(const FieldAccess<Context> &access, const ScriptValue &value) {
+    if (access.set_id) {
+        const Fit fit = access.fits ? access.fits(value.word) : Fit::Fits;
+        if (fit == Fit::Unknown) {
+            return std::format("nothing loaded is {}, so {} can't be set to it", value.word, access.field.name);
+        }
+        return fit == Fit::Wrong ? std::optional(std::format("{} is not a value {} holds", value.word, access.field.name)) : std::nullopt;
+    }
+    if (!std::isfinite(value.number)) {
+        return access.field.name + " was left a number that isn't one";
+    }
+    constexpr double kMostWhole = 1e15;
+    if (access.whole_number && (std::trunc(value.number) != value.number || std::abs(value.number) > kMostWhole ||
+                                (access.fits && access.fits(std::to_string(static_cast<long long>(value.number))) != Fit::Fits))) {
+        return std::format("{} is not a value {} holds", value.number, access.field.name);
+    }
+    return std::nullopt;
+}
+
+/**
+ * Text as a script sees it: none where there's none (an empty ID or word), as the events' payloads write it.
+ */
+inline std::string ScriptText(std::string text) {
+    return text.empty() ? std::string("none") : text;
+}
+
+/**
+ * A script's handler on a context: every field as it sees it (an ID's or a word's text, else the number), and an event's cancelled where
+ * it has one; then the outputs it changed, each checked as a rule's change is, set only if all pass (else failed told why).
+ */
+template <class Context>
+void RunScript(const std::vector<FieldAccess<Context>> &fields, const ScriptHandler &handler, const ScriptFailed &failed, Context &context,
+               bool cancellable = false) {
+    constexpr bool has_cancel = requires(Context &each) { each.cancelled = true; };
+    cancellable = cancellable && has_cancel;
+    std::vector<ScriptValue> values;
+    values.reserve(fields.size() + 1);
+    for (const FieldAccess<Context> &access : fields) {
+        ScriptValue value{.name = access.field.name, .output = access.set || access.set_id};
+        if (access.number && !access.set_id) {
+            value.number = access.number(context);
+        } else if (access.text) {
+            value.text = true;
+            value.word = ScriptText(access.text(context));
+        } else if (access.seen) {
+            value.text = true;
+            value.word = ScriptText(access.seen(context));
+        } else {
+            value.flag = true;
+            value.truth = access.flag(context);
+        }
+        values.push_back(std::move(value));
+    }
+    if constexpr (has_cancel) {
+        if (cancellable) {
+            values.push_back({.name = "cancelled", .output = true, .flag = true, .truth = context.cancelled});
+        }
+    }
+    handler(values);
+    std::vector<std::size_t> changed;
+    for (std::size_t i = 0; i < fields.size(); i++) {
+        const FieldAccess<Context> &access = fields[i];
+        const ScriptValue          &value = values[i];
+        if (!value.output || (value.text ? value.word == ScriptText(access.text(context)) : value.number == access.number(context))) {
+            continue;
+        }
+        if (std::optional<std::string> wrong = WrongScriptValue(access, value)) {
+            failed(*wrong);
+            return;
+        }
+        changed.push_back(i);
+    }
+    for (const std::size_t i : changed) {
+        if (fields[i].set_id) {
+            fields[i].set_id(context, values[i].word);
+        } else {
+            fields[i].set(context, values[i].number);
+        }
+    }
+    if constexpr (has_cancel) {
+        if (cancellable) {
+            context.cancelled = values.back().truth;
+        }
+    }
 }
 
 /**
@@ -428,15 +545,17 @@ public:
     void ClearRules() override { handlers_.Remove(true); }
 
     [[nodiscard]] bool TakesScripts() const override {
-        return TakesRules() && std::ranges::all_of(fields_, [](const FieldAccess<Context> &access) { return access.set_id ? static_cast<bool>(access.text) : access.text || access.number; });
+        return TakesRules() && ScriptsSeeAll(fields_);
     }
+
+    [[nodiscard]] std::vector<std::string> ScriptFields() const override { return FieldNames(fields_); }
 
     void AddScript(ScriptHandler handler, ScriptFailed failed, int priority, std::string owner) override {
         if (!TakesScripts()) {
             Hook::AddScript(std::move(handler), std::move(failed), priority, std::move(owner));
         }
-        handlers_.Add([this, handler = std::move(handler), failed = std::move(failed)](Context &context) { RunScript(handler, failed, context); }, priority,
-                      std::move(owner));
+        handlers_.Add([this, handler = std::move(handler), failed = std::move(failed)](Context &context) { RunScript(fields_, handler, failed, context); },
+                      priority, std::move(owner));
     }
 
     [[nodiscard]] std::optional<tags::Of> TagsOf(std::string_view field) const override {
@@ -463,64 +582,6 @@ public:
     void AddRule(const Rule &rule) override { handlers_.Add(Compile(rule), rule.priority, rule.source, true); }
 
 private:
-    // A script's handler: every field as it sees it (an ID's or a word's text, else the number), then the outputs it changed, each checked
-    // as a rule's change is before any is set.
-    void RunScript(const ScriptHandler &handler, const ScriptFailed &failed, Context &context) const {
-        std::vector<ScriptValue> values;
-        values.reserve(fields_.size());
-        for (const FieldAccess<Context> &access : fields_) {
-            ScriptValue value{.name = access.field.name, .output = access.set || access.set_id};
-            if (access.number && !access.set_id) {
-                value.number = access.number(context);
-            } else {
-                value.text = true;
-                value.word = access.text(context);
-            }
-            values.push_back(std::move(value));
-        }
-        handler(values);
-        std::vector<std::size_t> changed;
-        for (std::size_t i = 0; i < fields_.size(); i++) {
-            const FieldAccess<Context> &access = fields_[i];
-            const ScriptValue          &value = values[i];
-            if (!value.output || (value.text ? value.word == access.text(context) : value.number == access.number(context))) {
-                continue;
-            }
-            if (std::optional<std::string> wrong = WrongScriptValue(access, value)) {
-                failed(*wrong);
-                return;
-            }
-            changed.push_back(i);
-        }
-        for (const std::size_t i : changed) {
-            if (fields_[i].set_id) {
-                fields_[i].set_id(context, values[i].word);
-            } else {
-                fields_[i].set(context, values[i].number);
-            }
-        }
-    }
-
-    // What's wrong with an output a script's handler left, by the checks a rule's change has, or nothing.
-    static std::optional<std::string> WrongScriptValue(const FieldAccess<Context> &access, const ScriptValue &value) {
-        if (access.set_id) {
-            const Fit fit = access.fits ? access.fits(value.word) : Fit::Fits;
-            if (fit == Fit::Unknown) {
-                return std::format("nothing loaded is {}, so {} can't be set to it", value.word, access.field.name);
-            }
-            return fit == Fit::Wrong ? std::optional(std::format("{} is not a value {} holds", value.word, access.field.name)) : std::nullopt;
-        }
-        if (!std::isfinite(value.number)) {
-            return access.field.name + " was left a number that isn't one";
-        }
-        constexpr double kMostWhole = 1e15;
-        if (access.whole_number && (std::trunc(value.number) != value.number || std::abs(value.number) > kMostWhole ||
-                                    (access.fits && access.fits(std::to_string(static_cast<long long>(value.number))) != Fit::Fits))) {
-            return std::format("{} is not a value {} holds", value.number, access.field.name);
-        }
-        return std::nullopt;
-    }
-
     const FieldAccess<Context> *Access(std::string_view name) const {
         const auto found = std::ranges::find(fields_, name, [](const FieldAccess<Context> &access) { return access.field.name; });
         return found != fields_.end() ? &*found : nullptr;
@@ -628,7 +689,11 @@ public:
     using Before = std::function<void(Context &)>;
     using Notice = std::function<void(const Context &)>;
 
-    explicit Event(Declaration declaration) : Hook(std::move(declaration)) {}
+    /**
+     * fields: what a script's before handler sees and may change (the declaration's input, its output's with a set), as a value hook's
+     * are; none, and scripts take no part before it happens (they hear it after, as an event).
+     */
+    explicit Event(Declaration declaration, std::vector<FieldAccess<Context>> fields = {}) : Hook(std::move(declaration)), fields_(std::move(fields)) {}
 
     /**
      * Whether any handler would run, of any half: the one branch retail's code pays when none does.
@@ -704,7 +769,26 @@ public:
 
     [[nodiscard]] bool TakesWholeNumbers(std::string_view /*field*/) const override { return false; }
 
+    [[nodiscard]] bool TakesScripts() const override { return !IsNotice() && ScriptsSeeAll(fields_); }
+
+    [[nodiscard]] std::vector<std::string> ScriptFields() const override { return FieldNames(fields_); }
+
+    /**
+     * A script's handler is a before handler: it sees the fields and cancelled (a cancellable event's), and what it leaves of the outputs
+     * and the cancel is kept, checked as a value hook's are, before the game's own checks of what the before handlers left.
+     */
+    void AddScript(ScriptHandler handler, ScriptFailed failed, int priority, std::string owner) override {
+        if (!TakesScripts()) {
+            Hook::AddScript(std::move(handler), std::move(failed), priority, std::move(owner));
+        }
+        before_.Add([this, handler = std::move(handler), failed = std::move(failed)](Context &context) {
+            RunScript(fields_, handler, failed, context, Declared().cancellable);
+        },
+                    priority, std::move(owner));
+    }
+
 private:
+    std::vector<FieldAccess<Context>> fields_;
     Handlers<Context &>       before_;
     Handlers<const Context &> after_;
     Handlers<const Context &> cancelled_;

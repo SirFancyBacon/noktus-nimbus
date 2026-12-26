@@ -22,6 +22,7 @@
 #include "savedata.hpp"
 #include "stealitem.hpp"
 #include "tags/tags.hpp"
+#include "world/ids.hpp"
 
 namespace dc::item {
 
@@ -52,7 +53,69 @@ hooks::Declaration ItemPickupDeclared() {
     };
 }
 
-hooks::Event<ItemPickup> g_item_pickup(ItemPickupDeclared());
+constexpr std::array<std::string_view, 6> kCharacters = {"toan", "xiao", "goro", "ruby", "ungaga", "osmond"};
+constexpr std::array<std::string_view, 4> kPickupSources = {"floor", "stolen", "chest", "town_box"};
+
+// A word of a list by an enum's value or an index; none where it's out of the list.
+template <std::size_t N, class Index>
+std::string WordOf(const std::array<std::string_view, N> &words, Index index) {
+    const auto at = static_cast<std::size_t>(index);
+    return std::string(at < N ? words[at] : "none");
+}
+
+// A character as the pickup and use hooks give them to scripts, as the events' payloads do: 0 Toan to 5 Osmond, -1 an item, else none.
+std::string CharacterWord(int character) {
+    return character >= 0 ? WordOf(kCharacters, character) : character == -1 ? std::string("item")
+                                                                             : std::string("none");
+}
+
+// An item's ID as scripts see it (a copy with state of its own as its item's), or none.
+std::string ItemIdOf(int number) {
+    const Def *def = number >= 0 ? Find(Definition(number)) : nullptr;
+    return def != nullptr ? def->id : "none";
+}
+
+template <class Context>
+hooks::FieldAccess<Context> Words(std::string name, std::string type, std::function<std::string(const Context &)> text) {
+    return {
+        .field = {.name = std::move(name), .type = std::move(type)},
+        .text = std::move(text)
+    };
+}
+
+// What a script's before handler sees of a pickup, and the item it may change (to an item a pack has; ItemPickupGoesAhead checks it
+// fits the pickup after every before handler).
+std::vector<hooks::FieldAccess<ItemPickup>> ItemPickupFields() {
+    hooks::FieldAccess<ItemPickup> item{
+        .field = {.name = "item", .type = "item"}
+    };
+    item.text = [](const ItemPickup &pickup) { return ItemIdOf(pickup.item); };
+    item.fits = [](const std::string &value) { return !ValidId(value) ? hooks::Fit::Wrong : Find(value) != nullptr ? hooks::Fit::Fits
+                                                                                                                   : hooks::Fit::Unknown; };
+    item.set_id = [](ItemPickup &pickup, const std::string &value) {
+        if (const Def *def = Find(value); def != nullptr) {
+            pickup.item = def->number;
+        }
+    };
+    return {
+        Words<ItemPickup>("source", "pickup_source", [](const ItemPickup &pickup) { return WordOf(kPickupSources, pickup.source); }),
+        std::move(item),
+        hooks::NumberField("count", &ItemPickup::count),
+        Words<ItemPickup>("dungeon", "dungeon",
+                          [](const ItemPickup &pickup) {
+                              const std::string_view id = world::DungeonId(pickup.dungeon);
+                              return id.empty() ? std::string("none") : std::string(id);
+                          }),
+        hooks::NumberField("floor", &ItemPickup::floor),
+        Words<ItemPickup>("side", "floor_side", [](const ItemPickup &pickup) { return std::string(pickup.back ? "back" : "front"); }),
+        Words<ItemPickup>("size", "box_size", [](const ItemPickup &pickup) { return std::string(pickup.large ? "large" : "small"); }),
+        Words<ItemPickup>("character", "party_character", [](const ItemPickup &pickup) { return CharacterWord(pickup.character); }),
+        hooks::NumberField("roll", &ItemPickup::roll),
+        hooks::NumberField("volume", &ItemPickup::volume),
+    };
+}
+
+hooks::Event<ItemPickup> g_item_pickup(ItemPickupDeclared(), ItemPickupFields());
 
 // Why a handler's item can't take the game's place in this pickup; empty when it can.
 std::string_view WhyNot(const ItemPickup &pickup, int item, const std::function<bool(int item)> &fits) {
@@ -105,7 +168,6 @@ std::optional<ItemPickup> *StealKept(int slot) {
     return slot >= 0 && slot < static_cast<int>(g_steals.size()) ? &g_steals[static_cast<std::size_t>(slot)] : nullptr;
 }
 
-constexpr std::array<std::string_view, 6> kCharacters = {"toan", "xiao", "goro", "ruby", "ungaga", "osmond"};
 constexpr std::array<std::string_view, 2> kUseSources = {"menu", "quick_slot"};
 constexpr std::array<std::string_view, 6> kUseEffects = {"heal", "water", "max_hp", "max_water", "defense", "bag"};
 constexpr int                             kMostHeal = 9999;     // heal and water: the setters' s16, with room for what they add to
@@ -134,7 +196,26 @@ hooks::Declaration ItemUseDeclared() {
     };
 }
 
-hooks::Event<ItemUse> g_item_use(ItemUseDeclared());
+constexpr std::array<std::string_view, 6> kUseActions = {"use", "eat", "drink", "repair", "throw", "level_up"};
+
+// What a script's before handler sees of a use: it may only cancel it.
+std::vector<hooks::FieldAccess<ItemUse>> ItemUseFields() {
+    return {
+        Words<ItemUse>("item", "item", [](const ItemUse &use) { return ItemIdOf(use.item); }),
+        Words<ItemUse>("source", "use_source", [](const ItemUse &use) { return WordOf(kUseSources, use.source); }),
+        Words<ItemUse>("action", "use_action", [](const ItemUse &use) { return WordOf(kUseActions, use.action); }),
+        Words<ItemUse>("character", "party_character", [](const ItemUse &use) { return CharacterWord(use.character); }),
+        // A powder's use is on a weapon, as the event's payload says, whether or not a weapon is held.
+        Words<ItemUse>("target", "use_target",
+                       [](const ItemUse &use) {
+                           return std::string(use.action == UseAction::Repair || use.action == UseAction::LevelUp ? "weapon" : "character");
+                       }),
+        Words<ItemUse>("weapon", "item_or_none", [](const ItemUse &use) { return ItemIdOf(use.weapon); }),
+        Words<ItemUse>("place", "use_place", [](const ItemUse &use) { return std::string(use.dungeon ? "dungeon" : "town"); }),
+    };
+}
+
+hooks::Event<ItemUse> g_item_use(ItemUseDeclared(), ItemUseFields());
 
 // A menu's use its before half let go ahead, until its item is spent a moment later.
 std::optional<ItemUse> g_menu_use;

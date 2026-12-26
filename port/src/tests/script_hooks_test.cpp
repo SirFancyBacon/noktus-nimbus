@@ -1,10 +1,12 @@
 #include <gtest/gtest.h>
 
 #include <format>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "combat/hooks.hpp"
 #include "dungeon/hooks.hpp"
 #include "hooks/hooks.hpp"
 #include "platform/mod_report.hpp"
@@ -12,6 +14,7 @@
 #include "script/host.hpp"
 #include "script/state.hpp"
 #include "tests/stub_game.hpp"
+#include "world/hooks.hpp"
 
 // Scripts' handlers on hooks (game.hooks.add; docs/SCRIPTING.md, "Hooks"): run at once as the game decides, the outputs they leave checked
 // as a rule's changes are.
@@ -56,6 +59,32 @@ hooks::Declaration HitDeclared() {
 
 struct Plain {};
 
+// An event scripts take part in before it happens: its fields, one it lets a before handler change, and its cancel.
+struct Door {
+    int  door = 3;
+    int  program = 7;
+    bool cancelled = false;
+};
+
+std::vector<hooks::FieldAccess<Door>> DoorFields() {
+    return {
+        {.field = {.name = "door", .type = "number"}, .number = [](const Door &door) { return static_cast<double>(door.door); }},
+        {.field = {.name = "program", .type = "number"},
+         .number = [](const Door &door) { return static_cast<double>(door.program); },
+         .set = [](Door &door, double value) { door.program = static_cast<int>(value); }},
+    };
+}
+
+hooks::Declaration DoorDeclared(std::string id, bool cancellable) {
+    return {
+        .id = std::move(id),
+        .kind = hooks::Kind::Event,
+        .input = {{.name = "door", .type = "number"}, {.name = "program", .type = "number"}},
+        .output = {{.name = "program", .type = "number"}},
+        .cancellable = cancellable
+    };
+}
+
 class ScriptHooks : public ::testing::Test {
 protected:
     StubGame            game;
@@ -63,6 +92,9 @@ protected:
     hooks::Event<Plain> event{
         hooks::Declaration{.id = "test:script_event", .kind = hooks::Kind::Event, .cancellable = true}
     };
+    // Declared before the host, so they outlive it: a host lets go of its handlers on them as it goes.
+    hooks::Event<Door>       door_hook{DoorDeclared("test:script_door", true), DoorFields()};
+    hooks::Event<Door>       fixed_hook{DoorDeclared("test:script_door_fixed", false), DoorFields()};
     std::vector<std::string> printed;
     std::function<void()>    on_print;
     script::Host             host{Limits(), [this](std::string_view pack, std::string_view text) {
@@ -332,7 +364,7 @@ TEST_F(ScriptHooks, WhatAHookTakesIsChecked) {
     )");
     ASSERT_EQ(printed.size(), 6u);
     EXPECT_EQ(printed[0], "a: nil\tgame.hooks.add takes a hook's ID, as tools/datapacks/hooks.json lists them\tinvalid_argument");
-    EXPECT_EQ(printed[1], "a: nil\ttest:script_event takes no scripts' handlers yet: value hooks whose fields are numbers or text do\tinvalid_argument");
+    EXPECT_EQ(printed[1], "a: nil\ttest:script_event takes no scripts' handlers: a list's value hook, or an event scripts only hear (game.events.subscribe)\tinvalid_argument");
     EXPECT_EQ(printed[2], "a: nil\tgame.hooks.add takes a function, called with the hook's fields\tinvalid_argument");
     for (std::size_t i = 3; i < 6; i++) {
         EXPECT_EQ(printed[i], "a: nil\tgame.hooks.add's options are {priority}, a whole number from -1000 to 1000\tinvalid_argument") << i;
@@ -360,14 +392,121 @@ TEST_F(ScriptHooks, AStoppedHostsHandlersAreGone) {
     EXPECT_EQ(Run().damage, 10.0);
 }
 
-TEST(ScriptHooksGame, EveryValueHookTakesScriptsButAList) {
+TEST_F(ScriptHooks, AnEventsBeforeHandlerChangesItOrCancelsIt) {
+    Add("a", R"(
+        game.hooks.add("test:script_door", function(door)
+            print(door.door, door.program, door.cancelled)
+            if door.door == 3 then door.program = 9 else door.cancelled = true end
+            door.door = 100 -- an input: left as the game's
+        end)
+    )");
+    Door first;
+    door_hook.RunBefore(first);
+    EXPECT_EQ(first.program, 9);
+    EXPECT_EQ(first.door, 3);
+    EXPECT_FALSE(first.cancelled);
+    Door second{.door = 4};
+    door_hook.RunBefore(second);
+    EXPECT_TRUE(second.cancelled);
+    EXPECT_EQ(second.program, 7);
+    ASSERT_EQ(printed.size(), 2u);
+    EXPECT_EQ(printed[0], "a: 3\t7\tfalse");
+    // A later handler may undo an earlier one's cancel: the last word wins.
+    door_hook.AddBefore([](Door &door) { door.cancelled = false; }, -1, "game");
+    Door third{.door = 4};
+    door_hook.RunBefore(third);
+    EXPECT_FALSE(third.cancelled);
+}
+
+TEST_F(ScriptHooks, AnEventThatCantBeCancelledShowsNoCancel) {
+    Add("a", R"(
+        game.hooks.add("test:script_door_fixed", function(door) print(door.cancelled); door.cancelled = true; door.program = 1 end)
+    )");
+    Door door;
+    fixed_hook.RunBefore(door);
+    EXPECT_FALSE(door.cancelled);
+    EXPECT_EQ(door.program, 1);
+    ASSERT_EQ(printed.size(), 1u);
+    EXPECT_EQ(printed[0], "a: nil");
+}
+
+TEST_F(ScriptHooks, ACancelLeftAsSomethingElseChangesNothing) {
+    Add("a", R"(game.hooks.add("test:script_door", function(door) door.program = 1; door.cancelled = "yes" end))");
+    Door door;
+    door_hook.RunBefore(door);
+    EXPECT_FALSE(door.cancelled);
+    EXPECT_EQ(door.program, 7);
+    EXPECT_TRUE(Reported("it left cancelled string, not true or false"));
+}
+
+TEST_F(ScriptHooks, RealEventsTakeBeforeHandlers) {
+    Add("a", R"(
+        game.hooks.add("vanilla:world.map_jump", function(jump)
+            print(jump.from, jump.to, jump.reason, jump.can_cancel, jump.can_change, jump.cancelled)
+            if jump.reason == "world_map" then jump.to = 2 end
+        end)
+        game.hooks.add("vanilla:combat.monster_killed", function(kill)
+            print(kill.source, kill.character, kill.weapon, kill.element, kill.species)
+            if kill.overkill < 5 then kill.cancelled = true; kill.hp = 3 end
+        end)
+    )");
+    world::MapJumpRequest jump{.from = 0, .to = 1, .reason = world::JumpReason::WorldMap, .can_cancel = true, .can_change = true};
+    world::MapJumpHook().RunBefore(jump);
+    EXPECT_EQ(jump.to, 2);
+    combat::MonsterKilled kill{.slot = 2, .poison = true, .character = -2, .max_hp = 40, .overkill = 1};
+    combat::MonsterKilledHook().RunBefore(kill);
+    EXPECT_TRUE(kill.cancelled);
+    EXPECT_EQ(kill.hp, 3);
+    ASSERT_EQ(printed.size(), 2u);
+    EXPECT_EQ(printed[0], "a: 0\t1\tworld_map\ttrue\ttrue\tfalse");
+    EXPECT_EQ(printed[1], "a: poison\tnone\tnone\tnone\tnone");
+}
+
+TEST_F(ScriptHooks, ADeathTheGameWaitsOnIsNeverCancelled) {
+    Add("a", R"(
+        game.hooks.add("vanilla:combat.monster_killed", function(kill) print(kill.can_cancel); kill.cancelled = true; kill.hp = 5 end)
+    )");
+    combat::MonsterKilled boss{.slot = 0, .character = 0, .max_hp = 900, .can_cancel = false};
+    EXPECT_TRUE(combat::MonsterKillGoesAhead(boss)) << "the kill goes ahead";
+    EXPECT_FALSE(boss.cancelled);
+    EXPECT_TRUE(Reported("a cancel of a boss's death, a death that runs a program or a key carrier's is refused"));
+    combat::MonsterKilled plain{.slot = 1, .character = 0, .max_hp = 40};
+    EXPECT_FALSE(combat::MonsterKillGoesAhead(plain));
+    EXPECT_EQ(plain.hp, 5);
+    ASSERT_EQ(printed.size(), 2u);
+    EXPECT_EQ(printed[0], "a: false");
+    EXPECT_EQ(printed[1], "a: true");
+}
+
+TEST_F(ScriptHooks, NothingIsSeenAsNone) {
+    Add("a", R"(game.hooks.add("test:script_hit", function(hit) print(hit.item); hit.damage = 1 end))");
+    const Hit hit = Run(Hit{.item = ""});
+    EXPECT_EQ(hit.item, "") << "none left as it was is no change";
+    EXPECT_EQ(hit.damage, 1.0);
+    ASSERT_EQ(printed.size(), 1u);
+    EXPECT_EQ(printed[0], "a: none");
+}
+
+TEST(ScriptHooksGame, ScriptsTakePartInEveryValueHookButAListAndTheCancellableEvents) {
+    // The events a script's before handler takes part in; the notices only tell, so scripts hear them as events.
+    const std::set<std::string, std::less<>> events = {"vanilla:item.pickup", "vanilla:item.use", "vanilla:dialog.talk",
+                                                       "vanilla:world.map_jump", "vanilla:town.event_start", "vanilla:fishing.catch",
+                                                       "vanilla:combat.monster_killed", "vanilla:enemy.spawn"};
     for (const hooks::Hook *each : hooks::All()) {
         const hooks::Declaration &declared = each->Declared();
         if (!declared.id.starts_with("vanilla:")) {
             continue;
         }
-        const bool expected = declared.kind == hooks::Kind::Value && declared.id != "vanilla:shop.stock";
+        const bool expected = declared.kind == hooks::Kind::Value ? declared.id != "vanilla:shop.stock" : events.contains(declared.id);
         EXPECT_EQ(each->TakesScripts(), expected) << declared.id;
+        if (each->TakesScripts()) {
+            // What a script sees is the declaration's input, in its order (an output it may change is among them).
+            std::vector<std::string> inputs;
+            for (const hooks::Field &field : declared.input) {
+                inputs.push_back(field.name);
+            }
+            EXPECT_EQ(each->ScriptFields(), inputs) << declared.id;
+        }
     }
 }
 

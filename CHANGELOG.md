@@ -24,7 +24,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
   species, dungeons, towns or fish (by ID or tag), with values for the properties it declares; each thing gets its own instance, and the
   script's handlers (`on_used`, `on_defeated`, `on_entered`...) hear that thing's events. docs/SCRIPTING.md, "Scripts attached to things".
 - Mods: scripts take part in the game's decisions: `game.hooks.add` gives a hook (a hit's damage, a death's drops, a box's item, a
-  price...) a handler that sees its fields and changes what it decides, as a rule would, with code. docs/SCRIPTING.md, "Hooks".
+  price...) a handler that sees its fields and changes what it decides, as a rule would, with code; on an event (a monster's death, a
+  spawn, a pickup, a talk, a map change...) it can cancel it or change what it allows before it happens. docs/SCRIPTING.md, "Hooks".
 - Mods: scripts keep state in the save: each pack a store of its own (`game.save.get`, `set`, `migrate`), written as the game saves and
   read back as a save loads. docs/SCRIPTING.md, "State in saves".
 - Mods: hooks, places where the game makes a decision and a pack takes part. The first is a hit's damage on a monster: a pack's rule can

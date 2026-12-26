@@ -61,7 +61,39 @@ hooks::Declaration TalkDeclared() {
     };
 }
 
-hooks::Event<Talk> g_talk(TalkDeclared());
+// A town's ID as a script sees it: none for a map without villagers.
+std::string TownOrNone(int town) {
+    const std::string_view id = town >= 0 && town < kVillagerTowns ? world::TownId(town) : std::string_view();
+    return id.empty() ? std::string("none") : std::string(id);
+}
+
+// What a script's before handler sees of a talk: it may only cancel it (not a villager who speaks first: TalkGoesAhead).
+std::vector<hooks::FieldAccess<Talk>> TalkFields() {
+    hooks::FieldAccess<Talk> town{
+        .field = {.name = "town", .type = "town"}
+    };
+    town.seen = [](const Talk &talk) { return TownOrNone(talk.town); };
+    hooks::FieldAccess<Talk> interior{
+        .field = {.name = "interior", .type = "flag"}
+    };
+    interior.flag = [](const Talk &talk) { return talk.interior; };
+    hooks::FieldAccess<Talk> message_file{
+        .field = {.name = "message_file", .type = "message_file"}
+    };
+    message_file.seen = [](const Talk &talk) { return talk.message_file; };
+    hooks::FieldAccess<Talk> reason{
+        .field = {.name = "reason", .type = "talk_reason"}
+    };
+    reason.seen = [](const Talk &talk) { return std::string(talk.reason == TalkReason::AutoTalk ? "auto_talk" : "talk"); };
+    return {std::move(town),
+            std::move(interior),
+            hooks::NumberField("villager", &Talk::villager),
+            std::move(message_file),
+            std::move(reason),
+            hooks::NumberField("program", &Talk::program)};
+}
+
+hooks::Event<Talk> g_talk(TalkDeclared(), TalkFields());
 
 hooks::Declaration TalkLineDeclared() {
     return {
@@ -95,8 +127,18 @@ std::vector<hooks::FieldAccess<TalkLine>> TalkLineFields() {
     prompt.fits = hooks::OneOf({"none", "choice", "shop", "event", "shops"});
     hooks::FieldAccess<TalkLine> message = hooks::WholeNumberField("message", "talk_message", &TalkLine::message, 0, kMostMessage);
     message.set = [](TalkLine &line, double value) { line.message = static_cast<int>(std::lround(value)); };
+    hooks::FieldAccess<TalkLine> interior{
+        .field = {.name = "interior", .type = "flag"}
+    };
+    interior.flag = [](const TalkLine &line) { return line.interior; };
+    hooks::FieldAccess<TalkLine> message_file{
+        .field = {.name = "message_file", .type = "message_file"}
+    };
+    message_file.seen = [](const TalkLine &line) { return line.message_file; };
     return {std::move(town),
+            std::move(interior),
             hooks::WholeNumberField("villager", "villager", &TalkLine::villager, 0, kMostVillager),
+            std::move(message_file),
             std::move(prompt),
             hooks::NumberField("row", &TalkLine::row),
             hooks::WholeNumberField("game_message", "talk_message", &TalkLine::game_message, 0, kMostMessage),

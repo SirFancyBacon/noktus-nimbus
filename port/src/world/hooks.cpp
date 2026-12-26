@@ -1,6 +1,7 @@
 #include "world/hooks.hpp"
 
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <format>
 #include <print>
@@ -37,7 +38,33 @@ hooks::Declaration MapJumpDeclared() {
     };
 }
 
-hooks::Event<MapJumpRequest> g_map_jump(MapJumpDeclared());
+// What a script's before handler sees of a jump, and the map it may change to (a whole number; MapJumpRules and the game's checks say
+// whether this reason honours it, and where it may go).
+std::vector<hooks::FieldAccess<MapJumpRequest>> MapJumpFields() {
+    constexpr int                      kMostMap = 1000; // the ending's save, retail's highest map number
+    hooks::FieldAccess<MapJumpRequest> to = hooks::WholeNumberField("to", "map", &MapJumpRequest::to, 0, kMostMap);
+    to.set = [](MapJumpRequest &request, double value) { request.to = static_cast<int>(std::lround(value)); };
+    hooks::FieldAccess<MapJumpRequest> reason{
+        .field = {.name = "reason", .type = "jump_reason"}
+    };
+    reason.seen = [](const MapJumpRequest &request) { return std::string(JumpReasonName(request.reason)); };
+    hooks::FieldAccess<MapJumpRequest> can_cancel{
+        .field = {.name = "can_cancel", .type = "flag"}
+    };
+    can_cancel.flag = [](const MapJumpRequest &request) { return request.can_cancel; };
+    hooks::FieldAccess<MapJumpRequest> can_change{
+        .field = {.name = "can_change", .type = "flag"}
+    };
+    can_change.flag = [](const MapJumpRequest &request) { return request.can_change; };
+    return {hooks::NumberField("from", &MapJumpRequest::from),
+            std::move(to),
+            hooks::NumberField("event", &MapJumpRequest::event),
+            std::move(reason),
+            std::move(can_cancel),
+            std::move(can_change)};
+}
+
+hooks::Event<MapJumpRequest> g_map_jump(MapJumpDeclared(), MapJumpFields());
 
 // The request a jump was last asked or noted with, until it's taken or dropped.
 struct Pending {

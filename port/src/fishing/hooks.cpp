@@ -2,6 +2,12 @@
 #include "fishing/hooks.hpp"
 
 #include <algorithm>
+#include <array>
+#include <cmath>
+#include <functional>
+#include <string>
+#include <string_view>
+#include <vector>
 
 namespace dc::fishing {
 
@@ -26,7 +32,43 @@ hooks::Declaration CatchDeclared() {
     };
 }
 
-hooks::Event<FishCatch> g_catch(CatchDeclared());
+// What a script's before handler sees of a catch, and the size and points it may change (CatchGoesAhead keeps them in range).
+std::vector<hooks::FieldAccess<FishCatch>> CatchFields() {
+    const auto words = [](std::string name, std::string type, std::function<std::string(const FishCatch &)> seen) {
+        hooks::FieldAccess<FishCatch> access{
+            .field = {.name = std::move(name), .type = std::move(type)}
+        };
+        access.seen = std::move(seen);
+        return access;
+    };
+    // The game's own range check comes after; this keeps the number a whole int on its way there.
+    const auto whole = [](int FishCatch::*member) {
+        return [member](FishCatch &fish, double value) { fish.*member = static_cast<int>(std::lround(std::clamp(value, -1000000.0, 1000000.0))); };
+    };
+    hooks::FieldAccess<FishCatch> size = hooks::NumberField("size", &FishCatch::size);
+    size.set = whole(&FishCatch::size);
+    hooks::FieldAccess<FishCatch> points = hooks::NumberField("points", &FishCatch::points);
+    points.set = whole(&FishCatch::points);
+    hooks::FieldAccess<FishCatch> kept{
+        .field = {.name = "kept", .type = "flag"}
+    };
+    kept.flag = [](const FishCatch &fish) { return fish.kept; };
+    return {words("species", "fish", [](const FishCatch &fish) { return fish.species != nullptr ? fish.species->id : std::string("none"); }),
+            std::move(size),
+            std::move(points),
+            words("place", "fishing_place", [](const FishCatch &fish) { return fish.place != nullptr ? fish.place->id : std::string("none"); }),
+            words("bait", "item_or_none", [](const FishCatch &fish) { return fish.bait.empty() ? std::string("none") : fish.bait; }),
+            words("rod", "item", [](const FishCatch &fish) { return fish.rod; }),
+            words("time", "time_of_day",
+                  [](const FishCatch &fish) {
+                      constexpr std::array<std::string_view, 4> kTimes = {"day", "evening", "night", "morning"};
+                      const auto                                at = static_cast<std::size_t>(fish.time);
+                      return std::string(at < kTimes.size() ? kTimes[at] : "none");
+                  }),
+            std::move(kept)};
+}
+
+hooks::Event<FishCatch> g_catch(CatchDeclared(), CatchFields());
 
 hooks::Declaration LostDeclared() {
     return {

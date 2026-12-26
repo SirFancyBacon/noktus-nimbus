@@ -1,15 +1,22 @@
+// nlohmann/json before the game headers, whose one-letter macros it cannot stand.
 #include "enemies/hooks.hpp"
 
+#include <nlohmann/json.hpp>
+
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <format>
+#include <functional>
 #include <print>
 #include <string>
 #include <string_view>
 
+#include "enemies/species.hpp"
 #include "monstorunit.hpp"
 #include "platform/mod_report.hpp"
+#include "world/ids.hpp"
 
 namespace dc::enemies {
 
@@ -62,7 +69,78 @@ hooks::Declaration EnemySpawnDeclared() {
     };
 }
 
-hooks::Event<EnemySpawn> g_enemy_spawn(EnemySpawnDeclared());
+// What a script's before handler sees of a spawn, and what it may change: the species (one the game has; SpawnGoesAhead keeps it to
+// the floor's loaded kinds), the position and the four stats (kept in range there too; held here to a number the members take).
+std::vector<hooks::FieldAccess<EnemySpawn>> EnemySpawnFields() {
+    const auto words = [](std::string name, std::string type, std::function<std::string(const EnemySpawn &)> seen) {
+        hooks::FieldAccess<EnemySpawn> access{
+            .field = {.name = std::move(name), .type = std::move(type)}
+        };
+        access.seen = std::move(seen);
+        return access;
+    };
+    const auto flag = [](std::string name, bool EnemySpawn::*member) {
+        hooks::FieldAccess<EnemySpawn> access{
+            .field = {.name = std::move(name), .type = "flag"}
+        };
+        access.flag = [member](const EnemySpawn &spawn) { return spawn.*member; };
+        return access;
+    };
+    static constexpr double kMostCoordinate = 1000000.0;
+    const auto              place = [](std::string name, float EnemySpawn::*member) {
+        hooks::FieldAccess<EnemySpawn> access = hooks::NumberField(std::move(name), member);
+        access.set = [member](EnemySpawn &spawn, double value) { spawn.*member = static_cast<float>(std::clamp(value, -kMostCoordinate, kMostCoordinate)); };
+        return access;
+    };
+    const auto stat = [](std::string name, int EnemySpawn::*member) {
+        hooks::FieldAccess<EnemySpawn> access = hooks::NumberField(std::move(name), member);
+        access.set = [member](EnemySpawn &spawn, double value) { spawn.*member = static_cast<int>(std::lround(std::clamp(value, -1.0, static_cast<double>(kMostHp) * 2))); };
+        return access;
+    };
+    const auto                     species_id = [](int entry) { return entry >= 0 ? SpeciesId(entry) : std::string("none"); };
+    hooks::FieldAccess<EnemySpawn> species{
+        .field = {.name = "species", .type = "species"}
+    };
+    species.text = [species_id](const EnemySpawn &spawn) { return species_id(spawn.species); };
+    // Packs add no species, so one the game lacks is a mistake, not another pack's.
+    species.fits = [](const std::string &value) { return SpeciesEntry(value) >= 0 ? hooks::Fit::Fits : hooks::Fit::Wrong; };
+    species.set_id = [](EnemySpawn &spawn, const std::string &value) {
+        if (const int entry = SpeciesEntry(value); entry >= 0) {
+            spawn.species = entry;
+        }
+    };
+    constexpr std::array<std::string_view, 5> kSources = {"floor", "back_floor", "floor_return", "script", "debug"};
+    return {words("dungeon", "dungeon",
+                  [](const EnemySpawn &spawn) {
+                      const std::string_view id = world::DungeonId(spawn.dungeon);
+                      return id.empty() ? std::string("none") : std::string(id);
+                  }),
+            hooks::NumberField("floor", &EnemySpawn::floor),
+            words("side", "floor_side", [](const EnemySpawn &spawn) { return std::string(spawn.back ? "back" : "front"); }),
+            words("source", "spawn_source",
+                  [kSources](const EnemySpawn &spawn) {
+                      const auto at = static_cast<std::size_t>(spawn.source);
+                      return std::string(at < kSources.size() ? kSources[at] : "none");
+                  }),
+            hooks::NumberField("slot", &EnemySpawn::slot),
+            std::move(species),
+            words("drawn_species", "species", [species_id](const EnemySpawn &spawn) { return species_id(spawn.drawn_species); }),
+            hooks::NumberField("event_flag", &EnemySpawn::event_flag),
+            flag("has_position", &EnemySpawn::has_position),
+            place("x", &EnemySpawn::x),
+            place("y", &EnemySpawn::y),
+            place("z", &EnemySpawn::z),
+            stat("max_hp", &EnemySpawn::max_hp),
+            stat("defense", &EnemySpawn::defense),
+            stat("reward_exp", &EnemySpawn::reward_exp),
+            stat("reward_money", &EnemySpawn::reward_money),
+            flag("can_cancel", &EnemySpawn::can_cancel),
+            flag("can_change", &EnemySpawn::can_change),
+            flag("can_move", &EnemySpawn::can_move),
+            hooks::NumberField("remaining", &EnemySpawn::remaining)};
+}
+
+hooks::Event<EnemySpawn> g_enemy_spawn(EnemySpawnDeclared(), EnemySpawnFields());
 
 // The kind at index, or none past the floor's.
 const SpawnKind *KindAt(std::span<const SpawnKind> kinds, int kind) {

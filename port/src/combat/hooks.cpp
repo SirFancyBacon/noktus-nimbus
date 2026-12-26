@@ -5,15 +5,19 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <format>
 #include <functional>
 #include <limits>
+#include <print>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "enemies/species.hpp"
 #include "item/framework.hpp"
 #include "item/host.hpp"
+#include "platform/mod_report.hpp"
 #include "tags/tags.hpp"
 
 namespace dc::combat {
@@ -129,15 +133,60 @@ hooks::Declaration MonsterKilledDeclared() {
                   {.name = "species", .type = "species"},
                   {.name = "max_hp", .type = "number"},
                   {.name = "overkill", .type = "number"},
-                  {.name = "hp", .type = "number"}},
+                  {.name = "hp", .type = "number"},
+                  {.name = "can_cancel", .type = "flag"}},
         .output = {{.name = "hp", .type = "number"}},
         .cancellable = true,
         .summary = "A monster's HP has come to 0, by a hit or its poison, before the game counts the kill. Cancelled, it lives on with hp "
-                   "(at least 1); after handlers hear the kill once it's counted.",
+                   "(at least 1), where can_cancel says the cancel stands (not a boss, a monster whose death runs a program, nor a key "
+                   "carrier); after handlers hear the kill once it's counted.",
     };
 }
 
-hooks::Event<MonsterKilled> g_monster_killed(MonsterKilledDeclared());
+// What a script's before handler sees of a kill, and the HP a cancelled kill leaves (MonsterKillGoesAhead keeps it to 1 to max_hp).
+std::vector<hooks::FieldAccess<MonsterKilled>> MonsterKilledFields() {
+    const auto words = [](std::string name, std::string type, std::function<std::string(const MonsterKilled &)> seen) {
+        hooks::FieldAccess<MonsterKilled> access{
+            .field = {.name = std::move(name), .type = std::move(type)}
+        };
+        access.seen = std::move(seen);
+        return access;
+    };
+    hooks::FieldAccess<MonsterKilled> hp = hooks::NumberField("hp", &MonsterKilled::hp);
+    hp.set = [](MonsterKilled &kill, double value) { kill.hp = static_cast<int>(std::lround(std::clamp(value, 0.0, static_cast<double>(std::max(kill.max_hp, 1))))); };
+    return {hooks::NumberField("slot", &MonsterKilled::slot),
+            words("source", "kill_source", [](const MonsterKilled &kill) { return std::string(kill.poison ? "poison" : "hit"); }),
+            words("character", "character",
+                  [](const MonsterKilled &kill) {
+                      return kill.character >= 0 && kill.character < static_cast<int>(kCharacters.size()) ? std::string(kCharacters[static_cast<std::size_t>(kill.character)])
+                             : kill.character == -1                                                       ? std::string("item")
+                                                                                                          : std::string("none");
+                  }),
+            words("weapon", "item",
+                  [](const MonsterKilled &kill) {
+                      const item::Def *def = kill.weapon >= 0 ? item::Find(item::Definition(kill.weapon)) : nullptr;
+                      return def != nullptr ? def->id : std::string("none");
+                  }),
+            words("element", "element",
+                  [](const MonsterKilled &kill) {
+                      return kill.element >= 0 && kill.element < static_cast<int>(item::kWeaponElements.size())
+                                 ? std::string(item::kWeaponElements[static_cast<std::size_t>(kill.element)])
+                                 : std::string("none");
+                  }),
+            words("species", "species", [](const MonsterKilled &kill) { return kill.species >= 0 ? enemies::SpeciesId(kill.species) : std::string("none"); }),
+            hooks::NumberField("max_hp", &MonsterKilled::max_hp),
+            hooks::NumberField("overkill", &MonsterKilled::overkill),
+            std::move(hp),
+            [] {
+                hooks::FieldAccess<MonsterKilled> can_cancel{
+                    .field = {.name = "can_cancel", .type = "flag"}
+                };
+                can_cancel.flag = [](const MonsterKilled &kill) { return kill.can_cancel; };
+                return can_cancel;
+            }()};
+}
+
+hooks::Event<MonsterKilled> g_monster_killed(MonsterKilledDeclared(), MonsterKilledFields());
 
 constexpr std::array<std::string_view, 5> kDropKinds = {"none", "key", "rare", "attachment", "money"};
 constexpr int                             kMostMoney = 0xFFFF; // the wallet's most (the dungeon loop's pick-up)
@@ -331,6 +380,18 @@ bool MonsterKillGoesAhead(MonsterKilled &kill) {
     g_monster_killed.RunBefore(told);
     // Only the outputs come back (hp, and the cancel): what the kill was stays the game's.
     if (!told.cancelled) {
+        return true;
+    }
+    // A death the story or the floor waits on goes ahead: cancelled, a boss or a key carrier would never die.
+    if (!kill.can_cancel) {
+        // Said once, as long as the mod report holds it.
+        const std::string text = std::format("{}: a cancel of a boss's death, a death that runs a program or a key carrier's is refused; the kill goes ahead",
+                                             g_monster_killed.Declared().id);
+        const auto       &entries = platform::mod_report::Entries();
+        if (std::ranges::none_of(entries, [&text](const platform::mod_report::Entry &entry) { return entry.message == text; })) {
+            std::println(stderr, "hooks: {}", text);
+            platform::mod_report::Add(platform::mod_report::Kind::Problem, g_monster_killed.Declared().id, text);
+        }
         return true;
     }
     // Cancelled: it keeps at least 1 HP, and no more than its most.

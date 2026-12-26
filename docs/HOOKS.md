@@ -21,8 +21,9 @@ handlers would see. A before handler changes only what its event lets it; the re
 
 Handlers of value hooks come from a pack's `hook_rule` documents (a fixed adjustment, no script) and from scripts
 (`game.hooks.add`, docs/SCRIPTING.md, "Hooks"), every value hook but `shop.stock`. Events take handlers from the game's own code (a
-quest's counters), and scripts hear them as events once they've happened; a rule naming an event is refused, and so is one naming a
-value hook whose value is neither a number nor an ID (a shop's list of goods), which takes handlers as events do.
+quest's counters) and scripts' before handlers (every event but the notices); scripts hear what happened as events. A rule naming an
+event is refused, and so is one naming a value hook whose value is neither a number nor an ID (a shop's list of goods), which takes
+handlers as events do.
 
 ## Rules
 
@@ -67,7 +68,7 @@ it came in. `tools/datapacks/hooks.json` is that file, kept in step by a test; t
 | Hook | Kind | Where | Inputs | Outputs |
 |---|---|---|---|---|
 | `vanilla:combat.monster_damage` | value | every hit on a monster, after the game's formula (`CMonstorUnit::CheckDmg`), before it's rounded up and taken from its HP | `character` (`toan` to `osmond`, or `item` for a thrown item's hit), `weapon` (the character's weapon's ID, or a tag), `element` (`fire`, `ice`, `thunder`, `wind`, `holy`, `none`), `species` (the monster's ID, or a tag), `hp`, `max_hp`, `damage` | `damage`, never below 0 |
-| `vanilla:combat.monster_killed` | event, cancellable | a monster's HP has come to 0, by a hit (`CMonstorUnit::CheckDmg`) or its poison, before the game counts the kill and runs its death program; after handlers hear it once counted | `slot` (0 to 15), `source` (`hit` or `poison`), `character` (`toan` to `osmond`, `item`, or `none` for poison), `weapon`, `element`, `species`, `max_hp`, `overkill` (how much more the blow did than the HP left), `hp` | before: `hp`, the HP a cancelled kill leaves (1 to `max_hp`; 1 if not given) |
+| `vanilla:combat.monster_killed` | event, cancellable | a monster's HP has come to 0, by a hit (`CMonstorUnit::CheckDmg`) or its poison, before the game counts the kill and runs its death program; after handlers hear it once counted | `slot` (0 to 15), `source` (`hit` or `poison`), `character` (`toan` to `osmond`, `item`, or `none` for poison), `weapon`, `element`, `species`, `max_hp`, `overkill` (how much more the blow did than the HP left), `hp`, `can_cancel` (whether a cancel stands, below) | before: `hp`, the HP a cancelled kill leaves (1 to `max_hp`; 1 if not given) |
 | `vanilla:combat.player_damage` | value | every hit of kind 2, 3 or 4 that lands on the active character (`BtCheckDamageProc`), after the game's formula and the landing's roll and before the damage is taken from HP and the reaction chosen: a monster's blow or shot, a bomb, a box's trap | `character` (`toan` to `osmond`), `hp` (what the hit is taken from: where a moving gauge is headed), `max_hp`, `slot` (the monster's, 0 to 15; -1 none), `species` (the monster's ID, or a tag), `source` (`blow`, `shot`, `other`), `hit_kind` (`knockdown`, `flinch`, `brief`), `guard` (`open` or `guarded`), `formula` (`defense`, or `half` for a hit that takes half the max HP), `attack` (the record's), `defense` (the character's, doubled under Stamina), `incoming` (what an open hit takes), `roll` (the landing's, 0 to 99), `damage` (`incoming`; 0 when guarded) | `damage`, rounded, 0 to 32,767 |
 | `vanilla:shop.price` | value | what an item costs (`buy`) or fetches (`sell`) in the shop being visited, as the shop shows and charges it (`GetItemMoney`) | `shop`, `shop_no`, `keeper`, `item` (its ID, or a tag), `side` (`buy` or `sell`), `price` (the game's: a stock entry's own for buying, else the item's) | `price`, rounded, 0 to 32,767 |
 | `vanilla:shop.stock` | value, no rules | what a shop sells, each time its board is filled (`shop::BeginVisit`: as it opens, and after a deal settled on the board), after its documents and their conditions | `shop` (its ID), `shop_no` (0 to 17; -1 a pack's), `keeper`, `goods` | `goods` (items, each with its price in the shop or -1 for its own; an item's first price is every copy's): at most 60, items no pack has left out, prices 0 to 32,767 |
@@ -90,7 +91,9 @@ it came in. `tools/datapacks/hooks.json` is that file, kept in step by a test; t
 blow still takes the monster's whole HP. A hit the rules bring to 0 shows the game's "no damage" mark, and one they lift from 0 loses
 it.
 
-`monster_killed` notes: a cancelled kill leaves the monster alive with the HP given; a cancelled hit is a plain hit (its hit
+`monster_killed` notes: a kill can't be cancelled where the story or the floor waits on it: a boss (a monster that can't be locked
+on to), a monster whose death runs a program, and one carrying the floor's key (`can_cancel` false). Such a cancel is refused, said
+once in the mod report, and the kill goes ahead. A cancelled kill leaves the monster alive with the HP given; a cancelled hit is a plain hit (its hit
 program runs, not its death program), and nothing of the kill happens: no kill counted, no bestiary entry, no rewards. The game
 counts a monster again when a blow lands in the frame its poison killed it; the hook hears only the first kill. A kill
 that goes ahead is counted as the game counts it (the dungeon's kills, the bestiary), and its rewards (weapon experience,

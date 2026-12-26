@@ -3,8 +3,8 @@
 A pack can run its own code: Luau scripts (Luau 0.740, `port/src/script/`), on the game's tick, sandboxed, each pack within a
 budget of time and memory. Scripts subscribe to events, are attached to things (an item, a monster species, a dungeon, a town,
 a fish) whose events they hear on the thing's own instance, wait some ticks, and read and change the save through calls
-(`game.<domain>.<name>`), keep state in the save, and take part in the game's decisions through hooks. Events' before handlers
-come next, with more events and calls.
+(`game.<domain>.<name>`), keep state in the save, and take part in the game's decisions through hooks, more events and calls
+to come.
 
 Every call and event is listed, with its arguments and result as Luau types, in `tools/datapacks/script_api.json`
 (`darkcloud --dump-script-api`), which a test keeps the build's.
@@ -215,8 +215,9 @@ while one is attached or subscribed. `tools/datapacks/script_api.json` lists the
 
 ## Hooks
 
-A hook is a place where the game makes a decision (docs/HOOKS.md): a hit's damage, what a death drops, a box's item. A pack's
-`hook_rule` documents adjust one by a fixed rule; a script's handler can decide anything a rule can, with code:
+A hook is a place where the game makes a decision (docs/HOOKS.md): a hit's damage, what a death drops, a box's item, whether a
+monster dies or a villager talks. A pack's `hook_rule` documents adjust a value hook by a fixed rule; a script's handler can
+decide anything a rule can, with code, and take part in an event before it happens:
 
 ```lua
 -- Toan's hits on Dran do double damage once story flag 120 is set.
@@ -225,6 +226,13 @@ game.hooks.add("vanilla:combat.monster_damage", function(hit)
         hit.damage = hit.damage * 2
     end
 end, { priority = 10 })
+
+-- No one leaves Norune by the world map until story flag 300 is set.
+game.hooks.add("vanilla:world.map_jump", function(jump)
+    if jump.reason == "world_map" and jump.can_cancel and not game.world.story_flag_get({ id = 300 }).value then
+        jump.cancelled = true
+    end
+end)
 ```
 
 | Call | Does |
@@ -237,7 +245,16 @@ end, { priority = 10 })
   loaded has, or a number that isn't one, switches the handler off); changing an input does nothing.
 - Handlers, scripts' and rules' alike, run highest priority first, then in the order added; each sees what the one before it
   left. The game's own checks come after them all (each hook says what it keeps in range).
-- Every value hook takes scripts' handlers but `vanilla:shop.stock`, whose goods are a list; events don't yet.
+- Every value hook takes scripts' handlers but `vanilla:shop.stock`, whose goods are a list. So does every event a before
+  handler takes part in: `combat.monster_killed`, `enemy.spawn`, `item.pickup`, `item.use`, `dialog.talk`, `world.map_jump`,
+  `town.event_start` and `fishing.catch`. On an event the handler is a before handler: it sees `cancelled` too (an event that
+  can be cancelled), and may set it, or set it back where an earlier handler set it (the last word wins), and change what the
+  event lets a before handler change. The event's own checks of what its before handlers left come after (docs/HOOKS.md: a
+  cancel the event doesn't take, such as a boss's death or a story spawn's, a map the world map doesn't offer, an item that
+  doesn't fit the box, are each refused there; the kill's, the spawn's and the event start's refusals are said in the mod
+  report, the others in the log). An event's `can_cancel` and `can_change`, where it has them, say beforehand what it takes. What happened is heard after, as an event (`game.events.subscribe`); the notices (`dungeon.floor_generated`,
+  `fishing.lost`) take no handler.
+- Words and IDs are text, `none` where there's none; true-or-false fields (`interior`, `can_cancel`...) are booleans.
 - The game waits on the handler, so it has 2 ms each call. It can't wait (`game.runtime.wait`) or change the save (calls that
   do return `"phase_violation"`); it may read anything. On Windows a handler that runs on can take up to about 16 ms before
   it's stopped.

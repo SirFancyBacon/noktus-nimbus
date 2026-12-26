@@ -45,6 +45,9 @@ struct MonsterKilled {
     int  max_hp = 0;
     int  overkill = 0; /**< How much more the blow did than the HP left. */
     int  hp = 0;       /**< 0; a before handler that cancels may give the HP the monster keeps (1 if it gives none). */
+    /** Whether a cancel stands: not for a boss (a monster that can't be locked on to), one whose death runs a program, nor one carrying
+        the floor's key, whose death the story or the floor waits on. */
+    bool can_cancel = true;
     bool cancelled = false;
 };
 

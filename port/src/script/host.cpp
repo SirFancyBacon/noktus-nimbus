@@ -612,7 +612,7 @@ struct Host::Impl {
             return Fail(thread, "game.hooks.add takes a hook's ID, as tools/datapacks/hooks.json lists them", "invalid_argument");
         }
         if (!hook->TakesScripts()) {
-            return Fail(thread, std::format("{} takes no scripts' handlers yet: value hooks whose fields are numbers or text do", id), "invalid_argument");
+            return Fail(thread, std::format("{} takes no scripts' handlers: a list's value hook, or an event scripts only hear (game.events.subscribe)", id), "invalid_argument");
         }
         if (!lua_isfunction(thread, 2)) {
             return Fail(thread, "game.hooks.add takes a function, called with the hook's fields", "invalid_argument");
@@ -711,7 +711,9 @@ struct Host::Impl {
         lua_createtable(thread, 0, static_cast<int>(values.size()));
         for (const hooks::ScriptValue &value : values) {
             lua_pushlstring(thread, value.name.data(), value.name.size());
-            if (value.text) {
+            if (value.flag) {
+                lua_pushboolean(thread, value.truth ? 1 : 0);
+            } else if (value.text) {
                 lua_pushlstring(thread, value.word.data(), value.word.size());
             } else {
                 lua_pushnumber(thread, value.number);
@@ -738,7 +740,13 @@ struct Host::Impl {
                     continue;
                 }
                 lua_rawgetfield(state, -1, value.name.data());
-                if (value.text && lua_type(state, -1) == LUA_TSTRING) {
+                if (value.flag && lua_type(state, -1) == LUA_TBOOLEAN) {
+                    if (const bool truth = lua_toboolean(state, -1) != 0; truth != value.truth) {
+                        left.emplace_back(i, hooks::ScriptValue{.name = value.name, .output = true, .flag = true, .truth = truth});
+                    }
+                } else if (value.flag) {
+                    wrong = std::format("it left {} {}, not true or false", value.name, luaL_typename(state, -1));
+                } else if (value.text && lua_type(state, -1) == LUA_TSTRING) {
                     std::size_t length = 0;
                     const char *text = lua_tolstring(state, -1, &length);
                     if (std::string_view(text, length) != value.word) {

@@ -558,6 +558,14 @@ bool KeyCarrierLeft(const CMonstorUnit &unit) {
     return false;
 }
 
+// Whether a cancel of this monster's death stands (vanilla:combat.monster_killed's can_cancel): not a boss (a kind that can't be locked
+// on to), nor one whose death runs a program, nor one carrying the floor's key, whose death the story or the floor waits on.
+// The key is the one SetKey gave: what its place holds otherwise may be kept from the monster before it (a rare item, an attachment).
+bool KillCancellable(const CMonstorUnit &unit, int slot) {
+    const auto &entry = unit.monster[slot];
+    return entry.kind != MONSTER_KIND_NO_LOCK_ON && entry.event_flag2 == -1 && !IsCarriedKey(entry.drop_item);
+}
+
 } // namespace
 
 void CMonstorUnit::SetKey() {
@@ -1367,7 +1375,8 @@ MonsterDamageResult CMonstorUnit::CheckDmg() {
                             .character = -2,
                             .species = MonsterCombatSpecies(current_monster),
                             .max_hp = monster[current_monster].max_hp,
-                            .overkill = -monster[current_monster].hp};
+                            .overkill = -monster[current_monster].hp,
+                            .can_cancel = KillCancellable(*this, current_monster)};
                 }
 
                 if (told && !combat::MonsterKillGoesAhead(kill)) {
@@ -1831,7 +1840,8 @@ MonsterDamageResult CMonstorUnit::CheckDmg() {
                                     .element = element_flags != 0 && element < WEAPON_ELEMENT_NONE ? element : -1,
                                     .species = MonsterCombatSpecies(current_monster),
                                     .max_hp = monster[current_monster].max_hp,
-                                    .overkill = -monster[current_monster].hp};
+                                    .overkill = -monster[current_monster].hp,
+                                    .can_cancel = KillCancellable(*this, current_monster)};
                         }
 
                         if (told && !combat::MonsterKillGoesAhead(kill)) {

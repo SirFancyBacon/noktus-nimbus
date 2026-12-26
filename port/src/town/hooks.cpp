@@ -1,7 +1,11 @@
+// nlohmann/json before the game headers, whose one-letter macros it cannot stand.
 #include "town/hooks.hpp"
+
+#include <nlohmann/json.hpp>
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstring>
 #include <format>
@@ -17,10 +21,12 @@
 #include "edit.hpp"
 #include "editloop.hpp"
 #include "editloop3.hpp"
+#include "item/framework.hpp"
 #include "main.hpp"
 #include "platform/mod_report.hpp"
 #include "quest/host.hpp"
 #include "runscript.hpp"
+#include "world/ids.hpp"
 
 namespace dc::town {
 
@@ -79,7 +85,68 @@ hooks::Declaration EventStartDeclared() {
     };
 }
 
-hooks::Event<EventStart> g_event_start(EventStartDeclared());
+// What a script's before handler sees of an event's start, and the program it may change to (CheckChange says whether the reason
+// allows it, and which).
+std::vector<hooks::FieldAccess<EventStart>> EventStartFields() {
+    constexpr int                  kTowns = 5;
+    hooks::FieldAccess<EventStart> town{
+        .field = {.name = "town", .type = "town"}
+    };
+    town.seen = [](const EventStart &start) {
+        const std::string_view id = start.map >= 0 && start.map < kTowns ? world::TownId(start.map) : std::string_view();
+        return id.empty() ? std::string("none") : std::string(id);
+    };
+    hooks::FieldAccess<EventStart> interior{
+        .field = {.name = "interior", .type = "interior"}
+    };
+    interior.seen = [](const EventStart &start) { return start.interior && !start.interior_name.empty() ? start.interior_name : std::string("none"); };
+    hooks::FieldAccess<EventStart> script{
+        .field = {.name = "script", .type = "event_script"}
+    };
+    script.seen = [](const EventStart &start) { return std::string(start.system ? "system" : "map"); };
+    hooks::FieldAccess<EventStart> reason{
+        .field = {.name = "reason", .type = "event_reason"}
+    };
+    reason.seen = [](const EventStart &start) { return std::string(ReasonWord(start.reason)); };
+    hooks::FieldAccess<EventStart> program = hooks::NumberField("program", &EventStart::program);
+    program.set = [](EventStart &start, double value) { start.program = static_cast<int>(std::lround(std::clamp(value, -1.0, 65535.0))); };
+    hooks::FieldAccess<EventStart> item{
+        .field = {.name = "item", .type = "item_or_none"}
+    };
+    item.seen = [](const EventStart &start) {
+        const item::Def *def = start.item >= 0 ? item::Find(item::Definition(start.item)) : nullptr;
+        return def != nullptr ? def->id : std::string("none");
+    };
+    hooks::FieldAccess<EventStart> can_cancel{
+        .field = {.name = "can_cancel", .type = "flag"}
+    };
+    can_cancel.flag = [](const EventStart &start) { return start.can_cancel; };
+    hooks::FieldAccess<EventStart> can_change{
+        .field = {.name = "can_change", .type = "flag"}
+    };
+    can_change.flag = [](const EventStart &start) { return start.can_change; };
+    hooks::FieldAccess<EventStart> outcome{
+        .field = {.name = "outcome", .type = "event_outcome"}
+    };
+    outcome.seen = [](const EventStart &start) {
+        constexpr std::array<std::string_view, 3> kOutcomes = {"running", "ended", "missing"};
+        const auto                                at = static_cast<std::size_t>(start.outcome);
+        return std::string(at < kOutcomes.size() ? kOutcomes[at] : "none");
+    };
+    return {hooks::NumberField("map", &EventStart::map),
+            std::move(town),
+            std::move(interior),
+            std::move(script),
+            std::move(reason),
+            std::move(program),
+            hooks::NumberField("villager", &EventStart::villager),
+            std::move(item),
+            std::move(can_cancel),
+            std::move(can_change),
+            std::move(outcome)};
+}
+
+hooks::Event<EventStart> g_event_start(EventStartDeclared(), EventStartFields());
 
 // What a refused cancel or change was, reported once a session for each reason.
 enum class Refused {
