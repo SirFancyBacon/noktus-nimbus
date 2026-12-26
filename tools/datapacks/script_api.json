@@ -187,6 +187,61 @@
       "alias": "runtime.stopping",
       "name": "game.runtime.stopping",
       "summary": "The game is closing: the last thing scripts hear."
+    },
+    {
+      "alias": "",
+      "name": "game.enemy_defeated",
+      "summary": "A monster was killed."
+    },
+    {
+      "alias": "",
+      "name": "game.enemy_spawned",
+      "summary": "A monster was placed on a dungeon floor."
+    },
+    {
+      "alias": "",
+      "name": "game.item_picked_up",
+      "summary": "An item came into the bag from the world: a floor, a monster stolen from, a treasure box, a town's box."
+    },
+    {
+      "alias": "",
+      "name": "game.chest.opened",
+      "summary": "A dungeon's treasure box was opened and its item taken."
+    },
+    {
+      "alias": "",
+      "name": "game.item_used",
+      "summary": "An item was used: eaten, drunk, thrown, a powder on a weapon."
+    },
+    {
+      "alias": "",
+      "name": "game.npc.talk",
+      "summary": "A villager's talk began."
+    },
+    {
+      "alias": "",
+      "name": "game.town.event_started",
+      "summary": "A town's or an interior's event program started."
+    },
+    {
+      "alias": "",
+      "name": "game.dungeon.generated",
+      "summary": "A random dungeon floor was built."
+    },
+    {
+      "alias": "",
+      "name": "game.fishing.caught",
+      "summary": "A fish was landed and given."
+    },
+    {
+      "alias": "",
+      "name": "game.fishing.lost",
+      "summary": "A fish got away."
+    },
+    {
+      "alias": "",
+      "name": "game.scene.left",
+      "summary": "The game moved to another map: the old area is gone, the new one not yet loaded."
     }
   ],
   "kind": "script_api",

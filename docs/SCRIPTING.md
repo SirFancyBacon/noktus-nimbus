@@ -40,6 +40,22 @@ doesn't run.
 |---|---|---|
 | `game.runtime.started` | `game` (`"noktus-nimbus"`), `api_major` (the mod API, as a pack's manifest states it) | once, on the first tick: every pack's main script has run |
 | `game.runtime.stopping` | `game`, `frame` (the game's frame count) | once, as the game closes, at once rather than on a tick: the last thing scripts hear |
+| `game.enemy_defeated` | `slot` (its place on the floor, 0 to 15), `species`, `character` (who killed it: `toan` to `osmond`, `item`, `none`), `weapon`, `element` (`fire` to `holy`, `none`), `cause` (`hit` or `poison`), `max_hp`, `overkill` | a monster killed |
+| `game.enemy_spawned` | `slot`, `species`, `source` (`floor`, `back_floor`, `floor_return`, `script`, `debug`), `dungeon`, `floor`, `side` (`front` or `back`), `x`, `y`, `z`, `max_hp`, `defense`, `reward_exp`, `reward_money`, `story` (its death runs a program) | a monster placed on a dungeon floor, its stats applied |
+| `game.item_picked_up` | `item`, `count`, `source` (`floor`, `stolen`, `chest`, `town_box`), `dungeon` (`none` in a town), `floor`, `side`, `size` (a box's: `small` or `large`), `character` | an item come into the bag from the world |
+| `game.chest.opened` | as `game.item_picked_up` | a dungeon's treasure box opened and its item taken (the Map and the Magical Crystal's boxes too) |
+| `game.item_used` | `item`, `source` (`menu` or `quick_slot`), `action` (`use`, `eat`, `drink`, `repair`, `throw`, `level_up`), `character`, `target` (`character` or `weapon`), `weapon` (`none` but for a powder), `place` (`town` or `dungeon`) | an item used, once spent (docs/HOOKS.md, `item.use`) |
+| `game.npc.talk` | `town`, `villager` (the dialog framework's number), `interior`, `reason` (`talk`, or `auto_talk` where they speak first) | a villager's talk begun |
+| `game.town.event_started` | `map`, `town` (`none` for another map), `interior` (its name, or `none`), `reason` (docs/HOOKS.md, `town.event_start`), `program`, `villager`, `item`, `outcome` (`running`, `ended`, `missing`) | a town's or an interior's event program started |
+| `game.dungeon.generated` | `dungeon`, `floor`, `side`, `seed`, `rooms`, `boxes`, `atla`, `gate_key` (`none` on a floor without one) | a random floor built |
+| `game.fishing.caught` | `species`, `size` (tenths), `points`, `place`, `bait` (`none` for a bare hook), `rod`, `time` (`day`, `evening`, `night`, `morning`), `kept` | a fish landed and given |
+| `game.fishing.lost` | `species` (`none` where no fish was eating), `place`, `bait`, `cause` (`pressed_early`, `let_go`, `snapped`, `refused`), `bait_lost` | a fish got away |
+| `game.scene.left` | `from`, `to` (the game's map numbers, docs/HOOKS.md, `world.map_jump`), `event`, `reason` | the game moving to another map: the old area gone, the new one not yet loaded |
+
+Things are named by their IDs (`vanilla:bread`, `vanilla:norune`, a species' ID), as documents name them. Every event but the
+runtime's two also carries `frame`. The events after the runtime's come from the game's hooks (docs/HOOKS.md): while a
+script listens for one, the hook has a handler that posts it; with none listening it has none, so an event no script hears
+costs the game nothing more than the hook's own check.
 
 Jeffie's API (its `tools/modapi`) names these two `runtime.started` and `runtime.stopping`; those names subscribe to them too.
 As the game stops, handlers waiting don't resume, and events posted before aren't delivered.

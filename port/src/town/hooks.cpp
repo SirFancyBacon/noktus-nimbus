@@ -56,10 +56,6 @@ constexpr std::array<std::string_view, 22> kReasons = {
 
 static_assert(kReasons.size() == static_cast<std::size_t>(EventReason::Debug) + 1);
 
-std::string_view ReasonWord(EventReason reason) {
-    return kReasons[static_cast<std::size_t>(reason)];
-}
-
 hooks::Declaration EventStartDeclared() {
     return {
         .id = std::string(kHook),
@@ -198,6 +194,10 @@ const EventPrograms &LoadedPrograms() {
 }
 
 } // namespace
+
+std::string_view ReasonWord(EventReason reason) {
+    return kReasons[static_cast<std::size_t>(reason)];
+}
 
 hooks::Event<EventStart> &EventStartHook() {
     return g_event_start;

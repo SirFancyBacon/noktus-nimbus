@@ -1,0 +1,296 @@
+#include "script/bridges.hpp"
+
+#include <array>
+#include <cstdint>
+#include <exception>
+#include <format>
+#include <optional>
+#include <print>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "app/gameloop.hpp"
+#include "combat/hooks.hpp"
+#include "dialog/hooks.hpp"
+#include "dungeon/hooks.hpp"
+#include "enemies/hooks.hpp"
+#include "enemies/species.hpp"
+#include "fishing/framework.hpp"
+#include "fishing/hooks.hpp"
+#include "item/framework.hpp"
+#include "item/hooks.hpp"
+#include "item/host.hpp"
+#include "town/hooks.hpp"
+#include "world/hooks.hpp"
+#include "world/ids.hpp"
+
+namespace dc::script {
+
+namespace {
+
+// After every other after handler: the game's own (a quest's counters) have heard it first.
+constexpr int kPriority = -100000;
+
+// The words payloads use, as the hooks' declarations and docs/HOOKS.md write them.
+constexpr std::array<std::string_view, 6> kCharacters = {"toan", "xiao", "goro", "ruby", "ungaga", "osmond"};
+constexpr std::array<std::string_view, 5> kSpawnSources = {"floor", "back_floor", "floor_return", "script", "debug"};
+constexpr std::array<std::string_view, 4> kPickupSources = {"floor", "stolen", "chest", "town_box"};
+constexpr std::array<std::string_view, 2> kUseSources = {"menu", "quick_slot"};
+constexpr std::array<std::string_view, 6> kUseActions = {"use", "eat", "drink", "repair", "throw", "level_up"};
+constexpr std::array<std::string_view, 2> kTalkReasons = {"talk", "auto_talk"};
+constexpr std::array<std::string_view, 3> kOutcomes = {"running", "ended", "missing"};
+constexpr std::array<std::string_view, 4> kTimes = {"day", "evening", "night", "morning"};
+constexpr std::array<std::string_view, 4> kLossCauses = {"pressed_early", "let_go", "snapped", "refused"};
+
+// A word of a list by an index or an enum's value, or none where it's out of the list.
+template <std::size_t N, class Index>
+std::string Word(const std::array<std::string_view, N> &words, Index index, std::string_view none = "none") {
+    const auto at = static_cast<std::size_t>(index);
+    return std::string(at < N ? words[at] : none);
+}
+
+// An item's ID; a copy with state of its own (a handle) as its item's.
+std::string ItemId(int number) {
+    const item::Def *item = number >= 0 ? item::Find(item::Definition(number)) : nullptr;
+    return item != nullptr ? item->id : "none";
+}
+
+std::string SpeciesId(int entry) {
+    return entry >= 0 ? enemies::SpeciesId(entry) : "none";
+}
+
+std::string DungeonId(int dungeon) {
+    const std::string_view id = world::DungeonId(dungeon);
+    return id.empty() ? "none" : std::string(id);
+}
+
+// One of the five towns with villagers (0 Norune to 4 Yellow Drops), as the hooks' town fields are; none for another map.
+std::string TownId(int town) {
+    constexpr int          kTowns = 5;
+    const std::string_view id = town >= 0 && town < kTowns ? world::TownId(town) : std::string_view();
+    return id.empty() ? "none" : std::string(id);
+}
+
+std::string OrNone(const std::string &text) {
+    return text.empty() ? "none" : text;
+}
+
+// A character as the kill and the pickup hooks give them: 0 Toan to 5 Osmond, -1 an item, -2 none.
+std::string Character(int character) {
+    return character >= 0 ? Word(kCharacters, character) : character == -1 ? "item"
+                                                                           : "none";
+}
+
+std::string Side(bool back) {
+    return back ? "back" : "front";
+}
+
+// Adds or takes away an after handler of hook posting event to host with the payload a context gives (none: not this event's).
+template <class Context, class Payload>
+void Toggle(hooks::Event<Context> &hook, Host &host, Event event, bool listened, Payload payload) {
+    // The host's own: another host's bridge of the event (a test's) is another owner.
+    const std::string owner = std::format("script:{}:{}", Events()[static_cast<std::size_t>(event)].name, static_cast<const void *>(&host));
+    if (!listened) {
+        hook.RemoveOwner(owner);
+        return;
+    }
+    hook.AddAfter(
+        [&host, event, payload](const Context &context) {
+            // A post that fails (out of memory) loses this one event, not the bridge: a handler that throws is taken away for good, and
+            // the event would go quiet while scripts still listen.
+            try {
+                std::optional<std::vector<Field>> fields = payload(context);
+                if (fields) {
+                    fields->push_back({.name = "frame", .value = static_cast<std::int64_t>(app::GameFrameCount())});
+                    host.Post(event, std::move(*fields));
+                }
+            } catch (const std::exception &error) {
+                std::println(stderr, "luau: {} lost: {}", Events()[static_cast<std::size_t>(event)].name, error.what());
+            }
+        },
+        kPriority, owner);
+}
+
+using Payload = std::optional<std::vector<Field>>;
+
+Payload Kill(const combat::MonsterKilled &kill) {
+    return std::vector<Field>{
+        {.name = "slot", .value = std::int64_t{kill.slot}},
+        {.name = "species", .value = SpeciesId(kill.species)},
+        {.name = "character", .value = Character(kill.character)},
+        {.name = "weapon", .value = ItemId(kill.weapon)},
+        {.name = "element", .value = Word(item::kWeaponElements, kill.element)},
+        {.name = "cause", .value = std::string(kill.poison ? "poison" : "hit")},
+        {.name = "max_hp", .value = std::int64_t{kill.max_hp}},
+        {.name = "overkill", .value = std::int64_t{kill.overkill}},
+    };
+}
+
+Payload Spawn(const enemies::EnemySpawn &spawn) {
+    return std::vector<Field>{
+        {.name = "slot", .value = std::int64_t{spawn.slot}},
+        {.name = "species", .value = SpeciesId(spawn.species)},
+        {.name = "source", .value = Word(kSpawnSources, spawn.source)},
+        {.name = "dungeon", .value = DungeonId(spawn.dungeon)},
+        {.name = "floor", .value = std::int64_t{spawn.floor}},
+        {.name = "side", .value = Side(spawn.back)},
+        {.name = "x", .value = static_cast<double>(spawn.x)},
+        {.name = "y", .value = static_cast<double>(spawn.y)},
+        {.name = "z", .value = static_cast<double>(spawn.z)},
+        {.name = "max_hp", .value = std::int64_t{spawn.max_hp}},
+        {.name = "defense", .value = std::int64_t{spawn.defense}},
+        {.name = "reward_exp", .value = std::int64_t{spawn.reward_exp}},
+        {.name = "reward_money", .value = std::int64_t{spawn.reward_money}},
+        {.name = "story", .value = spawn.event_flag >= 0},
+    };
+}
+
+std::vector<Field> PickupFields(const item::ItemPickup &pickup) {
+    return {
+        {.name = "item", .value = ItemId(pickup.item)},
+        {.name = "count", .value = std::int64_t{pickup.count}},
+        {.name = "source", .value = Word(kPickupSources, pickup.source)},
+        {.name = "dungeon", .value = DungeonId(pickup.dungeon)},
+        {.name = "floor", .value = std::int64_t{pickup.floor}},
+        {.name = "side", .value = Side(pickup.back)},
+        {.name = "size", .value = std::string(pickup.large ? "large" : "small")},
+        {.name = "character", .value = Character(pickup.character)},
+    };
+}
+
+Payload Pickup(const item::ItemPickup &pickup) {
+    return PickupFields(pickup);
+}
+
+Payload Chest(const item::ItemPickup &pickup) {
+    return pickup.source == item::PickupSource::Chest ? Payload(PickupFields(pickup)) : std::nullopt;
+}
+
+Payload Use(const item::ItemUse &use) {
+    const bool on_weapon = use.action == item::UseAction::Repair || use.action == item::UseAction::LevelUp;
+    return std::vector<Field>{
+        {.name = "item", .value = ItemId(use.item)},
+        {.name = "source", .value = Word(kUseSources, use.source)},
+        {.name = "action", .value = Word(kUseActions, use.action)},
+        {.name = "character", .value = Character(use.character)},
+        {.name = "target", .value = std::string(on_weapon ? "weapon" : "character")},
+        {.name = "weapon", .value = ItemId(use.weapon)},
+        {.name = "place", .value = std::string(use.dungeon ? "dungeon" : "town")},
+    };
+}
+
+Payload Talk(const dialog::Talk &talk) {
+    return std::vector<Field>{
+        {.name = "town", .value = TownId(talk.town)},
+        {.name = "villager", .value = std::int64_t{talk.villager}},
+        {.name = "interior", .value = talk.interior},
+        {.name = "reason", .value = Word(kTalkReasons, talk.reason)},
+    };
+}
+
+Payload TownEvent(const town::EventStart &start) {
+    return std::vector<Field>{
+        {.name = "map", .value = std::int64_t{start.map}},
+        {.name = "town", .value = TownId(start.map)},
+        {.name = "interior", .value = OrNone(start.interior_name)},
+        {.name = "reason", .value = std::string(town::ReasonWord(start.reason))},
+        {.name = "program", .value = std::int64_t{start.program}},
+        {.name = "villager", .value = std::int64_t{start.villager}},
+        {.name = "item", .value = ItemId(start.item)},
+        {.name = "outcome", .value = Word(kOutcomes, start.outcome)},
+    };
+}
+
+Payload Floor(const dungeon::FloorGenerated &floor) {
+    return std::vector<Field>{
+        {.name = "dungeon",  .value = DungeonId(floor.dungeon) },
+        {.name = "floor",    .value = std::int64_t{floor.floor}},
+        {.name = "side",     .value = Side(floor.back)         },
+        {.name = "seed",     .value = std::int64_t{floor.seed} },
+        {.name = "rooms",    .value = std::int64_t{floor.rooms}},
+        {.name = "boxes",    .value = std::int64_t{floor.boxes}},
+        {.name = "atla",     .value = std::int64_t{floor.atla} },
+        {.name = "gate_key", .value = ItemId(floor.gate_key)   },
+    };
+}
+
+Payload Caught(const fishing::FishCatch &fish) {
+    return std::vector<Field>{
+        {.name = "species", .value = fish.species != nullptr ? fish.species->id : std::string("none")},
+        {.name = "size", .value = std::int64_t{fish.size}},
+        {.name = "points", .value = std::int64_t{fish.points}},
+        {.name = "place", .value = fish.place != nullptr ? fish.place->id : std::string("none")},
+        {.name = "bait", .value = OrNone(fish.bait)},
+        {.name = "rod", .value = OrNone(fish.rod)},
+        {.name = "time", .value = Word(kTimes, fish.time)},
+        {.name = "kept", .value = fish.kept},
+    };
+}
+
+Payload Lost(const fishing::FishLost &fish) {
+    return std::vector<Field>{
+        {.name = "species", .value = fish.species != nullptr ? fish.species->id : std::string("none")},
+        {.name = "place", .value = fish.place != nullptr ? fish.place->id : std::string("none")},
+        {.name = "bait", .value = OrNone(fish.bait)},
+        {.name = "cause", .value = Word(kLossCauses, fish.why)},
+        {.name = "bait_lost", .value = fish.bait_lost},
+    };
+}
+
+Payload Left(const world::MapJumpRequest &jump) {
+    return std::vector<Field>{
+        {.name = "from",   .value = std::int64_t{jump.from}                        },
+        {.name = "to",     .value = std::int64_t{jump.to}                          },
+        {.name = "event",  .value = std::int64_t{jump.event}                       },
+        {.name = "reason", .value = std::string(world::JumpReasonName(jump.reason))},
+    };
+}
+
+} // namespace
+
+void Bridge(Host &host, Event event, bool listened) {
+    switch (event) {
+        case Event::EnemyDefeated:
+            Toggle(combat::MonsterKilledHook(), host, event, listened, Kill);
+            break;
+        case Event::EnemySpawned:
+            Toggle(enemies::EnemySpawnHook(), host, event, listened, Spawn);
+            break;
+        case Event::ItemPickedUp:
+            Toggle(item::ItemPickupHook(), host, event, listened, Pickup);
+            break;
+        case Event::ChestOpened:
+            Toggle(item::ItemPickupHook(), host, event, listened, Chest);
+            break;
+        case Event::ItemUsed:
+            Toggle(item::ItemUseHook(), host, event, listened, Use);
+            break;
+        case Event::NpcTalk:
+            Toggle(dialog::TalkHook(), host, event, listened, Talk);
+            break;
+        case Event::TownEventStarted:
+            Toggle(town::EventStartHook(), host, event, listened, TownEvent);
+            break;
+        case Event::DungeonGenerated:
+            Toggle(dungeon::FloorGeneratedHook(), host, event, listened, Floor);
+            break;
+        case Event::FishingCaught:
+            Toggle(fishing::CatchHook(), host, event, listened, Caught);
+            break;
+        case Event::FishingLost:
+            Toggle(fishing::LostHook(), host, event, listened, Lost);
+            break;
+        case Event::SceneLeft:
+            Toggle(world::MapJumpHook(), host, event, listened, Left);
+            break;
+        // The runtime's own, which the host posts itself.
+        case Event::RuntimeStarted:
+        case Event::RuntimeStopping:
+        case Event::Count:
+            break;
+    }
+}
+
+} // namespace dc::script

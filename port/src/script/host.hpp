@@ -25,8 +25,19 @@ namespace dc::script {
 
 /** The events the game sends scripts. */
 enum class Event : std::uint8_t {
-    RuntimeStarted,  /**< game.runtime.started: every pack's main script has run; delivered on the first tick. */
-    RuntimeStopping, /**< game.runtime.stopping: the game is closing; delivered at once, the last thing scripts hear. */
+    RuntimeStarted,   /**< game.runtime.started: every pack's main script has run; delivered on the first tick. */
+    RuntimeStopping,  /**< game.runtime.stopping: the game is closing; delivered at once, the last thing scripts hear. */
+    EnemyDefeated,    /**< game.enemy_defeated: a monster killed (vanilla:combat.monster_killed's after half). */
+    EnemySpawned,     /**< game.enemy_spawned: a monster placed on a dungeon floor (vanilla:enemy.spawn's). */
+    ItemPickedUp,     /**< game.item_picked_up: an item come into the bag from the world (vanilla:item.pickup's). */
+    ChestOpened,      /**< game.chest.opened: a dungeon's treasure box opened, its item taken (vanilla:item.pickup's, source chest). */
+    ItemUsed,         /**< game.item_used: an item used, once spent (vanilla:item.use's). */
+    NpcTalk,          /**< game.npc.talk: a villager's talk let through (vanilla:dialog.talk's). */
+    TownEventStarted, /**< game.town.event_started: a town's or an interior's event program started (vanilla:town.event_start's). */
+    DungeonGenerated, /**< game.dungeon.generated: a random floor built (vanilla:dungeon.floor_generated). */
+    FishingCaught,    /**< game.fishing.caught: a fish landed and given (vanilla:fishing.catch's). */
+    FishingLost,      /**< game.fishing.lost: a fish got away (vanilla:fishing.lost). */
+    SceneLeft,        /**< game.scene.left: the game moving to another map, the old area gone (vanilla:world.map_jump's). */
     Count,
 };
 
@@ -63,6 +74,9 @@ struct Limits {
 /** Where a script's print goes: by default the log, as "luau: <pack>: <text>". */
 using PrintSink = std::function<void(std::string_view pack, std::string_view text)>;
 
+/** Told when an event comes to have a script listening (true) and when it no longer has any (false): script::Bridge, for the game. */
+using ListenSink = std::function<void(Event event, bool listened)>;
+
 class Host {
 public:
     explicit Host(Limits limits = {}, PrintSink print = {});
@@ -79,6 +93,9 @@ public:
 
     /** Whether any script listens for an event: a framework builds the payload only then. */
     [[nodiscard]] bool Listens(Event event) const;
+
+    /** Tells sink as each event comes to have a listener and as it loses its last; before the packs are added. */
+    void Watch(ListenSink sink);
 
     /** Queues an event for every handler subscribed to it now, each in its pack's turn at the next delivery. Nothing when none listens. */
     void Post(Event event, std::vector<Field> payload = {});

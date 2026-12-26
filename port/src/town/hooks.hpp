@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <functional>
 #include <string>
+#include <string_view>
 
 #include "hooks/hooks.hpp"
 
@@ -79,6 +80,9 @@ struct EventStart {
 };
 
 hooks::Event<EventStart> &EventStartHook();
+
+/** A reason's word, as the hook's declaration and docs/HOOKS.md write it: door, talk, debug... */
+std::string_view ReasonWord(EventReason reason);
 
 /**
  * Whether a cancel is kept for a reason: not for what the story or the player's place needs (arrival, an interior's arrival or

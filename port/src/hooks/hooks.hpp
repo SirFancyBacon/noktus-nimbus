@@ -288,10 +288,16 @@ public:
         for (auto index = failed.rbegin(); index != failed.rend(); ++index) {
             entries_.erase(entries_.begin() + static_cast<std::ptrdiff_t>(*index));
         }
+        // What was taken away during the run goes from the handlers that were in place; one added after it, waiting in pending_, stays.
         if (clear_pending_) {
             clear_pending_ = false;
-            Remove(clear_rules_only_);
+            const bool rules_only = std::exchange(clear_rules_only_, true);
+            std::erase_if(entries_, [rules_only](const Entry &entry) { return !rules_only || entry.rule; });
         }
+        for (const std::string &owner : owners_pending_) {
+            std::erase_if(entries_, [&owner](const Entry &entry) { return entry.owner == owner; });
+        }
+        owners_pending_.clear();
         for (Entry &entry : pending_) {
             Add(std::move(entry.handler), entry.priority, std::move(entry.owner), entry.rule);
         }
@@ -299,9 +305,24 @@ public:
     }
 
     /**
+     * Takes away every handler an owner added (the script host's bridge as no script listens any more). From inside a run, once the run
+     * ends; one added during the run and still waiting goes at once.
+     */
+    void RemoveOwner(std::string_view owner) {
+        std::erase_if(pending_, [owner](const Entry &entry) { return entry.owner == owner; });
+        if (running_) {
+            owners_pending_.emplace_back(owner);
+            return;
+        }
+        std::erase_if(entries_, [owner](const Entry &entry) { return entry.owner == owner; });
+    }
+
+    /**
      * Takes away every handler, or only those rules gave. From inside a run, once the run ends.
      */
     void Remove(bool rules_only) {
+        // One added during the run and still waiting goes at once; those in place, once the run ends.
+        std::erase_if(pending_, [rules_only](const Entry &entry) { return !rules_only || entry.rule; });
         if (running_) {
             clear_pending_ = true;
             clear_rules_only_ = clear_rules_only_ && rules_only;
@@ -322,7 +343,8 @@ private:
     };
 
     std::vector<Entry> entries_;
-    std::vector<Entry> pending_; /**< Added while a run was in progress. */
+    std::vector<Entry>       pending_;        /**< Added while a run was in progress. */
+    std::vector<std::string> owners_pending_; /**< Owners whose handlers go once the run in progress ends. */
     int                next_ = 0;
     bool               running_ = false;
     bool               clear_pending_ = false;
@@ -360,6 +382,9 @@ public:
      * Takes away every handler.
      */
     void Clear() { handlers_.Remove(false); }
+
+    /** Takes away every handler an owner added. */
+    void RemoveOwner(std::string_view owner) { handlers_.RemoveOwner(owner); }
 
     void ClearRules() override { handlers_.Remove(true); }
 
@@ -545,6 +570,13 @@ public:
         before_.Remove(false);
         after_.Remove(false);
         cancelled_.Remove(false);
+    }
+
+    /** Takes away every handler an owner added, of any half. */
+    void RemoveOwner(std::string_view owner) {
+        before_.RemoveOwner(owner);
+        after_.RemoveOwner(owner);
+        cancelled_.RemoveOwner(owner);
     }
 
     void CheckRule(const Rule & /*rule*/) const override {

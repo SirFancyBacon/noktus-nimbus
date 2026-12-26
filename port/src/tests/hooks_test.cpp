@@ -1708,4 +1708,42 @@ TEST(Hooks, ASpawnsStatsAreWrittenOnlyWhereTheyDifferFromItsKinds) {
     EXPECT_EQ(placed.money, 70);
 }
 
+TEST(Hooks, AnOwnersHandlersGoTogetherAndFromInsideARunOnceItEnds) {
+    hooks::Event<combat::MonsterKilled> &hook = combat::MonsterKilledHook();
+    ASSERT_FALSE(hook.Active());
+    std::vector<std::string> heard;
+    hook.AddAfter([&heard](const combat::MonsterKilled &) { heard.emplace_back("mine 1"); }, 0, "mine");
+    hook.AddAfter([&heard](const combat::MonsterKilled &) { heard.emplace_back("mine 2"); }, 0, "mine");
+    hook.AddAfter(
+        [&heard, &hook](const combat::MonsterKilled &) {
+            heard.emplace_back("theirs");
+            hook.RemoveOwner("mine"); // from inside a run: the run in progress still reaches them
+        },
+        1, "theirs");
+    hook.RunAfter({});
+    EXPECT_EQ(heard, (std::vector<std::string>{"theirs", "mine 1", "mine 2"}));
+    heard.clear();
+    hook.RunAfter({});
+    EXPECT_EQ(heard, (std::vector<std::string>{"theirs"})) << "gone once the run ended";
+    hook.RemoveOwner("theirs");
+    EXPECT_FALSE(hook.Active());
+
+    // Taken away and added again in one run: the new one stays, as the script host's bridge does when a script unsubscribes and
+    // subscribes again.
+    hook.AddAfter([&heard](const combat::MonsterKilled &) { heard.emplace_back("old"); }, 0, "bridge");
+    hook.AddAfter(
+        [&heard, &hook](const combat::MonsterKilled &) {
+            hook.RemoveOwner("bridge");
+            hook.AddAfter([&heard](const combat::MonsterKilled &) { heard.emplace_back("new"); }, 0, "bridge");
+        },
+        1, "flips");
+    heard.clear();
+    hook.RunAfter({});
+    hook.RemoveOwner("flips");
+    heard.clear();
+    hook.RunAfter({});
+    EXPECT_EQ(heard, (std::vector<std::string>{"new"}));
+    hook.Clear();
+}
+
 } // namespace dc::test

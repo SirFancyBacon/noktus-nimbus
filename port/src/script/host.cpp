@@ -24,6 +24,7 @@
 #include "platform/mod_report.hpp"
 #include "platform/vfs.hpp"
 #include "quest/framework.hpp"
+#include "script/bridges.hpp"
 #include "script/host.hpp"
 #include "script/vm.hpp"
 #include "script/watchdog.hpp"
@@ -40,6 +41,17 @@ constexpr std::array<EventInfo, static_cast<std::size_t>(Event::Count)> kEvents 
     {
      {.name = "game.runtime.started", .alias = "runtime.started", .summary = "Every pack's main script has run: on the first tick after start-up."},
      {.name = "game.runtime.stopping", .alias = "runtime.stopping", .summary = "The game is closing: the last thing scripts hear."},
+     {.name = "game.enemy_defeated", .summary = "A monster was killed."},
+     {.name = "game.enemy_spawned", .summary = "A monster was placed on a dungeon floor."},
+     {.name = "game.item_picked_up", .summary = "An item came into the bag from the world: a floor, a monster stolen from, a treasure box, a town's box."},
+     {.name = "game.chest.opened", .summary = "A dungeon's treasure box was opened and its item taken."},
+     {.name = "game.item_used", .summary = "An item was used: eaten, drunk, thrown, a powder on a weapon."},
+     {.name = "game.npc.talk", .summary = "A villager's talk began."},
+     {.name = "game.town.event_started", .summary = "A town's or an interior's event program started."},
+     {.name = "game.dungeon.generated", .summary = "A random dungeon floor was built."},
+     {.name = "game.fishing.caught", .summary = "A fish was landed and given."},
+     {.name = "game.fishing.lost", .summary = "A fish got away."},
+     {.name = "game.scene.left", .summary = "The game moved to another map: the old area is gone, the new one not yet loaded."},
      }
 };
 
@@ -177,6 +189,7 @@ struct Host::Impl {
 
     Limits                                                  limits;
     PrintSink                                               print;
+    ListenSink                                              watch;
     Vm                                                      vm;
     Watchdog                                                watchdog; // after vm: its thread stops before the VM closes
     std::vector<std::unique_ptr<Pack>>                      packs;    // in load order; after vm, so they let go of their references before it closes
@@ -482,8 +495,8 @@ struct Host::Impl {
         }
         const int token = pack->next_token++;
         pack->subscriptions.push_back({.token = token, .event = canonical, .catalogued = event, .function = lua_ref(thread, 2)});
-        if (event != Event::Count) {
-            host.listeners[static_cast<std::size_t>(event)]++;
+        if (event != Event::Count && host.listeners[static_cast<std::size_t>(event)]++ == 0 && host.watch) {
+            host.watch(event, true);
         }
         lua_pushinteger(thread, token);
         return 1;
@@ -528,8 +541,8 @@ struct Host::Impl {
     // A subscription dropped: its function's reference, and its count for Listens.
     void Forget(const Subscription &subscription) {
         lua_unref(vm.State(), subscription.function);
-        if (subscription.catalogued != Event::Count) {
-            listeners[static_cast<std::size_t>(subscription.catalogued)]--;
+        if (subscription.catalogued != Event::Count && --listeners[static_cast<std::size_t>(subscription.catalogued)] == 0 && watch) {
+            watch(subscription.catalogued, false);
         }
     }
 
@@ -707,10 +720,27 @@ struct Host::Impl {
         if (listeners[static_cast<std::size_t>(event)] == 0) {
             return;
         }
-        // The payload is the game's, never refused for a script's memory: a framework may post while a script runs (a call it makes).
-        const bool armed = vm.Armed();
-        vm.Arm(false);
+        // The payload is the game's, never refused for a script's memory: a framework may post while a script runs (a call it makes). The
+        // limit and the stack come back as they were however this ends (an allocation failing throws).
         lua_State *state = vm.State();
+
+        struct Restore {
+            Vm  &vm;
+            bool armed;
+            int  top;
+
+            explicit Restore(Vm &kept) : vm(kept), armed(kept.Armed()), top(lua_gettop(kept.State())) {}
+
+            ~Restore() {
+                lua_settop(vm.State(), top);
+                vm.Arm(armed);
+            }
+
+            Restore(const Restore &) = delete;
+            Restore &operator=(const Restore &) = delete;
+        } const restore(vm);
+
+        vm.Arm(false);
         lua_createtable(state, 0, static_cast<int>(fields.size()));
         for (const Field &field : fields) {
             std::visit(
@@ -730,8 +760,6 @@ struct Host::Impl {
         }
         lua_setreadonly(state, -1, true);
         const auto payload = std::make_shared<const Payload>(state, lua_ref(state, -1));
-        lua_pop(state, 1);
-        vm.Arm(armed);
         for (const std::unique_ptr<Pack> &pack : packs) {
             for (const Subscription &subscription : pack->subscriptions) {
                 if (subscription.catalogued != event) {
@@ -838,6 +866,10 @@ bool Host::AddPack(std::string_view pack, std::string_view chunk, std::string_vi
     return impl_->AddPack(pack, chunk, source, file);
 }
 
+void Host::Watch(ListenSink sink) {
+    impl_->watch = std::move(sink);
+}
+
 bool Host::Listens(Event event) const {
     return impl_->listeners[static_cast<std::size_t>(event)] > 0;
 }
@@ -876,8 +908,9 @@ std::size_t Host::Waiting() const {
 
 namespace {
 
-// The game's host; none until a pack has scripts.
-std::unique_ptr<Host> g_host;
+// The game's host; none until a pack has scripts. Its holder is never destroyed: a game ended without script::Stop (std::exit) doesn't
+// destroy the host after the hooks it has bridges on, whose order of destruction across files is unspecified.
+std::unique_ptr<Host> &g_host = *new std::unique_ptr<Host>();
 
 } // namespace
 
@@ -897,6 +930,8 @@ void Load() {
         }
         if (!g_host) {
             g_host = std::make_unique<Host>();
+            // The hooks' events reach the scripts through bridges added only while a script listens.
+            g_host->Watch([host = g_host.get()](Event event, bool listened) { Bridge(*host, event, listened); });
         }
         const std::string_view source(reinterpret_cast<const char *>(bytes.data()), bytes.size());
         running += g_host->AddPack(main.pack, std::format("{}/scripts/main.luau", main.pack), source, file) ? 1 : 0;
