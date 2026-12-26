@@ -67,6 +67,9 @@ bool HoldsAny(std::string_view extension);
  */
 std::string PackOf(std::string_view file);
 
+/** The ID of the pack a file came from (as Loaded takes it); empty for a file of the data's own. file is as PackOf takes it. */
+std::string PackIdOf(std::string_view file);
+
 /**
  * Where the pack a file came from stands in the load order: 0 for a file of the data's own, else higher the later its pack loads (the
  * later pack's file is the one read where two hold it). file is as PackOf takes it.

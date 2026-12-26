@@ -1,0 +1,155 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/SirFancyBacon/noktus-nimbus/main/tools/datapacks/schema/script_attach.schema.json",
+  "title": "Noktus script_attach",
+  "description": "gameplay/scripts/<namespace>.<name>.json: attaches one of the pack's own Luau scripts to things of one kind, named by ID or tag (script::ReadAttachments, port/src/script/attach.cpp; docs/SCRIPTING.md, \"Scripts attached to things\"). Each thing gets its own instance (self), and the handlers the script has for its kind hear the thing's events. The file must be named for its ID, ':' as '.'. One that can't be used is reported and left out.",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "$ref": "#/$defs/schema_version_2"
+    },
+    "kind": {
+      "description": "Must be script_attach (native_config::Read, ReadEach).",
+      "const": "script_attach"
+    },
+    "when": {
+      "$ref": "#/$defs/static_when"
+    },
+    "id": {
+      "$ref": "#/$defs/custom_id",
+      "description": "The attachment's ID, in the pack's namespace."
+    },
+    "of": {
+      "description": "The kind of things: their handlers are the kind's (docs/SCRIPTING.md).",
+      "enum": [
+        "item",
+        "species",
+        "dungeon",
+        "town",
+        "fish"
+      ]
+    },
+    "things": {
+      "description": "The things: IDs, or tags of items, species and fish. One nothing loaded has refuses the document.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/namespaced_id"
+          },
+          {
+            "$ref": "#/$defs/tag_ref"
+          }
+        ]
+      }
+    },
+    "script": {
+      "description": "The pack's script: a .luau file under its scripts/, not its main script.",
+      "type": "string",
+      "pattern": "^scripts/([A-Za-z0-9_-][A-Za-z0-9_.-]*/)*[A-Za-z0-9_-]+\\.luau$",
+      "not": {
+        "pattern": "^scripts/main\\.luau$"
+      },
+      "patternErrorMessage": "Should be the pack's script: a .luau file under its scripts/, not its main script."
+    },
+    "properties": {
+      "description": "Values of properties the script declares (its properties table), each of the type of the script's default.",
+      "type": "object",
+      "additionalProperties": {
+        "type": [
+          "number",
+          "string",
+          "boolean"
+        ]
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "kind",
+    "id",
+    "of",
+    "things",
+    "script"
+  ],
+  "additionalProperties": false,
+  "if": {
+    "properties": {
+      "of": {
+        "enum": [
+          "dungeon",
+          "town"
+        ]
+      }
+    },
+    "required": [
+      "of"
+    ]
+  },
+  "then": {
+    "properties": {
+      "things": {
+        "items": {
+          "$ref": "#/$defs/namespaced_id"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "custom_id": {
+      "description": "namespace:name in lower-case letters, digits and underscores, not in vanilla:, which is retail's (item::ParseCustom, fishing::ParseCustomSpecies).",
+      "type": "string",
+      "pattern": "^(?!vanilla:)[a-z0-9_]+:[a-z0-9_]+$",
+      "patternErrorMessage": "Should be namespace:name in lower-case letters, digits and underscores, not in vanilla:, which is retail's (item::ParseCustom, fishing::ParseCustomSpecies)."
+    },
+    "namespaced_id": {
+      "description": "namespace:name, each part lower-case letters, digits and underscores (item::ValidId, port/src/item/framework.cpp).",
+      "type": "string",
+      "pattern": "^[a-z0-9_]+:[a-z0-9_]+$",
+      "patternErrorMessage": "Should be namespace:name, each part lower-case letters, digits and underscores (item::ValidId, port/src/item/framework.cpp)."
+    },
+    "schema_version_2": {
+      "description": "The kind's schema version, 2 for every kind today (native_config::Kind, port/src/platform/native_config.hpp). A document of an older version is brought up to it as it is read; one of a later version is refused, saying so, and the next document is tried (docs/DOCUMENTS.md, \"Versions\").",
+      "const": 2
+    },
+    "static_when": {
+      "description": "A document's own condition, checked as it's read: which packs are loaded, and all, any and not of that. One not met leaves the document out without a report, so a lower one is used instead (native_config::Holds; docs/DOCUMENTS.md, \"Conditions\").",
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "pack_loaded": {
+          "description": "A pack is loaded, by its manifest's id (else its folder's name).",
+          "type": "string",
+          "minLength": 1
+        },
+        "all": {
+          "description": "Every condition holds.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/static_when"
+          }
+        },
+        "any": {
+          "description": "One condition holds.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/static_when"
+          }
+        },
+        "not": {
+          "$ref": "#/$defs/static_when",
+          "description": "The condition does not hold."
+        }
+      }
+    },
+    "tag_ref": {
+      "description": "A tag, #namespace:name, standing for its members in their order (tags::Expand, docs/DOCUMENTS.md \"Tags\"); the game's own items' traits are #vanilla:trait/<trait>.",
+      "type": "string",
+      "pattern": "^#[a-z0-9_]+:[a-z0-9_]+(/[a-z0-9_]+)*$",
+      "patternErrorMessage": "Should be a tag, #namespace:name, standing for its members in their order (tags::Expand, docs/DOCUMENTS.md \"Tags\"); the game's own items' traits are #vanilla:trait/<trait>."
+    }
+  }
+}

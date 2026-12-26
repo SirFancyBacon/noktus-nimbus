@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "script/api.hpp"
+#include "script/attach.hpp"
 #include "script/host.hpp"
 
 namespace dc::script {
@@ -47,11 +48,21 @@ bool DumpCalls(const std::filesystem::path &file) {
             {"summary", event.summary},
         });
     }
+    nlohmann::json handlers = nlohmann::json::array();
+    for (const AttachHandler &handler : AttachHandlers()) {
+        handlers.push_back({
+            {"of",        OfWord(handler.of)                                    },
+            {"name",      handler.name                                          },
+            {"event",     Events()[static_cast<std::size_t>(handler.event)].name},
+            {"routed_by", handler.routed_by                                     },
+        });
+    }
     const nlohmann::json dump = {
         {"schema_version", 1           },
         {"kind",           "script_api"},
         {"calls",          calls       },
         {"events",         events      },
+        {"handlers",       handlers    },
     };
     std::ofstream out(file, std::ios::binary);
     out << dump.dump(2) << '\n';

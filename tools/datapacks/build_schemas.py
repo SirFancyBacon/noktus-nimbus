@@ -2097,6 +2097,22 @@ add(gameplay(
                   "items": {"anyOf": [{"$ref": "#/$defs/namespaced_id"}, {"$ref": "#/$defs/tag_ref"}]}}},
     ["id", "of"]))
 
+add(gameplay(
+    "script_attach", "Noktus script_attach",
+    "gameplay/scripts/<namespace>.<name>.json: attaches one of the pack's own Luau scripts to things of one kind, named by ID or tag (script::ReadAttachments, port/src/script/attach.cpp; docs/SCRIPTING.md, \"Scripts attached to things\"). Each thing gets its own instance (self), and the handlers the script has for its kind hear the thing's events. The file must be named for its ID, ':' as '.'. One that can't be used is reported and left out.",
+    {"id": {"$ref": "#/$defs/custom_id", "description": "The attachment's ID, in the pack's namespace."},
+     "of": {"description": "The kind of things: their handlers are the kind's (docs/SCRIPTING.md).", "enum": ["item", "species", "dungeon", "town", "fish"]},
+     "things": {"description": "The things: IDs, or tags of items, species and fish. One nothing loaded has refuses the document.", "type": "array", "minItems": 1,
+                "items": {"anyOf": [{"$ref": "#/$defs/namespaced_id"}, {"$ref": "#/$defs/tag_ref"}]}},
+     "script": {"description": "The pack's script: a .luau file under its scripts/, not its main script.", "type": "string",
+                "pattern": "^scripts/([A-Za-z0-9_-][A-Za-z0-9_.-]*/)*[A-Za-z0-9_-]+\\.luau$", "not": {"pattern": "^scripts/main\\.luau$"}},
+     "properties": {"description": "Values of properties the script declares (its properties table), each of the type of the script's default.", "type": "object",
+                    "additionalProperties": {"type": ["number", "string", "boolean"]}}},
+    ["id", "of", "things", "script"], None,
+    # Tags group items, species and fish: dungeons and towns are named by their IDs.
+    {"if": {"properties": {"of": {"enum": ["dungeon", "town"]}}, "required": ["of"]},
+     "then": {"properties": {"things": {"items": {"$ref": "#/$defs/namespaced_id"}}}}}))
+
 # ---- hook rules (port/src/hooks/hooks.cpp, docs/HOOKS.md), from the hooks' declarations (darkcloud --dump-hooks) ----
 
 HOOKS = json.loads((HERE / "hooks.json").read_text())["hooks"]
@@ -2317,6 +2333,7 @@ FILE_MATCH = {
     "music": [f"{G}audio/music.json"],
     "tag": [f"{G}tags/*.json"],
     "hook_rule": [f"{G}hooks/*.json"],
+    "script_attach": [f"{G}scripts/*.json"],
     "datapacks": ["**/datapacks/datapacks.json"],
     "copies": ["**/copies.json"],
     "modpack": ["**/modpack.json"],

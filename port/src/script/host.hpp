@@ -23,6 +23,8 @@
 
 namespace dc::script {
 
+struct Attachment;
+
 /** The events the game sends scripts. */
 enum class Event : std::uint8_t {
     RuntimeStarted,   /**< game.runtime.started: every pack's main script has run; delivered on the first tick. */
@@ -99,6 +101,13 @@ public:
      * didn't compile or stopped with an error: the pack's scripts stay off for the session, and what it had subscribed is dropped.
      */
     bool AddPack(std::string_view pack, std::string_view chunk, std::string_view source, std::string_view file);
+
+    /**
+     * Attaches a script to things (script/attach.hpp): source is the attaching pack's script, file it as the log names it. Its pack's
+     * scripts run (a pack with no main script gets its place here); runs it once to get its table, checks the document's properties
+     * against the script's, and makes each thing's instance. False when it can't (reported), nothing attached.
+     */
+    bool Attach(const Attachment &attachment, std::string_view source, std::string_view file);
 
     /** Whether any script listens for an event: a framework builds the payload only then. */
     [[nodiscard]] bool Listens(Event event) const;

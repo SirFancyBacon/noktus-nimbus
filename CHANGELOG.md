@@ -20,6 +20,9 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 - Mods: scripts hear the game's events: a monster hit, killed or placed, an item picked up or used, a treasure box opened, a villager's talk,
   a town's event, a floor built or begun, a fish caught or lost, a map left or entered, a day passed, a save loaded, a new game, a quest's
   stage changed. An event no script listens for costs nothing. docs/SCRIPTING.md, "Events".
+- Mods: scripts attached to things, as Papyrus attaches them in Skyrim: a `script_attach` document gives a pack's script to items, monster
+  species, dungeons, towns or fish (by ID or tag), with values for the properties it declares; each thing gets its own instance, and the
+  script's handlers (`on_used`, `on_defeated`, `on_entered`...) hear that thing's events. docs/SCRIPTING.md, "Scripts attached to things".
 - Mods: hooks, places where the game makes a decision and a pack takes part. The first is a hit's damage on a monster: a pack's rule can
   multiply, add to or set it, for a character, a weapon (or a tag of weapons), an element, a monster (or a tag of monsters), and only while
   a condition holds (`gameplay/hooks/`). docs/HOOKS.md.

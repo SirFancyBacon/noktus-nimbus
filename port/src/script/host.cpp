@@ -14,6 +14,7 @@
 #include <set>
 #include <string>
 #include <type_traits>
+#include <unordered_map>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -25,6 +26,7 @@
 #include "platform/mod_report.hpp"
 #include "platform/vfs.hpp"
 #include "quest/framework.hpp"
+#include "script/attach.hpp"
 #include "script/bridges.hpp"
 #include "script/host.hpp"
 #include "script/vm.hpp"
@@ -123,6 +125,8 @@ std::span<const EventInfo> Events() {
 }
 
 struct Host::Impl {
+    struct Attaching; // an attach as it runs (Attach, AttachBody)
+
     // An event's payload, a read-only table every pack's handlers share, held until the last of them has run.
     struct Payload {
         lua_State *state;
@@ -152,25 +156,38 @@ struct Host::Impl {
 
     // A handler waiting for its pack's turn: the subscription by token (one unsubscribed meanwhile doesn't run), and the payload.
     struct Queued {
-        int                            token;
+        int                            token; // a subscription's; 0 for an attached script's handler
         std::shared_ptr<const Payload> payload;
+        int                            instance = -1; // an attached script's handler, by its place in Pack::instances
+    };
+
+    // A thing's handler of an attached script (script/attach.hpp): the method, and the thing's self it's called on.
+    struct Instance {
+        Event event;
+        int   function;
+        int   self;
     };
 
     struct Pack {
-        std::string               id;
-        std::string               chunk; // its main script, as messages name it
-        std::string               file;  // and as the log names the file
-        int                       memcat = 0;
-        lua_State                *thread = nullptr; // its sandboxed thread, whose globals its scripts share
-        int                       thread_ref = LUA_NOREF;
-        bool                      on = false;
-        int                       next_token = 1;
-        std::vector<Subscription> subscriptions;
-        std::vector<Waiter>       waiters;
-        std::deque<Queued>        queued;
-        double                    spent_ms = 0.0; // this tick
-        std::deque<std::uint64_t> overruns;       // the ticks it ran past its time on, within Limits::overrun_ticks
-        std::size_t               reports = 0;    // places its errors were reported from
+        std::string                          id;
+        std::string                          chunk; // its main script, as messages name it
+        std::string                          file;  // and as the log names the file
+        int                                  memcat = 0;
+        lua_State                           *thread = nullptr; // its sandboxed thread, whose globals its scripts share
+        int                                  thread_ref = LUA_NOREF;
+        bool                                 on = false;
+        int                                  next_token = 1;
+        std::vector<Subscription>            subscriptions;
+        std::vector<Waiter>                  waiters;
+        std::deque<Queued>                   queued;
+        double                               spent_ms = 0.0; // this tick
+        std::deque<std::uint64_t>            overruns;       // the ticks it ran past its time on, within Limits::overrun_ticks
+        std::size_t                          reports = 0;    // places its errors were reported from
+        std::vector<Instance>                instances;      // its attached scripts' handlers
+        std::vector<int>                     held;           // the things' selves, held while their instances are
+        std::unordered_map<std::string, int> scripts;        // its attached scripts' tables, by path: each run once, however many documents attach it
+        // By event, each routing key ("<payload field>\n<thing's ID>") to the instances it reaches: one lookup a post.
+        std::array<std::unordered_map<std::string, std::vector<std::size_t>>, static_cast<std::size_t>(Event::Count)> routes;
     };
 
     enum class Stop : std::uint8_t {
@@ -205,12 +222,14 @@ struct Host::Impl {
     std::array<int, static_cast<std::size_t>(Event::Count)> listeners{};
     std::size_t                                             on = 0;
     std::uint64_t                                           ticks = 0;
-    double                                                  spent_ms = 0.0;     // every pack's, this tick
-    std::size_t                                             first = 0;          // the pack whose turn comes first next tick
-    Pack                                                   *heaviest = nullptr; // to suspend once the run ends: every pack's memory past the line
-    std::size_t                                             total_recheck = 0;  // what the VM must reach before every pack's line is checked again (a check that found it under)
-    bool                                                    collecting = false; // a collection for a check is running
-    std::size_t                                             collections = 0;    // full collections made for packs' memory
+    double                                                  spent_ms = 0.0;          // every pack's, this tick
+    std::size_t                                             first = 0;               // the pack whose turn comes first next tick
+    Pack                                                   *heaviest = nullptr;      // to suspend once the run ends: every pack's memory past the line
+    std::size_t                                             total_recheck = 0;       // what the VM must reach before every pack's line is checked again (a check that found it under)
+    bool                                                    collecting = false;      // a collection for a check is running
+    std::size_t                                             attached = 0;            // instances of attached scripts, across the packs: none, and a post routes nothing
+    Attaching                                              *attaching_now = nullptr; // the attach running, the only one AttachBody serves: its top level may not subscribe
+    std::size_t                                             collections = 0;         // full collections made for packs' memory
     Running                                                 running;
     std::set<std::string>                                   said; // the places errors were reported from, by pack
 
@@ -485,6 +504,9 @@ struct Host::Impl {
         if (pack == nullptr) {
             luaL_error(thread, "game.events.subscribe called with no pack's script running");
         }
+        if (host.attaching_now != nullptr) {
+            return Fail(thread, "an attached script subscribes nothing as it's attached: its handlers hear its things' events", "phase_violation");
+        }
         std::size_t      length = 0;
         const char      *chars = lua_type(thread, 1) == LUA_TSTRING ? lua_tolstring(thread, 1, &length) : nullptr;
         std::string_view name = chars != nullptr ? std::string_view(chars, length) : std::string_view();
@@ -504,8 +526,8 @@ struct Host::Impl {
         }
         const int token = pack->next_token++;
         pack->subscriptions.push_back({.token = token, .event = canonical, .catalogued = event, .function = lua_ref(thread, 2)});
-        if (event != Event::Count && host.listeners[static_cast<std::size_t>(event)]++ == 0 && host.watch) {
-            host.watch(event, true);
+        if (event != Event::Count) {
+            host.Listen(event);
         }
         lua_pushinteger(thread, token);
         return 1;
@@ -547,11 +569,24 @@ struct Host::Impl {
         return lua_yield(thread, 0);
     }
 
+    // One more of an event's listeners (a subscription, an attached handler), and one fewer: the watcher hears the first and the last.
+    void Listen(Event event) {
+        if (listeners[static_cast<std::size_t>(event)]++ == 0 && watch) {
+            watch(event, true);
+        }
+    }
+
+    void Unlisten(Event event) {
+        if (--listeners[static_cast<std::size_t>(event)] == 0 && watch) {
+            watch(event, false);
+        }
+    }
+
     // A subscription dropped: its function's reference, and its count for Listens.
     void Forget(const Subscription &subscription) {
         lua_unref(vm.State(), subscription.function);
-        if (subscription.catalogued != Event::Count && --listeners[static_cast<std::size_t>(subscription.catalogued)] == 0 && watch) {
-            watch(subscription.catalogued, false);
+        if (subscription.catalogued != Event::Count) {
+            Unlisten(subscription.catalogued);
         }
     }
 
@@ -592,6 +627,23 @@ struct Host::Impl {
         }
         pack.waiters.clear();
         pack.queued.clear();
+        for (const Instance &instance : pack.instances) {
+            lua_unref(vm.State(), instance.function);
+            Unlisten(instance.event);
+        }
+        attached -= pack.instances.size();
+        pack.instances.clear();
+        for (const auto &[path, script] : pack.scripts) {
+            lua_unref(vm.State(), script);
+        }
+        pack.scripts.clear();
+        for (const int held : pack.held) {
+            lua_unref(vm.State(), held);
+        }
+        pack.held.clear();
+        for (auto &routes : pack.routes) {
+            routes.clear();
+        }
         if (pack.thread_ref != LUA_NOREF) {
             lua_unref(vm.State(), pack.thread_ref);
             pack.thread_ref = LUA_NOREF;
@@ -687,11 +739,12 @@ struct Host::Impl {
         return {thread, ref};
     }
 
-    bool AddPack(std::string_view id, std::string_view chunk, std::string_view source, std::string_view file) {
+    // A pack's place in the host: its thread, sandboxed, and its memory category. Null past the most packs (said).
+    Pack *MakePack(std::string_view id, std::string_view chunk, std::string_view file) {
         auto &pack = *packs.emplace_back(std::make_unique<Pack>(Pack{.id = std::string(id), .chunk = std::string(chunk), .file = std::string(file)}));
         if (packs.size() > kMostPacks) {
             Report(pack, std::format("{}: more than {} packs have scripts; this one's don't run", id, kMostPacks));
-            return false;
+            return nullptr;
         }
         lua_State *state = vm.State();
         pack.memcat = static_cast<int>(packs.size());
@@ -701,7 +754,16 @@ struct Host::Impl {
         luaL_sandboxthread(pack.thread);
         pack.thread_ref = lua_ref(state, -1);
         lua_pop(state, 1);
+        return &pack;
+    }
 
+    bool AddPack(std::string_view id, std::string_view chunk, std::string_view source, std::string_view file) {
+        Pack *made = MakePack(id, chunk, file);
+        if (made == nullptr) {
+            return false;
+        }
+        Pack      &pack = *made;
+        lua_State *state = vm.State();
         const auto [thread, ref] = NewThread(pack);
         vm.Arm(true);
         const std::optional<std::string> error = Vm::Load(thread, chunk, source);
@@ -723,6 +785,225 @@ struct Host::Impl {
         pack.spent_ms = 0.0;
         spent_ms = 0.0;
         return pack.on;
+    }
+
+    // An attached script's pack: the one script::Load made for it in load order (off if its main script failed: its attachments don't
+    // run), or one made here (a test's host).
+    Pack *PackFor(const Attachment &attachment, std::string_view file) {
+        for (const std::unique_ptr<Pack> &pack : packs) {
+            if (pack->id == attachment.pack) {
+                return pack->on ? pack.get() : nullptr;
+            }
+        }
+        Pack *pack = MakePack(attachment.pack, std::format("{}/scripts", attachment.pack), file);
+        if (pack != nullptr) {
+            pack->on = true;
+            on++;
+        }
+        return pack;
+    }
+
+    // Why a document's property doesn't suit the script's declared one, or nothing. The script's properties table is at index.
+    static std::optional<std::string> WrongProperty(lua_State *thread, int properties, const Field &property) {
+        if (property.name == "id") {
+            return std::string("properties.id: id is the thing's own");
+        }
+        if (properties == 0) {
+            return std::format("properties.{}: the script declares no properties", property.name);
+        }
+        lua_getfield(thread, properties, property.name.c_str());
+        const int declared = lua_type(thread, -1);
+        lua_pop(thread, 1);
+        const int given = std::holds_alternative<bool>(property.value) ? LUA_TBOOLEAN : std::holds_alternative<std::string>(property.value) ? LUA_TSTRING
+                                                                                                                                            : LUA_TNUMBER;
+        if (declared == LUA_TNIL) {
+            return std::format("properties.{}: the script declares no such property", property.name);
+        }
+        if (declared != given) {
+            return std::format("properties.{}: the script declares a {}, not a {}", property.name, lua_typename(thread, declared), lua_typename(thread, given));
+        }
+        return std::nullopt;
+    }
+
+    static void PushValue(lua_State *thread, const Value &value) {
+        std::visit(
+            [thread]<typename T>(const T &held) {
+                if constexpr (std::is_same_v<T, bool>) {
+                    lua_pushboolean(thread, held ? 1 : 0);
+                } else if constexpr (std::is_same_v<T, std::int64_t>) {
+                    lua_pushnumber(thread, static_cast<double>(held));
+                } else if constexpr (std::is_same_v<T, double>) {
+                    lua_pushnumber(thread, held);
+                } else {
+                    lua_pushlstring(thread, held.data(), held.size());
+                }
+            },
+            value);
+    }
+
+    // What an attach makes as it runs (AttachBody), each reference noted as it's taken: kept by Commit once the attach has run without
+    // error, let go of by Release otherwise.
+    struct Attaching {
+        Pack                                              *pack;
+        const Attachment                                  *attachment;
+        std::string_view                                   source;
+        std::string                                        chunk;
+        bool                                               started = false; // AttachBody has begun on it: it's never run twice
+        bool                                               made = false;    // it ran the script and the pack took its table
+        std::vector<std::pair<const AttachHandler *, int>> handlers;        // the script's methods for the kind, each referenced
+        std::vector<int>                                   selves;          // the things' selves, in attachment->things' order
+    };
+
+    /**
+     * The attach, run by Run as any script is, so the script's own code in it (its module, a metamethod its table has) is protected,
+     * timed and held to its memory: the script's table (run once a pack, however many documents attach it), the document's properties
+     * checked against the declared ones, the methods for the kind, and each thing's self: the declared properties, the document's over
+     * them, its id last, and the script's table behind. Raises an error, the document's file first, for what can't be attached.
+     */
+    static int AttachBody(lua_State *thread) {
+        // Only for the attach running, on its own thread, once: a script can reach this function (debug.info gives a running function)
+        // and keep it, and its context lives only while Attach runs.
+        Impl       &host = Of(thread);
+        const void *context = lua_touserdata(thread, lua_upvalueindex(1));
+        if (host.attaching_now == nullptr || context != host.attaching_now || thread != host.running.thread || host.attaching_now->started) {
+            luaL_error(thread, "attaching is the game's own");
+        }
+        Attaching &attaching = *host.attaching_now;
+        attaching.started = true;
+        const Attachment &attachment = *attaching.attachment;
+        const char       *where = attachment.source.c_str();
+        if (const auto cached = attaching.pack->scripts.find(attachment.script); cached != attaching.pack->scripts.end()) {
+            lua_getref(thread, cached->second);
+        } else {
+            if (std::optional<std::string> error = Vm::Load(thread, attaching.chunk, attaching.source)) {
+                luaL_error(thread, "%s: %s", where, error->c_str());
+            }
+            lua_call(thread, 0, 1);
+            if (!lua_istable(thread, -1)) {
+                luaL_error(thread, "%s: %s returns its table (local Script = {} ... return Script)", where, attaching.chunk.c_str());
+            }
+            // The pack's from here, whatever becomes of this attach: a script runs once for the pack.
+            attaching.pack->scripts.emplace(attachment.script, lua_ref(thread, -1));
+            attaching.made = true;
+        }
+        const int module = lua_gettop(thread);
+        lua_getfield(thread, module, "properties");
+        const int properties = lua_istable(thread, -1) ? lua_gettop(thread) : 0;
+        for (const Field &property : attachment.properties) {
+            if (std::optional<std::string> wrong = WrongProperty(thread, properties, property)) {
+                luaL_error(thread, "%s: %s", where, wrong->c_str());
+            }
+        }
+        std::string names;
+        for (const AttachHandler &handler : AttachHandlers()) {
+            if (handler.of != attachment.of) {
+                continue;
+            }
+            names += std::format("{}{}", names.empty() ? "" : ", ", handler.name);
+            lua_getfield(thread, module, std::string(handler.name).c_str());
+            if (lua_isfunction(thread, -1)) {
+                attaching.handlers.emplace_back(&handler, lua_ref(thread, -1));
+            }
+            lua_pop(thread, 1);
+        }
+        if (attaching.handlers.empty()) {
+            luaL_error(thread, "%s: %s has none of the handlers its things get (%s)", where, attaching.chunk.c_str(), names.c_str());
+        }
+        for (const std::string &thing : attachment.things) {
+            lua_createtable(thread, 0, 4);
+            if (properties != 0) {
+                lua_pushnil(thread);
+                while (lua_next(thread, properties) != 0) {
+                    lua_pushvalue(thread, -2);
+                    lua_insert(thread, -2);
+                    lua_settable(thread, -4);
+                }
+            }
+            for (const Field &property : attachment.properties) {
+                PushValue(thread, property.value);
+                lua_setfield(thread, -2, property.name.c_str());
+            }
+            lua_pushlstring(thread, thing.data(), thing.size());
+            lua_setfield(thread, -2, "id"); // last: a declared property of that name doesn't hide it
+            lua_createtable(thread, 0, 1);
+            lua_pushvalue(thread, module);
+            lua_setfield(thread, -2, "__index");
+            lua_setmetatable(thread, -2);
+            attaching.selves.push_back(lua_ref(thread, -1));
+            lua_pop(thread, 1);
+        }
+        return 0;
+    }
+
+    // An attach that ran: the script's table kept for the pack, the selves held, and an instance for each thing's handler, routed.
+    void Commit(Attaching &attaching) {
+        Pack      &pack = *attaching.pack;
+        lua_State *state = vm.State();
+        for (std::size_t i = 0; i < attaching.selves.size(); i++) {
+            const std::string &thing = attaching.attachment->things[i];
+            for (const auto &[handler, function] : attaching.handlers) {
+                lua_getref(state, function);
+                const int held = lua_ref(state, -1); // each instance its own reference, which Disable lets go of
+                lua_pop(state, 1);
+                pack.routes[static_cast<std::size_t>(handler->event)][std::format("{}\n{}", handler->routed_by, thing)].push_back(pack.instances.size());
+                pack.instances.push_back({.event = handler->event, .function = held, .self = attaching.selves[i]});
+                attached++;
+                Listen(handler->event);
+            }
+            pack.held.push_back(attaching.selves[i]); // the thing's instances share it
+        }
+        attaching.selves.clear();
+        Release(attaching);
+    }
+
+    // What an attach took and nobody keeps: all of it after an error, the handlers' own references after Commit.
+    void Release(Attaching &attaching) {
+        lua_State *state = vm.State();
+        for (const auto &[handler, function] : attaching.handlers) {
+            lua_unref(state, function);
+        }
+        attaching.handlers.clear();
+        for (const int self : attaching.selves) {
+            lua_unref(state, self);
+        }
+        attaching.selves.clear();
+    }
+
+    /**
+     * Attaches a script to things (script/attach.hpp): AttachBody, run as a pack's script runs, within a main script's time. An error, a
+     * stop for time or memory (a pack out of memory suspended, as anywhere) attaches nothing, said as any script's error is. The script's
+     * top level can't subscribe (Subscribe refuses while attaching_now), so a failed attach leaves nothing behind but the script's
+     * table, which the pack keeps.
+     */
+    bool Attach(const Attachment &attachment, std::string_view source, std::string_view file) {
+        Pack *made = PackFor(attachment, file);
+        if (made == nullptr) {
+            return false;
+        }
+        Pack     &pack = *made;
+        Attaching attaching{.pack = &pack, .attachment = &attachment, .source = source, .chunk = std::format("{}/{}", attachment.pack, attachment.script)};
+        const auto [thread, ref] = NewThread(pack);
+        lua_pushlightuserdata(thread, &attaching);
+        lua_pushcclosure(thread, AttachBody, "attach", 1);
+        attaching_now = &attaching;
+        watchdog.Arm(After(limits.start_ms));
+        const bool ran = Run(pack, thread, ref, 0);
+        watchdog.Disarm();
+        attaching_now = nullptr;
+        pack.spent_ms = 0.0;
+        spent_ms = 0.0;
+        if (!ran || !pack.on) {
+            // A table the failed attach made goes too (a script that caught its stop and returned it isn't attached by another document):
+            // the next document attaching the script runs it again.
+            if (const auto made = pack.scripts.find(attachment.script); attaching.made && made != pack.scripts.end()) {
+                lua_unref(vm.State(), made->second);
+                pack.scripts.erase(made);
+            }
+            Release(attaching);
+            return false;
+        }
+        Commit(attaching);
+        return true;
     }
 
     void Post(Event event, std::vector<Field> fields) {
@@ -781,6 +1062,31 @@ struct Host::Impl {
                 pack->queued.push_back({.token = subscription.token, .payload = payload});
             }
         }
+        // The attached scripts' handlers of the thing the payload names (script/attach.hpp), one lookup a pack.
+        for (const AttachHandler &handler : AttachHandlers()) {
+            if (attached == 0 || handler.event != event) {
+                continue;
+            }
+            const auto named = std::ranges::find(fields, handler.routed_by, &Field::name);
+            if (named == fields.end() || !std::holds_alternative<std::string>(named->value)) {
+                continue;
+            }
+            const std::string key = std::format("{}\n{}", handler.routed_by, std::get<std::string>(named->value));
+            for (const std::unique_ptr<Pack> &pack : packs) {
+                const auto &routes = pack->routes[static_cast<std::size_t>(event)];
+                const auto  found = routes.find(key);
+                if (found == routes.end()) {
+                    continue;
+                }
+                for (const std::size_t instance : found->second) {
+                    if (pack->queued.size() >= limits.queued) {
+                        Report(*pack, std::format("{}: its scripts fell behind: past {} handlers waiting, its events are dropped", pack->id, limits.queued), {}, true);
+                        break;
+                    }
+                    pack->queued.push_back({.token = 0, .payload = payload, .instance = static_cast<int>(instance)});
+                }
+            }
+        }
     }
 
     // A pack's turn: the handlers whose wait is over (unless waits_end is false), then those queued, while its time lasts; the rest wait.
@@ -806,6 +1112,16 @@ struct Host::Impl {
         while (!pack.queued.empty() && in_time()) {
             const Queued queued = std::move(pack.queued.front());
             pack.queued.pop_front();
+            if (queued.instance >= 0) {
+                // An attached script's handler: the method, called on the thing's self with the payload.
+                const Instance &instance = pack.instances[static_cast<std::size_t>(queued.instance)];
+                const auto [thread, ref] = NewThread(pack);
+                lua_getref(thread, instance.function);
+                lua_getref(thread, instance.self);
+                lua_getref(thread, queued.payload->table);
+                Run(pack, thread, ref, 2);
+                continue;
+            }
             const auto subscription = std::ranges::find(pack.subscriptions, queued.token, &Subscription::token);
             if (subscription == pack.subscriptions.end()) {
                 continue; // unsubscribed since it was posted
@@ -875,6 +1191,10 @@ bool Host::AddPack(std::string_view pack, std::string_view chunk, std::string_vi
     return impl_->AddPack(pack, chunk, source, file);
 }
 
+bool Host::Attach(const Attachment &attachment, std::string_view source, std::string_view file) {
+    return impl_->Attach(attachment, source, file);
+}
+
 void Host::Watch(ListenSink sink) {
     impl_->watch = std::move(sink);
 }
@@ -925,34 +1245,70 @@ std::unique_ptr<Host> &g_host = *new std::unique_ptr<Host>();
 
 void Load(PrintSink print) {
     g_host.reset();
-    const Clock::time_point start = Clock::now();
-    std::size_t             found = 0;
-    std::size_t             running = 0;
-    for (const datapacks::PackFile &main : datapacks::FindInEach("scripts/main.luau")) {
-        found++;
+    const Clock::time_point                start = Clock::now();
+    const std::vector<datapacks::PackFile> mains = datapacks::FindInEach("scripts/main.luau");
+    const std::vector<Attachment>          attachments = ReadAttachments();
+
+    // Every pack with scripts, in load order (so its handlers hear each event in its turn): its main script, or an empty one where it
+    // has only scripts attached to things. Each with a file to say it by and to find its place in the order.
+    struct Scripted {
+        std::string                pack;
+        std::string                file;
+        const datapacks::PackFile *main = nullptr;
+    };
+
+    std::vector<Scripted> scripted;
+    for (const datapacks::PackFile &main : mains) {
+        scripted.push_back({.pack = main.pack, .file = main.file.Display(), .main = &main});
+    }
+    for (const Attachment &attachment : attachments) {
+        if (!std::ranges::contains(scripted, attachment.pack, &Scripted::pack)) {
+            scripted.push_back({.pack = attachment.pack, .file = attachment.source});
+        }
+    }
+    std::ranges::stable_sort(scripted, {}, [](const Scripted &each) { return datapacks::PriorityOf(each.file); });
+    if (scripted.empty()) {
+        return;
+    }
+    g_host = std::make_unique<Host>(Limits{}, print);
+    // The hooks' events reach the scripts through bridges added only while a script listens.
+    g_host->Watch([host = g_host.get()](Event event, bool listened) { Bridge(*host, event, listened); });
+
+    std::size_t           running = 0;
+    std::set<std::string> unread; // packs whose main script couldn't be read: as one that failed, they attach nothing
+    for (const Scripted &each : scripted) {
         std::vector<std::uint8_t> bytes;
-        const std::string         file = main.file.Display();
-        if (!vfs::Read(main.file, bytes)) {
-            std::println(stderr, "luau: {}: can't be read", file);
-            mod_report::Add(mod_report::Kind::Problem, file, "can't be read");
+        if (each.main != nullptr && !vfs::Read(each.main->file, bytes)) {
+            std::println(stderr, "luau: {}: can't be read", each.file);
+            mod_report::Add(mod_report::Kind::Problem, each.file, "can't be read");
+            unread.insert(each.pack);
             continue;
         }
-        if (!g_host) {
-            g_host = std::make_unique<Host>(Limits{}, print);
-            // The hooks' events reach the scripts through bridges added only while a script listens.
-            g_host->Watch([host = g_host.get()](Event event, bool listened) { Bridge(*host, event, listened); });
-        }
         const std::string_view source(reinterpret_cast<const char *>(bytes.data()), bytes.size());
-        running += g_host->AddPack(main.pack, std::format("{}/scripts/main.luau", main.pack), source, file) ? 1 : 0;
+        const std::string      chunk = each.main != nullptr ? std::format("{}/scripts/main.luau", each.pack) : std::format("{}/scripts", each.pack);
+        running += g_host->AddPack(each.pack, chunk, source, each.file) ? 1 : 0;
     }
-    if (!g_host) {
-        return;
+    // The scripts attached to things, each from its own pack's scripts/, after every main script.
+    for (const Attachment &attachment : attachments) {
+        if (unread.contains(attachment.pack)) {
+            continue;
+        }
+        const std::vector<datapacks::PackFile> files = datapacks::FindInEach(attachment.script);
+        const auto                             own = std::ranges::find(files, attachment.pack, &datapacks::PackFile::pack);
+        std::vector<std::uint8_t>              bytes;
+        if (own == files.end() || !vfs::Read(own->file, bytes)) {
+            const std::string message = std::format("{}: the pack has no {} to attach", attachment.id, attachment.script);
+            std::println(stderr, "luau: {}: {}", attachment.source, message);
+            mod_report::Add(mod_report::Kind::Problem, attachment.source, message);
+            continue;
+        }
+        g_host->Attach(attachment, std::string_view(reinterpret_cast<const char *>(bytes.data()), bytes.size()), own->file.Display());
     }
     g_host->Post(Event::RuntimeStarted, {
                                             {.name = "game",      .value = std::string(kGame)                  },
                                             {.name = "api_major", .value = std::int64_t{noktus::packs::kModApi}}
     });
-    std::println(stderr, "scripts: {} of {} packs' scripts running, started in {:.1f} ms", running, found, Ms(Clock::now() - start));
+    std::println(stderr, "scripts: {} of {} packs' scripts running, started in {:.1f} ms", running, scripted.size(), Ms(Clock::now() - start));
 }
 
 bool Listens(Event event) {

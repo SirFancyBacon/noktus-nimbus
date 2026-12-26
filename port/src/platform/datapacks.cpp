@@ -327,6 +327,11 @@ std::string PackOf(std::string_view file) {
     return pack != packs.end() ? pack->root : std::string{};
 }
 
+std::string PackIdOf(std::string_view file) {
+    const auto pack = PackHolding(file);
+    return pack != packs.end() ? pack->id : std::string{};
+}
+
 std::size_t PriorityOf(std::string_view file) {
     const auto pack = PackHolding(file);
     return pack != packs.end() ? static_cast<std::size_t>(packs.end() - pack) : 0;

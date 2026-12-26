@@ -1,9 +1,10 @@
 # Scripting
 
 A pack can run its own code: Luau scripts (Luau 0.740, `port/src/script/`), on the game's tick, sandboxed, each pack within a
-budget of time and memory. Scripts subscribe to events, wait some ticks, and read and change the save through calls
-(`game.<domain>.<name>`). Scripts attached to things by ID, script state in saves and the hooks' script handlers come next
-(roadmap phase C), with more events and calls.
+budget of time and memory. Scripts subscribe to events, are attached to things (an item, a monster species, a dungeon, a town,
+a fish) whose events they hear on the thing's own instance, wait some ticks, and read and change the save through calls
+(`game.<domain>.<name>`). Script state in saves and the hooks' script handlers come next (roadmap phase C), with more events and
+calls.
 
 Every call and event is listed, with its arguments and result as Luau types, in `tools/datapacks/script_api.json`
 (`darkcloud --dump-script-api`), which a test keeps the build's.
@@ -116,6 +117,66 @@ The names and shapes are Jeffie's API's (its `tools/modapi`), with these differe
 - **Stricter, for the save's sake:** `player.set` and `heal` refuse a character knocked out and `set` takes life from 1 (Jeffie's
   from 0); map flags start at 1 (0 isn't one); a call without a save fails as `phase_violation` (Jeffie's `failed`), and one
   that changes the save needs the player walking freely.
+
+## Scripts attached to things
+
+As Papyrus attaches a script to a form, or Godot one to a node, a pack attaches a script to things: items, monster species,
+dungeons, towns or fish. The script is a type; each thing it's attached to gets its own instance, `self`, and the game calls the
+script's handlers for that thing's events. A script names no IDs itself, and nothing runs for a thing no script is attached to.
+
+```lua
+-- scripts/bread.luau, in a pack
+local Bread = {}
+
+-- The properties the script declares, with their defaults, whose types they fix: number, string or true/false.
+Bread.properties = { heal = 20 }
+
+-- A handler: the thing's event, called on its self with the event's payload.
+function Bread:on_used(event)
+    game.player.heal({ amount = self.heal, character = event.character })
+end
+
+return Bread
+```
+
+`gameplay/scripts/<namespace>.<name>.json`, kind `script_attach`, named for its ID as hook rules are (schema
+`tools/datapacks/schema/script_attach.schema.json`):
+
+```json
+{
+  "schema_version": 2, "kind": "script_attach", "id": "mypack:bread_heals",
+  "of": "item", "things": ["vanilla:bread", "#mypack:breads"],
+  "script": "scripts/bread.luau", "properties": { "heal": 40 }
+}
+```
+
+- `of`: `item`, `species`, `dungeon`, `town` (the five with villagers, whose events name them) or `fish`; `things`: their IDs,
+  or tags of items, species and fish. A thing nothing loaded has, or tags that name nothing, refuse the document.
+- `script`: one of the attaching pack's own, under its `scripts/`, not its main script. As the game starts, after every pack's
+  main script, it runs once for the pack, however many documents attach it (again only after an attach of it failed), within a
+  main script's time and as any script is (an error, or running past its time, attaches nothing), and returns its table (as
+  above). Its top level can't subscribe to
+  events: its handlers hear its things'.
+- `properties`: values for properties the script declares, each of the type of its default; one it doesn't declare, or of
+  another type, refuses the document.
+- `self` is a table made per thing: `self.id` (the thing's ID, which no property hides), the properties (the document's over the
+  script's defaults), and
+  anything the script keeps on it, for the session; the script's table is behind it, so `self:helper()` calls the script's
+  own functions.
+- A document that can't be used, or a script that doesn't compile, stops with an error, returns no table or has none of its
+  kind's handlers, is reported (the mod report) and attaches nothing. A pack whose main script failed attaches nothing.
+
+| `of` | Handlers, and the event each hears for its thing |
+|---|---|
+| `item` | `on_picked_up` (`game.item_picked_up`), `on_used` (`game.item_used`) |
+| `species` | `on_spawned` (`game.enemy_spawned`), `on_hit` (`game.enemy_hit`), `on_defeated` (`game.enemy_defeated`) |
+| `dungeon` | `on_entered` (`game.scene.entered`), `on_generated` (`game.dungeon.generated`), `on_floor_entered` (`game.dungeon.floor_entered`) |
+| `town` | `on_entered` (`game.scene.entered`), `on_talk` (`game.npc.talk`), `on_event_started` (`game.town.event_started`) |
+| `fish` | `on_caught` (`game.fishing.caught`), `on_lost` (`game.fishing.lost`) |
+
+A handler gets the event's payload, as a subscription does, in the attaching pack's turn and time; several scripts attached to
+one thing all hear it, in the packs' load order. An attached handler counts as a listener: the event's hook has its handler only
+while one is attached or subscribed. `tools/datapacks/script_api.json` lists the handlers with the calls and events.
 
 ## Waiting
 

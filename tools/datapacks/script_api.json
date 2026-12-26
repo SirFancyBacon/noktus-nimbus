@@ -284,6 +284,86 @@
       "summary": "A monster was hit for damage."
     }
   ],
+  "handlers": [
+    {
+      "event": "game.item_picked_up",
+      "name": "on_picked_up",
+      "of": "item",
+      "routed_by": "item"
+    },
+    {
+      "event": "game.item_used",
+      "name": "on_used",
+      "of": "item",
+      "routed_by": "item"
+    },
+    {
+      "event": "game.enemy_spawned",
+      "name": "on_spawned",
+      "of": "species",
+      "routed_by": "species"
+    },
+    {
+      "event": "game.enemy_hit",
+      "name": "on_hit",
+      "of": "species",
+      "routed_by": "species"
+    },
+    {
+      "event": "game.enemy_defeated",
+      "name": "on_defeated",
+      "of": "species",
+      "routed_by": "species"
+    },
+    {
+      "event": "game.scene.entered",
+      "name": "on_entered",
+      "of": "dungeon",
+      "routed_by": "dungeon"
+    },
+    {
+      "event": "game.dungeon.generated",
+      "name": "on_generated",
+      "of": "dungeon",
+      "routed_by": "dungeon"
+    },
+    {
+      "event": "game.dungeon.floor_entered",
+      "name": "on_floor_entered",
+      "of": "dungeon",
+      "routed_by": "dungeon"
+    },
+    {
+      "event": "game.scene.entered",
+      "name": "on_entered",
+      "of": "town",
+      "routed_by": "town"
+    },
+    {
+      "event": "game.npc.talk",
+      "name": "on_talk",
+      "of": "town",
+      "routed_by": "town"
+    },
+    {
+      "event": "game.town.event_started",
+      "name": "on_event_started",
+      "of": "town",
+      "routed_by": "town"
+    },
+    {
+      "event": "game.fishing.caught",
+      "name": "on_caught",
+      "of": "fish",
+      "routed_by": "species"
+    },
+    {
+      "event": "game.fishing.lost",
+      "name": "on_lost",
+      "of": "fish",
+      "routed_by": "species"
+    }
+  ],
   "kind": "script_api",
   "schema_version": 1
 }
