@@ -12,6 +12,7 @@
 #include <limits>
 #include <stdexcept>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -22,6 +23,8 @@
 #include "dungeonparts.hpp"
 #include "enemies/hooks.hpp"
 #include "enemies/species.hpp"
+#include "fishing/framework.hpp"
+#include "fishing/hooks.hpp"
 #include "hooks/hooks.hpp"
 #include "item/framework.hpp"
 #include "item/hooks.hpp"
@@ -889,6 +892,121 @@ TEST(Hooks, ANoticeTakesOnlyAfterHandlers) {
     dungeon::FloorWasGenerated({.floor = 2, .back = true, .rooms = 5});
     EXPECT_EQ(heard, (std::vector<std::string>{"2 false 6", "2 true 5"}));
     EXPECT_FALSE(combat::MonsterKilledHook().IsNotice()) << "a cancellable event isn't";
+}
+
+TEST(Hooks, ACatchIsCheckedAfterTheHandlers) {
+    mod_report::Clear();
+
+    struct Cleared {
+        ~Cleared() { fishing::CatchHook().Clear(); }
+    } cleared;
+
+    auto &hook = fishing::CatchHook();
+    ASSERT_FALSE(hook.Active()) << "no handler: the one branch";
+    EXPECT_FALSE(hook.IsNotice());
+    EXPECT_FALSE(hook.TakesRules());
+    const fishing::Species   species{.id = "test:fish", .kind = fishing::kCustomKindFirst};
+    const fishing::FishCatch game{.species = &species, .size = 142, .points = 300, .bait = "vanilla:carrot", .rod = "vanilla:fishing_rod"};
+
+    // Sizes and points out of range are kept in it; what isn't an output stays the game's.
+    const std::vector<std::tuple<int, int, int, int>> cases{
+        {0,       -5,     1,    0   },
+        {100'000, 20'000, 9999, 9999},
+        {157,     1234,   157,  1234}
+    };
+    for (const auto &[size, points, kept_size, kept_points] : cases) {
+        hook.Clear();
+        hook.AddBefore(
+            [size, points](fishing::FishCatch &fish) {
+                fish.size = size;
+                fish.points = points;
+                fish.bait = "vanilla:potato_cake";
+                fish.kept = true;
+                fish.species = nullptr;
+            },
+            0, "changes");
+        fishing::FishCatch fish = game;
+        EXPECT_TRUE(fishing::CatchGoesAhead(fish));
+        EXPECT_EQ(fish.size, kept_size);
+        EXPECT_EQ(fish.points, kept_points);
+        EXPECT_EQ(fish.species, &species);
+        EXPECT_EQ(fish.bait, "vanilla:carrot");
+        EXPECT_FALSE(fish.kept);
+    }
+
+    // The game's species (or none named) are kept to the three digits the record board's row draws; a pack's, as above, to four.
+    hook.Clear();
+    hook.AddBefore([](fishing::FishCatch &fish) { fish.size = 5000; }, 0, "huge");
+    const fishing::Species baron{.id = "vanilla:fish_17", .kind = 17};
+    for (const fishing::Species *of : {&baron, static_cast<const fishing::Species *>(nullptr)}) {
+        fishing::FishCatch big{.species = of, .size = 300};
+        EXPECT_TRUE(fishing::CatchGoesAhead(big));
+        EXPECT_EQ(big.size, 999);
+    }
+
+    // A size or points no handler changed stay the game's, whatever they are.
+    hook.Clear();
+    hook.AddBefore([](fishing::FishCatch &) {}, 0, "looks");
+    fishing::FishCatch odd{.species = &species, .size = 0, .points = -3};
+    EXPECT_TRUE(fishing::CatchGoesAhead(odd));
+    EXPECT_EQ(odd.size, 0);
+    EXPECT_EQ(odd.points, -3);
+
+    // The last word wins; a handler that throws is switched off and reported.
+    hook.Clear();
+    std::vector<std::string> heard;
+    hook.AddBefore([](fishing::FishCatch &fish) { fish.cancelled = true; }, 5, "refuses");
+    hook.AddBefore([](fishing::FishCatch &) { throw std::runtime_error("broken"); }, 3, "broken");
+    hook.AddCancelled([&heard](const fishing::FishCatch &fish) { heard.push_back(std::format("refused {}", fish.size)); }, 0, "cancelled");
+    fishing::FishCatch fish = game;
+    EXPECT_FALSE(fishing::CatchGoesAhead(fish));
+    EXPECT_TRUE(fish.cancelled);
+    EXPECT_EQ(heard, std::vector<std::string>{"refused 142"});
+    ASSERT_EQ(Problems().size(), 1u);
+    EXPECT_NE(Problems()[0].message.find("broken"), std::string::npos);
+    hook.AddBefore([](fishing::FishCatch &fish) { fish.cancelled = false; }, -1, "relents");
+    fish = game;
+    EXPECT_TRUE(fishing::CatchGoesAhead(fish));
+    EXPECT_FALSE(fish.cancelled);
+    mod_report::Clear();
+}
+
+TEST(Hooks, ACatchsAfterHalfHearsEveryPublishedCatch) {
+    struct Cleared {
+        ~Cleared() { fishing::CatchHook().Clear(); }
+    } cleared;
+
+    std::vector<std::string> heard;
+    fishing::CatchHook().AddAfter(
+        [&heard](const fishing::FishCatch &fish) {
+            heard.push_back(std::format("{} {} {} {} {} {}", fish.species != nullptr, fish.place != nullptr, fish.size, fish.points, fish.rod,
+                                        fish.kept));
+        },
+        0, "after");
+    // A quest test's catch, with no place, as one with everything.
+    const fishing::Species species{.id = "test:fish", .kind = fishing::kCustomKindFirst};
+    fishing::Publish(fishing::Catch{});
+    fishing::Publish(fishing::Catch{.species = &species, .size = 157, .points = 12, .rod = "vanilla:fishing_rod", .kept = true});
+    EXPECT_EQ(heard, (std::vector<std::string>{"false false 0 0  false", "true false 157 12 vanilla:fishing_rod true"}));
+}
+
+TEST(Hooks, AFishLostIsANoticeOfEachCause) {
+    struct Cleared {
+        ~Cleared() { fishing::LostHook().Clear(); }
+    } cleared;
+
+    auto &hook = fishing::LostHook();
+    EXPECT_TRUE(hook.IsNotice());
+    EXPECT_THROW(hook.AddBefore([](fishing::FishLost &) {}, 0, "before"), std::logic_error);
+    EXPECT_THROW(hook.AddCancelled([](const fishing::FishLost &) {}, 0, "cancelled"), std::logic_error);
+    EXPECT_FALSE(hook.Active());
+    std::vector<std::string> heard;
+    hook.AddAfter([&heard](const fishing::FishLost &fish) { heard.push_back(std::format("{} {} {}", static_cast<int>(fish.why), fish.bait, fish.bait_lost)); },
+                  0, "after");
+    for (const fishing::LossCause why : {fishing::LossCause::PressedEarly, fishing::LossCause::LetGo, fishing::LossCause::Snapped, fishing::LossCause::Refused}) {
+        fishing::Publish(fishing::Lost{.bait = "vanilla:carrot", .why = why, .bait_lost = why == fishing::LossCause::Snapped});
+    }
+    EXPECT_EQ(heard, (std::vector<std::string>{"0 vanilla:carrot false", "1 vanilla:carrot false", "2 vanilla:carrot true", "3 vanilla:carrot false"}));
 }
 
 TEST_F(HookRules, ARulePinsAFloorsSeed) {

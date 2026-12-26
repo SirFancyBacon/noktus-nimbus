@@ -102,6 +102,11 @@ public:
     virtual BiteContext    Bait() = 0;
     virtual OutcomeContext Outcome() = 0;
     virtual double         Random() = 0;
+
+    // For the catch hook (fishing/hooks.hpp) on the tick the fight lands the fish, and the catch as given.
+    virtual std::optional<Catch> Landing() = 0;                 /**< The hooked fish as the fight lands it, before LandFish: as Caught gives it. */
+    virtual void                 SetHookedSize(float size) = 0; /**< The hooked fish's size, its models scaled to it as GrowHooked does. */
+    virtual std::string          RodId() = 0;                   /**< The item ID of the rod RodInUse gives. */
 };
 
 /**
@@ -120,6 +125,8 @@ public:
 
 private:
     void Hook(Angler &angler, const Input &input);
+    bool CatchGoesAheadOnLanding(Angler &angler, const Place &place);
+    void GetsAway(Angler &angler, const Place &place, LossCause why, bool bait_lost);
 
     enum class Message {
         Evaluate,
@@ -134,6 +141,19 @@ private:
     const Species         *hooked_ = nullptr; /**< The fish on the hook. */
     std::unique_ptr<Fight> fight_;            /**< The hooked fish's fight, from the place's fight stage. */
     std::string    bait_;             /**< The bait it took, for the catch. */
+
+    /**
+     * A landed fish's size and points as the catch's before handlers left them, given at the evaluation as they are: the game
+     * works the size out again from the fish's own and the points from the size.
+     */
+    struct Adjusted {
+        int size = 0;
+        int points = 0;
+    };
+
+    std::optional<Adjusted> adjusted_;
+    std::string             rod_; /**< The rod it was caught with, for the catch. */
+
     bool           held_cross_ = false; /**< Cross pressed on the bite's tick, for the Hooked step. */
     float   float_weight_ = -1.0f;
     float   hook_weight_ = -1.0f;

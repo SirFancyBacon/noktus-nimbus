@@ -174,6 +174,11 @@ float ApproachSpeed(const game::CFish &fish);
 item::Rod RodInUse();
 
 /**
+ * The item ID of the rod RodInUse gives; empty where not even the Fishing Rod is loaded.
+ */
+std::string RodInUseId();
+
+/**
  * Chooses the rod by item ID; empty for the Fishing Rod.
  */
 void               ChooseRod(std::string id);

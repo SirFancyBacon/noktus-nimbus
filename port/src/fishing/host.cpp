@@ -778,13 +778,28 @@ const std::string &ChosenRod() {
     return g_rod;
 }
 
-item::Rod RodInUse() {
+namespace {
+
+// The chosen rod while it is in the bag, else the Fishing Rod; null where neither is a loaded rod.
+const item::Def *RodDefInUse() {
     const item::Def *chosen = g_rod.empty() ? nullptr : item::Find(g_rod);
     if (chosen != nullptr && chosen->Has<item::Rod>() && std::ranges::contains(RodsCarried(), chosen->number)) {
-        return *chosen->Get<item::Rod>();
+        return chosen;
     }
     const item::Def *rod = item::Find(ITEM_FISHING_ROD);
-    return rod != nullptr && rod->Has<item::Rod>() ? *rod->Get<item::Rod>() : item::Rod{};
+    return rod != nullptr && rod->Has<item::Rod>() ? rod : nullptr;
+}
+
+} // namespace
+
+item::Rod RodInUse() {
+    const item::Def *rod = RodDefInUse();
+    return rod != nullptr ? *rod->Get<item::Rod>() : item::Rod{};
+}
+
+std::string RodInUseId() {
+    const item::Def *rod = RodDefInUse();
+    return rod != nullptr ? rod->id : std::string();
 }
 
 TimeOfDay TimeOfDayNow() {

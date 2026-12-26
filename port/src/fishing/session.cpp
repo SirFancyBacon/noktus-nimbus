@@ -1,7 +1,10 @@
 #include "fishing/session.hpp"
 
 #include <algorithm>
+#include <optional>
 #include <utility>
+
+#include "fishing/hooks.hpp"
 
 namespace dc::fishing {
 
@@ -12,6 +15,7 @@ void Session::Reset() {
     ticks_ = 0;
     wait_ = 0;
     held_cross_ = false;
+    adjusted_.reset();
 }
 
 // The bite: which fish, and the bait it took, kept for the catch or the loss. Cross pressed on the
@@ -22,6 +26,46 @@ void Session::Hook(Angler &angler, const Input &input) {
     bait_ = std::string(angler.Bait().bait);
     held_cross_ = input.cross;
     angler.BiteCue();
+}
+
+// The catch's before handlers, on the tick the fight lands the fish (vanilla:fishing.catch). False when they refuse it. A size
+// they change is the hooked fish's at once, so its model follows; the size and points are given as they left them at the
+// evaluation.
+bool Session::CatchGoesAheadOnLanding(Angler &angler, const Place &place) {
+    const std::optional<Catch> landing = angler.Landing();
+    // No fish to give: the evaluation finds none either.
+    if (!landing) {
+        return true;
+    }
+    FishCatch fish{.species = landing->species,
+                   .size = landing->size,
+                   .points = landing->points,
+                   .place = &place,
+                   .bait = bait_,
+                   .rod = angler.RodId(),
+                   .time = angler.Time()};
+    if (!CatchGoesAhead(fish)) {
+        return false;
+    }
+    if (fish.size != landing->size) {
+        angler.SetHookedSize(static_cast<float>(fish.size) / 10.0f);
+    }
+    adjusted_ = Adjusted{.size = fish.size, .points = fish.points};
+    return true;
+}
+
+// The hooked fish swims free as the line breaks: a snapped line, or a catch the hook refused.
+void Session::GetsAway(Angler &angler, const Place &place, LossCause why, bool bait_lost) {
+    if (bait_lost) {
+        angler.LoseBait();
+    }
+    angler.Play(Sound::Snap);
+    angler.ReleaseFish();
+    Publish(Lost{.species = hooked_, .place = &place, .bait = bait_, .why = why, .bait_lost = bait_lost});
+    step_ = Step::Sink;
+    angler.Motion(6, 6);
+    ticks_ = 0;
+    fight_.reset();
 }
 
 void Session::Tick(Angler &angler, const Input &input) {
@@ -211,6 +255,12 @@ void Session::Tick(Angler &angler, const Input &input) {
                 .warn = [&] { angler.Play(Sound::Warning); }};
             switch (fight_ != nullptr ? fight_->Step(context) : FightResult::Landed) {
                 case FightResult::Landed:
+                    // Refused, it gets away as a snapped line lets it go, drawing nothing: the bait goes with it only if
+                    // still on.
+                    if (CatchHook().Active() && !CatchGoesAheadOnLanding(angler, place)) {
+                        GetsAway(angler, place, LossCause::Refused, RefusedTakesBait(*place.fight));
+                        break;
+                    }
                     // Before the landed fish's model goes where the bait's is.
                     if (place.fight->BaitStaysOn()) {
                         angler.UseBait();
@@ -221,20 +271,9 @@ void Session::Tick(Angler &angler, const Input &input) {
                     angler.Play(Sound::Bite);
                     fight_.reset();
                     break;
-                case FightResult::Snapped: {
-                    const bool lost = fight_->LosesBait(context);
-                    if (lost) {
-                        angler.LoseBait();
-                    }
-                    angler.Play(Sound::Snap);
-                    angler.ReleaseFish();
-                    Publish(Lost{.species = hooked_, .place = &place, .bait = bait_, .why = LossCause::Snapped, .bait_lost = lost});
-                    step_ = Step::Sink;
-                    angler.Motion(6, 6);
-                    ticks_ = 0;
-                    fight_.reset();
+                case FightResult::Snapped:
+                    GetsAway(angler, place, LossCause::Snapped, fight_->LosesBait(context));
                     break;
-                }
                 case FightResult::Fighting:
                     break;
             }
@@ -270,10 +309,17 @@ void Session::Tick(Angler &angler, const Input &input) {
                 }
             } else {
                 switch (message_) {
-                    case Message::Evaluate:
+                    case Message::Evaluate: {
+                        const std::optional<Adjusted> adjusted = std::exchange(adjusted_, std::nullopt);
                         if (std::optional<Catch> fish = angler.Caught()) {
+                            if (adjusted) {
+                                fish->size = adjusted->size;
+                                fish->points = adjusted->points;
+                            }
+                            rod_ = angler.RodId();
                             fish->place = &place;
                             fish->bait = bait_;
+                            fish->rod = rod_;
                             fish->time = angler.Time();
                             place.outcome->Apply(*fish, angler.Outcome());
                             Publish(*fish);
@@ -282,6 +328,7 @@ void Session::Tick(Angler &angler, const Input &input) {
                             message_ = Message::Done;
                         }
                         break;
+                    }
                     case Message::Wait:
                         if (angler.MessageDone()) {
                             message_ = Message::Done;

@@ -171,6 +171,7 @@ enum class LossCause {
     PressedEarly, /**< Cross while the fish only nibbled. */
     LetGo,        /**< The fish let go of the hook before Cross. */
     Snapped,      /**< The line broke in the fight. */
+    Refused,      /**< Landed, but the catch's before handlers cancelled it (fishing/hooks.hpp): it got away as a snapped line lets it go. */
 };
 
 /**
@@ -295,6 +296,7 @@ struct Catch {
     int              points = 0;
     const Place     *place = nullptr;
     std::string_view bait; /**< The bait's item ID; empty for a bare hook. */
+    std::string_view rod;  /**< The rod's item ID; empty where the session didn't say (a quest test's catch). */
     TimeOfDay        time = TimeOfDay::Day;
     bool             kept = false; /**< Given as an item by the outcome. */
 };
@@ -312,7 +314,7 @@ struct Lost {
 
 /**
  * Follows every landed or lost fish, after its outcome; a listener can't change it. Returns an id
- * for Unsubscribe.
+ * for Unsubscribe. Publish also tells the hooks' after handlers (fishing/hooks.hpp).
  */
 int  OnCatch(std::function<void(const Catch &)> listener);
 int  OnLost(std::function<void(const Lost &)> listener);

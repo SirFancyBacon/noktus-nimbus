@@ -673,9 +673,11 @@ TEST(SaveSlots, TheChosenRodIsUsedWhileCarriedAndKeptWithTheSave) {
     PackOf(g_save).item[0] = ITEM_FISHING_ROD;
     fishing::ChooseRod("chronicle:sea_rod");
     EXPECT_EQ(fishing::RodInUse().spring, 10.0f); // not carried: the Fishing Rod
+    EXPECT_EQ(fishing::RodInUseId(), "vanilla:fishing_rod");
     PackOf(g_save).item[1] = kRod;
     EXPECT_EQ(fishing::RodsCarried(), (std::vector<int>{ITEM_FISHING_ROD, kRod}));
     EXPECT_EQ(fishing::RodInUse().spring, 19.0f);
+    EXPECT_EQ(fishing::RodInUseId(), "chronicle:sea_rod");
 
     BuildImage();
     ASSERT_EQ(SaveNew(0), 1);
@@ -685,6 +687,10 @@ TEST(SaveSlots, TheChosenRodIsUsedWhileCarriedAndKeptWithTheSave) {
     ASSERT_EQ(RunOperation(g_mc, MC_OPERATION_LOAD), 1);
     EXPECT_EQ(fishing::ChosenRod(), "chronicle:sea_rod");
     save::ExtensionNewGame();
+    // Not even the Fishing Rod loaded: retail's rod numbers, and no ID.
+    item::Clear();
+    EXPECT_EQ(fishing::RodInUse().spring, item::Rod{}.spring);
+    EXPECT_TRUE(fishing::RodInUseId().empty());
     item::Load();
     fs::remove_all(root);
 }

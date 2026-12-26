@@ -1,21 +1,21 @@
 // nlohmann/json (through the framework) before the game headers, whose one-letter macros it cannot stand.
-#include "fishing/session.hpp"
-
 #include <gtest/gtest.h>
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
-#include <map>
-#include <random>
 #include <deque>
 #include <format>
+#include <map>
 #include <optional>
+#include <random>
 #include <string>
 #include <vector>
 
 #include "fishing/framework.hpp"
+#include "fishing/hooks.hpp"
 #include "fishing/host.hpp"
 #include "fishing/quests.hpp"
+#include "fishing/session.hpp"
 #include "item/host.hpp"
 #include "quest/framework.hpp"
 
@@ -44,6 +44,9 @@ public:
     std::vector<std::string> kept;
     const fishing::Place    *place = fishing::PlaceAtSpot(2);
     std::optional<fishing::Catch> caught = fishing::Catch{.species = fishing::SpeciesOfKind(5), .size = 142, .points = 300};
+
+    int  draws = 0;          // Random()'s calls
+    bool no_landing = false; // Landing() finds no fish
 
     void Motion(int number, int flags) override {
         motion = number;
@@ -105,6 +108,7 @@ public:
                 }};
     }
     double Random() override {
+        draws++;
         if (rolls.empty()) {
             return 0.5;
         }
@@ -112,6 +116,12 @@ public:
         rolls.pop_front();
         return roll;
     }
+
+    std::optional<fishing::Catch> Landing() override { return no_landing ? std::nullopt : caught; }
+
+    void SetHookedSize(float size) override { Record(std::format("hooked size {:.2f}", size)); }
+
+    std::string RodId() override { return "vanilla:fishing_rod"; }
 
     bool Did(const std::string &call) const { return std::ranges::find(calls, call) != calls.end(); }
 
@@ -239,6 +249,14 @@ TEST_F(FishingSession, ACatchIsPublishedOnceWithWhereAndWhatItTook) {
 TEST_F(FishingSession, AFishThatGetsAwayIsPublishedWithWhy) {
     std::vector<fishing::Lost> lost;
     const int id = fishing::OnLost([&](const fishing::Lost &fish) { lost.push_back(fish); });
+
+    // The vanilla:fishing.lost notice hears each as the listeners do.
+    struct Cleared {
+        ~Cleared() { fishing::LostHook().Clear(); }
+    } cleared;
+
+    std::vector<fishing::LossCause> heard;
+    fishing::LostHook().AddAfter([&heard](const fishing::FishLost &fish) { heard.push_back(fish.why); }, 0, "test");
     CastAndWait();
     Tick({.fish_status = 7});
     angler.rolls = {0.1};
@@ -263,6 +281,7 @@ TEST_F(FishingSession, AFishThatGetsAwayIsPublishedWithWhy) {
     EXPECT_EQ(lost[1].why, fishing::LossCause::LetGo);
     EXPECT_EQ(lost[1].species->kind, 5);
     EXPECT_FALSE(lost[1].bait_lost);
+    EXPECT_EQ(heard, (std::vector<fishing::LossCause>{fishing::LossCause::PressedEarly, fishing::LossCause::LetGo}));
 }
 
 TEST_F(FishingSession, QuestHelpersCountTheCatchesIntoTheQuestsNumbers) {
@@ -744,6 +763,7 @@ TEST_F(FishingSession, ASnappedLineLetsTheFishGoAndMayTakeTheBait) {
     ASSERT_EQ(lost.size(), 1u);
     EXPECT_EQ(lost[0].why, fishing::LossCause::Snapped);
     EXPECT_EQ(lost[0].species->kind, 5);
+    EXPECT_TRUE(lost[0].bait_lost);
 }
 
 TEST_F(FishingSession, RetailsRodChangesNothingAndEachStatDoesWhatItSays) {
@@ -834,6 +854,301 @@ TEST_F(FishingSession, ARodsLureMeansFewerEmptyRollsAndLessBaitLost) {
 
     // Retail's stages read no rod.
     EXPECT_TRUE(angler.place->bite->LosesBait(fishing::LossCause::LetGo, {.random = [] { return 0.29; }, .rod = {.lure = 100.0f}}));
+}
+
+// The vanilla:fishing.catch hook's handlers, taken away however a test ends.
+struct CatchHandlersCleared {
+    CatchHandlersCleared() = default;
+    CatchHandlersCleared(const CatchHandlersCleared &) = delete;
+    CatchHandlersCleared &operator=(const CatchHandlersCleared &) = delete;
+
+    ~CatchHandlersCleared() {
+        fishing::CatchHook().Clear();
+        fishing::LostHook().Clear();
+    }
+};
+
+// What a whole cast, landing and evaluation asked of the game, and what it gave.
+struct WholeCatch {
+    std::vector<std::string> calls;
+    int                      draws = 0;
+    int                      points = 0;
+    std::vector<int>         records;
+    int                      shown_points = -1;
+    int                      mardan_garayan = 0;
+};
+
+TEST_F(FishingSession, WithoutHandlersOrWithOnesThatChangeNothingACatchIsTheSame) {
+    const CatchHandlersCleared cleared;
+    const auto                 whole_catch = [this] {
+        angler = FakeAngler();
+        session.Reset();
+        CastAndWait();
+        LandFish(*this, session, angler);
+        EXPECT_EQ(session.CurrentStep(), Step::Init);
+        return WholeCatch{.calls = angler.calls,
+                          .draws = angler.draws,
+                          .points = angler.points,
+                          .records = angler.records,
+                          .shown_points = angler.shown_points,
+                          .mardan_garayan = angler.mardan_garayan};
+    };
+    const WholeCatch retail = whole_catch();
+    EXPECT_EQ(retail.points, 300);
+    EXPECT_EQ(retail.records, (std::vector<int>{5, 142}));
+
+    // Handlers that look and change nothing: the same calls, the same draws, the same catch.
+    int heard = 0;
+    fishing::CatchHook().AddBefore([&heard](fishing::FishCatch &) { heard++; }, 0, "looks");
+    fishing::CatchHook().AddAfter([&heard](const fishing::FishCatch &) { heard++; }, 0, "listens");
+    const WholeCatch looked = whole_catch();
+    EXPECT_EQ(heard, 2);
+    EXPECT_EQ(looked.calls, retail.calls);
+    EXPECT_EQ(looked.draws, retail.draws);
+    EXPECT_EQ(looked.points, retail.points);
+    EXPECT_EQ(looked.records, retail.records);
+    EXPECT_EQ(looked.shown_points, retail.shown_points);
+    EXPECT_EQ(looked.mardan_garayan, retail.mardan_garayan);
+}
+
+TEST_F(FishingSession, ACatchsSizeAndPointsFromItsHandlersAreGivenExactly) {
+    const CatchHandlersCleared cleared;
+    fishing::FishCatch         before;
+    fishing::FishCatch         after;
+    std::vector<int>           published;
+    fishing::CatchHook().AddBefore(
+        [&before](fishing::FishCatch &fish) {
+            before = fish;
+            fish.size = 157;
+            fish.points = 1234;
+        },
+        0, "bigger");
+    fishing::CatchHook().AddAfter([&after](const fishing::FishCatch &fish) { after = fish; }, 0, "after");
+    const int id = fishing::OnCatch([&published](const fishing::Catch &fish) { published.insert(published.end(), {fish.size, fish.points}); });
+    CastAndWait();
+    LandFish(*this, session, angler);
+    fishing::Unsubscribe(id);
+
+    // Before handlers saw the fish the fight landed, before the bait was taken or the fish held up.
+    EXPECT_EQ(before.species->kind, 5);
+    EXPECT_EQ(before.size, 142);
+    EXPECT_EQ(before.points, 300);
+    EXPECT_EQ(before.place->id, "vanilla:matataki_2");
+    EXPECT_EQ(before.bait, "vanilla:carrot");
+    EXPECT_EQ(before.rod, "vanilla:fishing_rod");
+    EXPECT_EQ(before.time, fishing::TimeOfDay::Evening);
+    EXPECT_FALSE(before.kept);
+    // The model follows the size at once, and the outcome gives what the handlers left.
+    EXPECT_TRUE(angler.Did("hooked size 15.70"));
+    EXPECT_LT(std::ranges::find(angler.calls, std::string("hooked size 15.70")), std::ranges::find(angler.calls, std::string("land fish")));
+    EXPECT_EQ(published, (std::vector<int>{157, 1234}));
+    EXPECT_EQ(angler.points, 1234);
+    EXPECT_EQ(angler.records, (std::vector<int>{5, 157}));
+    EXPECT_EQ(angler.shown_points, 1234);
+    EXPECT_EQ(after.size, 157);
+    EXPECT_EQ(after.points, 1234);
+    EXPECT_EQ(after.rod, "vanilla:fishing_rod");
+
+    // Points don't follow a size alone; a size no handler changes leaves the model as it is.
+    fishing::CatchHook().Clear();
+    fishing::CatchHook().AddBefore([](fishing::FishCatch &fish) { fish.size = 200; }, 0, "longer");
+    angler = FakeAngler();
+    session.Reset();
+    CastAndWait();
+    LandFish(*this, session, angler);
+    EXPECT_EQ(angler.records, (std::vector<int>{5, 200}));
+    EXPECT_EQ(angler.points, 300);
+    fishing::CatchHook().Clear();
+    fishing::CatchHook().AddBefore([](fishing::FishCatch &fish) { fish.points = 5; }, 0, "fewer points");
+    angler = FakeAngler();
+    session.Reset();
+    CastAndWait();
+    LandFish(*this, session, angler);
+    EXPECT_EQ(angler.records, (std::vector<int>{5, 142}));
+    EXPECT_EQ(angler.points, 5);
+    EXPECT_FALSE(angler.Did("hooked size 14.20"));
+}
+
+TEST_F(FishingSession, ARefusedCatchGetsAwayAsASnappedLineLetsItGo) {
+    const CatchHandlersCleared cleared;
+    for (const bool tension : {false, true}) {
+        SCOPED_TRACE(tension ? "tension" : "retail");
+        fishing::Place place = *fishing::PlaceAtSpot(2);
+        if (tension) {
+            place.fight = fishing::MakeFightStage(Tension());
+        }
+        // Casts, sets the hook and fights until the fish lands (or gets away): the draws by then.
+        const auto fight = [&] {
+            angler = FakeAngler();
+            angler.place = &place;
+            angler.model_ready = true;
+            angler.distance = 1.0f; // close enough for tension to land it after its least ticks
+            session.Reset();
+            CastAndWait();
+            Tick({.fish_status = 8, .fish_no = 3});
+            Tick({.cross = true, .fish_status = 8, .fish_no = 3});
+            for (int tick = 0; tick < 500 && session.CurrentStep() == Step::Battle; tick++) {
+                Tick({.fish_status = 11});
+            }
+            return angler.draws;
+        };
+        fishing::CatchHook().Clear();
+        fishing::LostHook().Clear();
+        const int retail_draws = fight();
+        ASSERT_EQ(session.CurrentStep(), Step::Landed);
+
+        std::vector<std::string> heard;
+        fishing::CatchHook().AddBefore([](fishing::FishCatch &fish) { fish.cancelled = true; }, 0, "refuses");
+        fishing::CatchHook().AddAfter([&heard](const fishing::FishCatch &) { heard.emplace_back("caught"); }, 0, "after");
+        fishing::CatchHook().AddCancelled([&heard](const fishing::FishCatch &fish) { heard.push_back(std::format("refused {}", fish.size)); }, 0,
+                                          "cancelled");
+        fishing::LostHook().AddAfter([&heard](const fishing::FishLost &fish) { heard.push_back(std::format("lost {}", fish.bait_lost)); }, 0, "lost");
+        std::vector<fishing::Lost>  lost;
+        std::vector<fishing::Catch> catches;
+        const int                   lost_id = fishing::OnLost([&lost](const fishing::Lost &fish) { lost.push_back(fish); });
+        const int                   catch_id = fishing::OnCatch([&catches](const fishing::Catch &fish) { catches.push_back(fish); });
+
+        // The fight's draws are the same, and the refusal draws none (a snapped line's bait roll included).
+        EXPECT_EQ(fight(), retail_draws);
+        EXPECT_EQ(session.CurrentStep(), Step::Sink);
+        EXPECT_TRUE(angler.Did("release fish"));
+        EXPECT_TRUE(angler.Did(std::format("sound {}", static_cast<int>(fishing::Sound::Snap))));
+        EXPECT_FALSE(angler.Did("land fish"));
+        EXPECT_FALSE(angler.Did(std::format("sound {}", static_cast<int>(fishing::Sound::Bite))));
+        // The bait goes with the fish only where it was still on (tension); retail's was taken as the hook was set.
+        EXPECT_EQ(angler.Did("bait lost"), tension);
+        EXPECT_EQ(angler.Did("bait used"), !tension);
+
+        // Back to standing, and nothing given.
+        angler.motion_done = true;
+        Tick();
+        EXPECT_EQ(session.CurrentStep(), Step::Stand);
+        fishing::Unsubscribe(lost_id);
+        fishing::Unsubscribe(catch_id);
+        EXPECT_EQ(angler.points, 0);
+        EXPECT_TRUE(angler.records.empty());
+        EXPECT_EQ(angler.shown, 0);
+        EXPECT_EQ(angler.mardan_garayan, 0);
+        EXPECT_TRUE(catches.empty());
+        ASSERT_EQ(lost.size(), 1u);
+        EXPECT_EQ(lost[0].why, fishing::LossCause::Refused);
+        EXPECT_EQ(lost[0].species->kind, 5);
+        EXPECT_EQ(lost[0].bait, "vanilla:carrot");
+        EXPECT_EQ(lost[0].bait_lost, tension);
+        EXPECT_EQ(heard, (std::vector<std::string>{"refused 142", std::format("lost {}", tension)}));
+    }
+}
+
+TEST_F(FishingSession, TheLastWordOnACatchWins) {
+    const CatchHandlersCleared cleared;
+    fishing::CatchHook().AddBefore([](fishing::FishCatch &fish) { fish.cancelled = true; }, 5, "refuses");
+    fishing::CatchHook().AddBefore([](fishing::FishCatch &fish) { fish.cancelled = false; }, -1, "relents");
+    CastAndWait();
+    LandFish(*this, session, angler);
+    EXPECT_EQ(angler.records, (std::vector<int>{5, 142}));
+    EXPECT_EQ(angler.points, 300);
+}
+
+TEST_F(FishingSession, ACatchAfterARefusedOrInterruptedOneIsGivenAsTheGames) {
+    const CatchHandlersCleared cleared;
+    int                        landings = 0;
+    fishing::CatchHook().AddBefore(
+        [&landings](fishing::FishCatch &fish) {
+            // The first refused; the second changed, but left before its evaluation.
+            landings++;
+            if (landings == 1) {
+                fish.cancelled = true;
+            } else if (landings == 2) {
+                fish.size = 157;
+                fish.points = 1234;
+            }
+        },
+        0, "first refused");
+    CastAndWait();
+    LandFish(*this, session, angler);
+    EXPECT_EQ(session.CurrentStep(), Step::Sink);
+    EXPECT_TRUE(angler.records.empty());
+
+    // The second lands, and the session starts over before its evaluation (the angler leaves fishing).
+    angler = FakeAngler();
+    session.Reset();
+    CastAndWait();
+    angler.model_ready = true;
+    Tick({.fish_status = 8, .fish_no = 3});
+    Tick({.cross = true, .fish_status = 8, .fish_no = 3});
+    for (int tick = 0; tick < 500 && session.CurrentStep() == Step::Battle; tick++) {
+        Tick({.fish_status = 11});
+    }
+    ASSERT_EQ(session.CurrentStep(), Step::Landed);
+    session.Reset();
+
+    // The third with no handlers at all, so only Reset could have cleared the second's 157 and 1234.
+    fishing::CatchHook().Clear();
+    angler = FakeAngler();
+    CastAndWait();
+    LandFish(*this, session, angler);
+    EXPECT_EQ(landings, 2);
+    EXPECT_EQ(angler.records, (std::vector<int>{5, 142}));
+    EXPECT_EQ(angler.points, 300);
+}
+
+TEST_F(FishingSession, ASnappedLineReachesNoCatchHandlerAndStillRollsForTheBait) {
+    const CatchHandlersCleared cleared;
+    fishing::Place             place = *angler.place;
+    place.fight = fishing::MakeFightStage({
+        {"stage",             "tension"},
+        {"land_distance",     8.0      },
+        {"min_ticks",         100      },
+        {"reel_speed",        0.15     },
+        {"lose_bait_snapped", 1.0      }
+    });
+    // Mashes Cross until the line snaps: the draws by then.
+    const auto snap = [&] {
+        angler = FakeAngler();
+        angler.place = &place;
+        session.Reset();
+        CastAndWait();
+        Tick({.fish_status = 8, .fish_no = 3});
+        Tick({.cross = true, .fish_status = 8, .fish_no = 3});
+        for (int tick = 0; tick < 500 && session.CurrentStep() == Step::Battle; tick++) {
+            Tick({.cross = tick % 2 == 0, .cross_held = true, .fish_status = 11});
+        }
+        return angler.draws;
+    };
+    const int retail_draws = snap();
+    ASSERT_EQ(session.CurrentStep(), Step::Sink);
+
+    int heard = 0;
+    fishing::CatchHook().AddBefore([&heard](fishing::FishCatch &) { heard++; }, 0, "before");
+    fishing::CatchHook().AddAfter([&heard](const fishing::FishCatch &) { heard++; }, 0, "after");
+    std::vector<fishing::LossCause> lost;
+    fishing::LostHook().AddAfter([&lost](const fishing::FishLost &fish) { lost.push_back(fish.why); }, 0, "lost");
+    EXPECT_EQ(snap(), retail_draws) << "the bait's roll is still made";
+    EXPECT_EQ(session.CurrentStep(), Step::Sink);
+    EXPECT_TRUE(angler.Did("bait lost"));
+    EXPECT_EQ(heard, 0);
+    EXPECT_EQ(lost, std::vector<fishing::LossCause>{fishing::LossCause::Snapped});
+}
+
+TEST_F(FishingSession, ALandingWithNoFishAsksNoCatchHandler) {
+    const CatchHandlersCleared cleared;
+    int                        heard = 0;
+    fishing::CatchHook().AddBefore(
+        [&heard](fishing::FishCatch &fish) {
+            heard++;
+            fish.size = 157;
+            fish.points = 1234;
+        },
+        0, "bigger");
+    angler.no_landing = true;
+    CastAndWait();
+    LandFish(*this, session, angler);
+    EXPECT_EQ(heard, 0);
+    EXPECT_TRUE(angler.Did("land fish"));
+    EXPECT_FALSE(angler.Did("hooked size 15.70"));
+    // The evaluation gives what the game finds then, unadjusted.
+    EXPECT_EQ(angler.records, (std::vector<int>{5, 142}));
+    EXPECT_EQ(angler.points, 300);
 }
 
 } // namespace

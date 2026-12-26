@@ -272,7 +272,8 @@ a pack's `places.json`.
 standing (Cross casts, Circle and Square open the town's menus, events 0x85 and 0x86), casting,
 waiting with its idle motions, the nibble, the bite, reeling in, the fight, the result and putting the
 fish away. Cross on the bite's own tick sets the hook (retail counted it as early from a nibble, or as
-reeling in from the wait). It has no game headers: everything it does in the game goes through `fishing::Angler`,
+reeling in from the wait). On the tick the fight lands the fish, `vanilla:fishing.catch`'s before
+handlers have their say, after that tick's draws (docs/HOOKS.md). It has no game headers: everything it does in the game goes through `fishing::Angler`,
 which `angler.cpp` implements with the angler, the line, the fish, the camera, the sounds and the
 messages, and tests implement with a record of what was asked (`FishingSession.*`). `EdMoveChara`
 calls `fishing::StepSession`, and `chara_fishing` still holds the step for the game's code that reads
@@ -281,10 +282,19 @@ it.
 ## Events and quests
 
 Every landed fish is published once, after its outcome, to listeners added with `fishing::OnCatch`:
-its species, size, points, place, bait, time of day and whether it was kept. A fish that got away is
-published to `fishing::OnLost` listeners with why (Cross on a nibble, or letting go of the hook) and
-whether the bait went with it. A listener can't change either; what a catch gives is the outcome
-stage's.
+its species, size, points, place, bait, rod, time of day and whether it was kept. A fish that got away
+is published to `fishing::OnLost` listeners with why (`PressedEarly`, Cross on a nibble; `LetGo`, the
+fish let go of the hook; `Snapped`, the line broke in the fight; `Refused`, the catch hook's handlers
+refused a landed fish) and whether the bait went with it. A listener can't change either; what a
+catch gives is the outcome stage's.
+
+Two hooks (docs/HOOKS.md, `port/src/fishing/hooks.hpp`) hear the same, and one can change a catch:
+`vanilla:fishing.catch` asks its before handlers on the tick the fight lands the fish, before the bait
+is taken, the fish held up or anything given. They may change its size and points, which the outcome
+then gives as they left them, or refuse it: the fish gets away as a snapped line lets it go, with
+nothing given, and is published as lost, `Refused`. Its after handlers hear each catch as given,
+from the same place as the `OnCatch` listeners. `vanilla:fishing.lost` is a notice of each fish
+published as lost.
 
 Quests count catches in their own numbers, which `quest::VarAtLeast` reads and the save keeps with
 their progress (`port/src/fishing/quests.hpp`, through `quest::ChangeVar`), from when the helper is

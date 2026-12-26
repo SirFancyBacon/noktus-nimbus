@@ -187,7 +187,8 @@ A text's `%1`, `%2`... are its `args`, each filled in as its step is reached: `{
 **Counters** follow fishing's catches (docs/FISHING_FRAMEWORK.md, "Events and quests") and the kills
 (docs/HOOKS.md, `vanilla:combat.monster_killed`), the items picked up (`vanilla:item.pickup`) and the items used
 (`vanilla:item.use`) into the quest's numbers, from when the quest is registered.
-`while_at` (stages) limits one to those stages.
+`while_at` (stages) limits one to those stages. The fishing counters count each catch as given, with the size and points
+`vanilla:fishing.catch`'s handlers left; a catch they refuse counts nothing.
 
 | Counter | Counts |
 |---|---|

@@ -242,6 +242,46 @@
     },
     {
       "cancellable": true,
+      "id": "vanilla:fishing.catch",
+      "input": {
+        "bait": "item_or_none",
+        "kept": "flag",
+        "place": "fishing_place",
+        "points": "number",
+        "rod": "item",
+        "size": "number",
+        "species": "fish",
+        "time": "time_of_day"
+      },
+      "kind": "event",
+      "output": {
+        "points": "number",
+        "size": "number"
+      },
+      "phase": "simulation",
+      "rules": false,
+      "since": "1.0.0",
+      "summary": "A fish the fight has landed, before anything is given: its size (tenths, 1 to 999; 9,999 for a pack's species) and points (0 to 9,999). Cancelled, it gets away as a snapped line lets it go; after handlers hear the catch as given."
+    },
+    {
+      "cancellable": false,
+      "id": "vanilla:fishing.lost",
+      "input": {
+        "bait": "item_or_none",
+        "bait_lost": "flag",
+        "cause": "loss_cause",
+        "place": "fishing_place",
+        "species": "fish_or_none"
+      },
+      "kind": "event",
+      "output": {},
+      "phase": "simulation",
+      "rules": false,
+      "since": "1.0.0",
+      "summary": "A fish that got away: Cross on a nibble (pressed_early), a fish that let go of the hook (let_go), a snapped line (snapped) or a catch the catch hook refused (refused), and whether the bait went with it. A notice: only after handlers hear it."
+    },
+    {
+      "cancellable": true,
       "id": "vanilla:item.pickup",
       "input": {
         "character": "party_character",

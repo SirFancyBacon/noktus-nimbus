@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "fishing/framework.hpp"
+#include "fishing/hooks.hpp"
 
 namespace dc::fishing {
 
@@ -49,12 +50,15 @@ void Unsubscribe(int id) {
     std::erase_if(Listeners(), [id](const Listener &listener) { return listener.id == id; });
 }
 
+// Every catch and every fish that got away passes here, so the hooks' after halves miss none.
 void Publish(const Catch &fish) {
     Tell(fish);
+    CatchWasGiven(fish);
 }
 
 void Publish(const Lost &fish) {
     Tell(fish);
+    FishWasLost(fish);
 }
 
 } // namespace dc::fishing

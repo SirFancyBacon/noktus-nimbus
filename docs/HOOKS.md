@@ -82,6 +82,8 @@ it came in. `tools/datapacks/hooks.json` is that file, kept in step by a test; t
 | `vanilla:item.use_amount` | value | each amount an item gives as it's used on a character from the item menu (`ItemUseFunc`) or eaten or drunk from a dungeon quick slot (`usedActiveItem`), after the game's amount and before it's applied | `item` (its ID, or a tag), `source` (`menu` or `quick_slot`), `effect` (`heal`, `water`, `max_hp`, `max_water`, `defense`, `bag`), `character` (`toan` to `osmond`), `now` (what it adds to, before), `most` (the game's cap on the result; -1 none), `roll` (the favourite food's draw; -1 for the rest), `amount` | `amount`, rounded, of the game's sign and range (below) |
 | `vanilla:world.map_jump` | event, cancellable by reason | the game moving to another map, where it asks for it while the old area still runs: a town's Move menu, a town edge's world map, a dungeon gate, an event program's jump, an escape, a game over, the floor select's Leave, a load, the title's screens, a language change, the developer's jumps; after handlers hear it once it's taken (`GameFollowMapJump`), the old area gone and the new one not yet loaded | `from`, `to` (retail's map numbers, below), `event` (the program the arrival runs; -1 the map's own start), `reason` (`world_map`, `dungeon_gate`, `event`, `escape`, `leave_dungeon`, `game_over`, `load`, `title`, `reload`, `developer`, `other`), `can_cancel`, `can_change` | before: `to`, where the reason lets it (below) |
 | `vanilla:town.event_start` | event, cancellable | a town's or an interior's event program about to start (`EdEventInit`, from the town's and the interior's take), after the script is loaded and before the program's first tick; after handlers hear it once that tick has run | `map` (the map's number), `town` (`vanilla:norune` to `vanilla:yellow_drops`, or none for another map), `interior` (its name, or none), `script` (`map` or `system`), `reason` (below), `program`, `villager` (the villager talked to, for the talks; -1 for the rest), `item` (the item shown, for `item_shown`; none for the rest), `can_cancel`, `can_change` (what the reason takes), `outcome` (after handlers: `running`, `ended`, `missing`) | before: `program`, for a door another door's program, for the debug paths any the map's script has (below) |
+| `vanilla:fishing.catch` | event, cancellable | a fish the fight has landed (`fishing::Session`, the fight's `Landed`), on that tick after its draws and before the bait is taken, the fish held up or anything given; after handlers hear the catch as given, beside `fishing::OnCatch` | `species` (the fish's ID), `size` (in tenths of a size unit, as the records keep it), `points`, `place` (the fishing place's ID), `bait` (its item ID, or `none` for a bare hook), `rod` (its item ID), `time` (`day`, `evening`, `night`, `morning`), `kept` (after handlers: the outcome gave it as an item) | before: `size` (1 to 999; 9,999 for a pack's species), `points` (0 to 9,999) |
+| `vanilla:fishing.lost` | event, a notice | a fish that got away, as it's published (`fishing::Publish`, beside `fishing::OnLost`) | `species` (on Cross on a nibble, the fish eating the bait; `none` only where no fish is eating the bait), `place`, `bait`, `cause` (`pressed_early`, `let_go`, `snapped`, `refused`), `bait_lost` | none |
 
 `monster_damage` notes: the rounding up and the Drain ability read the damage the rules leave; the Critical ability's one-in-a-hundred
 blow still takes the monster's whole HP. A hit the rules bring to 0 shows the game's "no damage" mark, and one they lift from 0 loses
@@ -410,3 +412,30 @@ it. Each line made draws random numbers for its bubble's wobble, 64 or 128 by th
 line's text sets; a line a handler gives in another shape draws a different number of them, and one the same as the message the
 window last made isn't made again and draws none, so the random numbers after it follow the handlers. With no handler they're
 the game's. A line can't be skipped: cancel the talk instead.
+
+`fishing.catch` notes: the fight's draws for the landing tick come first and handlers draw none, so with handlers that change
+nothing every draw after is the game's. The size and points come from the fish as fishing began (its size drawn as it was put
+in the water, and grown by the rod's Heft where the fight reads rods; its points from the size); the hook only adjusts them.
+A changed size is kept to 1 to 999 tenths for the game's species: they go on the save's leaderboard, whose row on the record
+board (`game:fish_records`) is laid out for the three digits of the game's own sizes (up to 300, the Baron Garayan's 30.0;
+360 with the best rod's Heft), the fish's name drawn to the left of them, so a fourth digit could run into a long name. A pack's
+species, which the leaderboard doesn't take, may have up to 9,999: the evaluation window and the journal's fish page are as
+wide as the number. A changed size is the fish's at once, so its model in the
+angler's hands follows it, as a rod's Heft does. Points don't follow a changed size: a handler that wants them to sets both.
+The evaluation window, the records (chronicle.dat's and, for the game's species, the save's leaderboard), the fishing points
+(0 to 9,999 in all, as the game keeps them), a kept fish's size and the quests' counters all take the final size and points,
+and keep them once the pack is gone. The species can't change (its model was loaded as the hook was set), nor whether the fish
+is kept (the place's outcome stage's) or counts toward the Mardan Garayan (the species'). A cancelled catch gets away as a
+snapped line lets it go: the snap sound, the fish swims free and the float sinks back, with no message of its own. Nothing is
+given (no points, records, kept item, Mardan Garayan count or quest count), and the fish is published as lost with the cause
+`refused`, so `fishing.lost` hears it too. The bait goes with it only where the place's fight leaves it on until the landing
+(`tension`, Enhanced fishing's), without the snapped line's roll, and the game says so (a lure stays on); a `retail` fight
+took it as the hook was set. The handlers run inside the fishing session's tick: they shouldn't open menus or move the angler.
+`fishing::OnCatch`'s listeners (the quests' counters) stay beside the hook. Jeffie's proposal 02's `vanilla:fish.caught` is the after
+half here.
+
+`fishing.lost` notes: every fish published as lost reaches it once: Cross on a nibble (`pressed_early`, the species the fish eating the bait, `none`
+only where no fish is eating the bait), a fish that let go of the hook before Cross (`let_go`), a line that snapped in the
+fight (`snapped`) and a catch `fishing.catch` refused (`refused`, also heard by that hook's cancelled half). `bait_lost` is
+whether the bait was taken off the hook for it: the bite or fight stage's roll, or for a refused catch whether the fight still
+had it on; a lure stays on whatever it says. Jeffie's proposal 02's `vanilla:fish.lost` is this hook.

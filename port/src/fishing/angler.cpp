@@ -390,7 +390,18 @@ public:
         }
     }
 
+    // The size given, the models scaled to it as GrowHooked does: a catch's before handlers' size.
+    void SetHookedSize(float size) override {
+        if (CFish *fish = FishingGetBattleFish()) {
+            fish->size = size;
+            fish->angle_model_scale = fish->size / fish->info.model_size;
+            fish->model_scale = fish->size / 25.0f;
+        }
+    }
+
     item::Rod RodInUse() override { return fishing::RodInUse(); }
+
+    std::string RodId() override { return fishing::RodInUseId(); }
 
     // The angling model goes in the free end of the villagers' buffer.
     void LandFish() override {
@@ -408,6 +419,16 @@ public:
     }
 
     void PutAwayFish() override { FishingDeleteAngleFish(); }
+
+    // The battle fish, which LandFish makes the angling fish, read as FishingGetAngleFishSize reads that.
+    std::optional<Catch> Landing() override {
+        CFish *fish = FishingGetBattleFish();
+        if (fish == nullptr) {
+            return std::nullopt;
+        }
+        const float length = fish->size;
+        return Catch{.species = SpeciesOfKind(fish->fish_kind), .size = static_cast<int>(length * 10.0f), .points = fish->GetFP()};
+    }
 
     std::optional<Catch> Caught() override {
         int       size = 0;
