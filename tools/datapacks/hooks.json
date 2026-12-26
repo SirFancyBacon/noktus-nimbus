@@ -305,6 +305,31 @@
     },
     {
       "cancellable": true,
+      "id": "vanilla:town.event_start",
+      "input": {
+        "can_cancel": "flag",
+        "can_change": "flag",
+        "interior": "interior",
+        "item": "item_or_none",
+        "map": "number",
+        "outcome": "event_outcome",
+        "program": "number",
+        "reason": "event_reason",
+        "script": "event_script",
+        "town": "town",
+        "villager": "number"
+      },
+      "kind": "event",
+      "output": {
+        "program": "number"
+      },
+      "phase": "simulation",
+      "rules": false,
+      "since": "1.0.0",
+      "summary": "A town's or interior's event program about to start, with the reason it was asked for. Before handlers may cancel it or give another program of the same script, where the reason allows; after handlers hear it once its first tick has run."
+    },
+    {
+      "cancellable": true,
       "id": "vanilla:world.map_jump",
       "input": {
         "can_cancel": "flag",

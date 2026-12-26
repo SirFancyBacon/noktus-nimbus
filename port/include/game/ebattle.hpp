@@ -8,6 +8,10 @@ namespace dc::ui::node {
 class ScreenValues;
 }
 
+namespace dc::town {
+enum class EventReason;
+}
+
 namespace dc::game {
 
 /**
@@ -56,6 +60,9 @@ extern CRect_i_ Caution;
 
 /** Character-movement state the editor shares with EdMoveChara. */
 extern ED_MOVE_CHARA_INFO EdMoveCharaInfo;
+
+/** Why EdMoveCharaInfo's event_no was asked for (vanilla:town.event_start): a spot, a talk, an auto talk, a place, a fishing menu. */
+extern town::EventReason EdMoveCharaReason;
 
 /**
  * Sets up the per-language texture rectangles of the event-battle prompts.

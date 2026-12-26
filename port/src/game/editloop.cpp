@@ -91,10 +91,12 @@
 #include "render/renderer_calls.hpp"
 #include "render/types.hpp"
 #include "runeffect.hpp"
+#include "runscript.hpp"
 #include "savedata.hpp"
 #include "snd.hpp"
 #include "sysmes.hpp"
 #include "texture.hpp"
+#include "town/hooks.hpp"
 #include "ui/node/hud_layer.hpp"
 #include "vutext.hpp"
 #include "weaponlevelup.hpp"
@@ -513,10 +515,15 @@ void LoadScript() {
 
 namespace {
 
+// Why start_event_no, start_system_event and goto_cmp_event were asked for (vanilla:town.event_start), written with them.
+town::EventReason start_event_reason = town::EventReason::Arrival;
+town::EventReason start_system_reason = town::EventReason::Ladder;
+town::EventReason goto_cmp_reason = town::EventReason::Chain;
+
 /**
  * Starts a map event and copies an optional source camera into the event camera.
  */
-int RunEvent(int event_no, CCamera *camera) {
+int RunEvent(int event_no, CCamera *camera, town::EventReason reason) {
     sceVu0FVECTOR position;
     sceVu0FVECTOR reference;
 
@@ -534,13 +541,14 @@ int RunEvent(int event_no, CCamera *camera) {
     }
 
     start_event_no = event_no;
+    start_event_reason = reason;
     return 1;
 }
 
 /**
  * Starts a system event and copies an optional source camera into the event camera.
  */
-void RunSystemEvent(int event_no, CCamera *camera) {
+void RunSystemEvent(int event_no, CCamera *camera, town::EventReason reason) {
     sceVu0FVECTOR position;
     sceVu0FVECTOR reference;
 
@@ -556,6 +564,7 @@ void RunSystemEvent(int event_no, CCamera *camera) {
         }
 
         start_system_event = event_no;
+        start_system_reason = reason;
     }
 }
 
@@ -564,7 +573,7 @@ void RunSystemEvent(int event_no, CCamera *camera) {
 /**
  * Begins a fade into a comparison event unless a higher-priority request is active.
  */
-int FadeOutToEvent(int event_no, int level) {
+int FadeOutToEvent(int event_no, int level, town::EventReason reason) {
     if (EdDebugEventEnable == 0) {
         return 0;
     }
@@ -575,6 +584,7 @@ int FadeOutToEvent(int event_no, int level) {
 
     goto_cmp_event = event_no;
     goto_cmp_event_level = level;
+    goto_cmp_reason = reason;
     float zero = 0.0f;
     EdFadeOut(60, zero, zero, zero);
     return 1;
@@ -1305,9 +1315,9 @@ int EditInit(void * /*param*/) {
     int event_no = StartEventNo;
 
     if (event_no < 0) {
-        RunEvent(128, nullptr);
+        RunEvent(128, nullptr, town::EventReason::Arrival);
     } else {
-        RunEvent(event_no, nullptr);
+        RunEvent(event_no, nullptr, town::EventReason::Arrival);
     }
 
     StartEventNo = -1;
@@ -1482,7 +1492,7 @@ int EditLoop() {
             }
 
             if (EdEventInfo.outside_map_no >= 0) {
-                RunEvent(EdEventInfo.outside_map_no, nullptr);
+                RunEvent(EdEventInfo.outside_map_no, nullptr, town::EventReason::LeaveInterior);
             }
         }
 
@@ -1625,7 +1635,7 @@ int EditLoop() {
                     if (goto_cmp_event < 0) {
                         EdExitLoop();
                     } else {
-                        RunEvent(goto_cmp_event, nullptr);
+                        RunEvent(goto_cmp_event, nullptr, goto_cmp_reason);
                         EdFadeIn(60, 0.0f, 0.0f, 0.0f);
                     }
 
@@ -1665,7 +1675,7 @@ int EditLoop() {
                 goto_return_menu = 0;
 
                 if (EdFadeOutCheck() != 0) {
-                    RunEvent(goto_cmp_event, nullptr);
+                    RunEvent(goto_cmp_event, nullptr, goto_cmp_reason);
                     EdFadeIn(60, 0.0f, 0.0f, 0.0f);
                     goto_cmp_event = 0;
                 }
@@ -1767,7 +1777,7 @@ int EditLoop() {
                         NowSelectParts = -1;
                         break;
                     case EDIT_MENU_MODE_EVENT:
-                        FadeOutToEvent(EditMenuStatus.event_no + 0xC8, 0);
+                        FadeOutToEvent(EditMenuStatus.event_no + 0xC8, 0, town::EventReason::GeoramaMenu);
                         break;
                     default:
                         break;
@@ -1793,7 +1803,7 @@ int EditLoop() {
                     if (world::RequestMapJump(MenuMapJumpMode, -1, world::JumpReason::WorldMap)) {
                         app::GameLoadTraceRequest(NextMapNo);
                         EdEventInfo.integer_arguments[0] = NextMapNo;
-                        RunSystemEvent(2, NowCamera);
+                        RunSystemEvent(2, NowCamera, town::EventReason::MapJump);
                     } else {
                         EdCloseMenuForCancelledJump();
                     }
@@ -2000,12 +2010,12 @@ int EditLoop() {
                     }
 
                     if (requested_count == EditPartsInfo.parts_max) {
-                        FadeOutToEvent(0x83, 9);
+                        FadeOutToEvent(0x83, 9, town::EventReason::TownComplete);
                     }
                 }
 
                 if (MapNo == TOWN_MATATAKI && SaveData->GetGameFlag(0x14) == 0 && EditPartsInfo.request[16] != 0) {
-                    FadeOutToEvent(0xB, 0xA);
+                    FadeOutToEvent(0xB, 0xA, town::EventReason::StoryRequest);
                 }
             }
 
@@ -2129,7 +2139,7 @@ int EditLoop() {
 
     if (settled && EdPadDown(0x40, 1) != 0) {
         if (const int program = app::GameTakeTownEvent(); program != 0) {
-            RunEvent(program, &MainCamera);
+            RunEvent(program, &MainCamera, town::EventReason::Debug);
         }
     }
 
@@ -2172,7 +2182,7 @@ int EditLoop() {
                 debug_menu_mode = 0;
                 InputSetMenuNavigation(false);
                 GamePad.AutoRepeatOff();
-                RunEvent(EdDebugRunEventNo, NowCamera);
+                RunEvent(EdDebugRunEventNo, NowCamera, town::EventReason::Debug);
             } else {
                 GamePad.KeyLock(1);
             }
@@ -2246,7 +2256,7 @@ int EditLoop() {
         }
     }
 
-    if (change_time_event != 0 && move_count <= 0 && RunEvent(0x84, NowCamera) != 0) {
+    if (change_time_event != 0 && move_count <= 0 && RunEvent(0x84, NowCamera, town::EventReason::Hour) != 0) {
         change_time_event = 0;
     }
 
@@ -2264,13 +2274,14 @@ int EditLoop() {
 
     if (event_next == 1) {
         start_event_no = 0x96;
+        start_event_reason = town::EventReason::Debug;
     }
 
     if (GameMode != ED_MODE_EVENT) {
         auto *player = static_cast<CMainChara *>(Chara);
 
         if (player->move_info.landed != 0 && loop_counter > 10 && player->move_info.ground_poly.attr.ground_kind > 0) {
-            RunEvent(player->move_info.ground_poly.attr.ground_kind, NowCamera);
+            RunEvent(player->move_info.ground_poly.attr.ground_kind, NowCamera, town::EventReason::Ground);
             player->move_info.ground_poly.attr.ground_kind = 0;
         }
     }
@@ -2289,13 +2300,17 @@ int EditLoop() {
         EventCamera.Step(-1);
 
         if (start_system_event > 0) {
-            if (EdEventInit(start_system_event, &EdWorkBuffer, EdSystemEventData) != 0) {
+            const town::EventAsk ask{.reason = start_system_reason, .system = true};
+
+            if (EdEventInit(start_system_event, &EdWorkBuffer, EdSystemEventData, &ask) != 0) {
                 EdInitMesParam();
                 EdInitDrawDay();
                 GameMode = ED_MODE_EVENT;
             }
         } else {
-            if (EdEventInit(start_event_no, &EdWorkBuffer, EdEventData) != 0) {
+            const town::EventAsk ask{.reason = start_event_reason};
+
+            if (EdEventInit(start_event_no, &EdWorkBuffer, EdEventData, &ask) != 0) {
                 EdInitMesParam();
                 EdInitDrawDay();
                 GameMode = ED_MODE_EVENT;
@@ -3800,7 +3815,7 @@ void TalkMode() {
         }
 
         if (result == 4 && event_no > 0) {
-            RunEvent(event_no, NowCamera);
+            RunEvent(event_no, NowCamera, event_no == kEventItemGet ? town::EventReason::ItemShown : town::EventReason::TalkChoice);
         }
 
         GameMode = ED_MODE_WALK;
@@ -3880,7 +3895,7 @@ void EventMode() {
             }
 
             if (EdEventInfo.fadeout_event_no >= 0) {
-                FadeOutToEvent(EdEventInfo.fadeout_event_no, 0);
+                FadeOutToEvent(EdEventInfo.fadeout_event_no, 0, town::EventReason::Chain);
             }
 
             CEditGround *ground = pEditGround;
@@ -4072,20 +4087,20 @@ void MoveChara() {
     EdMoveChara();
 
     if (EdMoveCharaInfo.system_event_no > 0) {
-        RunSystemEvent(EdMoveCharaInfo.system_event_no, &MainCamera);
+        RunSystemEvent(EdMoveCharaInfo.system_event_no, &MainCamera, town::EventReason::Ladder);
     } else if (EdMoveCharaInfo.event_no > 0) {
-        RunEvent(EdMoveCharaInfo.event_no, &MainCamera);
+        RunEvent(EdMoveCharaInfo.event_no, &MainCamera, EdMoveCharaReason);
     } else if (EdMoveCharaInfo.event_ready != 0) {
         ED_EVENT_PARAM *param = &EdMoveCharaInfo.param;
 
         if (param->kind == ED_EVENT_POINT_DOOR) {
             if (std::string_view(param->point->destination) == "dungeon") {
-                RunEvent(130, &MainCamera);
+                RunEvent(130, &MainCamera, town::EventReason::Gate);
             } else if (EdPadDown(0x40, 1) != 0 && EdCheckViewMode() == 0 && key_lock == 0) {
                 ED_EVENT_POINT *point = param->point;
 
                 if (point->minimum_progress > 0) {
-                    RunEvent(EdInitGotoInterior(&EdEventInfo, param), NowCamera);
+                    RunEvent(EdInitGotoInterior(&EdEventInfo, param), NowCamera, town::EventReason::Door);
                 } else {
                     GotoInterior(point->destination, param->parts_no, point->side, param, -1);
                 }
@@ -4101,7 +4116,7 @@ void MoveChara() {
                 EDITPARTS_INFO *plot_info = EditPartsInfo.GetPartsInfo(plot);
 
                 if (plot_info != nullptr && plot_info->kind == 2 && !(plot_info->completion_flags & 1) && EditPartsInfo.CheckComplete(plot) != 0) {
-                    FadeOutToEvent(plot + 200, 0);
+                    FadeOutToEvent(plot + 200, 0, town::EventReason::PartCompleted);
                 }
             }
         }

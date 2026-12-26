@@ -78,6 +78,7 @@
 #include "spritetable.hpp"
 #include "sysmes.hpp"
 #include "textureanime.hpp"
+#include "town/hooks.hpp"
 #include "ui/framework/widgets.hpp"
 #include "visualvu1.hpp"
 #include "world/hooks.hpp"
@@ -8710,7 +8711,7 @@ int EdInitEventParam() {
  */
 int EdRunEvent(int program, CDataAlloc2<1> *arena);
 
-int EdEventInit(int event_number, CDataAlloc2<1> *arena, char *program) {
+int EdEventInit(int event_number, CDataAlloc2<1> *arena, char *program, const town::EventAsk *ask) {
     if (program == nullptr) {
         return 0;
     }
@@ -8792,7 +8793,21 @@ int EdEventInit(int event_number, CDataAlloc2<1> *arena, char *program) {
     EdInitEventParamSimple();
     BaseBuffer = reinterpret_cast<u_int *>(arena);
 
-    if (EdRunEvent(event_number, arena) <= 0) {
+    // vanilla:town.event_start: handlers may cancel the program, which then takes the path of one with nothing to show, or give
+    // another of the same script.
+    const bool hooked = ask != nullptr && town::EventStartHook().Active();
+    int        run = 0;
+
+    if (!hooked || town::EventStartTakes(*ask, event_number)) {
+        EdEventInfo.event_no = event_number;
+        run = EdRunEvent(event_number, arena);
+
+        if (hooked) {
+            town::EventStartRan(run);
+        }
+    }
+
+    if (run <= 0) {
         simple_event = 1;
         GamePad.AutoRepeatOff();
         GamePad.MenuModeOff();

@@ -56,11 +56,13 @@
 #include "rect.hpp"
 #include "render/passes.hpp"
 #include "render/renderer_calls.hpp"
+#include "runscript.hpp"
 #include "savedata.hpp"
 #include "scriptinterpreter.hpp"
 #include "snd.hpp"
 #include "sysmes.hpp"
 #include "texture.hpp"
+#include "town/hooks.hpp"
 #include "water.hpp"
 #include "world/hooks.hpp"
 
@@ -174,6 +176,10 @@ int start_event_no;
 
 /** Whether the start event is a system event. */
 int start_system_event;
+
+/** Why start_event_no and start_system_event were asked for (vanilla:town.event_start), written with them. */
+town::EventReason start_event_reason = town::EventReason::InteriorArrival;
+town::EventReason start_system_reason = town::EventReason::Ladder;
 
 /** Menu the interior leaves for. */
 int EdIn_goto_menu;
@@ -389,7 +395,7 @@ void LoadScript() {
 /**
  * Starts an interior event, handing it the camera it is to play through.
  */
-void RunEvent(int event_no, CCamera *camera) {
+void RunEvent(int event_no, CCamera *camera, town::EventReason reason) {
     sceVu0FVECTOR position;
     sceVu0FVECTOR reference;
 
@@ -404,13 +410,14 @@ void RunEvent(int event_no, CCamera *camera) {
         }
 
         start_event_no = event_no;
+        start_event_reason = reason;
     }
 }
 
 /**
  * Starts an interior system event, handing it the camera it is to play through.
  */
-void RunSystemEvent(int event_no, CCamera *camera) {
+void RunSystemEvent(int event_no, CCamera *camera, town::EventReason reason) {
     sceVu0FVECTOR position;
     sceVu0FVECTOR reference;
 
@@ -424,6 +431,7 @@ void RunSystemEvent(int event_no, CCamera *camera) {
         }
 
         start_system_event = event_no;
+        start_system_reason = reason;
     }
 }
 
@@ -530,6 +538,7 @@ int EditInInit(float time, char *name) {
     EdIn_MainCamera.FollowOff();
     EdIn_NowCamera = &EdIn_MainCamera;
     start_event_no = EdInteriorStartEvent;
+    start_event_reason = town::EventReason::InteriorArrival;
     start_system_event = -1;
     EdIn_goto_menu = 0;
     EdIn_goto_return_menu = 0;
@@ -748,7 +757,7 @@ int EditInLoop() {
                     }
 
                     if (result == 4 && event_no > 0) {
-                        RunEvent(event_no, EdIn_NowCamera);
+                        RunEvent(event_no, EdIn_NowCamera, event_no == kEventItemGet ? town::EventReason::ItemShown : town::EventReason::TalkChoice);
                     }
 
                     GameMode = EdInMode::WALK;
@@ -855,6 +864,7 @@ int EditInLoop() {
 
     if (event_text == 1) {
         start_event_no = 150;
+        start_event_reason = town::EventReason::Debug;
     }
 
     if (GameMode != EdInMode::EVENT && static_cast<CMainChara *>(EdIn_Chara)->move_info.landed != 0) {
@@ -862,16 +872,20 @@ int EditInLoop() {
 
         if (ground_event > 0) {
             start_event_no = ground_event;
+            start_event_reason = town::EventReason::Ground;
         }
     }
 
     if (EdDebugEventEnable != 0 && (start_event_no > 0 || start_system_event > 0)) {
+        const town::EventAsk system_ask{.reason = start_system_reason, .system = true, .interior = true};
+        const town::EventAsk map_ask{.reason = start_event_reason, .interior = true};
+
         if (start_system_event > 0) {
-            if (EdEventInit(start_system_event, &EdNPCBuffer, EdSystemEventData) != 0) {
+            if (EdEventInit(start_system_event, &EdNPCBuffer, EdSystemEventData, &system_ask) != 0) {
                 EdInitMesParam();
                 GameMode = EdInMode::EVENT;
             }
-        } else if (EdEventInit(start_event_no, &EdNPCBuffer, EdEventData) != 0) {
+        } else if (EdEventInit(start_event_no, &EdNPCBuffer, EdEventData, &map_ask) != 0) {
             EdInitMesParam();
             GameMode = EdInMode::EVENT;
         } else if (EdEventInfo.return_code == ED_EVENT_RETURN_TALK) {
@@ -1093,7 +1107,7 @@ void MainDraw() {
                 debug_menu_mode = 0;
                 InputSetMenuNavigation(false);
                 GamePad.AutoRepeatOff();
-                RunEvent(EdDebugRunEventNo, EdIn_NowCamera);
+                RunEvent(EdDebugRunEventNo, EdIn_NowCamera, town::EventReason::Debug);
             } else {
                 GamePad.KeyLock(1);
             }
@@ -1241,12 +1255,12 @@ void MoveCharacter() {
     }
 
     if (EdMoveCharaInfo.system_event_no > 0) {
-        RunSystemEvent(EdMoveCharaInfo.system_event_no, &EdIn_MainCamera);
+        RunSystemEvent(EdMoveCharaInfo.system_event_no, &EdIn_MainCamera, town::EventReason::Ladder);
         return;
     }
 
     if (EdMoveCharaInfo.event_no > 0) {
-        RunEvent(EdMoveCharaInfo.event_no, &EdIn_MainCamera);
+        RunEvent(EdMoveCharaInfo.event_no, &EdIn_MainCamera, EdMoveCharaReason);
         return;
     }
 

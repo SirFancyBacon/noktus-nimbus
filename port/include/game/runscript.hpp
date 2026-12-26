@@ -293,6 +293,11 @@ bool EventScriptHasItemGet();
 void EventScriptSetItemGet(int item);
 
 /**
+ * The item the next kEventItemGet event shows, or -1 for none.
+ */
+int EventScriptItemGet();
+
+/**
  * Runs one program of the town's event script (EdEventScript) from the arena's free space, returning
  * 1 for an event still running, 0 for one that ran to its end and -1 for a program the script does
  * not have. Retail's EdRunEvent leaves that result in v0 without returning it.

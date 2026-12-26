@@ -167,6 +167,10 @@ void EventScriptSetItemGet(int item) {
     g_item_get_item = item;
 }
 
+int EventScriptItemGet() {
+    return g_item_get_item;
+}
+
 int chk_int(RS_STACKDATA data, funcdata *function) {
     if (data.type == RS_INT) {
         return data.i;

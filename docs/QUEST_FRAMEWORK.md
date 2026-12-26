@@ -306,7 +306,8 @@ The script's own handing out is held back (`Retail::MayorSupplies`): `EdTalkMode
 `QuestHostTalkStarting` before the script runs, and while the talk with the Mayor starts,
 `PlayerAllItemCheck` (the port's, in `port/src/game/menu_save.cpp`) answers that the player has those five
 items, so the script gives nothing and says his usual lines. The hold ends on the conversation's first
-tick in `EdTalkMode` (`QuestHostTalkOpened`).
+tick in `EdTalkMode` (`QuestHostTalkOpened`), or as a handler of `vanilla:town.event_start` cancels the talk
+(docs/HOOKS.md), which then never opens.
 
 ---
 

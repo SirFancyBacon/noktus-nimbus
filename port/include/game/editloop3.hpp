@@ -15,6 +15,10 @@ namespace dc::ui::node {
 class ScreenValues;
 }
 
+namespace dc::town {
+struct EventAsk;
+}
+
 namespace dc::game {
 
 /**
@@ -368,8 +372,10 @@ int EdInitEventParamSimple();
 /**
  * Starts one editor event: clears the event parameters, takes the light and
  * ambient colour the map is drawn with, loads the event script and runs it.
+ * A town's or an interior's take gives what it asked (vanilla:town.event_start);
+ * the dungeon's system programs give none.
  */
-int EdEventInit(int event_number, CDataAlloc2<1> *arena, char *program);
+int EdEventInit(int event_number, CDataAlloc2<1> *arena, char *program, const town::EventAsk *ask = nullptr);
 
 /**
  * Resets the event workspace from the arena's free space and runs one program of a script.

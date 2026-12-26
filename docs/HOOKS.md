@@ -77,6 +77,7 @@ it came in. `tools/datapacks/hooks.json` is that file, kept in step by a test; t
 | `vanilla:item.use` | event, cancellable | an item about to be used, once the game has found it would do something: on a character from the item menu (`ItemUseFunc`), Repair Powder or Powerup Powder on a weapon from the item menu, the weapon menu or a board, or eaten, drunk, thrown or a repair from a dungeon quick slot; after handlers hear it once its item is spent | `item`, `source` (`menu` or `quick_slot`), `action` (`use`, `eat`, `drink`, `repair`, `throw`, `level_up`), `character` (whom it's used on, a powder's weapon's owner, or who uses a quick slot: `toan` to `osmond`), `target` (`character` or `weapon`), `weapon` (the weapon, as it was before the use; `none` for the rest), `place` (`town` or `dungeon`) | none: before handlers may only cancel |
 | `vanilla:item.use_amount` | value | each amount an item gives as it's used on a character from the item menu (`ItemUseFunc`) or eaten or drunk from a dungeon quick slot (`usedActiveItem`), after the game's amount and before it's applied | `item` (its ID, or a tag), `source` (`menu` or `quick_slot`), `effect` (`heal`, `water`, `max_hp`, `max_water`, `defense`, `bag`), `character` (`toan` to `osmond`), `now` (what it adds to, before), `most` (the game's cap on the result; -1 none), `roll` (the favourite food's draw; -1 for the rest), `amount` | `amount`, rounded, of the game's sign and range (below) |
 | `vanilla:world.map_jump` | event, cancellable by reason | the game moving to another map, where it asks for it while the old area still runs: a town's Move menu, a town edge's world map, a dungeon gate, an event program's jump, an escape, a game over, the floor select's Leave, a load, the title's screens, a language change, the developer's jumps; after handlers hear it once it's taken (`GameFollowMapJump`), the old area gone and the new one not yet loaded | `from`, `to` (retail's map numbers, below), `event` (the program the arrival runs; -1 the map's own start), `reason` (`world_map`, `dungeon_gate`, `event`, `escape`, `leave_dungeon`, `game_over`, `load`, `title`, `reload`, `developer`, `other`), `can_cancel`, `can_change` | before: `to`, where the reason lets it (below) |
+| `vanilla:town.event_start` | event, cancellable | a town's or an interior's event program about to start (`EdEventInit`, from the town's and the interior's take), after the script is loaded and before the program's first tick; after handlers hear it once that tick has run | `map` (the map's number), `town` (`vanilla:norune` to `vanilla:yellow_drops`, or none for another map), `interior` (its name, or none), `script` (`map` or `system`), `reason` (below), `program`, `villager` (the villager talked to, for the talks; -1 for the rest), `item` (the item shown, for `item_shown`; none for the rest), `can_cancel`, `can_change` (what the reason takes), `outcome` (after handlers: `running`, `ended`, `missing`) | before: `program`, for a door another door's program, for the debug paths any the map's script has (below) |
 
 `monster_damage` notes: the rounding up and the Drain ability read the damage the rules leave; the Critical ability's one-in-a-hundred
 blow still takes the monster's whole HP. A hit the rules bring to 0 shows the game's "no damage" mark, and one they lift from 0 loses
@@ -315,3 +316,69 @@ Entering or leaving an interior, a floor change and a back floor aren't map jump
 attract movie, the trial's end moving to the title, or leaving the developer menu back to the area it was opened from. Neither
 is the dungeon gate's cancel here (its program may already have faded), nor the floor select's Leave's; an escape's cancel
 belongs at the dungeon menu's confirm, where the powder or money is spent, a later hook's.
+
+`town.event_start` notes: the game asks for a program for one of the reasons below, and the town's or the interior's loop
+starts it later in the same frame; the hook comes as it starts. A cancel takes the game's own path for a program with
+nothing to show (one that ends at once): no program runs, none of its flags is set, and the request is gone. The player
+walks on, or, for a cancelled `georama_menu` program, stays in the Georama's editing. A handler adjusts which program starts,
+and doesn't replace it with any: only a door and the debug paths take a change. A door takes only a program another door of
+the map starts, one the town's step would find open now (enabled, its completion flag clear, its part drawn, at its hours),
+so a handler may give one door's event in another's place, never a program no door starts (the gate's, a map jump's
+arrival, a spot's, another reason's). The
+debug paths take any program of the map's script, greater than 0, but those other reasons start that would break the game's
+own state: 128 (arrival), 0x83 (town complete), 0xB (the Matataki request), 0x84 (the hour), 0x85 and 0x86 (the fishing
+menus), 0x100 (a talk), 200 to 299 (the Georama's parts) and a villager's own talk program on the map. A program the script
+doesn't have (0, less, or the port's item-get program included) is refused for every reason. Each refusal, of a cancel or of
+a change of whatever kind, leaves the game's own and is said once a session for each reason and kind in the mod report
+(handlers see `can_cancel` and `can_change` beforehand).
+
+| `reason` | What asks for it | Cancel | Change |
+|---|---|---|---|
+| `arrival` | entering the town: its start program, else 128, which places the player and the camera by the map they came from | no | no |
+| `interior_arrival` | entering an interior: its start program, else 128 | no | no |
+| `leave_interior` | back in the town: the program the interior's own program named | no | no |
+| `talk` | Cross by a villager: 0x100, which ends at once and opens the talk | yes | no |
+| `auto_talk` | a villager's own talk program, asked each frame the player is near (the map script's `TALK_EVENT`) | yes | no |
+| `talk_choice` | the program a talk's choice runs | yes | no |
+| `item_shown` | a quest showing an item received as a talk ends (the port's item-get program) | yes | no |
+| `hour` | the hour turning: 0x84, which draws the day's text and sets the villagers out again (a change would skip that as a cancel would) | no | no |
+| `gate` | standing at the dungeon's gate: 130, asked each frame there; its program ends at once unless Cross is down | yes | no |
+| `door` | Cross at a door with a program of its own | yes | another door's |
+| `spot` | an event point in range, asked each frame until the point's completion flag is set | yes | no |
+| `ladder` | Cross at a ladder: the system script's program 1 | no | no |
+| `ground` | landing on ground with a program (an interior's is asked each frame the player stands on it) | yes | no |
+| `poly` | Cross at a place with a program | yes | no |
+| `part_completed` | a Georama part completed: 200 and its number, asked each frame until its program marks it | no | no |
+| `georama_menu` | a part's event picked in the Georama menu: 200 and its number | yes | no |
+| `town_complete` | every request of the town met: 0x83 | no | no |
+| `story_request` | Matataki's story request: 0xB | no | no |
+| `chain` | the program an event's end fades out to | no | no |
+| `map_jump` | the town menu's jump on the world map: the system script's program 2, after the jump is asked | no | no |
+| `fishing` | the fishing menus (Circle and Square while fishing: 0x85, 0x86) | no | no |
+| `debug` | the debug menu, the second pad's Square, or `--town-event` | yes | any, but those above |
+
+The gate, a spot and ground take no change: the player still stands there as a changed program ends, so it would be asked,
+changed and started again on the next frame, with no frame to step away in. A place takes none as its programs lie on the
+ground's polygons, of which the game gathers only those around the player, so there's no list of the others to offer.
+
+Some programs are asked every frame (the gate, a spot, an auto talk, an interior's ground), and the game runs them each
+frame until one waits. So the hook decides once for an asking: its handlers run on the first frame, and while the same
+reason and program are asked from the same script on the same map (and, for a talk, of the same villager) on each following
+frame, the decision holds without them. A frame without it ends it, as do a talk, an event or a menu in between. After
+handlers hear an asking once, on its first frame, with what its program did then: the gate's program ends at once while
+Cross isn't down (`ended`), and its later frames, the one Cross starts the event on included, aren't heard again. The
+decision is the handlers' as they were on that first frame: while any handler remains, one added or taken away while an
+asking holds changes nothing until the asking ends. With none left the hook isn't asked, and the game's own path runs from
+the next frame, a held cancel with it.
+
+A cancelled talk or auto talk releases the Mayor's hold on his supplies, as the talk's first tick would have
+(docs/QUEST_FRAMEWORK.md, section 7); a cancelled `item_shown` forgets its item. A cancelled auto talk is asked again each
+frame the player stays near, and the game sets the talk up again each time, drawing the talk camera's random number where
+the villager's `event_status` asks for one, as it does before every auto talk. A program's own random draws (`_GET_RANDOM`)
+come after the hook, so a cancel or a change changes the draws after it. Programs the dungeon runs (its system programs,
+through the same start) don't reach it. While a spot or an auto talk is asked, cancelled or not, Cross talks to no one and
+starts no place's program, as while the game runs them. A handler shouldn't ask for another program, jump maps or run script
+code itself: a program asked for while the hook runs is dropped as the take clears its requests. Jeffie's API's
+`native.event.run` override runs before a scene's program with its number and may skip it (`handled`); here it's an event,
+not an override, carrying the reason, script, interior, villager and item, refusing a cancel for the story's reasons, and
+changing a program only for another of the same script, never script code in its place.

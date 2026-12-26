@@ -50,6 +50,7 @@
 #include "snd.hpp"
 #include "sysmes.hpp"
 #include "texture.hpp"
+#include "town/hooks.hpp"
 
 namespace dc::game {
 
@@ -127,6 +128,7 @@ float viewAngleH;
 float viewAngleV;
 
 ED_MOVE_CHARA_INFO EdMoveCharaInfo;
+town::EventReason  EdMoveCharaReason = town::EventReason::Spot;
 
 /** Closest the editor camera comes to the character. */
 float camera_near_dist = 70.0f;
@@ -1943,8 +1945,9 @@ void EdMoveChara() {
         sceVu0FVECTOR heading;
         chara->GetPosition(here);
         chara->GetRotation(heading);
-        int             event_no = -1;
-        int             system_event_no = -1;
+        int               event_no = -1;
+        town::EventReason reason = town::EventReason::Spot;
+        int               system_event_no = -1;
         ED_EVENT_POINT *points = EdMoveCharaInfo.points;
         int             point_count = EdMoveCharaInfo.point_count;
         EdMoveCharaInfo.event_ready = false;
@@ -1977,6 +1980,7 @@ void EdMoveChara() {
 
             if (param->kind == ED_EVENT_POINT_EVENT && param->point->side > 0) {
                 event_no = param->point->side;
+                reason = town::EventReason::Spot;
             }
 
             if (param->kind == ED_EVENT_POINT_LADDER_BOTTOM || param->kind == ED_EVENT_POINT_LADDER_TOP) {
@@ -1997,6 +2001,7 @@ void EdMoveChara() {
 
         if (acted == 0 && (viewMode == 0 || interior != 0) && near_villager >= 0 && EdVillagerInfo[near_villager].talk_event_no > 0 && EdVillagerInfo[near_villager].talk_event_level != 0 && EdTalkModeInit(&EdVillager[near_villager], -1) != 0) {
             event_no = EdVillagerInfo[near_villager].talk_event_no;
+            reason = town::EventReason::AutoTalk;
             acted = true;
         }
 
@@ -2004,15 +2009,18 @@ void EdMoveChara() {
             if (near_villager >= 0) {
                 if (EdTalkModeInit(&EdVillager[near_villager], -1) != 0) {
                     event_no = 0x100;
+                    reason = town::EventReason::Talk;
                     acted = true;
                 }
             } else if (poly_event > 0) {
                 event_no = poly_event;
+                reason = town::EventReason::Poly;
                 acted = true;
             }
         }
 
         EdMoveCharaInfo.event_no = event_no;
+        EdMoveCharaReason = reason;
         EdMoveCharaInfo.system_event_no = system_event_no;
         EdMoveCharaInfo.acted = acted;
     }
@@ -2028,6 +2036,8 @@ void EdMoveChara() {
             camera->SetHeight(40.0f);
         }
 
+        // What the step asks for while fishing is a fishing menu (fishing/session.cpp).
+        EdMoveCharaReason = town::EventReason::Fishing;
         fishing::StepSession(*chara, *camera, pos, float_weight, hook_weight);
     } else {
         chara_fishing = ED_FISHING_INIT;
