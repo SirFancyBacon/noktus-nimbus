@@ -94,6 +94,7 @@
 #include "weaponeffect.hpp"
 #include "weaponelement.hpp"
 #include "wind.hpp"
+#include "world/hooks.hpp"
 
 #pragma clang diagnostic ignored "-Wwritable-strings"
 #pragma clang diagnostic ignored "-Wchar-subscripts"
@@ -102,6 +103,10 @@
 namespace dc::game {
 
 namespace {
+
+// Why the party leaves for the town once the exit's fade ends (GAME_TASK_EXIT_FADE_WAIT), set where its task is: an escape from
+// the dungeon menu, or a game over.
+world::JumpReason g_exit_reason = world::JumpReason::Other;
 
 // DC_COMBAT_TRACE: the player's action after its tick, what its timing moved (docs/COMBAT_ACTIONS.md).
 void TraceAction(const char *view, const CCharacter &chara) {
@@ -2162,7 +2167,7 @@ void DunMoveChara() {
             autoCamTrial();
 
             if (DispFade__3.GetRate() >= 128.0f) {
-                MapJump(0x320, -1);
+                world::RequestMapJump(0x320, -1, world::JumpReason::Title);
                 existFlag = 1;
             }
 
@@ -2188,7 +2193,7 @@ void DunMoveChara() {
             autoCamTrial();
 
             if (DispFade__3.GetRate() >= 128.0f) {
-                MapJump(DungeonTownMap(selectMapNo), -1);
+                world::RequestMapJump(DungeonTownMap(selectMapNo), -1, g_exit_reason);
                 existFlag = 2;
             }
 
@@ -2596,6 +2601,7 @@ void DunMoveChara() {
         case GAME_TASK_MENU_CLOSE:
             if (MenuMapJumpMode != 0) {
                 gameTask = GAME_TASK_ESCAPE_INIT;
+                g_exit_reason = world::JumpReason::Escape;
                 autoCamTrial();
             } else {
                 if (UserStatus->minimap_status != 3) {
@@ -2693,6 +2699,7 @@ void DunMoveChara() {
                     ClearSystemMes();
                     driveStepHold = 1;
                     gameTask = GAME_TASK_EXIT_FADE_START;
+                    g_exit_reason = world::JumpReason::GameOver;
                     static_cast<CDngStatusData *>(UserStatus)->SetDead();
                 } else {
                     if (oldUnitNow == nowUnitNow) {
@@ -2889,10 +2896,12 @@ void DunMoveChara() {
                     CEffectHold = 0;
                 } else {
                     gameTask = GAME_TASK_EXIT_FADE_START;
+                    g_exit_reason = world::JumpReason::GameOver;
                     static_cast<CDngStatusData *>(UserStatus)->SetDead();
                 }
 #else
                 gameTask = GAME_TASK_EXIT_FADE_START;
+                g_exit_reason = world::JumpReason::GameOver;
                 static_cast<CDngStatusData *>(UserStatus)->SetDead();
 #endif
             }

@@ -489,6 +489,13 @@ int EdInitModeFinish(CCamera *camera, CTexture *texture);
 void EdExitMenu();
 
 /**
+ * Frees the town's battle menu, as its own close does (ExitBattleMenu), where its Move page closed it for a jump that was then
+ * cancelled: the page leaves the menu standing for the area's teardown, which a cancelled jump doesn't reach. Nothing for another
+ * menu.
+ */
+void EdCloseMenuForCancelledJump();
+
+/**
  * Steps the active editor-menu mode.
  */
 int EdMenuMode();

@@ -54,6 +54,7 @@
 #include "vudata.hpp"
 #include "vutext.hpp"
 #include "water.hpp"
+#include "world/hooks.hpp"
 
 namespace dc::game {
 
@@ -473,7 +474,7 @@ int MenuLoop() {
         }
 
         if (selected_row == 6) {
-            MapJump(event_maps[event_no], event_numbers[event_no]);
+            world::RequestMapJump(event_maps[event_no], event_numbers[event_no], world::JumpReason::Developer);
             return 1;
         }
 

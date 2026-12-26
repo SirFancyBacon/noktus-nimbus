@@ -109,6 +109,7 @@
 #include "weaponeffect.hpp"
 #include "weaponelement.hpp"
 #include "wind.hpp"
+#include "world/hooks.hpp"
 
 namespace dc::game {
 
@@ -1866,7 +1867,7 @@ int GameLoop() {
                 // Left from the floor select (the port's): the party goes back to the town as leaving the
                 // dungeon takes it, the floor's script left waiting as the dungeon ends.
                 BtEventInfo.entrance_result = nullptr;
-                MapJump(DungeonTownMap(selectMapNo), -1);
+                world::RequestMapJump(DungeonTownMap(selectMapNo), -1, world::JumpReason::LeaveDungeon);
                 existFlag = 2;
                 BtGameModeFlag = BT_GAME_MODE_PLAY;
             } else if (floor != -1) {
@@ -6114,7 +6115,7 @@ int LoaderLoop() {
     if (GamePad.Down(PAD_START) != 0 || GamePad.Down(PAD_CROSS) != 0) {
         selectMapNo = nowCursor;
         main_select_menu_no = nowCursor;
-        MapJump(selectMapNo + 200, -1);
+        world::RequestMapJump(selectMapNo + 200, -1, world::JumpReason::Developer);
         MGSetBGColor(0.0f, 0.0f, 0.0f, 128.0f);
         chosen = 1;
     }

@@ -73,6 +73,7 @@ it came in. `tools/datapacks/hooks.json` is that file, kept in step by a test; t
 | `vanilla:item.pickup` | event, cancellable | an item about to come into the bag from the world: one lying on a dungeon floor, one stolen from a monster, a dungeon's treasure box, a town's item box; after the game's room check; after handlers hear it once it's in the bag | `source` (`floor`, `stolen`, `chest`, `town_box`), `item`, `count` (1; a town box's own count), `dungeon` (`none` in a town), `floor` (from 1; 0 in a town), `side` (`front` or `back`), `size` (a box's, `small` or `large`; `small` for the rest), `character` (`toan` to `osmond`), `roll` (a steal's, 0 to 99; -1 for the rest), `volume` (the attachment value the game rolled, 1 to 3, as after handlers hear it; -1 before and for an item that rolls none) | before: `item`, an item that fits (below); never none |
 | `vanilla:item.use` | event, cancellable | an item about to be used, once the game has found it would do something: on a character from the item menu (`ItemUseFunc`), Repair Powder or Powerup Powder on a weapon from the item menu, the weapon menu or a board, or eaten, drunk, thrown or a repair from a dungeon quick slot; after handlers hear it once its item is spent | `item`, `source` (`menu` or `quick_slot`), `action` (`use`, `eat`, `drink`, `repair`, `throw`, `level_up`), `character` (whom it's used on, a powder's weapon's owner, or who uses a quick slot: `toan` to `osmond`), `target` (`character` or `weapon`), `weapon` (the weapon, as it was before the use; `none` for the rest), `place` (`town` or `dungeon`) | none: before handlers may only cancel |
 | `vanilla:item.use_amount` | value | each amount an item gives as it's used on a character from the item menu (`ItemUseFunc`) or eaten or drunk from a dungeon quick slot (`usedActiveItem`), after the game's amount and before it's applied | `item` (its ID, or a tag), `source` (`menu` or `quick_slot`), `effect` (`heal`, `water`, `max_hp`, `max_water`, `defense`, `bag`), `character` (`toan` to `osmond`), `now` (what it adds to, before), `most` (the game's cap on the result; -1 none), `roll` (the favourite food's draw; -1 for the rest), `amount` | `amount`, rounded, of the game's sign and range (below) |
+| `vanilla:world.map_jump` | event, cancellable by reason | the game moving to another map, where it asks for it while the old area still runs: a town's Move menu, a town edge's world map, a dungeon gate, an event program's jump, an escape, a game over, the floor select's Leave, a load, the title's screens, a language change, the developer's jumps; after handlers hear it once it's taken (`GameFollowMapJump`), the old area gone and the new one not yet loaded | `from`, `to` (retail's map numbers, below), `event` (the program the arrival runs; -1 the map's own start), `reason` (`world_map`, `dungeon_gate`, `event`, `escape`, `leave_dungeon`, `game_over`, `load`, `title`, `reload`, `developer`, `other`), `can_cancel`, `can_change` | before: `to`, where the reason lets it (below) |
 
 `monster_damage` notes: the rounding up and the Drain ability read the damage the rules leave; the Critical ability's one-in-a-hundred
 blow still takes the monster's whole HP. A hit the rules bring to 0 shows the game's "no damage" mark, and one they lift from 0 loses
@@ -211,3 +212,46 @@ before: HP to max HP, water to max water, max HP to the character's limit (Toan 
 Osmond 160), defense to 99, the bag to 100. A Stamina Drink's time, the cures and a repair aren't amounts of this hook.
 Jeffie's API's `game.item_used` reports a use's `healing` and `water_restored`; here they are `heal` and `water` amounts, and a
 use by a script's `items.use` isn't in yet.
+
+`world.map_jump` notes: maps are retail's numbers for now: 0 to 4 the towns (Norune, Matataki, Queens, Muska Lacka, Yellow
+Drops), 11 to 98 the field maps s01 to s88 (14 is s04, 23 s13, 40 s30, 42 s32, 60 s50, the Demon Shaft's), 200 to 206 the
+dungeons, 400 the opening, 800 the title, 801 the attract movie, 1000 the ending's save. Every reason's before handlers hear it,
+but only some may cancel it or change its map, as `can_cancel` and `can_change` say; a cancel or change any other reason gets is
+ignored and the log says so:
+
+| Reason | Cancel | Change `to` | Where |
+|---|---|---|---|
+| `world_map` | yes | yes | a town's Move menu (the world map, or the dungeon question before the world map is held) and a town edge's world map |
+| `dungeon_gate` | no | yes | a town's dungeon gate said yes to |
+| `event` | no | no | an event program's jump, in a town, an interior or a dungeon (a story's, a field's exits, a floor's way back) |
+| `escape` | no | no | Escape Powder or half the money, spent at the dungeon menu's confirm, once the fade has ended |
+| `game_over` | no | no | the party knocked out or given up, the money already halved, once the fade has ended |
+| `leave_dungeon` | no | no | the floor select's Leave |
+| `load`, `title`, `reload`, `developer`, `other` | no | no | a save loaded; the title, attract movie, opening and new game, quitting to the title; the same map again for a language change; the developer menu, its chords, `--jump` and the dungeon loader |
+
+A cancel from the Move menu leaves the player walking in the town before its fade starts, the menu freed as its own close frees
+it. A town edge's world map can't be backed out of, and the edge's program has walked the player and faded out before opening
+it, so a cancel there is the game's own stay: the town the player is in loads again, as it does when the player chooses that town
+on the edge's map. Its cancelled handlers hear the cancel; the town loading again isn't told to the after handlers, nor asked of
+the before handlers again. A changed map is kept only if it's one of the world map's sixteen places (towns, fields 14, 23, 40, 42
+and 60, dungeons 200 to 205; never 206, which the Demon Shaft's field leads to) and the world map, opened from the town's Move menu
+now, would offer it: once the world map is held (not while only the first dungeon's question is asked, nor in an interior), a
+place reached (Matataki always, as the game marks it) or a dungeon entered, and not the place the player is in. The Demon Shaft,
+which the world map opens on a cleared save as it's opened, isn't offered until the world map has been opened once. Otherwise the
+game's map stays. The program the arrival runs is never changed. A changed map is a pair the world map itself makes: a town or
+field arrived in places the player by the map left, counts the visit and writes the autosave, as a trip by the world map would. A
+cancel from the Move menu writes nothing; a town edge's stay loads the town again, which counts the visit and writes the autosave
+as the game's own stay does. The Move menu's world map is asked once though its system program asks for the jump again after
+its fade (the second is the same jump, to the map the hook left); a town edge's is asked as the world map closes, and the edge
+program's own jump is then the same jump. Before handlers run while a program waits or an extension function runs: they may
+note, not start programs, move the player or ask for jumps. A jump asked for while the hook's handlers run doesn't reach them and
+is reported. From a before handler, one that can be cancelled is refused, as a cancel, and any other made as the game asked,
+since its caller ends its loop whatever the answer (the jump being asked about, made after it, has the last word). From an after
+or a cancelled handler every jump is refused: it would undo the jump just taken, its arrival program with it, or set a jump
+while the player stays. After handlers run with no area loaded, so they too only note. Three ways into a map move it without a
+jump and are noted instead, their before handlers told only: a load from the pause menu or by `--jump load`, told as `load`, and
+the developer's `--jump` into a town, told as `developer`. A language change loads the same map again, `from` and `to` the same.
+Entering or leaving an interior, a floor change and a back floor aren't map jumps, nor are the start-up's screens moving to the
+attract movie, the trial's end moving to the title, or leaving the developer menu back to the area it was opened from. Neither
+is the dungeon gate's cancel here (its program may already have faded), nor the floor select's Leave's; an escape's cancel
+belongs at the dungeon menu's confirm, where the powder or money is spent, a later hook's.

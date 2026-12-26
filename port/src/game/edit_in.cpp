@@ -62,6 +62,7 @@
 #include "sysmes.hpp"
 #include "texture.hpp"
 #include "water.hpp"
+#include "world/hooks.hpp"
 
 namespace dc::game {
 
@@ -908,7 +909,7 @@ int EditInLoop() {
 
     if (end_count == 1) {
         end_count = 0;
-        MapJump(800, -1);
+        world::RequestMapJump(800, -1, world::JumpReason::Developer);
         return 99;
     }
 

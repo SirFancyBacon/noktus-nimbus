@@ -233,6 +233,26 @@
       "rules": false,
       "since": "1.0.0",
       "summary": "What a shop sells (items, each with its price in this shop or -1 for its own; an item's first price is every copy's), as its documents and their conditions leave it, each time the board is filled (as the shop opens, and after a deal settled on the board): at most 60. Takes no hook_rule documents: shops.patch documents change lists."
+    },
+    {
+      "cancellable": true,
+      "id": "vanilla:world.map_jump",
+      "input": {
+        "can_cancel": "flag",
+        "can_change": "flag",
+        "event": "number",
+        "from": "map",
+        "reason": "jump_reason",
+        "to": "map"
+      },
+      "kind": "event",
+      "output": {
+        "to": "map"
+      },
+      "phase": "simulation",
+      "rules": false,
+      "since": "1.0.0",
+      "summary": "The game moving to another map (a town, a field, a dungeon, the opening, the title), as retail numbers them. Before handlers hear it where it's asked for, while the old area runs; only the world map may be cancelled, and only the world map and a dungeon gate may change the map, to a place the world map offers now. After handlers hear it once taken, the old area gone and the new one not yet loaded."
     }
   ],
   "kind": "hook_points",

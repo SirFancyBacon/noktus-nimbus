@@ -696,6 +696,13 @@ int GetNearWorldPos(int direction, int *position);
 void SetWorldMapMarks(ui::node::ScreenValues &values);
 
 /**
+ * Whether the world map, opened from a town's Move menu now, would offer a place (WorldMapPlace): once the world map is held, a
+ * place reached (Matataki always) or a dungeon entered, as it marks them, and not the place the player is in. The Demon Shaft
+ * InitMenuMove opens on a cleared save isn't opened here. Leaves the menu's state as it was.
+ */
+bool WorldMapOffers(int place);
+
+/**
  * Initializes the battle manual menu from its placement data and load buffer.
  */
 void Btl_BattleManualInit(int *result, u_long128 *load_buffer);

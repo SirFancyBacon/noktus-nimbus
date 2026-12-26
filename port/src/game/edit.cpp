@@ -2089,6 +2089,12 @@ void EdExitMenu() {
     MGFlipWaitVSync(0);
 }
 
+void EdCloseMenuForCancelledJump() {
+    if (menu_mode == ED_MENU_BATTLE) {
+        ExitBattleMenu(1);
+    }
+}
+
 int EdMenuMode() {
     int finished = 0;
 

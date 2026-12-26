@@ -66,14 +66,15 @@
 #include "input/camera_zoom.hpp"
 #include "input/mouse_look.hpp"
 #include "itemdata.hpp"
+#include "main.hpp"
 #include "mainselect.hpp"
 #include "mapparts.hpp"
 #include "mathutil.hpp"
 #include "mds.hpp"
 #include "memcard.hpp"
 #include "menu_draw.hpp"
-#include "menu_tree.hpp"
 #include "menu_misc.hpp"
+#include "menu_tree.hpp"
 #include "menuetc.hpp"
 #include "menuitemstep.hpp"
 #include "mglib.hpp"
@@ -98,6 +99,7 @@
 #include "vutext.hpp"
 #include "weaponlevelup.hpp"
 #include "wind.hpp"
+#include "world/hooks.hpp"
 
 namespace dc::game {
 
@@ -1785,13 +1787,18 @@ int EditLoop() {
                 GameMode = ED_MODE_WALK;
                 EdExitMenu();
 
+                // The system program jumps to its argument itself after its fade, so it's given the map the hook left. A jump the
+                // hook cancels leaves the player walking, the menu freed as its own close frees it.
                 if (MenuMapJumpMode >= 0) {
-                    app::GameLoadTraceRequest(MenuMapJumpMode);
-                    MapJump(MenuMapJumpMode, -1);
-                    EdEventInfo.integer_arguments[0] = MenuMapJumpMode;
-                    RunSystemEvent(2, NowCamera);
-                    MenuMapJumpMode = -1;
+                    if (world::RequestMapJump(MenuMapJumpMode, -1, world::JumpReason::WorldMap)) {
+                        app::GameLoadTraceRequest(NextMapNo);
+                        EdEventInfo.integer_arguments[0] = NextMapNo;
+                        RunSystemEvent(2, NowCamera);
+                    } else {
+                        EdCloseMenuForCancelledJump();
+                    }
                 }
+                MenuMapJumpMode = -1;
 
                 EdInitVillagerOnOff(EdVillager, EdVillagerInfo, pEditGround);
                 return 0;
@@ -2338,7 +2345,9 @@ int EditLoop() {
     if (goto_dungeon != 0 && end_counter == 0) {
         const int dungeon = hook_dungeon >= 0 ? std::exchange(hook_dungeon, -1) : NowEditMap;
         main_select_menu_no = dungeon;
-        MapJump(dungeon + 0xC8, -1);
+        // The gate can't be cancelled (its program may have faded), so RequestMapJump always makes a jump, even one asked for from
+        // inside the hook's own handlers: the gate's dungeon, or another place the world map offers that a handler gave.
+        world::RequestMapJump(dungeon + 0xC8, -1, world::JumpReason::DungeonGate);
         end_counter = 1;
         end_code = 1;
     }

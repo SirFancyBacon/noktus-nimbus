@@ -80,6 +80,7 @@
 #include "textureanime.hpp"
 #include "ui/framework/widgets.hpp"
 #include "visualvu1.hpp"
+#include "world/hooks.hpp"
 
 namespace dc::game {
 
@@ -3835,7 +3836,8 @@ int _MAP_JUMP(RS_STACKDATA *stack, int argument_count) {
         event = GetStackInt(stack);
     }
 
-    MapJump(map, event);
+    // A program's jump can't be cancelled or changed; the world map's, asked as it closed, is the same jump.
+    world::RequestMapJump(map, event, world::JumpReason::Event);
     EdEventInfo.return_code = ED_EVENT_RETURN_MAP_JUMP;
     return 1;
 }
@@ -8910,7 +8912,15 @@ namespace {
 int PortEdEventMenuMode() {
     const int done = EdMenuMode();
     if (done && menu_mode == ED_MENU_WORLD_MAP && world_map_result != nullptr) {
-        world_map_result->i = MenuMapJumpMode + 1;
+        // The edge program jumps to the choice itself (_MAP_JUMP), so the hook is asked here, as the world map closes; a changed
+        // map takes the choice's place. The program has walked the player and faded out, and this world map can't be backed out
+        // of, so a cancel is retail's stay: the town the player is in, loaded again as choosing it does.
+        int choice = MenuMapJumpMode;
+        if (choice >= 0) {
+            const std::optional<int> asked = world::AskMapJump(choice, -1, world::JumpReason::WorldMap);
+            choice = asked ? *asked : world::StayAfterCancel();
+        }
+        world_map_result->i = choice + 1;
         world_map_result = nullptr;
     }
     if (done && menu_mode == ED_MENU_CHANGE_ESA && p_use_item != nullptr) {

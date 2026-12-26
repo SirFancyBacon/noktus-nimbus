@@ -22,8 +22,6 @@
 #include "app/presence.hpp"
 #include "battle_globals.hpp"
 #include "battlemenu.hpp"
-#include "hooks/hooks.hpp"
-#include "menu_misc.hpp"
 #include "battlemenu/main_ring.hpp"
 #include "btsysscript.hpp"
 #include "combat/actions.hpp"
@@ -46,6 +44,7 @@
 #include "gamemode.hpp"
 #include "gamepad.hpp"
 #include "georama/tables.hpp"
+#include "hooks/hooks.hpp"
 #include "item/framework.hpp"
 #include "item/host.hpp"
 #include "journal/bestiary.hpp"
@@ -56,6 +55,7 @@
 #include "mainselect.hpp"
 #include "memcard.hpp"
 #include "memorycardaccess.hpp"
+#include "menu_misc.hpp"
 #include "menu_save.hpp"
 #include "mglib.hpp"
 #include "nowload.hpp"
@@ -68,7 +68,6 @@
 #include "platform/paths.hpp"
 #include "qol/features.hpp"
 #include "quest/documents.hpp"
-#include "shop/stock.hpp"
 #include "quest/host.hpp"
 #include "render/draw2d.hpp"
 #include "render/gs_state.hpp"
@@ -78,6 +77,7 @@
 #include "save/extension.hpp"
 #include "save/save_slots.hpp"
 #include "savedata.hpp"
+#include "shop/stock.hpp"
 #include "snd.hpp"
 #include "sound/soundtrack.hpp"
 #include "tags/tags.hpp"
@@ -89,6 +89,7 @@
 #include "ui/node/scene_document.hpp"
 #include "wind.hpp"
 #include "world/grass.hpp"
+#include "world/hooks.hpp"
 #include "world/vegetation.hpp"
 #include "world/wind.hpp"
 
@@ -297,7 +298,7 @@ void ModeInit(int &title_ran, int &exist_data, bool &skip_title) {
             SndInitialize(4, 30, 4, 5);
             RushInit();
             if (GamePad.On(PAD_START) != 0) {
-                MapJump(800, -1);
+                world::RequestMapJump(800, -1, world::JumpReason::Title);
                 skip_title = true;
             }
             break;
@@ -427,6 +428,8 @@ void ApplyJump() {
     GamePad.AutoRepeatOff();
     switch (g_jump.load ? GAME_MODE_MENU : g_jump.mode) {
         case GAME_MODE_EDIT:
+            // A town is entered without NextMapNo: told as a jump made and taken at once.
+            world::NoteMapJump(MapNo, g_jump.map, world::JumpReason::Developer);
             main_select_menu_no = g_jump.map;
             MapNo = g_jump.map;
             if (g_jump.preset) {
@@ -436,24 +439,25 @@ void ApplyJump() {
                 LocalMapNo = g_jump.map;
             }
             mode = GAME_MODE_EDIT;
+            world::NotedMapJumpTaken();
             break;
         case GAME_MODE_DUNGEON:
             selectMapNo = g_jump.map;
             main_select_menu_no = g_jump.map;
-            MapJump(DUNGEON_MAP_BASE + g_jump.map, -1);
+            world::RequestMapJump(DUNGEON_MAP_BASE + g_jump.map, -1, world::JumpReason::Developer);
             MGSetBGColor(0.0f, 0.0f, 0.0f, 128.0f);
             GameFollowMapJump();
             break;
         case GAME_MODE_TITLE:
-            MapJump(800, -1);
+            world::RequestMapJump(800, -1, world::JumpReason::Developer);
             GameFollowMapJump();
             break;
         case GAME_MODE_RUSH_MOVIE:
-            MapJump(801, -1);
+            world::RequestMapJump(801, -1, world::JumpReason::Developer);
             GameFollowMapJump();
             break;
         case GAME_MODE_OPENING:
-            MapJump(400, -1);
+            world::RequestMapJump(400, -1, world::JumpReason::Developer);
             GameFollowMapJump();
             break;
         default:
@@ -474,7 +478,7 @@ void ReturnToTitle() {
     GamePad.KeyLock(0);
     MGSetBGColor(0.0f, 0.0f, 0.0f, 128.0f);
     StartEventNo = -1;
-    MapJump(800, -1);
+    world::RequestMapJump(800, -1, world::JumpReason::Title);
 }
 
 bool FrameBoundaryStop() {
@@ -566,6 +570,8 @@ void GameLoadTraceWorldMapSelection(int cursor, int state, int target) {
 
 void GameFollowMapJump() {
     if (NextMapNo < 0) {
+        // A load from the pause menu moved MapNo itself: its note is told as taken here.
+        world::NotedMapJumpTaken();
         return;
     }
     OldMapNo = MapNo;
@@ -600,6 +606,7 @@ void GameFollowMapJump() {
         mode = GAME_MODE_SAVE;
         mc_mode = SAVE_MENU_MODE_ENDING;
     }
+    world::MapJumpTaken(OldMapNo, NextMapNo, StartEventNo);
 }
 
 void GameApplyLoopResult(int loop_mode, int result) {
@@ -625,11 +632,11 @@ void GameApplyLoopResult(int loop_mode, int result) {
                 mode = GAME_MODE_OPENING;
             }
             if (result == 1) {
-                MapJump(400, -1);
+                world::RequestMapJump(400, -1, world::JumpReason::Title);
                 StartNewGame();
             }
             if (result == 4) {
-                MapJump(801, -1);
+                world::RequestMapJump(801, -1, world::JumpReason::Title);
             }
             if (result == 2) {
                 SndInitialize(4, 30, 4, 5);
@@ -637,7 +644,7 @@ void GameApplyLoopResult(int loop_mode, int result) {
             break;
         case GAME_MODE_RUSH_MOVIE:
             if (result != 0) {
-                MapJump(800, -1);
+                world::RequestMapJump(800, -1, world::JumpReason::Title);
             }
             break;
         case GAME_MODE_EDIT:
@@ -676,7 +683,7 @@ void GameApplyLoopResult(int loop_mode, int result) {
         case GAME_MODE_OPENING:
             if (result != 0) {
                 mode = GAME_MODE_TITLE;
-                MapJump(0, -1);
+                world::RequestMapJump(0, -1, world::JumpReason::Title);
             }
             break;
         case GAME_MODE_LOADER:
@@ -692,7 +699,7 @@ void GameApplyLoopResult(int loop_mode, int result) {
                     LocalMapNo = g_developer_return_local_map;
                     main_select_menu_no = g_developer_return_menu_no;
                 } else {
-                    MapJump(800, -1);
+                    world::RequestMapJump(800, -1, world::JumpReason::Developer);
                 }
             }
             break;
@@ -964,6 +971,7 @@ void GameEnterDeveloperMenu() {
     MGSetBGColor(0.0f, 0.0f, 0.0f, 128.0f);
     NextMapNo = -1;
     StartEventNo = -1;
+    world::ForgetMapJump();
     mode = GAME_MODE_MENU;
     InputSetMenuNavigation(true);
     InputSetDeveloperMenu(true);
@@ -1166,7 +1174,11 @@ int RunGame([[maybe_unused]] int argc, [[maybe_unused]] char **argv) {
                 return kExitUsage;
             }
             const int loaded_map = SaveData->GetMapNo();
-            MapNo = (loaded_map >= 0 && loaded_map < DUNGEON_MAP_BASE) ? loaded_map : 0;
+            const int town = (loaded_map >= 0 && loaded_map < DUNGEON_MAP_BASE) ? loaded_map : 0;
+            // MapNo moves itself, without NextMapNo, and no follow comes before the town loads: told as made and taken here.
+            world::NoteMapJump(MapNo, town, world::JumpReason::Load);
+            world::NotedMapJumpTaken();
+            MapNo = town;
             LocalMapNo = MapNo;
             OldMapNo = -1;
             NextMapNo = -1;
@@ -1271,14 +1283,16 @@ int RunGame([[maybe_unused]] int argc, [[maybe_unused]] char **argv) {
                 // The language was changed in this town or title and the Options screen has closed: load
                 // the same map again, now in the new language. A dungeon floor is not restarted for it;
                 // the language takes hold when the next area loads.
-                NextMapNo = MapNo;
-                StartEventNo = -1;
+                world::RequestMapJump(MapNo, -1, world::JumpReason::Reload);
                 result = 1;
             }
 
             if (result == 0 && battlemenu::TakeBattleMenuLoadRequest()) {
                 const int loaded_map = SaveData->GetMapNo();
-                MapNo = (loaded_map >= 0 && loaded_map < DUNGEON_MAP_BASE) ? loaded_map : 0;
+                const int town = (loaded_map >= 0 && loaded_map < DUNGEON_MAP_BASE) ? loaded_map : 0;
+                // MapNo moves itself, without NextMapNo: noted, and told as taken once this loop has ended (GameFollowMapJump).
+                world::NoteMapJump(MapNo, town, world::JumpReason::Load);
+                MapNo = town;
                 LocalMapNo = MapNo;
                 OldMapNo = -1;
                 NextMapNo = -1;

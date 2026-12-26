@@ -7807,6 +7807,23 @@ void BattleMenuSaveKey() {
 
 } // namespace
 
+bool WorldMapOffers(int place) {
+    // The town's world map refuses the place the player is in (MENU_MOVE_STATE_CONFIRM's stay).
+    if (place < 0 || place >= WORLD_PLACE_COUNT || SaveData == nullptr || MenuGrobalMapNoTbl[place] == MapNo) {
+        return false;
+    }
+    // Read as the world map opened from a town reads the save (InitMenuMove); the menu's own pointers are put back as they were.
+    CSaveData *const      save = BtlMenuSaveDataPt;
+    CDngStatusData *const status = BtlMenuStatusPt;
+    BtlMenuSaveDataPt = SaveData;
+    BtlMenuStatusPt = SaveData->GetDngStatus();
+    // Before the world map is held (only the first dungeon's question, or travel locked) and in an interior, it offers no place.
+    const bool offered = NowGetGameFlagForBtlMenu(MENU_MOVE_WORLD_MAP) == MENU_MOVE_WORLD_MAP && GetVisitInfo(place, MENU_MOVE_WORLD_MAP) > 0;
+    BtlMenuSaveDataPt = save;
+    BtlMenuStatusPt = status;
+    return offered;
+}
+
 void Btl_BattleManualInit(int *result, u_long128 *load_buffer) {
     InitMenuManual(result, load_buffer);
 }

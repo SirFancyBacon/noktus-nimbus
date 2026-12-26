@@ -48,15 +48,16 @@
 #include "title/scfader.hpp"
 #include "title/script.hpp"
 #include "title/sprite.hpp"
+#include "title/tisound.hpp"
 #include "title/title.hpp"
 #include "title/title_draw.hpp"
-#include "title/tisound.hpp"
 #include "title/title_menu.hpp"
 #include "title/title_tree.hpp"
 #include "title/titleloop.hpp"
 #include "ui/menu_pointer.hpp"
 #include "vutext.hpp"
 #include "wind.hpp"
+#include "world/hooks.hpp"
 
 namespace dc::game {
 
@@ -533,7 +534,7 @@ int TitleLoop() {
                     CFade.In();
                     break;
                 case MENU_SAVE_LOADED:
-                    MapJump(SaveData->GetMapNo(), -1);
+                    world::RequestMapJump(SaveData->GetMapNo(), -1, world::JumpReason::Load);
                     app::GameResumeLoaded();
                     CProcess.no = TITLE_STEP_EXIT;
                     break;
