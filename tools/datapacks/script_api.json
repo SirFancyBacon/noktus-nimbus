@@ -242,6 +242,46 @@
       "alias": "",
       "name": "game.scene.left",
       "summary": "The game moved to another map: the old area is gone, the new one not yet loaded."
+    },
+    {
+      "alias": "",
+      "name": "game.scene.entered",
+      "summary": "A town or a dungeon was loaded and handed to the player."
+    },
+    {
+      "alias": "",
+      "name": "game.dungeon.floor_entered",
+      "summary": "A dungeon floor was begun."
+    },
+    {
+      "alias": "",
+      "name": "game.time.day_passed",
+      "summary": "The save's day counted on."
+    },
+    {
+      "alias": "",
+      "name": "game.save.loaded",
+      "summary": "A save was read."
+    },
+    {
+      "alias": "",
+      "name": "game.session.new_game",
+      "summary": "A new game was begun."
+    },
+    {
+      "alias": "",
+      "name": "game.quest.stage_changed",
+      "summary": "A quest document's stage was set."
+    },
+    {
+      "alias": "quests.started",
+      "name": "game.quest.started",
+      "summary": "A quest left its first stage."
+    },
+    {
+      "alias": "",
+      "name": "game.enemy_hit",
+      "summary": "A monster was hit for damage."
     }
   ],
   "kind": "script_api",

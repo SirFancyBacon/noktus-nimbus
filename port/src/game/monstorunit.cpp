@@ -53,6 +53,7 @@
 #include "render/renderer_calls.hpp"
 #include "runscript_opcodes.hpp"
 #include "savedata.hpp"
+#include "script/bridges.hpp"
 #include "shot_effect_pack.hpp"
 #include "snd.hpp"
 #include "stealitem.hpp"
@@ -1793,8 +1794,10 @@ MonsterDamageResult CMonstorUnit::CheckDmg() {
                         }
                     }
 
+                    bool critical = false;
                     if ((effect[current_monster].hit_attributes & WEAPONFLAG_CRITICAL) && monster[current_monster].kind != MONSTER_KIND_NO_LOCK_ON && 100.0f * static_cast<float>(rand()) / 2147483648.0f < 1.0f) {
                         amount = monster[current_monster].hp;
+                        critical = true;
                     }
 
                     if (amount > 0 && (owner == 0 || owner == 2 || owner == 4) && element >= 0 && element < WEAPON_ELEMENT_NONE) {
@@ -1805,6 +1808,13 @@ MonsterDamageResult CMonstorUnit::CheckDmg() {
                     const int hp_before = monster[current_monster].hp;
                     monster[current_monster].hp -= amount;
                     journal::bestiary::NoteSeen(monster[current_monster].base_model);
+                    // Not a monster its poison killed this frame, as the kill hook leaves it out.
+                    if (amount > 0 && hp_before > 0 && script::Listens(script::Event::EnemyHit)) {
+                        const WEAPON_HAVE *held = owner >= 0 && owner < 6 ? EquippedWeapon(owner) : nullptr;
+                        script::PostEnemyHit(current_monster, MonsterCombatSpecies(current_monster), owner < 6 ? owner : -1, held != nullptr ? held->item_no : -1,
+                                             element_flags != 0 && element < WEAPON_ELEMENT_NONE ? element : -1, amount, monster[current_monster].hp,
+                                             monster[current_monster].max_hp, critical);
+                    }
 
                     if (monster[current_monster].hp <= 0) {
                         // vanilla:combat.monster_killed (docs/HOOKS.md): a cancelled kill leaves the monster alive with the HP its

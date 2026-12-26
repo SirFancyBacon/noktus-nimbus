@@ -51,13 +51,23 @@ doesn't run.
 | `game.fishing.caught` | `species`, `size` (tenths), `points`, `place`, `bait` (`none` for a bare hook), `rod`, `time` (`day`, `evening`, `night`, `morning`), `kept` | a fish landed and given |
 | `game.fishing.lost` | `species` (`none` where no fish was eating), `place`, `bait`, `cause` (`pressed_early`, `let_go`, `snapped`, `refused`), `bait_lost` | a fish got away |
 | `game.scene.left` | `from`, `to` (the game's map numbers, docs/HOOKS.md, `world.map_jump`), `event`, `reason` | the game moving to another map: the old area gone, the new one not yet loaded |
+| `game.scene.entered` | `map`, `context` (`town` or `dungeon`), `town` (`none` for another map), `dungeon` (`none` in a town) | a town or a dungeon loaded and handed to the player (from a save, the title, another map, a language change); not an interior, a floor or a back floor, which are inside their area |
+| `game.dungeon.floor_entered` | `dungeon`, `floor` | a dungeon floor begun, once, as the game writes the floor's autosave |
+| `game.time.day_passed` | `day` (the day it now is) | the clock passing the morning, in a town or on a dungeon floor (at the day count's most, the same day again) |
+| `game.save.loaded` | `slot` (as the player numbers saves, 1 up; 0 the autosave), `autosave` | a save read |
+| `game.session.new_game` | (the frame) | a new game begun |
+| `game.quest.stage_changed` | `id` (the quest's), `stage`, `previous` | a quest document's stage set to another, by its steps or rules (docs/QUEST_FRAMEWORK.md) |
+| `game.quest.started` | as `game.quest.stage_changed` | a quest leaving its first stage; Jeffie's `quests.started` subscribes to it too |
+| `game.enemy_hit` | `slot`, `species`, `character`, `weapon`, `element`, `damage` (as taken), `hp` (left, 0 at a killing blow), `max_hp`, `critical` (the Critical ability's blow) | a monster hit for damage, before a kill is decided: a kill a hook's handler cancels leaves it the HP the handler gave (docs/HOOKS.md, `combat.monster_killed`); not its poison |
 
 Things are named by their IDs (`vanilla:bread`, `vanilla:norune`, a species' ID), as documents name them. Every event but the
-runtime's two also carries `frame`. The events after the runtime's come from the game's hooks (docs/HOOKS.md): while a
-script listens for one, the hook has a handler that posts it; with none listening it has none, so an event no script hears
-costs the game nothing more than the hook's own check.
+runtime's two also carries `frame`. From `game.enemy_defeated` to `game.scene.left` they come from the game's hooks
+(docs/HOOKS.md): while a script listens for one, the hook has a handler that posts it; with none listening it has none. The
+rest the game posts where it does them, building the payload only when a script listens. Either way an event no script hears
+costs the game one check.
 
-Jeffie's API (its `tools/modapi`) names these two `runtime.started` and `runtime.stopping`; those names subscribe to them too.
+Jeffie's API (its `tools/modapi`) names the runtime's two `runtime.started` and `runtime.stopping`, and the quest's start
+`quests.started`; those names subscribe to them too.
 As the game stops, handlers waiting don't resume, and events posted before aren't delivered.
 
 ## Calls

@@ -10,12 +10,20 @@
 #include <utility>
 
 #include "localize/localize.hpp"
+#include "script/bridges.hpp"
 
 namespace dc::quest {
 
 using namespace dc::localize;
 
 namespace {
+
+// A stage set: the scripts hear it (docs/SCRIPTING.md, game.quest.stage_changed), and the quest's start where it leaves its first stage.
+void TellScripts(const Definition &quest, std::string_view stage, const std::string &previous) {
+    if (script::Listens(script::Event::QuestStageChanged) || script::Listens(script::Event::QuestStarted)) {
+        script::PostQuestStage(quest.Id(), stage, previous, quest.FirstStage());
+    }
+}
 
 using nlohmann::json;
 
@@ -138,7 +146,8 @@ void Context::SetStage(std::string_view stage) {
         std::print(stderr, "quests: {} has no stage \"{}\"\n", quest->Id(), stage);
         return;
     }
-    progress->stage = std::string(stage);
+    const std::string previous = std::exchange(progress->stage, std::string(stage));
+    TellScripts(*quest, stage, previous);
 }
 
 int Context::Var(std::string_view name) const {
@@ -405,7 +414,8 @@ bool ChangeStage(std::string_view quest, std::string_view stage) {
     if (entry == nullptr || !entry->quest.HasStage(stage)) {
         return false;
     }
-    entry->progress.stage = std::string(stage);
+    const std::string previous = std::exchange(entry->progress.stage, std::string(stage));
+    TellScripts(entry->quest, stage, previous);
     return true;
 }
 

@@ -7,11 +7,31 @@
  * hook costs the game its one check as before, and the paths that branch on a hook having handlers stay as they were.
  */
 
+#include <string_view>
+
 #include "script/host.hpp"
 
 namespace dc::script {
 
 /** Adds (listened) or takes away the after handler that posts event to host: the host's ListenSink, for the game's host. */
 void Bridge(Host &host, Event event, bool listened);
+
+// The events the game posts where it does them, to the game's host (script::Post, with the frame). Each site calls one only when
+// script::Listens says a script hears it, so a payload is built only then.
+
+/** game.scene.entered: map (MapNo), and a dungeon by number (-1 none: a town or another map). */
+void PostSceneEntered(int map, int dungeon);
+/** game.dungeon.floor_entered. */
+void PostFloorEntered(int dungeon, int floor);
+/** game.time.day_passed: the day it now is. */
+void PostDayPassed(int day);
+/** game.save.loaded: the save read as the player numbers it, 1 up; 0 for the autosave. */
+void PostSaveLoaded(int slot, bool autosave);
+/** game.session.new_game. */
+void PostNewGame();
+/** game.quest.stage_changed, and game.quest.started where the quest leaves its first stage. */
+void PostQuestStage(std::string_view quest, std::string_view stage, std::string_view previous, std::string_view first);
+/** game.enemy_hit: who hit as the kill hook gives them (character 0 to 5, -1 an item), the damage taken and the HP left. */
+void PostEnemyHit(int slot, int species, int character, int weapon, int element, int damage, int hp, int max_hp, bool critical);
 
 } // namespace dc::script

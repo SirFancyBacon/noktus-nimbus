@@ -23,6 +23,7 @@
 #include "save/save_slots.hpp"
 #include "save/save_state.hpp"
 #include "savedata.hpp"
+#include "script/bridges.hpp"
 
 namespace dc::game {
 
@@ -484,6 +485,10 @@ int CMemoryCardAccess::LoadFromMc(int file_no) {
     std::memcpy(SaveData, g_image, sizeof(CSaveData));
     ExtensionLoad(file_no, std::span(g_image, kImageSize));
     QuestHostLoad(SaveSlotDirectory(file_no));
+    if (script::Listens(script::Event::SaveLoaded)) {
+        // The save's number as the player sees it (its board, its folder): 1 up, and 0 for the autosave.
+        script::PostSaveLoaded(file_no == kSaveSlotAutosave ? 0 : file_no + 1, file_no == kSaveSlotAutosave);
+    }
 
     // The save screen keeps starting at the last numbered save.
     if (file_no == kSaveSlotAutosave) {

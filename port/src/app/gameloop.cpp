@@ -77,6 +77,7 @@
 #include "save/extension.hpp"
 #include "save/save_slots.hpp"
 #include "savedata.hpp"
+#include "script/bridges.hpp"
 #include "script/host.hpp"
 #include "shop/stock.hpp"
 #include "snd.hpp"
@@ -348,6 +349,9 @@ void StartNewGame() {
     }
     QuestHostNewGame();
     ExtensionNewGame();
+    if (script::Listens(script::Event::NewGame)) {
+        script::PostNewGame();
+    }
     TrialStart();
 }
 
@@ -1005,6 +1009,10 @@ void GameAutosaveFloor() {
     g_autosaved_floor = floor;
     SaveData->SetMapNo(DUNGEON_MAP_BASE + UserStatus->cur_georama);
     WriteAutosave();
+    // A floor begun, once, as its autosave is: a floor program going to the dungeon again on the same floor isn't another.
+    if (script::Listens(script::Event::FloorEntered)) {
+        script::PostFloorEntered(selectMapNo, UserStatus->cur_floor + 1);
+    }
 }
 
 void GameResumeLoaded() {
@@ -1256,6 +1264,10 @@ int RunGame([[maybe_unused]] int argc, [[maybe_unused]] char **argv) {
         SaveData->SetMapNo(MapNo);
         if (mode == GAME_MODE_EDIT && !event_start) {
             WriteAutosave();
+        }
+        // The floor isn't chosen yet in a dungeon (the entrance's menu or a resumed floor): game.dungeon.floor_entered says it.
+        if ((mode == GAME_MODE_EDIT || mode == GAME_MODE_DUNGEON) && script::Listens(script::Event::SceneEntered)) {
+            script::PostSceneEntered(MapNo, mode == GAME_MODE_DUNGEON ? selectMapNo : -1);
         }
 
         int  result = 0;

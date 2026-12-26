@@ -1,6 +1,8 @@
 #include <gtest/gtest.h>
 
+#include <filesystem>
 #include <format>
+#include <fstream>
 #include <functional>
 #include <string>
 #include <string_view>
@@ -15,9 +17,12 @@
 #include "item/hooks.hpp"
 #include "item/host.hpp"
 #include "itemdata.hpp"
+#include "platform/datapacks.hpp"
 #include "platform/mod_report.hpp"
+#include "quest/framework.hpp"
 #include "script/bridges.hpp"
 #include "script/host.hpp"
+#include "tests/data_fixture.hpp"
 #include "town/hooks.hpp"
 #include "world/hooks.hpp"
 
@@ -178,7 +183,8 @@ TEST_F(ScriptEvents, EveryHookEventHasItsBridge) {
         {Event::FishingLost,      [] { return fishing::LostHook().Active(); }          },
         {Event::SceneLeft,        [] { return world::MapJumpHook().Active(); }         },
     };
-    ASSERT_EQ(bridged.size(), static_cast<std::size_t>(Event::Count) - 2) << "every event but the runtime's two";
+    // Every event but the runtime's two and the eight the game posts where it does them.
+    ASSERT_EQ(bridged.size(), static_cast<std::size_t>(Event::Count) - 2 - 8);
     for (const Bridged &each : bridged) {
         ASSERT_FALSE(each.active()) << script::Events()[static_cast<std::size_t>(each.event)].name;
         script::Bridge(host, each.event, true);
@@ -186,6 +192,80 @@ TEST_F(ScriptEvents, EveryHookEventHasItsBridge) {
         script::Bridge(host, each.event, false);
         EXPECT_FALSE(each.active()) << script::Events()[static_cast<std::size_t>(each.event)].name;
     }
+}
+
+// The events the game posts where it does them (script/bridges.hpp's Post functions, which the game's sites call) go to the game's host
+// (script::Load), each with its payload and the frame.
+TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
+    namespace fs = std::filesystem;
+    const fs::path dir = datafix::TempDir("script_events");
+
+    // Whatever stops the test, the game's host and the packs go.
+    struct Cleanup {
+        fs::path dir;
+
+        explicit Cleanup(fs::path made) : dir(std::move(made)) {}
+
+        ~Cleanup() {
+            script::Stop();
+            platform::datapacks::Clear();
+            platform::mod_report::Clear();
+            fs::remove_all(dir);
+        }
+
+        Cleanup(const Cleanup &) = delete;
+        Cleanup &operator=(const Cleanup &) = delete;
+    } const cleanup(dir);
+
+    fs::create_directories(dir / "datapacks/watch/scripts");
+    fs::create_directories(dir / "data");
+    std::ofstream(dir / "datapacks/datapacks.json") << R"({"schema_version": 1, "load_order": ["watch"]})";
+    std::ofstream(dir / "datapacks/watch/scripts/main.luau") << R"(
+        local function show(name, fields)
+            game.events.subscribe(name, function(e)
+                local parts = {name}
+                for _, field in ipairs(fields) do table.insert(parts, tostring(e[field])) end
+                print(table.concat(parts, " "))
+            end)
+        end
+        show("game.scene.entered", {"map", "context", "town", "dungeon"})
+        show("game.dungeon.floor_entered", {"dungeon", "floor"})
+        show("game.time.day_passed", {"day"})
+        show("game.save.loaded", {"slot", "autosave"})
+        show("game.session.new_game", {"frame"})
+        show("game.quest.stage_changed", {"id", "stage", "previous"})
+        show("quests.started", {"id", "stage", "previous"})
+        show("game.enemy_hit", {"slot", "species", "character", "weapon", "element", "damage", "hp", "max_hp", "critical"})
+    )";
+    platform::datapacks::Load(dir / "data", {});
+    std::vector<std::string> printed;
+    script::Load([&printed](std::string_view, std::string_view text) { printed.emplace_back(text); });
+    ASSERT_TRUE(script::Listens(Event::EnemyHit));
+
+    script::PostSceneEntered(0, -1);
+    script::PostSceneEntered(200, 2);
+    script::PostFloorEntered(1, 3);
+    script::PostDayPassed(12);
+    script::PostSaveLoaded(3, false);
+    script::PostNewGame();
+    script::PostQuestStage("test:hunt", "hunting", "start", "start");
+    script::PostQuestStage("test:hunt", "done", "hunting", "start");
+    script::PostQuestStage("test:hunt", "done", "done", "start");
+    script::PostEnemyHit(3, -1, 4, -1, 2, 25, -5, 60, true);
+    script::Deliver();
+    EXPECT_EQ(printed, (std::vector<std::string>{
+                           "game.scene.entered 0 town vanilla:norune none",
+                           "game.scene.entered 200 dungeon none vanilla:shipwreck",
+                           "game.dungeon.floor_entered vanilla:wise_owl_forest 3",
+                           "game.time.day_passed 12",
+                           "game.save.loaded 3 false",
+                           "game.session.new_game 0",
+                           "game.quest.stage_changed test:hunt hunting start",
+                           "quests.started test:hunt hunting start",
+                           "game.quest.stage_changed test:hunt done hunting",
+                           "game.enemy_hit 3 none ungaga none thunder 25 0 60 true",
+                       }))
+        << "a stage set to the one it was at is no change";
 }
 
 } // namespace dc::test

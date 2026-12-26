@@ -1,5 +1,6 @@
 #include "script/bridges.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <exception>
@@ -248,6 +249,17 @@ Payload Left(const world::MapJumpRequest &jump) {
     };
 }
 
+// From the game's own code (a hit, the clock, a quest's step), which mustn't unwind for a script's sake: an event whose payload can't be
+// built (out of memory) is lost, and said.
+template <class Build>
+void Guarded(Event event, Build build) {
+    try {
+        build();
+    } catch (const std::exception &error) {
+        std::println(stderr, "luau: {} lost: {}", Events()[static_cast<std::size_t>(event)].name, error.what());
+    }
+}
+
 } // namespace
 
 void Bridge(Host &host, Event event, bool listened) {
@@ -285,12 +297,96 @@ void Bridge(Host &host, Event event, bool listened) {
         case Event::SceneLeft:
             Toggle(world::MapJumpHook(), host, event, listened, Left);
             break;
-        // The runtime's own, which the host posts itself.
+        // The runtime's own, which the host posts itself, and those the game posts where it does them (the Post functions below).
         case Event::RuntimeStarted:
         case Event::RuntimeStopping:
+        case Event::SceneEntered:
+        case Event::FloorEntered:
+        case Event::DayPassed:
+        case Event::SaveLoaded:
+        case Event::NewGame:
+        case Event::QuestStageChanged:
+        case Event::QuestStarted:
+        case Event::EnemyHit:
         case Event::Count:
             break;
     }
+}
+
+void PostSceneEntered(int map, int dungeon) {
+    Guarded(Event::SceneEntered, [&] {
+        Post(Event::SceneEntered, {
+                                      {.name = "map",     .value = std::int64_t{map}                             },
+                                      {.name = "context", .value = std::string(dungeon >= 0 ? "dungeon" : "town")},
+                                      {.name = "town",    .value = TownId(dungeon >= 0 ? -1 : map)               },
+                                      {.name = "dungeon", .value = DungeonId(dungeon)                            },
+        });
+    });
+}
+
+void PostFloorEntered(int dungeon, int floor) {
+    Guarded(Event::FloorEntered, [&] {
+        Post(Event::FloorEntered, {
+                                      {.name = "dungeon", .value = DungeonId(dungeon) },
+                                      {.name = "floor",   .value = std::int64_t{floor}},
+        });
+    });
+}
+
+void PostDayPassed(int day) {
+    Guarded(Event::DayPassed, [&] {
+        Post(Event::DayPassed, {
+                                   {.name = "day", .value = std::int64_t{day}},
+        });
+    });
+}
+
+void PostSaveLoaded(int slot, bool autosave) {
+    Guarded(Event::SaveLoaded, [&] {
+        Post(Event::SaveLoaded, {
+                                    {.name = "slot",     .value = std::int64_t{slot}},
+                                    {.name = "autosave", .value = autosave          },
+        });
+    });
+}
+
+void PostNewGame() {
+    Guarded(Event::NewGame, [&] {
+        Post(Event::NewGame, {});
+    });
+}
+
+void PostQuestStage(std::string_view quest, std::string_view stage, std::string_view previous, std::string_view first) {
+    Guarded(Event::QuestStageChanged, [&] {
+        if (stage == previous) {
+            return; // set to the stage it was at: no change
+        }
+        const std::vector<Field> fields{
+            {.name = "id",       .value = std::string(quest)   },
+            {.name = "stage",    .value = std::string(stage)   },
+            {.name = "previous", .value = std::string(previous)},
+        };
+        Post(Event::QuestStageChanged, fields);
+        if (previous == first) {
+            Post(Event::QuestStarted, fields);
+        }
+    });
+}
+
+void PostEnemyHit(int slot, int species, int character, int weapon, int element, int damage, int hp, int max_hp, bool critical) {
+    Guarded(Event::EnemyHit, [&] {
+        Post(Event::EnemyHit, {
+                                  {.name = "slot", .value = std::int64_t{slot}},
+                                  {.name = "species", .value = SpeciesId(species)},
+                                  {.name = "character", .value = Character(character)},
+                                  {.name = "weapon", .value = ItemId(weapon)},
+                                  {.name = "element", .value = Word(item::kWeaponElements, element)},
+                                  {.name = "damage", .value = std::int64_t{damage}},
+                                  {.name = "hp", .value = std::int64_t{std::max(hp, 0)}},
+                                  {.name = "max_hp", .value = std::int64_t{max_hp}},
+                                  {.name = "critical", .value = critical},
+        });
+    });
 }
 
 } // namespace dc::script

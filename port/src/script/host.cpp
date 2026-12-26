@@ -6,6 +6,7 @@
 #include <chrono>
 #include <cmath>
 #include <deque>
+#include <exception>
 #include <format>
 #include <memory>
 #include <optional>
@@ -52,6 +53,14 @@ constexpr std::array<EventInfo, static_cast<std::size_t>(Event::Count)> kEvents 
      {.name = "game.fishing.caught", .summary = "A fish was landed and given."},
      {.name = "game.fishing.lost", .summary = "A fish got away."},
      {.name = "game.scene.left", .summary = "The game moved to another map: the old area is gone, the new one not yet loaded."},
+     {.name = "game.scene.entered", .summary = "A town or a dungeon was loaded and handed to the player."},
+     {.name = "game.dungeon.floor_entered", .summary = "A dungeon floor was begun."},
+     {.name = "game.time.day_passed", .summary = "The save's day counted on."},
+     {.name = "game.save.loaded", .summary = "A save was read."},
+     {.name = "game.session.new_game", .summary = "A new game was begun."},
+     {.name = "game.quest.stage_changed", .summary = "A quest document's stage was set."},
+     {.name = "game.quest.started", .alias = "quests.started", .summary = "A quest left its first stage."},
+     {.name = "game.enemy_hit", .summary = "A monster was hit for damage."},
      }
 };
 
@@ -914,7 +923,7 @@ std::unique_ptr<Host> &g_host = *new std::unique_ptr<Host>();
 
 } // namespace
 
-void Load() {
+void Load(PrintSink print) {
     g_host.reset();
     const Clock::time_point start = Clock::now();
     std::size_t             found = 0;
@@ -929,7 +938,7 @@ void Load() {
             continue;
         }
         if (!g_host) {
-            g_host = std::make_unique<Host>();
+            g_host = std::make_unique<Host>(Limits{}, print);
             // The hooks' events reach the scripts through bridges added only while a script listens.
             g_host->Watch([host = g_host.get()](Event event, bool listened) { Bridge(*host, event, listened); });
         }
@@ -951,8 +960,15 @@ bool Listens(Event event) {
 }
 
 void Post(Event event, std::vector<Field> payload) {
-    if (g_host) {
+    if (!g_host || !g_host->Listens(event)) {
+        return;
+    }
+    // From the game's own code, which mustn't unwind for a script's sake: a post that fails (out of memory) loses this one event.
+    try {
+        payload.push_back({.name = "frame", .value = static_cast<std::int64_t>(app::GameFrameCount())});
         g_host->Post(event, std::move(payload));
+    } catch (const std::exception &error) {
+        std::println(stderr, "luau: {} lost: {}", kEvents[static_cast<std::size_t>(event)].name, error.what());
     }
 }
 

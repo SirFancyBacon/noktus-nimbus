@@ -11,6 +11,7 @@
 
 #include "editatra.hpp"
 #include "object.hpp"
+#include "script/bridges.hpp"
 
 namespace dc::game {
 
@@ -75,6 +76,9 @@ void CSaveData::AddNowTime(float add) {
 
     if (old_time < 8.5f && this->now_time >= 8.5) {
         this->AddDay(1);
+        if (script::Listens(script::Event::DayPassed)) {
+            script::PostDayPassed(this->GetDay());
+        }
     }
 
     if (this->now_time >= 12.0f) {
