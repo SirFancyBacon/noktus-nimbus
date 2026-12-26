@@ -34,6 +34,7 @@
 #include "dataread.hpp"
 #include "dataset.hpp"
 #include "debugfont.hpp"
+#include "dialog/hooks.hpp"
 #include "dialog/npc.hpp"
 #include "dialog/script_question.hpp"
 #include "dngstatusdata.hpp"
@@ -9554,13 +9555,58 @@ int           TalkMesNo;
 
 // The dialog framework is offered the conversation on its first tick.
 TalkDialog talk_dialog = TalkDialog::Retail;
+
+/**
+ * The talk's state as EdTalkModeInit found it, which a talk the vanilla:dialog.talk hook cancels puts back.
+ */
+struct TalkKept {
+    CNPCharacter *villager = nullptr;
+    int           character_info_id = 0;
+    int           camera = 0;
+    TalkModeState mode = TalkModeState::Select;
+    int           select = 0;
+    int           mes_make = 0;
+    int           mes_no = 0;
+    TalkDialog    dialog = TalkDialog::Retail;
+    int           npc_id = 0;
+    int           select_prompt = 0;
+};
+
+TalkKept KeepTalk() {
+    return {.villager = talk_villager__2,
+            .character_info_id = talk_chara_info_id,
+            .camera = talk_camera,
+            .mode = talk_mode,
+            .select = talk_select,
+            .mes_make = TalkMesMake,
+            .mes_no = TalkMesNo,
+            .dialog = talk_dialog,
+            .npc_id = EdEventInfo.talk_npc_id,
+            .select_prompt = EdEventInfo.talk_select_prompt};
+}
+
+void PutTalkBack(const TalkKept &kept) {
+    talk_villager__2 = kept.villager;
+    talk_chara_info_id = kept.character_info_id;
+    talk_camera = kept.camera;
+    talk_mode = kept.mode;
+    talk_select = kept.select;
+    TalkMesMake = kept.mes_make;
+    TalkMesNo = kept.mes_no;
+    talk_dialog = kept.dialog;
+    EdEventInfo.talk_npc_id = kept.npc_id;
+    EdEventInfo.talk_select_prompt = kept.select_prompt;
+}
 } // namespace
 
-int EdTalkModeInit(CNPCharacter *villager, int character_info_id) {
+int EdTalkModeInit(CNPCharacter *villager, int character_info_id, EdTalkStart start) {
     if (villager->villager_id < 0) {
         return 0;
     }
 
+    // vanilla:dialog.talk is asked below; the debug pad's talks aren't.
+    const bool     hooked = start != EdTalkStart::Debug && dialog::TalkHook().Active();
+    const TalkKept kept = hooked ? KeepTalk() : TalkKept{};
     talk_villager__2 = villager;
 
     if (character_info_id < 0) {
@@ -9585,6 +9631,30 @@ int EdTalkModeInit(CNPCharacter *villager, int character_info_id) {
     talk_select = 0;
     EdEventInfo.talk_npc_id = villager - EdVillager;
     EdEventInfo.talk_select_prompt = -1;
+
+    // After the talk camera's draw and before the talk program runs: a cancelled talk is as though the villager had nothing to
+    // say, and nothing of the program happens. A villager who speaks first is heard but not cancelled.
+    if (hooked) {
+        const int    slot = EdEventInfo.talk_npc_id;
+        dialog::Talk talk{.town = MapNo >= 0 && MapNo < TOWN_COUNT ? MapNo : -1,
+                          .interior = EdInteriorFlag != 0,
+                          .villager = talk_chara_info_id,
+                          .message_file = dialog::DialogNpcMessageFile(),
+                          .reason = start == EdTalkStart::SpeaksFirst ? dialog::TalkReason::AutoTalk : dialog::TalkReason::Talk,
+                          .program = start == EdTalkStart::SpeaksFirst ? EdVillagerInfo[slot].talk_event_no : 0x100};
+
+        if (!dialog::TalkGoesAhead(talk)) {
+            // The hold QuestHostTalkStarting set ends, as the talk's first tick would end it; the cancelled handlers then hear
+            // a talk wholly undone.
+            QuestHostTalkOpened();
+            PutTalkBack(kept);
+            dialog::TalkWasCancelled(talk);
+            return 0;
+        }
+
+        dialog::TalkStarted(talk);
+    }
+
     return 1;
 }
 
@@ -9647,6 +9717,23 @@ void EdCloseTalkMes() {
         line_pos.x = -1;
         line_pos.y = -1;
     }
+}
+
+/**
+ * The message a villager's line shows, after vanilla:dialog.talk_line's handlers: game_message unless they give another the
+ * window's message file has.
+ */
+int TalkLineShown(int game_message) {
+    const int              prompt = EdEventInfo.talk_select_prompt;
+    const dialog::TalkLine line{.town = MapNo >= 0 && MapNo < TOWN_COUNT ? MapNo : -1,
+                                .interior = EdInteriorFlag != 0,
+                                .villager = talk_chara_info_id,
+                                .message_file = dialog::DialogNpcMessageFile(),
+                                .prompt = prompt,
+                                .row = prompt < 0 ? -1 : talk_select,
+                                .game_message = game_message,
+                                .message = game_message};
+    return dialog::RunTalkLine(line, [](int message) { return ClsMesHasMessage(&EditMes1, message); });
 }
 } // namespace
 
@@ -9976,7 +10063,12 @@ int EdTalkMode(CCharacter *player, CCameraFollow *camera, int mode, int *selecti
             break;
         case TalkModeState::Message:
             if (TalkMesMake != 0) {
-                // The journal lists a villager's request once they have said it.
+                // vanilla:dialog.talk_line, once per line: the make sets TalkMesMake to 0. Prompts aren't asked.
+                if (dialog::TalkLineHook().Active()) {
+                    TalkMesNo = TalkLineShown(TalkMesNo);
+                }
+
+                // The journal lists a villager's request once they have said it: the line shown.
                 journal::NoteTalkLine(MapNo, EdNowTalkCharaInfoID(), TalkMesNo);
                 TalkMesMake = EditMes1.MakeMesWin(TalkMesNo);
             }

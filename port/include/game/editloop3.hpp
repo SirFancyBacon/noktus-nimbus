@@ -77,9 +77,19 @@ extern ED_EXCHANGE_INFO EdExchangeInfo;
 int EdSearchNearNPC(CCharacter *character, CNPCharacter *npcs, int count);
 
 /**
- * Starts a conversation with a villager, returning zero where it has nothing to say.
+ * Who starts a villager's talk, for the vanilla:dialog.talk hook (docs/HOOKS.md).
  */
-int EdTalkModeInit(CNPCharacter *villager, int character_info_id);
+enum class EdTalkStart {
+    Cross,       /**< Cross at the villager. */
+    SpeaksFirst, /**< The villager speaks first as the player walks near (their talk_event_no): heard, never cancelled. */
+    Debug,       /**< The debug pad: not asked of the hook. */
+};
+
+/**
+ * Starts a conversation with a villager, returning zero where it has nothing to say, or where the
+ * vanilla:dialog.talk hook cancels it, which puts the talk back as it was.
+ */
+int EdTalkModeInit(CNPCharacter *villager, int character_info_id, EdTalkStart start);
 
 /**
  * Resets the villager slots and loads each selected villager's character, or queues its read.

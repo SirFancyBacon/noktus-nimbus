@@ -83,13 +83,13 @@ hooks::Event<EventStart> &EventStartHook();
 /**
  * Whether a cancel is kept for a reason: not for what the story or the player's place needs (arrival, an interior's arrival or
  * leaving, a chained event, the Matataki request, town complete, a completed part, the map jump, a ladder, the hour, a fishing
- * menu).
+ * menu), nor for a villager speaking first (an auto talk, mostly the story's; as vanilla:dialog.talk refuses it).
  */
 bool CancelAllowed(EventReason reason);
 
 /**
  * Whether another program is kept for a reason: only for a door (another door's program) and the debug paths. Never for what
- * CancelAllowed refuses; nor for a talk (its program opens the talk the game has set up), an auto talk, a talk's choice or an
+ * CancelAllowed refuses; nor for a talk (its program opens the talk the game has set up), a talk's choice or an
  * item shown; nor for what's asked each frame the player stands there (the gate, a spot, ground), whose changed program would
  * start again the frame it ended, before the player could step away; nor for a place (its programs lie on the ground's
  * polygons, of which the game gathers only those around the player, so the others can't be offered) or the Georama menu.

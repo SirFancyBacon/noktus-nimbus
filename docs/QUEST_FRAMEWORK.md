@@ -171,7 +171,7 @@ steps when not, and the steps after it either way.
 | `{"give_item": "id", "then": [...], "else": [...]}` | A bag item, a weapon or an attachment (vanilla or a pack's); `else` where there is no room (the bag, the character's ten weapons, forty attachments). |
 | `{"take_item": "id", "then": [...], "else": [...]}`, `{"take_money": 100, ...}` | `else` where the player has none, or too little. |
 | `{"give_money": 100}` | |
-| `{"say_talk_line": 42, "or": "name"}` | A page of the NPC's own talk line, message 42 of the conversation's message file (villager k's lines start at 20 + 20k), with its codes and names as the game shows them; `or`, a text for a town whose file has no such line (left out: no page). |
+| `{"say_talk_line": 42, "or": "name"}` | A page of the NPC's own talk line, message 42 of the conversation's message file (villager k's lines start at 20 + 20k), with its codes and names as the game shows them; `or`, a text for a town whose file has no such line (left out: no page). The page is the quest's, in the framework's window, so `vanilla:dialog.talk_line` doesn't change it. |
 | `{"set_game_flag": 300}`, `{"clear_game_flag": 300}` | A game flag (0 to 8191), as the town scripts set them. The story reads them, and which it leaves unused isn't mapped: a quest's own state belongs in its variables (`set_var`), and a flag step is for changing the story's. |
 | `{"set_game_number": {"slot": 3, "value": 5}}`, `{"add_game_number": {"slot": 3, "value": 1}}` | One of the game's 32 numbers, as the flags (an add stops at the number's limits). |
 | `{"set_map_flag": {"map": 0, "flag": 12}}`, `{"clear_map_flag": ...}` | A map's flag (map 0 to 79, flag 1 to 511), the map now in play's live. |
@@ -306,8 +306,9 @@ The script's own handing out is held back (`Retail::MayorSupplies`): `EdTalkMode
 `QuestHostTalkStarting` before the script runs, and while the talk with the Mayor starts,
 `PlayerAllItemCheck` (the port's, in `port/src/game/menu_save.cpp`) answers that the player has those five
 items, so the script gives nothing and says his usual lines. The hold ends on the conversation's first
-tick in `EdTalkMode` (`QuestHostTalkOpened`), or as a handler of `vanilla:town.event_start` cancels the talk
-(docs/HOOKS.md), which then never opens.
+tick in `EdTalkMode` (`QuestHostTalkOpened`), or at once where a handler of `vanilla:dialog.talk`
+cancels the talk, or as a handler of `vanilla:town.event_start` cancels its program (docs/HOOKS.md); the talk then never
+opens.
 
 ---
 

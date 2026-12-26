@@ -160,9 +160,9 @@ EventStart InPlay(const EventAsk &ask, int program) {
 }
 
 // What a cancelled start leaves undone: a talk's hold on the Mayor's supplies, which its first tick would have released; an item
-// shown's item, which its program would have taken.
+// shown's item, which its program would have taken. A villager speaking first (auto_talk) isn't cancelled.
 void Undone(EventReason reason) {
-    if (reason == EventReason::Talk || reason == EventReason::AutoTalk) {
+    if (reason == EventReason::Talk) {
         quest::QuestHostTalkOpened();
     }
     if (reason == EventReason::ItemShown) {
@@ -206,7 +206,6 @@ hooks::Event<EventStart> &EventStartHook() {
 bool CancelAllowed(EventReason reason) {
     switch (reason) {
         case EventReason::Talk:
-        case EventReason::AutoTalk:
         case EventReason::TalkChoice:
         case EventReason::ItemShown:
         case EventReason::Gate:

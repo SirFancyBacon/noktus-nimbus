@@ -59,7 +59,9 @@ file.
 ```
 
 - A key is **the message file's key, a dot, and the message id**. The id is the number the game gives the
-  message, an s16 (`-32768` to `32767`); an id the disc's file does not have is added.
+  message, an s16 (`-32768` to `32767`); an id the disc's file does not have is added. A pack gives a
+  villager a line of its own this way, `gedit.e01.e01talk.5000` in each of its language files, which a
+  `vanilla:dialog.talk_line` rule then shows (docs/HOOKS.md).
 - The message file's key is the same in every language, so `fr_fr.json` and `de_de.json` have the same keys
   for the same messages and can be set side by side. It is the path the game loads with the language taken
   out, the `.mes` taken off and the slashes made dots:

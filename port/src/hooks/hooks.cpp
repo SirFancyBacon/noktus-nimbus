@@ -49,19 +49,24 @@ Json Fields(const std::vector<Field> &fields) {
     return out;
 }
 
-// A rule's match values: IDs or words, and tags (#namespace:name) as their members where the field's values may be tags.
+// A rule's match values: IDs or words, and tags (#namespace:name) as their members where the field's values may be tags; whole
+// numbers, written out, where the field is an ID-like number.
 std::set<std::string> MatchValues(const Hook &hook, const std::string &field, const Json &given, const std::string &where) {
     const Json list = given.is_array() ? given : Json::array({given});
     if (list.empty()) {
         throw std::runtime_error(std::format("{} matches nothing", where));
     }
+    const bool            whole = hook.TakesWholeNumbers(field);
     std::set<std::string> values;
     for (const Json &value : list) {
-        if (!value.is_string()) {
+        if (whole && !value.is_number_integer()) {
+            throw std::runtime_error(std::format("{} holds {}, which isn't a whole number", where, value.dump()));
+        }
+        if (!whole && !value.is_string()) {
             throw std::runtime_error(std::format("{} holds {}, which isn't a word, an ID or a #tag", where, value.dump()));
         }
-        const std::string &text = value.get_ref<const std::string &>();
-        if (tags::IsReference(value)) {
+        const std::string text = whole ? std::to_string(value.get<long long>()) : value.get<std::string>();
+        if (!whole && tags::IsReference(value)) {
             const std::optional<tags::Of> of = hook.TagsOf(field);
             if (!of) {
                 throw std::runtime_error(std::format("{}: {} takes no tags", where, field));
@@ -148,6 +153,10 @@ Rule ParseRule(const Json &document, std::string_view source, const std::string 
             throw std::runtime_error(std::format("{} must name the fields it changes", op));
         }
         for (const auto &[field, value] : found->items()) {
+            // An ID-like number is set to a whole number, as its match gives one (86.0 isn't one, though it's 86).
+            if (std::string_view(op) == "set" && hook->TakesWholeNumbers(field) && !value.is_number_integer()) {
+                throw std::runtime_error(std::format("set.{} must be a whole number", field));
+            }
             Rule::Change &change = changes[field];
             change.field = field;
             // set may give an ID, for a field that takes one (the hook checks which).

@@ -24,6 +24,12 @@ enum class DialogNpcState {
 void DialogNpcSetMessageFile(const char *path);
 
 /**
+ * The key DialogNpcSetMessageFile recorded (as gedit.e01.e01talk), the same in every language; empty where the town has no message
+ * file of its own.
+ */
+const std::string &DialogNpcMessageFile();
+
+/**
  * Offers the conversation with villager character_info_id of map map_no, opening on message mes_no:
  * true when the framework took it, which it does only where a provider adds a choice.
  */

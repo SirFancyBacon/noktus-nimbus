@@ -115,6 +115,27 @@ TEST(GameText, AnOverlayAnswersAWindowsSystemMessagesToo) {
     EXPECT_EQ(mes.GetTextLineDataTop_system(0x7F00), nullptr);
 }
 
+TEST(GameText, AWindowHasAMessageInItsOverlayOrItsOwnFile) {
+    GameTextFile own;
+    own.Set(20, "Hello");
+    GameTextFile overlay;
+    overlay.Set(0x7E00, "A pack's");
+
+    ClsMes mes;
+    ClsMes other;
+    mes.SetBuff(own.Data());
+    other.SetBuff(own.Data());
+    EXPECT_TRUE(ClsMesHasMessage(&mes, 20)) << "its own file";
+    EXPECT_FALSE(ClsMesHasMessage(&mes, 21));
+    EXPECT_FALSE(ClsMesHasMessage(&mes, 0x7E00));
+    ClsMesSetMessageOverlay(&mes, overlay.Data());
+    EXPECT_TRUE(ClsMesHasMessage(&mes, 0x7E00)) << "the messages laid over it";
+    EXPECT_TRUE(ClsMesHasMessage(&mes, 20));
+    EXPECT_FALSE(ClsMesHasMessage(&other, 0x7E00)) << "another window's overlay";
+    ClsMesSetMessageOverlay(nullptr, nullptr);
+    EXPECT_FALSE(ClsMesHasMessage(&mes, 0x7E00));
+}
+
 TEST(GameText, WindowCapacity) {
     GameText text;
     EXPECT_EQ(text.Set(std::string(MES_WIN_LINE_MAX - 1, 'A')), 0);

@@ -111,7 +111,8 @@ TEST(TownEventStart, EachReasonTakesACancelAndAChangeOrNot) {
         bool        change;
     };
 
-    // The owner's choices (roadmap E1, E3): the story and the player's place refuse both; talks may only be cancelled; what's asked
+    // The owner's choices (roadmap E1, E3, T1): the story and the player's place refuse both; talks may only be cancelled, and a
+    // villager speaking first (mostly the story's) not even that, as vanilla:dialog.talk refuses it; what's asked
     // each frame the player stands there may only be cancelled, as a changed program would start again the frame it ended; a door
     // may take only another door's program, and the debug paths any.
     const std::vector<Expected> table = {
@@ -119,7 +120,7 @@ TEST(TownEventStart, EachReasonTakesACancelAndAChangeOrNot) {
         {EventReason::InteriorArrival, false, false},
         {EventReason::LeaveInterior,   false, false},
         {EventReason::Talk,            true,  false},
-        {EventReason::AutoTalk,        true,  false},
+        {EventReason::AutoTalk,        false, false},
         {EventReason::TalkChoice,      true,  false},
         {EventReason::ItemShown,       true,  false},
         {EventReason::Hour,            false, false},
@@ -380,14 +381,19 @@ TEST(TownEventStart, ACancelledTalkReleasesTheMayorsHold) {
     const Cleared cleared;
     LoadTwoPrograms();
     town::EventStartHook().AddBefore([](town::EventStart &told) { told.cancelled = true; }, 0, "cancels");
-    for (const EventReason reason : {EventReason::Talk, EventReason::AutoTalk}) {
-        // The talk with Norune's Mayor holds his supplies back from his script until its first tick, which a cancel never brings.
-        quest::QuestHostTalkStarting(0, 13);
-        ASSERT_EQ(quest::QuestHostPlayerAllItemCheck(game::ITEM_BREAD), 1) << "held";
-        int program = 0x100;
-        EXPECT_FALSE(town::EventStartTakes({.reason = reason}, program));
-        EXPECT_EQ(quest::QuestHostPlayerAllItemCheck(game::ITEM_BREAD), 0) << "released";
-    }
+    // The talk with Norune's Mayor holds his supplies back from his script until its first tick, which a cancel never brings.
+    quest::QuestHostTalkStarting(0, 13);
+    ASSERT_EQ(quest::QuestHostPlayerAllItemCheck(game::ITEM_BREAD), 1) << "held";
+    int program = 0x100;
+    EXPECT_FALSE(town::EventStartTakes({.reason = EventReason::Talk}, program));
+    EXPECT_EQ(quest::QuestHostPlayerAllItemCheck(game::ITEM_BREAD), 0) << "released";
+
+    // A villager speaking first isn't cancelled: the program goes ahead, and the hold stays for its first tick to end.
+    quest::QuestHostTalkStarting(0, 13);
+    program = 0x100;
+    EXPECT_TRUE(town::EventStartTakes({.reason = EventReason::AutoTalk}, program));
+    EXPECT_EQ(quest::QuestHostPlayerAllItemCheck(game::ITEM_BREAD), 1) << "still held";
+    quest::QuestHostTalkOpened();
 }
 
 TEST(TownEventStart, EdEventInitTakesTheGamesPathForACancelAndOnlyTownsAskTheHook) {

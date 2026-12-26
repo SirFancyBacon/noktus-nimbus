@@ -73,6 +73,46 @@
       "summary": "What a hit on the active character does, after the game's formula and the landing's roll, before it's taken from HP and the reaction is chosen. A guarded hit comes with damage 0; the game keeps the damage whole, 0 to 32,767."
     },
     {
+      "cancellable": true,
+      "id": "vanilla:dialog.talk",
+      "input": {
+        "interior": "flag",
+        "message_file": "message_file",
+        "program": "number",
+        "reason": "talk_reason",
+        "town": "town",
+        "villager": "villager"
+      },
+      "kind": "event",
+      "output": {},
+      "phase": "simulation",
+      "rules": false,
+      "since": "1.0.0",
+      "summary": "A villager's talk about to start, before its program runs. Cancelled, the villager doesn't talk and nothing of the program happens; a villager who speaks first (auto_talk) can't be cancelled. After handlers hear it once it's let through."
+    },
+    {
+      "cancellable": false,
+      "id": "vanilla:dialog.talk_line",
+      "input": {
+        "game_message": "talk_message",
+        "interior": "flag",
+        "message": "talk_message",
+        "message_file": "message_file",
+        "prompt": "talk_prompt",
+        "row": "number",
+        "town": "town",
+        "villager": "villager"
+      },
+      "kind": "value",
+      "output": {
+        "message": "talk_message"
+      },
+      "phase": "simulation",
+      "rules": true,
+      "since": "1.0.0",
+      "summary": "A line a villager is about to say, after their talk program chose it, once per line shown (not a choice prompt): another message of the conversation's message file, which a pack adds its own to through its lang files. A message the file lacks leaves the game's."
+    },
+    {
       "cancellable": false,
       "id": "vanilla:dungeon.chest_fill",
       "input": {

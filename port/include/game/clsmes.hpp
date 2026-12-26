@@ -490,4 +490,10 @@ void ClsMesSetChoiceScroll(bool more_above, bool more_below);
  */
 void ClsMesSetMessageOverlay(const ClsMes *mes, short *file);
 
+/**
+ * Whether mes has message line of its own: in the messages laid over it (ClsMesSetMessageOverlay) or in its message file. Unlike
+ * GetTextLineDataTop, it doesn't count a custom item's description, which any file answers for 500 and the item's number.
+ */
+bool ClsMesHasMessage(const ClsMes *mes, int line);
+
 } // namespace dc::game

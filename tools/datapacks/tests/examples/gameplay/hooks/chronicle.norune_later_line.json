@@ -1,0 +1,9 @@
+{
+  "schema_version": 2,
+  "kind": "hook_rule",
+  "id": "chronicle:norune_later_line",
+  "hook": "vanilla:dialog.talk_line",
+  "if": { "town": "vanilla:norune", "villager": 3, "game_message": 80 },
+  "condition": { "party_member": "xiao" },
+  "set": { "message": 86 }
+}

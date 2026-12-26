@@ -31,6 +31,9 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 - Mods: a pack's rule can change what a hit on the player does: by character, monster (or a tag of monsters), a blow, a shot or
   anything else, the kind of hit, whether it was guarded and whether it takes half the HP (`vanilla:combat.player_damage`). A guarded
   hit can be given chip damage through the guard. The game's own roll for ailments and drained money stays as it was. docs/HOOKS.md.
+- Mods: a pack's rule can change what a villager says: another line of the town's message file, or one the pack adds in its language
+  files in every language it gives, by town, villager, the line the game would show and whether it answers a choice, and only while
+  a condition holds (`vanilla:dialog.talk_line`). The talk itself still happens as the game has it. docs/HOOKS.md.
 - Mods: a quest can count the monsters the player kills, of the species it names (or a tag of them), into its own numbers: its
   `monsters_killed` counter. docs/QUEST_FRAMEWORK.md.
 - Mods: a quest can count the items the player picks up from the world (off a dungeon floor, stolen from a monster, out of a

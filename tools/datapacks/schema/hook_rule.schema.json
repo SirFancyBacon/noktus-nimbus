@@ -24,6 +24,7 @@
       "enum": [
         "vanilla:combat.monster_damage",
         "vanilla:combat.player_damage",
+        "vanilla:dialog.talk_line",
         "vanilla:dungeon.chest_fill",
         "vanilla:dungeon.floor_generating",
         "vanilla:enemy.drops",
@@ -39,7 +40,7 @@
       "default": 0
     },
     "if": {
-      "description": "The hook's inputs a case must have: a value, or a list of them; items and species may be tags, and an item that may be none takes none.",
+      "description": "The hook's inputs a case must have: a value, or a list of them; items and species may be tags, an item that may be none takes none, and an ID-like number (a villager, a message) is a whole number.",
       "type": "object"
     },
     "condition": {
@@ -416,6 +417,171 @@
               "enum": [
                 "damage"
               ]
+            },
+            "additionalProperties": {
+              "type": "number"
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "hook": {
+            "const": "vanilla:dialog.talk_line"
+          }
+        },
+        "required": [
+          "hook"
+        ]
+      },
+      "then": {
+        "properties": {
+          "if": {
+            "type": "object",
+            "properties": {
+              "game_message": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32767
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 32767
+                    }
+                  }
+                ]
+              },
+              "message": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32767
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 32767
+                    }
+                  }
+                ]
+              },
+              "prompt": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "none",
+                      "choice",
+                      "shop",
+                      "event",
+                      "shops"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "enum": [
+                        "none",
+                        "choice",
+                        "shop",
+                        "event",
+                        "shops"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "town": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "vanilla:norune",
+                      "vanilla:matataki",
+                      "vanilla:queens",
+                      "vanilla:muska_lacka",
+                      "vanilla:yellow_drops"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "enum": [
+                        "vanilla:norune",
+                        "vanilla:matataki",
+                        "vanilla:queens",
+                        "vanilla:muska_lacka",
+                        "vanilla:yellow_drops"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "villager": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 15
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 15
+                    }
+                  }
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "set": {
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": {
+              "enum": [
+                "message"
+              ]
+            },
+            "properties": {
+              "message": {
+                "description": "A message of the conversation's message file, by its id: the disc's, or one a pack's lang files add.",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 32767
+              }
+            }
+          },
+          "multiply": {
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": {
+              "enum": []
+            },
+            "additionalProperties": {
+              "type": "number"
+            }
+          },
+          "add": {
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": {
+              "enum": []
             },
             "additionalProperties": {
               "type": "number"

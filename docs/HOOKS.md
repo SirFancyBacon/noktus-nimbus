@@ -41,6 +41,8 @@ one naming a value hook whose value is neither a number nor an ID (a shop's list
   item field that may hold no item takes `none`; an
   item ID nothing loaded has is said and left out, so a rule can name another pack's items, and one left with no value at all is
   refused. Numbers (a monster's `hp`, a roll) aren't matched on: they're for the game's own handlers and, once scripting is in, scripts.
+  An ID-like number is the exception (a villager, a message): it's matched as a whole number, or a list of them, in its range,
+  and a rule only sets it, to a whole number it may hold, never multiplying or adding to it.
 - **`condition`**: a condition in the quests' vocabulary (docs/DOCUMENTS.md, "Conditions"), checked each time the hook runs. (A
   `when` beside `kind` is every document's own: packs loaded, checked at start-up.)
 - **`set`, `multiply`, `add`**: the outputs it changes, applied in that order on what the rule before it left. An output that is
@@ -75,6 +77,8 @@ it came in. `tools/datapacks/hooks.json` is that file, kept in step by a test; t
 | `vanilla:enemy.spawn` | event, cancellable | a monster about to be placed on a dungeon floor: the floor's random monsters as it starts (`CMonstorUnit::ArrangementPos`), the back floor's and the new ones on coming back up, the debug menu's, and those a dungeon's program places (`_SET_MONSTOR_ID`); after the game has drawn its place and kind, before it takes its place; after handlers hear it once it stands on the floor | `dungeon`, `floor` (from 1), `side` (`front` or `back`), `source` (`floor`, `back_floor`, `floor_return`, `script`, `debug`), `slot` (the place it will take, 0 to 15), `species`, `drawn_species` (the game's), `event_flag` (the program its death runs; -1 none), `has_position` (whether the game gave one), `x`, `y`, `z`, `max_hp`, `defense`, `reward_exp`, `reward_money`, `can_cancel`, `can_change`, `can_move` (what the game allows, below), `remaining` (placements still to come in the same placing) | before: `species` (another of the floor's loaded kinds), `x`, `y`, `z` (where the game itself could place a monster), `max_hp` (1 to 1,000,000), `defense` and `reward_exp` (0 to 32,767), `reward_money` (0 to 65,535) |
 | `vanilla:item.pickup` | event, cancellable | an item about to come into the bag from the world: one lying on a dungeon floor, one stolen from a monster, a dungeon's treasure box, a town's item box; after the game's room check; after handlers hear it once it's in the bag | `source` (`floor`, `stolen`, `chest`, `town_box`), `item`, `count` (1; a town box's own count), `dungeon` (`none` in a town), `floor` (from 1; 0 in a town), `side` (`front` or `back`), `size` (a box's, `small` or `large`; `small` for the rest), `character` (`toan` to `osmond`), `roll` (a steal's, 0 to 99; -1 for the rest), `volume` (the attachment value the game rolled, 1 to 3, as after handlers hear it; -1 before and for an item that rolls none) | before: `item`, an item that fits (below); never none |
 | `vanilla:item.use` | event, cancellable | an item about to be used, once the game has found it would do something: on a character from the item menu (`ItemUseFunc`), Repair Powder or Powerup Powder on a weapon from the item menu, the weapon menu or a board, or eaten, drunk, thrown or a repair from a dungeon quick slot; after handlers hear it once its item is spent | `item`, `source` (`menu` or `quick_slot`), `action` (`use`, `eat`, `drink`, `repair`, `throw`, `level_up`), `character` (whom it's used on, a powder's weapon's owner, or who uses a quick slot: `toan` to `osmond`), `target` (`character` or `weapon`), `weapon` (the weapon, as it was before the use; `none` for the rest), `place` (`town` or `dungeon`) | none: before handlers may only cancel |
+| `vanilla:dialog.talk` | event, cancellable | a villager's talk about to start, as Cross is pressed at them or as they speak first (`EdTalkModeInit`), after the talk camera's draw and before the talk program runs; after handlers hear it once it's let through | `town` (`vanilla:norune` to `vanilla:yellow_drops`; inside a house, its town; none on another map with villagers), `interior` (inside a house), `villager` (0 to 15), `message_file` (the villagers' message file's key, as `gedit.e01.e01talk`), `reason` (`talk`, Cross at them; `auto_talk`, they speak first), `program` (256, or the villager's own for `auto_talk`) | before: none but the cancel (not for `auto_talk`) |
+| `vanilla:dialog.talk_line` | value | each line a villager says, as the game's window makes it (`EdTalkMode`), after their talk program chose it: a plain line, or the answer to a row of a choice; never a choice prompt | `town`, `interior`, `villager` (a whole number, 0 to 15), `message_file`, `prompt` (the talk's choice prompt: `none`, `choice`, `shop`, `event` or `shops`), `row` (the row chosen whose answer it is; -1 for a plain line), `game_message` (the message the game would show, a whole number), `message` | `message`, a message of the conversation's message file (below) |
 | `vanilla:item.use_amount` | value | each amount an item gives as it's used on a character from the item menu (`ItemUseFunc`) or eaten or drunk from a dungeon quick slot (`usedActiveItem`), after the game's amount and before it's applied | `item` (its ID, or a tag), `source` (`menu` or `quick_slot`), `effect` (`heal`, `water`, `max_hp`, `max_water`, `defense`, `bag`), `character` (`toan` to `osmond`), `now` (what it adds to, before), `most` (the game's cap on the result; -1 none), `roll` (the favourite food's draw; -1 for the rest), `amount` | `amount`, rounded, of the game's sign and range (below) |
 | `vanilla:world.map_jump` | event, cancellable by reason | the game moving to another map, where it asks for it while the old area still runs: a town's Move menu, a town edge's world map, a dungeon gate, an event program's jump, an escape, a game over, the floor select's Leave, a load, the title's screens, a language change, the developer's jumps; after handlers hear it once it's taken (`GameFollowMapJump`), the old area gone and the new one not yet loaded | `from`, `to` (retail's map numbers, below), `event` (the program the arrival runs; -1 the map's own start), `reason` (`world_map`, `dungeon_gate`, `event`, `escape`, `leave_dungeon`, `game_over`, `load`, `title`, `reload`, `developer`, `other`), `can_cancel`, `can_change` | before: `to`, where the reason lets it (below) |
 | `vanilla:town.event_start` | event, cancellable | a town's or an interior's event program about to start (`EdEventInit`, from the town's and the interior's take), after the script is loaded and before the program's first tick; after handlers hear it once that tick has run | `map` (the map's number), `town` (`vanilla:norune` to `vanilla:yellow_drops`, or none for another map), `interior` (its name, or none), `script` (`map` or `system`), `reason` (below), `program`, `villager` (the villager talked to, for the talks; -1 for the rest), `item` (the item shown, for `item_shown`; none for the rest), `can_cancel`, `can_change` (what the reason takes), `outcome` (after handlers: `running`, `ended`, `missing`) | before: `program`, for a door another door's program, for the debug paths any the map's script has (below) |
@@ -338,7 +342,7 @@ a change of whatever kind, leaves the game's own and is said once a session for 
 | `interior_arrival` | entering an interior: its start program, else 128 | no | no |
 | `leave_interior` | back in the town: the program the interior's own program named | no | no |
 | `talk` | Cross by a villager: 0x100, which ends at once and opens the talk | yes | no |
-| `auto_talk` | a villager's own talk program, asked each frame the player is near (the map script's `TALK_EVENT`) | yes | no |
+| `auto_talk` | a villager speaking first: their own talk program, asked each frame the player is near (the map script's `TALK_EVENT`); mostly the story's, so, as `dialog.talk` refuses it, never cancelled | no | no |
 | `talk_choice` | the program a talk's choice runs | yes | no |
 | `item_shown` | a quest showing an item received as a talk ends (the port's item-get program) | yes | no |
 | `hour` | the hour turning: 0x84, which draws the day's text and sets the villagers out again (a change would skip that as a cancel would) | no | no |
@@ -371,14 +375,38 @@ decision is the handlers' as they were on that first frame: while any handler re
 asking holds changes nothing until the asking ends. With none left the hook isn't asked, and the game's own path runs from
 the next frame, a held cancel with it.
 
-A cancelled talk or auto talk releases the Mayor's hold on his supplies, as the talk's first tick would have
-(docs/QUEST_FRAMEWORK.md, section 7); a cancelled `item_shown` forgets its item. A cancelled auto talk is asked again each
-frame the player stays near, and the game sets the talk up again each time, drawing the talk camera's random number where
-the villager's `event_status` asks for one, as it does before every auto talk. A program's own random draws (`_GET_RANDOM`)
+A cancelled talk releases the Mayor's hold on his supplies, as the talk's first tick would have (docs/QUEST_FRAMEWORK.md,
+section 7); a cancelled `item_shown` forgets its item. A program's own random draws (`_GET_RANDOM`)
 come after the hook, so a cancel or a change changes the draws after it. Programs the dungeon runs (its system programs,
-through the same start) don't reach it. While a spot or an auto talk is asked, cancelled or not, Cross talks to no one and
+through the same start) don't reach it. While a spot (cancelled or not) or an auto talk is asked, Cross talks to no one and
 starts no place's program, as while the game runs them. A handler shouldn't ask for another program, jump maps or run script
 code itself: a program asked for while the hook runs is dropped as the take clears its requests. Jeffie's API's
 `native.event.run` override runs before a scene's program with its number and may skip it (`handled`); here it's an event,
 not an override, carrying the reason, script, interior, villager and item, refusing a cancel for the story's reasons, and
 changing a program only for another of the same script, never script code in its place.
+
+`dialog.talk` notes: a cancelled talk is as though the villager had nothing to say: the game stays in walk mode, the talk
+program never runs, so no flag is set, no item given and no talk state of the save moved on, and the talk is put back as it was
+before it was asked (the villager talked to, the choice prompt; a quest's hold on the Mayor's supplies ends) before the
+cancelled handlers hear it. The talk camera's draw comes first, as the game makes it, and stays. A villager who speaks first
+(`auto_talk`: the player walks near one whose talk a story program has set) mostly tells the story, so before handlers hear it
+but can't cancel it; nor is it asked again each frame. A Cross talk cancelled waits for the next press. The debug pad's talks
+aren't asked. After handlers hear a talk let through, which may still not open a window: the program asked may run an event
+instead, and an event already asked for keeps the game from taking it, as it always has.
+
+`dialog.talk_line` notes: asked once for each line the game's window makes, a plain line or the answer to a row of a choice, or,
+where the framework took the talk, once "Talk" hands it back and the game shows its line from the start. A choice prompt isn't
+asked, so its rows stay tied to their answers, and a row that opens a shop or runs an event shows no line and isn't asked
+either. A quest's pages (`say_talk_line`, the framework's own window) aren't the villager's script and don't reach it. A message
+is kept only where the window's message file has it: a message of the disc's file (any villager's line in that town, inside a
+house too, as the house shows the town's file), or one a pack's lang files add to it (docs/LOCALIZATION.md, "Format": an id the
+disc's file doesn't have is added), in every language the pack gives; otherwise the game's line stays, and the log says so. A
+pack's own line is then a key such as `gedit.e01.e01talk.5000` in each of its `lang/<language>.json` files; a town's file is
+read into room sized for the disc's, so a pack's lines must fit what's left of it, or the whole file stays the disc's and the
+game's line is shown (docs/LOCALIZATION.md, "Limits"). The talk program has run before the line is shown: whatever it did (a
+flag set, an item given, the villager's talk state moved on) happens whatever line a handler gives, so a hook changes the words,
+not the story. The journal notes the line shown: a villager's request is heard once its line is shown, wherever a handler puts
+it. Each line made draws random numbers for its bubble's wobble, 64 or 128 by the bubble's shape (none for some), which the
+line's text sets; a line a handler gives in another shape draws a different number of them, and one the same as the message the
+window last made isn't made again and draws none, so the random numbers after it follow the handlers. With no handler they're
+the game's. A line can't be skipped: cancel the talk instead.

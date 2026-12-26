@@ -616,7 +616,7 @@ void DM_Main() {
             }
 
             if (GamePad.On(PAD_CROSS)) {
-                EdTalkModeInit(EdVillager, talk_chara);
+                EdTalkModeInit(EdVillager, talk_chara, EdTalkStart::Debug);
                 EdDebugRunEventNo = 256;
             }
 

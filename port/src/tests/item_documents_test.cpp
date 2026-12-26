@@ -1421,6 +1421,12 @@ TEST_F(ItemDocuments, ACustomItemsNameAndDescriptionAnswerTheGamesLookups) {
     mes.SetBuff(menu.Data());
     EXPECT_EQ(mes.GetTextLineDataTop(number + 500 + 1), nullptr);
     EXPECT_EQ(text::GameTextDecode(item::CustomMessage(number + 500, false)), "Une canne.");
+    // Any window's lookup answers the custom item's description; it isn't a message of the window's file (vanilla:dialog.talk_line).
+    ClsMes talk;
+    talk.SetBuff(system.Data());
+    EXPECT_NE(talk.GetTextLineDataTop(number + 500), nullptr);
+    EXPECT_FALSE(ClsMesHasMessage(&talk, number + 500));
+    EXPECT_TRUE(ClsMesHasMessage(&mes, number + 500)) << "the file's own";
     LanguageCode = 4; // de_de, which the item has no text for
     EXPECT_EQ(text::GameTextDecode(mes.GetTextLineDataTop_system(number + 100)), "Rod");
     EXPECT_EQ(mes.GetTextLineDataTop_system(number + 101), nullptr);

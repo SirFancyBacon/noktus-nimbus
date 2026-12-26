@@ -60,6 +60,13 @@ file statics). The copies are retail's, with one addition in `EdTalkMode`:
    choice prompts, shops and events.
 6. "Never mind", or Circle on the first page, ends the conversation as retail's Circle does.
 
+Two hooks (docs/HOOKS.md) sit on either side of this. `vanilla:dialog.talk` is asked at the end of
+`EdTalkModeInit`, before the talk script runs, and may cancel a talk begun with Cross; the callers
+say why it starts (`EdTalkStart`: Cross, a villager who speaks first, the debug pad, which isn't
+asked). `vanilla:dialog.talk_line` is asked where retail's window makes each of the villager's lines,
+after the framework has declined or handed the talk back with "Talk", so the framework's pages never
+reach it; its message is checked against the window's file with `ClsMesHasMessage` (`clsmes.hpp`).
+
 The mouse works the window as the menus' does (`DialogNpcMouseUpdate`, from `MenuMouseUpdate` in
 `menu_mouse.cpp`): the hand follows the pointer and a choice it hovers is selected, the left button
 takes it (or turns a page of text), the right button backs out and the wheel moves the hand. Each is

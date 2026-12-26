@@ -322,6 +322,10 @@ void DialogNpcSetMessageFile(const char *path) {
     g_message_file_key = path != nullptr && path[0] != '\0' ? LocalizeMessageKey(path) : std::string();
 }
 
+const std::string &DialogNpcMessageFile() {
+    return g_message_file_key;
+}
+
 bool DialogNpcOpen(int map_no, int character_info_id, int mes_no) {
     Setup();
     NpcContext ctx;

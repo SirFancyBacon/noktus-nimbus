@@ -2100,7 +2100,8 @@ add(gameplay(
 # ---- hook rules (port/src/hooks/hooks.cpp, docs/HOOKS.md), from the hooks' declarations (darkcloud --dump-hooks) ----
 
 HOOKS = json.loads((HERE / "hooks.json").read_text())["hooks"]
-# How a rule's if names each kind of input; numbers aren't matched on.
+# How a rule's if names each kind of input; numbers aren't matched on, but for ID-like ones, given as whole numbers
+# (hooks::FieldAccess::whole_number).
 HOOK_MATCH = {
     "character": {"enum": ["toan", "xiao", "goro", "ruby", "ungaga", "osmond", "item"]},
     # A party member alone, where no thrown item stands for one (item/hooks.cpp).
@@ -2126,12 +2127,20 @@ HOOK_MATCH = {
     "hit_kind": {"enum": ["knockdown", "flinch", "brief"]},
     "guard": {"enum": ["open", "guarded"]},
     "damage_formula": {"enum": ["defense", "half"]},
+    # A villager's talk: the town with villagers, the villager by number, the talk's choice prompt and a message by its id
+    # (dialog/hooks.cpp).
+    "town": {"enum": TOWN_IDS[:5]},
+    "villager": {"type": "integer", "minimum": 0, "maximum": 15},
+    "talk_prompt": {"enum": ["none", "choice", "shop", "event", "shops"]},
+    "talk_message": {"type": "integer", "minimum": 0, "maximum": 32767},
 }
 # What set gives each kind of output; multiply and add take only numbers (hooks::Point::Compile).
 HOOK_SET = {
     "number": {"type": "number"},
     "item_or_none": {"description": "An item's ID, or none.", "anyOf": [{"$ref": "#/$defs/item_id"}, {"const": "none"}]},
     "item": {"description": "An item's ID.", "$ref": "#/$defs/item_id"},
+    "talk_message": {"description": "A message of the conversation's message file, by its id: the disc's, or one a pack's lang files add.",
+                     "type": "integer", "minimum": 0, "maximum": 32767},
 }
 HOOK_DEFS = {
     **WORLD_DEFS,
@@ -2157,7 +2166,7 @@ add(gameplay(
     {"id": {"$ref": "#/$defs/custom_id", "description": "The rule's ID, in the pack's namespace."},
      "hook": {"description": "Which value hook (tools/datapacks/hooks.json, darkcloud --dump-hooks); an event, or a hook of a list, takes no rules.", "enum": [hook["id"] for hook in VALUE_HOOKS]},
      "priority": {"description": "Higher runs first; 0 if left out.", "type": "integer", "minimum": -1000, "maximum": 1000, "default": 0},
-     "if": {"description": "The hook's inputs a case must have: a value, or a list of them; items and species may be tags, and an item that may be none takes none.", "type": "object"},
+     "if": {"description": "The hook's inputs a case must have: a value, or a list of them; items and species may be tags, an item that may be none takes none, and an ID-like number (a villager, a message) is a whole number.", "type": "object"},
      "condition": {"$ref": "#/$defs/world_condition", "description": "Holds each time the hook runs (quest::ParseWorldCondition); the document's own when is packs loaded, at start-up."},
      "set": {"$ref": "#/$defs/change"},
      "multiply": {"$ref": "#/$defs/change"},

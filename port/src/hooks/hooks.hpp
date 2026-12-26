@@ -1,16 +1,19 @@
 #pragma once
 
 #include <algorithm>
+#include <charconv>
 #include <cmath>
 #include <cstddef>
 #include <exception>
 #include <filesystem>
+#include <format>
 #include <functional>
 #include <optional>
 #include <set>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -133,6 +136,12 @@ public:
      */
     [[nodiscard]] virtual Fit CheckValue(std::string_view field, const std::string &value) const = 0;
 
+    /**
+     * Whether a field is an ID-like number (FieldAccess::whole_number): a rule gives it as whole numbers, in its match and its set,
+     * rather than words, IDs or tags.
+     */
+    [[nodiscard]] virtual bool TakesWholeNumbers(std::string_view field) const = 0;
+
 private:
     Declaration declaration_;
 };
@@ -170,6 +179,9 @@ struct FieldAccess {
     std::function<double(const Context &)>      number; /**< For a change; empty when the field can't be changed. */
     std::function<void(Context &, double)>      set;
     std::function<void(Context &, const std::string &)> set_id; /**< For a field set to an ID (fits says which suit); empty otherwise. */
+    /** An ID-like number (a villager, a message): a rule's match gives whole numbers, compared with text (the number written out), and
+        a rule only sets it, to a whole number fits takes. */
+    bool whole_number = false;
 };
 
 /**
@@ -186,6 +198,31 @@ template <class Context, class Number>
 FieldAccess<Context> NumberField(std::string name, Number Context::*member) {
     FieldAccess<Context> access{
         .field = {.name = std::move(name), .type = "number"}
+    };
+    access.number = [member](const Context &context) { return static_cast<double>(context.*member); };
+    return access;
+}
+
+/**
+ * An ID-like number read from a context's member (a villager, a message; FieldAccess::whole_number): a rule matches it by whole numbers
+ * from least to most. One a hook lets a rule change adds its set. Its type is its own, never "number", which rules don't match: the
+ * schemas' HOOK_MATCH (tools/datapacks/build_schemas.py) says how a rule writes each type. Throws std::logic_error for "number".
+ */
+template <class Context>
+FieldAccess<Context> WholeNumberField(std::string name, std::string type, int Context::*member, int least, int most) {
+    if (type == "number") {
+        throw std::logic_error(name + ": a whole-number field needs a type of its own, which the schemas' HOOK_MATCH names");
+    }
+    FieldAccess<Context> access{
+        .field = {.name = std::move(name), .type = std::move(type)},
+        .whole_number = true
+    };
+    access.text = [member](const Context &context) { return std::to_string(context.*member); };
+    access.fits = [least, most](const std::string &value) {
+        long long   number = 0;
+        const char *end = value.data() + value.size();
+        const auto [at, error] = std::from_chars(value.data(), end, number);
+        return error == std::errc() && at == end && number >= least && number <= most ? Fit::Fits : Fit::Wrong;
     };
     access.number = [member](const Context &context) { return static_cast<double>(context.*member); };
     return access;
@@ -336,6 +373,11 @@ public:
         return access == nullptr || !access->fits ? Fit::Fits : access->fits(value);
     }
 
+    [[nodiscard]] bool TakesWholeNumbers(std::string_view field) const override {
+        const FieldAccess<Context> *access = Access(field);
+        return access != nullptr && access->whole_number;
+    }
+
     void CheckRule(const Rule &rule) const override { (void) Compile(rule); }
 
     [[nodiscard]] bool TakesRules() const override {
@@ -392,6 +434,17 @@ private:
                 }
             } else if (change.set_id) {
                 throw std::runtime_error(change.field + " takes a number, not " + *change.set_id);
+            } else if (access->whole_number) {
+                // An ID-like number is only set, to a whole number the field holds: scaled or added to, it would name something else.
+                if (!change.set || change.multiply || change.add) {
+                    throw std::runtime_error(change.field + " takes a whole number to set, not to multiply or add to");
+                }
+                constexpr double kMostWhole = 1e15; // well within a long long, so the number is written out safely
+                const double     number = *change.set;
+                if (std::trunc(number) != number || std::abs(number) > kMostWhole ||
+                    (access->fits && access->fits(std::to_string(static_cast<long long>(number))) != Fit::Fits)) {
+                    throw std::runtime_error(std::format("{} is not a value {} holds", number, change.field));
+                }
             }
             changes.push_back({access, change});
         }
@@ -507,6 +560,8 @@ public:
     [[nodiscard]] std::optional<tags::Of> TagsOf(std::string_view /*field*/) const override { return std::nullopt; }
 
     [[nodiscard]] Fit CheckValue(std::string_view /*field*/, const std::string & /*value*/) const override { return Fit::Fits; }
+
+    [[nodiscard]] bool TakesWholeNumbers(std::string_view /*field*/) const override { return false; }
 
 private:
     Handlers<Context &>       before_;

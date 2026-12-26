@@ -3483,4 +3483,12 @@ void ClsMesSetMessageOverlay(const ClsMes *mes, short *file) {
     g_overlay_file = g_overlay_mes != nullptr ? file : nullptr;
 }
 
+bool ClsMesHasMessage(const ClsMes *mes, int line) {
+    if (mes == g_overlay_mes && FindMessage(g_overlay_file, line) != nullptr) {
+        return true;
+    }
+
+    return mes->buff != nullptr && FindMessage(mes->buff, line) != nullptr;
+}
+
 } // namespace dc::game

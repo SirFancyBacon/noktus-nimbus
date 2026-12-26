@@ -1999,7 +1999,7 @@ void EdMoveChara() {
             near_villager = -1;
         }
 
-        if (acted == 0 && (viewMode == 0 || interior != 0) && near_villager >= 0 && EdVillagerInfo[near_villager].talk_event_no > 0 && EdVillagerInfo[near_villager].talk_event_level != 0 && EdTalkModeInit(&EdVillager[near_villager], -1) != 0) {
+        if (acted == 0 && (viewMode == 0 || interior != 0) && near_villager >= 0 && EdVillagerInfo[near_villager].talk_event_no > 0 && EdVillagerInfo[near_villager].talk_event_level != 0 && EdTalkModeInit(&EdVillager[near_villager], -1, EdTalkStart::SpeaksFirst) != 0) {
             event_no = EdVillagerInfo[near_villager].talk_event_no;
             reason = town::EventReason::AutoTalk;
             acted = true;
@@ -2007,7 +2007,7 @@ void EdMoveChara() {
 
         if (acted == 0 && PadDown(0x40) != 0 && (viewMode == 0 || interior != 0) && key_lock == 0) {
             if (near_villager >= 0) {
-                if (EdTalkModeInit(&EdVillager[near_villager], -1) != 0) {
+                if (EdTalkModeInit(&EdVillager[near_villager], -1, EdTalkStart::Cross) != 0) {
                     event_no = 0x100;
                     reason = town::EventReason::Talk;
                     acted = true;
