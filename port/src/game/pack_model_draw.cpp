@@ -774,7 +774,7 @@ std::optional<FrameMesh> LoneMesh(const void *block) {
 }
 
 void Attach(const data::pack_models::Identity &identity, CFrameVu1 *frames, std::span<const std::string> names,
-            std::span<const std::vector<const void *>> blocks, std::span<const Matrix> rest_frames) {
+            std::span<const std::vector<const void *>> blocks, std::span<const Matrix> rest_frames, bool whole) {
     const std::shared_ptr<const Model> model = data::pack_models::Find(identity, names);
     if (!model || frames == nullptr) {
         return;
@@ -802,6 +802,11 @@ void Attach(const data::pack_models::Identity &identity, CFrameVu1 *frames, std:
         const std::optional<std::size_t> frame = model->nodes[mesh.node].frame;
         const bool                       own = frame && *frame < blocks.size() && !blocks[*frame].empty();
         const Kind kind = mesh.skin ? Kind::Skinned : (own ? Kind::Rigid : Kind::Carried);
+        if (kind == Kind::Carried && !whole) {
+            // Said, as the frame it was meant for (a node misnamed?) now keeps the game's mesh beside it, and the first frame loses its own.
+            std::println(stderr, "datapacks: {}: the mesh on {} sits on no frame of the model's that has a mesh: drawn with {}, in its place", model->file,
+                         model->nodes[mesh.node].name, names[root]);
+        }
         replacements[own ? *frame : root]->pieces.push_back(Build(*model, m, kind, rest, *pictures, frames, blocks.size(), false, rest_frames));
         if (own) {
             if (kind == Kind::Rigid) {
@@ -811,7 +816,19 @@ void Attach(const data::pack_models::Identity &identity, CFrameVu1 *frames, std:
             }
         }
     }
+    // Only the frames the pack's model names are its own (data::pack_models::NamedFrames), and the one that carries its meshes on no
+    // frame; any other keeps the game's own mesh.
+    const std::vector<bool> named = data::pack_models::NamedFrames(*model, blocks.size());
     for (std::size_t f = 0; f < blocks.size(); f++) {
+        if (blocks[f].empty()) {
+            continue;
+        }
+        if (!data::pack_models::ReplacesFrame(named[f], !replacements[f]->pieces.empty(), whole)) {
+            if (Tracing()) {
+                std::println(stderr, "pack models: {} frame {}: not named, the game's own", model->file, names[f]);
+            }
+            continue;
+        }
         std::size_t found = 0;
         for (const void *block : blocks[f]) {
             if (render::Draw3DVisual *visual = render::Draw3DFindVisual(block)) {
@@ -819,7 +836,7 @@ void Attach(const data::pack_models::Identity &identity, CFrameVu1 *frames, std:
                 found++;
             }
         }
-        if (Tracing() && !blocks[f].empty()) {
+        if (Tracing()) {
             std::println(stderr, "pack models: {} frame {}: {} pieces on {} of {} blocks", model->file, names[f], replacements[f]->pieces.size(), found,
                          blocks[f].size());
         }

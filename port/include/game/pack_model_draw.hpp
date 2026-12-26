@@ -36,9 +36,11 @@ namespace pack_model_draw {
  * Gives a model's frames its pack's model to draw in their place, if a pack holds one: `identity` worked out from the MDS before the
  * frames were made, `names` the MDS's own frame names, `blocks` each frame's built blocks (none for a frame without a mesh, or skipped),
  * `rest` each frame's place at rest in the model, as the MDS holds them (for meshes bound at the game's rest, BindAtGameRest).
+ * The pack's model replaces only the frames it names (data::pack_models::ReplacesFrame); `whole` makes every frame with a mesh its
+ * own, named or not, as a custom item's model is on whatever model it's drawn in place of.
  */
 void Attach(const data::pack_models::Identity &identity, CFrameVu1 *frames, std::span<const std::string> names,
-            std::span<const std::vector<const void *>> blocks, std::span<const data::pack_models::Matrix> rest);
+            std::span<const std::vector<const void *>> blocks, std::span<const data::pack_models::Matrix> rest, bool whole = false);
 
 /** A skinned mesh bound at the game's rest: where its vertices go in the model, and each of its skin's joints' inverse bind there. */
 struct GameRestBind {

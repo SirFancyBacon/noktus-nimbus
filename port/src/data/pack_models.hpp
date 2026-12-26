@@ -154,6 +154,19 @@ std::shared_ptr<const Model> Read(std::span<const std::uint8_t> file, std::strin
  */
 std::shared_ptr<const Model> Find(const Identity &identity, std::span<const std::string> frames);
 
+/**
+ * Which of the game's model's `frames` frames a pack's model names: those a node of it is, with a mesh or without. A pack's model
+ * replaces only the frames it names (a node without a mesh names its frame to draw nothing there); every other frame keeps the game's
+ * own mesh, so a pack's house needn't hold the ground it stands on (the owner's, 2026-12-25).
+ */
+std::vector<bool> NamedFrames(const Model &model, std::size_t frames);
+
+/**
+ * Whether a frame with a mesh is the pack's to draw: one the pack's model names, one that carries the pack's meshes (the model's
+ * first frame with a mesh carries those that sit on no frame), or any at all where the pack's model stands for the `whole` model.
+ */
+constexpr bool ReplacesFrame(bool named, bool carries, bool whole) { return whole || named || carries; }
+
 /** A model a pack holds a file for: its bundle and scene, and the file (the highest-priority pack's at any path of its bytes, as Find reads). */
 struct Packed {
     std::string bundle;

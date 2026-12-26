@@ -510,6 +510,15 @@ shadow models stay the game's; the pack's model is drawn on them.
   and then in the file's order; one more than there are frames of its name takes the outermost, and a shear helper takes the frame of
   the node of its name it lies under. Blender's renaming of the second of a name (`w10.001`, `w10.rotation.001`) is read as the name.
   Before, every node of the name took the first frame, and the hammer drew upside down.
+- **Only the frames it names** (the owner's, 2026-12-25; `data::pack_models::NamedFrames`). A pack's model replaces the frames a node
+  of it is, and every other frame keeps the game's own mesh: a remade house needn't hold the mound it stands on, nor the cards the
+  fences and shrubs stand in for. A node with no mesh names its frame too, and that frame then draws nothing: keep an empty of the
+  frame's name to take a part away. An exported model names every frame, so it is the whole model's as before. (Before, a frame the
+  file gave no mesh drew nothing whether named or not.) The model's first frame with a mesh is the pack's as well wherever it carries
+  a mesh that sits on no frame (below), and the log says so: name the mesh's node as the frame it stands for, or that frame keeps the
+  game's mesh beside the pack's and the first frame loses its own. Where the game's model has two frames of one name, a file with one
+  node of it names the outer alone. A custom item's model (docs/ITEM_FRAMEWORK.md, "Custom models") is still the whole of the model
+  it's drawn in place of: its base's other parts don't show through it.
 - **Drawing** (`game/pack_model_draw.hpp`). A mesh on a node named as a frame with a mesh of its own draws as that frame does, shown and
   hidden with it; a skinned one is posed from the frames its joints are, each joint the drawing frame's world inverted times the joint
   frame's world, Noktus applying the pack's inverse binds. A skin's joints may come in any order glTF allows: where one comes

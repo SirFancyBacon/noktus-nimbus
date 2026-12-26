@@ -774,6 +774,16 @@ std::shared_ptr<const Model> FindUnlocked(const Identity &identity, std::span<co
 
 } // namespace
 
+std::vector<bool> NamedFrames(const Model &model, std::size_t frames) {
+    std::vector<bool> named(frames, false);
+    for (const Node &node : model.nodes) {
+        if (node.frame && *node.frame < frames) {
+            named[*node.frame] = true;
+        }
+    }
+    return named;
+}
+
 std::shared_ptr<const Model> Find(const Identity &identity, std::span<const std::string> frames) {
     const std::scoped_lock guard(lock);
     Fresh();

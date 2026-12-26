@@ -811,7 +811,8 @@ CFrameVu1 *LoadMDSFile(u_int *data, CDataAlloc2<1> *alloc, int attr, char **doub
     if (pack_identity) {
         const bool item_model = data::pack_models::ScopedItemModel().has_value();
         if (!item_model || FitsItsHost(*pack_identity, pack_names, scene->alias)) {
-            pack_model_draw::Attach(*pack_identity, frames, pack_names, pack_blocks, worlds);
+            // A custom item's model stands for the whole of whatever model it's drawn in place of (its base's hand model, or the chest's).
+            pack_model_draw::Attach(*pack_identity, frames, pack_names, pack_blocks, worlds, item_model);
         }
         if (item_model && FitsItsHost(*pack_identity, pack_names, scene->alias)) {
             MoveGameplayPoints(*pack_identity, frames, pack_names);

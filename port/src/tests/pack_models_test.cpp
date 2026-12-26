@@ -539,6 +539,24 @@ TEST(PackModels, AModelIsReadAgainstTheFrames) {
     EXPECT_FALSE(model->materials[0].look.coded);
 }
 
+// A pack's model replaces only the frames it names: a third frame of the game's model, which no node of the fixture is, stays the game's.
+TEST(PackModels, OnlyTheFramesItNamesAreItsOwn) {
+    std::string why;
+    const auto  model = Fixture().Read(why);
+    ASSERT_NE(model, nullptr) << why;
+    EXPECT_EQ(dc::data::pack_models::NamedFrames(*model, 3), (std::vector<bool>{true, true, false}));
+    EXPECT_EQ(dc::data::pack_models::NamedFrames(*model, 1), (std::vector<bool>{true})) << "a frame past the model's isn't counted";
+    const auto helped = Fixture("head.rotation").Read(why);
+    ASSERT_NE(helped, nullptr) << why;
+    EXPECT_EQ(dc::data::pack_models::NamedFrames(*helped, 2), (std::vector<bool>{true, true})) << "a shear helper names its frame";
+
+    using dc::data::pack_models::ReplacesFrame;
+    EXPECT_TRUE(ReplacesFrame(true, false, false)) << "named, with a mesh or as an empty that takes the part away";
+    EXPECT_FALSE(ReplacesFrame(false, false, false)) << "not named: the game's own mesh stays";
+    EXPECT_TRUE(ReplacesFrame(false, true, false)) << "the frame that carries the pack's meshes on no frame";
+    EXPECT_TRUE(ReplacesFrame(false, false, true)) << "a custom item's model is the whole model's";
+}
+
 // The converter's shear helper ("<frame>.rotation", which carries a frame's turn, mesh and skin under it) stands for its frame; a func_
 // object, which the game never places, is no frame.
 TEST(PackModels, AShearHelperIsItsFrame) {
