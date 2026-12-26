@@ -98,7 +98,11 @@ A plant wholly off the screen isn't drawn there (docs/PERFORMANCE.md, "Plants of
   * **Tangent-Space Normal Map** (for surface detail; +Y up, glTF's convention).
   * **One material picture for occlusion, roughness and thickness:** red ambient occlusion, green roughness, **blue the leaf's thickness**
     for foliage (how little light passes through it), as both the material's `occlusionTexture` and its `metallicRoughnessTexture`.
-    **`metallicFactor` 0**: Noktus draws no metal, and glTF tools would read the thickness as metal.
+    Where the material is metal, the picture's blue is its metal and `metallicFactor` is 1, as glTF has it.
+  * **Metal** (since rc.6): a model drawn in the game's own model's place (a weapon, an item, a character) is shaded whole by glTF's
+    metallic-roughness model, metal included ([MODEL_FRAMEWORK.md](MODEL_FRAMEWORK.md), section 6, "Materials, whole"). A **stand-in**
+    (section 3A; drawn by the plants' engine) isn't drawn as metal yet: its materials say `metallicFactor` 0 (`qa.py` checks it), its
+    iron painted dark and rough. **Foliage is never metal**: `metallicFactor` 0, since glTF tools would read the thickness as metal.
   * **Ambient Occlusion** baked from self-shadowing geometry; leafy plants always have it.
   * **Foliage:** `extras.foliage` true, `KHR_materials_diffuse_transmission` for light through the leaf.
 
@@ -151,7 +155,23 @@ Before finalizing any asset, run an automated Blender `bmesh` validation pass an
 
 ---
 
-## 6. Agent Execution & Reporting Protocol
+## 6. Remade scenery
+
+A model that stands in the place of one of the game's own (a town's part, by its path: [MODEL_FRAMEWORK.md](MODEL_FRAMEWORK.md), section 6)
+is made by `tools/scenery` (its README): headless Blender, each asset a script of its own measurements, its materials photographed
+surfaces under CC0 recoloured to the game's, a detailed source baked onto a lean model. It replaces only the frames it names, so the
+ground a building stands on and the cards the pack's fences and shrubs stand in for stay as they are.
+
+| Asset | The game's model | Triangles | Pictures |
+|---|---|---|---|
+| Norune's entrance gate (2026-12-25) | `gedit/e01/scene.scn.offset_3411136` | 1,324 (the game's: 352); one level, as the game has | 2048 baked (colour, normal, occlusion-roughness-metal); its sign painted whole at 2048 by 1024 (`scenery/signboard.py`: five boards, flaked paint, the sign's twelve symbols) |
+
+Measured on an RTX 3070 at 720p from across the square: 2.13 ms a frame with it, 2.01 without (seven frames each: about the same).
+On screen its timber and its sign each average within a few levels of the game's.
+
+---
+
+## 7. Agent Execution & Reporting Protocol
 
 1. **Pre-Flight Declaration:** Before modeling an asset, state:
    * Source type (`2D Billboard` or `Legacy Low-Poly`)
