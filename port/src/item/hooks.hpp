@@ -124,9 +124,84 @@ void TownBoxPickedUp(int script_item, int count, int volume);
  * Where an item is used from.
  */
 enum class UseSource {
-    Menu,      /**< The item menu, on a character (ItemUseFunc). */
-    QuickSlot, /**< A dungeon quick slot, eaten or drunk (usedActiveItem). */
+    Menu,      /**< A menu: the item menu, the weapon menu, a shop's board. */
+    QuickSlot, /**< A dungeon quick slot. */
 };
+
+/**
+ * What a use does with its item.
+ */
+enum class UseAction {
+    Use,     /**< Used on a character from the item menu. */
+    Eat,     /**< Eaten from a quick slot. */
+    Drink,   /**< Drunk from a quick slot. */
+    Repair,  /**< Repair Powder on a weapon: from the item menu, the weapon menu, a board or a quick slot. */
+    Throw,   /**< Thrown from a quick slot. */
+    LevelUp, /**< Powerup Powder on a weapon: from the item menu, or the weapon menu's level-up. */
+};
+
+/**
+ * vanilla:item.use: an item about to be used, once the game has found it would do something: from the item menu (on a
+ * character, or a powder on a weapon), the weapon menu (Repair, a level-up that spends Powerup Powder), a board, or a dungeon
+ * quick slot (eaten, drunk, a repair, a throw). Before handlers may cancel it: the item isn't used or spent, and the game
+ * refuses it as it refuses a use that would do nothing. After handlers hear it once its item is spent (a drink at its motion's
+ * end, a throw as it leaves the hand).
+ */
+struct ItemUse {
+    /** The item, as the game has it. */
+    int       item = -1;
+    UseSource source = UseSource::Menu;
+    UseAction action = UseAction::Use;
+    /** Whom it's used on (a menu; for a powder, the weapon's owner) or who uses it (a quick slot): 0 Toan to 5 Osmond. */
+    int character = 0;
+    /** The weapon's item number, as it was before the use, for a powder on a weapon; -1 for the rest. The declaration's target:
+        weapon when this is set, otherwise character. */
+    int weapon = -1;
+    /** In a dungeon (the menu opened in one, or a quick slot); otherwise in a town. The declaration's place. */
+    bool dungeon = false;
+    bool cancelled = false;
+};
+
+hooks::Event<ItemUse> &ItemUseHook();
+
+/**
+ * Runs the before handlers on a use: only the cancel comes back. True when it goes ahead; otherwise the cancelled handlers have
+ * heard it.
+ */
+bool ItemUseGoesAhead(ItemUse &use);
+
+/**
+ * Tells the after handlers of a use whose item has been spent.
+ */
+void ItemWasUsed(const ItemUse &use);
+
+/**
+ * The game's side of the hook for a use from a menu, once the game has found it would use the item: with no handler, true at
+ * once. Otherwise runs the before handlers on it; false when they cancel it. weapon: the weapon's item number for a powder on
+ * one, -1 otherwise. A use that goes ahead is kept for MenuItemUsed, and each call forgets the one before.
+ */
+bool MenuUseGoesAhead(int item, UseAction action, int character, int weapon, bool dungeon);
+
+/**
+ * Tells the after handlers of the menu's use MenuUseGoesAhead kept, now its item has been spent. Nothing when it kept none (no
+ * handler then).
+ */
+void MenuItemUsed();
+
+/**
+ * The game's side of the hook for a quick slot's press, once the game has found it would use the item: the item in the slot in
+ * play (CActiveItemPack::now), used by the character in play; a repair is of the weapon equipped. With no handler, true at
+ * once. Otherwise runs the before handlers on it; false when they cancel it. A use that goes ahead is kept for QuickItemUsed,
+ * and each press forgets the one before.
+ */
+bool QuickUseGoesAhead(UseAction action);
+
+/**
+ * Tells the after handlers of a quick slot's use whose item has been spent: the use its press kept, of this action, as item
+ * (the item the game's effect used). Nothing when the press kept none (no handler then), nor for a throw or a drink a hit
+ * interrupted, never spent.
+ */
+void QuickItemUsed(UseAction action, int item);
 
 /**
  * What an amount of a use gives.

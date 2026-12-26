@@ -29,6 +29,7 @@
 #include "editloop.hpp"
 #include "gamepad.hpp"
 #include "gameutil.hpp"
+#include "item/hooks.hpp"
 #include "item/host.hpp"
 #include "itemdata.hpp"
 #include "localize/localize.hpp"
@@ -38,8 +39,8 @@
 #include "memorycardaccess.hpp"
 #include "menu_dungeon.hpp"
 #include "menu_inventory.hpp"
-#include "menu_tree.hpp"
 #include "menu_misc.hpp"
+#include "menu_tree.hpp"
 #include "menuetc.hpp"
 #include "menuitemstep.hpp"
 #include "mglib.hpp"
@@ -78,10 +79,10 @@ CTexture *PerBoardTex;
  */
 PERSONAL_BOARD *PerBoardPt;
 
-namespace {
-
 /** Player data used by personal-board item operations. */
 CUserStatus *PerBoardStatusPt;
+
+namespace {
 
 /** Marks, one per item pack slot, of the items the menu offers to throw away. */
 s8 MenuTrushMark[100];
@@ -1881,7 +1882,9 @@ int PersonalBoardWeaponPush(IHAVEITEM *item, int board_pos) {
             return 0;
         }
 
-        if (item->item_no == ITEM_REPAIR_POWDER && weapon->durability_f < weapon->durability) {
+        // vanilla:item.use: a cancelled repair is refused (result 0), as a whole weapon's. The shop's board is a town's.
+        if (item->item_no == ITEM_REPAIR_POWDER && weapon->durability_f < weapon->durability &&
+            item::MenuUseGoesAhead(ITEM_REPAIR_POWDER, item::UseAction::Repair, chara, weapon->item_no, PerBoardPt == &ItemMenuMode.board && BtlMenuMode == BATTLE_MENU_MODE_DUNGEON)) {
             weapon->durability_f = weapon->durability;
 
             if (weapon->item_no == GetDefaultWeaponNo(chara)) {
@@ -1890,6 +1893,7 @@ int PersonalBoardWeaponPush(IHAVEITEM *item, int board_pos) {
             }
 
             InitHaveData(item);
+            item::MenuItemUsed();
             result = 2;
         }
 

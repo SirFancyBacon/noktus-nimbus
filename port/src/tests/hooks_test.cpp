@@ -449,13 +449,19 @@ TEST_F(HookRules, AnEventTakesNoRules) {
                                                                  {"if",   {{"item", "vanilla:bread"}} },
                                                                  {"set",  {{"item", "vanilla:cheese"}}}
     }));
+    Write("a", "hooks/a.no_use.json", Rule("a:no_use", {
+                                                           {"hook", "vanilla:item.use"          },
+                                                           {"if",   {{"item", "vanilla:bread"}} },
+                                                           {"set",  {{"item", "vanilla:cheese"}}}
+    }));
     Load({"a"});
-    ASSERT_EQ(Problems().size(), 3u);
+    ASSERT_EQ(Problems().size(), 4u);
     for (const mod_report::Entry &problem : Problems()) {
         EXPECT_NE(problem.message.find("is an event, and rules adjust only value hooks"), std::string::npos) << problem.message;
     }
     EXPECT_FALSE(combat::MonsterKilledHook().Active());
     EXPECT_FALSE(item::ItemPickupHook().Active());
+    EXPECT_FALSE(item::ItemUseHook().Active());
 }
 
 TEST_F(HookRules, AQuestCountsTheKillsItAsksFor) {
@@ -562,6 +568,57 @@ TEST_F(HookRules, AQuestCountsTheItemsPickedUpItAsksFor) {
         };
         EXPECT_THROW(quest::RegisterDocument(document), std::runtime_error) << counter;
     }
+}
+
+TEST_F(HookRules, AQuestCountsTheItemsUsedItAsksFor) {
+    Write("a", "tags/test.food.json", {
+                                          {"schema_version", 2                                  },
+                                          {"kind",           "tag"                              },
+                                          {"id",             "test:food"                        },
+                                          {"of",             "item"                             },
+                                          {"values",         {"vanilla:bread", "vanilla:cheese"}}
+    });
+    Load({"a"});
+    quest::RegisterDocument(nlohmann::json::parse(R"({
+        "schema_version": 2, "kind": "quest", "id": "test:feast", "stages": ["eating", "done"],
+        "counters": [
+            { "count": "items_used", "var": "food", "item": "#test:food", "while_at": ["eating"] },
+            { "count": "items_used", "var": "powder", "item": ["vanilla:repair_powder"] },
+            { "count": "items_used", "var": "all" }
+        ]
+    })"));
+    ASSERT_TRUE(item::ItemUseHook().Active());
+    item::ItemWasUsed({.item = game::ITEM_BREAD});
+    item::ItemWasUsed({.item = game::ITEM_CHEESE, .source = item::UseSource::QuickSlot, .action = item::UseAction::Eat});
+    item::ItemWasUsed({.item = game::ITEM_REPAIR_POWDER, .action = item::UseAction::Repair, .weapon = game::ITEM_WEAPON_DAGGER});
+    item::ItemWasUsed({.item = game::ITEM_BOMB, .source = item::UseSource::QuickSlot, .action = item::UseAction::Throw});
+    const auto var = [](const std::string &name) {
+        const quest::Progress *progress = quest::FindProgress("test:feast");
+        return progress != nullptr && progress->vars.contains(name) ? progress->vars.at(name) : 0;
+    };
+    EXPECT_EQ(var("food"), 2);
+    EXPECT_EQ(var("powder"), 1);
+    EXPECT_EQ(var("all"), 4);
+    // while_at: none counted once the quest has moved on.
+    ASSERT_TRUE(quest::ChangeStage("test:feast", "done"));
+    item::ItemWasUsed({.item = game::ITEM_BREAD});
+    EXPECT_EQ(var("food"), 2);
+    EXPECT_EQ(var("all"), 5);
+
+    // An item nothing loaded has, a tag of no items, and a species refuse the document.
+    for (const char *counter : {R"({ "count": "items_used", "var": "x", "item": "vanilla:no_such_thing" })",
+                                R"({ "count": "items_used", "var": "x", "item": "#test:drinks" })",
+                                R"({ "count": "items_used", "var": "x", "species": "vanilla:cave_bat" })"}) {
+        nlohmann::json document = {
+            {"schema_version", 2                               },
+            {"kind",           "quest"                         },
+            {"id",             "test:bad"                      },
+            {"stages",         {"a"}                           },
+            {"counters",       {nlohmann::json::parse(counter)}}
+        };
+        EXPECT_THROW(quest::RegisterDocument(document), std::runtime_error) << counter;
+    }
+    item::ItemUseHook().Clear();
 }
 
 TEST_F(HookRules, EnemyDropsKeepTheFloorsKeyAndTheWallet) {

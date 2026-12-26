@@ -1,8 +1,10 @@
+#include "battlemenu.hpp"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <cstdio>
 #include <cstddef>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <format>
@@ -11,9 +13,8 @@
 #include <vector>
 
 #include "battle_globals.hpp"
-#include "battlemenu.hpp"
-#include "battlemenu/main_ring.hpp"
 #include "battlemenu/internal.hpp"
+#include "battlemenu/main_ring.hpp"
 #include "btactstatus.hpp"
 #include "camera.hpp"
 #include "character.hpp"
@@ -24,6 +25,7 @@
 #include "dun/gameloop.hpp"
 #include "eastking.hpp"
 #include "gamepad.hpp"
+#include "item/hooks.hpp"
 #include "item/host.hpp"
 #include "itemdata.hpp"
 #include "mainselect.hpp"
@@ -31,10 +33,10 @@
 #include "menu_draw.hpp"
 #include "menu_dungeon.hpp"
 #include "menu_inventory.hpp"
-#include "menu_tree.hpp"
 #include "menu_manual.hpp"
 #include "menu_misc.hpp"
 #include "menu_save.hpp"
+#include "menu_tree.hpp"
 #include "menuetc.hpp"
 #include "menuiconautoget.hpp"
 #include "menuitemstep.hpp"
@@ -2646,6 +2648,19 @@ int WeaponMenuKastumSelectDown(int row, int enabled_rows) {
 }
 
 /**
+ * vanilla:item.use for the weapon menu's level-up, as Yes is pressed: one that spends Powerup Powder (ABS not full) goes ahead
+ * as the handlers leave it; with ABS full the level-up is free, and no use.
+ */
+bool LevelUpGoesAhead() {
+    if (!item::ItemUseHook().Active()) {
+        return true;
+    }
+    WEAPON_HAVE *weapon = &DngWepHavePt[WepMenu.weapon_slot];
+    return weapon->experience >= GetWeaponMaxExp(weapon) ||
+           item::MenuUseGoesAhead(ITEM_POWERUP_POWDER, item::UseAction::LevelUp, WepMenu.chara, weapon->item_no, BtlMenuMode == BATTLE_MENU_MODE_DUNGEON);
+}
+
+/**
  * Moves the cursor across the weapon list and opens what it settles on.
  */
 int WeaponSelectKey() {
@@ -2983,8 +2998,9 @@ int WeaponSelectKey() {
                             int   chara = WepMenu.chara;
                             auto *status_data = static_cast<CUserStatus *>(BtlMenuStatusPt);
 
-                            if (ItemUseFunc(status_data, ITEM_REPAIR_POWDER, chara, ITEM_USE_ON_BOARD_WEAPON, weapon) == 2) {
+                            if (ItemUseHooked(status_data, ITEM_REPAIR_POWDER, chara, ITEM_USE_ON_BOARD_WEAPON, weapon) == 2) {
                                 DeleteItemAfterUseItem(ITEM_REPAIR_POWDER, MenuItemPackPt);
+                                item::MenuItemUsed();
                                 ComMenuSePlay(SE_WEAPON_REPAIR);
 
                                 if (IsDefaultWeapon(weapon->item_no) >= 0) {
@@ -3107,11 +3123,12 @@ int WeaponSelectKey() {
                 }
             }
 
-            if (WepMenu.board.cursor == 0 && GamePad.Down(PAD_CROSS)) {
+            if (WepMenu.board.cursor == 0 && GamePad.Down(PAD_CROSS) && LevelUpGoesAhead()) {
                 s8 slot = WepMenu.weapon_slot;
 
                 if (DngWepHavePt[slot].experience < GetWeaponMaxExp(&DngWepHavePt[slot])) {
                     DeleteItemAfterUseItem(ITEM_POWERUP_POWDER, MenuItemPackPt);
+                    item::MenuItemUsed();
                 }
 
                 MenuWepLevelUp.SetLevelUpValue(&DngWepHavePt[slot], &DngWeaponFrm[slot], WepMenuEffectReadBuf, BtlMenuExReadBlock);
@@ -3119,7 +3136,8 @@ int WeaponSelectKey() {
                 WepMenu.mode = WEP_MENU_LIST;
                 WepMenu.board.cursor = 0;
                 ComMenuSePlay(MENU_SOUND_CONFIRM);
-            } else if ((WepMenu.board.cursor == 1 && GamePad.Down(PAD_CROSS)) || GamePad.Down(PAD_CIRCLE)) {
+            } else if ((WepMenu.board.cursor == 1 && GamePad.Down(PAD_CROSS)) || GamePad.Down(PAD_CIRCLE) || (WepMenu.board.cursor == 0 && GamePad.Down(PAD_CROSS))) {
+                // The last: a Yes vanilla:item.use cancelled, answered as No.
                 WepMenu.mode = WEP_MENU_ACTION;
                 WepMenu.board.cursor = WEP_ACTION_LEVELUP;
                 ComMenuSePlay(MENU_SOUND_REFUSE);
@@ -4483,6 +4501,19 @@ void DebugSetDefense(int chara, int defense) {
     BtlMenuStatusPt->defense[chara] = defense;
 }
 
+/**
+ * vanilla:item.use for the item menu's Powerup Powder on a weapon, as Yes is pressed: the game spends the powder whatever
+ * ItemUseFunc does, so each Yes is a use, by the weapon's owner.
+ */
+bool PowerupGoesAhead() {
+    if (!item::ItemUseHook().Active()) {
+        return true;
+    }
+    const int owner = ItemMenuMode.use_target == ITEM_USE_ON_BOARD_WEAPON ? ItemMenuMode.board.cursor / 10 : ItemMenuMode.chara;
+    return item::MenuUseGoesAhead(BtlHaveItemPt->item_no, item::UseAction::LevelUp, owner, ItemMenuMode.target_weapon->item_no,
+                                  BtlMenuMode == BATTLE_MENU_MODE_DUNGEON);
+}
+
 } // namespace
 
 /**
@@ -4616,7 +4647,8 @@ int ItemMenuMainKey() {
             }
 
             if (GamePad.Down(PAD_CROSS) != 0) {
-                if (ItemMenuMode.confirm == 0) {
+                // A Yes vanilla:item.use cancels is answered as No.
+                if (ItemMenuMode.confirm == 0 && PowerupGoesAhead()) {
                     WEAPON_HAVE *weapon = ItemMenuMode.target_weapon;
                     s16          item_no = BtlHaveItemPt->item_no;
                     int          result = ItemUseFunc(BtlMenuStatusPt, item_no, ItemMenuMode.chara, ITEM_USE_ON_EQUIP_WEAPON, weapon);
@@ -4639,6 +4671,7 @@ int ItemMenuMainKey() {
                     auto *effect = reinterpret_cast<CWeaponLevelUp *>(MenuExCashBuffer.base + MenuExCashBuffer.used * 16);
                     MenuWepLevelUp.CureEffect(static_cast<int>(effect_x), static_cast<int>(effect_y), effect, BtlMenuExReadBlock, WEP_EFFECT_CURE_REPAIR);
                     InitHaveData(BtlHaveItemPt);
+                    item::MenuItemUsed();
                     ItemMenuMode.state = ITEM_MENU_STATE_IDLE;
                     ComMenuSePlay(SE_WEAPON_REPAIR);
                 } else {
@@ -4830,7 +4863,7 @@ int ItemMenuMainKey() {
                                 ComMenuSePlay(MENU_SOUND_REFUSE);
                             } else {
                                 int chara = ItemMenuMode.chara;
-                                int result = ItemUseFunc(BtlMenuStatusPt, BtlHaveItemPt->item_no, chara, ITEM_USE_ON_CHARA, nullptr);
+                                int result = ItemUseHooked(BtlMenuStatusPt, BtlHaveItemPt->item_no, chara, ITEM_USE_ON_CHARA, nullptr);
                                 int sounds[4] = {2, 1, 0x18, -1};
                                 int sound = 0;
 
@@ -4954,6 +4987,7 @@ int ItemMenuMainKey() {
                                         }
 
                                         InitHaveData(BtlHaveItemPt);
+                                        item::MenuItemUsed();
                                     }
                                 }
                             }
@@ -4992,7 +5026,7 @@ int ItemMenuMainKey() {
                             } else if (held != ITEM_POWERUP_POWDER && held != ITEM_REPAIR_POWDER) {
                                 ComMenuSePlay(MENU_SOUND_REFUSE);
                             } else {
-                                int result = ItemUseFunc(BtlMenuStatusPt, held, ItemMenuMode.chara, ITEM_USE_ON_BOARD_WEAPON, weapon);
+                                int result = ItemUseHooked(BtlMenuStatusPt, held, ItemMenuMode.chara, ITEM_USE_ON_BOARD_WEAPON, weapon);
                                 int after = ItemMenuMode.target_weapon->item_no;
 
                                 if (static_cast<u32>(result - 1) < 2) {
@@ -5019,6 +5053,7 @@ int ItemMenuMainKey() {
 
                                     SetNowEquipWeaponDataForMsg(ItemMenuMode.target_weapon->item_no, ItemMenuMode.target_weapon->level);
                                     InitHaveData(BtlHaveItemPt);
+                                    item::MenuItemUsed();
                                 } else {
                                     ComMenuSePlay(MENU_SOUND_REFUSE);
                                 }

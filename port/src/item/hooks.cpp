@@ -11,11 +11,13 @@
 #include <utility>
 #include <vector>
 
+#include "btitem.hpp"
 #include "dngstatusdata.hpp"
 #include "dun/gameloop.hpp"
 #include "item/framework.hpp"
 #include "item/host.hpp"
 #include "itemdata.hpp"
+#include "mainitemmodel.hpp"
 #include "menu_save.hpp"
 #include "savedata.hpp"
 #include "stealitem.hpp"
@@ -113,6 +115,33 @@ constexpr int                             kMostDefense = 99;    // the game's ca
 constexpr int                             kMostBag = 100;       // the game's cap on the bag's places
 constexpr int                             kBagRow = 5;          // the bag's places a row (the menus' num / 5)
 constexpr double                          kMostSet = 1000000.0; // what a rule's number is held to before the checks
+
+hooks::Declaration ItemUseDeclared() {
+    return {
+        .id = "vanilla:item.use",
+        .kind = hooks::Kind::Event,
+        .input = {{.name = "item", .type = "item"},
+                  {.name = "source", .type = "use_source"},
+                  {.name = "action", .type = "use_action"},
+                  {.name = "character", .type = "party_character"},
+                  {.name = "target", .type = "use_target"},
+                  {.name = "weapon", .type = "item_or_none"},
+                  {.name = "place", .type = "use_place"}},
+        .cancellable = true,
+        .summary = "An item about to be used from a menu (on a character, or a powder on a weapon) or a dungeon quick slot (eaten, drunk, "
+                   "a repair, a throw), once the game has found it would do something. Cancelled, the game refuses it as it refuses a use "
+                   "that would do nothing, and nothing is spent; after handlers hear it once its item is spent.",
+    };
+}
+
+hooks::Event<ItemUse> g_item_use(ItemUseDeclared());
+
+// A menu's use its before half let go ahead, until its item is spent a moment later.
+std::optional<ItemUse> g_menu_use;
+
+// The quick slot's use its press let go ahead, until its item is spent (a drink at its motion's end, a throw as it leaves the
+// hand); a throw or a drink a hit interrupts is never spent, and the next press forgets it.
+std::optional<ItemUse> g_quick_use;
 
 hooks::Declaration ItemUseAmountDeclared() {
     return {
@@ -342,6 +371,83 @@ void TownBoxPickedUp(int script_item, int count, int volume) {
     }
     pickup.volume = volume > 0 ? volume : -1;
     g_item_pickup.RunAfter(pickup);
+}
+
+hooks::Event<ItemUse> &ItemUseHook() {
+    return g_item_use;
+}
+
+bool ItemUseGoesAhead(ItemUse &use) {
+    use.cancelled = false;
+    ItemUse told = use;
+    g_item_use.RunBefore(told);
+    // Only the cancel comes back.
+    if (told.cancelled) {
+        use.cancelled = true;
+        g_item_use.RunCancelled(use);
+        return false;
+    }
+    return true;
+}
+
+void ItemWasUsed(const ItemUse &use) {
+    g_item_use.RunAfter(use);
+}
+
+bool MenuUseGoesAhead(int item, UseAction action, int character, int weapon, bool dungeon) {
+    g_menu_use.reset();
+    if (!g_item_use.Active()) {
+        return true;
+    }
+    ItemUse use{.item = item, .source = UseSource::Menu, .action = action, .character = character, .weapon = weapon, .dungeon = dungeon};
+    if (!ItemUseGoesAhead(use)) {
+        return false;
+    }
+    g_menu_use = use;
+    return true;
+}
+
+void MenuItemUsed() {
+    std::optional<ItemUse> kept = std::exchange(g_menu_use, std::nullopt);
+    if (!kept || !g_item_use.Active()) {
+        return;
+    }
+    g_item_use.RunAfter(*kept);
+}
+
+bool QuickUseGoesAhead(UseAction action) {
+    g_quick_use.reset();
+    if (!g_item_use.Active()) {
+        return true;
+    }
+    ItemUse use{.item = game::activeItem.item[game::activeItem.now],
+                .source = UseSource::QuickSlot,
+                .action = action,
+                .character = game::UserStatus->cur_chara,
+                .dungeon = true};
+    // A repair is of the weapon equipped, as it is before RepairEquippedWeapon mends it.
+    if (action == UseAction::Repair) {
+        const game::WEAPON_HAVE *weapon = game::EquippedWeapon(use.character);
+        use.weapon = weapon != nullptr ? weapon->item_no : -1;
+    }
+    if (!ItemUseGoesAhead(use)) {
+        return false;
+    }
+    g_quick_use = use;
+    return true;
+}
+
+void QuickItemUsed(UseAction action, int item) {
+    // Only the press's own use, once.
+    if (!g_quick_use || g_quick_use->action != action) {
+        return;
+    }
+    ItemUse kept = *std::exchange(g_quick_use, std::nullopt);
+    if (!g_item_use.Active()) {
+        return;
+    }
+    kept.item = item;
+    g_item_use.RunAfter(kept);
 }
 
 hooks::Point<ItemUseAmount> &ItemUseAmountHook() {

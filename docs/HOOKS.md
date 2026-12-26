@@ -71,6 +71,7 @@ it came in. `tools/datapacks/hooks.json` is that file, kept in step by a test; t
 | `vanilla:dungeon.floor_generated` | event, a notice | a random floor and its back floor built (`BtCleatRandomMap`), each told once, the floor first | `dungeon`, `floor`, `side` (`front` or `back`), `seed`, `rooms`, `boxes`, `atla`, `gate_key` (the item that opens its gate) | none |
 | `vanilla:enemy.drops` | value | a death of a monster that can drop, after all the game's drop rolls and before anything is placed (`CMonstorUnit::Step`) | `slot`, `species`, `character` (who the game credits with the kill: `toan` to `osmond`, or `item`), `weapon`, `drop` (what the game dropped: `none`, `key`, `rare`, `attachment`, `money`), `rare_roll`, `attachment_roll`, `attachment_pick_roll`, `money_roll` (0 to 100; -1 for a roll the game didn't make), `item` (an item's ID, a tag, or `none`), `money` | `item` (any item, or `none`), `money` (rounded, 0 to 65,535) |
 | `vanilla:item.pickup` | event, cancellable | an item about to come into the bag from the world: one lying on a dungeon floor, one stolen from a monster, a dungeon's treasure box, a town's item box; after the game's room check; after handlers hear it once it's in the bag | `source` (`floor`, `stolen`, `chest`, `town_box`), `item`, `count` (1; a town box's own count), `dungeon` (`none` in a town), `floor` (from 1; 0 in a town), `side` (`front` or `back`), `size` (a box's, `small` or `large`; `small` for the rest), `character` (`toan` to `osmond`), `roll` (a steal's, 0 to 99; -1 for the rest), `volume` (the attachment value the game rolled, 1 to 3, as after handlers hear it; -1 before and for an item that rolls none) | before: `item`, an item that fits (below); never none |
+| `vanilla:item.use` | event, cancellable | an item about to be used, once the game has found it would do something: on a character from the item menu (`ItemUseFunc`), Repair Powder or Powerup Powder on a weapon from the item menu, the weapon menu or a board, or eaten, drunk, thrown or a repair from a dungeon quick slot; after handlers hear it once its item is spent | `item`, `source` (`menu` or `quick_slot`), `action` (`use`, `eat`, `drink`, `repair`, `throw`, `level_up`), `character` (whom it's used on, a powder's weapon's owner, or who uses a quick slot: `toan` to `osmond`), `target` (`character` or `weapon`), `weapon` (the weapon, as it was before the use; `none` for the rest), `place` (`town` or `dungeon`) | none: before handlers may only cancel |
 | `vanilla:item.use_amount` | value | each amount an item gives as it's used on a character from the item menu (`ItemUseFunc`) or eaten or drunk from a dungeon quick slot (`usedActiveItem`), after the game's amount and before it's applied | `item` (its ID, or a tag), `source` (`menu` or `quick_slot`), `effect` (`heal`, `water`, `max_hp`, `max_water`, `defense`, `bag`), `character` (`toan` to `osmond`), `now` (what it adds to, before), `most` (the game's cap on the result; -1 none), `roll` (the favourite food's draw; -1 for the rest), `amount` | `amount`, rounded, of the game's sign and range (below) |
 
 `monster_damage` notes: the rounding up and the Drain ability read the damage the rules leave; the Critical ability's one-in-a-hundred
@@ -162,6 +163,29 @@ leaves is checked again only for a changed item. An item picked up this way is a
 quest counts the items picked up with its `items_picked_up` counter (docs/QUEST_FRAMEWORK.md). Jeffie's API's
 `game.item_picked_up` is the after half here, with the same `source` and `character`; proposal 02's `where` is our `source`
 with `dungeon`, `floor` and `side`, and its `who` is `character`.
+
+`item.use` notes: before handlers hear only a use the game would make. The item menu's use on a character is asked as the game
+decides it (`ItemUseFunc` decides and applies in one pass, so `WouldUse` asks its conditions first; a test checks the two give
+the same answer for every item, rows patched to run every branch, each character, both menus and a grid of HP, water, max HP,
+ailments, bag and weapons, and that the grid reaches every branch of `WouldUse`). Repair Powder is asked on a worn weapon: the item menu's equipped weapon, the weapon menu's Repair,
+and one dropped on a weapon on the item menu's or a shop's board. Powerup Powder is asked as Yes is chosen: the item menu spends
+it whatever the level-up does, so each Yes is a use; the weapon menu's level-up spends it, and is a use, only while the weapon's
+ABS isn't full, as with it full the level-up is free. A quick slot is asked on the press of Square, once the game's own check
+(`checkItemUsed`) passes, for an item eaten, drunk, thrown or a repair. A use the game refuses (HP full, no ailment to cure,
+another's favourite food, a whole weapon) never reaches the hook, and the game refuses it as before. A cancel takes the game's
+own refusal and spends nothing: in a menu the refuse sound with the item kept in hand (a Powerup Powder's Yes is answered as
+No), at a quick slot nothing at all (no motion, no sound), and the next press asks again. A cancel skips what the use would have
+drawn (a favourite food's roll, a level-up's rolls, a mended starting weapon's), so the random numbers after it are a modded
+game's. The after half comes once the item is spent: from a menu, and for an item eaten or a repair from a quick slot, at once;
+for a drink, at its motion's end, with the item the drink's effect used; for a throw, as it leaves the hand. A throw or a drink a
+hit interrupts (a hit while aiming, or one that reaches the player mid-drink) is never spent, and nobody hears more of it: no
+after half and no cancelled half. A repair from a quick slot names the weapon equipped, as it was before it was mended. Not in this hook: Dran's
+Feather (spent each frame Square is held), Revival Powder in a quick slot reviving a character knocked out in a dungeon, the
+Auto Repair Powder, the Escape and Stand-in Powders, an item handed to an event's program, fishing bait, and where a thrown item
+lands. A custom item reaches a quick slot's use only as a throw: the game eats and drinks only its own items from a slot. A
+quest counts uses with its `items_used` counter (docs/QUEST_FRAMEWORK.md). Jeffie's API's `game.item_used` is the after half
+here, with the same `character` and `target`; its `healing` and `water_restored` are `vanilla:item.use_amount`'s `heal` and
+`water` amounts, and its `consumed` and `remaining` aren't here.
 
 `item.use_amount` notes: each effect a use gives is asked once, as the game applies it: Bread's heal; a water's drink; the
 Mellow Banana's heal of 200 and its water cost of 20 (an amount below 0); a favourite food's defense (`defense`); Pocket's places

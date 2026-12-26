@@ -1087,7 +1087,9 @@ void DunMoveChara() {
                                                     s16 *slots = UserStatus->active_item;
                                                     int  used = checkItemUsed(itemNowSel - 1);
 
-                                                    if (activeItem.CheckStatusType() == ACTIVE_ITEM_DRINK && used != 0 && slots[itemNowSel + 3] > 0) {
+                                                    // vanilla:item.use asks last, once the game would use the item: a cancel does nothing, as the
+                                                    // game's own refusal.
+                                                    if (activeItem.CheckStatusType() == ACTIVE_ITEM_DRINK && used != 0 && slots[itemNowSel + 3] > 0 && item::QuickUseGoesAhead(item::UseAction::Drink)) {
                                                         CMonUnitHold = 1;
                                                         CEffectHold = 1;
                                                         BtActStatus.action_on = 3;
@@ -1099,7 +1101,7 @@ void DunMoveChara() {
                                                         }
                                                     }
 
-                                                    if (activeItem.CheckStatusType() == ACTIVE_ITEM_EAT && used != 0 && slots[itemNowSel + 3] > 0) {
+                                                    if (activeItem.CheckStatusType() == ACTIVE_ITEM_EAT && used != 0 && slots[itemNowSel + 3] > 0 && item::QuickUseGoesAhead(item::UseAction::Eat)) {
                                                         setUnitAmbientAnime(64.0f, 1.0f, 0.0f, 122.0f, 208.0f);
                                                         SndSePlay(SE_EFFECT_CHIME, -1, 0);
 
@@ -1117,16 +1119,19 @@ void DunMoveChara() {
                                                             inner[itemNowSel + 3]--;
                                                         }
 
+                                                        item::QuickItemUsed(item::UseAction::Eat, taken);
                                                         SndSePlay(SE_CHARA_RECOVER, -1, 0);
                                                     }
 
-                                                    if (activeItem.CheckStatusType() == ACTIVE_ITEM_REPAIR && used != 0 && slots[itemNowSel + 3] > 0) {
+                                                    if (activeItem.CheckStatusType() == ACTIVE_ITEM_REPAIR && used != 0 && slots[itemNowSel + 3] > 0 && item::QuickUseGoesAhead(item::UseAction::Repair)) {
                                                         RepairEquippedWeapon(UserStatus);
                                                         DelActiveItem(itemNowSel);
+                                                        item::QuickItemUsed(item::UseAction::Repair, ITEM_REPAIR_POWDER);
                                                         SndSePlay(SE_WEAPON_REPAIR, -1, 0);
                                                     }
 
-                                                    if (activeItem.CheckStatusType() == ACTIVE_ITEM_ACTION && BtActStatus.can_act != 0 && used != 0 && BtActStatus.action_on != 2 && slots[itemNowSel + 3] > 0) {
+                                                    if (activeItem.CheckStatusType() == ACTIVE_ITEM_ACTION && BtActStatus.can_act != 0 && used != 0 && BtActStatus.action_on != 2 && slots[itemNowSel + 3] > 0 &&
+                                                        item::QuickUseGoesAhead(item::UseAction::Throw)) {
                                                         printf("throw !!\n");
 
                                                         if (lockOnTargetFlag == 0) {

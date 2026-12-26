@@ -84,6 +84,54 @@ int GetMenuItemUseVolume();
 int ItemUseFunc(CUserStatus *status, int item_no, int chara, int target, WEAPON_HAVE *weapon);
 
 /**
+ * The branches of WouldUse that answer, as bits of what it reached: the test of its grid
+ * (ItemUseTest.WouldUseAnswersAsItemUseFuncForEveryItemInEveryState) checks every one is reached.
+ */
+// clang-format off
+enum WouldUseBranch : u32 {
+    WOULD_USE_NO_ROW         = 1u << 0,  /**< No item row: refused. */
+    WOULD_USE_HEAL           = 1u << 1,  /**< An eaten or drunk item's heal. */
+    WOULD_USE_DRINK          = 1u << 2,  /**< An eaten or drunk item's water. */
+    WOULD_USE_BANANA         = 1u << 3,  /**< The Mellow Banana's heal. */
+    WOULD_USE_FAVOURITE      = 1u << 4,  /**< The character's own favourite food. */
+    WOULD_USE_NOT_FAVOURITE  = 1u << 5,  /**< Another's favourite food: no use, whatever came before. */
+    WOULD_USE_POCKET         = 1u << 6,  /**< Pocket, with the bag below 96. */
+    WOULD_USE_FRUIT          = 1u << 7,  /**< The Fruit of Eden below the character's limit. */
+    WOULD_USE_NO_FRUIT       = 1u << 8,  /**< The Fruit of Eden at the limit or on a character down: no use, whatever came before. */
+    WOULD_USE_GOURD          = 1u << 9,  /**< The Gourd, with max water 90 or less. */
+    WOULD_USE_REVIVE         = 1u << 10, /**< Revival Powder on a character down. */
+    WOULD_USE_CURE_FREEZE    = 1u << 11, /**< A cure of freezing. */
+    WOULD_USE_CURE_POISON    = 1u << 12, /**< A cure of poison. */
+    WOULD_USE_CURE_CURSE     = 1u << 13, /**< A cure of the curse. */
+    WOULD_USE_CURE_GOO       = 1u << 14, /**< A cure of goo. */
+    WOULD_USE_MIGHTY_HEALING = 1u << 15, /**< Mighty Healing's cure of every ailment. */
+    WOULD_USE_STAMINA        = 1u << 16, /**< Stamina, in a dungeon, on a character not frozen. */
+    WOULD_USE_NO_WEAPON      = 1u << 17, /**< A weapon's use with no weapon: what came before. */
+    WOULD_USE_REPAIR         = 1u << 18, /**< Repair Powder on a worn weapon. */
+    WOULD_USE_NO_POWERUP     = 1u << 19, /**< Powerup Powder on a sealed weapon or one at level 99: refused. */
+    WOULD_USE_POWERUP        = 1u << 20, /**< Powerup Powder on a weapon whose ABS isn't full. */
+    WOULD_USE_THROWN_AILS    = 1u << 21, /**< A thrown item's ailment on oneself that changes the ailments. */
+    WOULD_USE_THROWN_NOTHING = 1u << 22, /**< A thrown item's ailment on oneself that changes nothing. */
+    WOULD_USE_ALL            = (1u << 23) - 1,
+};
+
+// clang-format on
+
+/**
+ * What ItemUseFunc would return for the same use, changing nothing and drawing no random number: 0 when the game refuses it,
+ * 1 for a use, 2 for a repair of a weapon. menu_mode: the BtlMenuMode ItemUseFunc would read. reached, when given, gains the
+ * WouldUseBranch bits of the branches that answered.
+ */
+int WouldUse(const CUserStatus &status, int item_no, int chara, int target, const WEAPON_HAVE *weapon, int menu_mode, u32 *reached = nullptr);
+
+/**
+ * ItemUseFunc with vanilla:item.use's before half (item/hooks.hpp): a use the game would make (WouldUse) is asked first, and a
+ * cancel returns 0 having changed nothing, as a use the game refuses. With no handler, ItemUseFunc alone. The caller tells the
+ * after half where it spends the item.
+ */
+int ItemUseHooked(CUserStatus *status, int item_no, int chara, int target, WEAPON_HAVE *weapon);
+
+/**
  * Returns a weapon's damage rate: 1.5 for weapon 0x110 once its durability falls to a set fraction, otherwise 1.0.
  */
 float GetNowWeaponRate(WEAPON_HAVE *weapon);

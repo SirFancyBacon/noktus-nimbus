@@ -54,6 +54,9 @@ that sits alone (1), a limit of 1 only keeps Circle from swapping a held copy ba
 lower limit (its pack gone, say) is used up as usual, and nothing is added to it: a copy taken out of it stays in hand on
 Circle, to be set down on the board, as retail's return does to a slot that's full again.
 
+Using an item, from a quick slot or the menus, is two hook points (docs/HOOKS.md): `vanilla:item.use`, which may cancel a use,
+and `vanilla:item.use_amount`, which changes how much it gives.
+
 ## Documents
 
 Each table is one document under `gameplay/items/`:

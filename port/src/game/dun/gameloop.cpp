@@ -4340,6 +4340,7 @@ void BattleActionThlow() {
             SndSePlay(SE_THROW, -1, 0);
 
             SpendActiveItem();
+            item::QuickItemUsed(item::UseAction::Throw, activeItem.item[activeItem.now]);
 
             if (lockOnTargetFlag == 0) {
                 sceVu0FVECTOR vector;
@@ -4442,6 +4443,7 @@ void BattleActionDrink() {
         usedActiveItem(UserStatus, running);
 
         SpendActiveItem();
+        item::QuickItemUsed(item::UseAction::Drink, running);
         DropHeldItemModel();
         SndSePlay(SE_CHARA_RECOVER, -1, 0);
 

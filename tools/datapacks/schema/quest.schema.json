@@ -614,7 +614,7 @@
       "additionalProperties": false
     },
     "counter": {
-      "description": "What the quest counts from fishing's catches, the kills, or the items picked up (Parser::ParseCounter).",
+      "description": "What the quest counts from fishing's catches, the kills, or the items picked up or used (Parser::ParseCounter).",
       "type": "object",
       "properties": {
         "count": {
@@ -624,7 +624,8 @@
             "largest_fish",
             "fish_points",
             "monsters_killed",
-            "items_picked_up"
+            "items_picked_up",
+            "items_used"
           ]
         },
         "var": {
@@ -635,7 +636,7 @@
           "description": "A species' ID (fish_caught, largest_fish), or a list of them (fish_species); monsters_killed's a monster's ID or a tag of monsters, or a list of either, any if left out."
         },
         "item": {
-          "description": "items_picked_up's: an item's ID or a tag of items, or a list of either, any if left out."
+          "description": "items_picked_up's and items_used's: an item's ID or a tag of items, or a list of either, any if left out."
         },
         "place": {
           "type": "string",
@@ -809,7 +810,10 @@
           "if": {
             "properties": {
               "count": {
-                "const": "items_picked_up"
+                "enum": [
+                  "items_picked_up",
+                  "items_used"
+                ]
               }
             }
           },
@@ -828,7 +832,28 @@
                     }
                   }
                 ]
-              },
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "item": {
+                "not": {},
+                "errorMessage": "only items_picked_up and items_used count by item (Parser::ParseCounter)"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "count": {
+                "const": "items_picked_up"
+              }
+            }
+          },
+          "then": {
+            "properties": {
               "species": {
                 "not": {},
                 "errorMessage": "items_picked_up counts by item alone (Parser::ParseCounter)"
@@ -846,12 +871,33 @@
                 "errorMessage": "items_picked_up counts by item alone (Parser::ParseCounter)"
               }
             }
-          },
-          "else": {
+          }
+        },
+        {
+          "if": {
             "properties": {
-              "item": {
+              "count": {
+                "const": "items_used"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "species": {
                 "not": {},
-                "errorMessage": "only items_picked_up counts by item (Parser::ParseCounter)"
+                "errorMessage": "items_used counts by item alone (Parser::ParseCounter)"
+              },
+              "place": {
+                "not": {},
+                "errorMessage": "items_used counts by item alone (Parser::ParseCounter)"
+              },
+              "bait": {
+                "not": {},
+                "errorMessage": "items_used counts by item alone (Parser::ParseCounter)"
+              },
+              "min_size": {
+                "not": {},
+                "errorMessage": "items_used counts by item alone (Parser::ParseCounter)"
               }
             }
           }

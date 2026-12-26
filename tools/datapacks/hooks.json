@@ -156,6 +156,25 @@
       "summary": "An item about to come into the bag from the world (a dungeon floor, a steal, a treasure box, a town item box), after the game's room check. Cancelled, it stays where it is; after handlers hear it once it's in the bag, with its attachment value."
     },
     {
+      "cancellable": true,
+      "id": "vanilla:item.use",
+      "input": {
+        "action": "use_action",
+        "character": "party_character",
+        "item": "item",
+        "place": "use_place",
+        "source": "use_source",
+        "target": "use_target",
+        "weapon": "item_or_none"
+      },
+      "kind": "event",
+      "output": {},
+      "phase": "simulation",
+      "rules": false,
+      "since": "1.0.0",
+      "summary": "An item about to be used from a menu (on a character, or a powder on a weapon) or a dungeon quick slot (eaten, drunk, a repair, a throw), once the game has found it would do something. Cancelled, the game refuses it as it refuses a use that would do nothing, and nothing is spent; after handlers hear it once its item is spent."
+    },
+    {
       "cancellable": false,
       "id": "vanilla:item.use_amount",
       "input": {

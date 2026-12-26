@@ -13,6 +13,7 @@
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -157,6 +158,8 @@ int GetMenuItemUseVolume() {
     return MenuItemUseVolume;
 }
 
+// WouldUse copies this function's decision, branch for branch: a change to what makes a use here must be made there too, and
+// ItemUseTest.WouldUseAnswersAsItemUseFuncForEveryItemInEveryState checks the two agree.
 int ItemUseFunc(CUserStatus *status, int item_no, int chara, int target, WEAPON_HAVE *weapon) {
     int         used = 0;
     WEAPON_HAVE level_up;
@@ -450,6 +453,211 @@ int ItemUseFunc(CUserStatus *status, int item_no, int chara, int target, WEAPON_
     }
 
     return used;
+}
+
+int WouldUse(const CUserStatus &status, int item_no, int chara, int target, const WEAPON_HAVE *weapon, int menu_mode, u32 *reached) {
+    // ItemUseFunc's conditions in its order, each branch's answer taking the place of the one before as there. The ailments are
+    // followed as ItemUseFunc leaves them, as its later branches read them.
+    using Ailments = std::remove_cvref_t<decltype(status.ailments[0])>;
+    int              used = 0;
+    const int        now_hp = status.hp[chara];
+    const int        max_hp = status.max_hp[chara];
+    const int        now_water = static_cast<int>(status.water_now[chara]);
+    const float      max_water = status.water_max[chara];
+    const int        old_condition = status.ailments[chara];
+    Ailments         ailments = status.ailments[chara];
+    const ITEM_DATA *data = GetItemData(item_no);
+    u32              branches = 0; // what answered, for the test of the grid
+    // Every way out says what answered.
+    const auto answer = [reached, &branches](int result) {
+        if (reached != nullptr) {
+            *reached |= branches;
+        }
+        return result;
+    };
+
+    if (data == nullptr) {
+        branches |= WOULD_USE_NO_ROW;
+        return answer(0);
+    }
+
+    if (item::KindIs(item_no, ITEMKINDF_CONSUMABLE) && target == ITEM_USE_ON_CHARA) {
+        if (item_no != ITEM_MELLOW_BANANA) {
+            if ((data->use_flags & ITEMUSE_HEAL_HP) && 0 < now_hp && now_hp < max_hp) {
+                branches |= WOULD_USE_HEAL;
+                used = 1;
+            }
+
+            if ((data->use_flags & ITEMUSE_DRINK) && 2.0f + now_water < max_water) {
+                branches |= WOULD_USE_DRINK;
+                used = 1;
+            }
+        } else if (now_hp > 0 && now_hp < max_hp) {
+            branches |= WOULD_USE_BANANA;
+            used = 1;
+        }
+    }
+
+    // A favourite food, the character's own or not: no use for another, whatever came before.
+    if ((data->kind_flags & ITEMKINDF_RANDOM) && (data->use_flags & ITEMUSE_STATUS) && item_no >= ITEM_FLUFFY_DOUGHNUT && item_no < ITEM_DUMMY) {
+        used = chara == item_no - ITEM_FLUFFY_DOUGHNUT ? 1 : 0;
+        branches |= used != 0 ? WOULD_USE_FAVOURITE : WOULD_USE_NOT_FAVOURITE;
+    }
+
+    if (data->kind_flags & 1) {
+        if (target == ITEM_USE_ON_CHARA) {
+            if (data->use_flags & ITEMUSE_STATUS) {
+                switch (item_no) {
+                    case ITEM_POCKET:
+                        if (status.item_pack.num < 0x60) {
+                            branches |= WOULD_USE_POCKET;
+                            used = 1;
+                        }
+
+                        break;
+                    case ITEM_FRUIT_OF_EDEN: {
+                        constexpr std::array<s16, 6> limit = {0xAA, 0x8C, 0xAA, 0x8C, 0xB4, 0xA0};
+                        used = (old_condition & AILMENT_KNOCKED_OUT) || now_hp <= 0 || !(static_cast<s16>(max_hp) < limit[chara]) ? 0 : 1;
+                        branches |= used != 0 ? WOULD_USE_FRUIT : WOULD_USE_NO_FRUIT;
+                        break;
+                    }
+                    case ITEM_GOURD:
+                        if (max_water <= 90.0f) {
+                            branches |= WOULD_USE_GOURD;
+                            used = 1;
+                        }
+
+                        break;
+                    default:
+                        break;
+                }
+            }
+
+            const u32 flags = data->use_flags;
+
+            if ((old_condition & AILMENT_KNOCKED_OUT) || now_hp <= 0) {
+                if (item_no == ITEM_REVIVAL_POWDER) {
+                    branches |= WOULD_USE_REVIVE;
+                    ailments = 0;
+                    used = 1;
+                }
+            } else {
+                if ((flags & 0x4000) && (old_condition & AILMENT_FREEZE)) {
+                    branches |= WOULD_USE_CURE_FREEZE;
+                    ailments ^= AILMENT_FREEZE;
+                    used = 1;
+                }
+
+                if ((flags & 0x8000) && (old_condition & AILMENT_POISON)) {
+                    branches |= WOULD_USE_CURE_POISON;
+                    ailments ^= AILMENT_POISON;
+                    used = 1;
+                }
+
+                if ((flags & 0x10000) && (old_condition & AILMENT_CURSE)) {
+                    branches |= WOULD_USE_CURE_CURSE;
+                    ailments ^= AILMENT_CURSE;
+                    used = 1;
+                }
+
+                if ((flags & 0x20000) && (old_condition & AILMENT_GOO)) {
+                    branches |= WOULD_USE_CURE_GOO;
+                    ailments ^= AILMENT_GOO;
+                    used = 1;
+                }
+
+                if (item_no == ITEM_MIGHTY_HEALING && (old_condition & (AILMENT_FREEZE | AILMENT_POISON | AILMENT_CURSE | AILMENT_GOO))) {
+                    branches |= WOULD_USE_MIGHTY_HEALING;
+                    ailments = (ailments & AILMENT_STAMINA) ? AILMENT_STAMINA : 0;
+                    used = 1;
+                }
+
+                if (menu_mode == BATTLE_MENU_MODE_DUNGEON && (flags & 0x1000) && !(ailments & AILMENT_FREEZE)) {
+                    branches |= WOULD_USE_STAMINA;
+                    ailments |= AILMENT_STAMINA;
+                    used = 1;
+                }
+            }
+        }
+
+        if (target == ITEM_USE_ON_BOARD_WEAPON || target == ITEM_USE_ON_EQUIP_WEAPON) {
+            if (weapon == nullptr) {
+                branches |= WOULD_USE_NO_WEAPON;
+                return answer(used);
+            }
+
+            const int default_no = GetDefaultWeaponNo(chara);
+
+            if (item_no == ITEM_REPAIR_POWDER && weapon->durability_f < weapon->durability) {
+                branches |= WOULD_USE_REPAIR;
+                used = 2;
+            }
+
+            if (item_no == ITEM_POWERUP_POWDER) {
+                if (WeaponSealed(weapon->item_no) || weapon->level >= 99) {
+                    branches |= WOULD_USE_NO_POWERUP;
+                    return answer(0);
+                }
+
+                // GetWeaponMaxExp only reads the weapon.
+                if (weapon->item_no != default_no && weapon->experience < GetWeaponMaxExp(const_cast<WEAPON_HAVE *>(weapon))) {
+                    branches |= WOULD_USE_POWERUP;
+                    used = 1;
+                }
+            }
+        }
+    }
+
+    // A thrown item's ailment on oneself counts only where it changes the ailments.
+    if (menu_mode == BATTLE_MENU_MODE_DUNGEON && !(old_condition & AILMENT_KNOCKED_OUT) && now_hp > 0 && item::KindIs(item_no, ITEMKINDF_THROWN) && target == ITEM_USE_ON_CHARA) {
+        const Ailments before = ailments;
+
+        if (data->use_flags & 0x100) {
+            if (old_condition & AILMENT_FREEZE) {
+                ailments = before ^ AILMENT_FREEZE;
+            } else {
+                ailments = before | AILMENT_FREEZE;
+                ailments &= ~(AILMENT_STAMINA | AILMENT_POISON | AILMENT_GOO);
+            }
+        }
+
+        if ((data->use_flags & 0x200) && !(ailments & (AILMENT_FREEZE | AILMENT_STAMINA))) {
+            ailments = (ailments | AILMENT_POISON) & ~AILMENT_GOO;
+        }
+
+        if (data->use_flags & 0x400) {
+            ailments |= AILMENT_CURSE;
+        }
+
+        if ((data->use_flags & 0x800) && !(ailments & (AILMENT_FREEZE | AILMENT_STAMINA | AILMENT_POISON))) {
+            ailments |= AILMENT_GOO;
+        }
+
+        if (before != ailments) {
+            used = 1;
+        }
+
+        branches |= before != ailments ? WOULD_USE_THROWN_AILS : WOULD_USE_THROWN_NOTHING;
+    }
+
+    return answer(used);
+}
+
+int ItemUseHooked(CUserStatus *status, int item_no, int chara, int target, WEAPON_HAVE *weapon) {
+    // vanilla:item.use hears only a use the game would make; a cancel changes nothing, as a refused use. A use the game refuses
+    // runs ItemUseFunc as before, its sounds and all.
+    if (item::ItemUseHook().Active() && WouldUse(*status, item_no, chara, target, weapon, BtlMenuMode) != 0) {
+        const bool            on_weapon = target != ITEM_USE_ON_CHARA && weapon != nullptr;
+        const item::UseAction action = !on_weapon                       ? item::UseAction::Use
+                                       : item_no == ITEM_REPAIR_POWDER  ? item::UseAction::Repair
+                                       : item_no == ITEM_POWERUP_POWDER ? item::UseAction::LevelUp
+                                                                        : item::UseAction::Use;
+        if (!item::MenuUseGoesAhead(item_no, action, chara, on_weapon ? weapon->item_no : -1, BtlMenuMode == BATTLE_MENU_MODE_DUNGEON)) {
+            return 0;
+        }
+    }
+
+    return ItemUseFunc(status, item_no, chara, target, weapon);
 }
 
 float GetNowWeaponRate(WEAPON_HAVE *weapon) {

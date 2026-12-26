@@ -882,10 +882,10 @@ private:
                 while_at.push_back(Stage(stage, where + ".while_at"));
             }
         }
-        if (count == "items_picked_up") {
+        if (count == "items_picked_up" || count == "items_used") {
             if (Optional(counter, "species") != nullptr || Optional(counter, "place") != nullptr || Optional(counter, "bait") != nullptr ||
                 Optional(counter, "min_size") != nullptr) {
-                Fail(where, "items_picked_up counts by item alone");
+                Fail(where, std::format("{} counts by item alone", count));
             }
             std::vector<int> items;
             if (const Json *named = Optional(counter, "item")) {
@@ -898,13 +898,12 @@ private:
                     Fail(where + ".item", "names no item");
                 }
             }
-            counters.push_back([quest = id, var, items = std::move(items), while_at = std::move(while_at)] {
-                item::CountPickups(quest, var, items, while_at);
-            });
+            const auto follow = count == "items_used" ? &item::CountUses : &item::CountPickups;
+            counters.push_back([follow, quest = id, var, items = std::move(items), while_at = std::move(while_at)] { follow(quest, var, items, while_at); });
             return;
         }
         if (Optional(counter, "item") != nullptr) {
-            Fail(where, std::format("{} counts no items: only items_picked_up counts by item", count));
+            Fail(where, std::format("{} counts no items: only items_picked_up and items_used count by item", count));
         }
         if (count == "monsters_killed") {
             if (Optional(counter, "place") != nullptr || Optional(counter, "bait") != nullptr || Optional(counter, "min_size") != nullptr) {
