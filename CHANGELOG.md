@@ -28,6 +28,9 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 - Mods: a pack's rule can change how much an item gives as it's used from the item menu or a quick slot: the HP it heals, the
   water, the max HP, max water, defense or bag places it adds, by item (or a tag of items), effect, character and menu or quick
   slot (`vanilla:item.use_amount`). No rule can turn a gain into a loss or make a loss larger; the game's caps stay. docs/HOOKS.md.
+- Mods: a pack's rule can change what a hit on the player does: by character, monster (or a tag of monsters), a blow, a shot or
+  anything else, the kind of hit, whether it was guarded and whether it takes half the HP (`vanilla:combat.player_damage`). A guarded
+  hit can be given chip damage through the guard. The game's own roll for ailments and drained money stays as it was. docs/HOOKS.md.
 - Mods: a quest can count the monsters the player kills, of the species it names (or a tag of them), into its own numbers: its
   `monsters_killed` counter. docs/QUEST_FRAMEWORK.md.
 - Mods: a quest can count the items the player picks up from the world (off a dungeon floor, stolen from a monster, out of a

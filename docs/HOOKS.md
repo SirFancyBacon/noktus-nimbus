@@ -47,7 +47,7 @@ one naming a value hook whose value is neither a number nor an ID (a shop's list
   an item is only set, to an item's ID or `none`; an ID nothing loaded has refuses the rule (it would have nothing to drop).
 - **`priority`**: -1000 to 1000, 0 if left out. Rules run highest first, then in the packs' load order.
 - **Checked by the game afterwards**: each hook says what it keeps in range (`monster_damage` never below 0; a number that isn't one
-  leaves the game's; `enemy.drops` keeps the money to the wallet's 0 to 65,535).
+  leaves the game's; `player_damage` whole, 0 to 32,767; `enemy.drops` keeps the money to the wallet's 0 to 65,535).
 - A rule that can't be used (no such hook, a field the hook can't match on or let change, a tag where the field takes none, a rule
   changing nothing, a `vanilla:` ID, a file not named for its ID) is reported and left out. A later pack's file of the same rule
   replaces an earlier pack's.
@@ -64,6 +64,7 @@ it came in. `tools/datapacks/hooks.json` is that file, kept in step by a test; t
 |---|---|---|---|---|
 | `vanilla:combat.monster_damage` | value | every hit on a monster, after the game's formula (`CMonstorUnit::CheckDmg`), before it's rounded up and taken from its HP | `character` (`toan` to `osmond`, or `item` for a thrown item's hit), `weapon` (the character's weapon's ID, or a tag), `element` (`fire`, `ice`, `thunder`, `wind`, `holy`, `none`), `species` (the monster's ID, or a tag), `hp`, `max_hp`, `damage` | `damage`, never below 0 |
 | `vanilla:combat.monster_killed` | event, cancellable | a monster's HP has come to 0, by a hit (`CMonstorUnit::CheckDmg`) or its poison, before the game counts the kill and runs its death program; after handlers hear it once counted | `slot` (0 to 15), `source` (`hit` or `poison`), `character` (`toan` to `osmond`, `item`, or `none` for poison), `weapon`, `element`, `species`, `max_hp`, `overkill` (how much more the blow did than the HP left), `hp` | before: `hp`, the HP a cancelled kill leaves (1 to `max_hp`; 1 if not given) |
+| `vanilla:combat.player_damage` | value | every hit of kind 2, 3 or 4 that lands on the active character (`BtCheckDamageProc`), after the game's formula and the landing's roll and before the damage is taken from HP and the reaction chosen: a monster's blow or shot, a bomb, a box's trap | `character` (`toan` to `osmond`), `hp` (what the hit is taken from: where a moving gauge is headed), `max_hp`, `slot` (the monster's, 0 to 15; -1 none), `species` (the monster's ID, or a tag), `source` (`blow`, `shot`, `other`), `hit_kind` (`knockdown`, `flinch`, `brief`), `guard` (`open` or `guarded`), `formula` (`defense`, or `half` for a hit that takes half the max HP), `attack` (the record's), `defense` (the character's, doubled under Stamina), `incoming` (what an open hit takes), `roll` (the landing's, 0 to 99), `damage` (`incoming`; 0 when guarded) | `damage`, rounded, 0 to 32,767 |
 | `vanilla:shop.price` | value | what an item costs (`buy`) or fetches (`sell`) in the shop being visited, as the shop shows and charges it (`GetItemMoney`) | `shop`, `shop_no`, `keeper`, `item` (its ID, or a tag), `side` (`buy` or `sell`), `price` (the game's: a stock entry's own for buying, else the item's) | `price`, rounded, 0 to 32,767 |
 | `vanilla:shop.stock` | value, no rules | what a shop sells, each time its board is filled (`shop::BeginVisit`: as it opens, and after a deal settled on the board), after its documents and their conditions | `shop` (its ID), `shop_no` (0 to 17; -1 a pack's), `keeper`, `goods` | `goods` (items, each with its price in the shop or -1 for its own; an item's first price is every copy's): at most 60, items no pack has left out, prices 0 to 32,767 |
 | `vanilla:dungeon.floor_generating` | value | a random floor about to be built (`CDungeonMap::buildRandomMap`), after the game has drawn its seed and before it seeds the random numbers with it | `dungeon` (its ID), `floor` (from 1), `seed` (the game's, 0 to 21,474) | `seed`, rounded, 0 to 2,147,483,647 |
@@ -84,6 +85,32 @@ program runs, not its death program), and nothing of the kill happens: no kill c
 counts a monster again when a blow lands in the frame its poison killed it; the hook hears only the first kill. A kill
 that goes ahead is counted as the game counts it (the dungeon's kills, the bestiary), and its rewards (weapon experience,
 drops, money) come later, as its death program ends. A quest counts kills with its `monsters_killed` counter (docs/QUEST_FRAMEWORK.md).
+
+`player_damage` notes: the hook covers the hits on the player that take HP: every landing of kind 2, 3 or 4, guarded ones
+included. That is each monster's blow and shot, every bomb on the player (its own included) and a treasure box's bomb and gas
+traps. Poison's ticks, thirst and Divine Beast Cave's pit take HP elsewhere and don't reach it. The game rolls once as a hit
+lands, before the hook: money drained (a roll under 20) and ailments with their amulets (under 65) are decided by then and stay
+the game's, as does what a monster's program reads of the hit (`_STATUS_GET_HITDMG_VOL`: the damage after defense, before a
+halving), so a rule changes no random number of the landing. `hit_kind` names the record's kind by what the game does with
+it: `knockdown` (kind 2) knocks the character down unless they're running, `flinch` (kind 3) throws them back into a flinch,
+or down when it's lethal, and `brief` (kind 4) does as kind 2 with a recoil a tenth as long. Jeffie's API's `combat.strike_player` calls kinds 2 and 3
+`light` and `heavy`; the game's kind 2 knocks down where kind 3 flinches, so the names here say what each does. `guard` is
+always the branch the game takes: a kind 2 or 4 hit is guarded in any phase of the guard (raising, held, lowering) as it lands;
+a kind 3 hit while the character's action is still the held guard's, which it stays after the guard ends until another
+action replaces it, so a kind 3 hit can count as guarded just after the guard is let go, as in the game. A guarded hit
+reaches the hook with `damage` 0 and takes nothing unless a rule gives it some (chip damage): that is taken from HP and
+shown as a hit's number, with the guard's sound, no hurt sound and no shaking of the gauges; a chip that empties the HP
+knocks the character out without falling, as poison does. A guard sets no recoil, and a monster's blow is made afresh each
+frame of its attack, so a blocked blow can land on several frames running and each landing asks the hook; chip is taken at
+most once per 30 frames of blocking, as the game plays its blocked sound. So an `add` or `set` rule without
+`guard: "open"` gives guarded hits damage too (chip, or a knock-out through the guard), where a `multiply` leaves a guarded
+hit's 0 at 0. An open hit's damage the hook leaves is the one the game takes, shows and reacts to: a
+flinching hit of at least the HP left knocks the character down, and one the hook lowers below it flinches instead; whatever
+empties the HP knocks the character out as a lethal hit of the game's does. A monster's shot has no owner in its record, so
+the game never drains money with one; `source` is `shot` and `slot` the shooter's. A bomb a monster's shot sets off, the
+player's own bombs and the boxes' traps are `other`, with no monster: a rule on `species` misses them. A shot still in flight
+after its shooter died, its slot filled again, reports the new monster's species, as the game's own data for the slot does. The debug menu's
+invincibility keeps hits from reaching the hook, or fills the HP again after it.
 
 `enemy.drops` notes: monsters that can't be locked on to, and those whose table entry drops nothing, drop nothing of their own
 (only money they stole) and never reach the hook. The game drops one thing: a key the monster carries; else its rare item (a roll under 10); else, for a kill

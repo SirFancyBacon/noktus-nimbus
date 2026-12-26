@@ -34,6 +34,7 @@
 #include "collision.hpp"
 #include "collisiondata.hpp"
 #include "combat/actions.hpp"
+#include "combat/hooks.hpp"
 #include "combat/trace.hpp"
 #include "data/pack_models.hpp"
 #include "dataalloc.hpp"
@@ -79,6 +80,7 @@
 #include "menu_tree.hpp"
 #include "menuitemstep.hpp"
 #include "mglib.hpp"
+#include "monster_combat.hpp"
 #include "monstorunit.hpp"
 #include "motionmodel.hpp"
 #include "nowload.hpp"
@@ -3918,6 +3920,20 @@ void SpendQuickItem(int slot, int item_id) {
     }
 }
 
+// Takes what vanilla:combat.player_damage's handlers left a guarded hit (none in retail) from the active character, and shows
+// it as an open hit's number is shown. No hurt sound or HUD shake (the shake draws random numbers): the guard's sound plays.
+void TakeChipDamage(int chip) {
+    if (chip <= 0) {
+        return;
+    }
+    UserStatus->AddNowLife(UserStatus->cur_chara, static_cast<s16>(-chip), 10.0f);
+
+    float number_pos[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+
+    number_pos[1] = CharaHeight(UserStatus);
+    HitValueEntry(NowHitValue, number_pos, chip, HIT_VALUE_PLAYER, CharaMain.frame);
+}
+
 } // namespace
 
 void HitBlowVelocity(int hit_no, float *velocity) {
@@ -4111,6 +4127,41 @@ int BtCheckDamageProc() {
                 damage = UserStatus->max_hp[static_cast<int>(UserStatus->cur_chara)] >> 1;
             }
 
+            // vanilla:combat.player_damage (docs/HOOKS.md): the packs' rules and scripts adjust the formula's result, after the
+            // roll and what it decided. A guarded hit reaches them with 0, and what they leave it (chip) is taken through the guard.
+            int chip = 0;
+
+            if (combat::PlayerDamageHook().Active() && (hit->kind == 2 || hit->kind == 3 || hit->kind == 4)) {
+                const int                   chara = UserStatus->cur_chara;
+                const bool                  guarded = combat::PlayerHitGuarded(hit->kind, BtActStatus.action_no, blown != 0);
+                const combat::PlayerHitFrom from = combat::PlayerHitFromRecord(owner, hit->monster_no);
+                const int                   left = combat::RunPlayerDamage({.character = chara,
+                                                                            .hp = combat::SettledHp(UserStatus->hp[chara], UserStatus->next_hp[chara], UserStatus->life_step[chara]),
+                                                                            .max_hp = UserStatus->max_hp[chara],
+                                                                            .slot = from.slot,
+                                                                            .species = MonsterCombatSpecies(from.slot),
+                                                                            .source = from.source,
+                                                                            .kind = hit->kind,
+                                                                            .guarded = guarded,
+                                                                            .halves = (hit->flags & 0x80000) != 0,
+                                                                            .attack = hit->damage,
+                                                                            .defense = guard,
+                                                                            .incoming = damage,
+                                                                            .roll = roll,
+                                                                            .damage = guarded ? 0 : damage});
+
+                if (combat::trace::On()) {
+                    combat::trace::Say(std::format("player takes {} of kind {}, {} (the game's {}), from slot {}", left, static_cast<int>(hit->kind),
+                                                   guarded ? "guarded" : "open", guarded ? 0 : damage, from.slot));
+                }
+
+                if (guarded) {
+                    chip = left;
+                } else {
+                    damage = left;
+                }
+            }
+
             if (hit->kind == 3) {
                 sceVu0CopyVector(blow, hit->pos);
                 GamePad.SetVibration(1, 0xE6, 0x16);
@@ -4127,6 +4178,9 @@ int BtCheckDamageProc() {
                     if (dmgSnd <= 0) {
                         SndSePlay(SE_HIT_BLOCKED, -1, 0);
                         dmgSnd = 30;
+                        // A blow's record is made afresh each frame of its attack, and a guard sets no recoil: chip is taken as
+                        // seldom as the blocked sound plays.
+                        TakeChipDamage(chip);
                     }
                 } else {
                     SndSePlay(SE_CHARA_HURT, -1, 0);
@@ -4198,6 +4252,9 @@ int BtCheckDamageProc() {
                     if (dmgSnd <= 0) {
                         SndSePlay(SE_HIT_BLOCKED, -1, 0);
                         dmgSnd = 30;
+                        // A blow's record is made afresh each frame of its attack, and a guard sets no recoil: chip is taken as
+                        // seldom as the blocked sound plays.
+                        TakeChipDamage(chip);
                     }
                 } else {
                     SndSePlay(SE_CHARA_HURT_HEAVY, -1, 0);

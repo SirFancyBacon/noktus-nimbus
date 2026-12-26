@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <functional>
 #include <string>
 #include <string_view>
@@ -210,6 +211,90 @@ std::vector<hooks::FieldAccess<EnemyDrops>> EnemyDropsFields() {
 
 hooks::Point<EnemyDrops> g_enemy_drops(EnemyDropsDeclared(), EnemyDropsFields());
 
+constexpr std::array<std::string_view, 3> kPlayerHitSources = {"blow", "shot", "other"};
+// Kinds 2, 3 and 4 by what the game does with them: 2 knocks down unless running, 3 flinches unless lethal, 4 as 2 with a brief recoil.
+constexpr std::array<std::string_view, 3> kPlayerHitKinds = {"knockdown", "flinch", "brief"};
+constexpr int                             kFirstHitKind = 2;
+constexpr std::array<std::string_view, 2> kGuards = {"open", "guarded"};
+constexpr std::array<std::string_view, 2> kDamageFormulas = {"defense", "half"};
+constexpr int                             kMostPlayerDamage = 32767; // AddNowLife's amount is an s16
+constexpr int                             kBlowOwner = 200;          // a monster's blow: owner 200 + 5 * its slot (CMonstorUnit::CheckDmg)
+constexpr int                             kBlowOwnerStep = 5;
+constexpr int                             kSlots = 16;
+
+hooks::Declaration PlayerDamageDeclared() {
+    return {
+        .id = "vanilla:combat.player_damage",
+        .kind = hooks::Kind::Value,
+        .input = {{.name = "character", .type = "party_character"},
+                  {.name = "hp", .type = "number"},
+                  {.name = "max_hp", .type = "number"},
+                  {.name = "slot", .type = "number"},
+                  {.name = "species", .type = "species"},
+                  {.name = "source", .type = "player_hit_source"},
+                  {.name = "hit_kind", .type = "hit_kind"},
+                  {.name = "guard", .type = "guard"},
+                  {.name = "formula", .type = "damage_formula"},
+                  {.name = "attack", .type = "number"},
+                  {.name = "defense", .type = "number"},
+                  {.name = "incoming", .type = "number"},
+                  {.name = "roll", .type = "number"},
+                  {.name = "damage", .type = "number"}},
+        .output = {{.name = "damage", .type = "number"}},
+        .summary = "What a hit on the active character does, after the game's formula and the landing's roll, before it's taken from "
+                   "HP and the reaction is chosen. A guarded hit comes with damage 0; the game keeps the damage whole, 0 to 32,767.",
+    };
+}
+
+// A word field of a fixed list, read from the context by index.
+template <class Context, std::size_t N>
+hooks::FieldAccess<Context> WordField(std::string name, std::string type, const std::array<std::string_view, N> &words,
+                                      std::function<std::size_t(const Context &)> index) {
+    hooks::FieldAccess<Context> access{
+        .field = {.name = std::move(name), .type = std::move(type)}
+    };
+    access.text = [&words, index = std::move(index)](const Context &context) {
+        const std::size_t at = index(context);
+        return at < words.size() ? std::string(words[at]) : std::string();
+    };
+    access.fits = hooks::OneOf(std::vector<std::string_view>(words.begin(), words.end()));
+    return access;
+}
+
+std::vector<hooks::FieldAccess<PlayerDamage>> PlayerDamageFields() {
+    // Only the party is hit: no thrown item's "item" here.
+    hooks::FieldAccess<PlayerDamage> character = WordField<PlayerDamage>(
+        "character", "party_character", kCharacters, [](const PlayerDamage &hit) { return static_cast<std::size_t>(hit.character); });
+    hooks::FieldAccess<PlayerDamage> source = WordField<PlayerDamage>("source", "player_hit_source", kPlayerHitSources,
+                                                                      [](const PlayerDamage &hit) { return static_cast<std::size_t>(hit.source); });
+    hooks::FieldAccess<PlayerDamage> hit_kind = WordField<PlayerDamage>(
+        "hit_kind", "hit_kind", kPlayerHitKinds, [](const PlayerDamage &hit) { return static_cast<std::size_t>(hit.kind - kFirstHitKind); });
+    hooks::FieldAccess<PlayerDamage> guard =
+        WordField<PlayerDamage>("guard", "guard", kGuards, [](const PlayerDamage &hit) { return static_cast<std::size_t>(hit.guarded ? 1 : 0); });
+    hooks::FieldAccess<PlayerDamage> formula = WordField<PlayerDamage>("formula", "damage_formula", kDamageFormulas,
+                                                                       [](const PlayerDamage &hit) { return static_cast<std::size_t>(hit.halves ? 1 : 0); });
+    hooks::FieldAccess<PlayerDamage> damage = hooks::NumberField("damage", &PlayerDamage::damage);
+    damage.set = [](PlayerDamage &hit, double value) {
+        hit.damage = static_cast<int>(std::lround(std::clamp(value, 0.0, static_cast<double>(kMostPlayerDamage))));
+    };
+    return {std::move(character),
+            hooks::NumberField("hp", &PlayerDamage::hp),
+            hooks::NumberField("max_hp", &PlayerDamage::max_hp),
+            hooks::NumberField("slot", &PlayerDamage::slot),
+            SpeciesField(&PlayerDamage::species),
+            std::move(source),
+            std::move(hit_kind),
+            std::move(guard),
+            std::move(formula),
+            hooks::NumberField("attack", &PlayerDamage::attack),
+            hooks::NumberField("defense", &PlayerDamage::defense),
+            hooks::NumberField("incoming", &PlayerDamage::incoming),
+            hooks::NumberField("roll", &PlayerDamage::roll),
+            std::move(damage)};
+}
+
+hooks::Point<PlayerDamage> g_player_damage(PlayerDamageDeclared(), PlayerDamageFields());
+
 } // namespace
 
 hooks::Point<MonsterDamage> &MonsterDamageHook() {
@@ -273,6 +358,39 @@ void RunEnemyDrops(EnemyDrops &drops) {
 DropsPlaced WhatDropsPlace(const EnemyDrops &game, const EnemyDrops &left) {
     return {.stack = left.item != -1 && left.item == game.item && (game.drop == DropKind::Key || game.drop == DropKind::Rare),
             .money = left.money > 0 || (game.drop == DropKind::Money && left.money == game.money)};
+}
+
+hooks::Point<PlayerDamage> &PlayerDamageHook() {
+    return g_player_damage;
+}
+
+int RunPlayerDamage(PlayerDamage hit) {
+    g_player_damage.Run(hit);
+    // Checked again for a handler that set the number itself rather than through a rule.
+    return std::clamp(hit.damage, 0, kMostPlayerDamage);
+}
+
+PlayerHitFrom PlayerHitFromRecord(int owner, int monster_no) {
+    // A blow's owner is one CheckDmg made; the game's own (owner - 200) / 5 would take 196 to 199 for slot 0 as well.
+    if (owner >= kBlowOwner && owner < kBlowOwner + kBlowOwnerStep * kSlots) {
+        return {.source = PlayerHitSource::Blow, .slot = (owner - kBlowOwner) / kBlowOwnerStep};
+    }
+    if (owner == -1 && monster_no >= 0 && monster_no < kSlots) {
+        return {.source = PlayerHitSource::Shot, .slot = monster_no};
+    }
+    return {};
+}
+
+bool PlayerHitGuarded(int kind, int action_no, bool guard_phase) {
+    constexpr int kFullGuard = 9; // the held guard's action_no, which the game's kind 3 branch tests (kept after the guard ends)
+    if (kind == 3) {
+        return action_no == kFullGuard;
+    }
+    return (kind == 2 || kind == 4) && guard_phase;
+}
+
+int SettledHp(int hp, int next_hp, int life_step) {
+    return life_step != 0 ? next_hp : hp;
 }
 
 } // namespace dc::combat

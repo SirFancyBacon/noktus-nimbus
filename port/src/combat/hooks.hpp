@@ -122,4 +122,65 @@ struct DropsPlaced {
 
 DropsPlaced WhatDropsPlace(const EnemyDrops &game, const EnemyDrops &left);
 
+/**
+ * Where a hit on the player came from, by its record (the declaration's source: blow, shot or other).
+ */
+enum class PlayerHitSource {
+    Blow,  /**< A monster's attack sphere: its record's owner is 200 + 5 * the monster's slot (CMonstorUnit::CheckDmg). */
+    Shot,  /**< A monster's shot: owner -1, the shooter's slot in the record's monster_no. */
+    Other, /**< A bomb (the player's own, a shot's explosion, a box's trap) or a box's gas: no monster known. */
+};
+
+/**
+ * vanilla:combat.player_damage: what a hit on the active character does, after retail's formula and the landing's one roll
+ * (BtCheckDamageProc), before it's taken from HP and the reaction is chosen. Only hits of kind 2, 3 and 4 reach it, guarded ones
+ * with damage 0.
+ */
+struct PlayerDamage {
+    int             character = 0; /**< 0 Toan to 5 Osmond. */
+    int             hp = 0;        /**< The HP the hit is taken from: where the gauge is headed while an earlier change still moves it. */
+    int             max_hp = 0;
+    int             slot = -1;    /**< The monster's place on the floor, 0 to 15: a blow's owner, a shot's shooter; -1 none. */
+    int             species = -1; /**< The monster's species table entry; -1 none, or where the floor's lists don't say. */
+    PlayerHitSource source = PlayerHitSource::Other;
+    int             kind = 2;        /**< The record's kind: 2 knocks down (unless running), 3 flinches (unless lethal), 4 as 2 with a brief recoil. */
+    bool            guarded = false; /**< The game takes its blocked branch (PlayerHitGuarded). */
+    bool            halves = false;  /**< The record takes half the max HP, whatever the defense. */
+    int             attack = 0;      /**< The record's damage (twice a monster's while it's angry). */
+    int             defense = 0;     /**< The character's defense, twice under Stamina. */
+    int             incoming = 0;    /**< What an open hit takes: attack less defense, at least 0, or half the max HP. */
+    int             roll = 0;        /**< The landing's roll, 0 to 99 (money drained under 20, ailments under 65). */
+    int             damage = 0;      /**< incoming, or 0 when guarded: what handlers change, rounded, 0 to 32,767. */
+};
+
+hooks::Point<PlayerDamage> &PlayerDamageHook();
+
+/**
+ * Runs the handlers on a hit on the player and checks what they leave: whole, 0 to 32,767 (AddNowLife takes it as a 16-bit
+ * number, so more would turn into a heal). Returns the damage; the context is the caller's copy, so only the damage comes back.
+ */
+int RunPlayerDamage(PlayerDamage hit);
+
+/**
+ * Where a hit on the player came from, by its record's owner and monster_no, and the monster's slot (0 to 15; -1 none).
+ */
+struct PlayerHitFrom {
+    PlayerHitSource source = PlayerHitSource::Other;
+    int             slot = -1;
+};
+
+PlayerHitFrom PlayerHitFromRecord(int owner, int monster_no);
+
+/**
+ * Whether the game takes its blocked branch for a hit of kind on the player: kind 3 while action_no is 9, the held guard's (it
+ * stays 9 after the guard ends until another action replaces it, so this can be just after the guard), kind 2 and 4 in any
+ * phase of the guard (guard_phase: action_on was 6 as it landed). Always the branch the game takes.
+ */
+bool PlayerHitGuarded(int kind, int action_no, bool guard_phase);
+
+/**
+ * The HP a hit is taken from: AddNowLife first moves the gauge to where it's headed (next_hp) while it's still moving.
+ */
+int SettledHp(int hp, int next_hp, int life_step);
+
 } // namespace dc::combat

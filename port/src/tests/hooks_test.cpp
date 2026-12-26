@@ -223,6 +223,66 @@ TEST(Hooks, MonsterDamageIsCheckedAfterTheHandlers) {
     combat::MonsterDamageHook().Clear();
 }
 
+TEST(Hooks, PlayerDamageIsCheckedAfterTheHandlers) {
+    ASSERT_FALSE(combat::PlayerDamageHook().Active());
+    std::vector<int> to;
+    combat::PlayerDamageHook().Add(
+        [&to](combat::PlayerDamage &hit) {
+            hit.damage = to.back();
+            // What isn't an output stays the caller's: the hook takes a copy.
+            hit.hp = 1;
+            hit.species = 3;
+        },
+        0, "test");
+    ASSERT_TRUE(combat::PlayerDamageHook().Active());
+    to.push_back(-3);
+    EXPECT_EQ(combat::RunPlayerDamage({.damage = 7}), 0) << "never below 0";
+    to.push_back(40000);
+    EXPECT_EQ(combat::RunPlayerDamage({.damage = 7}), 32767) << "at most 32,767, which AddNowLife's 16-bit amount holds";
+    to.push_back(12);
+    combat::PlayerDamage hit{.hp = 50, .species = 52, .damage = 7};
+    EXPECT_EQ(combat::RunPlayerDamage(hit), 12);
+    EXPECT_EQ(hit.hp, 50);
+    EXPECT_EQ(hit.species, 52);
+    EXPECT_EQ(hit.damage, 7);
+    combat::PlayerDamageHook().Clear();
+    EXPECT_FALSE(combat::PlayerDamageHook().Active());
+}
+
+TEST(Hooks, PlayerHitComesFromItsRecord) {
+    using combat::PlayerHitSource;
+    const auto from = [](int owner, int monster_no) {
+        const combat::PlayerHitFrom found = combat::PlayerHitFromRecord(owner, monster_no);
+        return std::pair(found.source, found.slot);
+    };
+    EXPECT_EQ(from(215, -1), std::pair(PlayerHitSource::Blow, 3)) << "a blow's owner is 200 + 5 * its slot";
+    EXPECT_EQ(from(200, 9), std::pair(PlayerHitSource::Blow, 0));
+    EXPECT_EQ(from(275, -1), std::pair(PlayerHitSource::Blow, 15));
+    EXPECT_EQ(from(280, -1), std::pair(PlayerHitSource::Other, -1)) << "past the 16th slot";
+    EXPECT_EQ(from(199, -1), std::pair(PlayerHitSource::Other, -1)) << "not slot 0, as the game's own division would make it";
+    EXPECT_EQ(from(-1, 7), std::pair(PlayerHitSource::Shot, 7)) << "a shot's owner is -1, its shooter in monster_no";
+    EXPECT_EQ(from(-1, 16), std::pair(PlayerHitSource::Other, -1));
+    EXPECT_EQ(from(-1, -1), std::pair(PlayerHitSource::Other, -1)) << "a bomb or a box's trap";
+    EXPECT_EQ(from(5, 2), std::pair(PlayerHitSource::Other, -1)) << "an owner no monster has";
+}
+
+TEST(Hooks, PlayerHitIsGuarded) {
+    EXPECT_TRUE(combat::PlayerHitGuarded(3, 9, true));
+    EXPECT_TRUE(combat::PlayerHitGuarded(3, 9, false));
+    EXPECT_FALSE(combat::PlayerHitGuarded(3, 8, true)) << "kind 3 needs the full guard; raising it isn't enough";
+    EXPECT_TRUE(combat::PlayerHitGuarded(2, 8, true)) << "kind 2 any phase of the guard";
+    EXPECT_TRUE(combat::PlayerHitGuarded(4, 10, true));
+    EXPECT_FALSE(combat::PlayerHitGuarded(2, 9, false)) << "kind 2 and 4 by the phase as it landed";
+    EXPECT_FALSE(combat::PlayerHitGuarded(4, 0, false));
+    EXPECT_FALSE(combat::PlayerHitGuarded(5, 9, true)) << "other kinds take no HP";
+}
+
+TEST(Hooks, TheHitTakesFromTheSettledHp) {
+    EXPECT_EQ(combat::SettledHp(80, 60, 0), 80) << "a still gauge";
+    EXPECT_EQ(combat::SettledHp(80, 60, -2), 60) << "a moving gauge: where it's headed, as AddNowLife moves it there first";
+    EXPECT_EQ(combat::SettledHp(40, 90, 3), 90);
+}
+
 TEST_F(HookRules, ARuleMatchesTheHitAndChangesTheDamage) {
     Write("a", "tags/a.blades.json",
           {
@@ -1084,6 +1144,83 @@ TEST_F(HookRules, ARuleChangesAnItemUsesAmount) {
     EXPECT_EQ(amount(game::ITEM_FLUFFY_DOUGHNUT + 3, UseSource::Menu, UseEffect::Defense, 3, 6), 9);
     EXPECT_EQ(amount(game::ITEM_FLUFFY_DOUGHNUT + 3, UseSource::Menu, UseEffect::Defense, 0, 6), 6) << "not Ruby";
     EXPECT_EQ(amount(game::ITEM_FRUIT_OF_EDEN, UseSource::Menu, UseEffect::MaxHp, 3, 10), 9);
+}
+
+TEST_F(HookRules, ARuleChangesTheHitsOnThePlayer) {
+    auto player_rule = [](const std::string &id, nlohmann::json body) {
+        body["hook"] = "vanilla:combat.player_damage";
+        return Rule(id, std::move(body));
+    };
+    Write("a", "tags/a.bats.json",
+          {
+              {"schema_version", 2                   },
+              {"kind",           "tag"               },
+              {"id",             "a:bats"            },
+              {"of",             "monster"           },
+              {"values",         {"vanilla:cave_bat"}}
+    });
+    Write("a", "hooks/a.bat_bites.json", player_rule("a:bat_bites", {
+                                                                        {"if",       {{"species", "#a:bats"}, {"hit_kind", "flinch"}, {"guard", "open"}}},
+                                                                        {"multiply", {{"damage", 1.5}}                                                  }
+    }));
+    Write("a", "hooks/a.chip.json", player_rule("a:chip", {
+                                                              {"if",  {{"guard", "guarded"}, {"source", {"blow", "shot"}}}},
+                                                              {"add", {{"damage", 2}}                                     }
+    }));
+    Write("a", "hooks/a.ruby_halves.json", player_rule("a:ruby_halves", {
+                                                                            {"if",  {{"character", "ruby"}, {"formula", "half"}}},
+                                                                            {"set", {{"damage", 1}}                             }
+    }));
+    // What a rule can't do: match a kind or a guard the field doesn't hold, a thrown item as the character, or change the HP.
+    Write("b", "hooks/b.medium.json", player_rule("b:medium", {
+                                                                  {"if",  {{"hit_kind", "medium"}}},
+                                                                  {"set", {{"damage", 1}}         }
+    }));
+    Write("b", "hooks/b.guard_true.json", player_rule("b:guard_true", {
+                                                                          {"if",  {{"guard", true}}},
+                                                                          {"set", {{"damage", 1}}  }
+    }));
+    Write("b", "hooks/b.by_item.json", player_rule("b:by_item", {
+                                                                    {"if",  {{"character", "item"}}},
+                                                                    {"set", {{"damage", 1}}        }
+    }));
+    Write("b", "hooks/b.the_hp.json", player_rule("b:the_hp", {
+                                                                  {"set", {{"hp", 1}}}
+    }));
+    Load({"a", "b"});
+    ASSERT_TRUE(combat::PlayerDamageHook().Active());
+    const std::vector<mod_report::Entry> problems = Problems();
+    EXPECT_EQ(problems.size(), 4u);
+    const auto said = [&problems](const std::string &rule, const std::string &text) {
+        return std::ranges::any_of(problems, [&](const mod_report::Entry &entry) { return (entry.source + entry.message).contains(rule) && entry.message.contains(text); });
+    };
+    EXPECT_TRUE(said("medium", "is not a value hit_kind holds"));
+    EXPECT_TRUE(said("guard_true", "holds true, which isn't a word"));
+    EXPECT_TRUE(said("by_item", "is not a value character holds"));
+    EXPECT_TRUE(said("the_hp", "hp is not something vanilla:combat.player_damage lets a rule change"));
+
+    const int  bat = enemies::SpeciesEntry("vanilla:cave_bat");
+    const auto hit = [](int character, int species, combat::PlayerHitSource source, int kind, bool guarded, bool halves, int incoming) {
+        return combat::RunPlayerDamage({.character = character,
+                                        .hp = 100,
+                                        .max_hp = 100,
+                                        .slot = species >= 0 ? 0 : -1,
+                                        .species = species,
+                                        .source = source,
+                                        .kind = kind,
+                                        .guarded = guarded,
+                                        .halves = halves,
+                                        .incoming = incoming,
+                                        .damage = guarded ? 0 : incoming});
+    };
+    using combat::PlayerHitSource;
+    EXPECT_EQ(hit(0, bat, PlayerHitSource::Blow, 3, false, false, 5), 8) << "a bat's flinching blow, half again and rounded";
+    EXPECT_EQ(hit(0, bat, PlayerHitSource::Blow, 2, false, false, 5), 5) << "a knock-down isn't a flinch";
+    EXPECT_EQ(hit(0, bat, PlayerHitSource::Blow, 3, true, false, 5), 2) << "guarded: only the chip, from 0";
+    EXPECT_EQ(hit(0, 0, PlayerHitSource::Shot, 4, true, false, 5), 2) << "a shot's chip";
+    EXPECT_EQ(hit(0, -1, PlayerHitSource::Other, 2, true, false, 5), 0) << "a bomb's guarded hit stays 0";
+    EXPECT_EQ(hit(3, -1, PlayerHitSource::Other, 2, false, true, 50), 1) << "Ruby, half her HP";
+    EXPECT_EQ(hit(0, -1, PlayerHitSource::Other, 2, false, true, 50), 50) << "not Ruby";
 }
 
 } // namespace dc::test

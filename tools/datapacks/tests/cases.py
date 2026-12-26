@@ -150,6 +150,12 @@ CASES = [
     ("hook_rule-use-output", "hook_rule", f"{EX}/gameplay/hooks/chronicle.hearty_snacks.json", "chronicle.hearty_snacks.json", lambda d: d.update(set={"now": 1}), "'now' is not one of ['amount']"),
     ("hook_rule-use-character", "hook_rule", f"{EX}/gameplay/hooks/chronicle.hearty_snacks.json", "chronicle.hearty_snacks.json", setin(["if", "character"], "item"), "'item' is not one of"),
     ("hook_rule-use-item", "hook_rule", f"{EX}/gameplay/hooks/chronicle.hearty_snacks.json", "chronicle.hearty_snacks.json", setin(["if", "item"], "vanilla:breadd"), "no item is called vanilla:breadd", True),
+    ("hook_rule-player-kind", "hook_rule", f"{EX}/gameplay/hooks/chronicle.undead_chip.json", "chronicle.undead_chip.json", setin(["if", "hit_kind", 1], "heavy"), "'heavy' is not one of"),
+    ("hook_rule-player-guard", "hook_rule", f"{EX}/gameplay/hooks/chronicle.undead_chip.json", "chronicle.undead_chip.json", setin(["if", "guard"], True), "true is not valid here; it should be one of ['open', 'guarded']"),
+    ("hook_rule-player-source", "hook_rule", f"{EX}/gameplay/hooks/chronicle.undead_chip.json", "chronicle.undead_chip.json", setin(["if", "source"], "bomb"), "'bomb' is not one of"),
+    ("hook_rule-player-character", "hook_rule", f"{EX}/gameplay/hooks/chronicle.undead_chip.json", "chronicle.undead_chip.json", setin(["if", "character"], "item"), "'item' is not one of"),
+    ("hook_rule-player-output", "hook_rule", f"{EX}/gameplay/hooks/chronicle.undead_chip.json", "chronicle.undead_chip.json", lambda d: d.update(set={"hp": 1}), "'hp' is not one of ['damage']"),
+    ("hook_rule-player-species", "hook_rule", f"{EX}/gameplay/hooks/chronicle.undead_chip.json", "chronicle.undead_chip.json", setin(["if", "species"], "#chronicle:ghosts"), "no tag of monsters is called #chronicle:ghosts", True),
     ("hook_rule-not-weapon", "hook_rule", f"{EX}/gameplay/hooks/chronicle.holy_vs_undead.json", "chronicle.holy_vs_undead.json", setin(["if", "weapon"], "vanilla:bread"), "vanilla:bread is not a weapon", True),
     # fishing
     ("fish-id", "fish", f"{GAME}/fishing/fish.json", "fish.json", setin(["fish", 3, "id"], "vanilla:fish_4"), "must be vanilla:fish_3"),

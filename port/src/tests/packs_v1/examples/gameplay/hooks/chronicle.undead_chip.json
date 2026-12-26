@@ -1,0 +1,8 @@
+{
+  "schema_version": 2,
+  "kind": "hook_rule",
+  "id": "chronicle:undead_chip",
+  "hook": "vanilla:combat.player_damage",
+  "if": { "species": "#chronicle:undead", "source": ["blow", "shot"], "hit_kind": ["knockdown", "flinch"], "guard": "guarded", "formula": "defense" },
+  "add": { "damage": 2 }
+}

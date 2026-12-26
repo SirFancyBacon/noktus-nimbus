@@ -23,6 +23,7 @@
       "description": "Which value hook (tools/datapacks/hooks.json, darkcloud --dump-hooks); an event, or a hook of a list, takes no rules.",
       "enum": [
         "vanilla:combat.monster_damage",
+        "vanilla:combat.player_damage",
         "vanilla:dungeon.chest_fill",
         "vanilla:dungeon.floor_generating",
         "vanilla:enemy.drops",
@@ -175,6 +176,206 @@
                     "minItems": 1,
                     "items": {
                       "$ref": "#/$defs/item_or_tag"
+                    }
+                  }
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "set": {
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": {
+              "enum": [
+                "damage"
+              ]
+            },
+            "properties": {
+              "damage": {
+                "type": "number"
+              }
+            }
+          },
+          "multiply": {
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": {
+              "enum": [
+                "damage"
+              ]
+            },
+            "additionalProperties": {
+              "type": "number"
+            }
+          },
+          "add": {
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": {
+              "enum": [
+                "damage"
+              ]
+            },
+            "additionalProperties": {
+              "type": "number"
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "hook": {
+            "const": "vanilla:combat.player_damage"
+          }
+        },
+        "required": [
+          "hook"
+        ]
+      },
+      "then": {
+        "properties": {
+          "if": {
+            "type": "object",
+            "properties": {
+              "character": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "toan",
+                      "xiao",
+                      "goro",
+                      "ruby",
+                      "ungaga",
+                      "osmond"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "enum": [
+                        "toan",
+                        "xiao",
+                        "goro",
+                        "ruby",
+                        "ungaga",
+                        "osmond"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "formula": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "defense",
+                      "half"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "enum": [
+                        "defense",
+                        "half"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "guard": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "open",
+                      "guarded"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "enum": [
+                        "open",
+                        "guarded"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "hit_kind": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "knockdown",
+                      "flinch",
+                      "brief"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "enum": [
+                        "knockdown",
+                        "flinch",
+                        "brief"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "source": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "blow",
+                      "shot",
+                      "other"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "enum": [
+                        "blow",
+                        "shot",
+                        "other"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "species": {
+                "anyOf": [
+                  {
+                    "anyOf": [
+                      {
+                        "$ref": "#/$defs/monster_id"
+                      },
+                      {
+                        "$ref": "#/$defs/tag_ref"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/$defs/monster_id"
+                        },
+                        {
+                          "$ref": "#/$defs/tag_ref"
+                        }
+                      ]
                     }
                   }
                 ]

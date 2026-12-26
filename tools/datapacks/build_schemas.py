@@ -2121,6 +2121,11 @@ HOOK_MATCH = {
     # Where an item is used from, and which of its amounts (item/hooks.cpp).
     "use_source": {"enum": ["menu", "quick_slot"]},
     "use_effect": {"enum": ["heal", "water", "max_hp", "max_water", "defense", "bag"]},
+    # A hit on the player: where it came from, its kind by what the game does with it, the guard, and the formula (combat/hooks.cpp).
+    "player_hit_source": {"enum": ["blow", "shot", "other"]},
+    "hit_kind": {"enum": ["knockdown", "flinch", "brief"]},
+    "guard": {"enum": ["open", "guarded"]},
+    "damage_formula": {"enum": ["defense", "half"]},
 }
 # What set gives each kind of output; multiply and add take only numbers (hooks::Point::Compile).
 HOOK_SET = {

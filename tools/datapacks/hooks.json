@@ -46,6 +46,34 @@
     },
     {
       "cancellable": false,
+      "id": "vanilla:combat.player_damage",
+      "input": {
+        "attack": "number",
+        "character": "party_character",
+        "damage": "number",
+        "defense": "number",
+        "formula": "damage_formula",
+        "guard": "guard",
+        "hit_kind": "hit_kind",
+        "hp": "number",
+        "incoming": "number",
+        "max_hp": "number",
+        "roll": "number",
+        "slot": "number",
+        "source": "player_hit_source",
+        "species": "species"
+      },
+      "kind": "value",
+      "output": {
+        "damage": "number"
+      },
+      "phase": "simulation",
+      "rules": true,
+      "since": "1.0.0",
+      "summary": "What a hit on the active character does, after the game's formula and the landing's roll, before it's taken from HP and the reaction is chosen. A guarded hit comes with damage 0; the game keeps the damage whole, 0 to 32,767."
+    },
+    {
+      "cancellable": false,
       "id": "vanilla:dungeon.chest_fill",
       "input": {
         "dungeon": "dungeon",
