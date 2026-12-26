@@ -71,6 +71,7 @@ it came in. `tools/datapacks/hooks.json` is that file, kept in step by a test; t
 | `vanilla:dungeon.floor_generated` | event, a notice | a random floor and its back floor built (`BtCleatRandomMap`), each told once, the floor first | `dungeon`, `floor`, `side` (`front` or `back`), `seed`, `rooms`, `boxes`, `atla`, `gate_key` (the item that opens its gate) | none |
 | `vanilla:enemy.drops` | value | a death of a monster that can drop, after all the game's drop rolls and before anything is placed (`CMonstorUnit::Step`) | `slot`, `species`, `character` (who the game credits with the kill: `toan` to `osmond`, or `item`), `weapon`, `drop` (what the game dropped: `none`, `key`, `rare`, `attachment`, `money`), `rare_roll`, `attachment_roll`, `attachment_pick_roll`, `money_roll` (0 to 100; -1 for a roll the game didn't make), `item` (an item's ID, a tag, or `none`), `money` | `item` (any item, or `none`), `money` (rounded, 0 to 65,535) |
 | `vanilla:item.pickup` | event, cancellable | an item about to come into the bag from the world: one lying on a dungeon floor, one stolen from a monster, a dungeon's treasure box, a town's item box; after the game's room check; after handlers hear it once it's in the bag | `source` (`floor`, `stolen`, `chest`, `town_box`), `item`, `count` (1; a town box's own count), `dungeon` (`none` in a town), `floor` (from 1; 0 in a town), `side` (`front` or `back`), `size` (a box's, `small` or `large`; `small` for the rest), `character` (`toan` to `osmond`), `roll` (a steal's, 0 to 99; -1 for the rest), `volume` (the attachment value the game rolled, 1 to 3, as after handlers hear it; -1 before and for an item that rolls none) | before: `item`, an item that fits (below); never none |
+| `vanilla:item.use_amount` | value | each amount an item gives as it's used on a character from the item menu (`ItemUseFunc`) or eaten or drunk from a dungeon quick slot (`usedActiveItem`), after the game's amount and before it's applied | `item` (its ID, or a tag), `source` (`menu` or `quick_slot`), `effect` (`heal`, `water`, `max_hp`, `max_water`, `defense`, `bag`), `character` (`toan` to `osmond`), `now` (what it adds to, before), `most` (the game's cap on the result; -1 none), `roll` (the favourite food's draw; -1 for the rest), `amount` | `amount`, rounded, of the game's sign and range (below) |
 
 `monster_damage` notes: the rounding up and the Drain ability read the damage the rules leave; the Critical ability's one-in-a-hundred
 blow still takes the monster's whole HP. A hit the rules bring to 0 shows the game's "no damage" mark, and one they lift from 0 loses
@@ -161,3 +162,28 @@ leaves is checked again only for a changed item. An item picked up this way is a
 quest counts the items picked up with its `items_picked_up` counter (docs/QUEST_FRAMEWORK.md). Jeffie's API's
 `game.item_picked_up` is the after half here, with the same `source` and `character`; proposal 02's `where` is our `source`
 with `dungeon`, `floor` and `side`, and its `who` is `character`.
+
+`item.use_amount` notes: each effect a use gives is asked once, as the game applies it: Bread's heal; a water's drink; the
+Mellow Banana's heal of 200 and its water cost of 20 (an amount below 0); a favourite food's defense (`defense`); Pocket's places
+in the bag (`bag`); the Fruit of Eden's max HP (`max_hp`); the Gourd's max water (`max_water`); Revival Powder's HP, half max HP,
+which it sets rather than adds (`heal`, with `now` 0). Revival Powder reaches it only when used from the item menu: the powder in
+a quick slot that revives a character knocked out in a dungeon doesn't (a later hook's). Only an amount the game gives reaches
+the hook: a use the game refuses (HP full, a favourite food not the character's own) asks nothing. The favourite food's draw
+(`roll`, the item's least plus a roll under its range) and the Quality of Life pack's steady amount (docs/QOL.md) come first, so
+the hook sees what the game would give and the random numbers after it stay the game's whatever a rule does. A quick slot's
+`now` is where a moving gauge is headed, as the game adds to that. The menu's message for the favourite food follows the amount
+the hook leaves; Pocket's shows the bag's places before the game's cap, as the game does. As the game does, an item that heals
+and quenches, used from the menu with HP full or none, drinks its heal's amount, and otherwise (and always from a quick slot)
+its second amount (none of the game's items is such an item, the Mellow Banana's amounts being its own; a pack's may be). An
+amount no handler changes stays the game's. A changed gain is never below 0, so no heal does damage and no Pocket shrinks the
+bag, and stays in range: heal and water up to 9,999 (the game keeps HP and water in 16-bit numbers), max HP up to 999, max
+water up to what makes 120 in all (the game has no cap of its own, and the menus draw no more than 12 flasks; the game's Gourd
+stops at 100), defense up to 99, and the bag up to the places left to 100 (its count would wrap past that), in whole rows of 5,
+as the menus lay the bag out (a gain of 12 gives 10). Where an item patch's own amount passes one of these, the cap is that
+amount. A rule can make a loss smaller, never larger, nor turn it into a gain: the Banana's water cost of 20 can come down to
+none, and a patch's item that takes HP, water, max HP, max water, defense or places away takes no more than the patch says.
+Revival Powder revives with 1 HP to max HP, as 0 would leave the character standing with none. The game's caps then apply as
+before: HP to max HP, water to max water, max HP to the character's limit (Toan 170, Xiao 140, Goro 170, Ruby 140, Ungaga 180,
+Osmond 160), defense to 99, the bag to 100. A Stamina Drink's time, the cures and a repair aren't amounts of this hook.
+Jeffie's API's `game.item_used` reports a use's `healing` and `water_restored`; here they are `heal` and `water` amounts, and a
+use by a script's `items.use` isn't in yet.

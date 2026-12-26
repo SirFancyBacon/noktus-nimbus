@@ -969,4 +969,64 @@ TEST_F(HookRules, ASavesPlaceholderIsNeitherDroppedNorBoxed) {
     EXPECT_EQ(chest.item, game::ITEM_BREAD);
 }
 
+TEST_F(HookRules, ARuleChangesAnItemUsesAmount) {
+    auto use_rule = [](const std::string &id, nlohmann::json body) {
+        body["hook"] = "vanilla:item.use_amount";
+        return Rule(id, std::move(body));
+    };
+    Write("a", "hooks/a.hearty_bread.json", use_rule("a:hearty_bread", {
+                                                                           {"if",       {{"item", "vanilla:bread"}, {"effect", "heal"}}},
+                                                                           {"multiply", {{"amount", 2}}                                }
+    }));
+    Write("a", "hooks/a.slot_drinks.json", use_rule("a:slot_drinks", {
+                                                                         {"if",  {{"item", "#vanilla:trait/consumable"}, {"effect", "water"}, {"source", "quick_slot"}}},
+                                                                         {"add", {{"amount", 5.4}}                                                                     }
+    }));
+    Write("a", "hooks/a.ruby_feasts.json", use_rule("a:ruby_feasts", {
+                                                                         {"if",  {{"character", "ruby"}, {"effect", nlohmann::json::array({"defense", "max_hp"})}}},
+                                                                         {"set", {{"amount", 9}}                                                                  }
+    }));
+    // What a rule can't do: match a word the field doesn't hold, a thrown item as the character, or set the amount to an ID.
+    Write("b", "hooks/b.stamina.json", use_rule("b:stamina", {
+                                                                 {"if",  {{"effect", "stamina"}}},
+                                                                 {"set", {{"amount", 1}}        }
+    }));
+    Write("b", "hooks/b.by_item.json", use_rule("b:by_item", {
+                                                                 {"if",  {{"character", "item"}}},
+                                                                 {"set", {{"amount", 1}}        }
+    }));
+    Write("b", "hooks/b.to_bread.json", use_rule("b:to_bread", {
+                                                                   {"set", {{"amount", "vanilla:bread"}}}
+    }));
+    Write("b", "hooks/b.the_item.json", use_rule("b:the_item", {
+                                                                   {"set", {{"now", 1}}}
+    }));
+    Load({"a", "b"});
+    ASSERT_TRUE(item::ItemUseAmountHook().Active());
+    const std::vector<mod_report::Entry> problems = Problems();
+    EXPECT_EQ(problems.size(), 4u);
+    const auto said = [&problems](const std::string &rule, const std::string &text) {
+        return std::ranges::any_of(problems, [&](const mod_report::Entry &entry) { return (entry.source + entry.message).contains(rule) && entry.message.contains(text); });
+    };
+    EXPECT_TRUE(said("stamina", "is not a value effect holds"));
+    EXPECT_TRUE(said("by_item", "is not a value character holds"));
+    EXPECT_TRUE(said("to_bread", "amount takes a number, not vanilla:bread"));
+    EXPECT_TRUE(said("the_item", "now is not something vanilla:item.use_amount lets a rule change"));
+
+    using item::UseEffect;
+    using item::UseSource;
+    const auto amount = [](int item, UseSource source, UseEffect effect, int character, int game_amount) {
+        return item::RunItemUseAmount({.item = item, .source = source, .effect = effect, .character = character, .now = 50, .most = 100, .amount = game_amount});
+    };
+    EXPECT_EQ(amount(game::ITEM_BREAD, UseSource::Menu, UseEffect::Heal, 0, 30), 60);
+    EXPECT_EQ(amount(game::ITEM_BREAD, UseSource::QuickSlot, UseEffect::Heal, 0, 30), 60);
+    EXPECT_EQ(amount(game::ITEM_CHEESE, UseSource::Menu, UseEffect::Heal, 0, 30), 30) << "not bread";
+    EXPECT_EQ(amount(game::ITEM_REGULAR_WATER, UseSource::QuickSlot, UseEffect::Water, 0, 30), 35) << "rounded";
+    EXPECT_EQ(amount(game::ITEM_REGULAR_WATER, UseSource::Menu, UseEffect::Water, 0, 30), 30) << "a rule on quick slots leaves the menu";
+    EXPECT_EQ(amount(game::ITEM_MELLOW_BANANA, UseSource::QuickSlot, UseEffect::Water, 0, -20), -15) << "the Banana's cost, 5 less";
+    EXPECT_EQ(amount(game::ITEM_FLUFFY_DOUGHNUT + 3, UseSource::Menu, UseEffect::Defense, 3, 6), 9);
+    EXPECT_EQ(amount(game::ITEM_FLUFFY_DOUGHNUT + 3, UseSource::Menu, UseEffect::Defense, 0, 6), 6) << "not Ruby";
+    EXPECT_EQ(amount(game::ITEM_FRUIT_OF_EDEN, UseSource::Menu, UseEffect::MaxHp, 3, 10), 9);
+}
+
 } // namespace dc::test

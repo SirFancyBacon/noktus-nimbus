@@ -9,6 +9,7 @@
 #include "camera.hpp"
 #include "collisiondata.hpp"
 #include "dun/gameloop.hpp"
+#include "item/hooks.hpp"
 #include "item/host.hpp"
 #include "itemdata.hpp"
 #include "menu_dungeon.hpp"
@@ -94,9 +95,20 @@ void RepairEquippedWeapon(CUserStatus *status) {
 void usedActiveItem(CUserStatus *status, int item) {
     const int character = status->cur_chara;
 
+    // Each amount as vanilla:item.use_amount leaves it (item/hooks.hpp). What it adds to: AddNowLife and AddDrink add to where a
+    // moving gauge is headed.
+    const auto amount = [status, item, character](item::UseEffect effect, int game_amount) {
+        const bool heal = effect == item::UseEffect::Heal;
+        const int  hp = status->life_step[character] != 0 ? status->next_hp[character] : status->hp[character];
+        const int  water = status->drink_step[character] != 0 ? status->drink_next[character] : static_cast<int>(status->water_now[character]);
+        const int  now = heal ? hp : water;
+        const int  most = heal ? status->max_hp[character] : static_cast<int>(status->water_max[character]);
+        return item::UseAmount(item, item::UseSource::QuickSlot, effect, character, now, most, game_amount);
+    };
+
     if (item == ITEM_MELLOW_BANANA) {
-        status->AddNowLife(character, 200, 100.0f);
-        status->AddDrink(status->cur_chara, -20, 5.0f);
+        status->AddNowLife(character, amount(item::UseEffect::Heal, 200), 100.0f);
+        status->AddDrink(status->cur_chara, amount(item::UseEffect::Water, -20), 5.0f);
         return;
     }
 
@@ -112,12 +124,12 @@ void usedActiveItem(CUserStatus *status, int item) {
         const bool heals = (data.use_flags & ITEMUSE_HEAL_HP) != 0;
 
         if (heals) {
-            status->AddNowLife(character, data.vol, 100.0f);
+            status->AddNowLife(character, amount(item::UseEffect::Heal, data.vol), 100.0f);
         }
 
         // An item that both heals and quenches keeps its drink amount in the second volume field.
         if ((data.use_flags & ITEMUSE_DRINK) != 0) {
-            status->AddDrink(status->cur_chara, heals ? data.vol_range : data.vol, 5.0f);
+            status->AddDrink(status->cur_chara, amount(item::UseEffect::Water, heals ? data.vol_range : data.vol), 5.0f);
         }
     }
 

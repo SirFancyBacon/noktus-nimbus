@@ -145,6 +145,11 @@ CASES = [
     ("hook_rule-price-keeper", "hook_rule", f"{EX}/gameplay/hooks/chronicle.ruty_buys_dear.json", "chronicle.ruty_buys_dear.json", setin(["if", "keeper"], "vanilla:keeper/nobody"), "is not one of"),
     ("hook_rule-price-shop", "hook_rule", f"{EX}/gameplay/hooks/chronicle.ruty_buys_dear.json", "chronicle.ruty_buys_dear.json", setin(["if", "shop"], "vanilla:rutty"), "\"vanilla:rutty\" does not match the form"),
     ("hook_rule-price-output", "hook_rule", f"{EX}/gameplay/hooks/chronicle.ruty_buys_dear.json", "chronicle.ruty_buys_dear.json", lambda d: d.update(set={"item": "vanilla:bread"}), "'item' is not one of ['price']"),
+    ("hook_rule-use-effect", "hook_rule", f"{EX}/gameplay/hooks/chronicle.hearty_snacks.json", "chronicle.hearty_snacks.json", setin(["if", "effect"], "stamina"), "'stamina' is not one of"),
+    ("hook_rule-use-source", "hook_rule", f"{EX}/gameplay/hooks/chronicle.hearty_snacks.json", "chronicle.hearty_snacks.json", setin(["if", "source"], "shop"), "'shop' is not one of"),
+    ("hook_rule-use-output", "hook_rule", f"{EX}/gameplay/hooks/chronicle.hearty_snacks.json", "chronicle.hearty_snacks.json", lambda d: d.update(set={"now": 1}), "'now' is not one of ['amount']"),
+    ("hook_rule-use-character", "hook_rule", f"{EX}/gameplay/hooks/chronicle.hearty_snacks.json", "chronicle.hearty_snacks.json", setin(["if", "character"], "item"), "'item' is not one of"),
+    ("hook_rule-use-item", "hook_rule", f"{EX}/gameplay/hooks/chronicle.hearty_snacks.json", "chronicle.hearty_snacks.json", setin(["if", "item"], "vanilla:breadd"), "no item is called vanilla:breadd", True),
     ("hook_rule-not-weapon", "hook_rule", f"{EX}/gameplay/hooks/chronicle.holy_vs_undead.json", "chronicle.holy_vs_undead.json", setin(["if", "weapon"], "vanilla:bread"), "vanilla:bread is not a weapon", True),
     # fishing
     ("fish-id", "fish", f"{GAME}/fishing/fish.json", "fish.json", setin(["fish", 3, "id"], "vanilla:fish_4"), "must be vanilla:fish_3"),

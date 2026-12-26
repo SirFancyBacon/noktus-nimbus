@@ -1,11 +1,15 @@
 #include "item/hooks.hpp"
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <optional>
 #include <print>
+#include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "dngstatusdata.hpp"
 #include "dun/gameloop.hpp"
@@ -15,6 +19,7 @@
 #include "menu_save.hpp"
 #include "savedata.hpp"
 #include "stealitem.hpp"
+#include "tags/tags.hpp"
 
 namespace dc::item {
 
@@ -34,7 +39,7 @@ hooks::Declaration ItemPickupDeclared() {
                   {.name = "floor", .type = "number"},
                   {.name = "side", .type = "floor_side"},
                   {.name = "size", .type = "box_size"},
-                  {.name = "character", .type = "character"},
+                  {.name = "character", .type = "party_character"},
                   {.name = "roll", .type = "number"},
                   {.name = "volume", .type = "number"}},
         .output = {{.name = "item", .type = "item"}},
@@ -96,6 +101,104 @@ std::array<std::optional<ItemPickup>, game::STEAL_ITEM_MAX> g_steals;
 
 std::optional<ItemPickup> *StealKept(int slot) {
     return slot >= 0 && slot < static_cast<int>(g_steals.size()) ? &g_steals[static_cast<std::size_t>(slot)] : nullptr;
+}
+
+constexpr std::array<std::string_view, 6> kCharacters = {"toan", "xiao", "goro", "ruby", "ungaga", "osmond"};
+constexpr std::array<std::string_view, 2> kUseSources = {"menu", "quick_slot"};
+constexpr std::array<std::string_view, 6> kUseEffects = {"heal", "water", "max_hp", "max_water", "defense", "bag"};
+constexpr int                             kMostHeal = 9999;     // heal and water: the setters' s16, with room for what they add to
+constexpr int                             kMostMaxHp = 999;     // max HP, before the game's cap for the character
+constexpr int                             kMostMaxWater = 120;  // max water: the menus' panels draw 12 flasks, ten to one
+constexpr int                             kMostDefense = 99;    // the game's cap on defense
+constexpr int                             kMostBag = 100;       // the game's cap on the bag's places
+constexpr int                             kBagRow = 5;          // the bag's places a row (the menus' num / 5)
+constexpr double                          kMostSet = 1000000.0; // what a rule's number is held to before the checks
+
+hooks::Declaration ItemUseAmountDeclared() {
+    return {
+        .id = "vanilla:item.use_amount",
+        .kind = hooks::Kind::Value,
+        .input = {{.name = "item", .type = "item"},
+                  {.name = "source", .type = "use_source"},
+                  {.name = "effect", .type = "use_effect"},
+                  {.name = "character", .type = "party_character"},
+                  {.name = "now", .type = "number"},
+                  {.name = "most", .type = "number"},
+                  {.name = "roll", .type = "number"},
+                  {.name = "amount", .type = "number"}},
+        .output = {{.name = "amount", .type = "number"}},
+        .summary = "How much one of an item's effects gives as it's used from the item menu or a quick slot (heal, water, max_hp, "
+                   "max_water, defense, bag), after the game's amount and the favourite food's draw and before it's applied. The game "
+                   "keeps the amount's sign and range, then applies its own caps.",
+    };
+}
+
+std::vector<hooks::FieldAccess<ItemUseAmount>> ItemUseAmountFields() {
+    hooks::FieldAccess<ItemUseAmount> item{
+        .field = {.name = "item", .type = "item"},
+        .tags = tags::Of::Item
+    };
+    // A copy with state of its own as its item.
+    item.text = [](const ItemUseAmount &use) {
+        const Def *def = Find(Definition(use.item));
+        return def != nullptr ? def->id : std::string();
+    };
+    item.fits = [](const std::string &value) {
+        if (!ValidId(value)) {
+            return hooks::Fit::Wrong;
+        }
+        return Find(value) != nullptr ? hooks::Fit::Fits : hooks::Fit::Unknown;
+    };
+    hooks::FieldAccess<ItemUseAmount> source{
+        .field = {.name = "source", .type = "use_source"}
+    };
+    source.text = [](const ItemUseAmount &use) { return std::string(kUseSources[static_cast<std::size_t>(use.source)]); };
+    source.fits = hooks::OneOf(std::vector<std::string_view>(kUseSources.begin(), kUseSources.end()));
+    hooks::FieldAccess<ItemUseAmount> effect{
+        .field = {.name = "effect", .type = "use_effect"}
+    };
+    effect.text = [](const ItemUseAmount &use) { return std::string(kUseEffects[static_cast<std::size_t>(use.effect)]); };
+    effect.fits = hooks::OneOf(std::vector<std::string_view>(kUseEffects.begin(), kUseEffects.end()));
+    // Only the party uses items: no thrown item's "item" here.
+    hooks::FieldAccess<ItemUseAmount> character{
+        .field = {.name = "character", .type = "party_character"}
+    };
+    character.text = [](const ItemUseAmount &use) {
+        return use.character >= 0 && use.character < static_cast<int>(kCharacters.size()) ? std::string(kCharacters[static_cast<std::size_t>(use.character)]) : std::string();
+    };
+    character.fits = hooks::OneOf(std::vector<std::string_view>(kCharacters.begin(), kCharacters.end()));
+    hooks::FieldAccess<ItemUseAmount> amount = hooks::NumberField("amount", &ItemUseAmount::amount);
+    amount.set = [](ItemUseAmount &use, double value) { use.amount = static_cast<int>(std::lround(std::clamp(value, -kMostSet, kMostSet))); };
+    return {std::move(item),
+            std::move(source),
+            std::move(effect),
+            std::move(character),
+            hooks::NumberField("now", &ItemUseAmount::now),
+            hooks::NumberField("most", &ItemUseAmount::most),
+            hooks::NumberField("roll", &ItemUseAmount::roll),
+            std::move(amount)};
+}
+
+hooks::Point<ItemUseAmount> g_item_use_amount(ItemUseAmountDeclared(), ItemUseAmountFields());
+
+// The cap on a changed gain of an effect.
+int MostGain(const ItemUseAmount &use) {
+    switch (use.effect) {
+        case UseEffect::Heal:
+        case UseEffect::Water:
+            return kMostHeal;
+        case UseEffect::MaxHp:
+            return kMostMaxHp;
+        case UseEffect::MaxWater:
+            // The game has no cap on max water: what the menus draw (retail's Gourd stops at 100).
+            return std::max(kMostMaxWater - use.now, 0);
+        case UseEffect::Defense:
+            return kMostDefense;
+        case UseEffect::Bag:
+            // The bag's count is a small number: what the game's cap of 100 leaves, so it can't wrap.
+            return std::max(kMostBag - use.now, 0);
+    }
+    return 0;
 }
 
 } // namespace
@@ -239,6 +342,44 @@ void TownBoxPickedUp(int script_item, int count, int volume) {
     }
     pickup.volume = volume > 0 ? volume : -1;
     g_item_pickup.RunAfter(pickup);
+}
+
+hooks::Point<ItemUseAmount> &ItemUseAmountHook() {
+    return g_item_use_amount;
+}
+
+int RunItemUseAmount(const ItemUseAmount &use) {
+    ItemUseAmount told = use;
+    g_item_use_amount.Run(told);
+    // Only the amount comes back; one no handler changed stays the game's.
+    if (told.amount == use.amount) {
+        return use.amount;
+    }
+    // Revival Powder sets the HP it revives with: at least 1, or the character would stand with none, and no more than max HP.
+    if (use.effect == UseEffect::Heal && Definition(use.item) == game::ITEM_REVIVAL_POWDER) {
+        return std::clamp(told.amount, 1, std::max(use.most, 1));
+    }
+    // A loss (the Mellow Banana's water, or an item patch's) may be made smaller, never larger, nor turned into a gain.
+    if (use.amount < 0) {
+        return std::clamp(told.amount, use.amount, 0);
+    }
+    // A gain never turns into a loss (a heal into damage, a Pocket into a smaller bag); its cap is never below the game's own amount
+    // (an item patch's may pass it).
+    int gain = std::clamp(told.amount, 0, std::max(MostGain(use), use.amount));
+    // The bag is laid out in rows of 5: a gain of part of a row would hide places that hold items. The game's own amount stays
+    // whatever it is.
+    if (use.effect == UseEffect::Bag) {
+        const int rows = gain - gain % kBagRow;
+        gain = gain >= use.amount ? std::max(rows, use.amount) : rows;
+    }
+    return gain;
+}
+
+int UseAmount(int item, UseSource source, UseEffect effect, int character, int now, int most, int amount, int roll) {
+    if (!g_item_use_amount.Active()) {
+        return amount;
+    }
+    return RunItemUseAmount({.item = item, .source = source, .effect = effect, .character = character, .now = now, .most = most, .roll = roll, .amount = amount});
 }
 
 } // namespace dc::item

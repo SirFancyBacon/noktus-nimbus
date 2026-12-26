@@ -120,4 +120,62 @@ bool TownBoxGoesAhead(int &script_item, int count);
  */
 void TownBoxPickedUp(int script_item, int count, int volume);
 
+/**
+ * Where an item is used from.
+ */
+enum class UseSource {
+    Menu,      /**< The item menu, on a character (ItemUseFunc). */
+    QuickSlot, /**< A dungeon quick slot, eaten or drunk (usedActiveItem). */
+};
+
+/**
+ * What an amount of a use gives.
+ */
+enum class UseEffect {
+    Heal,     /**< HP healed; Revival Powder's, the HP it revives with. */
+    Water,    /**< Water drunk; the Mellow Banana's is taken away (below 0). */
+    MaxHp,    /**< Max HP raised (Fruit of Eden). */
+    MaxWater, /**< Max water raised (Gourd). */
+    Defense,  /**< Defense raised (a character's favourite food). */
+    Bag,      /**< Places the bag gains (Pocket). */
+};
+
+/**
+ * vanilla:item.use_amount: how much one of a use's effects gives, after the game's own amount (and the favourite food's draw)
+ * and before it's applied. Handlers may change the amount; the game keeps its sign and a range, then applies its own caps.
+ */
+struct ItemUseAmount {
+    /** The item (a copy's handle as its item). */
+    int       item = -1;
+    UseSource source = UseSource::Menu;
+    UseEffect effect = UseEffect::Heal;
+    /** Whom it's used on (the menu) or who uses it (a quick slot): 0 Toan to 5 Osmond. */
+    int character = 0;
+    /** What the amount adds to, before: HP, water (where a moving gauge is headed, for what's added to it), max HP, max water,
+        defense or the bag's places; 0 for Revival Powder. */
+    int now = 0;
+    /** The game's cap on the result: max HP, max water, the Fruit's limit for the character, 99, 100; -1 for none (Gourd). */
+    int most = 0;
+    /** The favourite food's draw, 0 to its range less 1; -1 for the rest. */
+    int roll = -1;
+    /** The amount: what handlers change. */
+    int amount = 0;
+};
+
+hooks::Point<ItemUseAmount> &ItemUseAmountHook();
+
+/**
+ * Runs the handlers on a use's amount and checks what they leave: only the amount comes back. An amount no handler changed stays
+ * the game's. A changed gain is never below 0 and stays in range: heal and water 9,999 at most, max HP 999, max water up to 120 in
+ * all, defense 99, the bag the places left to 100 in whole rows of 5 (a cap the game's own amount passes is that amount). A rule
+ * can make a loss (the Mellow Banana's water, an item patch's) smaller, never larger. Revival Powder revives with 1 HP to max HP.
+ * Returns the amount.
+ */
+int RunItemUseAmount(const ItemUseAmount &use);
+
+/**
+ * The game's side of the hook: with no handler, amount at once; otherwise RunItemUseAmount's answer.
+ */
+int UseAmount(int item, UseSource source, UseEffect effect, int character, int now, int most, int amount, int roll = -1);
+
 } // namespace dc::item

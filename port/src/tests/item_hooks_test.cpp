@@ -2,10 +2,12 @@
 #include <gtest/gtest.h>
 #include <nlohmann/json.hpp>
 
+#include <algorithm>
 #include <cstdlib>
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -16,7 +18,9 @@
 #include "item/framework.hpp"
 #include "item/hooks.hpp"
 #include "item/host.hpp"
+#include "itembombeffect.hpp"
 #include "itemdata.hpp"
+#include "menu_misc.hpp"
 #include "menu_save.hpp"
 #include "platform/datapacks.hpp"
 #include "platform/mod_report.hpp"
@@ -463,6 +467,328 @@ TEST_F(ItemPickupTest, AFloorItemCancelledStaysUntilThePlayerWalksAway) {
     EXPECT_EQ(asked, 0);
     EXPECT_EQ(floor.pickup_blocked[0], 1);
     EXPECT_EQ(floor.id[0], 1);
+}
+
+namespace {
+
+// A party member to use items on, the items loaded with no packs and no QoL pack.
+class ItemUseAmountTest : public ItemPickupTest {
+protected:
+    void SetUp() override {
+        ItemPickupTest::SetUp();
+        UserStatus->max_hp[0] = 100;
+        UserStatus->hp[0] = 10;
+        UserStatus->next_hp[0] = 10;
+        UserStatus->water_max[0] = 60.0f;
+        UserStatus->water_now[0] = 10.0f;
+        UserStatus->defense[0] = 10;
+        UserStatus->item_pack.num = 20;
+    }
+
+    void TearDown() override {
+        item::ItemUseAmountHook().Clear();
+        ItemPickupTest::TearDown();
+    }
+
+    static const ITEM_DATA &Data(int item) { return *GetItemData(item); }
+
+    // Toan's HP, put back at 10 with nothing moving.
+    static void Hurt() {
+        UserStatus->hp[0] = 10;
+        UserStatus->next_hp[0] = 10;
+        UserStatus->life_step[0] = 0;
+    }
+
+    static int Use(int item) { return ItemUseFunc(UserStatus, item, 0, ITEM_USE_ON_CHARA, nullptr); }
+
+    // An item's row changed for the while, as an item patch would; put back as it goes.
+    struct Patched {
+        ITEM_DATA &data;
+        ITEM_DATA  saved;
+
+        explicit Patched(int item) : data(*GetItemData(item)), saved(data) {}
+
+        ~Patched() { data = saved; }
+
+        Patched(const Patched &) = delete;
+        Patched &operator=(const Patched &) = delete;
+    };
+};
+
+} // namespace
+
+TEST_F(ItemUseAmountTest, TheGameKeepsTheSignAndTheRangeOfAChangedAmount) {
+    std::optional<int> to;
+    item::ItemUseAmountHook().Add(
+        [&to](item::ItemUseAmount &use) {
+            if (to) {
+                use.amount = *to;
+            }
+            // Not the output: the game keeps its own.
+            use.most = 1;
+            use.now = 5000;
+        },
+        0, "test");
+    const auto run = [&to](item::UseEffect effect, int amount, std::optional<int> given, int now = 0, int most = 100, int item = ITEM_BREAD) {
+        to = given;
+        return item::RunItemUseAmount({.item = item, .effect = effect, .now = now, .most = most, .amount = amount});
+    };
+    using enum item::UseEffect;
+    EXPECT_EQ(run(Heal, 30, std::nullopt), 30) << "unchanged: the game's";
+    EXPECT_EQ(run(Heal, 30, 75), 75);
+    EXPECT_EQ(run(Heal, 30, -50), 0) << "a heal never does damage";
+    EXPECT_EQ(run(Heal, 30, 100000), 9999);
+    EXPECT_EQ(run(Water, -20, 5), 0) << "the Banana's water cost never turns into a drink";
+    EXPECT_EQ(run(Water, -20, -10, 50), -10) << "a loss made smaller";
+    EXPECT_EQ(run(Water, -20, -40, 50), -20) << "never larger";
+    EXPECT_EQ(run(MaxHp, 10, 5000), 999);
+    EXPECT_EQ(run(MaxWater, 10, 5000, 95), 25) << "up to 120 in all, what the menus draw";
+    EXPECT_EQ(run(MaxWater, 10, 5000, 130), 10) << "past 120 already: the game's own amount";
+    EXPECT_EQ(run(MaxWater, 10, -3), 0);
+    EXPECT_EQ(run(Defense, 5, 500), 99);
+    EXPECT_EQ(run(Bag, 5, 500, 95), 5) << "the places left to 100";
+    EXPECT_EQ(run(Bag, 5, -5, 95), 0) << "no smaller bag";
+    // The bag gains whole rows of 5.
+    EXPECT_EQ(run(Bag, 10, 12, 20), 10);
+    EXPECT_EQ(run(Bag, 10, 19, 20), 15);
+    EXPECT_EQ(run(Bag, 10, 9, 20), 5);
+    EXPECT_EQ(run(Bag, 7, 8, 20), 7) << "a patch's own amount stays what it is";
+    // A gain's cap is never below the game's own amount: a patched Gourd of 50 used at 90.
+    EXPECT_EQ(run(MaxWater, 50, 100, 90), 50);
+    EXPECT_EQ(run(MaxWater, 50, 40, 90), 40);
+    // A loss (an item patch's) may be made smaller, never larger, nor a gain.
+    EXPECT_EQ(run(Heal, -5, -500, 30), -5);
+    EXPECT_EQ(run(Heal, -5, -2, 30), -2);
+    EXPECT_EQ(run(Heal, -5, 20, 30), 0);
+    EXPECT_EQ(run(Bag, -5, -50, 20), -5);
+    EXPECT_EQ(run(MaxHp, -5, -500, 100), -5);
+    EXPECT_EQ(run(MaxWater, -5, -500, 60), -5);
+    EXPECT_EQ(run(Defense, -1, -50, 10), -1);
+    // Revival Powder revives with 1 HP to max HP.
+    EXPECT_EQ(run(Heal, 50, 0, 0, 100, ITEM_REVIVAL_POWDER), 1);
+    EXPECT_EQ(run(Heal, 50, 400, 0, 100, ITEM_REVIVAL_POWDER), 100);
+    EXPECT_EQ(run(Heal, 50, 70, 0, 100, ITEM_REVIVAL_POWDER), 70);
+
+    // A failing handler is switched off, and the game's amount stays.
+    item::ItemUseAmountHook().Add([](item::ItemUseAmount &) { throw std::runtime_error("broken"); }, -1, "broken");
+    EXPECT_EQ(run(Heal, 30, std::nullopt), 30);
+    ASSERT_EQ(Problems().size(), 1u);
+    EXPECT_TRUE(Problems()[0].message.contains("broken"));
+}
+
+TEST_F(ItemUseAmountTest, WithoutHandlersAUseGivesTheGamesAmounts) {
+    ASSERT_FALSE(item::ItemUseAmountHook().Active()) << "no handler: the one branch";
+
+    // The menu: Bread's heal, then a water's drink.
+    EXPECT_EQ(Use(ITEM_BREAD), 1);
+    EXPECT_EQ(UserStatus->next_hp[0], 10 + Data(ITEM_BREAD).vol);
+    EXPECT_EQ(Use(ITEM_REGULAR_WATER), 1);
+    EXPECT_EQ(UserStatus->water_now[0], std::min(10.0f + static_cast<float>(Data(ITEM_REGULAR_WATER).vol), 60.0f));
+
+    // An item that heals and quenches (none of the game's but the Banana: Bread made to, for the while), used with HP full, gives
+    // its heal's amount as water (retail's).
+    {
+        Patched bread(ITEM_BREAD);
+        bread.data.use_flags |= ITEMUSE_DRINK;
+        UserStatus->hp[0] = 100;
+        UserStatus->next_hp[0] = 100;
+        UserStatus->life_step[0] = 0;
+        UserStatus->water_now[0] = 10.0f;
+        EXPECT_EQ(Use(ITEM_BREAD), 1);
+        EXPECT_EQ(UserStatus->water_now[0], std::min(10.0f + static_cast<float>(bread.data.vol), 60.0f));
+    }
+
+    // The favourite food: one draw, as retail draws it.
+    const ITEM_DATA &doughnut = Data(ITEM_FLUFFY_DOUGHNUT);
+    std::srand(41);
+    const int draw = std::rand() % std::max<int>(doughnut.vol_range, 1);
+    const int after = std::rand();
+    std::srand(41);
+    EXPECT_EQ(Use(ITEM_FLUFFY_DOUGHNUT), 1);
+    EXPECT_EQ(UserStatus->defense[0], 10 + doughnut.vol + draw);
+    EXPECT_EQ(GetMenuItemUseVolume(), doughnut.vol + draw);
+    EXPECT_EQ(std::rand(), after);
+
+    // Pocket, the Fruit of Eden, the Gourd.
+    EXPECT_EQ(Use(ITEM_POCKET), 1);
+    EXPECT_EQ(UserStatus->item_pack.num, 20 + Data(ITEM_POCKET).vol);
+    Hurt();
+    EXPECT_EQ(Use(ITEM_FRUIT_OF_EDEN), 1);
+    EXPECT_EQ(UserStatus->max_hp[0], 100 + Data(ITEM_FRUIT_OF_EDEN).vol);
+    UserStatus->water_max[0] = 60.0f;
+    EXPECT_EQ(Use(ITEM_GOURD), 1);
+    EXPECT_EQ(UserStatus->water_max[0], 60.0f + static_cast<float>(Data(ITEM_GOURD).vol));
+
+    // Revival Powder: half max HP.
+    UserStatus->hp[0] = 0;
+    UserStatus->max_hp[0] = 101;
+    EXPECT_EQ(Use(ITEM_REVIVAL_POWDER), 1);
+    EXPECT_EQ(UserStatus->hp[0], 50);
+
+    // A quick slot: Bread, then the Banana.
+    UserStatus->max_hp[0] = 100;
+    Hurt();
+    usedActiveItem(UserStatus, ITEM_BREAD);
+    EXPECT_EQ(UserStatus->next_hp[0], 10 + Data(ITEM_BREAD).vol);
+    Hurt();
+    UserStatus->water_now[0] = 30.0f;
+    UserStatus->drink_step[0] = 0;
+    usedActiveItem(UserStatus, ITEM_MELLOW_BANANA);
+    EXPECT_EQ(UserStatus->next_hp[0], 100) << "200 more, up to max HP";
+    EXPECT_EQ(UserStatus->drink_next[0], 10);
+}
+
+TEST_F(ItemUseAmountTest, HandlersChangeEachAmountOnBothPathsAndSeeWhatItIs) {
+    std::vector<std::string> seen;
+    item::ItemUseAmountHook().Add(
+        [&seen](item::ItemUseAmount &use) {
+            seen.push_back(std::format("{} {} {} {} now {} most {} roll {} amount {}", use.item, static_cast<int>(use.source), static_cast<int>(use.effect),
+                                       use.character, use.now, use.most, use.roll, use.amount));
+            use.amount *= 2;
+        },
+        0, "double");
+    UserStatus->max_hp[0] = 300;
+    const int bread = Data(ITEM_BREAD).vol;
+
+    EXPECT_EQ(Use(ITEM_BREAD), 1);
+    EXPECT_EQ(UserStatus->next_hp[0], 10 + 2 * bread);
+    Hurt();
+    usedActiveItem(UserStatus, ITEM_BREAD);
+    EXPECT_EQ(UserStatus->next_hp[0], 10 + 2 * bread);
+    EXPECT_EQ(seen, (std::vector<std::string>{std::format("{} 0 0 0 now 10 most 300 roll -1 amount {}", static_cast<int>(ITEM_BREAD), bread),
+                                              std::format("{} 1 0 0 now 10 most 300 roll -1 amount {}", static_cast<int>(ITEM_BREAD), bread)}));
+
+    // The Banana's water cost doubles too: its sign is the game's.
+    seen.clear();
+    Hurt();
+    UserStatus->drink_step[0] = 0;
+    EXPECT_EQ(Use(ITEM_MELLOW_BANANA), 1);
+    EXPECT_EQ(UserStatus->next_hp[0], 300) << "400 more, up to max HP";
+    EXPECT_EQ(UserStatus->drink_next[0], 0) << "10 less 40, no lower than 0";
+    ASSERT_EQ(seen.size(), 2u);
+    EXPECT_TRUE(seen[1].ends_with("now 10 most 60 roll -1 amount -20")) << seen[1];
+
+    // Pocket: the bag gains no more than the places left to 100.
+    UserStatus->item_pack.num = 90;
+    EXPECT_EQ(Use(ITEM_POCKET), 1);
+    EXPECT_EQ(UserStatus->item_pack.num, std::min(90 + 2 * Data(ITEM_POCKET).vol, 100));
+}
+
+TEST_F(ItemUseAmountTest, TheFavouriteFoodsDrawStaysWhereItIs) {
+    std::optional<int> roll;
+    item::ItemUseAmountHook().Add(
+        [&roll](item::ItemUseAmount &use) {
+            roll = use.roll;
+            use.amount = 3;
+        },
+        0, "three");
+    const ITEM_DATA &doughnut = Data(ITEM_FLUFFY_DOUGHNUT);
+    std::srand(41);
+    const int draw = std::rand() % std::max<int>(doughnut.vol_range, 1);
+    const int after = std::rand();
+    std::srand(41);
+    EXPECT_EQ(Use(ITEM_FLUFFY_DOUGHNUT), 1);
+    EXPECT_EQ(roll, draw);
+    EXPECT_EQ(UserStatus->defense[0], 13);
+    EXPECT_EQ(GetMenuItemUseVolume(), 3) << "the menu's message follows the amount";
+    EXPECT_EQ(std::rand(), after) << "the game's random numbers run on as retail's";
+
+    // Another's favourite food does nothing for Toan, and never reaches the hook.
+    roll.reset();
+    EXPECT_EQ(Use(ITEM_FLUFFY_DOUGHNUT + 1), 0);
+    EXPECT_FALSE(roll.has_value());
+}
+
+TEST_F(ItemUseAmountTest, RevivalPowderRevivesWithAtLeastOneHp) {
+    item::ItemUseAmountHook().Add([](item::ItemUseAmount &use) { use.amount = 0; }, 0, "none");
+    UserStatus->hp[0] = 0;
+    UserStatus->ailments[0] = AILMENT_KNOCKED_OUT;
+    EXPECT_EQ(Use(ITEM_REVIVAL_POWDER), 1);
+    EXPECT_EQ(UserStatus->hp[0], 1);
+    EXPECT_EQ(UserStatus->ailments[0], 0);
+}
+
+TEST_F(ItemUseAmountTest, AHealAndDrinkItemDrinksItsSecondAmountUnlessHpIsFullOrNone) {
+    // None of the game's items heals and quenches but the Banana: Bread made to.
+    Patched bread(ITEM_BREAD);
+    bread.data.use_flags |= ITEMUSE_DRINK;
+    bread.data.vol_range = 7;
+    UserStatus->water_max[0] = 600.0f;
+
+    // No handler, HP not full: the heal, then the second amount as water.
+    EXPECT_EQ(Use(ITEM_BREAD), 1);
+    EXPECT_EQ(UserStatus->next_hp[0], std::min(10 + bread.data.vol, 100));
+    EXPECT_EQ(UserStatus->water_now[0], 17.0f);
+
+    // No handler, HP none (knocked out): no heal, and the first amount as water.
+    UserStatus->hp[0] = 0;
+    UserStatus->next_hp[0] = 0;
+    UserStatus->life_step[0] = 0;
+    UserStatus->ailments[0] = AILMENT_KNOCKED_OUT;
+    UserStatus->water_now[0] = 10.0f;
+    EXPECT_EQ(Use(ITEM_BREAD), 1);
+    EXPECT_EQ(UserStatus->hp[0], 0);
+    EXPECT_EQ(UserStatus->next_hp[0], 0);
+    EXPECT_EQ(UserStatus->water_now[0], 10.0f + static_cast<float>(bread.data.vol));
+    UserStatus->ailments[0] = 0;
+
+    // A quick slot drinks its second amount, as a handler sees it.
+    std::vector<int> waters;
+    item::ItemUseAmountHook().Add(
+        [&waters](item::ItemUseAmount &use) {
+            if (use.effect == item::UseEffect::Water) {
+                waters.push_back(use.amount);
+                use.amount += 3;
+            }
+        },
+        0, "water");
+    Hurt();
+    UserStatus->water_now[0] = 10.0f;
+    UserStatus->drink_step[0] = 0;
+    usedActiveItem(UserStatus, ITEM_BREAD);
+    EXPECT_EQ(UserStatus->drink_next[0], 20);
+
+    // A plain water from a quick slot: its own amount.
+    UserStatus->water_now[0] = 10.0f;
+    UserStatus->drink_step[0] = 0;
+    usedActiveItem(UserStatus, ITEM_REGULAR_WATER);
+    EXPECT_EQ(UserStatus->drink_next[0], 10 + Data(ITEM_REGULAR_WATER).vol + 3);
+    EXPECT_EQ(waters, (std::vector<int>{7, Data(ITEM_REGULAR_WATER).vol}));
+}
+
+TEST_F(ItemUseAmountTest, AQuickSlotsNowIsWhereAMovingGaugeIsHeaded) {
+    std::vector<int> nows;
+    item::ItemUseAmountHook().Add([&nows](item::ItemUseAmount &use) { nows.push_back(use.now); }, 0, "now");
+    UserStatus->hp[0] = 10;
+    UserStatus->next_hp[0] = 40;
+    UserStatus->life_step[0] = 1;
+    UserStatus->water_now[0] = 10.0f;
+    UserStatus->drink_next[0] = 25;
+    UserStatus->drink_step[0] = 1;
+    usedActiveItem(UserStatus, ITEM_MELLOW_BANANA);
+    EXPECT_EQ(nows, (std::vector<int>{40, 25}));
+}
+
+TEST_F(ItemUseAmountTest, TheGourdAndTheFruitKeepTheirCapsWhateverAHandlerGives) {
+    item::ItemUseAmountHook().Add([](item::ItemUseAmount &use) { use.amount = 500; }, 0, "five hundred");
+    EXPECT_EQ(Use(ITEM_GOURD), 1);
+    EXPECT_EQ(UserStatus->water_max[0], 120.0f) << "what the menus draw";
+    EXPECT_EQ(Use(ITEM_FRUIT_OF_EDEN), 1);
+    EXPECT_EQ(UserStatus->max_hp[0], 170) << "Toan's limit";
+}
+
+TEST_F(ItemUseAmountTest, ARuleNeverDeepensALoss) {
+    // A patch's Pocket and Fruit of Eden that take away, and a handler that would take far more: the game's loss, no more.
+    Patched pocket(ITEM_POCKET);
+    pocket.data.vol = -3;
+    Patched fruit(ITEM_FRUIT_OF_EDEN);
+    fruit.data.vol = -5;
+    item::ItemUseAmountHook().Add([](item::ItemUseAmount &use) { use.amount *= 100; }, 0, "hundredfold");
+    EXPECT_EQ(Use(ITEM_POCKET), 1);
+    EXPECT_EQ(UserStatus->item_pack.num, 17);
+    EXPECT_EQ(Use(ITEM_FRUIT_OF_EDEN), 1);
+    EXPECT_EQ(UserStatus->max_hp[0], 95);
+    EXPECT_EQ(UserStatus->hp[0], 95);
 }
 
 } // namespace dc::test

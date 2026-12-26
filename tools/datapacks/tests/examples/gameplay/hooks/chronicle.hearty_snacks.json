@@ -1,0 +1,8 @@
+{
+  "schema_version": 2,
+  "kind": "hook_rule",
+  "id": "chronicle:hearty_snacks",
+  "hook": "vanilla:item.use_amount",
+  "if": { "item": "#chronicle:snacks", "effect": "heal" },
+  "multiply": { "amount": 1.5 }
+}

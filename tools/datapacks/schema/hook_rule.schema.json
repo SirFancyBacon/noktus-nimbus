@@ -26,6 +26,7 @@
         "vanilla:dungeon.chest_fill",
         "vanilla:dungeon.floor_generating",
         "vanilla:enemy.drops",
+        "vanilla:item.use_amount",
         "vanilla:shop.price"
       ]
     },
@@ -670,6 +671,156 @@
             "propertyNames": {
               "enum": [
                 "money"
+              ]
+            },
+            "additionalProperties": {
+              "type": "number"
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "hook": {
+            "const": "vanilla:item.use_amount"
+          }
+        },
+        "required": [
+          "hook"
+        ]
+      },
+      "then": {
+        "properties": {
+          "if": {
+            "type": "object",
+            "properties": {
+              "character": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "toan",
+                      "xiao",
+                      "goro",
+                      "ruby",
+                      "ungaga",
+                      "osmond"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "enum": [
+                        "toan",
+                        "xiao",
+                        "goro",
+                        "ruby",
+                        "ungaga",
+                        "osmond"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "effect": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "heal",
+                      "water",
+                      "max_hp",
+                      "max_water",
+                      "defense",
+                      "bag"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "enum": [
+                        "heal",
+                        "water",
+                        "max_hp",
+                        "max_water",
+                        "defense",
+                        "bag"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "item": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/item_or_tag"
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "$ref": "#/$defs/item_or_tag"
+                    }
+                  }
+                ]
+              },
+              "source": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "menu",
+                      "quick_slot"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "enum": [
+                        "menu",
+                        "quick_slot"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "set": {
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": {
+              "enum": [
+                "amount"
+              ]
+            },
+            "properties": {
+              "amount": {
+                "type": "number"
+              }
+            }
+          },
+          "multiply": {
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": {
+              "enum": [
+                "amount"
+              ]
+            },
+            "additionalProperties": {
+              "type": "number"
+            }
+          },
+          "add": {
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": {
+              "enum": [
+                "amount"
               ]
             },
             "additionalProperties": {

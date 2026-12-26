@@ -2100,6 +2100,8 @@ HOOKS = json.loads((HERE / "hooks.json").read_text())["hooks"]
 # How a rule's if names each kind of input; numbers aren't matched on.
 HOOK_MATCH = {
     "character": {"enum": ["toan", "xiao", "goro", "ruby", "ungaga", "osmond", "item"]},
+    # A party member alone, where no thrown item stands for one (item/hooks.cpp).
+    "party_character": {"enum": ["toan", "xiao", "goro", "ruby", "ungaga", "osmond"]},
     "item": {"$ref": "#/$defs/item_or_tag"},
     "element": {"enum": ["fire", "ice", "thunder", "wind", "holy", "none"]},
     "species": {"anyOf": [{"$ref": "#/$defs/monster_id"}, {"$ref": "#/$defs/tag_ref"}]},
@@ -2113,6 +2115,9 @@ HOOK_MATCH = {
     "shop": {"anyOf": [{"enum": SHOP_IDS}, {"$ref": "#/$defs/custom_id"}]},
     "keeper": {"enum": SHOP_KEEPERS},
     "price_side": {"enum": ["buy", "sell"]},
+    # Where an item is used from, and which of its amounts (item/hooks.cpp).
+    "use_source": {"enum": ["menu", "quick_slot"]},
+    "use_effect": {"enum": ["heal", "water", "max_hp", "max_water", "defense", "bag"]},
 }
 # What set gives each kind of output; multiply and add take only numbers (hooks::Point::Compile).
 HOOK_SET = {

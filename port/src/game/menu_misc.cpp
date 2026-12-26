@@ -31,6 +31,7 @@
 #include "editloop.hpp"
 #include "frame.hpp"
 #include "gamepad.hpp"
+#include "item/hooks.hpp"
 #include "item/host.hpp"
 #include "itemdata.hpp"
 #include "mainselect.hpp"
@@ -177,14 +178,15 @@ int ItemUseFunc(CUserStatus *status, int item_no, int chara, int target, WEAPON_
     if (item::KindIs(item_no, ITEMKINDF_CONSUMABLE) && target == ITEM_USE_ON_CHARA) {
         if (item_no != ITEM_MELLOW_BANANA) {
             if ((data->use_flags & ITEMUSE_HEAL_HP) && 0 < now_hp && now_hp < max_hp) {
-                int add = (&data->vol)[value_no];
+                int add = item::UseAmount(item_no, item::UseSource::Menu, item::UseEffect::Heal, chara, now_hp, max_hp, (&data->vol)[value_no]);
                 value_no++;
                 status->SetNextLife(chara, now_hp + add, 5.0f);
                 used = 1;
             }
 
             if ((data->use_flags & ITEMUSE_DRINK) && 2.0f + now_water < max_water) {
-                int add = (&data->vol)[value_no];
+                // With HP full or none no heal took the first amount, so the drink takes it (retail's).
+                int add = item::UseAmount(item_no, item::UseSource::Menu, item::UseEffect::Water, chara, now_water, static_cast<int>(max_water), (&data->vol)[value_no]);
                 value_no++;
                 float next = status->water_now[chara];
                 float limit = status->water_max[chara];
@@ -199,8 +201,12 @@ int ItemUseFunc(CUserStatus *status, int item_no, int chara, int target, WEAPON_
             }
         } else if (now_hp > 0 && now_hp < max_hp) {
             value_no++;
-            status->SetNextLife(chara, now_hp + 200, 5.0f);
-            status->AddDrink(chara, -20, 1.0f);
+            const int heal = item::UseAmount(item_no, item::UseSource::Menu, item::UseEffect::Heal, chara, now_hp, max_hp, 200);
+            status->SetNextLife(chara, now_hp + heal, 5.0f);
+            // AddDrink adds to where a moving gauge is headed.
+            const int water_from = status->drink_step[chara] != 0 ? status->drink_next[chara] : now_water;
+            const int water = item::UseAmount(item_no, item::UseSource::Menu, item::UseEffect::Water, chara, water_from, static_cast<int>(max_water), -20);
+            status->AddDrink(chara, water, 1.0f);
             used = 1;
         }
     }
@@ -215,7 +221,8 @@ int ItemUseFunc(CUserStatus *status, int item_no, int chara, int target, WEAPON_
                 range = 1;
             }
 
-            int add = data->vol + rand() % range;
+            const int roll = rand() % range;
+            int       add = data->vol + roll;
 
             // The QoL pack (docs/QOL.md): the least for those who fight from afar, the most for the rest. The
             // roll is still drawn, so the game's random numbers run as retail's.
@@ -223,6 +230,8 @@ int ItemUseFunc(CUserStatus *status, int item_no, int chara, int target, WEAPON_
                 const bool ranged = chara == CHARA_XIAO || chara == CHARA_RUBY || chara == CHARA_OSMOND;
                 add = ranged ? data->vol : data->vol + range - 1;
             }
+            // The hook comes after the draw and the QoL pack's amount: rules see what the game would give.
+            add = item::UseAmount(item_no, item::UseSource::Menu, item::UseEffect::Defense, chara, old, 99, add, roll);
             MenuItemUseVolume = add;
             old += add;
 
@@ -246,7 +255,7 @@ int ItemUseFunc(CUserStatus *status, int item_no, int chara, int target, WEAPON_
                         int        num = pack->num;
 
                         if (num < 0x60) {
-                            pack->num += (&data->vol)[value_no];
+                            pack->num += item::UseAmount(item_no, item::UseSource::Menu, item::UseEffect::Bag, chara, num, 100, (&data->vol)[value_no]);
                             MenuItemUseVolume = pack->num;
 
                             if (pack->num > 100) {
@@ -270,7 +279,8 @@ int ItemUseFunc(CUserStatus *status, int item_no, int chara, int target, WEAPON_
                         if ((old_condition & AILMENT_KNOCKED_OUT) || now_hp <= 0 || !(static_cast<s16>(max_hp) < limit[chara])) {
                             used = 0;
                         } else {
-                            status->max_hp[chara] = max_hp + (&data->vol)[value_no];
+                            status->max_hp[chara] =
+                                max_hp + item::UseAmount(item_no, item::UseSource::Menu, item::UseEffect::MaxHp, chara, max_hp, limit[chara], (&data->vol)[value_no]);
                             s16 next = status->max_hp[chara];
 
                             if (next >= limit[chara]) {
@@ -286,7 +296,8 @@ int ItemUseFunc(CUserStatus *status, int item_no, int chara, int target, WEAPON_
                     }
                     case ITEM_GOURD:
                         if (max_water <= 90.0f) {
-                            float next = max_water + (&data->vol)[value_no];
+                            float next = max_water + item::UseAmount(item_no, item::UseSource::Menu, item::UseEffect::MaxWater, chara, static_cast<int>(max_water), -1,
+                                                                     (&data->vol)[value_no]);
                             status->water_max[chara] = next;
                             status->water_now[chara] = next;
                             used = 1;
@@ -304,7 +315,7 @@ int ItemUseFunc(CUserStatus *status, int item_no, int chara, int target, WEAPON_
             if ((old_condition & AILMENT_KNOCKED_OUT) || now_hp <= 0) {
                 if (item_no == ITEM_REVIVAL_POWDER) {
                     status->ailments[chara] = 0;
-                    status->hp[chara] = max_hp >> 1;
+                    status->hp[chara] = item::UseAmount(item_no, item::UseSource::Menu, item::UseEffect::Heal, chara, 0, max_hp, max_hp >> 1);
                     used = 1;
                 }
             } else {

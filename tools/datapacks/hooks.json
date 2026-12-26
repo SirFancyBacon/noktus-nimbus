@@ -135,7 +135,7 @@
       "cancellable": true,
       "id": "vanilla:item.pickup",
       "input": {
-        "character": "character",
+        "character": "party_character",
         "count": "number",
         "dungeon": "dungeon",
         "floor": "number",
@@ -154,6 +154,28 @@
       "rules": false,
       "since": "1.0.0",
       "summary": "An item about to come into the bag from the world (a dungeon floor, a steal, a treasure box, a town item box), after the game's room check. Cancelled, it stays where it is; after handlers hear it once it's in the bag, with its attachment value."
+    },
+    {
+      "cancellable": false,
+      "id": "vanilla:item.use_amount",
+      "input": {
+        "amount": "number",
+        "character": "party_character",
+        "effect": "use_effect",
+        "item": "item",
+        "most": "number",
+        "now": "number",
+        "roll": "number",
+        "source": "use_source"
+      },
+      "kind": "value",
+      "output": {
+        "amount": "number"
+      },
+      "phase": "simulation",
+      "rules": true,
+      "since": "1.0.0",
+      "summary": "How much one of an item's effects gives as it's used from the item menu or a quick slot (heal, water, max_hp, max_water, defense, bag), after the game's amount and the favourite food's draw and before it's applied. The game keeps the amount's sign and range, then applies its own caps."
     },
     {
       "cancellable": false,

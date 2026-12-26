@@ -22,6 +22,7 @@
 #include "georama/tables.hpp"
 #include "hooks/hooks.hpp"
 #include "item/framework.hpp"
+#include "item/hooks.hpp"
 #include "item/host.hpp"
 #include "itemdata.hpp"
 #include "platform/datapacks.hpp"
@@ -179,7 +180,7 @@ TEST_F(PacksV1, EveryVersionOneDocumentLoadsWithNothingRefusedOrReported) {
     EXPECT_EQ(species(2, 0), (std::vector<int>{enemies::SpeciesEntry("vanilla:cave_bat"), enemies::SpeciesEntry("vanilla:statue")}))
         << "a dungeon by its number";
     // Hook rules: one on the damage, one setting a skeleton's drop to bread with half its money, one pinning a floor's seed, one
-    // taking large boxes' traps off, one on a shop's prices.
+    // taking large boxes' traps off, one on a shop's prices, one on what snacks heal.
     EXPECT_TRUE(combat::MonsterDamageHook().Active());
     combat::EnemyDrops drops{.species = enemies::SpeciesEntry("vanilla:skeleton_soldier"), .drop = combat::DropKind::Money, .money = 40};
     combat::RunEnemyDrops(drops);
@@ -190,6 +191,8 @@ TEST_F(PacksV1, EveryVersionOneDocumentLoadsWithNothingRefusedOrReported) {
     dungeon::RunChestFill(chest);
     EXPECT_EQ(chest.trap, 0) << "a rule taking the traps off large boxes";
     EXPECT_TRUE(shop::ShopPriceHook().Active()) << "a rule on a shop's prices";
+    EXPECT_EQ(item::RunItemUseAmount({.item = ITEM_BREAD, .effect = item::UseEffect::Heal, .most = 100, .amount = 30}), 45) << "a rule on what snacks heal";
+    EXPECT_EQ(item::RunItemUseAmount({.item = ITEM_BREAD, .effect = item::UseEffect::Water, .most = 100, .amount = 30}), 30);
 
     // What the packs add: custom items, weapons and attachments, with pack pictures and models; a species; quests.
     for (const char *id : {"chronicle:glow_worm", "blades:frost_dagger", "gems:ice_shard", "forms:lamp", "forms:ice_blade", "forms:ice_gem"}) {
