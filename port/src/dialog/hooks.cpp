@@ -15,7 +15,6 @@ namespace dc::dialog {
 namespace {
 
 constexpr int kVillagerTowns = 5;    // the towns with villagers, Norune to Yellow Drops
-constexpr int kMostVillager = 15;    // EdEventInfo.villagers' last
 constexpr int kMostMessage = 0x7FFF; // a message file's ids are s16
 
 // What a talk's choice prompt is, by _SET_TALK_SELECT_MES's kind: kinds 1 and 2 both open a shop with row 0.

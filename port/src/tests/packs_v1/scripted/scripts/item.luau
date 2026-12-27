@@ -7,4 +7,16 @@ end
 function Item.on_used(self: AttachedSelf, event: ItemUsedEvent)
     print(`reached attached item on_used {self.id} {event.item}`)
 end
+function Item.decide_pickup(self: AttachedSelf, fields: ItemPickupFields)
+    print(`reached attached item decide_pickup {self.id}`)
+end
+function Item.decide_use(self: AttachedSelf, fields: ItemUseFields)
+    print(`reached attached item decide_use {self.id}`)
+end
+function Item.decide_use_amount(self: AttachedSelf, fields: ItemUseAmountFields)
+    print(`reached attached item decide_use_amount {self.id}`)
+end
+function Item.decide_price(self: AttachedSelf, fields: ShopPriceFields)
+    print(`reached attached item decide_price {self.id}`)
+end
 return Item

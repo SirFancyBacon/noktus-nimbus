@@ -118,9 +118,10 @@ struct ScriptField {
 };
 
 /**
- * Told when what a script's handler left fails the hook's checks: nothing it left was kept, and the handler's owner switches it off.
+ * Told when what a script's handler left fails the hook's checks, with why and the field that failed: nothing it left was kept, and the
+ * handler's owner switches it off (one handler standing for several, an attached script's decisions, the one that left that field).
  */
-using ScriptFailed = std::function<void(const std::string &why)>;
+using ScriptFailed = std::function<void(const std::string &why, std::string_view field)>;
 
 /**
  * Said when a handler fails: it's switched off for the session and reported, never breaking the game.
@@ -388,7 +389,7 @@ void RunScript(const std::vector<FieldAccess<Context>> &fields, const ScriptHand
             continue;
         }
         if (std::optional<std::string> wrong = WrongScriptValue(access, value)) {
-            failed(*wrong);
+            failed(*wrong, access.field.name);
             return;
         }
         changed.push_back(i);

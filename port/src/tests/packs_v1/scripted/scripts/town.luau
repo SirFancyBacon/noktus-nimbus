@@ -9,4 +9,13 @@ end
 function Town.on_event_started(self: AttachedSelf, event: TownEventStartedEvent)
     print(`reached attached town on_event_started {self.id} {event.program}`)
 end
+function Town.decide_talk(self: AttachedSelf, fields: DialogTalkFields)
+    print(`reached attached town decide_talk {self.id}`)
+end
+function Town.decide_talk_line(self: AttachedSelf, fields: DialogTalkLineFields)
+    print(`reached attached town decide_talk_line {self.id}`)
+end
+function Town.decide_event_start(self: AttachedSelf, fields: TownEventStartFields)
+    print(`reached attached town decide_event_start {self.id}`)
+end
 return Town

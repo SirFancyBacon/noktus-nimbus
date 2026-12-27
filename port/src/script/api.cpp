@@ -58,6 +58,17 @@ bool DumpCalls(const std::filesystem::path &file) {
             {"name",      handler.name                                          },
             {"event",     Events()[static_cast<std::size_t>(handler.event)].name},
             {"routed_by", handler.routed_by                                     },
+            {"also_by",   handler.also_by                                       },
+        });
+    }
+    nlohmann::json decisions = nlohmann::json::array();
+    for (const AttachDecision &decision : AttachDecisions()) {
+        decisions.push_back({
+            {"of",        OfWord(decision.of)},
+            {"name",      decision.name      },
+            {"hook",      decision.hook      },
+            {"routed_by", decision.routed_by },
+            {"also_by",   decision.also_by   },
         });
     }
     const nlohmann::json dump = {
@@ -66,6 +77,7 @@ bool DumpCalls(const std::filesystem::path &file) {
         {"calls",          calls       },
         {"events",         events      },
         {"handlers",       handlers    },
+        {"decisions",      decisions   },
     };
     std::ofstream out(file, std::ios::binary);
     out << dump.dump(2) << '\n';

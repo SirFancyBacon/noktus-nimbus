@@ -46,6 +46,9 @@ std::set<std::string> Declared() {
     for (const script::AttachHandler &handler : script::AttachHandlers()) {
         names.insert(std::format("attached {} {}", script::OfWord(handler.of), handler.name));
     }
+    for (const script::AttachDecision &decision : script::AttachDecisions()) {
+        names.insert(std::format("attached {} {}", script::OfWord(decision.of), decision.name));
+    }
     return names;
 }
 

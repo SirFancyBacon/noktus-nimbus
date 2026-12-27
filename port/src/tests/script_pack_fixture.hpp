@@ -118,7 +118,7 @@ private:
 inline void FireEveryHookAndEvent(int species, const fishing::Species *fish) {
     combat::MonsterDamage damage{.species = species, .hp = 10, .max_hp = 20, .damage = 4.0f};
     combat::MonsterDamageHook().Run(damage);
-    combat::PlayerDamage hurt{.hp = 30, .max_hp = 80, .damage = 5};
+    combat::PlayerDamage hurt{.hp = 30, .max_hp = 80, .slot = 1, .species = species, .damage = 5};
     combat::PlayerDamageHook().Run(hurt);
     combat::EnemyDrops drops{.species = species};
     combat::EnemyDropsHook().Run(drops);
@@ -148,7 +148,7 @@ inline void FireEveryHookAndEvent(int species, const fishing::Species *fish) {
     dialog::Talk talk{.town = 0, .villager = 1};
     dialog::TalkHook().RunBefore(talk);
     dialog::TalkHook().RunAfter(talk);
-    town::EventStart start{.map = 0, .program = 3, .villager = -1, .item = -1};
+    town::EventStart start{.map = 0, .program = 3, .villager = 1, .item = -1};
     town::EventStartHook().RunBefore(start);
     town::EventStartHook().RunAfter(start);
     world::MapJumpRequest jump{.from = 0, .to = 1};

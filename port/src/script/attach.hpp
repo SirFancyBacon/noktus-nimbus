@@ -5,9 +5,12 @@
  * Scripts attached to things (docs/SCRIPTING.md, "Scripts attached to things"; roadmap/MOD_API_LUAU.md, slice L6), as Papyrus attaches a
  * script to a form or Godot one to a node: a script_attach document names things of one kind (by ID or tag), a pack's script and the
  * values of the properties the script declares. Each thing gets its own instance (self), and the game routes each of the thing's events
- * to it: an item's script hears that item used, a species' that species killed. Nothing runs for a thing no script is attached to.
+ * to it: an item's script hears that item used, a species' that species killed; and each of the game's decisions about the thing, which
+ * its decide_ handlers take part in as a hook's handler does (game.hooks.add): a species' script decides that species' damage. Nothing
+ * runs for a thing no script is attached to.
  */
 
+#include <cstdint>
 #include <span>
 #include <string>
 #include <string_view>
@@ -24,6 +27,7 @@ enum class Of : std::uint8_t {
     Dungeon,
     Town,
     Fish,
+    Villager, /**< A town's villager: "<town ID>/<the dialog framework's number>", vanilla:norune/3. */
 };
 
 /** A script_attach document, read and checked. */
@@ -43,12 +47,34 @@ struct AttachHandler {
     std::string_view name; /**< The script's method: on_used. */
     Event            event;
     std::string_view routed_by; /**< The payload's field naming the thing: item. */
+    std::string_view also_by;   /**< A number field after it, for a thing named by two (a villager: town, then villager); empty for none. */
 };
 
 /** Every handler, by kind. */
 std::span<const AttachHandler> AttachHandlers();
 
-/** A kind's word, as documents write it: item, species, dungeon, town, fish. */
+/**
+ * A decision a kind of thing's script may take part in, and the hook it's made by: a decide_ handler, called as the game decides with the
+ * thing's self and the hook's fields, as a game.hooks.add handler is (and held to its rules), routed by the field naming the thing.
+ */
+struct AttachDecision {
+    Of               of;
+    std::string_view name;      /**< The script's method: decide_price. */
+    std::string_view hook;      /**< The hook's ID: vanilla:shop.price. */
+    std::string_view routed_by; /**< The hook's field naming the thing: item. */
+    std::string_view also_by;   /**< A number field after it, as AttachHandler's. */
+};
+
+/** Every decision, by kind. */
+std::span<const AttachDecision> AttachDecisions();
+
+/**
+ * The routing key of a thing named by its field's text and, where there's a second, its number: the thing's ID as a script_attach
+ * document gives it (vanilla:bread, vanilla:norune/3).
+ */
+std::string RouteKey(std::string_view text, const std::int64_t *number = nullptr);
+
+/** A kind's word, as documents write it: item, species, dungeon, town, fish, villager. */
 std::string_view OfWord(Of of);
 
 /**

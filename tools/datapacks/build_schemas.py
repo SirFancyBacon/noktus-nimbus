@@ -2097,21 +2097,29 @@ add(gameplay(
                   "items": {"anyOf": [{"$ref": "#/$defs/namespaced_id"}, {"$ref": "#/$defs/tag_ref"}]}}},
     ["id", "of"]))
 
+# A villager as a script_attach names them: their town (its ID, or its bare name), /, and the dialog framework's number.
+VILLAGER_THING = "^([a-z0-9_]+:)?[a-z0-9_]+/(1[0-5]|[0-9])$"
+
 add(gameplay(
     "script_attach", "Noktus script_attach",
-    "gameplay/scripts/<namespace>.<name>.json: attaches one of the pack's own Luau scripts to things of one kind, named by ID or tag (script::ReadAttachments, port/src/script/attach.cpp; docs/SCRIPTING.md, \"Scripts attached to things\"). Each thing gets its own instance (self), and the handlers the script has for its kind hear the thing's events. The file must be named for its ID, ':' as '.'. One that can't be used is reported and left out.",
+    "gameplay/scripts/<namespace>.<name>.json: attaches one of the pack's own Luau scripts to things of one kind, named by ID or tag (script::ReadAttachments, port/src/script/attach.cpp; docs/SCRIPTING.md, \"Scripts attached to things\"). Each thing gets its own instance (self): the script's on_ handlers for its kind hear the thing's events, and its decide_ handlers take part in the game's decisions about it. The file must be named for its ID, ':' as '.'. One that can't be used is reported and left out.",
     {"id": {"$ref": "#/$defs/custom_id", "description": "The attachment's ID, in the pack's namespace."},
-     "of": {"description": "The kind of things: their handlers are the kind's (docs/SCRIPTING.md).", "enum": ["item", "species", "dungeon", "town", "fish"]},
-     "things": {"description": "The things: IDs, or tags of items, species and fish. One nothing loaded has refuses the document.", "type": "array", "minItems": 1,
-                "items": {"anyOf": [{"$ref": "#/$defs/namespaced_id"}, {"$ref": "#/$defs/tag_ref"}]}},
+     "of": {"description": "The kind of things: their handlers are the kind's (docs/SCRIPTING.md).", "enum": ["item", "species", "dungeon", "town", "fish", "villager"]},
+     "things": {"description": "The things: IDs, or tags of items, species and fish; a villager as their town's ID, / and their number from 0 to 15 (vanilla:norune/3). One nothing loaded has refuses the document.", "type": "array", "minItems": 1,
+                "items": {"anyOf": [{"$ref": "#/$defs/namespaced_id"}, {"$ref": "#/$defs/tag_ref"}, {"type": "string", "pattern": VILLAGER_THING}]}},
      "script": {"description": "The pack's script: a .luau file under its scripts/, not its main script.", "type": "string",
                 "pattern": "^scripts/([A-Za-z0-9_-][A-Za-z0-9_.-]*/)*[A-Za-z0-9_-]+\\.luau$", "not": {"pattern": "^scripts/main\\.luau$"}},
      "properties": {"description": "Values of properties the script declares (its properties table), each of the type of the script's default.", "type": "object",
                     "additionalProperties": {"type": ["number", "string", "boolean"]}}},
     ["id", "of", "things", "script"], None,
-    # Tags group items, species and fish: dungeons and towns are named by their IDs.
-    {"if": {"properties": {"of": {"enum": ["dungeon", "town"]}}, "required": ["of"]},
-     "then": {"properties": {"things": {"items": {"$ref": "#/$defs/namespaced_id"}}}}}))
+    # Tags group items, species and fish: dungeons and towns are named by their IDs, villagers by their town's and their number.
+    {"allOf": [{"if": {"properties": {"of": {"enum": ["item", "species", "fish"]}}, "required": ["of"]},
+                "then": {"properties": {"things": {"items": {"anyOf": [{"$ref": "#/$defs/namespaced_id"}, {"$ref": "#/$defs/tag_ref"}]}}}}},
+               {"if": {"properties": {"of": {"enum": ["dungeon", "town"]}}, "required": ["of"]},
+                "then": {"properties": {"things": {"items": {"$ref": "#/$defs/namespaced_id"}}}}},
+               {"if": {"properties": {"of": {"const": "villager"}}, "required": ["of"]},
+                "then": {"properties": {"things": {"items": {"type": "string", "pattern": VILLAGER_THING,
+                                                             "patternErrorMessage": "Should be a town's ID, / and the villager's number from 0 to 15 (vanilla:norune/3)."}}}}}]}))
 
 # ---- hook rules (port/src/hooks/hooks.cpp, docs/HOOKS.md), from the hooks' declarations (darkcloud --dump-hooks) ----
 

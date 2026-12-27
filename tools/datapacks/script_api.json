@@ -225,6 +225,134 @@
       "takes": "(request: {from_version: number, to_version: number, set: {[string]: any}?, delete: {string}?})"
     }
   ],
+  "decisions": [
+    {
+      "also_by": "",
+      "hook": "vanilla:item.pickup",
+      "name": "decide_pickup",
+      "of": "item",
+      "routed_by": "item"
+    },
+    {
+      "also_by": "",
+      "hook": "vanilla:item.use",
+      "name": "decide_use",
+      "of": "item",
+      "routed_by": "item"
+    },
+    {
+      "also_by": "",
+      "hook": "vanilla:item.use_amount",
+      "name": "decide_use_amount",
+      "of": "item",
+      "routed_by": "item"
+    },
+    {
+      "also_by": "",
+      "hook": "vanilla:shop.price",
+      "name": "decide_price",
+      "of": "item",
+      "routed_by": "item"
+    },
+    {
+      "also_by": "",
+      "hook": "vanilla:enemy.spawn",
+      "name": "decide_spawn",
+      "of": "species",
+      "routed_by": "species"
+    },
+    {
+      "also_by": "",
+      "hook": "vanilla:combat.monster_damage",
+      "name": "decide_monster_damage",
+      "of": "species",
+      "routed_by": "species"
+    },
+    {
+      "also_by": "",
+      "hook": "vanilla:combat.player_damage",
+      "name": "decide_player_damage",
+      "of": "species",
+      "routed_by": "species"
+    },
+    {
+      "also_by": "",
+      "hook": "vanilla:combat.monster_killed",
+      "name": "decide_monster_killed",
+      "of": "species",
+      "routed_by": "species"
+    },
+    {
+      "also_by": "",
+      "hook": "vanilla:enemy.drops",
+      "name": "decide_drops",
+      "of": "species",
+      "routed_by": "species"
+    },
+    {
+      "also_by": "",
+      "hook": "vanilla:dungeon.floor_generating",
+      "name": "decide_floor_generating",
+      "of": "dungeon",
+      "routed_by": "dungeon"
+    },
+    {
+      "also_by": "",
+      "hook": "vanilla:dungeon.chest_fill",
+      "name": "decide_chest_fill",
+      "of": "dungeon",
+      "routed_by": "dungeon"
+    },
+    {
+      "also_by": "",
+      "hook": "vanilla:dialog.talk",
+      "name": "decide_talk",
+      "of": "town",
+      "routed_by": "town"
+    },
+    {
+      "also_by": "",
+      "hook": "vanilla:dialog.talk_line",
+      "name": "decide_talk_line",
+      "of": "town",
+      "routed_by": "town"
+    },
+    {
+      "also_by": "",
+      "hook": "vanilla:town.event_start",
+      "name": "decide_event_start",
+      "of": "town",
+      "routed_by": "town"
+    },
+    {
+      "also_by": "",
+      "hook": "vanilla:fishing.catch",
+      "name": "decide_catch",
+      "of": "fish",
+      "routed_by": "species"
+    },
+    {
+      "also_by": "villager",
+      "hook": "vanilla:dialog.talk",
+      "name": "decide_talk",
+      "of": "villager",
+      "routed_by": "town"
+    },
+    {
+      "also_by": "villager",
+      "hook": "vanilla:dialog.talk_line",
+      "name": "decide_talk_line",
+      "of": "villager",
+      "routed_by": "town"
+    },
+    {
+      "also_by": "villager",
+      "hook": "vanilla:town.event_start",
+      "name": "decide_event_start",
+      "of": "villager",
+      "routed_by": "town"
+    }
+  ],
   "events": [
     {
       "alias": "runtime.started",
@@ -355,82 +483,109 @@
   ],
   "handlers": [
     {
+      "also_by": "",
       "event": "game.item_picked_up",
       "name": "on_picked_up",
       "of": "item",
       "routed_by": "item"
     },
     {
+      "also_by": "",
       "event": "game.item_used",
       "name": "on_used",
       "of": "item",
       "routed_by": "item"
     },
     {
+      "also_by": "",
       "event": "game.enemy_spawned",
       "name": "on_spawned",
       "of": "species",
       "routed_by": "species"
     },
     {
+      "also_by": "",
       "event": "game.enemy_hit",
       "name": "on_hit",
       "of": "species",
       "routed_by": "species"
     },
     {
+      "also_by": "",
       "event": "game.enemy_defeated",
       "name": "on_defeated",
       "of": "species",
       "routed_by": "species"
     },
     {
+      "also_by": "",
       "event": "game.scene.entered",
       "name": "on_entered",
       "of": "dungeon",
       "routed_by": "dungeon"
     },
     {
+      "also_by": "",
       "event": "game.dungeon.generated",
       "name": "on_generated",
       "of": "dungeon",
       "routed_by": "dungeon"
     },
     {
+      "also_by": "",
       "event": "game.dungeon.floor_entered",
       "name": "on_floor_entered",
       "of": "dungeon",
       "routed_by": "dungeon"
     },
     {
+      "also_by": "",
       "event": "game.scene.entered",
       "name": "on_entered",
       "of": "town",
       "routed_by": "town"
     },
     {
+      "also_by": "",
       "event": "game.npc.talk",
       "name": "on_talk",
       "of": "town",
       "routed_by": "town"
     },
     {
+      "also_by": "",
       "event": "game.town.event_started",
       "name": "on_event_started",
       "of": "town",
       "routed_by": "town"
     },
     {
+      "also_by": "",
       "event": "game.fishing.caught",
       "name": "on_caught",
       "of": "fish",
       "routed_by": "species"
     },
     {
+      "also_by": "",
       "event": "game.fishing.lost",
       "name": "on_lost",
       "of": "fish",
       "routed_by": "species"
+    },
+    {
+      "also_by": "villager",
+      "event": "game.npc.talk",
+      "name": "on_talk",
+      "of": "villager",
+      "routed_by": "town"
+    },
+    {
+      "also_by": "villager",
+      "event": "game.town.event_started",
+      "name": "on_event_started",
+      "of": "villager",
+      "routed_by": "town"
     }
   ],
   "kind": "script_api",

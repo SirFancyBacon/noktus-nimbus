@@ -158,8 +158,9 @@ These are Jeffie's API's, with these differences:
 ## Scripts attached to things
 
 As Papyrus attaches a script to a form, or Godot one to a node, a pack attaches a script to things: items, monster species,
-dungeons, towns or fish. The script is a type; each thing it's attached to gets its own instance, `self`, and the game calls the
-script's handlers for that thing's events. A script names no IDs itself, and nothing runs for a thing no script is attached to.
+dungeons, towns, villagers or fish. The script is a type; each thing it's attached to gets its own instance, `self`, and the game
+calls the script's handlers for that thing's events, and its `decide_` handlers as it makes a decision about that thing. A script
+names no IDs itself, and nothing runs for a thing no script is attached to.
 
 ```lua
 -- scripts/bread.luau, in a pack
@@ -171,6 +172,13 @@ Bread.properties = { heal = 20 }
 -- A handler: the thing's event, called on its self with the event's payload.
 function Bread:on_used(event)
     game.player.heal({ amount = self.heal, character = event.character })
+end
+
+-- A decide_ handler: a decision about the thing, called on its self with the hook's fields as the game decides.
+function Bread:decide_price(fields: ShopPriceFields)
+    if fields.side == "sell" then
+        fields.price = fields.price * 2
+    end
 end
 
 return Bread
@@ -187,8 +195,10 @@ return Bread
 }
 ```
 
-- `of`: `item`, `species`, `dungeon`, `town` (the five with villagers, whose events name them) or `fish`; `things`: their IDs,
-  or tags of items, species and fish. A thing nothing loaded has, or tags that name nothing, refuse the document.
+- `of`: `item`, `species`, `dungeon`, `town` (the five with villagers, whose events name them), `villager` or `fish`; `things`:
+  their IDs, or tags of items, species and fish. A villager has no ID yet: they're their town's ID, `/` and the dialog framework's
+  number for them in that town, from 0 to 15 (`vanilla:norune/3`; docs/DIALOG_FRAMEWORK.md). A thing nothing loaded has, or tags
+  that name nothing, refuse the document.
 - `script`: one of the attaching pack's own, under its `scripts/`, not its main script. As the game starts, after every pack's
   main script, it runs once for the pack, however many documents attach it (again only after an attach of it failed), within a
   main script's time and as any script is (an error, or running past its time, attaches nothing), and returns its table (as
@@ -209,11 +219,34 @@ return Bread
 | `species` | `on_spawned` (`game.enemy_spawned`), `on_hit` (`game.enemy_hit`), `on_defeated` (`game.enemy_defeated`) |
 | `dungeon` | `on_entered` (`game.scene.entered`), `on_generated` (`game.dungeon.generated`), `on_floor_entered` (`game.dungeon.floor_entered`) |
 | `town` | `on_entered` (`game.scene.entered`), `on_talk` (`game.npc.talk`), `on_event_started` (`game.town.event_started`) |
+| `villager` | `on_talk` (`game.npc.talk`), `on_event_started` (`game.town.event_started`, an event about them) |
 | `fish` | `on_caught` (`game.fishing.caught`), `on_lost` (`game.fishing.lost`) |
 
 A handler gets the event's payload, as a subscription does, in the attaching pack's turn and time; several scripts attached to
 one thing all hear it, in the packs' load order. An attached handler counts as a listener: the event's hook has its handler only
 while one is attached or subscribed. `tools/datapacks/script_api.json` lists the handlers with the calls and events.
+
+A `decide_` handler is `decide_` and a hook's name (below, "Hooks"): it takes part in the hook's decisions about its thing as a
+`game.hooks.add` handler does, at once as the game decides, with the thing's `self` and the hook's fields, held to the same rules
+(2 ms a call within the pack's hook time, no waiting or changing the save, its outputs checked by the hook). One that fails, or
+leaves what the hook refuses, is switched off for that thing for the session, said in the mod report; the script's other things
+go on (where several decisions ran on one decision of the game's and the hook refused what they left, only the last to change the
+field it refused; nothing they left is kept that time, as for any handler). A pack's `decide_` handlers of one kind on one hook are one
+handler the hook knows, at priority 0, which finds the thing's in one lookup: they run after the `game.hooks.add` handlers of
+priority 0 and higher that packs' main scripts add, and before those added later at 0 or below it; attached to a thing, they cost
+each of the hook's decisions that lookup.
+
+| `of` | `decide_` handlers (the hook each takes part in: docs/HOOKS.md) |
+|---|---|
+| `item` | `decide_pickup` (`item.pickup`), `decide_use` (`item.use`), `decide_use_amount` (`item.use_amount`), `decide_price` (`shop.price`) |
+| `species` | `decide_spawn` (`enemy.spawn`), `decide_monster_damage` (`combat.monster_damage`), `decide_player_damage` (`combat.player_damage`, a hit by one of the species), `decide_monster_killed` (`combat.monster_killed`), `decide_drops` (`enemy.drops`) |
+| `dungeon` | `decide_floor_generating` (`dungeon.floor_generating`), `decide_chest_fill` (`dungeon.chest_fill`) |
+| `town` | `decide_talk` (`dialog.talk`), `decide_talk_line` (`dialog.talk_line`), `decide_event_start` (`town.event_start`) |
+| `villager` | `decide_talk`, `decide_talk_line`, `decide_event_start`, as a town's, for that villager |
+| `fish` | `decide_catch` (`fishing.catch`) |
+
+The thing is the one the hook's field names as the decision reaches the pack: where a handler before it changed that field (a
+spawn's species), the new one's.
 
 ## Hooks
 

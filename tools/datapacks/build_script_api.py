@@ -29,7 +29,7 @@ PHASES = {
     "free": "the player walking freely",
 }
 # The things scripts are attached to (script_attach documents' kinds), as the docs name them.
-KINDS = {"item": "Item", "species": "Species", "dungeon": "Dungeon", "town": "Town", "fish": "Fish"}
+KINDS = {"item": "Item", "species": "Species", "dungeon": "Dungeon", "town": "Town", "fish": "Fish", "villager": "Villager"}
 
 
 def pascal(name):
@@ -57,6 +57,11 @@ def scripted_hooks(hooks):
     return [hook for hook in hooks["hooks"] if hook.get("script")]
 
 
+def routed(handler):
+    """The field naming the thing, and a second where it's named by two (a villager: its town, then its number)."""
+    return f"`{handler['routed_by']}`" + (f", `{handler['also_by']}`" if handler.get("also_by") else "")
+
+
 def declarations(api, hooks):
     out = [f"-- {GENERATED}", "-- Noktus Nimbus's script API for luau-lsp (its definitions file): docs/SCRIPTING.md, docs/SCRIPT_API.md.", ""]
     out.append("export type ErrorCode = " + " | ".join(f'"{code}"' for code in CODES))
@@ -75,10 +80,12 @@ def declarations(api, hooks):
     out.append("export type AttachedSelf = {id: string, [string]: any}")
     for kind, label in KINDS.items():
         handlers = [handler for handler in api["handlers"] if handler["of"] == kind]
-        if not handlers:
+        decisions = [decision for decision in api["decisions"] if decision["of"] == kind]
+        if not handlers and not decisions:
             continue
-        members = ", ".join(f"{handler['name']}: ((self: AttachedSelf, event: {pascal(handler['event'])}Event) -> ())?" for handler in handlers)
-        out.append(f"export type {label}Script = {{{members}, properties: {{[string]: any}}?}}")
+        members = [f"{handler['name']}: ((self: AttachedSelf, event: {pascal(handler['event'])}Event) -> ())?" for handler in handlers]
+        members += [f"{decision['name']}: ((self: AttachedSelf, fields: {pascal(decision['hook'])}Fields) -> ())?" for decision in decisions]
+        out.append(f"export type {label}Script = {{{', '.join(members)}, properties: {{[string]: any}}?}}")
     out.append("")
 
     domains = {}
@@ -153,7 +160,15 @@ def index(api, hooks):
     out.append("| Attached to | Handler | Event | Routed by |")
     out.append("|---|---|---|---|")
     for handler in api["handlers"]:
-        out.append(f"| {handler['of']} | `{handler['name']}` | `{handler['event']}` | `{handler['routed_by']}` |")
+        out.append(f"| {handler['of']} | `{handler['name']}` | `{handler['event']}` | {routed(handler)} |")
+    out.append("")
+    out.append("Its decide_ handlers take part in the game's decisions about that thing as a `game.hooks.add` handler does, and by its rules:")
+    out.append("`function Script:<handler>(fields)`, the hook's fields (below), for decisions about that thing only.")
+    out.append("")
+    out.append("| Attached to | Handler | Hook | Routed by |")
+    out.append("|---|---|---|---|")
+    for decision in api["decisions"]:
+        out.append(f"| {decision['of']} | `{decision['name']}` | `{decision['hook']}` | {routed(decision)} |")
     out.append("")
     out.append("## Hooks")
     out.append("")
@@ -177,9 +192,12 @@ def main():
     args = parser.parse_args()
     api = json.loads((HERE / "script_api.json").read_text(encoding="utf-8"))
     hooks = json.loads((HERE / "hooks.json").read_text(encoding="utf-8"))
-    kinds = {handler["of"] for handler in api["handlers"]} - KINDS.keys()
+    kinds = {handler["of"] for handler in api["handlers"] + api["decisions"]} - KINDS.keys()
     if kinds:
         sys.exit(f"build_script_api: scripts attach to kinds this script doesn't name ({', '.join(sorted(kinds))}): add them to KINDS")
+    unscripted = {decision["hook"] for decision in api["decisions"]} - {hook["id"] for hook in scripted_hooks(hooks)}
+    if unscripted:
+        sys.exit(f"build_script_api: decide_ handlers on hooks that take no scripts ({', '.join(sorted(unscripted))})")
     unknown = {call["phase"] for call in api["calls"]} - PHASES.keys()
     if unknown:
         sys.exit(f"build_script_api: calls have phases this script doesn't describe ({', '.join(sorted(unknown))}): add them to PHASES")

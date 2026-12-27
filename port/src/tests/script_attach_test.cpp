@@ -7,6 +7,8 @@
 #include <string_view>
 #include <vector>
 
+#include "dialog/hooks.hpp"
+#include "hooks/hooks.hpp"
 #include "item/hooks.hpp"
 #include "item/host.hpp"
 #include "itemdata.hpp"
@@ -15,6 +17,7 @@
 #include "script/attach.hpp"
 #include "script/bridges.hpp"
 #include "script/host.hpp"
+#include "shop/hooks.hpp"
 #include "tags/tags.hpp"
 #include "tests/data_fixture.hpp"
 
@@ -52,7 +55,10 @@ protected:
         return limits;
     }
 
-    void SetUp() override { mod_report::Clear(); }
+    void SetUp() override {
+        mod_report::Clear();
+        item::Load(); // the game's items, whose IDs the hooks give: a test alone in its process has none yet
+    }
 
     void TearDown() override { mod_report::Clear(); }
 
@@ -143,7 +149,7 @@ TEST_F(ScriptAttach, AScriptThatCantBeAttachedIsSaid) {
     EXPECT_FALSE(host.Attach(Attachment(script::Of::Item, {"vanilla:bread"}), "error('broken')", "a.luau"));
     EXPECT_EQ(Reported("pack/scripts/attached.luau:1: broken"), 1u);
     EXPECT_FALSE(host.Attach(Attachment(script::Of::Item, {"vanilla:bread"}), "local S = {} function S:on_defeated() end return S", "a.luau"));
-    EXPECT_EQ(Reported("has none of the handlers its things get (on_picked_up, on_used)"), 1u) << "on_defeated is a species' handler";
+    EXPECT_EQ(Reported("has none of the handlers its things get (on_picked_up, on_used, decide_pickup, decide_use, decide_use_amount, decide_price)"), 1u) << "on_defeated is a species' handler";
     // A script of its own: each attempt above was at one path, whose script the pack would run again only because those attaches failed.
     script::Attachment broken = Attachment(script::Of::Item, {"vanilla:bread"});
     broken.script = "scripts/broken.luau";
@@ -233,6 +239,212 @@ TEST_F(ScriptAttach, AttachedHandlersBringTheirHooksBridgesAndTakeThemAway) {
     EXPECT_FALSE(item::ItemUseHook().Active());
 }
 
+TEST_F(ScriptAttach, ADecideHandlerTakesPartInItsOwnThingsDecisions) {
+    ASSERT_TRUE(host.Attach(Attachment(script::Of::Item, {
+                                                             "vanilla:bread"
+    },
+                                       {{.name = "factor", .value = 3.0}}),
+                            R"(
+        local Item = {}
+        Item.properties = { factor = 1 }
+        function Item:decide_price(fields)
+            print(self.id, fields.side, fields.price)
+            fields.price = fields.price * self.factor
+        end
+        return Item
+    )",
+                            "item.luau"));
+    shop::ShopPrice bread{.shop = "pack:shop", .item = game::ITEM_BREAD, .price = 30};
+    shop::ShopPriceHook().Run(bread);
+    shop::ShopPrice cheese{.shop = "pack:shop", .item = game::ITEM_CHEESE, .price = 30};
+    shop::ShopPriceHook().Run(cheese);
+    EXPECT_EQ(bread.price, 90);
+    EXPECT_EQ(cheese.price, 30) << "the cheese has no script";
+    EXPECT_EQ(printed, (std::vector<std::string>{"vanilla:bread\tbuy\t30"}));
+}
+
+TEST_F(ScriptAttach, AVillagerIsTheirTownAndTheirNumber) {
+    ASSERT_TRUE(host.Attach(Attachment(script::Of::Villager, {"vanilla:norune/1"}), R"(
+        local V = {}
+        function V:on_talk(e) print("heard", self.id, e.villager) end
+        function V:decide_talk_line(fields) fields.message = 7 end
+        return V
+    )",
+                            "villager.luau"));
+    for (const std::int64_t villager : {1, 2}) {
+        host.Post(Event::NpcTalk, {
+                                      {.name = "town",     .value = std::string("vanilla:norune")},
+                                      {.name = "villager", .value = villager                     },
+        });
+    }
+    host.Post(Event::NpcTalk, {
+                                  {.name = "town",     .value = std::string("vanilla:matataki")},
+                                  {.name = "villager", .value = std::int64_t{1}                },
+    });
+    host.Deliver();
+    EXPECT_EQ(printed, (std::vector<std::string>{"heard\tvanilla:norune/1\t1"}));
+    dialog::TalkLine theirs{.town = 0, .villager = 1, .message = 3};
+    dialog::TalkLineHook().Run(theirs);
+    dialog::TalkLine neighbour{.town = 0, .villager = 2, .message = 3};
+    dialog::TalkLineHook().Run(neighbour);
+    dialog::TalkLine elsewhere{.town = 1, .villager = 1, .message = 3};
+    dialog::TalkLineHook().Run(elsewhere);
+    EXPECT_EQ(theirs.message, 7);
+    EXPECT_EQ(neighbour.message, 3);
+    EXPECT_EQ(elsewhere.message, 3);
+}
+
+TEST_F(ScriptAttach, ADecideHandlerThatFailsIsSwitchedOffForItsThingAlone) {
+    ASSERT_TRUE(host.Attach(Attachment(script::Of::Item, {"vanilla:bread", "vanilla:cheese"}), R"(
+        local Item = {}
+        function Item:decide_price(fields)
+            print(self.id)
+            if self.id == "vanilla:bread" then error("broken") end
+            fields.price += 1
+        end
+        return Item
+    )",
+                            "item.luau"));
+    for (int run = 0; run < 2; run++) {
+        shop::ShopPrice bread{.shop = "pack:shop", .item = game::ITEM_BREAD, .price = 30};
+        shop::ShopPriceHook().Run(bread);
+        shop::ShopPrice cheese{.shop = "pack:shop", .item = game::ITEM_CHEESE, .price = 30};
+        shop::ShopPriceHook().Run(cheese);
+        EXPECT_EQ(bread.price, 30);
+        EXPECT_EQ(cheese.price, 31) << "the cheese's goes on";
+    }
+    EXPECT_EQ(Reported("its decide_price for vanilla:bread on vanilla:shop.price is switched off for the session"), 1u);
+    EXPECT_EQ(printed, (std::vector<std::string>{"vanilla:bread", "vanilla:cheese", "vanilla:cheese"})) << "switched off, the bread's doesn't run again";
+}
+
+TEST_F(ScriptAttach, WhatTheHookRefusesSwitchesOffTheDecisionThatLeftIt) {
+    ASSERT_TRUE(host.Attach(Attachment(script::Of::Item, {"vanilla:bread"}), R"(
+        local Item = {}
+        function Item:decide_price(fields) print("deciding") fields.price = 0/0 end
+        return Item
+    )",
+                            "item.luau"));
+    for (int run = 0; run < 2; run++) {
+        shop::ShopPrice bread{.shop = "pack:shop", .item = game::ITEM_BREAD, .price = 30};
+        shop::ShopPriceHook().Run(bread);
+        EXPECT_EQ(bread.price, 30);
+    }
+    EXPECT_EQ(printed.size(), 1u) << "switched off after the first";
+    EXPECT_EQ(Reported("its decide_price for vanilla:bread on vanilla:shop.price is switched off for the session"), 1u);
+}
+
+TEST_F(ScriptAttach, OnlyTheDecisionThatLeftWhatTheHookRefusedIsSwitchedOff) {
+    script::Attachment doubles = Attachment(script::Of::Item, {"vanilla:bread"});
+    doubles.id = "pack:doubles";
+    doubles.script = "scripts/doubles.luau";
+    ASSERT_TRUE(host.Attach(doubles, "local I = {} function I:decide_price(f) f.price = f.price * 2 end return I", "doubles.luau"));
+    script::Attachment breaks = Attachment(script::Of::Item, {"vanilla:bread"});
+    breaks.id = "pack:breaks";
+    breaks.script = "scripts/breaks.luau";
+    ASSERT_TRUE(host.Attach(breaks, "local I = {} function I:decide_price(f) f.price = 0/0 end return I", "breaks.luau"));
+    shop::ShopPrice first{.shop = "pack:shop", .item = game::ITEM_BREAD, .price = 30};
+    shop::ShopPriceHook().Run(first);
+    EXPECT_EQ(first.price, 30) << "as for any handler the hook refuses, nothing the run left is kept";
+    EXPECT_EQ(Reported("is switched off"), 1u) << "the one that left the price the hook refused, not the one before it";
+    shop::ShopPrice second{.shop = "pack:shop", .item = game::ITEM_BREAD, .price = 30};
+    shop::ShopPriceHook().Run(second);
+    EXPECT_EQ(second.price, 60) << "the first goes on";
+}
+
+TEST_F(ScriptAttach, AVillagersDecisionCancelsTheirTalk) {
+    ASSERT_TRUE(host.Attach(Attachment(script::Of::Villager, {"vanilla:norune/1"}),
+                            "local V = {} function V:decide_talk(f) f.cancelled = true end return V", "villager.luau"));
+    dialog::Talk theirs{.town = 0, .villager = 1};
+    dialog::TalkHook().RunBefore(theirs);
+    dialog::Talk neighbour{.town = 0, .villager = 2};
+    dialog::TalkHook().RunBefore(neighbour);
+    EXPECT_TRUE(theirs.cancelled);
+    EXPECT_FALSE(neighbour.cancelled);
+}
+
+TEST_F(ScriptAttach, APackSuspendedAsItDecidesIsLeftAlone) {
+    script::Limits tight = Limits();
+    tight.hook_ms = 5.0;
+    tight.overruns = 1;
+    script::Host other(tight, [this](std::string_view, std::string_view text) { printed.emplace_back(text); });
+    ASSERT_TRUE(other.Attach(Attachment(script::Of::Item, {"vanilla:bread", "vanilla:cheese"}), R"(
+        local Item = {}
+        function Item:decide_price(fields)
+            print(self.id)
+            while true do end
+        end
+        return Item
+    )",
+                             "item.luau"));
+    shop::ShopPrice bread{.shop = "pack:shop", .item = game::ITEM_BREAD, .price = 30};
+    shop::ShopPriceHook().Run(bread);
+    EXPECT_EQ(bread.price, 30);
+    EXPECT_FALSE(other.Running("pack")) << "suspended by its overrun, mid-run";
+    shop::ShopPrice cheese{.shop = "pack:shop", .item = game::ITEM_CHEESE, .price = 30};
+    shop::ShopPriceHook().Run(cheese);
+    EXPECT_EQ(cheese.price, 30);
+    EXPECT_EQ(printed, (std::vector<std::string>{"vanilla:bread"})) << "nothing more runs for the suspended pack";
+    EXPECT_FALSE(shop::ShopPriceHook().Active());
+}
+
+TEST_F(ScriptAttach, ABridgeWhoseDecisionsAreAllOffIsGoneFromTheHook) {
+    ASSERT_TRUE(host.Attach(Attachment(script::Of::Item, {"vanilla:bread"}), "local I = {} function I:decide_price(f) error('no') end return I", "item.luau"));
+    EXPECT_TRUE(shop::ShopPriceHook().Active());
+    shop::ShopPrice bread{.shop = "pack:shop", .item = game::ITEM_BREAD, .price = 30};
+    shop::ShopPriceHook().Run(bread);
+    EXPECT_FALSE(shop::ShopPriceHook().Active());
+}
+
+TEST_F(ScriptAttach, AnAttachAfterABridgeIsGoneMakesANewOne) {
+    ASSERT_TRUE(host.Attach(Attachment(script::Of::Item, {"vanilla:bread"}), "local I = {} function I:decide_price(f) error('no') end return I", "item.luau"));
+    shop::ShopPrice bread{.shop = "pack:shop", .item = game::ITEM_BREAD, .price = 30};
+    shop::ShopPriceHook().Run(bread);
+    ASSERT_FALSE(shop::ShopPriceHook().Active());
+    script::Attachment later = Attachment(script::Of::Item, {"vanilla:cheese"});
+    later.id = "pack:later";
+    later.script = "scripts/later.luau";
+    ASSERT_TRUE(host.Attach(later, "local I = {} function I:decide_price(f) f.price = 1 end return I", "later.luau"));
+    shop::ShopPrice cheese{.shop = "pack:shop", .item = game::ITEM_CHEESE, .price = 30};
+    shop::ShopPriceHook().Run(cheese);
+    EXPECT_EQ(cheese.price, 1);
+}
+
+TEST_F(ScriptAttach, AStoppedHostsDecisionsAreGone) {
+    {
+        script::Host other(Limits(), [this](std::string_view, std::string_view text) { printed.emplace_back(text); });
+        ASSERT_TRUE(other.Attach(Attachment(script::Of::Item, {"vanilla:bread"}), R"(
+            local Item = {}
+            function Item:decide_price(fields) fields.price = 1 end
+            return Item
+        )",
+                                 "item.luau"));
+        other.Stop(0);
+    }
+    shop::ShopPrice bread{.shop = "pack:shop", .item = game::ITEM_BREAD, .price = 30};
+    shop::ShopPriceHook().Run(bread);
+    EXPECT_EQ(bread.price, 30);
+    EXPECT_FALSE(shop::ShopPriceHook().Active());
+}
+
+TEST(ScriptAttachDecisions, EachIsOnAHookThatTakesScriptsRoutedByItsFields) {
+    for (const script::AttachDecision &decision : script::AttachDecisions()) {
+        SCOPED_TRACE(decision.name);
+        const hooks::Hook *hook = hooks::Find(decision.hook);
+        ASSERT_NE(hook, nullptr);
+        EXPECT_TRUE(hook->TakesScripts());
+        EXPECT_TRUE(decision.name == std::format("decide_{}", decision.hook.substr(decision.hook.rfind('.') + 1))) << "decide_ and the hook's name";
+        const std::vector<hooks::ScriptField> fields = hook->ScriptFields();
+        const auto                            routed = std::ranges::find(fields, decision.routed_by, &hooks::ScriptField::name);
+        ASSERT_NE(routed, fields.end());
+        EXPECT_EQ(routed->type, "string");
+        if (!decision.also_by.empty()) {
+            const auto second = std::ranges::find(fields, decision.also_by, &hooks::ScriptField::name);
+            ASSERT_NE(second, fields.end());
+            EXPECT_EQ(second->type, "number");
+        }
+    }
+}
+
 TEST(ScriptAttachDocuments, ReadFromThePacksAndAttachedAsTheGameStarts) {
     const fs::path dir = datafix::TempDir("script_attach");
 
@@ -278,6 +490,15 @@ TEST(ScriptAttachDocuments, ReadFromThePacksAndAttachedAsTheGameStarts) {
           R"({"schema_version": 2, "kind": "script_attach", "id": "pack:castle", "of": "town", "things": ["vanilla:dark_heaven_castle"], "script": "scripts/town.luau"})");
     // A town by its bare name is the town by its ID, as the events name it.
     write("scripts/town.luau", "local Town = {} function Town:on_entered(e) print('entered', self.id) end return Town");
+    write("scripts/villager.luau", "local V = {} function V:on_talk(e) print('talk', self.id, e.villager) end return V");
+    write("gameplay/scripts/pack.villager.json",
+          R"({"schema_version": 2, "kind": "script_attach", "id": "pack:villager", "of": "villager", "things": ["norune/1", "vanilla:matataki/15"], "script": "scripts/villager.luau"})");
+    write("gameplay/scripts/pack.past.json",
+          R"({"schema_version": 2, "kind": "script_attach", "id": "pack:past", "of": "villager", "things": ["vanilla:norune/16"], "script": "scripts/villager.luau"})");
+    write("gameplay/scripts/pack.bare.json",
+          R"({"schema_version": 2, "kind": "script_attach", "id": "pack:bare", "of": "villager", "things": ["vanilla:norune"], "script": "scripts/villager.luau"})");
+    write("gameplay/scripts/pack.word.json",
+          R"({"schema_version": 2, "kind": "script_attach", "id": "pack:word", "of": "villager", "things": ["vanilla:norune/macho"], "script": "scripts/villager.luau"})");
     write("gameplay/scripts/pack.norune.json",
           R"({"schema_version": 2, "kind": "script_attach", "id": "pack:norune", "of": "town", "things": ["norune"], "script": "scripts/town.luau"})");
     std::ofstream(dir / "datapacks/datapacks.json") << R"({"schema_version": 1, "load_order": ["pack"]})";
@@ -299,14 +520,21 @@ TEST(ScriptAttachDocuments, ReadFromThePacksAndAttachedAsTheGameStarts) {
     EXPECT_EQ(reported("scripts/main.luau is the pack's main script"), 1);
     EXPECT_EQ(reported("vanilla: is the game's own"), 1);
     EXPECT_EQ(reported("vanilla:dark_heaven_castle"), 1) << "no town whose events name it";
+    EXPECT_EQ(reported("vanilla:norune/16 is no villager"), 1);
+    EXPECT_EQ(reported("vanilla:norune is no villager"), 1);
+    EXPECT_EQ(reported("vanilla:norune/macho is no villager"), 1);
     ASSERT_TRUE(script::Listens(Event::ItemUsed));
 
     item::ItemUseHook().RunAfter({.item = game::ITEM_CHEESE, .source = item::UseSource::Menu, .action = item::UseAction::Use, .character = 0, .weapon = -1});
     item::ItemUseHook().RunAfter({.item = game::ITEM_BREAD, .source = item::UseSource::Menu, .action = item::UseAction::Use, .character = 1, .weapon = -1});
     script::PostSceneEntered(0, -1);
+    dialog::TalkHook().RunAfter({.town = 0, .villager = 1});
+    dialog::TalkHook().RunAfter({.town = 0, .villager = 15});
+    dialog::TalkHook().RunAfter({.town = 1, .villager = 15});
     script::Deliver();
-    EXPECT_EQ(printed, (std::vector<std::string>{"vanilla:cheese\t20\twarm\ttoan\t1", "vanilla:bread\t20\twarm\txiao\t1", "entered\tvanilla:norune"}))
-        << "the tag's bread, the cheese by its ID, and Norune by its bare name";
+    EXPECT_EQ(printed, (std::vector<std::string>{"vanilla:cheese\t20\twarm\ttoan\t1", "vanilla:bread\t20\twarm\txiao\t1", "entered\tvanilla:norune",
+                                                 "talk\tvanilla:norune/1\t1", "talk\tvanilla:matataki/15\t15"}))
+        << "the tag's bread, the cheese by its ID, Norune by its bare name, and each villager by their town and number";
 }
 
 } // namespace dc::test

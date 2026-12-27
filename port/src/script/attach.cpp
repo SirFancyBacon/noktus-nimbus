@@ -8,6 +8,7 @@
 #include <stdexcept>
 #include <string>
 
+#include "dialog/hooks.hpp"
 #include "enemies/species.hpp"
 #include "fishing/framework.hpp"
 #include "item/framework.hpp"
@@ -28,28 +29,55 @@ constexpr native_config::Kind kKind{.name = "script_attach"};
 constexpr std::string_view    kFolder = "scripts";
 
 constexpr std::array kHandlers = {
-    AttachHandler{.of = Of::Item,    .name = "on_picked_up",     .event = Event::ItemPickedUp,     .routed_by = "item"   },
-    AttachHandler{.of = Of::Item,    .name = "on_used",          .event = Event::ItemUsed,         .routed_by = "item"   },
-    AttachHandler{.of = Of::Species, .name = "on_spawned",       .event = Event::EnemySpawned,     .routed_by = "species"},
-    AttachHandler{.of = Of::Species, .name = "on_hit",           .event = Event::EnemyHit,         .routed_by = "species"},
-    AttachHandler{.of = Of::Species, .name = "on_defeated",      .event = Event::EnemyDefeated,    .routed_by = "species"},
-    AttachHandler{.of = Of::Dungeon, .name = "on_entered",       .event = Event::SceneEntered,     .routed_by = "dungeon"},
-    AttachHandler{.of = Of::Dungeon, .name = "on_generated",     .event = Event::DungeonGenerated, .routed_by = "dungeon"},
-    AttachHandler{.of = Of::Dungeon, .name = "on_floor_entered", .event = Event::FloorEntered,     .routed_by = "dungeon"},
-    AttachHandler{.of = Of::Town,    .name = "on_entered",       .event = Event::SceneEntered,     .routed_by = "town"   },
-    AttachHandler{.of = Of::Town,    .name = "on_talk",          .event = Event::NpcTalk,          .routed_by = "town"   },
-    AttachHandler{.of = Of::Town,    .name = "on_event_started", .event = Event::TownEventStarted, .routed_by = "town"   },
-    AttachHandler{.of = Of::Fish,    .name = "on_caught",        .event = Event::FishingCaught,    .routed_by = "species"},
-    AttachHandler{.of = Of::Fish,    .name = "on_lost",          .event = Event::FishingLost,      .routed_by = "species"},
+    AttachHandler{.of = Of::Item, .name = "on_picked_up", .event = Event::ItemPickedUp, .routed_by = "item"},
+    AttachHandler{.of = Of::Item, .name = "on_used", .event = Event::ItemUsed, .routed_by = "item"},
+    AttachHandler{.of = Of::Species, .name = "on_spawned", .event = Event::EnemySpawned, .routed_by = "species"},
+    AttachHandler{.of = Of::Species, .name = "on_hit", .event = Event::EnemyHit, .routed_by = "species"},
+    AttachHandler{.of = Of::Species, .name = "on_defeated", .event = Event::EnemyDefeated, .routed_by = "species"},
+    AttachHandler{.of = Of::Dungeon, .name = "on_entered", .event = Event::SceneEntered, .routed_by = "dungeon"},
+    AttachHandler{.of = Of::Dungeon, .name = "on_generated", .event = Event::DungeonGenerated, .routed_by = "dungeon"},
+    AttachHandler{.of = Of::Dungeon, .name = "on_floor_entered", .event = Event::FloorEntered, .routed_by = "dungeon"},
+    AttachHandler{.of = Of::Town, .name = "on_entered", .event = Event::SceneEntered, .routed_by = "town"},
+    AttachHandler{.of = Of::Town, .name = "on_talk", .event = Event::NpcTalk, .routed_by = "town"},
+    AttachHandler{.of = Of::Town, .name = "on_event_started", .event = Event::TownEventStarted, .routed_by = "town"},
+    AttachHandler{.of = Of::Fish, .name = "on_caught", .event = Event::FishingCaught, .routed_by = "species"},
+    AttachHandler{.of = Of::Fish, .name = "on_lost", .event = Event::FishingLost, .routed_by = "species"},
+    AttachHandler{.of = Of::Villager, .name = "on_talk", .event = Event::NpcTalk, .routed_by = "town", .also_by = "villager"},
+    AttachHandler{.of = Of::Villager, .name = "on_event_started", .event = Event::TownEventStarted, .routed_by = "town", .also_by = "villager"},
 };
 
-constexpr std::array<std::string_view, 5> kOfWords = {"item", "species", "dungeon", "town", "fish"};
+// Each decide_ handler is decide_ and the hook's name, routed by the hook's field naming the thing (its value as the decision reaches
+// the pack: a handler before it may have changed an output that names one, a spawn's species).
+constexpr std::array kDecisions = {
+    AttachDecision{.of = Of::Item, .name = "decide_pickup", .hook = "vanilla:item.pickup", .routed_by = "item"},
+    AttachDecision{.of = Of::Item, .name = "decide_use", .hook = "vanilla:item.use", .routed_by = "item"},
+    AttachDecision{.of = Of::Item, .name = "decide_use_amount", .hook = "vanilla:item.use_amount", .routed_by = "item"},
+    AttachDecision{.of = Of::Item, .name = "decide_price", .hook = "vanilla:shop.price", .routed_by = "item"},
+    AttachDecision{.of = Of::Species, .name = "decide_spawn", .hook = "vanilla:enemy.spawn", .routed_by = "species"},
+    AttachDecision{.of = Of::Species, .name = "decide_monster_damage", .hook = "vanilla:combat.monster_damage", .routed_by = "species"},
+    AttachDecision{.of = Of::Species, .name = "decide_player_damage", .hook = "vanilla:combat.player_damage", .routed_by = "species"},
+    AttachDecision{.of = Of::Species, .name = "decide_monster_killed", .hook = "vanilla:combat.monster_killed", .routed_by = "species"},
+    AttachDecision{.of = Of::Species, .name = "decide_drops", .hook = "vanilla:enemy.drops", .routed_by = "species"},
+    AttachDecision{.of = Of::Dungeon, .name = "decide_floor_generating", .hook = "vanilla:dungeon.floor_generating", .routed_by = "dungeon"},
+    AttachDecision{.of = Of::Dungeon, .name = "decide_chest_fill", .hook = "vanilla:dungeon.chest_fill", .routed_by = "dungeon"},
+    AttachDecision{.of = Of::Town, .name = "decide_talk", .hook = "vanilla:dialog.talk", .routed_by = "town"},
+    AttachDecision{.of = Of::Town, .name = "decide_talk_line", .hook = "vanilla:dialog.talk_line", .routed_by = "town"},
+    AttachDecision{.of = Of::Town, .name = "decide_event_start", .hook = "vanilla:town.event_start", .routed_by = "town"},
+    AttachDecision{.of = Of::Fish, .name = "decide_catch", .hook = "vanilla:fishing.catch", .routed_by = "species"},
+    AttachDecision{.of = Of::Villager, .name = "decide_talk", .hook = "vanilla:dialog.talk", .routed_by = "town", .also_by = "villager"},
+    AttachDecision{.of = Of::Villager, .name = "decide_talk_line", .hook = "vanilla:dialog.talk_line", .routed_by = "town", .also_by = "villager"},
+    AttachDecision{.of = Of::Villager, .name = "decide_event_start", .hook = "vanilla:town.event_start", .routed_by = "town", .also_by = "villager"},
+};
+
+constexpr std::array<std::string_view, 6> kOfWords = {"item", "species", "dungeon", "town", "fish", "villager"};
+
+using dialog::kMostVillager;
 
 Of OfFrom(const Json &value) {
     const std::string word = value.is_string() ? value.get<std::string>() : std::string();
     const auto        at = std::ranges::find(kOfWords, word);
     if (at == kOfWords.end()) {
-        throw std::runtime_error(std::format("of {} is none of item, species, dungeon, town, fish", value.dump()));
+        throw std::runtime_error(std::format("of {} is none of item, species, dungeon, town, fish, villager", value.dump()));
     }
     return static_cast<Of>(at - kOfWords.begin());
 }
@@ -75,6 +103,23 @@ std::string Thing(Of of, const std::string &id) {
             return std::string(world::DungeonId(world::Dungeon(Json(id), "things")));
         case Of::Town:
             return std::string(world::TownId(world::Town(Json(id), "things", kTownsWithEvents)));
+        case Of::Villager: {
+            // "<town>/<number>": the town as any document gives it, the number the dialog framework's (docs/DIALOG_FRAMEWORK.md).
+            const std::size_t slash = id.rfind('/');
+            int               number = -1;
+            // Digits, without a leading 0 but for 0 itself, as the schema has them.
+            const std::string digits = slash != std::string::npos ? id.substr(slash + 1) : std::string();
+            if (!digits.empty() && digits.size() <= 2 && (digits.size() == 1 || digits[0] != '0') &&
+                std::ranges::all_of(digits, [](unsigned char c) { return std::isdigit(c) != 0; })) {
+                number = std::stoi(digits);
+            }
+            if (number < 0 || number > kMostVillager) {
+                throw std::runtime_error(std::format("things: {} is no villager: a town's ID, /, and their number from 0 to {} (vanilla:norune/3)", id, kMostVillager));
+            }
+            const std::string  town(world::TownId(world::Town(Json(id.substr(0, slash)), "things", kTownsWithEvents)));
+            const std::int64_t whole = number;
+            return RouteKey(town, &whole);
+        }
     }
     if (!known) {
         throw std::runtime_error(std::format("things: no {} is {}", OfWord(of), id));
@@ -170,6 +215,14 @@ Attachment Parse(const Json &document, std::string_view source, const std::strin
 
 std::span<const AttachHandler> AttachHandlers() {
     return kHandlers;
+}
+
+std::span<const AttachDecision> AttachDecisions() {
+    return kDecisions;
+}
+
+std::string RouteKey(std::string_view text, const std::int64_t *number) {
+    return number != nullptr ? std::format("{}/{}", text, *number) : std::string(text);
 }
 
 std::string_view OfWord(Of of) {

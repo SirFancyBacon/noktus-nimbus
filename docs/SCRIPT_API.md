@@ -95,6 +95,32 @@ payload, for that thing's events only (routed by the payload's field).
 | town | `on_event_started` | `game.town.event_started` | `town` |
 | fish | `on_caught` | `game.fishing.caught` | `species` |
 | fish | `on_lost` | `game.fishing.lost` | `species` |
+| villager | `on_talk` | `game.npc.talk` | `town`, `villager` |
+| villager | `on_event_started` | `game.town.event_started` | `town`, `villager` |
+
+Its decide_ handlers take part in the game's decisions about that thing as a `game.hooks.add` handler does, and by its rules:
+`function Script:<handler>(fields)`, the hook's fields (below), for decisions about that thing only.
+
+| Attached to | Handler | Hook | Routed by |
+|---|---|---|---|
+| item | `decide_pickup` | `vanilla:item.pickup` | `item` |
+| item | `decide_use` | `vanilla:item.use` | `item` |
+| item | `decide_use_amount` | `vanilla:item.use_amount` | `item` |
+| item | `decide_price` | `vanilla:shop.price` | `item` |
+| species | `decide_spawn` | `vanilla:enemy.spawn` | `species` |
+| species | `decide_monster_damage` | `vanilla:combat.monster_damage` | `species` |
+| species | `decide_player_damage` | `vanilla:combat.player_damage` | `species` |
+| species | `decide_monster_killed` | `vanilla:combat.monster_killed` | `species` |
+| species | `decide_drops` | `vanilla:enemy.drops` | `species` |
+| dungeon | `decide_floor_generating` | `vanilla:dungeon.floor_generating` | `dungeon` |
+| dungeon | `decide_chest_fill` | `vanilla:dungeon.chest_fill` | `dungeon` |
+| town | `decide_talk` | `vanilla:dialog.talk` | `town` |
+| town | `decide_talk_line` | `vanilla:dialog.talk_line` | `town` |
+| town | `decide_event_start` | `vanilla:town.event_start` | `town` |
+| fish | `decide_catch` | `vanilla:fishing.catch` | `species` |
+| villager | `decide_talk` | `vanilla:dialog.talk` | `town`, `villager` |
+| villager | `decide_talk_line` | `vanilla:dialog.talk_line` | `town`, `villager` |
+| villager | `decide_event_start` | `vanilla:town.event_start` | `town`, `villager` |
 
 ## Hooks
 

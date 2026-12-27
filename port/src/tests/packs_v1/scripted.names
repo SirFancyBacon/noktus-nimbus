@@ -1,18 +1,38 @@
 # The names the mod API's version 1 gives scripts, which packs_v1/scripted uses: ScriptFixtures fails if any goes, or isn't reached.
 # Frozen at 1.0 with the pack (README.md); a name added later is used by a pack of its own, not added here.
+attached dungeon decide_chest_fill
+attached dungeon decide_floor_generating
 attached dungeon on_entered
 attached dungeon on_floor_entered
 attached dungeon on_generated
+attached fish decide_catch
 attached fish on_caught
 attached fish on_lost
+attached item decide_pickup
+attached item decide_price
+attached item decide_use
+attached item decide_use_amount
 attached item on_picked_up
 attached item on_used
+attached species decide_drops
+attached species decide_monster_damage
+attached species decide_monster_killed
+attached species decide_player_damage
+attached species decide_spawn
 attached species on_defeated
 attached species on_hit
 attached species on_spawned
+attached town decide_event_start
+attached town decide_talk
+attached town decide_talk_line
 attached town on_entered
 attached town on_event_started
 attached town on_talk
+attached villager decide_event_start
+attached villager decide_talk
+attached villager decide_talk_line
+attached villager on_event_started
+attached villager on_talk
 call economy.add
 call economy.get
 call economy.spend

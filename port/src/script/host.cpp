@@ -272,27 +272,48 @@ struct Host::Impl {
         std::string  owner;
     };
 
+    // A thing's decide_ handler of an attached script (script/attach.hpp, AttachDecision): the method, the thing's self, the thing.
+    struct Decision {
+        int         function;
+        int         self;
+        std::string thing;
+        bool        off = false; // switched off for the session
+    };
+
+    // A pack's decide_ handlers of one kind on one hook: one handler the hook knows, which routes each run to the thing's, one lookup.
+    // Kept (retired) once its pack is disabled, as the hook may still call it until its run ends.
+    struct DecisionBridge {
+        const AttachDecision                                     *kind = nullptr;
+        hooks::Hook                                              *hook = nullptr;
+        std::string                                               owner;
+        std::vector<Decision>                                     decisions;
+        std::unordered_map<std::string, std::vector<std::size_t>> routes;  // by the thing's routing key
+        std::vector<std::pair<std::string_view, std::size_t>>     writers; // this run's last decision to change each output: the hook refusing one switches it off
+        bool                                                      retired = false;
+    };
+
     struct Pack {
-        std::string                          id;
-        std::string                          chunk; // its main script, as messages name it
-        std::string                          file;  // and as the log names the file
-        int                                  memcat = 0;
-        lua_State                           *thread = nullptr; // its sandboxed thread, whose globals its scripts share
-        int                                  thread_ref = LUA_NOREF;
-        bool                                 on = false;
-        int                                  next_token = 1;
-        std::vector<Subscription>            subscriptions;
-        std::vector<Waiter>                  waiters;
-        std::deque<Queued>                   queued;
-        double                               spent_ms = 0.0;        // this tick
-        std::deque<std::uint64_t>            overruns;              // the ticks it ran past its time on, within Limits::overrun_ticks
-        std::size_t                          reports = 0;           // places its errors were reported from
-        std::vector<Instance>                instances;             // its attached scripts' handlers
-        std::vector<int>                     held;                  // the things' selves, held while their instances are
-        std::vector<HookHandler>             hook_handlers;         // its handlers on hooks, by token (from next_token, as subscriptions)
-        double                               hook_spent_ms = 0.0;   // its hook handlers' time this tick (Limits::hook_tick_ms)
-        bool                                 hook_skipping = false; // their time this tick is spent: the rest skipped until the next
-        std::unordered_map<std::string, int> scripts;               // its attached scripts' tables, by path: each run once, however many documents attach it
+        std::string                                  id;
+        std::string                                  chunk; // its main script, as messages name it
+        std::string                                  file;  // and as the log names the file
+        int                                          memcat = 0;
+        lua_State                                   *thread = nullptr; // its sandboxed thread, whose globals its scripts share
+        int                                          thread_ref = LUA_NOREF;
+        bool                                         on = false;
+        int                                          next_token = 1;
+        std::vector<Subscription>                    subscriptions;
+        std::vector<Waiter>                          waiters;
+        std::deque<Queued>                           queued;
+        double                                       spent_ms = 0.0;        // this tick
+        std::deque<std::uint64_t>                    overruns;              // the ticks it ran past its time on, within Limits::overrun_ticks
+        std::size_t                                  reports = 0;           // places its errors were reported from
+        std::vector<Instance>                        instances;             // its attached scripts' handlers
+        std::vector<int>                             held;                  // the things' selves, held while their instances are
+        std::vector<HookHandler>                     hook_handlers;         // its handlers on hooks, by token (from next_token, as subscriptions)
+        std::vector<std::unique_ptr<DecisionBridge>> decision_bridges;      // its attached scripts' decide_ handlers, a bridge a kind of decision
+        double                                       hook_spent_ms = 0.0;   // its hook handlers' time this tick (Limits::hook_tick_ms)
+        bool                                         hook_skipping = false; // their time this tick is spent: the rest skipped until the next
+        std::unordered_map<std::string, int>         scripts;               // its attached scripts' tables, by path: each run once, however many documents attach it
         // By event, each routing key ("<payload field>\n<thing's ID>") to the instances it reaches: one lookup a post.
         std::array<std::unordered_map<std::string, std::vector<std::size_t>>, static_cast<std::size_t>(Event::Count)> routes;
     };
@@ -343,6 +364,7 @@ struct Host::Impl {
     std::string                                             last_error;             // and the error it raised, if it did
     std::set<std::string>                                   said;                   // the places errors were reported from, by pack
     PerfTrace                                               perf;                   // DC_PERF_SCRIPTS
+    std::vector<std::unique_ptr<DecisionBridge>>            retired_bridges;        // disabled packs' bridges, which a hook's run may still reach
 
     Impl(Limits chosen, PrintSink sink) : limits(chosen), print(std::move(sink)), vm(chosen.total_bytes), watchdog(vm.State(), Interrupt) {
         lua_State *state = vm.State();
@@ -734,7 +756,8 @@ struct Host::Impl {
         std::string owner = std::format("{} (hook handler {})", pack->file, token);
         pack->hook_handlers.push_back({.token = token, .hook = hook, .function = lua_ref(thread, 2), .owner = owner});
         hook->AddScript([&host, pack, token](std::vector<hooks::ScriptValue> &values) { host.RunHook(*pack, token, values); },
-                        [&host, pack, token](const std::string &why) { host.SwitchOff(*pack, token, why); }, static_cast<int>(priority), std::move(owner));
+                        [&host, pack, token](const std::string &why, std::string_view) { host.SwitchOff(*pack, token, why); }, static_cast<int>(priority),
+                        std::move(owner));
         lua_pushinteger(thread, token);
         return 1;
     }
@@ -775,18 +798,25 @@ struct Host::Impl {
         DropHook(pack, handler);
     }
 
+    // How a script's handler on a hook ended (CallHandler).
+    struct HandlerEnd {
+        std::vector<std::string_view> changed;        // it ran, and left these outputs changed, which are kept
+        bool                          failed = false; // it raised an error or left an output of the wrong type: nothing kept, and it's to be switched off
+        std::string                   why;            // and why
+    };
+
     /**
-     * A hook's run reaching a script's handler: the fields as a table, the handler called on it at once (the game waits on it, within
-     * Limits::hook_ms and what's left of the pack's Limits::hook_tick_ms), and the outputs it left read back into values for the hook to
-     * check. Skipped inside another script's run (a call of a script's reaching a hook), as the VM runs one script at a time, and once the
-     * pack's hook time this tick is spent. A handler that fails or leaves an output of the wrong type changes nothing and is switched off;
-     * one stopped for its time changes nothing and counts as an overrun.
+     * A hook's run reaching a script's handler: the fields as a table, the handler called on it at once (after self, for an attached
+     * script's: LUA_NOREF for none), the game waiting on it, within Limits::hook_ms and what's left of the pack's Limits::hook_tick_ms,
+     * and the outputs it left read back into values for the hook to check. Not called inside another script's run (a call of a script's
+     * reaching a hook), as the VM runs one script at a time, nor once the pack's hook time this tick is spent. A handler that fails or
+     * leaves an output of the wrong type changes nothing (failed: its caller switches it off); one stopped for its time changes nothing
+     * and counts as an overrun.
      */
-    void RunHook(Pack &pack, int token, std::vector<hooks::ScriptValue> &values) {
-        const PerfTrace::Span span(perf, PerfTrace::Hooks);
-        const auto            handler = std::ranges::find(pack.hook_handlers, token, &HookHandler::token);
-        if (handler == pack.hook_handlers.end() || !pack.on || running.pack != nullptr) {
-            return;
+    HandlerEnd CallHandler(Pack &pack, int function, int self, std::vector<hooks::ScriptValue> &values) {
+        HandlerEnd end;
+        if (!pack.on || running.pack != nullptr) {
+            return end;
         }
         // The tick's budget is a backstop against a stall, not a handler's fault: spent, the pack's handlers are skipped for the tick
         // (reported once a session), counting no overrun.
@@ -796,11 +826,16 @@ struct Host::Impl {
                 Report(pack, std::format("{}: its hook handlers took their {} ms of a tick, and the rest were skipped until the next", pack.chunk, limits.hook_tick_ms),
                        {}, true);
             }
-            return;
+            return end;
         }
         const bool call_bound = limits.hook_ms <= left_ms;
         const auto [thread, ref] = NewThread(pack);
-        lua_getref(thread, handler->function);
+        lua_getref(thread, function);
+        int arguments = 1;
+        if (self != LUA_NOREF) {
+            lua_getref(thread, self);
+            arguments = 2;
+        }
         lua_createtable(thread, 0, static_cast<int>(values.size()));
         for (const hooks::ScriptValue &value : values) {
             lua_pushlstring(thread, value.name.data(), value.name.size());
@@ -818,7 +853,7 @@ struct Host::Impl {
         lua_pop(thread, 1);
         const Clock::time_point start = Clock::now();
         watchdog.Arm(After(call_bound ? limits.hook_ms : left_ms));
-        const bool ran = Run(pack, thread, ref, 1, true);
+        const bool ran = Run(pack, thread, ref, arguments, true);
         watchdog.Disarm();
         pack.hook_spent_ms += Ms(Clock::now() - start);
         // The outputs it left, each of its field's type, kept only if all are.
@@ -859,18 +894,167 @@ struct Host::Impl {
         lua_unref(vm.State(), table);
         if (ran && !wrong) {
             for (auto &[i, value] : left) {
+                end.changed.push_back(value.name);
                 values[i] = std::move(value);
             }
-            return;
+            return end;
         }
         if (last_stop == Stop::Time) {
             // The handler stays; an overrun only where its own time stopped it, not the tick's budget running out.
             if (call_bound) {
                 Overran(pack);
             }
+            return end;
+        }
+        end.failed = true;
+        end.why = wrong ? *wrong : last_error;
+        return end;
+    }
+
+    // A script's handler on a hook (game.hooks.add), found by its token as the hook runs.
+    void RunHook(Pack &pack, int token, std::vector<hooks::ScriptValue> &values) {
+        const PerfTrace::Span span(perf, PerfTrace::Hooks);
+        const auto            handler = std::ranges::find(pack.hook_handlers, token, &HookHandler::token);
+        if (handler == pack.hook_handlers.end()) {
             return;
         }
-        SwitchOff(pack, token, wrong ? *wrong : last_error);
+        if (const HandlerEnd end = CallHandler(pack, handler->function, LUA_NOREF, values); end.failed) {
+            SwitchOff(pack, token, end.why);
+        }
+    }
+
+    // The bridge for a kind of decision in a pack, made with its handler on the hook as the first of its decisions is attached. Null for a
+    // hook that takes no scripts (attach_test keeps every decision's hook one that does).
+    DecisionBridge *BridgeFor(Pack &pack, const AttachDecision &kind) {
+        for (const std::unique_ptr<DecisionBridge> &bridge : pack.decision_bridges) {
+            if (bridge->kind == &kind) {
+                return bridge.get();
+            }
+        }
+        hooks::Hook *hook = hooks::Find(kind.hook);
+        if (hook == nullptr || !hook->TakesScripts()) {
+            return nullptr;
+        }
+        auto bridge = std::make_unique<DecisionBridge>();
+        bridge->kind = &kind;
+        bridge->hook = hook;
+        bridge->owner = std::format("{} (attached {} {})", pack.file, OfWord(kind.of), kind.name);
+        DecisionBridge *made = bridge.get();
+        hook->AddScript([this, &pack, made](std::vector<hooks::ScriptValue> &values) { RunDecisions(pack, *made, values); },
+                        [this, &pack, made](const std::string &why, std::string_view field) { RefuseDecisions(pack, *made, why, field); }, 0, made->owner);
+        pack.decision_bridges.push_back(std::move(bridge));
+        return made;
+    }
+
+    // A decision reaching a pack's bridge: the thing the hook's field names, and its decide_ handlers, each on the outputs the last left.
+    void RunDecisions(Pack &pack, DecisionBridge &bridge, std::vector<hooks::ScriptValue> &values) {
+        const PerfTrace::Span span(perf, PerfTrace::Hooks);
+        if (bridge.retired) {
+            return;
+        }
+        bridge.writers.clear();
+        const AttachDecision &kind = *bridge.kind;
+        const auto            named = std::ranges::find(values, kind.routed_by, &hooks::ScriptValue::name);
+        if (named == values.end() || !named->text) {
+            return;
+        }
+        std::int64_t number = 0;
+        if (!kind.also_by.empty()) {
+            const auto second = std::ranges::find(values, kind.also_by, &hooks::ScriptValue::name);
+            if (second == values.end() || second->text || second->flag || second->number != std::floor(second->number) || std::abs(second->number) > 1e9) {
+                return;
+            }
+            number = static_cast<std::int64_t>(second->number);
+        }
+        const auto found = bridge.routes.find(RouteKey(named->word, kind.also_by.empty() ? nullptr : &number));
+        if (found == bridge.routes.end()) {
+            return;
+        }
+        // A copy: the run may disable the pack, after which the bridge is left alone.
+        const std::vector<std::size_t> reached = found->second;
+        for (const std::size_t i : reached) {
+            if (!pack.on || bridge.retired) {
+                return;
+            }
+            Decision &decision = bridge.decisions[i];
+            if (decision.off) {
+                continue;
+            }
+            const HandlerEnd end = CallHandler(pack, decision.function, decision.self, values);
+            if (!pack.on || bridge.retired) {
+                return;
+            }
+            if (end.failed) {
+                SwitchOffDecision(pack, bridge, i, end.why);
+            }
+            for (const std::string_view field : end.changed) {
+                const auto writer = std::ranges::find(bridge.writers, field, &std::pair<std::string_view, std::size_t>::first);
+                if (writer != bridge.writers.end()) {
+                    writer->second = i;
+                } else {
+                    bridge.writers.emplace_back(field, i);
+                }
+            }
+        }
+    }
+
+    // The hook refused what the run's decisions left (its own checks), a field of it: the decision that left it is switched off. As for
+    // any handler, nothing the run's decisions left is kept this time.
+    void RefuseDecisions(Pack &pack, DecisionBridge &bridge, std::string_view why, std::string_view field) {
+        if (bridge.retired) {
+            return;
+        }
+        const auto writer = std::ranges::find(bridge.writers, field, &std::pair<std::string_view, std::size_t>::first);
+        // Only a decision of the run can have changed what the hook checks; were none noted for the field, every writer of the run.
+        std::vector<std::size_t> blamed;
+        if (writer != bridge.writers.end()) {
+            blamed.push_back(writer->second);
+        } else {
+            for (const auto &[changed, i] : bridge.writers) {
+                blamed.push_back(i);
+            }
+        }
+        for (const std::size_t i : blamed) {
+            if (bridge.retired) {
+                break;
+            }
+            SwitchOffDecision(pack, bridge, i, why);
+        }
+        if (!bridge.retired) {
+            bridge.writers.clear();
+        }
+    }
+
+    void SwitchOffDecision(Pack &pack, DecisionBridge &bridge, std::size_t i, std::string_view why) {
+        Decision &decision = bridge.decisions[i];
+        if (decision.off) {
+            return;
+        }
+        decision.off = true;
+        Report(pack, std::format("{}: its {} for {} on {} is switched off for the session: {}", pack.chunk, bridge.kind->name, decision.thing, bridge.hook->Declared().id, why),
+               {}, true);
+        // Every one off, the hook forgets the bridge, so its runs cost what they did before it (Disable's RemoveOwner again does nothing).
+        if (std::ranges::all_of(bridge.decisions, &Decision::off)) {
+            Retire(pack, bridge);
+        }
+    }
+
+    // A bridge let go of (every decision off, or its pack disabled): the hook forgets it (once its run ends, if it's running), its
+    // functions go, and it's kept, retired, as a run may still reach it. A later attach of the kind makes a new one (BridgeFor).
+    void Retire(Pack &pack, DecisionBridge &bridge) {
+        bridge.hook->RemoveOwner(bridge.owner);
+        for (const Decision &decision : bridge.decisions) {
+            lua_unref(vm.State(), decision.function);
+        }
+        bridge.decisions.clear();
+        bridge.routes.clear();
+        bridge.writers.clear();
+        bridge.retired = true;
+        const auto held = std::ranges::find(pack.decision_bridges, &bridge, &std::unique_ptr<DecisionBridge>::get);
+        if (held != pack.decision_bridges.end()) {
+            retired_bridges.push_back(std::move(*held));
+            pack.decision_bridges.erase(held);
+        }
     }
 
     // One more of an event's listeners (a subscription, an attached handler), and one fewer: the watcher hears the first and the last.
@@ -950,6 +1134,9 @@ struct Host::Impl {
         }
         while (!pack.hook_handlers.empty()) {
             DropHook(pack, pack.hook_handlers.begin());
+        }
+        while (!pack.decision_bridges.empty()) {
+            Retire(pack, *pack.decision_bridges.back());
         }
         if (pack.thread_ref != LUA_NOREF) {
             lua_unref(vm.State(), pack.thread_ref);
@@ -1158,14 +1345,15 @@ struct Host::Impl {
     // What an attach makes as it runs (AttachBody), each reference noted as it's taken: kept by Commit once the attach has run without
     // error, let go of by Release otherwise.
     struct Attaching {
-        Pack                                              *pack;
-        const Attachment                                  *attachment;
-        std::string_view                                   source;
-        std::string                                        chunk;
-        bool                                               started = false; // AttachBody has begun on it: it's never run twice
-        bool                                               made = false;    // it ran the script and the pack took its table
-        std::vector<std::pair<const AttachHandler *, int>> handlers;        // the script's methods for the kind, each referenced
-        std::vector<int>                                   selves;          // the things' selves, in attachment->things' order
+        Pack                                               *pack;
+        const Attachment                                   *attachment;
+        std::string_view                                    source;
+        std::string                                         chunk;
+        bool                                                started = false; // AttachBody has begun on it: it's never run twice
+        bool                                                made = false;    // it ran the script and the pack took its table
+        std::vector<std::pair<const AttachHandler *, int>>  handlers;        // the script's methods for the kind, each referenced
+        std::vector<std::pair<const AttachDecision *, int>> decisions;       // and its decide_ methods, each referenced
+        std::vector<int>                                    selves;          // the things' selves, in attachment->things' order
     };
 
     /**
@@ -1220,7 +1408,18 @@ struct Host::Impl {
             }
             lua_pop(thread, 1);
         }
-        if (attaching.handlers.empty()) {
+        for (const AttachDecision &decision : AttachDecisions()) {
+            if (decision.of != attachment.of) {
+                continue;
+            }
+            names += std::format("{}{}", names.empty() ? "" : ", ", decision.name);
+            lua_getfield(thread, module, std::string(decision.name).c_str());
+            if (lua_isfunction(thread, -1)) {
+                attaching.decisions.emplace_back(&decision, lua_ref(thread, -1));
+            }
+            lua_pop(thread, 1);
+        }
+        if (attaching.handlers.empty() && attaching.decisions.empty()) {
             luaL_error(thread, "%s: %s has none of the handlers its things get (%s)", where, attaching.chunk.c_str(), names.c_str());
         }
         for (const std::string &thing : attachment.things) {
@@ -1264,6 +1463,17 @@ struct Host::Impl {
                 attached++;
                 Listen(handler->event);
             }
+            for (const auto &[kind, function] : attaching.decisions) {
+                DecisionBridge *bridge = BridgeFor(pack, *kind);
+                if (bridge == nullptr) {
+                    continue;
+                }
+                lua_getref(state, function);
+                const int held = lua_ref(state, -1);
+                lua_pop(state, 1);
+                bridge->routes[thing].push_back(bridge->decisions.size());
+                bridge->decisions.push_back({.function = held, .self = attaching.selves[i], .thing = thing});
+            }
             pack.held.push_back(attaching.selves[i]); // the thing's instances share it
         }
         attaching.selves.clear();
@@ -1277,6 +1487,10 @@ struct Host::Impl {
             lua_unref(state, function);
         }
         attaching.handlers.clear();
+        for (const auto &[decision, function] : attaching.decisions) {
+            lua_unref(state, function);
+        }
+        attaching.decisions.clear();
         for (const int self : attaching.selves) {
             lua_unref(state, self);
         }
@@ -1386,7 +1600,15 @@ struct Host::Impl {
             if (named == fields.end() || !std::holds_alternative<std::string>(named->value)) {
                 continue;
             }
-            const std::string key = std::format("{}\n{}", handler.routed_by, std::get<std::string>(named->value));
+            const std::int64_t *number = nullptr;
+            if (!handler.also_by.empty()) {
+                const auto second = std::ranges::find(fields, handler.also_by, &Field::name);
+                if (second == fields.end() || !std::holds_alternative<std::int64_t>(second->value)) {
+                    continue;
+                }
+                number = &std::get<std::int64_t>(second->value);
+            }
+            const std::string key = std::format("{}\n{}", handler.routed_by, RouteKey(std::get<std::string>(named->value), number));
             for (const std::unique_ptr<Pack> &pack : packs) {
                 const auto &routes = pack->routes[static_cast<std::size_t>(event)];
                 const auto  found = routes.find(key);

@@ -10,6 +10,9 @@
  */
 namespace dc::dialog {
 
+/** The dialog framework's villagers, by their number in their town (the talk hooks' villager): 0 to this, EdEventInfo.villagers' last. */
+inline constexpr int kMostVillager = 15;
+
 /**
  * Why a villager's talk starts.
  */
