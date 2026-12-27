@@ -7,7 +7,9 @@ a fish) whose events they hear on the thing's own instance, wait some ticks, and
 to come.
 
 Every call and event is listed, with its arguments and result as Luau types, in `tools/datapacks/script_api.json`
-(`darkcloud --dump-script-api`), which a test keeps the build's.
+(`darkcloud --dump-script-api`), and every hook with the fields a script's handler sees in `tools/datapacks/hooks.json`
+(`darkcloud --dump-hooks`); tests keep both the build's, and every event's payload its declaration. docs/SCRIPT_API.md, the API's
+index, and the declarations an editor checks scripts against (below, "Checking scripts in an editor") are written from them.
 
 ## A pack's scripts
 
@@ -221,15 +223,17 @@ decide anything a rule can, with code, and take part in an event before it happe
 
 ```lua
 -- Toan's hits on Dran do double damage once story flag 120 is set.
-game.hooks.add("vanilla:combat.monster_damage", function(hit)
-    if hit.species == "vanilla:dran" and hit.character == "toan" and game.world.story_flag_get({ id = 120 }).value then
+game.hooks.add("vanilla:combat.monster_damage", function(hit: CombatMonsterDamageFields)
+    local flag = game.world.story_flag_get({ id = 120 })
+    if hit.species == "vanilla:dran" and hit.character == "toan" and flag and flag.value then
         hit.damage = hit.damage * 2
     end
 end, { priority = 10 })
 
 -- No one leaves Norune by the world map until story flag 300 is set.
-game.hooks.add("vanilla:world.map_jump", function(jump)
-    if jump.reason == "world_map" and jump.can_cancel and not game.world.story_flag_get({ id = 300 }).value then
+game.hooks.add("vanilla:world.map_jump", function(jump: WorldMapJumpFields)
+    local flag = game.world.story_flag_get({ id = 300 })
+    if jump.reason == "world_map" and jump.can_cancel and not (flag and flag.value) then
         jump.cancelled = true
     end
 end)
@@ -320,6 +324,38 @@ The budget costs a script nothing while it lasts: a thread of the host's stops a
 scripts run at the VM's full speed until then. A pack's turn with something to deliver costs about 1 µs of the game's
 time, and each handler about 0.3 µs more; a tick with packs' scripts but nothing to deliver, about 10 ns (a release build on
 the desktop, 2026-12-26).
+
+## Checking scripts in an editor
+
+`tools/datapacks/noktus.d.luau` declares `game` and the types of every payload and hook's fields for
+[luau-lsp](https://github.com/JohnnyMorganz/luau-lsp), the Luau language server (its VS Code extension, or any editor's
+client), so a misspelt call, a field a call needs and isn't given, a value of the wrong type or a misspelt payload field is
+underlined as it's written (a field a call doesn't take isn't: the game refuses it as the call is made, `invalid_argument`). Point
+it at the file (VS Code: `"luau-lsp.types.definitionFiles": {"@noktus": "path/to/noktus.d.luau"}`) and start each script with
+`--!strict`.
+
+`game.events.subscribe` and `game.hooks.add` take any event's or hook's handler, so a handler names its payload's type itself,
+each event's as its name in Pascal case with `Event` (`game.enemy_defeated`: `EnemyDefeatedEvent`), each hook's with `Fields`
+(`vanilla:combat.monster_damage`: `CombatMonsterDamageFields`). The declarations don't know which fields the game takes back: a
+payload is read-only (setting a field raises an error as the script runs), and of a hook's fields only its outputs (docs/SCRIPT_API.md)
+are kept. An attached script's table is an `ItemScript`, `SpeciesScript`, `DungeonScript`, `TownScript` or `FishScript`, its handlers
+taking an `AttachedSelf` and the event's payload: `local Bread: ItemScript = {}` checks the handlers' names, and a script with
+functions or fields of its own beside them says so as it returns instead, `return Bread :: ItemScript`:
+
+```lua
+--!strict
+game.events.subscribe("game.enemy_defeated", function(e: EnemyDefeatedEvent)
+    print(e.species, e.overkill)
+end)
+game.hooks.add("vanilla:combat.monster_damage", function(f: CombatMonsterDamageFields)
+    f.damage *= 2
+end)
+```
+
+A call's declared result is its failure's too, `(result?, string?, ErrorCode?)`, so a result is checked (`if flag and flag.value`)
+or asserted before it's used. luau-lsp's default type solver takes `assert(game.items.give(...))` as it is; Luau's newer one
+(`luau-lsp.fflags.enableNewSolver`) takes `assert` with two values only, so there `local given, why = game.items.give({id =
+"vanilla:bread"})` then `assert(given, why)`.
 
 ## The sandbox
 

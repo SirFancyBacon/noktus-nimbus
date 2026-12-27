@@ -1,0 +1,1 @@
+{"schema_version": 2, "kind": "script_attach", "id": "v1_scripted:fish", "of": "fish", "things": ["vanilla:fish_0"], "script": "scripts/fish.luau"}

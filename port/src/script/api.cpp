@@ -48,6 +48,7 @@ bool DumpCalls(const std::filesystem::path &file) {
             {"name",    event.name   },
             {"alias",   event.alias  },
             {"summary", event.summary},
+            {"payload", event.payload},
         });
     }
     nlohmann::json handlers = nlohmann::json::array();

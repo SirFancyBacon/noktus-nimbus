@@ -1,0 +1,83 @@
+# The names the mod API's version 1 gives scripts, which packs_v1/scripted uses: ScriptFixtures fails if any goes, or isn't reached.
+# Frozen at 1.0 with the pack (README.md); a name added later is used by a pack of its own, not added here.
+attached dungeon on_entered
+attached dungeon on_floor_entered
+attached dungeon on_generated
+attached fish on_caught
+attached fish on_lost
+attached item on_picked_up
+attached item on_used
+attached species on_defeated
+attached species on_hit
+attached species on_spawned
+attached town on_entered
+attached town on_event_started
+attached town on_talk
+call economy.add
+call economy.get
+call economy.spend
+call events.subscribe
+call events.unsubscribe
+call hooks.add
+call hooks.remove
+call items.count
+call items.give
+call items.remove
+call party.active
+call party.list
+call player.get
+call player.heal
+call player.set
+call runtime.wait
+call save.get
+call save.migrate
+call save.set
+call save.version
+call session.get
+call world.get
+call world.map_flag_get
+call world.map_flag_set
+call world.number_get
+call world.number_set
+call world.story_flag_get
+call world.story_flag_set
+event game.chest.opened
+event game.dungeon.floor_entered
+event game.dungeon.generated
+event game.enemy_defeated
+event game.enemy_hit
+event game.enemy_spawned
+event game.fishing.caught
+event game.fishing.lost
+event game.item_picked_up
+event game.item_used
+event game.npc.talk
+event game.quest.stage_changed
+event game.quest.started
+event game.runtime.started
+event game.runtime.stopping
+event game.save.loaded
+event game.scene.entered
+event game.scene.left
+event game.session.new_game
+event game.time.day_passed
+event game.town.event_started
+event quests.started
+event runtime.started
+event runtime.stopping
+hook vanilla:combat.monster_damage
+hook vanilla:combat.monster_killed
+hook vanilla:combat.player_damage
+hook vanilla:dialog.talk
+hook vanilla:dialog.talk_line
+hook vanilla:dungeon.chest_fill
+hook vanilla:dungeon.floor_generating
+hook vanilla:enemy.drops
+hook vanilla:enemy.spawn
+hook vanilla:fishing.catch
+hook vanilla:item.pickup
+hook vanilla:item.use
+hook vanilla:item.use_amount
+hook vanilla:shop.price
+hook vanilla:town.event_start
+hook vanilla:world.map_jump

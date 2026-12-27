@@ -109,6 +109,14 @@ struct ScriptValue {
  */
 using ScriptHandler = std::function<void(std::vector<ScriptValue> &)>;
 
+/** A field as a script's handler sees it: its name, and its Luau type (number, string or boolean). */
+struct ScriptField {
+    std::string      name;
+    std::string_view type;
+
+    bool operator==(const ScriptField &) const = default;
+};
+
 /**
  * Told when what a script's handler left fails the hook's checks: nothing it left was kept, and the handler's owner switches it off.
  */
@@ -184,8 +192,12 @@ public:
     /** Takes away every handler an owner added. */
     virtual void RemoveOwner(std::string_view owner) = 0;
 
-    /** The fields a script's handler sees, by name, in order (for the test that they're the declaration's). */
-    [[nodiscard]] virtual std::vector<std::string> ScriptFields() const { return {}; }
+    /**
+     * The fields a script's handler sees, in order, each with its Luau type, cancelled last where the handler sees it: what
+     * --dump-hooks writes as a hook's script fields (the declarations modders check against are generated from it), and what a test holds
+     * to the declaration. Empty for a hook that takes no scripts.
+     */
+    [[nodiscard]] virtual std::vector<ScriptField> ScriptFields() const { return {}; }
 
 private:
     Declaration declaration_;
@@ -217,12 +229,12 @@ void LoadRules();
  */
 template <class Context>
 struct FieldAccess {
-    Field                                       field;
-    std::optional<tags::Of>                     tags;   /**< Values matched may be tags of this kind. */
-    std::function<std::string(const Context &)> text;   /**< For matching; empty when the field isn't matched on. */
-    std::function<Fit(const std::string &)>     fits;   /**< Whether a match value suits the field; empty for any. */
-    std::function<double(const Context &)>      number; /**< For a change; empty when the field can't be changed. */
-    std::function<void(Context &, double)>      set;
+    Field                                               field;
+    std::optional<tags::Of>                             tags;   /**< Values matched may be tags of this kind. */
+    std::function<std::string(const Context &)>         text;   /**< For matching; empty when the field isn't matched on. */
+    std::function<Fit(const std::string &)>             fits;   /**< Whether a match value suits the field; empty for any. */
+    std::function<double(const Context &)>              number; /**< For a change; empty when the field can't be changed. */
+    std::function<void(Context &, double)>              set;
     std::function<void(Context &, const std::string &)> set_id; /**< For a field set to an ID (fits says which suit); empty otherwise. */
     /** An ID-like number (a villager, a message): a rule's match gives whole numbers, compared with text (the number written out), and
         a rule only sets it, to a whole number fits takes. */
@@ -286,13 +298,25 @@ bool ScriptsSeeAll(const std::vector<FieldAccess<Context>> &fields) {
     });
 }
 
+/** How a script's handler sees a field: a number where it's read as one (not an ID it may set), text where it's read as text, else true
+ * or false. RunScript gives it so, and ScriptFields declares it so. */
 template <class Context>
-std::vector<std::string> FieldNames(const std::vector<FieldAccess<Context>> &fields) {
-    std::vector<std::string> names;
+std::string_view ScriptType(const FieldAccess<Context> &access) {
+    return access.number && !access.set_id ? "number" : access.text || access.seen ? "string"
+                                                                                   : "boolean";
+}
+
+/** The fields a script's handler sees as RunScript gives them (ScriptType), cancelled after them where the handler may cancel. */
+template <class Context>
+std::vector<ScriptField> ScriptFieldsOf(const std::vector<FieldAccess<Context>> &fields, bool cancellable = false) {
+    std::vector<ScriptField> seen;
     for (const FieldAccess<Context> &access : fields) {
-        names.push_back(access.field.name);
+        seen.push_back({.name = access.field.name, .type = ScriptType(access)});
     }
-    return names;
+    if (cancellable && requires(Context &each) { each.cancelled = true; }) {
+        seen.push_back({.name = "cancelled", .type = "boolean"});
+    }
+    return seen;
 }
 
 /**
@@ -337,15 +361,13 @@ void RunScript(const std::vector<FieldAccess<Context>> &fields, const ScriptHand
     std::vector<ScriptValue> values;
     values.reserve(fields.size() + 1);
     for (const FieldAccess<Context> &access : fields) {
-        ScriptValue value{.name = access.field.name, .output = access.set || access.set_id};
-        if (access.number && !access.set_id) {
+        ScriptValue            value{.name = access.field.name, .output = access.set || access.set_id};
+        const std::string_view type = ScriptType(access);
+        if (type == "number") {
             value.number = access.number(context);
-        } else if (access.text) {
+        } else if (type == "string") {
             value.text = true;
-            value.word = ScriptText(access.text(context));
-        } else if (access.seen) {
-            value.text = true;
-            value.word = ScriptText(access.seen(context));
+            value.word = ScriptText(access.text ? access.text(context) : access.seen(context));
         } else {
             value.flag = true;
             value.truth = access.flag(context);
@@ -499,13 +521,13 @@ private:
         bool        rule = false;
     };
 
-    std::vector<Entry> entries_;
+    std::vector<Entry>       entries_;
     std::vector<Entry>       pending_;        /**< Added while a run was in progress. */
     std::vector<std::string> owners_pending_; /**< Owners whose handlers go once the run in progress ends. */
-    int                next_ = 0;
-    bool               running_ = false;
-    bool               clear_pending_ = false;
-    bool               clear_rules_only_ = true;
+    int                      next_ = 0;
+    bool                     running_ = false;
+    bool                     clear_pending_ = false;
+    bool                     clear_rules_only_ = true;
 };
 
 /**
@@ -548,7 +570,9 @@ public:
         return TakesRules() && ScriptsSeeAll(fields_);
     }
 
-    [[nodiscard]] std::vector<std::string> ScriptFields() const override { return FieldNames(fields_); }
+    [[nodiscard]] std::vector<ScriptField> ScriptFields() const override {
+        return TakesScripts() ? ScriptFieldsOf(fields_) : std::vector<ScriptField>{};
+    }
 
     void AddScript(ScriptHandler handler, ScriptFailed failed, int priority, std::string owner) override {
         if (!TakesScripts()) {
@@ -771,7 +795,9 @@ public:
 
     [[nodiscard]] bool TakesScripts() const override { return !IsNotice() && ScriptsSeeAll(fields_); }
 
-    [[nodiscard]] std::vector<std::string> ScriptFields() const override { return FieldNames(fields_); }
+    [[nodiscard]] std::vector<ScriptField> ScriptFields() const override {
+        return TakesScripts() ? ScriptFieldsOf(fields_, Declared().cancellable) : std::vector<ScriptField>{};
+    }
 
     /**
      * A script's handler is a before handler: it sees the fields and cancelled (a cancellable event's), and what it leaves of the outputs
@@ -789,9 +815,9 @@ public:
 
 private:
     std::vector<FieldAccess<Context>> fields_;
-    Handlers<Context &>       before_;
-    Handlers<const Context &> after_;
-    Handlers<const Context &> cancelled_;
+    Handlers<Context &>               before_;
+    Handlers<const Context &>         after_;
+    Handlers<const Context &>         cancelled_;
 };
 
 } // namespace dc::hooks

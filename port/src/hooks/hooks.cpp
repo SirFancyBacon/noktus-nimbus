@@ -222,6 +222,17 @@ Json DumpDocument() {
     Json list = Json::array();
     for (const Hook *hook : hooks) {
         const Declaration &declared = hook->Declared();
+        // What a script's handler sees, in order: null for a hook that takes none.
+        Json script = nullptr;
+        if (hook->TakesScripts()) {
+            script = Json::array();
+            for (const ScriptField &field : hook->ScriptFields()) {
+                script.push_back({
+                    {"name", field.name             },
+                    {"type", std::string(field.type)}
+                });
+            }
+        }
         list.push_back({
             {"id",          declared.id            },
             {"kind",        KindName(declared.kind)},
@@ -230,6 +241,7 @@ Json DumpDocument() {
             {"output",      Fields(declared.output)},
             {"cancellable", declared.cancellable   },
             {"rules",       hook->TakesRules()     },
+            {"script",      std::move(script)      },
             {"since",       declared.since         },
             {"summary",     declared.summary       }
         });

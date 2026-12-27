@@ -44,7 +44,7 @@ from then on: it shows the last run's, so start the game again after changing a 
 | Fishing: fish, species, places, prizes, the bite and fight | docs/FISHING_FRAMEWORK.md |
 | Shops: what each sells, from when, at what price; a pack's own shop | docs/SHOPS.md |
 | The game's decisions (a hit's damage...): rules that adjust them | docs/HOOKS.md |
-| Code of the pack's own: Luau scripts on the game's events | docs/SCRIPTING.md |
+| Code of the pack's own: Luau scripts on the game's events | docs/SCRIPTING.md; every call, event and hook in docs/SCRIPT_API.md |
 | Dungeons: loot, the clown, rules | docs/DUNGEON.md |
 | The monsters on each floor | docs/ENEMIES.md |
 | The Georama: towns' parts, Atla | docs/GEORAMA.md |

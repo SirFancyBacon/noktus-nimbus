@@ -1,0 +1,8 @@
+{
+  "schema_version": 2,
+  "kind": "datapack",
+  "id": "v1_scripted",
+  "name": "Mod API 1: scripts using every call, event and hook",
+  "version": "1.0.0",
+  "api": 1
+}

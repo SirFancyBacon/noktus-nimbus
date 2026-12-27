@@ -1,0 +1,1 @@
+{"schema_version": 2, "kind": "script_attach", "id": "v1_scripted:town", "of": "town", "things": ["vanilla:norune"], "script": "scripts/town.luau"}

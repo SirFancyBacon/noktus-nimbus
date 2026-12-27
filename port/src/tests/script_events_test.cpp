@@ -4,6 +4,8 @@
 #include <format>
 #include <fstream>
 #include <functional>
+#include <map>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -34,18 +36,22 @@ namespace {
 
 using script::Event;
 
+// The game's host's limits in these tests: a turn long enough for every handler however slow the machine, so a cut one can't stand for
+// one that wasn't sent.
+script::Limits RoomyLimits() {
+    script::Limits limits;
+    limits.pack_ms = 60000.0;
+    limits.total_ms = 60000.0;
+    limits.start_ms = 60000.0;
+    return limits;
+}
+
 class ScriptEvents : public ::testing::Test {
 protected:
     std::vector<std::string> printed;
     script::Host             host{Limits(), [this](std::string_view, std::string_view text) { printed.emplace_back(text); }};
 
-    static script::Limits Limits() {
-        script::Limits limits;
-        limits.pack_ms = 60000.0;
-        limits.total_ms = 60000.0;
-        limits.start_ms = 60000.0;
-        return limits;
-    }
+    static script::Limits Limits() { return RoomyLimits(); }
 
     static void SetUpTestSuite() { item::Load(); }
 
@@ -199,6 +205,8 @@ TEST_F(ScriptEvents, EveryHookEventHasItsBridge) {
 TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
     namespace fs = std::filesystem;
     const fs::path dir = datafix::TempDir("script_events");
+    // Before cleanup, which outlives it: Stop, as cleanup calls it, runs the stopping handlers, which print to it.
+    std::vector<std::string> printed;
 
     // Whatever stops the test, the game's host and the packs go.
     struct Cleanup {
@@ -238,8 +246,7 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
         show("game.enemy_hit", {"slot", "species", "character", "weapon", "element", "damage", "hp", "max_hp", "critical"})
     )";
     platform::datapacks::Load(dir / "data", {});
-    std::vector<std::string> printed;
-    script::Load([&printed](std::string_view, std::string_view text) { printed.emplace_back(text); });
+    script::Load([&printed](std::string_view, std::string_view text) { printed.emplace_back(text); }, RoomyLimits());
     ASSERT_TRUE(script::Listens(Event::EnemyHit));
 
     script::PostSceneEntered(0, -1);
@@ -266,6 +273,108 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
                            "game.enemy_hit 3 none ungaga none thunder 25 0 60 true",
                        }))
         << "a stage set to the one it was at is no change";
+}
+
+namespace {
+
+// An event's declared payload (script::EventInfo::payload, "{name: type, ...}") as "name:type" entries.
+std::set<std::string> Declared(std::string_view payload) {
+    std::set<std::string> fields;
+    std::string_view      body = payload.substr(1, payload.size() - 2);
+    for (std::size_t start = 0; start < body.size();) {
+        const std::size_t end = std::min(body.find(", ", start), body.size());
+        std::string       field(body.substr(start, end - start));
+        field.erase(field.find(' '), 1); // "name: type" to "name:type"
+        fields.insert(std::move(field));
+        start = end + 2;
+    }
+    return fields;
+}
+
+} // namespace
+
+// The one table (roadmap/MOD_API_LUAU.md, "The one table"): every event's payload, as a script sees it, has exactly the fields and the
+// Luau types its declaration says, which the declarations modders check against and the API's index are generated from. Every event is
+// sent once here, the hooks' through their bridges and the rest from their sites' Post functions.
+TEST(ScriptGameEvents, EveryPayloadIsItsDeclaration) {
+    namespace fs = std::filesystem;
+    const fs::path dir = datafix::TempDir("script_payloads");
+    // Before cleanup, which outlives it: Stop, as cleanup calls it, runs the stopping handlers, which print to it.
+    std::vector<std::string> printed;
+
+    struct Cleanup {
+        fs::path dir;
+
+        explicit Cleanup(fs::path made) : dir(std::move(made)) {}
+
+        ~Cleanup() {
+            script::Stop();
+            platform::datapacks::Clear();
+            platform::mod_report::Clear();
+            fs::remove_all(dir);
+        }
+
+        Cleanup(const Cleanup &) = delete;
+        Cleanup &operator=(const Cleanup &) = delete;
+    } const cleanup(dir);
+
+    std::string names;
+    for (const script::EventInfo &event : script::Events()) {
+        names += std::format("{}'{}'", names.empty() ? "" : ", ", event.name);
+    }
+    fs::create_directories(dir / "datapacks/watch/scripts");
+    fs::create_directories(dir / "data");
+    std::ofstream(dir / "datapacks/datapacks.json") << R"({"schema_version": 1, "load_order": ["watch"]})";
+    std::ofstream(dir / "datapacks/watch/scripts/main.luau") << std::format(R"(
+        for _, name in {{{}}} do
+            game.events.subscribe(name, function(e)
+                local fields = {{}}
+                for key, value in e do table.insert(fields, key .. ":" .. type(value)) end
+                table.sort(fields)
+                print(name .. " " .. table.concat(fields, " "))
+            end)
+        end
+    )",
+                                                                            names);
+    platform::datapacks::Load(dir / "data", {});
+    script::Load([&printed](std::string_view, std::string_view text) { printed.emplace_back(text); }, RoomyLimits());
+
+    combat::MonsterKilledHook().RunAfter({.slot = 1, .character = 0, .weapon = -1, .species = -1});
+    enemies::EnemySpawnHook().RunAfter({.dungeon = 0, .source = enemies::SpawnSource::Floor, .species = -1});
+    item::ItemPickupHook().RunAfter({.source = item::PickupSource::Chest});
+    item::ItemUseHook().RunAfter({.item = -1, .character = 0, .weapon = -1});
+    dialog::TalkHook().RunAfter({.town = 0});
+    town::EventStartHook().RunAfter({.map = 0, .villager = -1, .item = -1});
+    dungeon::FloorGeneratedHook().RunAfter({.dungeon = 0, .gate_key = -1});
+    fishing::CatchHook().RunAfter({});
+    fishing::LostHook().RunAfter({});
+    world::MapJumpHook().RunAfter({.from = 0, .to = 1});
+    script::PostSceneEntered(0, -1);
+    script::PostFloorEntered(0, 1);
+    script::PostDayPassed(2);
+    script::PostSaveLoaded(1, false);
+    script::PostNewGame();
+    script::PostQuestStage("test:q", "next", "start", "start");
+    script::PostEnemyHit(1, -1, 0, -1, 0, 5, 10, 20, false);
+    script::Deliver();
+    script::Stop();
+
+    std::map<std::string, std::set<std::string>, std::less<>> seen;
+    for (const std::string &line : printed) {
+        std::set<std::string> fields;
+        const std::size_t     space = line.find(' ');
+        for (std::size_t start = space == std::string::npos ? line.size() : space + 1; start < line.size();) {
+            const std::size_t end = std::min(line.find(' ', start), line.size());
+            fields.insert(line.substr(start, end - start));
+            start = end + 1;
+        }
+        seen[line.substr(0, space)] = std::move(fields);
+    }
+    for (const script::EventInfo &event : script::Events()) {
+        const auto found = seen.find(event.name);
+        ASSERT_NE(found, seen.end()) << event.name << " wasn't sent";
+        EXPECT_EQ(found->second, Declared(event.payload)) << event.name << ": its payload isn't its declaration, " << event.payload;
+    }
 }
 
 } // namespace dc::test

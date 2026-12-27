@@ -500,12 +500,21 @@ TEST(ScriptHooksGame, ScriptsTakePartInEveryValueHookButAListAndTheCancellableEv
         const bool expected = declared.kind == hooks::Kind::Value ? declared.id != "vanilla:shop.stock" : events.contains(declared.id);
         EXPECT_EQ(each->TakesScripts(), expected) << declared.id;
         if (each->TakesScripts()) {
-            // What a script sees is the declaration's input, in its order (an output it may change is among them).
+            // What a script sees is the declaration's input, in its order (an output it may change is among them), then cancelled where
+            // the event can be cancelled.
             std::vector<std::string> inputs;
             for (const hooks::Field &field : declared.input) {
                 inputs.push_back(field.name);
             }
-            EXPECT_EQ(each->ScriptFields(), inputs) << declared.id;
+            if (declared.cancellable) {
+                inputs.emplace_back("cancelled");
+            }
+            std::vector<std::string> seen;
+            for (const hooks::ScriptField &field : each->ScriptFields()) {
+                seen.push_back(field.name);
+                EXPECT_TRUE(field.type == "number" || field.type == "string" || field.type == "boolean") << declared.id << "." << field.name;
+            }
+            EXPECT_EQ(seen, inputs) << declared.id;
         }
     }
 }

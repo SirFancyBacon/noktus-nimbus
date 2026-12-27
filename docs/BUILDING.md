@@ -103,6 +103,9 @@ The CI (`.github/workflows/pc.yml`) has three jobs. Each can be run before pushi
     build, the tests, the renderer's and audio's own tests and the truncation audit.
   - **No warnings:** the job builds with any compiler warning as an error (`-DCMAKE_COMPILE_WARNING_AS_ERROR=ON`), the renderer's
     own tests included (`-DNOKTUS_TESTS=ON`). They open a window, so they run with SDL's offscreen driver (`SDL_VIDEO_DRIVER=offscreen`).
+  - **The scripts' declarations:** `-DDC_SCRIPT_TYPES_CHECK=ON` builds `script_types_check` with Luau's type checker (Luau.Analysis,
+    which the game doesn't link) and the `ScriptTypes.old` and `ScriptTypes.new` tests: the fixture pack's scripts and docs/SCRIPTING.md's
+    examples must pass both of Luau's solvers against `tools/datapacks/noktus.d.luau`. Off in a local build unless asked for.
   - **The same libraries:** the system ones the runner has, such as Ubuntu's nlohmann-json, which a local build may never meet.
   - **What it builds:** the working tree as it is, into `port/build/pc`, which is for these runs alone: its CMake cache holds the
     container's paths. It refuses to start while a submodule isn't at its pin (`git submodule update --init tools/kazarov`).

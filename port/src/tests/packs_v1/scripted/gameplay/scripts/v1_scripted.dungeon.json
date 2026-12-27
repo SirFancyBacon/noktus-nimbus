@@ -1,0 +1,1 @@
+{"schema_version": 2, "kind": "script_attach", "id": "v1_scripted:dungeon", "of": "dungeon", "things": ["vanilla:wise_owl_forest"], "script": "scripts/dungeon.luau"}

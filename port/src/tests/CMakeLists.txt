@@ -77,3 +77,25 @@ gtest_discover_tests(darkcloud_tests
     DISCOVERY_MODE PRE_TEST
     TEST_FILTER ${slow_filter}
     PROPERTIES TIMEOUT ${DC_SLOW_TEST_TIMEOUT} ENVIRONMENT "DC_TEST_FONT=${CMAKE_SOURCE_DIR}/tools/font/ChronicleSharp-Bold.ttf")
+
+# The scripts' declarations checked with Luau's own type checker (port/src/tests/script_types): the fixture pack's scripts and the
+# docs' examples must pass both of its solvers against tools/datapacks/noktus.d.luau, as luau-lsp checks a modder's scripts. It builds
+# Luau.Analysis, which the game doesn't link, so it's off unless asked for (CI's Linux job asks).
+option(DC_SCRIPT_TYPES_CHECK "Check the scripts' declarations with Luau's type checker (builds Luau.Analysis)" OFF)
+if(DC_SCRIPT_TYPES_CHECK)
+    add_executable(script_types_check ${CMAKE_CURRENT_SOURCE_DIR}/script_types/main.cpp)
+    set_target_properties(script_types_check PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
+    target_link_libraries(script_types_check PRIVATE Luau.Analysis)
+    # Luau's own sources aren't ours to keep warning-free.
+    foreach(luau_target Luau.Analysis Luau.EqSat Luau.Config Luau.Ast Luau.Common)
+        if(TARGET ${luau_target})
+            set_target_properties(${luau_target} PROPERTIES COMPILE_WARNING_AS_ERROR OFF)
+        endif()
+    endforeach()
+    file(GLOB script_types_scripts CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/packs_v1/scripted/scripts/*.luau)
+    foreach(solver old new)
+        add_test(NAME ScriptTypes.${solver}
+            COMMAND script_types_check --solver ${solver} --definitions ${CMAKE_SOURCE_DIR}/tools/datapacks/noktus.d.luau
+                ${script_types_scripts} ${CMAKE_SOURCE_DIR}/docs/SCRIPTING.md)
+    endforeach()
+endif()

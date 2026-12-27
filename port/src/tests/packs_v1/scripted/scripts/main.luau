@@ -1,0 +1,104 @@
+--!strict
+-- The mod API's version 1 scripts (port/src/tests/packs_v1/README.md): every call, event and hook 1.0 gives scripts, used as a pack
+-- made for 1.0 uses them. Each prints "reached <what>" the first time it's reached; ScriptFixtures checks every name the game
+-- declares is reached, and that nothing is reported.
+
+local reached: {[string]: boolean} = {}
+local function reach(what: string)
+    if not reached[what] then
+        reached[what] = true
+        print("reached " .. what)
+    end
+end
+
+-- Every event, by its name and by Jeffie's alias where it has one.
+local events = {
+    "game.runtime.started", "runtime.started", "game.runtime.stopping", "runtime.stopping", "game.enemy_defeated",
+    "game.enemy_spawned", "game.item_picked_up", "game.chest.opened", "game.item_used", "game.npc.talk", "game.town.event_started",
+    "game.dungeon.generated", "game.fishing.caught", "game.fishing.lost", "game.scene.left", "game.scene.entered",
+    "game.dungeon.floor_entered", "game.time.day_passed", "game.save.loaded", "game.session.new_game", "game.quest.stage_changed",
+    "game.quest.started", "quests.started", "game.enemy_hit",
+}
+for _, name in events do
+    local token, why = game.events.subscribe(name, function(payload: {[string]: any})
+        assert(type(payload) == "table")
+        reach("event " .. name)
+    end)
+    assert(token, why)
+end
+
+-- Every hook a script's handler takes part in. Each sets its outputs back to what they are, which changes nothing but goes through
+-- the checks a change does.
+local hooks: {[string]: {string}} = {
+    ["vanilla:combat.monster_damage"] = {"damage"},
+    ["vanilla:combat.monster_killed"] = {"hp"},
+    ["vanilla:combat.player_damage"] = {"damage"},
+    ["vanilla:dialog.talk"] = {},
+    ["vanilla:dialog.talk_line"] = {"message"},
+    ["vanilla:dungeon.chest_fill"] = {"item", "trap"},
+    ["vanilla:dungeon.floor_generating"] = {"seed"},
+    ["vanilla:enemy.drops"] = {"item", "money"},
+    ["vanilla:enemy.spawn"] = {"max_hp", "defense", "reward_exp", "reward_money"},
+    ["vanilla:fishing.catch"] = {"size", "points"},
+    ["vanilla:item.pickup"] = {"item"},
+    ["vanilla:item.use"] = {},
+    ["vanilla:item.use_amount"] = {"amount"},
+    ["vanilla:shop.price"] = {"price"},
+    ["vanilla:town.event_start"] = {"program"},
+    ["vanilla:world.map_jump"] = {"to"},
+}
+for hook, outputs in hooks do
+    local token, why = game.hooks.add(hook, function(fields: {[string]: any})
+        for _, output in outputs do
+            fields[output] = fields[output]
+        end
+        reach("hook " .. hook)
+    end, {priority = 0})
+    assert(token, why)
+end
+
+-- Every call: those needing a save from the start of play, where the stub game is walking freely.
+game.events.subscribe("game.runtime.started", function()
+    local function call(name: string, ...: any): any
+        local domain, call_name = string.match(name, "^(%a+)%.([%a_]+)$")
+        assert(domain and call_name, name)
+        local result, message, code = (game :: any)[domain][call_name](...)
+        assert(result ~= nil or code == nil, `{name}: {message} ({code})`)
+        reach("call " .. name)
+        return result
+    end
+
+    local token = call("events.subscribe", "game.time.day_passed", function() end)
+    call("events.unsubscribe", token)
+    local hook = call("hooks.add", "vanilla:shop.price", function() end)
+    call("hooks.remove", hook)
+    assert(call("session.get").kind == "story")
+
+    call("economy.get")
+    call("economy.add", {amount = 100})
+    call("economy.spend", {amount = 40})
+    call("items.give", {id = "vanilla:bread", count = 2})
+    assert(call("items.count", {id = "vanilla:bread"}).count == 2)
+    call("items.remove", {id = "vanilla:bread"})
+    call("party.list")
+    call("party.active")
+    call("player.get", {character = "toan"})
+    call("player.heal", {amount = 5})
+    call("player.set", {water = 10})
+    call("world.get")
+    call("world.story_flag_set", {id = 10, value = true})
+    assert(call("world.story_flag_get", {id = 10}).value == true)
+    call("world.map_flag_set", {map_id = 0, flag_id = 1, value = true})
+    assert(call("world.map_flag_get", {map_id = 0, flag_id = 1}).value == true)
+    call("world.number_set", {slot = 3, value = 7})
+    assert(call("world.number_get", {slot = 3}).value == 7)
+
+    call("save.set", "visits", 1)
+    assert(call("save.get", "visits") == 1)
+    assert(call("save.version") == 0)
+    call("save.migrate", {from_version = 0, to_version = 1, set = {visits = 2}, delete = {"old"}})
+
+    -- The last: what comes after a wait runs a tick later.
+    call("runtime.wait", 1)
+    reach("waited")
+end)

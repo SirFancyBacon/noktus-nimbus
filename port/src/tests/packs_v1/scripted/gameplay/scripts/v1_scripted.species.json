@@ -1,0 +1,1 @@
+{"schema_version": 2, "kind": "script_attach", "id": "v1_scripted:species", "of": "species", "things": ["vanilla:skeleton_soldier"], "script": "scripts/species.luau"}

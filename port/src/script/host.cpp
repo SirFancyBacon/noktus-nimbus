@@ -43,27 +43,27 @@ using Clock = std::chrono::steady_clock;
 
 constexpr std::array<EventInfo, static_cast<std::size_t>(Event::Count)> kEvents = {
     {
-     {.name = "game.runtime.started", .alias = "runtime.started", .summary = "Every pack's main script has run: on the first tick after start-up."},
-     {.name = "game.runtime.stopping", .alias = "runtime.stopping", .summary = "The game is closing: the last thing scripts hear."},
-     {.name = "game.enemy_defeated", .summary = "A monster was killed."},
-     {.name = "game.enemy_spawned", .summary = "A monster was placed on a dungeon floor."},
-     {.name = "game.item_picked_up", .summary = "An item came into the bag from the world: a floor, a monster stolen from, a treasure box, a town's box."},
-     {.name = "game.chest.opened", .summary = "A dungeon's treasure box was opened and its item taken."},
-     {.name = "game.item_used", .summary = "An item was used: eaten, drunk, thrown, a powder on a weapon."},
-     {.name = "game.npc.talk", .summary = "A villager's talk began."},
-     {.name = "game.town.event_started", .summary = "A town's or an interior's event program started."},
-     {.name = "game.dungeon.generated", .summary = "A random dungeon floor was built."},
-     {.name = "game.fishing.caught", .summary = "A fish was landed and given."},
-     {.name = "game.fishing.lost", .summary = "A fish got away."},
-     {.name = "game.scene.left", .summary = "The game moved to another map: the old area is gone, the new one not yet loaded."},
-     {.name = "game.scene.entered", .summary = "A town or a dungeon was loaded and handed to the player."},
-     {.name = "game.dungeon.floor_entered", .summary = "A dungeon floor was begun."},
-     {.name = "game.time.day_passed", .summary = "The save's day counted on."},
-     {.name = "game.save.loaded", .summary = "A save was read."},
-     {.name = "game.session.new_game", .summary = "A new game was begun."},
-     {.name = "game.quest.stage_changed", .summary = "A quest document's stage was set."},
-     {.name = "game.quest.started", .alias = "quests.started", .summary = "A quest left its first stage."},
-     {.name = "game.enemy_hit", .summary = "A monster was hit for damage."},
+     {.name = "game.runtime.started", .alias = "runtime.started", .summary = "Every pack's main script has run: on the first tick after start-up.", .payload = "{game: string, api_major: number}"},
+     {.name = "game.runtime.stopping", .alias = "runtime.stopping", .summary = "The game is closing: the last thing scripts hear.", .payload = "{game: string, frame: number}"},
+     {.name = "game.enemy_defeated", .summary = "A monster was killed.", .payload = "{slot: number, species: string, character: string, weapon: string, element: string, cause: string, max_hp: number, overkill: number, frame: number}"},
+     {.name = "game.enemy_spawned", .summary = "A monster was placed on a dungeon floor.", .payload = "{slot: number, species: string, source: string, dungeon: string, floor: number, side: string, x: number, y: number, z: number, max_hp: number, defense: number, reward_exp: number, reward_money: number, story: boolean, frame: number}"},
+     {.name = "game.item_picked_up", .summary = "An item came into the bag from the world: a floor, a monster stolen from, a treasure box, a town's box.", .payload = "{item: string, count: number, source: string, dungeon: string, floor: number, side: string, size: string, character: string, frame: number}"},
+     {.name = "game.chest.opened", .summary = "A dungeon's treasure box was opened and its item taken.", .payload = "{item: string, count: number, source: string, dungeon: string, floor: number, side: string, size: string, character: string, frame: number}"},
+     {.name = "game.item_used", .summary = "An item was used: eaten, drunk, thrown, a powder on a weapon.", .payload = "{item: string, source: string, action: string, character: string, target: string, weapon: string, place: string, frame: number}"},
+     {.name = "game.npc.talk", .summary = "A villager's talk began.", .payload = "{town: string, villager: number, interior: boolean, reason: string, frame: number}"},
+     {.name = "game.town.event_started", .summary = "A town's or an interior's event program started.", .payload = "{map: number, town: string, interior: string, reason: string, program: number, villager: number, item: string, outcome: string, frame: number}"},
+     {.name = "game.dungeon.generated", .summary = "A random dungeon floor was built.", .payload = "{dungeon: string, floor: number, side: string, seed: number, rooms: number, boxes: number, atla: number, gate_key: string, frame: number}"},
+     {.name = "game.fishing.caught", .summary = "A fish was landed and given.", .payload = "{species: string, size: number, points: number, place: string, bait: string, rod: string, time: string, kept: boolean, frame: number}"},
+     {.name = "game.fishing.lost", .summary = "A fish got away.", .payload = "{species: string, place: string, bait: string, cause: string, bait_lost: boolean, frame: number}"},
+     {.name = "game.scene.left", .summary = "The game moved to another map: the old area is gone, the new one not yet loaded.", .payload = "{from: number, to: number, event: number, reason: string, frame: number}"},
+     {.name = "game.scene.entered", .summary = "A town or a dungeon was loaded and handed to the player.", .payload = "{map: number, context: string, town: string, dungeon: string, frame: number}"},
+     {.name = "game.dungeon.floor_entered", .summary = "A dungeon floor was begun.", .payload = "{dungeon: string, floor: number, frame: number}"},
+     {.name = "game.time.day_passed", .summary = "The save's day counted on.", .payload = "{day: number, frame: number}"},
+     {.name = "game.save.loaded", .summary = "A save was read.", .payload = "{slot: number, autosave: boolean, frame: number}"},
+     {.name = "game.session.new_game", .summary = "A new game was begun.", .payload = "{frame: number}"},
+     {.name = "game.quest.stage_changed", .summary = "A quest document's stage was set.", .payload = "{id: string, stage: string, previous: string, frame: number}"},
+     {.name = "game.quest.started", .alias = "quests.started", .summary = "A quest left its first stage.", .payload = "{id: string, stage: string, previous: string, frame: number}"},
+     {.name = "game.enemy_hit", .summary = "A monster was hit for damage.", .payload = "{slot: number, species: string, character: string, weapon: string, element: string, damage: number, hp: number, max_hp: number, critical: boolean, frame: number}"},
      }
 };
 
@@ -193,15 +193,15 @@ struct Host::Impl {
         std::vector<Subscription>            subscriptions;
         std::vector<Waiter>                  waiters;
         std::deque<Queued>                   queued;
-        double                               spent_ms = 0.0; // this tick
-        std::deque<std::uint64_t>            overruns;       // the ticks it ran past its time on, within Limits::overrun_ticks
-        std::size_t                          reports = 0;    // places its errors were reported from
-        std::vector<Instance>                instances;      // its attached scripts' handlers
-        std::vector<int>                     held;           // the things' selves, held while their instances are
-        std::vector<HookHandler>             hook_handlers;  // its handlers on hooks, by token (from next_token, as subscriptions)
+        double                               spent_ms = 0.0;        // this tick
+        std::deque<std::uint64_t>            overruns;              // the ticks it ran past its time on, within Limits::overrun_ticks
+        std::size_t                          reports = 0;           // places its errors were reported from
+        std::vector<Instance>                instances;             // its attached scripts' handlers
+        std::vector<int>                     held;                  // the things' selves, held while their instances are
+        std::vector<HookHandler>             hook_handlers;         // its handlers on hooks, by token (from next_token, as subscriptions)
         double                               hook_spent_ms = 0.0;   // its hook handlers' time this tick (Limits::hook_tick_ms)
         bool                                 hook_skipping = false; // their time this tick is spent: the rest skipped until the next
-        std::unordered_map<std::string, int> scripts;        // its attached scripts' tables, by path: each run once, however many documents attach it
+        std::unordered_map<std::string, int> scripts;               // its attached scripts' tables, by path: each run once, however many documents attach it
         // By event, each routing key ("<payload field>\n<thing's ID>") to the instances it reaches: one lookup a post.
         std::array<std::unordered_map<std::string, std::vector<std::size_t>>, static_cast<std::size_t>(Event::Count)> routes;
     };
@@ -250,7 +250,7 @@ struct Host::Impl {
     Running                                                 running;
     Stop                                                    last_stop = Stop::None; // how the last Run's script was stopped, if it was
     std::string                                             last_error;             // and the error it raised, if it did
-    std::set<std::string>                                   said; // the places errors were reported from, by pack
+    std::set<std::string>                                   said;                   // the places errors were reported from, by pack
 
     Impl(Limits chosen, PrintSink sink) : limits(chosen), print(std::move(sink)), vm(chosen.total_bytes), watchdog(vm.State(), Interrupt) {
         lua_State *state = vm.State();
@@ -1473,7 +1473,7 @@ std::unique_ptr<Host> &g_host = *new std::unique_ptr<Host>();
 
 } // namespace
 
-void Load(PrintSink print) {
+void Load(PrintSink print, Limits limits) {
     g_host.reset();
     const Clock::time_point                start = Clock::now();
     const std::vector<datapacks::PackFile> mains = datapacks::FindInEach("scripts/main.luau");
@@ -1500,7 +1500,7 @@ void Load(PrintSink print) {
     if (scripted.empty()) {
         return;
     }
-    g_host = std::make_unique<Host>(Limits{}, print);
+    g_host = std::make_unique<Host>(limits, print);
     // The hooks' events reach the scripts through bridges added only while a script listens.
     g_host->Watch([host = g_host.get()](Event event, bool listened) { Bridge(*host, event, listened); });
 

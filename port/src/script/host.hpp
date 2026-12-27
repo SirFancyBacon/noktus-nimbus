@@ -56,6 +56,9 @@ struct EventInfo {
     std::string_view name;  /**< As scripts subscribe to it: game.<area>.<event>. */
     std::string_view alias; /**< The name Jeffie's API (pr16) gives it where that differs, which subscribes to it too; empty where none. */
     std::string_view summary;
+    /** The payload's fields as a Luau table type, every field always there ("none" where a word or an ID has none): the declarations and
+     * the API's index are generated from it (tools/datapacks/script_api.json), and a test holds every payload posted to it. */
+    std::string_view payload;
 };
 
 /** Every event the game sends, in Event's order. */
@@ -153,9 +156,10 @@ private:
 /**
  * The game's host: runs each loaded pack's scripts/main.luau, in load order, then posts game.runtime.started for the first tick. At start-up,
  * after the documents (a script reads what they made). Packs with no scripts cost nothing: no VM is made. print: where the scripts'
- * print goes (a test's); the log by default.
+ * print goes (a test's); the log by default. limits: the game's own by default; a test's roomier ones, so a slow machine's turn doesn't cut
+ * a test's handlers short.
  */
-void Load(PrintSink print = {});
+void Load(PrintSink print = {}, Limits limits = {});
 
 /** Whether a script listens for an event (Host::Listens); false with no scripts. */
 bool Listens(Event event);

@@ -15,10 +15,12 @@ and take from, dungeon and town IDs, item rows by `id`, the pack manifest's vers
 | --- | --- |
 | `schema/<kind>.schema.json` | One schema per document kind, JSON Schema draft 2020-12. Each stands alone: the shared pieces are copied into its own `$defs`. |
 | `validate.py` | The validator. |
-| `hooks.json` | The game's hook points (`darkcloud --dump-hooks`, docs/HOOKS.md): each one's inputs and outputs, which `hook_rule`'s schema and checks are built from. A test keeps it the build's. |
-| `script_api.json` | The calls scripts make and the events they hear (`darkcloud --dump-script-api`, docs/SCRIPTING.md): each call's arguments and result as Luau types, its phase and permission. A test keeps it the build's. |
+| `hooks.json` | The game's hook points (`darkcloud --dump-hooks`, docs/HOOKS.md): each one's inputs and outputs, which `hook_rule`'s schema and checks are built from, and the fields a script's handler sees with their Luau types (`script`, null where it takes none). A test keeps it the build's. |
+| `script_api.json` | The calls scripts make, the events they hear and attached scripts' handlers (`darkcloud --dump-script-api`, docs/SCRIPTING.md): each call's arguments and result as Luau types, its phase and permission, each event's payload. A test keeps it the build's. |
 | `vanilla.json` | What the validator needs from the game: retail's item IDs, table rows, fixed fields, weapon holes, weapons' characters and places, attachments, baits, fish species, places, monster IDs and each dungeon's floor count. |
 | `vscode-settings.json` | A `json.schemas` block for VS Code. |
+| `noktus.d.luau` | The scripts' declarations for luau-lsp (docs/SCRIPTING.md, "Checking scripts in an editor"), written by `build_script_api.py`. |
+| `build_script_api.py` | Writes `noktus.d.luau` and docs/SCRIPT_API.md, the API's index, from `script_api.json` and `hooks.json`; `--check` fails where they're stale. |
 | `build_schemas.py` | Writes `schema/`, `vanilla.json` and `vscode-settings.json` from this checkout (`hooks.json` comes from `darkcloud --dump-hooks`). |
 | `tests/examples/` | Hand-written documents, one or more of each kind the game doesn't ship. All must pass. |
 | `tests/cases.py` | The broken cases: a shipped document or an example, each with one mistake, and the text it must fail with. |

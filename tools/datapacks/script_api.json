@@ -229,106 +229,127 @@
     {
       "alias": "runtime.started",
       "name": "game.runtime.started",
+      "payload": "{game: string, api_major: number}",
       "summary": "Every pack's main script has run: on the first tick after start-up."
     },
     {
       "alias": "runtime.stopping",
       "name": "game.runtime.stopping",
+      "payload": "{game: string, frame: number}",
       "summary": "The game is closing: the last thing scripts hear."
     },
     {
       "alias": "",
       "name": "game.enemy_defeated",
+      "payload": "{slot: number, species: string, character: string, weapon: string, element: string, cause: string, max_hp: number, overkill: number, frame: number}",
       "summary": "A monster was killed."
     },
     {
       "alias": "",
       "name": "game.enemy_spawned",
+      "payload": "{slot: number, species: string, source: string, dungeon: string, floor: number, side: string, x: number, y: number, z: number, max_hp: number, defense: number, reward_exp: number, reward_money: number, story: boolean, frame: number}",
       "summary": "A monster was placed on a dungeon floor."
     },
     {
       "alias": "",
       "name": "game.item_picked_up",
+      "payload": "{item: string, count: number, source: string, dungeon: string, floor: number, side: string, size: string, character: string, frame: number}",
       "summary": "An item came into the bag from the world: a floor, a monster stolen from, a treasure box, a town's box."
     },
     {
       "alias": "",
       "name": "game.chest.opened",
+      "payload": "{item: string, count: number, source: string, dungeon: string, floor: number, side: string, size: string, character: string, frame: number}",
       "summary": "A dungeon's treasure box was opened and its item taken."
     },
     {
       "alias": "",
       "name": "game.item_used",
+      "payload": "{item: string, source: string, action: string, character: string, target: string, weapon: string, place: string, frame: number}",
       "summary": "An item was used: eaten, drunk, thrown, a powder on a weapon."
     },
     {
       "alias": "",
       "name": "game.npc.talk",
+      "payload": "{town: string, villager: number, interior: boolean, reason: string, frame: number}",
       "summary": "A villager's talk began."
     },
     {
       "alias": "",
       "name": "game.town.event_started",
+      "payload": "{map: number, town: string, interior: string, reason: string, program: number, villager: number, item: string, outcome: string, frame: number}",
       "summary": "A town's or an interior's event program started."
     },
     {
       "alias": "",
       "name": "game.dungeon.generated",
+      "payload": "{dungeon: string, floor: number, side: string, seed: number, rooms: number, boxes: number, atla: number, gate_key: string, frame: number}",
       "summary": "A random dungeon floor was built."
     },
     {
       "alias": "",
       "name": "game.fishing.caught",
+      "payload": "{species: string, size: number, points: number, place: string, bait: string, rod: string, time: string, kept: boolean, frame: number}",
       "summary": "A fish was landed and given."
     },
     {
       "alias": "",
       "name": "game.fishing.lost",
+      "payload": "{species: string, place: string, bait: string, cause: string, bait_lost: boolean, frame: number}",
       "summary": "A fish got away."
     },
     {
       "alias": "",
       "name": "game.scene.left",
+      "payload": "{from: number, to: number, event: number, reason: string, frame: number}",
       "summary": "The game moved to another map: the old area is gone, the new one not yet loaded."
     },
     {
       "alias": "",
       "name": "game.scene.entered",
+      "payload": "{map: number, context: string, town: string, dungeon: string, frame: number}",
       "summary": "A town or a dungeon was loaded and handed to the player."
     },
     {
       "alias": "",
       "name": "game.dungeon.floor_entered",
+      "payload": "{dungeon: string, floor: number, frame: number}",
       "summary": "A dungeon floor was begun."
     },
     {
       "alias": "",
       "name": "game.time.day_passed",
+      "payload": "{day: number, frame: number}",
       "summary": "The save's day counted on."
     },
     {
       "alias": "",
       "name": "game.save.loaded",
+      "payload": "{slot: number, autosave: boolean, frame: number}",
       "summary": "A save was read."
     },
     {
       "alias": "",
       "name": "game.session.new_game",
+      "payload": "{frame: number}",
       "summary": "A new game was begun."
     },
     {
       "alias": "",
       "name": "game.quest.stage_changed",
+      "payload": "{id: string, stage: string, previous: string, frame: number}",
       "summary": "A quest document's stage was set."
     },
     {
       "alias": "quests.started",
       "name": "game.quest.started",
+      "payload": "{id: string, stage: string, previous: string, frame: number}",
       "summary": "A quest left its first stage."
     },
     {
       "alias": "",
       "name": "game.enemy_hit",
+      "payload": "{slot: number, species: string, character: string, weapon: string, element: string, damage: number, hp: number, max_hp: number, critical: boolean, frame: number}",
       "summary": "A monster was hit for damage."
     }
   ],

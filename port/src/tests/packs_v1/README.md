@@ -13,10 +13,20 @@ version 1 promises (docs/DOCUMENTS.md), with their manifests, loaded in this ord
 - `bare`: a pack with no manifest.
 - `examples`: patches in each form, custom items, weapons, attachments, a species, quests, tags and hook rules
   (`tools/datapacks/tests/examples`, 1.0).
+- `scripted`: Luau scripts using every call, event (and alias), hook a script takes part in and attached script's
+  handler 1.0 gives (docs/SCRIPT_API.md), each kind of thing with an attached script. It's run on its own, not in the order
+  above.
 
 Every later build must load them with nothing refused or reported but the conflicts they make by design, and with what
 they say in the game (`PacksV1` in `port/src/tests/pack_fixtures_test.cpp`); and the schemas must take them
 (`tools/datapacks/validate.py --self-test`). A change that breaks one breaks packs players have.
+
+`scripted` runs headless against a test's game (`ScriptFixtures` in `port/src/tests/script_fixtures_test.cpp`): every name it
+uses must still be there and do its part with nothing reported, and every name the game declares must be one a fixture pack
+uses, and every name `scripted.names` lists (the 1.0 names, frozen with the pack) must still be there and reached. A call, event or
+hook added after 1.0 comes with a pack of its own that uses it (`packs_v2/`), which the test will then run beside this one. Its scripts are strict-clean against
+the declarations (`tools/datapacks/noktus.d.luau`) with both of Luau's type solvers (`ScriptTypes.old` and `ScriptTypes.new`,
+built with `-DDC_SCRIPT_TYPES_CHECK=ON`, as CI builds them).
 
 **Frozen at 1.0.** From 1.0 on they are never edited: a form added later gets packs of its own (`packs_v2`, ...), beside
 these. So a kind can't gain a required field, or change what one means, without its `schema_version` rising and an

@@ -18,6 +18,36 @@
       },
       "phase": "simulation",
       "rules": true,
+      "script": [
+        {
+          "name": "character",
+          "type": "string"
+        },
+        {
+          "name": "weapon",
+          "type": "string"
+        },
+        {
+          "name": "element",
+          "type": "string"
+        },
+        {
+          "name": "species",
+          "type": "string"
+        },
+        {
+          "name": "hp",
+          "type": "number"
+        },
+        {
+          "name": "max_hp",
+          "type": "number"
+        },
+        {
+          "name": "damage",
+          "type": "number"
+        }
+      ],
       "since": "1.0.0",
       "summary": "What a hit on a monster does, after the game's formula and before it's rounded up and taken from its HP."
     },
@@ -42,6 +72,52 @@
       },
       "phase": "simulation",
       "rules": false,
+      "script": [
+        {
+          "name": "slot",
+          "type": "number"
+        },
+        {
+          "name": "source",
+          "type": "string"
+        },
+        {
+          "name": "character",
+          "type": "string"
+        },
+        {
+          "name": "weapon",
+          "type": "string"
+        },
+        {
+          "name": "element",
+          "type": "string"
+        },
+        {
+          "name": "species",
+          "type": "string"
+        },
+        {
+          "name": "max_hp",
+          "type": "number"
+        },
+        {
+          "name": "overkill",
+          "type": "number"
+        },
+        {
+          "name": "hp",
+          "type": "number"
+        },
+        {
+          "name": "can_cancel",
+          "type": "boolean"
+        },
+        {
+          "name": "cancelled",
+          "type": "boolean"
+        }
+      ],
       "since": "1.0.0",
       "summary": "A monster's HP has come to 0, by a hit or its poison, before the game counts the kill. Cancelled, it lives on with hp (at least 1), where can_cancel says the cancel stands (not a boss, a monster whose death runs a program, nor a key carrier); after handlers hear the kill once it's counted."
     },
@@ -70,6 +146,64 @@
       },
       "phase": "simulation",
       "rules": true,
+      "script": [
+        {
+          "name": "character",
+          "type": "string"
+        },
+        {
+          "name": "hp",
+          "type": "number"
+        },
+        {
+          "name": "max_hp",
+          "type": "number"
+        },
+        {
+          "name": "slot",
+          "type": "number"
+        },
+        {
+          "name": "species",
+          "type": "string"
+        },
+        {
+          "name": "source",
+          "type": "string"
+        },
+        {
+          "name": "hit_kind",
+          "type": "string"
+        },
+        {
+          "name": "guard",
+          "type": "string"
+        },
+        {
+          "name": "formula",
+          "type": "string"
+        },
+        {
+          "name": "attack",
+          "type": "number"
+        },
+        {
+          "name": "defense",
+          "type": "number"
+        },
+        {
+          "name": "incoming",
+          "type": "number"
+        },
+        {
+          "name": "roll",
+          "type": "number"
+        },
+        {
+          "name": "damage",
+          "type": "number"
+        }
+      ],
       "since": "1.0.0",
       "summary": "What a hit on the active character does, after the game's formula and the landing's roll, before it's taken from HP and the reaction is chosen. A guarded hit comes with damage 0; the game keeps the damage whole, 0 to 32,767."
     },
@@ -88,6 +222,36 @@
       "output": {},
       "phase": "simulation",
       "rules": false,
+      "script": [
+        {
+          "name": "town",
+          "type": "string"
+        },
+        {
+          "name": "interior",
+          "type": "boolean"
+        },
+        {
+          "name": "villager",
+          "type": "number"
+        },
+        {
+          "name": "message_file",
+          "type": "string"
+        },
+        {
+          "name": "reason",
+          "type": "string"
+        },
+        {
+          "name": "program",
+          "type": "number"
+        },
+        {
+          "name": "cancelled",
+          "type": "boolean"
+        }
+      ],
       "since": "1.0.0",
       "summary": "A villager's talk about to start, before its program runs. Cancelled, the villager doesn't talk and nothing of the program happens; a villager who speaks first (auto_talk) can't be cancelled. After handlers hear it once it's let through."
     },
@@ -110,6 +274,40 @@
       },
       "phase": "simulation",
       "rules": true,
+      "script": [
+        {
+          "name": "town",
+          "type": "string"
+        },
+        {
+          "name": "interior",
+          "type": "boolean"
+        },
+        {
+          "name": "villager",
+          "type": "number"
+        },
+        {
+          "name": "message_file",
+          "type": "string"
+        },
+        {
+          "name": "prompt",
+          "type": "string"
+        },
+        {
+          "name": "row",
+          "type": "number"
+        },
+        {
+          "name": "game_message",
+          "type": "number"
+        },
+        {
+          "name": "message",
+          "type": "number"
+        }
+      ],
       "since": "1.0.0",
       "summary": "A line a villager is about to say, after their talk program chose it, once per line shown (not a choice prompt): another message of the conversation's message file, which a pack adds its own to through its lang files. A message the file lacks leaves the game's."
     },
@@ -134,6 +332,44 @@
       },
       "phase": "simulation",
       "rules": true,
+      "script": [
+        {
+          "name": "dungeon",
+          "type": "string"
+        },
+        {
+          "name": "floor",
+          "type": "number"
+        },
+        {
+          "name": "side",
+          "type": "string"
+        },
+        {
+          "name": "index",
+          "type": "number"
+        },
+        {
+          "name": "size_roll",
+          "type": "number"
+        },
+        {
+          "name": "size",
+          "type": "string"
+        },
+        {
+          "name": "source",
+          "type": "string"
+        },
+        {
+          "name": "item",
+          "type": "string"
+        },
+        {
+          "name": "trap",
+          "type": "number"
+        }
+      ],
       "since": "1.0.0",
       "summary": "A treasure box the game has filled on a random floor, after all its draws and before it's set down: the item (any item; a weapon's box is large, the rest small) and the trap (0 none, 1 to 5; only a large box keeps one)."
     },
@@ -154,6 +390,7 @@
       "output": {},
       "phase": "simulation",
       "rules": false,
+      "script": null,
       "since": "1.0.0",
       "summary": "A random floor and its back floor have been built, each told once (side front, then back): its seed, rooms, treasure boxes, Atla and gate key. A notice: only after handlers hear it."
     },
@@ -171,6 +408,20 @@
       },
       "phase": "simulation",
       "rules": true,
+      "script": [
+        {
+          "name": "dungeon",
+          "type": "string"
+        },
+        {
+          "name": "floor",
+          "type": "number"
+        },
+        {
+          "name": "seed",
+          "type": "number"
+        }
+      ],
       "since": "1.0.0",
       "summary": "A random floor about to be built, after the game has drawn its seed (0 to 21,474) and before it seeds the random numbers with it: the seed, 0 to 2,147,483,647. Its rooms and stairs are the seed's; the rest is only while the party, floor limit, box lists, weapons held and Atla collected are the same."
     },
@@ -197,6 +448,52 @@
       },
       "phase": "simulation",
       "rules": true,
+      "script": [
+        {
+          "name": "slot",
+          "type": "number"
+        },
+        {
+          "name": "species",
+          "type": "string"
+        },
+        {
+          "name": "character",
+          "type": "string"
+        },
+        {
+          "name": "weapon",
+          "type": "string"
+        },
+        {
+          "name": "drop",
+          "type": "string"
+        },
+        {
+          "name": "rare_roll",
+          "type": "number"
+        },
+        {
+          "name": "attachment_roll",
+          "type": "number"
+        },
+        {
+          "name": "attachment_pick_roll",
+          "type": "number"
+        },
+        {
+          "name": "money_roll",
+          "type": "number"
+        },
+        {
+          "name": "item",
+          "type": "string"
+        },
+        {
+          "name": "money",
+          "type": "number"
+        }
+      ],
       "since": "1.0.0",
       "summary": "What a monster's death leaves on the floor, after the game's rolls (each given, -1 where not made) and before anything is placed: an item (or none) and money, both of which may drop. A key the monster drops stays."
     },
@@ -238,6 +535,92 @@
       },
       "phase": "simulation",
       "rules": false,
+      "script": [
+        {
+          "name": "dungeon",
+          "type": "string"
+        },
+        {
+          "name": "floor",
+          "type": "number"
+        },
+        {
+          "name": "side",
+          "type": "string"
+        },
+        {
+          "name": "source",
+          "type": "string"
+        },
+        {
+          "name": "slot",
+          "type": "number"
+        },
+        {
+          "name": "species",
+          "type": "string"
+        },
+        {
+          "name": "drawn_species",
+          "type": "string"
+        },
+        {
+          "name": "event_flag",
+          "type": "number"
+        },
+        {
+          "name": "has_position",
+          "type": "boolean"
+        },
+        {
+          "name": "x",
+          "type": "number"
+        },
+        {
+          "name": "y",
+          "type": "number"
+        },
+        {
+          "name": "z",
+          "type": "number"
+        },
+        {
+          "name": "max_hp",
+          "type": "number"
+        },
+        {
+          "name": "defense",
+          "type": "number"
+        },
+        {
+          "name": "reward_exp",
+          "type": "number"
+        },
+        {
+          "name": "reward_money",
+          "type": "number"
+        },
+        {
+          "name": "can_cancel",
+          "type": "boolean"
+        },
+        {
+          "name": "can_change",
+          "type": "boolean"
+        },
+        {
+          "name": "can_move",
+          "type": "boolean"
+        },
+        {
+          "name": "remaining",
+          "type": "number"
+        },
+        {
+          "name": "cancelled",
+          "type": "boolean"
+        }
+      ],
       "since": "1.0.0",
       "summary": "A monster about to be placed on a dungeon floor, after the game has drawn its place and kind or a dungeon's program named it. Before handlers may change its species (among the floor's loaded kinds), position and four stats, or cancel it where it allows; after handlers hear it on the floor, its stats applied."
     },
@@ -261,6 +644,44 @@
       },
       "phase": "simulation",
       "rules": false,
+      "script": [
+        {
+          "name": "species",
+          "type": "string"
+        },
+        {
+          "name": "size",
+          "type": "number"
+        },
+        {
+          "name": "points",
+          "type": "number"
+        },
+        {
+          "name": "place",
+          "type": "string"
+        },
+        {
+          "name": "bait",
+          "type": "string"
+        },
+        {
+          "name": "rod",
+          "type": "string"
+        },
+        {
+          "name": "time",
+          "type": "string"
+        },
+        {
+          "name": "kept",
+          "type": "boolean"
+        },
+        {
+          "name": "cancelled",
+          "type": "boolean"
+        }
+      ],
       "since": "1.0.0",
       "summary": "A fish the fight has landed, before anything is given: its size (tenths, 1 to 999; 9,999 for a pack's species) and points (0 to 9,999). Cancelled, it gets away as a snapped line lets it go; after handlers hear the catch as given."
     },
@@ -278,6 +699,7 @@
       "output": {},
       "phase": "simulation",
       "rules": false,
+      "script": null,
       "since": "1.0.0",
       "summary": "A fish that got away: Cross on a nibble (pressed_early), a fish that let go of the hook (let_go), a snapped line (snapped) or a catch the catch hook refused (refused), and whether the bait went with it. A notice: only after handlers hear it."
     },
@@ -302,6 +724,52 @@
       },
       "phase": "simulation",
       "rules": false,
+      "script": [
+        {
+          "name": "source",
+          "type": "string"
+        },
+        {
+          "name": "item",
+          "type": "string"
+        },
+        {
+          "name": "count",
+          "type": "number"
+        },
+        {
+          "name": "dungeon",
+          "type": "string"
+        },
+        {
+          "name": "floor",
+          "type": "number"
+        },
+        {
+          "name": "side",
+          "type": "string"
+        },
+        {
+          "name": "size",
+          "type": "string"
+        },
+        {
+          "name": "character",
+          "type": "string"
+        },
+        {
+          "name": "roll",
+          "type": "number"
+        },
+        {
+          "name": "volume",
+          "type": "number"
+        },
+        {
+          "name": "cancelled",
+          "type": "boolean"
+        }
+      ],
       "since": "1.0.0",
       "summary": "An item about to come into the bag from the world (a dungeon floor, a steal, a treasure box, a town item box), after the game's room check. Cancelled, it stays where it is; after handlers hear it once it's in the bag, with its attachment value."
     },
@@ -321,6 +789,40 @@
       "output": {},
       "phase": "simulation",
       "rules": false,
+      "script": [
+        {
+          "name": "item",
+          "type": "string"
+        },
+        {
+          "name": "source",
+          "type": "string"
+        },
+        {
+          "name": "action",
+          "type": "string"
+        },
+        {
+          "name": "character",
+          "type": "string"
+        },
+        {
+          "name": "target",
+          "type": "string"
+        },
+        {
+          "name": "weapon",
+          "type": "string"
+        },
+        {
+          "name": "place",
+          "type": "string"
+        },
+        {
+          "name": "cancelled",
+          "type": "boolean"
+        }
+      ],
       "since": "1.0.0",
       "summary": "An item about to be used from a menu (on a character, or a powder on a weapon) or a dungeon quick slot (eaten, drunk, a repair, a throw), once the game has found it would do something. Cancelled, the game refuses it as it refuses a use that would do nothing, and nothing is spent; after handlers hear it once its item is spent."
     },
@@ -343,6 +845,40 @@
       },
       "phase": "simulation",
       "rules": true,
+      "script": [
+        {
+          "name": "item",
+          "type": "string"
+        },
+        {
+          "name": "source",
+          "type": "string"
+        },
+        {
+          "name": "effect",
+          "type": "string"
+        },
+        {
+          "name": "character",
+          "type": "string"
+        },
+        {
+          "name": "now",
+          "type": "number"
+        },
+        {
+          "name": "most",
+          "type": "number"
+        },
+        {
+          "name": "roll",
+          "type": "number"
+        },
+        {
+          "name": "amount",
+          "type": "number"
+        }
+      ],
       "since": "1.0.0",
       "summary": "How much one of an item's effects gives as it's used from the item menu or a quick slot (heal, water, max_hp, max_water, defense, bag), after the game's amount and the favourite food's draw and before it's applied. The game keeps the amount's sign and range, then applies its own caps."
     },
@@ -363,6 +899,32 @@
       },
       "phase": "simulation",
       "rules": true,
+      "script": [
+        {
+          "name": "shop",
+          "type": "string"
+        },
+        {
+          "name": "shop_no",
+          "type": "number"
+        },
+        {
+          "name": "keeper",
+          "type": "string"
+        },
+        {
+          "name": "item",
+          "type": "string"
+        },
+        {
+          "name": "side",
+          "type": "string"
+        },
+        {
+          "name": "price",
+          "type": "number"
+        }
+      ],
       "since": "1.0.0",
       "summary": "What an item costs (side buy) or fetches (side sell) in the shop being visited, after the game's price (a stock entry's own for buying, else the item's): a whole number from 0 to 32,767. Worked out the first time a visit asks for each item and side; the visit starts again after a deal settled on the board."
     },
@@ -381,6 +943,7 @@
       },
       "phase": "simulation",
       "rules": false,
+      "script": null,
       "since": "1.0.0",
       "summary": "What a shop sells (items, each with its price in this shop or -1 for its own; an item's first price is every copy's), as its documents and their conditions leave it, each time the board is filled (as the shop opens, and after a deal settled on the board): at most 60. Takes no hook_rule documents: shops.patch documents change lists."
     },
@@ -406,6 +969,56 @@
       },
       "phase": "simulation",
       "rules": false,
+      "script": [
+        {
+          "name": "map",
+          "type": "number"
+        },
+        {
+          "name": "town",
+          "type": "string"
+        },
+        {
+          "name": "interior",
+          "type": "string"
+        },
+        {
+          "name": "script",
+          "type": "string"
+        },
+        {
+          "name": "reason",
+          "type": "string"
+        },
+        {
+          "name": "program",
+          "type": "number"
+        },
+        {
+          "name": "villager",
+          "type": "number"
+        },
+        {
+          "name": "item",
+          "type": "string"
+        },
+        {
+          "name": "can_cancel",
+          "type": "boolean"
+        },
+        {
+          "name": "can_change",
+          "type": "boolean"
+        },
+        {
+          "name": "outcome",
+          "type": "string"
+        },
+        {
+          "name": "cancelled",
+          "type": "boolean"
+        }
+      ],
       "since": "1.0.0",
       "summary": "A town's or interior's event program about to start, with the reason it was asked for. Before handlers may cancel it or give another program of the same script, where the reason allows; after handlers hear it once its first tick has run."
     },
@@ -426,6 +1039,36 @@
       },
       "phase": "simulation",
       "rules": false,
+      "script": [
+        {
+          "name": "from",
+          "type": "number"
+        },
+        {
+          "name": "to",
+          "type": "number"
+        },
+        {
+          "name": "event",
+          "type": "number"
+        },
+        {
+          "name": "reason",
+          "type": "string"
+        },
+        {
+          "name": "can_cancel",
+          "type": "boolean"
+        },
+        {
+          "name": "can_change",
+          "type": "boolean"
+        },
+        {
+          "name": "cancelled",
+          "type": "boolean"
+        }
+      ],
       "since": "1.0.0",
       "summary": "The game moving to another map (a town, a field, a dungeon, the opening, the title), as retail numbers them. Before handlers hear it where it's asked for, while the old area runs; only the world map may be cancelled, and only the world map and a dungeon gate may change the map, to a place the world map offers now. After handlers hear it once taken, the old area gone and the new one not yet loaded."
     }
