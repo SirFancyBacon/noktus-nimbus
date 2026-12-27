@@ -217,6 +217,22 @@
       "takes": "()"
     },
     {
+      "name": "save.profile_get",
+      "permission": "game.read",
+      "phase": "any",
+      "returns": "any",
+      "summary": "A value the pack kept for the player, across saves, under a key, or nil.",
+      "takes": "(key: string)"
+    },
+    {
+      "name": "save.profile_set",
+      "permission": "game.write",
+      "phase": "any",
+      "returns": "true",
+      "summary": "Keeps a value for the player, across saves, under a key (as game.save.set's values); nil takes it away. Written as the game builds a save and as it closes.",
+      "takes": "(key: string, value: any)"
+    },
+    {
       "name": "save.migrate",
       "permission": "game.write",
       "phase": "save",

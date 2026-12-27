@@ -141,6 +141,15 @@ dungeon without `load` plays a save whose stores start empty.)
 A store arrives with its save, so a script moves it up as the save loads: in its `game.save.loaded` handler, one `save.migrate` a
 version until `save.version()` is the script's own.
 
+Each pack also has a store for the player, across every save (what a player has seen, a choice they made once): `save.profile_get(key)`
+and `save.profile_set(key, value)`, keys and values as `save.get` and `save.set` take them, about 32 KiB a pack, there from the
+start of the game, on the title too. It's kept in the save folder's `script_profile.json`, read as the game starts and written as
+the game builds a save (the save screen opening, a town's autosave) and as it closes, where a call changed it since; never by
+the call itself, so a crash loses what changed since. A file that can't be read is set aside (`script_profile.json.unreadable`,
+said in the mod report) and the stores start empty; a pack's store in it that can't be read is kept as it is, and the pack can't
+change it. A hook's handler keeps nothing in it, as it changes nothing in the save. A pack switched off keeps its store in the file; a pack
+whose store there can't be read gets `nil` for every key. It has no version of its own: a key of the pack's says what it holds.
+
 These are Jeffie's API's, with these differences:
 
 - His store is a file of the mod's own, written at each `save.set` and shared by every save; ours goes in the save, so a store

@@ -1,15 +1,21 @@
 #include <gtest/gtest.h>
+#include <nlohmann/json.hpp>
 
+#include <filesystem>
 #include <format>
+#include <fstream>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "itemdata.hpp"
 #include "platform/mod_report.hpp"
 #include "quest/framework.hpp"
 #include "script/host.hpp"
 #include "script/state.hpp"
+#include "shop/hooks.hpp"
+#include "tests/data_fixture.hpp"
 #include "tests/stub_game.hpp"
 
 // Scripts' state kept in saves (script/state.hpp; docs/SCRIPTING.md, "State in saves"): game.save.* on each pack's own store, which
@@ -43,6 +49,7 @@ protected:
     void TearDown() override {
         quest::SetGame(nullptr);
         script::CloseStores();
+        script::CloseProfiles();
         platform::mod_report::Clear();
     }
 
@@ -52,6 +59,151 @@ protected:
 };
 
 } // namespace
+
+TEST_F(ScriptState, APlayersStoreLastsAcrossSavesAndIsWrittenOnlyWhenAsked) {
+    const std::filesystem::path dir = datafix::TempDir("script_profile");
+    const std::filesystem::path file = dir / "script_profile.json";
+    script::OpenProfiles(file);
+    Add("a", R"(
+        print(game.save.profile_set("seen", {count = 3, name = "Toan"}))
+        print(game.save.profile_get("seen").count)
+        print(game.save.profile_get("missing"))
+    )");
+    Add("b", R"(print(game.save.profile_get("seen")))");
+    EXPECT_FALSE(std::filesystem::exists(file)) << "a call writes no file";
+    script::CloseStores(); // the title: the save's stores close, the player's don't
+    Add("c", R"(print(game.save.profile_set("title", true)))");
+    ASSERT_TRUE(script::WriteProfiles());
+    ASSERT_TRUE(std::filesystem::exists(file));
+    EXPECT_EQ(printed, (std::vector<std::string>{"a: true", "a: 3", "a: nil", "b: nil", "c: true"}));
+
+    script::OpenProfiles(file); // a later start
+    printed.clear();
+    Add("d", R"(print(game.save.profile_get("title")))");
+    script::Host later(Limits(), [this](std::string_view pack, std::string_view text) { printed.push_back(std::format("{}: {}", pack, text)); });
+    ASSERT_TRUE(later.AddPack("a", "a/scripts/main.luau", R"(local seen = game.save.profile_get("seen") print(seen.count, seen.name))", "a"));
+    EXPECT_EQ(printed, (std::vector<std::string>{"d: nil", "a: 3\tToan"}));
+    std::filesystem::remove_all(dir);
+}
+
+TEST_F(ScriptState, APlayersStoreHasItsOwnRoomAndAFileThatCantBeReadIsSetAside) {
+    const std::filesystem::path dir = datafix::TempDir("script_profile_bad");
+    const std::filesystem::path file = dir / "script_profile.json";
+    for (const std::string_view bad : {std::string_view("{ not json"), std::string_view(R"({"schema_version": "1", "packs": {}})")}) {
+        std::filesystem::create_directories(dir);
+        std::ofstream(file) << bad;
+        printed.clear();
+        script::OpenProfiles(file);
+        EXPECT_FALSE(std::filesystem::exists(file)) << bad;
+        {
+            std::ifstream aside(dir / "script_profile.json.unreadable"); // closed before the folder goes (Windows)
+            EXPECT_EQ(std::string(std::istreambuf_iterator<char>(aside), {}), bad) << "kept for the player, beside it";
+        }
+        EXPECT_FALSE(platform::mod_report::Entries().empty()) << "said in the mod report";
+        script::Host fresh(Limits(), [this](std::string_view pack, std::string_view text) { printed.push_back(std::format("{}: {}", pack, text)); });
+        ASSERT_TRUE(fresh.AddPack("a", "a/scripts/main.luau", R"(
+            print(game.save.profile_get("anything"))
+            print(game.save.profile_set("big", string.rep("x", 40 * 1024)))
+            print(game.save.profile_set("", 1))
+        )",
+                                  "a"));
+        ASSERT_EQ(printed.size(), 3u);
+        EXPECT_EQ(printed[0], "a: nil");
+        EXPECT_EQ(printed[1], "a: nil\tgame.save.profile_set: the pack's player store would hold more than its 32 KiB\tfailed");
+        EXPECT_TRUE(printed[2].starts_with("a: nil\tgame.save.profile_set takes a key")) << printed[2];
+        platform::mod_report::Clear();
+        std::filesystem::remove_all(dir); // each case its own: a second set aside would be .unreadable.2
+    }
+}
+
+TEST_F(ScriptState, APacksStoreThatCantBeReadOrIsntLoadedStaysInTheFile) {
+    const std::filesystem::path dir = datafix::TempDir("script_profile_kept");
+    const std::filesystem::path file = dir / "script_profile.json";
+    std::filesystem::create_directories(dir);
+    std::ofstream(file) << R"({"schema_version": 1, "packs": {"z": {"seen": 4}, "broken": [1, 2], "a": {"gone": 1, "": 2}}})";
+    script::OpenProfiles(file);
+    Add("a", R"(
+        print(game.save.profile_get("gone"))
+        print(game.save.profile_set("gone", nil))
+        print(game.save.profile_set("new", "x"))
+    )");
+    Add("broken", R"(print(game.save.profile_set("x", 1)))");
+    ASSERT_TRUE(script::WriteProfiles());
+    const nlohmann::json kept = nlohmann::json::parse(std::ifstream(file)); // closed before the folder goes (Windows)
+    EXPECT_EQ(kept["packs"]["z"], nlohmann::json({
+                                      {"seen", 4}
+    }))
+        << "a pack not loaded keeps its store";
+    EXPECT_EQ(kept["packs"]["broken"], nlohmann::json({1, 2})) << "one that can't be read stays as it was";
+    EXPECT_EQ(kept["packs"]["a"], nlohmann::json({
+                                      {"new", "x"}
+    }))
+        << "nil takes a key away; a key no call names is left out";
+    EXPECT_EQ(printed, (std::vector<std::string>{"a: 1", "a: true", "a: true",
+                                                 "broken: nil\tgame.save.profile_set: the pack's player store in script_profile.json can't be read, and stays as it is\tfailed"}));
+    std::filesystem::remove_all(dir);
+}
+
+TEST_F(ScriptState, APlayersStoreKeepsTheDeepestValueASetTakesAndSetsAsideADeeperFile) {
+    const std::filesystem::path dir = datafix::TempDir("script_profile_deep");
+    const std::filesystem::path file = dir / "script_profile.json";
+    script::OpenProfiles(file);
+    Add("a", R"(
+        local deepest = 1
+        for _ = 1, 32 do deepest = {deepest} end
+        print(game.save.profile_set("deepest", deepest))
+    )");
+    ASSERT_TRUE(script::WriteProfiles());
+    script::OpenProfiles(file);
+    printed.clear();
+    script::Host later(Limits(), [this](std::string_view pack, std::string_view text) { printed.push_back(std::format("{}: {}", pack, text)); });
+    ASSERT_TRUE(later.AddPack("a", "a/scripts/main.luau", R"(
+        local value = game.save.profile_get("deepest")
+        for _ = 1, 32 do value = value[1] end
+        print(value, game.save.profile_set("more", 1))
+    )",
+                              "a"));
+    EXPECT_EQ(printed, (std::vector<std::string>{"a: 1\ttrue"})) << "32 tables deep comes back, and the pack's store isn't locked";
+
+    std::string deeper = R"({"schema_version": 1, "packs": {"p": )";
+    for (int i = 0; i < 40; i++) {
+        deeper += "[";
+    }
+    deeper += "1";
+    for (int i = 0; i < 40; i++) {
+        deeper += "]";
+    }
+    deeper += "}}";
+    std::ofstream(file, std::ios::trunc) << deeper;
+    script::OpenProfiles(file);
+    EXPECT_FALSE(std::filesystem::exists(file));
+    EXPECT_TRUE(std::filesystem::exists(dir / "script_profile.json.unreadable"));
+    std::ofstream(file) << "{ also bad";
+    script::OpenProfiles(file);
+    EXPECT_TRUE(std::filesystem::exists(dir / "script_profile.json.unreadable.2")) << "never replacing the first set aside";
+    std::filesystem::remove_all(dir);
+}
+
+TEST_F(ScriptState, APlayersStoreThatCantBeWrittenSaysSo) {
+    const std::filesystem::path dir = datafix::TempDir("script_profile_blocked");
+    std::filesystem::create_directories(dir);
+    std::ofstream(dir / "file") << "in the way";
+    script::OpenProfiles(dir / "file" / "script_profile.json"); // its folder is a file
+    Add("a", R"(print(game.save.profile_set("k", 1)))");
+    EXPECT_FALSE(script::WriteProfiles());
+    std::filesystem::remove_all(dir);
+}
+
+TEST_F(ScriptState, AHookHandlerKeepsNothingForThePlayer) {
+    script::OpenProfiles({});
+    Add("a", R"(
+        game.hooks.add("vanilla:shop.price", function(price) print(game.save.profile_set("x", 1)) end)
+    )");
+    shop::ShopPrice price{.shop = "pack:shop", .item = game::ITEM_BREAD, .price = 30};
+    shop::ShopPriceHook().Run(price);
+    ASSERT_EQ(printed.size(), 1u);
+    EXPECT_TRUE(printed[0].ends_with("phase_violation")) << printed[0];
+}
 
 TEST_F(ScriptState, ValuesAreKeptAndReadBackEachPackItsOwn) {
     Add("a", R"(

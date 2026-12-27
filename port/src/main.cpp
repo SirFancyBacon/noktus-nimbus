@@ -62,6 +62,7 @@
 #include "save/save_state.hpp"
 #include "script/api.hpp"
 #include "script/host.hpp"
+#include "script/state.hpp"
 #include "shop/stock.hpp"
 #include "snd.hpp"
 #include "sound/backend.hpp"
@@ -666,6 +667,7 @@ int Run(int argc, const char **argv) {
     int status = RunGame(argc, const_cast<char **>(argv));
     // The scripts hear the game closing; then the mod report is written again, with what went wrong in play (a script's errors, a hook's refusals).
     script::Stop();
+    script::WriteProfiles(); // what the stopping handlers kept for the player too
     if (!platform::mod_report::Write(PathsSaveRoot() / "mod_report.json")) {
         std::println(stderr, "the mod report can't be written to the save folder");
     }

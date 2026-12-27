@@ -103,6 +103,8 @@ declare game: {
         get: (key: string) -> (any, string?, ErrorCode?),
         set: (key: string, value: any) -> (true?, string?, ErrorCode?),
         version: () -> (number?, string?, ErrorCode?),
+        profile_get: (key: string) -> (any, string?, ErrorCode?),
+        profile_set: (key: string, value: any) -> (true?, string?, ErrorCode?),
         migrate: (request: {from_version: number, to_version: number, set: {[string]: any}?, delete: {string}?}) -> ({migrated: boolean, version: number}?, string?, ErrorCode?),
     },
 }

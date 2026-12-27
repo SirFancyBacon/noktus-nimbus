@@ -8,6 +8,7 @@
  */
 
 #include <cstddef>
+#include <filesystem>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -16,6 +17,22 @@
 #include "script/api.hpp"
 
 namespace dc::script {
+
+/** The most a pack's per-player store holds, as JSON (game.save.profile_set). */
+inline constexpr std::size_t kMostProfileBytes = 32 * 1024;
+
+/**
+ * Opens the packs' per-player stores (game.save.profile_get, profile_set), kept across saves in file (the save folder's
+ * script_profile.json): read in place of those there were, empty where there's none or it can't be read. As the game starts, before the
+ * scripts; the game's own call, so a test's stores never reach the player's.
+ */
+void OpenProfiles(const std::filesystem::path &file);
+
+/** Writes the per-player stores to their file, where a call changed them since: as the game builds a save and at quit. False when it can't. */
+bool WriteProfiles();
+
+/** Empties and closes them, writing nothing (a test's). */
+void CloseProfiles();
 
 /** The most a pack's store holds, as JSON (Jeffie's API's limit). */
 inline constexpr std::size_t kMostStateBytes = 128 * 1024;

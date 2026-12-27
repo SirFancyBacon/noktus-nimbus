@@ -98,6 +98,8 @@ game.events.subscribe("game.runtime.started", function()
     assert(call("save.get", "visits") == 1)
     assert(call("save.version") == 0)
     call("save.migrate", {from_version = 0, to_version = 1, set = {visits = 2}, delete = {"old"}})
+    call("save.profile_set", "runs", 1)
+    assert(call("save.profile_get", "runs") == 1)
 
     -- The last: what comes after a wait runs a tick later.
     call("runtime.wait", 1)

@@ -45,6 +45,8 @@ An editor with luau-lsp checks scripts against the same declarations: tools/data
 | `save.get` | `(key: string)` | `any` | `any` | A value the pack kept in the save under a key, or nil. |
 | `save.set` | `(key: string, value: any)` | `true` | `save` | Keeps a value (nil, true or false, a number, a string, a table) under a key, in the save; nil takes it away. |
 | `save.version` | `()` | `number` | `any` | The pack's store's version, which game.save.migrate moves on; 0 at first. |
+| `save.profile_get` | `(key: string)` | `any` | `any` | A value the pack kept for the player, across saves, under a key, or nil. |
+| `save.profile_set` | `(key: string, value: any)` | `true` | `any` | Keeps a value for the player, across saves, under a key (as game.save.set's values); nil takes it away. Written as the game builds a save and as it closes. |
 | `save.migrate` | `(request: {from_version: number, to_version: number, set: {[string]: any}?, delete: {string}?})` | `{migrated: boolean, version: number}` | `save` | Moves the store one version on: keys taken away, then set, all or none. |
 
 ## Events

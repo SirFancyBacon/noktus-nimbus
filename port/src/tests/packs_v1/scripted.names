@@ -51,6 +51,8 @@ call player.set
 call runtime.wait
 call save.get
 call save.migrate
+call save.profile_get
+call save.profile_set
 call save.set
 call save.version
 call session.get

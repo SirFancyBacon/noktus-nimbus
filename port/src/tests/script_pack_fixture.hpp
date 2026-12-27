@@ -95,6 +95,7 @@ private:
         ~Undo() {
             script::Stop();
             script::CloseStores();
+            script::CloseProfiles();
             quest::SetGame(nullptr);
             platform::datapacks::Clear();
             item::Load();

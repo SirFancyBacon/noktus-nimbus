@@ -6,12 +6,17 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <filesystem>
 #include <format>
+#include <fstream>
 #include <map>
 #include <print>
 #include <string>
 #include <vector>
 
+#include "platform/files.hpp"
+#include "platform/mod_report.hpp"
+#include "platform/paths.hpp"
 #include "script/state.hpp"
 
 namespace dc::script {
@@ -257,6 +262,8 @@ int SaveGet(lua_State *thread) {
     return 1;
 }
 
+int SetIn(lua_State *thread, Store &target, const std::string &key_text, std::size_t most, std::string_view what);
+
 int SaveSet(lua_State *thread) {
     std::string                      message;
     const std::optional<std::string> key = Key(thread, 1, "game.save.set", message);
@@ -267,8 +274,15 @@ int SaveSet(lua_State *thread) {
     if (store == nullptr) {
         return Fail(thread, message, "phase_violation");
     }
-    const auto        old = store->values.find(*key);
-    const std::size_t before = old != store->values.end() ? EntryBytes(*key, *old) : 0;
+    return SetIn(thread, *store, *key, kMostStateBytes, "game.save.set: the pack's store");
+}
+
+// A key set to the value at index 2 in a store, within most bytes (said as what in a failure), or taken away by nil: true, or a failure.
+int SetIn(lua_State *thread, Store &target, const std::string &key_text, std::size_t most, std::string_view what) {
+    Store                   *store = &target;
+    const std::string *const key = &key_text;
+    const auto               old = store->values.find(*key);
+    const std::size_t        before = old != store->values.end() ? EntryBytes(*key, *old) : 0;
     // Taking a key away only ever shrinks the store.
     if (lua_isnil(thread, 2)) {
         if (old != store->values.end()) {
@@ -278,12 +292,12 @@ int SaveSet(lua_State *thread) {
         lua_pushboolean(thread, 1);
         return 1;
     }
-    const std::string full = std::format("game.save.set: the pack's store would hold more than its {} KiB", kMostStateBytes / 1024);
+    const std::string full = std::format("{} would hold more than its {} KiB", what, most / 1024);
     // What the value may take: the store's room, the key and what this key holds now aside. A save edited by hand may hold more already.
-    if (store->bytes - before > kMostStateBytes) {
+    if (store->bytes - before > most) {
         return Fail(thread, full, "failed");
     }
-    std::size_t budget = kMostStateBytes - (store->bytes - before);
+    std::size_t budget = most - (store->bytes - before);
     if (key->size() > budget) {
         return Fail(thread, full, "failed");
     }
@@ -295,7 +309,7 @@ int SaveSet(lua_State *thread) {
         return Fail(thread, full, "failed");
     }
     const std::size_t after = EntryBytes(*key, value);
-    if (store->bytes - before + after > kMostStateBytes) {
+    if (store->bytes - before + after > most) {
         return Fail(thread, full, "failed");
     }
     store->values[*key] = std::move(value);
@@ -414,10 +428,68 @@ int SaveMigrate(lua_State *thread) {
     return 1;
 }
 
+// The packs' per-player stores (game.save.profile_get, profile_set): across saves, read from the save folder's file as the game starts and
+// written at quit and as the game saves, if a call changed them. Never written by a call itself.
+struct Profiles {
+    std::map<std::string, Store, std::less<>> stores;
+    std::map<std::string, Json, std::less<>>  unread; // packs' stores the file holds that can't be read: kept as they are, written back
+    std::filesystem::path                     file;   // empty until opened (the game's own; a test's)
+    bool                                      changed = false;
+};
+
+Profiles &ProfileStores() {
+    static Profiles profiles;
+    return profiles;
+}
+
+int ProfileGet(lua_State *thread) {
+    std::string                      message;
+    const std::optional<std::string> key = Key(thread, 1, "game.save.profile_get", message);
+    if (!key) {
+        return Fail(thread, message, "invalid_argument");
+    }
+    const auto  store = ProfileStores().stores.find(CallingPack(thread));
+    const Json *value = nullptr;
+    if (store != ProfileStores().stores.end()) {
+        const auto found = store->second.values.find(*key);
+        value = found != store->second.values.end() ? &*found : nullptr;
+    }
+    if (value == nullptr) {
+        lua_pushnil(thread);
+    } else {
+        PushJson(thread, *value);
+    }
+    return 1;
+}
+
+int ProfileSet(lua_State *thread) {
+    std::string                      message;
+    const std::optional<std::string> key = Key(thread, 1, "game.save.profile_set", message);
+    if (!key || lua_gettop(thread) != 2) {
+        return Fail(thread, key ? std::string("game.save.profile_set takes a key and a value (nil takes the key away)") : message, "invalid_argument");
+    }
+    const std::string_view pack = CallingPack(thread);
+    if (pack.empty()) {
+        return Fail(thread, "game.save.profile_set: no pack's script is running", "phase_violation");
+    }
+    if (ProfileStores().unread.contains(pack)) {
+        return Fail(thread, "game.save.profile_set: the pack's player store in script_profile.json can't be read, and stays as it is", "failed");
+    }
+    Store    &store = ProfileStores().stores[std::string(pack)];
+    const int results = SetIn(thread, store, *key, kMostProfileBytes, "game.save.profile_set: the pack's player store");
+    // A success is true alone; a failure, nil and its message and code.
+    if (results == 1 && lua_toboolean(thread, -1) != 0) {
+        ProfileStores().changed = true;
+    }
+    return results;
+}
+
 const std::array kCalls = {
     Call{.domain = "save", .name = "get", .summary = "A value the pack kept in the save under a key, or nil.", .takes = "(key: string)", .returns = "any", .phase = Phase::Any, .function = SaveGet, .args = Args::Positional},
     Call{.domain = "save", .name = "set", .summary = "Keeps a value (nil, true or false, a number, a string, a table) under a key, in the save; nil takes it away.", .takes = "(key: string, value: any)", .returns = "true", .phase = Phase::Save, .permission = Permission::Write, .function = SaveSet, .args = Args::Positional},
     Call{.domain = "save", .name = "version", .summary = "The pack's store's version, which game.save.migrate moves on; 0 at first.", .takes = "()", .returns = "number", .phase = Phase::Any, .function = SaveVersion},
+    Call{.domain = "save", .name = "profile_get", .summary = "A value the pack kept for the player, across saves, under a key, or nil.", .takes = "(key: string)", .returns = "any", .phase = Phase::Any, .function = ProfileGet, .args = Args::Positional},
+    Call{.domain = "save", .name = "profile_set", .summary = "Keeps a value for the player, across saves, under a key (as game.save.set's values); nil takes it away. Written as the game builds a save and as it closes.", .takes = "(key: string, value: any)", .returns = "true", .phase = Phase::Any, .permission = Permission::Write, .function = ProfileSet, .args = Args::Positional},
     Call{.domain = "save", .name = "migrate", .summary = "Moves the store one version on: keys taken away, then set, all or none.", .takes = "(request: {from_version: number, to_version: number, set: {[string]: any}?, delete: {string}?})", .returns = "{migrated: boolean, version: number}", .phase = Phase::Save, .permission = Permission::Write, .function = SaveMigrate, .args = Args::Table, .fields = "from_version to_version set delete"},
 };
 
@@ -487,7 +559,157 @@ void CloseStores() {
 }
 
 void RegisterSaveChunk() {
-    save::ExtensionRegister("SCPT", [](game::CSaveData &) { return SaveStateChunk(); }, LoadStateChunk);
+    // As the game builds a save (the save screen opening, a town's autosave), the player stores are written too, where a call changed
+    // them. On the game's thread, as the scripts are.
+    save::ExtensionRegister(
+        "SCPT",
+        [](game::CSaveData &) {
+            WriteProfiles();
+            return SaveStateChunk();
+        },
+        LoadStateChunk);
+}
+
+namespace {
+
+// The most a player store file may be read at: past it, it's set aside as one that can't be read.
+constexpr std::uintmax_t kMostProfileFile = 4u << 20;
+
+// Whether a value nests no deeper than a store's (game.save.set's): deeper is only from a file edited by hand, which nothing reads.
+bool WithinDepth(const Json &value, int depth = 0) {
+    if (depth > kMostDepth) {
+        return false;
+    }
+    if (value.is_structured()) {
+        for (const Json &each : value) {
+            if (!WithinDepth(each, depth + 1)) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+// A file that can't be read, set aside beside it (.unreadable, or .unreadable.2 and on where one is there already, never replaced) so no
+// write can replace what the player may still want back. Where it can't be set aside, nothing is written this run.
+void SetAside(Profiles &profiles, const std::filesystem::path &file, std::string_view why) {
+    std::error_code       error;
+    std::filesystem::path aside = file;
+    aside += ".unreadable";
+    for (int n = 2; std::filesystem::exists(aside, error) && n < 100; n++) {
+        aside = file;
+        aside += std::format(".unreadable.{}", n);
+    }
+    std::string message;
+    if (std::filesystem::exists(aside, error)) {
+        message = std::format("can't be read ({}), nor set aside: too many set aside already", why);
+    } else {
+        std::filesystem::rename(file, aside, error);
+        message = error ? std::format("can't be read ({}), nor set aside: {}", why, error.message())
+                        : std::format("can't be read ({}); set aside as {}", why, PathsDisplay(aside.filename()));
+    }
+    if (std::filesystem::exists(file, error)) {
+        profiles.file.clear(); // still there: this run writes nothing over it
+        message += "; the packs' player stores start empty and aren't written this run";
+    } else {
+        message += "; the packs' player stores start empty";
+    }
+    std::println(stderr, "luau: {}: {}", PathsDisplay(file), message);
+    platform::mod_report::Add(platform::mod_report::Kind::Problem, PathsDisplay(file), message);
+}
+
+} // namespace
+
+void OpenProfiles(const std::filesystem::path &file) {
+    Profiles &profiles = ProfileStores();
+    profiles = Profiles{.file = file};
+    std::error_code error;
+    if (file.empty() || !std::filesystem::exists(file, error)) {
+        return;
+    }
+    const std::uintmax_t size = std::filesystem::file_size(file, error);
+    if (error || size > kMostProfileFile) {
+        SetAside(profiles, file, error ? error.message() : std::format("past {} MiB", kMostProfileFile >> 20));
+        return;
+    }
+    std::string text(static_cast<std::size_t>(size), '\0');
+    if (FilesRead(file, text.data(), text.size()) != text.size()) {
+        SetAside(profiles, file, "it couldn't be read whole");
+        return;
+    }
+    const Json read = Json::parse(text, nullptr, false);
+    const auto version = read.is_object() ? read.find("schema_version") : read.end();
+    const auto packs = version != read.end() && version->is_number_integer() && *version == 1 ? read.find("packs") : read.end();
+    if (packs == read.end() || !packs->is_object()) {
+        SetAside(profiles, file, "not a script_profile of schema_version 1");
+        return;
+    }
+    // Each pack's values nest no deeper than game.save.set lets them, counted from each value as it counts; deeper is from a hand, and
+    // would be copied and written whole (recursively): the file is set aside instead.
+    for (const auto &[pack, values] : packs->items()) {
+        const bool shallow = values.is_object() ? std::ranges::all_of(values, [](const Json &value) { return WithinDepth(value); }) : WithinDepth(values);
+        if (!shallow) {
+            SetAside(profiles, file, std::format("the store of {} nests deeper than {} tables", pack, kMostDepth));
+            return;
+        }
+    }
+    for (const auto &[pack, values] : packs->items()) {
+        if (!values.is_object()) {
+            std::println(stderr, "luau: {}: the player store of {} can't be read; it's kept as it is, and the pack can't change it", PathsDisplay(file), pack);
+            profiles.unread[pack] = values;
+            continue;
+        }
+        Store store{.values = values};
+        // A key no call could name (a file edited by hand) could never be taken away: left out.
+        for (auto entry = store.values.begin(); entry != store.values.end();) {
+            if (entry.key().empty() || entry.key().size() > kMostKey || !Utf8(entry.key())) {
+                std::println(stderr, "luau: {}: the player store of {} holds a key no script can name; it's left out", PathsDisplay(file), pack);
+                entry = store.values.erase(entry);
+            } else {
+                ++entry;
+            }
+        }
+        Recount(store);
+        if (store.bytes > kMostProfileBytes) {
+            std::println(stderr, "luau: {}: the player store of {} holds more than its {} KiB; it only shrinks until it's under", PathsDisplay(file), pack, kMostProfileBytes / 1024);
+        }
+        profiles.stores[pack] = std::move(store);
+    }
+}
+
+bool WriteProfiles() {
+    Profiles &profiles = ProfileStores();
+    if (profiles.file.empty() || !profiles.changed) {
+        return true;
+    }
+    Json packs = Json::object();
+    for (const auto &[pack, values] : profiles.unread) {
+        packs[pack] = values;
+    }
+    for (const auto &[pack, store] : profiles.stores) {
+        if (!store.values.empty()) {
+            packs[pack] = store.values;
+        }
+    }
+    const Json document = {
+        {"schema_version", 1               },
+        {"kind",           "script_profile"},
+        {"packs",          packs           },
+    };
+    // Through a temporary file beside it, flushed before it's moved over: a crash leaves the old file or the new one, whole.
+    const std::string text = Text(document) + "\n";
+    std::error_code   error;
+    std::filesystem::create_directories(profiles.file.parent_path(), error);
+    if (FilesWrite(profiles.file, text.data(), text.size(), true) != FilesResult::kWritten) {
+        std::println(stderr, "luau: the player stores can't be written to {}", PathsDisplay(profiles.file));
+        return false;
+    }
+    profiles.changed = false;
+    return true;
+}
+
+void CloseProfiles() {
+    ProfileStores() = Profiles{};
 }
 
 } // namespace dc::script
