@@ -1,0 +1,15 @@
+{
+  "schema_version": 2,
+  "kind": "script_attach",
+  "id": "script_stress:items",
+  "of": "item",
+  "things": [
+    "#vanilla:trait/consumable",
+    "#vanilla:trait/throwable",
+    "#vanilla:trait/attachment"
+  ],
+  "script": "scripts/watcher.luau",
+  "properties": {
+    "weight": 2
+  }
+}

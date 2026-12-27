@@ -5,10 +5,11 @@ and compared with the last release's before each release. See README.md, "Baseli
   sdk.sh "python3 tools/harness/baseline.py run --build port/build/sdk-release --out <file.json>"
   python3 tools/harness/baseline.py compare <before.json> <after.json>
 
-A baseline holds only timings, the GPU's name and the commit: nothing of the disc. Each figure is the median of its runs (--repeats for
+A baseline holds only timings, the GPU's name and the commit: nothing of the disc. The scripts' time a tick is measured with the script
+stress pack (packs/script_stress) on, from a data folder of the run's own, so the player's packs aren't touched. Each figure is the median of its runs (--repeats for
 the scenes, --load-repeats for the loads). Compare
 only baselines made on the same machine: the GPU's names are checked."""
-import argparse, json, os, re, statistics, subprocess, sys, tempfile, time
+import argparse, json, os, re, shutil, statistics, subprocess, sys, tempfile, time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -30,21 +31,26 @@ LOADS = {
 SCENES = ["e02_day", "norune_evening", "interior_i01h01_day", "town_matataki", "town_queens", "town_muska", "mayor_morning", "dungeon_wof",
           "dungeon_shipwreck", "dungeon_sun_moon", "dungeon_moon_sea", "dungeon_gallery", "dungeon_shaft", "effect_swing", "norune_day"]
 SCENE_FRAMES = 960
+# The scenes played again with the script stress pack on, its scripts' time a tick measured (DC_PERF_SCRIPTS): a town, a dungeon's floor
+# being walked, and a fight.
+SCRIPT_SCENES = ["norune_day", "dungeon_wof", "effect_swing"]
+STRESS_PACK = HERE / "packs" / "script_stress"
 
 # How much slower counts as slower: a share and a least amount, both passed (a figure that small moves by noise alone).
-LIMITS = {"load": (0.15, 50.0), "gpu_mean": (0.10, 0.10), "gpu_worst": (0.25, 0.50)}
+LIMITS = {"load": (0.15, 50.0), "gpu_mean": (0.10, 0.10), "gpu_worst": (0.25, 0.50), "scripts_mean": (0.25, 0.01), "scripts_worst": (0.50, 0.10)}
 
 STAGE = re.compile(r"^perf transition stage id (\d+) kind (\w+) map (-?\d+) stage (\w+) frame \d+ clock_tick \d+ elapsed_wall_ms ([\d.]+)")
 GPU = re.compile(r"^noktus gpu: (\d+) frames, mean ([\d.]+) ms, worst ([\d.]+) ms")
+SCRIPTS = re.compile(r"^perf scripts: (\d+) ticks, mean ([\d.]+) ms, worst ([\d.]+) ms")
 
 
-def run_game(build, seed, work, name, args, frames, size):
+def run_game(build, seed, work, name, args, frames, size, data=None, env=None):
     save = work / "save" / name
-    command = [str(build / "darkcloud"), "--offscreen", "--data", os.environ["DC_DATA"], "--save", str(save), "--seed-save", str(seed),
+    command = [str(build / "darkcloud"), "--offscreen", "--data", str(data or os.environ["DC_DATA"]), "--save", str(save), "--seed-save", str(seed),
                "--width", str(size[0]), "--height", str(size[1]), "--frames", str(frames)] + args
     started = time.monotonic()
     run = subprocess.run(command, capture_output=True, text=True, timeout=900, cwd=build,
-                         env={**os.environ, "DC_AUDIO": "off", "DC_PERF_TRANSITIONS": "1"})
+                         env={**os.environ, "DC_AUDIO": "off", "DC_PERF_TRANSITIONS": "1", **(env or {})})
     log = run.stdout + run.stderr
     if run.returncode != 0:
         sys.exit(f"baseline: {name} exited {run.returncode}:\n{log[-1500:]}")
@@ -82,6 +88,52 @@ def gpu_ms(log):
     return statistics.median(r[1] for r in playing), max(r[2] for r in playing)
 
 
+def stress_data(work):
+    """A data folder for the stress pack's runs: the game reads its packs from beside its data (datapacks/), so this one's parent holds
+    links to the real data's neighbours (data.zip, the soundtrack...) and the real data folder's entries, and a datapacks folder of its
+    own listing the stress pack (the game's shipped default packs stay on, as in the other scenes). Nothing of the player's packs or
+    saves is reached, nor written: the links only lead to what's read. Links need sdk.sh's Linux (Windows needs a right to make them)."""
+    real = Path(os.environ["DC_DATA"]).resolve()
+    root = work / "stress"
+    root.mkdir()
+    for entry in real.parent.iterdir():
+        if entry.name in ("datapacks", "save", real.name):
+            continue
+        (root / entry.name).symlink_to(entry)
+    data = root / real.name
+    if real.is_dir():
+        data.mkdir()
+        for entry in real.iterdir():
+            (data / entry.name).symlink_to(entry)
+    packs = root / "datapacks"
+    shutil.copytree(STRESS_PACK, packs / STRESS_PACK.name)
+    (packs / "datapacks.json").write_text(json.dumps({"schema_version": 1, "load_order": [STRESS_PACK.name]}) + "\n")
+    return data
+
+
+RUNNING = re.compile(r"^scripts: (\d+) of (\d+) packs' scripts running", re.M)
+
+
+def scripts_ms(log, save):
+    """The scripts' reports: each 300 ticks', every one, the scene's start (where a floor's making, its enemies' spawning and its
+    chests' filling may come) among them. The run stops if a pack's scripts didn't start, or the stress pack had anything in the mod
+    report (a document of its left out, a handler switched off...): its figures would be of less work than it does."""
+    running = RUNNING.search(log)
+    if not running or running.group(1) != running.group(2):
+        sys.exit("baseline: not every pack's scripts started:\n" + "\n".join(line for line in log.splitlines() if line.startswith(("scripts:", "luau:", "config:"))))
+    report = save / "mod_report.json"
+    if not report.exists():
+        sys.exit(f"baseline: no mod report in {save}")
+    reported = [f"{entry['source']}: {entry['message']}" for entry in json.loads(report.read_text())["entries"]
+                if STRESS_PACK.name in entry["source"] or STRESS_PACK.name in entry["message"]]
+    if reported:
+        sys.exit("baseline: the stress pack has problems in the mod report:\n" + "\n".join(reported[:20]))
+    reports = [(int(m.group(1)), float(m.group(2)), float(m.group(3))) for m in (SCRIPTS.match(line) for line in log.splitlines()) if m]
+    if not reports:
+        sys.exit("baseline: no scripts' report in the log (DC_PERF_SCRIPTS)")
+    return statistics.median(r[1] for r in reports), max(r[2] for r in reports)
+
+
 def build_type(build):
     if not (build / "CMakeCache.txt").exists():
         return ""
@@ -99,7 +151,7 @@ def command_run(options):
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, cwd=HERE).stdout.strip()
     manifest = {scene["name"]: scene for scene in json.loads((HERE / "scenes.json").read_text())["scenes"]}
     result = {"commit": commit, "build": str(build), "size": options.size, "repeats": options.repeats, "load_repeats": options.load_repeats, "made": time.strftime("%Y-%m-%d %H:%M"),
-              "device": None, "loads": {}, "scenes": {}}
+              "device": None, "loads": {}, "scenes": {}, "scripts": {}}
     with tempfile.TemporaryDirectory(prefix="baseline") as temp:
         work = Path(temp)
         seed = fixture(work)
@@ -142,6 +194,27 @@ def command_run(options):
                 print(f"baseline: scene {name} mean {mean:.3f} ms, worst {worst:.3f} ms", flush=True)
             result["scenes"][name] = {"mean_ms": round(statistics.median(means), 3), "worst_ms": round(statistics.median(worsts), 3),
                                       "runs": [round(m, 3) for m in means]}
+        stress = None
+        for name in SCRIPT_SCENES:
+            label = f"scripts_{name}"
+            if options.only and label not in options.only:
+                continue
+            stress = stress or stress_data(work)
+            scene = manifest[name]
+            means, worsts = [], []
+            for i in range(options.repeats):
+                args = ["--fast-load"] + scene.get("args", [])
+                if "input" in scene:
+                    args += ["--input", str(HERE / "inputs" / scene["input"])]
+                log, _ = run_game(build, seed, work, f"{label}_{i}", args, max(SCENE_FRAMES, scene["frames"]), size, data=stress,
+                                  env={"DC_PERF_SCRIPTS": "1"})
+                check_device(log)
+                mean, worst = scripts_ms(log, work / "save" / f"{label}_{i}")
+                means.append(mean)
+                worsts.append(worst)
+                print(f"baseline: scripts in {name} mean {mean:.4f} ms, worst {worst:.4f} ms a tick", flush=True)
+            result["scripts"][name] = {"mean_ms": round(statistics.median(means), 4), "worst_ms": round(statistics.median(worsts), 4),
+                                       "runs": [round(m, 4) for m in means]}
     options.out.parent.mkdir(parents=True, exist_ok=True)
     options.out.write_text(json.dumps(result, indent=1) + "\n")
     print(f"baseline: written {options.out}")
@@ -182,6 +255,11 @@ def command_compare(options):
         old, new = before["scenes"].get(name, {}), after["scenes"].get(name, {})
         row(f"{name} mean", old.get("mean_ms"), new.get("mean_ms"), LIMITS["gpu_mean"], "ms", 3)
         row(f"{name} worst", old.get("worst_ms"), new.get("worst_ms"), LIMITS["gpu_worst"], "ms", 3)
+    print("scripts' time a tick with the stress pack, mean and worst")
+    for name in sorted(set(before.get("scripts", {})) | set(after.get("scripts", {}))):
+        old, new = before.get("scripts", {}).get(name, {}), after.get("scripts", {}).get(name, {})
+        row(f"scripts {name} mean", old.get("mean_ms"), new.get("mean_ms"), LIMITS["scripts_mean"], "ms", 4)
+        row(f"scripts {name} worst", old.get("worst_ms"), new.get("worst_ms"), LIMITS["scripts_worst"], "ms", 4)
     if missing:
         print(f"not measured this time: {', '.join(missing)}")
     if flagged:
@@ -202,7 +280,7 @@ def main():
     # A load is over in seconds, so a moment's other work on the machine moves it far more than a scene's hundreds of frames.
     run.add_argument("--load-repeats", type=int, default=5, help="runs of each load")
     run.add_argument("--size", default="1920x1080")
-    run.add_argument("--only", nargs="*", help="only these loads and scenes, by name")
+    run.add_argument("--only", nargs="*", help="only these loads and scenes, by name (scripts_<scene> for a scripts' run)")
     compare = commands.add_parser("compare", help="compare two baselines")
     compare.add_argument("before", type=Path)
     compare.add_argument("after", type=Path)

@@ -1,0 +1,19 @@
+{
+  "schema_version": 2,
+  "kind": "script_attach",
+  "id": "script_stress:dungeons",
+  "of": "dungeon",
+  "things": [
+    "vanilla:divine_beast_cave",
+    "vanilla:wise_owl_forest",
+    "vanilla:shipwreck",
+    "vanilla:sun_and_moon_temple",
+    "vanilla:moon_sea",
+    "vanilla:gallery_of_time",
+    "vanilla:demon_shaft"
+  ],
+  "script": "scripts/watcher.luau",
+  "properties": {
+    "weight": 2
+  }
+}

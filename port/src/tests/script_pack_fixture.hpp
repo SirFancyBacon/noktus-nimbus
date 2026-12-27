@@ -1,0 +1,172 @@
+#pragma once
+
+#include <filesystem>
+#include <format>
+#include <fstream>
+#include <string>
+#include <string_view>
+#include <system_error>
+#include <utility>
+#include <vector>
+
+#include "combat/hooks.hpp"
+#include "dialog/hooks.hpp"
+#include "dungeon/hooks.hpp"
+#include "enemies/hooks.hpp"
+#include "enemies/species.hpp"
+#include "fishing/framework.hpp"
+#include "fishing/hooks.hpp"
+#include "fishing/host.hpp"
+#include "item/hooks.hpp"
+#include "item/host.hpp"
+#include "itemdata.hpp"
+#include "platform/datapacks.hpp"
+#include "platform/mod_report.hpp"
+#include "quest/framework.hpp"
+#include "script/bridges.hpp"
+#include "script/host.hpp"
+#include "script/state.hpp"
+#include "shop/hooks.hpp"
+#include "tags/tags.hpp"
+#include "tests/data_fixture.hpp"
+#include "tests/stub_game.hpp"
+#include "town/hooks.hpp"
+#include "world/hooks.hpp"
+
+// A pack's scripts run as the game runs them, headless (script_fixtures_test.cpp, script_stress_test.cpp): the pack copied into a datapacks
+// folder of its own, its documents read and its scripts started on a save being played; and every hook and event a script takes part in
+// fired once, about things the packs attach scripts to.
+namespace dc::test {
+
+class ScriptPackRun {
+public:
+    // A turn long enough for every handler however slow the machine: a cut one would be an error, not what's tested.
+    static script::Limits Roomy() {
+        script::Limits roomy;
+        roomy.pack_ms = 60000.0;
+        roomy.total_ms = 60000.0;
+        roomy.start_ms = 60000.0;
+        roomy.hook_ms = 60000.0;
+        roomy.hook_tick_ms = 60000.0;
+        return roomy;
+    }
+
+    // The pack at pack, copied in as folder and loaded alone, its scripts started with limits; what they print is kept in printed.
+    ScriptPackRun(const char *name, const std::filesystem::path &pack, const std::string &folder, script::Limits limits)
+        : undo_(datafix::TempDir(name)) {
+        const std::filesystem::path &dir = undo_.dir;
+        namespace fs = std::filesystem;
+        fs::create_directories(dir / "datapacks");
+        fs::create_directories(dir / "data");
+        fs::copy(pack, dir / "datapacks" / folder, fs::copy_options::recursive);
+        std::ofstream(dir / "datapacks/datapacks.json") << std::format(R"({{"schema_version": 1, "load_order": ["{}"]}})", folder);
+        // Everything reported from here on is the pack's, its documents' readers included.
+        platform::mod_report::Clear();
+        platform::datapacks::Load(dir / "data", {});
+        item::Load();
+        tags::Load();
+        fishing::Load();
+
+        // A save being played, the player walking freely: every call can be made.
+        game.party = 2;
+        game.bag_room = 10;
+        game.lives[0] = {.hp = 40, .max_hp = 80, .water = 20.0, .max_water = 30.0};
+        game.lives[1] = {.hp = 30, .max_hp = 60, .water = 20.0, .max_water = 30.0};
+        quest::SetGame(&game);
+        script::LoadStateChunk(nullptr);
+        script::Load([this](std::string_view, std::string_view text) { printed.emplace_back(text); }, limits);
+    }
+
+    ScriptPackRun(const ScriptPackRun &) = delete;
+    ScriptPackRun &operator=(const ScriptPackRun &) = delete;
+
+    // What the scripts print, and the save being played: before undo_, so they outlive its Stop (the stopping handlers print).
+    std::vector<std::string> printed;
+    StubGame                 game;
+
+private:
+    // The folder and every global the run sets, undone as it goes: whole before the constructor's body, so a throw there (a pack
+    // that can't be copied or read) undoes them too.
+    struct Undo {
+        std::filesystem::path dir;
+
+        explicit Undo(std::filesystem::path made) : dir(std::move(made)) {}
+
+        ~Undo() {
+            script::Stop();
+            script::CloseStores();
+            quest::SetGame(nullptr);
+            platform::datapacks::Clear();
+            item::Load();
+            tags::Load();
+            fishing::Load();
+            platform::mod_report::Clear();
+            // A destructor mustn't throw: a folder that can't go (a file held open) is left.
+            std::error_code ignored;
+            std::filesystem::remove_all(dir, ignored);
+        }
+
+        Undo(const Undo &) = delete;
+        Undo &operator=(const Undo &) = delete;
+    };
+
+    Undo undo_;
+};
+
+// Every hook a script takes part in, every event before (the hooks' handlers) and after (what scripts hear), and the posts made from
+// the game's own code, about species, bread and fish, for the things the packs attach scripts to.
+inline void FireEveryHookAndEvent(int species, const fishing::Species *fish) {
+    combat::MonsterDamage damage{.species = species, .hp = 10, .max_hp = 20, .damage = 4.0f};
+    combat::MonsterDamageHook().Run(damage);
+    combat::PlayerDamage hurt{.hp = 30, .max_hp = 80, .damage = 5};
+    combat::PlayerDamageHook().Run(hurt);
+    combat::EnemyDrops drops{.species = species};
+    combat::EnemyDropsHook().Run(drops);
+    dialog::TalkLine line{.town = 0, .villager = 1};
+    dialog::TalkLineHook().Run(line);
+    dungeon::ChestFill chest{.dungeon = 1, .floor = 2};
+    dungeon::ChestFillHook().Run(chest);
+    dungeon::FloorGenerating generating{.dungeon = 1, .floor = 2, .seed = 99};
+    dungeon::FloorGeneratingHook().Run(generating);
+    item::ItemUseAmount amount{.item = game::ITEM_BREAD, .now = 10, .most = 80, .amount = 30};
+    item::ItemUseAmountHook().Run(amount);
+    shop::ShopPrice price{.item = game::ITEM_BREAD, .price = 30};
+    shop::ShopPriceHook().Run(price);
+
+    combat::MonsterKilled kill{.slot = 1, .character = 0, .weapon = -1, .species = species, .max_hp = 20};
+    combat::MonsterKilledHook().RunBefore(kill);
+    combat::MonsterKilledHook().RunAfter(kill);
+    enemies::EnemySpawn spawn{.dungeon = 1, .floor = 2, .source = enemies::SpawnSource::Floor, .species = species, .event_flag = -1, .max_hp = 20};
+    enemies::EnemySpawnHook().RunBefore(spawn);
+    enemies::EnemySpawnHook().RunAfter(spawn);
+    item::ItemPickup pickup{.source = item::PickupSource::Chest, .item = game::ITEM_BREAD};
+    item::ItemPickupHook().RunBefore(pickup);
+    item::ItemPickupHook().RunAfter(pickup);
+    item::ItemUse use{.item = game::ITEM_BREAD, .character = 0, .weapon = -1};
+    item::ItemUseHook().RunBefore(use);
+    item::ItemUseHook().RunAfter(use);
+    dialog::Talk talk{.town = 0, .villager = 1};
+    dialog::TalkHook().RunBefore(talk);
+    dialog::TalkHook().RunAfter(talk);
+    town::EventStart start{.map = 0, .program = 3, .villager = -1, .item = -1};
+    town::EventStartHook().RunBefore(start);
+    town::EventStartHook().RunAfter(start);
+    world::MapJumpRequest jump{.from = 0, .to = 1};
+    world::MapJumpHook().RunBefore(jump);
+    world::MapJumpHook().RunAfter(jump);
+    fishing::FishCatch caught{.species = fish, .size = 120};
+    fishing::CatchHook().RunBefore(caught);
+    fishing::CatchHook().RunAfter(caught);
+    fishing::LostHook().RunAfter({.species = fish});
+    dungeon::FloorGeneratedHook().RunAfter({.dungeon = 1, .floor = 2, .gate_key = -1});
+    script::PostSceneEntered(0, -1);
+    script::PostSceneEntered(200, 1);
+    script::PostFloorEntered(1, 2);
+    script::PostDayPassed(2);
+    script::PostSaveLoaded(1, false);
+    script::PostNewGame();
+    script::PostQuestStage("v1_scripted:quest", "next", "start", "start");
+    script::PostEnemyHit(1, species, 0, -1, 0, 5, 10, 20, false);
+}
+
+} // namespace dc::test

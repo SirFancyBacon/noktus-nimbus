@@ -318,12 +318,17 @@ which the script sees as running out of memory, and unless it catches that, its 
 reported.
 
 Each pack's script time goes into the log's hitch lines, where a tick takes the game longer than a tick:
-`hitch: frame 1545, a tick of 16.7 ms took the game 21.0 ms (...); of it scripts 3.2 (mypack 3.0, other 0.2)`.
+`hitch: frame 1545, a tick of 16.7 ms took the game 21.0 ms (...); of it scripts 3.2 (mypack 3.0, other 0.2)`. With
+`DC_PERF_SCRIPTS=1` the log has, every 300 ticks, all packs' scripts' time a tick together, its mean and worst, and of it the packs' turns, the
+hooks' handlers and the events' payloads made into tables:
+`perf scripts: 300 ticks, mean 0.0203 ms, worst 0.3075 ms; turns 0.0194/0.0779, hooks 0.0007/0.1905, posts 0.0002/0.0392 (mean/worst ms)`.
 
 The budget costs a script nothing while it lasts: a thread of the host's stops a script once its pack's time is up, so
 scripts run at the VM's full speed until then. A pack's turn with something to deliver costs about 1 µs of the game's
 time, and each handler about 0.3 µs more; a tick with packs' scripts but nothing to deliver, about 10 ns (a release build on
-the desktop, 2026-12-26).
+the desktop, 2026-12-26). The performance baseline's stress pack (`tools/harness/packs/script_stress`: every event heard twice, a handler
+on every hook, scripts attached to things of every kind, and steady work each tick) takes about 0.016 ms a tick on average, 0.3 ms at worst, as
+a scene begins (2026-12-27).
 
 ## Checking scripts in an editor
 

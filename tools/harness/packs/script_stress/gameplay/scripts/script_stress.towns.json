@@ -1,0 +1,17 @@
+{
+  "schema_version": 2,
+  "kind": "script_attach",
+  "id": "script_stress:towns",
+  "of": "town",
+  "things": [
+    "vanilla:norune",
+    "vanilla:matataki",
+    "vanilla:queens",
+    "vanilla:muska_lacka",
+    "vanilla:yellow_drops"
+  ],
+  "script": "scripts/watcher.luau",
+  "properties": {
+    "weight": 2
+  }
+}

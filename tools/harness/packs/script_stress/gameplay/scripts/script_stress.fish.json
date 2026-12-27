@@ -1,0 +1,30 @@
+{
+  "schema_version": 2,
+  "kind": "script_attach",
+  "id": "script_stress:fish",
+  "of": "fish",
+  "things": [
+    "vanilla:fish_0",
+    "vanilla:fish_1",
+    "vanilla:fish_2",
+    "vanilla:fish_3",
+    "vanilla:fish_4",
+    "vanilla:fish_5",
+    "vanilla:fish_6",
+    "vanilla:fish_7",
+    "vanilla:fish_8",
+    "vanilla:fish_9",
+    "vanilla:fish_10",
+    "vanilla:fish_11",
+    "vanilla:fish_12",
+    "vanilla:fish_13",
+    "vanilla:fish_14",
+    "vanilla:fish_15",
+    "vanilla:fish_16",
+    "vanilla:fish_17"
+  ],
+  "script": "scripts/watcher.luau",
+  "properties": {
+    "weight": 2
+  }
+}

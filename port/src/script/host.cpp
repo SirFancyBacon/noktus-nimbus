@@ -5,6 +5,8 @@
 #include <array>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
+#include <cstdlib>
 #include <deque>
 #include <exception>
 #include <format>
@@ -103,6 +105,95 @@ Event Catalogued(std::string_view name) {
 double Ms(Clock::duration duration) {
     return std::chrono::duration<double, std::milli>(duration).count();
 }
+
+/**
+ * DC_PERF_SCRIPTS=1: the scripts' time in play, a line on stderr every 300 ticks with a tick's mean and worst, and each part's: the packs'
+ * turns (Deliver), hook handlers (as the game decides) and posts (an event's payload made a table). A part inside another (a post from a
+ * call a script makes, a hook a turn reaches) counts as the outer one. The performance baseline reads it (tools/harness/baseline.py). Off,
+ * a span is one test of a flag.
+ */
+class PerfTrace {
+public:
+    enum Part : std::uint8_t {
+        Turns,
+        Hooks,
+        Posts,
+        PartCount,
+    };
+
+    static constexpr std::uint32_t kTicks = 300;
+
+    PerfTrace() {
+        const char *setting = std::getenv("DC_PERF_SCRIPTS");
+        on_ = setting != nullptr && std::string_view(setting) == "1";
+    }
+
+    [[nodiscard]] bool On() const { return on_; }
+
+    // One part's time, unless it's inside another.
+    class Span {
+    public:
+        Span(PerfTrace &trace, Part part) : trace_(trace.on_ ? &trace : nullptr), part_(part) {
+            if (trace_ != nullptr && trace_->depth_++ == 0) {
+                timed_ = true;
+                start_ = Clock::now();
+            }
+        }
+
+        ~Span() {
+            if (trace_ == nullptr) {
+                return;
+            }
+            if (timed_) {
+                trace_->tick_[part_] += Ms(Clock::now() - start_);
+            }
+            trace_->depth_--;
+        }
+
+        Span(const Span &) = delete;
+        Span &operator=(const Span &) = delete;
+
+    private:
+        PerfTrace        *trace_;
+        Part              part_;
+        bool              timed_ = false;
+        Clock::time_point start_{};
+    };
+
+    // The tick ends (Deliver's own span closed): its parts join the period's, and the period's line once it's 300 ticks.
+    void EndTick() {
+        double total = 0.0;
+        for (std::size_t part = 0; part < PartCount; part++) {
+            total += tick_[part];
+            sum_[part] += tick_[part];
+            worst_[part] = std::max(worst_[part], tick_[part]);
+            tick_[part] = 0.0;
+        }
+        sum_total_ += total;
+        worst_total_ = std::max(worst_total_, total);
+        if (++ticks_ < kTicks) {
+            return;
+        }
+        const double n = ticks_;
+        std::println(stderr, "perf scripts: {} ticks, mean {:.4f} ms, worst {:.4f} ms; turns {:.4f}/{:.4f}, hooks {:.4f}/{:.4f}, posts {:.4f}/{:.4f} (mean/worst ms)",
+                     ticks_, sum_total_ / n, worst_total_, sum_[Turns] / n, worst_[Turns], sum_[Hooks] / n, worst_[Hooks], sum_[Posts] / n, worst_[Posts]);
+        ticks_ = 0;
+        sum_total_ = 0.0;
+        worst_total_ = 0.0;
+        sum_ = {};
+        worst_ = {};
+    }
+
+private:
+    bool                          on_ = false;
+    std::uint32_t                 depth_ = 0;
+    std::uint32_t                 ticks_ = 0;
+    std::array<double, PartCount> tick_{};
+    std::array<double, PartCount> sum_{};
+    std::array<double, PartCount> worst_{};
+    double                        sum_total_ = 0.0;
+    double                        worst_total_ = 0.0;
+};
 
 // Where an error was raised, for saying it once: its message up to "<chunk>:<line>:", or the whole message where it names no line.
 std::string_view Site(std::string_view message) {
@@ -251,6 +342,7 @@ struct Host::Impl {
     Stop                                                    last_stop = Stop::None; // how the last Run's script was stopped, if it was
     std::string                                             last_error;             // and the error it raised, if it did
     std::set<std::string>                                   said;                   // the places errors were reported from, by pack
+    PerfTrace                                               perf;                   // DC_PERF_SCRIPTS
 
     Impl(Limits chosen, PrintSink sink) : limits(chosen), print(std::move(sink)), vm(chosen.total_bytes), watchdog(vm.State(), Interrupt) {
         lua_State *state = vm.State();
@@ -691,7 +783,8 @@ struct Host::Impl {
      * one stopped for its time changes nothing and counts as an overrun.
      */
     void RunHook(Pack &pack, int token, std::vector<hooks::ScriptValue> &values) {
-        const auto handler = std::ranges::find(pack.hook_handlers, token, &HookHandler::token);
+        const PerfTrace::Span span(perf, PerfTrace::Hooks);
+        const auto            handler = std::ranges::find(pack.hook_handlers, token, &HookHandler::token);
         if (handler == pack.hook_handlers.end() || !pack.on || running.pack != nullptr) {
             return;
         }
@@ -1231,6 +1324,7 @@ struct Host::Impl {
         if (listeners[static_cast<std::size_t>(event)] == 0) {
             return;
         }
+        const PerfTrace::Span span(perf, PerfTrace::Posts);
         // The payload is the game's, never refused for a script's memory: a framework may post while a script runs (a call it makes). The
         // limit and the stack come back as they were however this ends (an allocation failing throws).
         lua_State *state = vm.State();
@@ -1359,6 +1453,17 @@ struct Host::Impl {
         if (on == 0) {
             return;
         }
+        {
+            const PerfTrace::Span span(perf, PerfTrace::Turns);
+            Turns();
+        }
+        if (perf.On()) {
+            perf.EndTick();
+        }
+    }
+
+    // Deliver's turns: a tick passes, and each pack's turn while every pack's time this tick lasts.
+    void Turns() {
         ticks++;
         spent_ms = 0.0;
         for (const std::unique_ptr<Pack> &pack : packs) {

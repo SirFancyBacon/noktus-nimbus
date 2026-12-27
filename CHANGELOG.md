@@ -28,6 +28,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
   spawn, a pickup, a talk, a map change...) it can cancel it or change what it allows before it happens. docs/SCRIPTING.md, "Hooks".
 - Mods: scripts keep state in the save: each pack a store of its own (`game.save.get`, `set`, `migrate`), written as the game saves and
   read back as a save loads. docs/SCRIPTING.md, "State in saves".
+- Mods: `DC_PERF_SCRIPTS=1` puts the scripts' time a tick in the log every 300 ticks, its mean and worst, and of it the packs' own
+  turns, their hook handlers and the events' payloads. docs/SCRIPTING.md, "Time and memory".
 - Mods: docs/SCRIPT_API.md lists every call, event (with its payload) and hook scripts can use, and `tools/datapacks/noktus.d.luau`
   declares them for luau-lsp, so an editor checks a script as it's written. docs/SCRIPTING.md, "Checking scripts in an editor".
 - Mods: hooks, places where the game makes a decision and a pack takes part. The first is a hit's damage on a monster: a pack's rule can

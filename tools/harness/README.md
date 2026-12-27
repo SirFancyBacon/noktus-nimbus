@@ -103,6 +103,15 @@ Before each release, `baseline.py` measures how fast the game is on the owner's 
   the run.
 - **Where they go:** a baseline holds timings, the GPU's name and the commit, nothing of the disc, but it belongs to one machine: keep them
   beside the other runs (MoonSea), a folder per machine.
+- **Scripts:** three scenes (`norune_day`, `dungeon_wof`, `effect_swing`) are played again with the script stress pack on
+  (`packs/script_stress`, which hears every event, has a handler on every hook a script can, attaches scripts to things of every kind and
+  does steady work each tick, changing nothing), and the scripts' mean and worst time a tick read from their reports
+  (`DC_PERF_SCRIPTS=1`, every 300 ticks, the first too: a floor's making, its enemies and chests come as the scene begins). These
+  runs read the game's data from a folder of the run's own, holding links to the real data's files and a datapacks folder listing the
+  stress pack (the game's shipped default packs stay on, as in the other scenes), so the player's packs aren't loaded; links need
+  sdk.sh's Linux. A run stops where a pack's scripts don't start or the mod report has anything of the stress pack's. `compare` marks a mean more than 25 %
+  and 0.01 ms slower, a worst more than 50 % and 0.1 ms. A test (`ScriptStress`) runs the pack headless with nothing reported, so a
+  change to the API that breaks it shows before a baseline.
 - **Not timed:** a dungeon floor's load, which happens within its mode after the floor select, where the load trace doesn't reach; and the
   CPU's frame times, which the renderer reports only with a window.
 
