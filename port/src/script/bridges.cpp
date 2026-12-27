@@ -308,6 +308,7 @@ void Bridge(Host &host, Event event, bool listened) {
         case Event::QuestStageChanged:
         case Event::QuestStarted:
         case Event::EnemyHit:
+        case Event::PartyActiveChanged:
         case Event::Count:
             break;
     }
@@ -385,6 +386,17 @@ void PostEnemyHit(int slot, int species, int character, int weapon, int element,
                                   {.name = "hp", .value = std::int64_t{std::max(hp, 0)}},
                                   {.name = "max_hp", .value = std::int64_t{max_hp}},
                                   {.name = "critical", .value = critical},
+        });
+    });
+}
+
+void PostActiveChanged(int previous, int active, std::string_view source, std::string_view pack) {
+    Guarded(Event::PartyActiveChanged, [&] {
+        Post(Event::PartyActiveChanged, {
+                                            {.name = "previous", .value = Character(previous)                      },
+                                            {.name = "active",   .value = Character(active)                        },
+                                            {.name = "source",   .value = std::string(source)                      },
+                                            {.name = "pack",     .value = std::string(pack.empty() ? "none" : pack)},
         });
     });
 }

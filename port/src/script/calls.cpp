@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
 #include <format>
 #include <limits>
@@ -28,6 +29,8 @@ namespace dc::script {
 namespace {
 
 constexpr std::array<std::string_view, 6> kCharacters = {"toan", "xiao", "goro", "ruby", "ungaga", "osmond"};
+// The ailments by name, in quest::Ailment's order, as Jeffie's API names Dark Cloud's.
+constexpr std::array<std::string_view, quest::kAilments> kAilmentNames = {"freeze", "stamina", "poison", "curse", "goo"};
 // The wallet's most (CUserStatus's money, an unsigned 16 bits), and the most one call adds or spends, as Jeffie's API has it.
 constexpr int kMostMoney = 65535;
 constexpr int kMostMoneyCall = 32767;
@@ -249,6 +252,28 @@ int ItemsRemove(lua_State *thread) {
     return 1;
 }
 
+// A character's ailments by name, a new list on top of the stack.
+void PushAilments(lua_State *thread, int character) {
+    const int ailments = Game().Ailments(character);
+    lua_createtable(thread, std::popcount(static_cast<unsigned>(ailments)), 0);
+    int at = 1;
+    for (std::size_t ailment = 0; ailment < kAilmentNames.size(); ailment++) {
+        if ((ailments & (1 << ailment)) != 0) {
+            lua_pushlstring(thread, kAilmentNames[ailment].data(), kAilmentNames[ailment].size());
+            lua_rawseti(thread, -2, at++);
+        }
+    }
+}
+
+// The character a request's id names (toan to osmond), or -1.
+int CharacterId(lua_State *thread) {
+    lua_getfield(thread, 1, "id");
+    const char *name = lua_type(thread, -1) == LUA_TSTRING ? lua_tostring(thread, -1) : "";
+    const auto  at = std::ranges::find(kCharacters, std::string_view(name));
+    lua_pop(thread, 1);
+    return at != kCharacters.end() ? static_cast<int>(at - kCharacters.begin()) : -1;
+}
+
 int PartyList(lua_State *thread) {
     const int size = std::clamp(Game().PartySize(), 0, static_cast<int>(kCharacters.size()));
     lua_createtable(thread, size, 0);
@@ -271,14 +296,158 @@ int PartyActive(lua_State *thread) {
     return 1;
 }
 
+int PartySetActive(lua_State *thread) {
+    const int character = CharacterId(thread);
+    if (character < 0) {
+        return Fail(thread, "game.party.set_active: id is a character's, toan to osmond", "invalid_argument");
+    }
+    const std::string_view name = kCharacters[static_cast<std::size_t>(character)];
+    const int              previous = std::clamp(Game().ActiveCharacter(), 0, static_cast<int>(kCharacters.size()) - 1);
+    const quest::Switch    refusal = Game().SwitchRefusal(character);
+    if (refusal == quest::Switch::NotInDungeon) {
+        return Fail(thread, "game.party.set_active: characters are changed in a dungeon only", "failed");
+    }
+    if (character != previous) {
+        const char *refused = nullptr;
+        switch (refusal) {
+            case quest::Switch::Allowed:
+                break;
+            case quest::Switch::NotInDungeon:
+                refused = "characters are changed in a dungeon only";
+                break;
+            case quest::Switch::Busy:
+                refused = "the character being played is in the middle of an action";
+                break;
+            case quest::Switch::RestrictedZone:
+                refused = "the party can't be changed in this part of the floor";
+                break;
+            case quest::Switch::OsmondGround:
+                refused = "osmond can't be changed where he stands";
+                break;
+            case quest::Switch::NotInParty:
+                return Fail(thread, std::format("game.party.set_active: {} hasn't joined the party", name), "failed");
+            case quest::Switch::KnockedOut:
+                return Fail(thread, std::format("game.party.set_active: {} is knocked out", name), "failed");
+        }
+        if (refused != nullptr) {
+            return Fail(thread, std::format("game.party.set_active: {}", refused), "failed");
+        }
+    }
+    lua_createtable(thread, 0, 3); // before the change is asked, as the other calls
+    Game().AskSwitch(character, CallingPack(thread));
+    SetString(thread, "previous", kCharacters[static_cast<std::size_t>(previous)]);
+    SetString(thread, "active", name);
+    SetBool(thread, "changed", character != previous);
+    return 1;
+}
+
 int PlayerGet(lua_State *thread) {
     std::string message;
     const int   character = CharacterField(thread, "game.player.get", message);
     if (character < 0) {
         return Fail(thread, message, "invalid_argument");
     }
-    lua_createtable(thread, 0, 6);
+    lua_createtable(thread, 0, 7);
     FillLife(thread, character);
+    PushAilments(thread, character);
+    lua_setfield(thread, -2, "ailments");
+    return 1;
+}
+
+int PlayerStatusRemove(lua_State *thread) {
+    std::string message;
+    lua_getfield(thread, 1, "status");
+    const char *named = lua_type(thread, -1) == LUA_TSTRING ? lua_tostring(thread, -1) : "";
+    const auto  at = std::ranges::find(kAilmentNames, std::string_view(named));
+    lua_pop(thread, 1);
+    if (at == kAilmentNames.end()) {
+        return Fail(thread, "game.player.status_remove: status is one of freeze, stamina, poison, curse or goo", "invalid_argument");
+    }
+    const int character = CharacterField(thread, "game.player.status_remove", message);
+    if (character < 0) {
+        return Fail(thread, message, "invalid_argument");
+    }
+    if (Game().CharacterLife(character).hp <= 0) {
+        return Fail(thread, std::format("game.player.status_remove: {} is knocked out; reviving is the game's own", kCharacters[static_cast<std::size_t>(character)]),
+                    "failed");
+    }
+    lua_createtable(thread, 0, 6); // before the save changes, as the other calls
+    const bool removed = Game().CureAilment(character, static_cast<quest::Ailment>(at - kAilmentNames.begin()));
+    SetString(thread, "status", *at);
+    SetString(thread, "character", kCharacters[static_cast<std::size_t>(character)]);
+    SetNumber(thread, "character_id", character);
+    SetBool(thread, "removed", removed);
+    SetBool(thread, "active", false);
+    PushAilments(thread, character);
+    lua_setfield(thread, -2, "ailments");
+    return 1;
+}
+
+int PlayerThirstSet(lua_State *thread) {
+    std::string message;
+    lua_getfield(thread, 1, "water");
+    const bool sets = !lua_isnil(thread, -1);
+    lua_getfield(thread, 1, "restore");
+    const bool restores = !lua_isnil(thread, -1);
+    lua_pop(thread, 2);
+    if (sets == restores) {
+        return Fail(thread, "game.player.thirst_set takes exactly one of water or restore", "invalid_argument");
+    }
+    const char           *field = sets ? "water" : "restore";
+    std::optional<double> amount;
+    lua_getfield(thread, 1, field);
+    if (lua_type(thread, -1) == LUA_TNUMBER && std::abs(lua_tonumber(thread, -1)) <= kMostMoneyCall) {
+        amount = lua_tonumber(thread, -1);
+    }
+    lua_pop(thread, 1);
+    if (!amount) {
+        return Fail(thread, std::format("game.player.thirst_set: {} is a number from -32,767 to 32,767", field), "invalid_argument");
+    }
+    const int character = CharacterField(thread, "game.player.thirst_set", message);
+    if (character < 0) {
+        return Fail(thread, message, "invalid_argument");
+    }
+    const quest::Life life = Game().CharacterLife(character);
+    if (life.hp <= 0) {
+        return Fail(thread, std::format("game.player.thirst_set: {} is knocked out; reviving is the game's own", kCharacters[static_cast<std::size_t>(character)]),
+                    "failed");
+    }
+    lua_createtable(thread, 0, 8); // before the save changes, as the other calls
+    Game().SetCharacterWater(character, std::clamp(sets ? *amount : life.water + *amount, 0.0, life.max_water));
+    const quest::Life now = Game().CharacterLife(character);
+    SetString(thread, "character", kCharacters[static_cast<std::size_t>(character)]);
+    SetNumber(thread, "character_id", character);
+    SetNumber(thread, "previous_water", life.water);
+    SetNumber(thread, "water", now.water);
+    SetNumber(thread, "max_water", now.max_water);
+    SetBool(thread, "drained_out", now.water <= 0.0);
+    SetBool(thread, "dried_out", life.water > 0.0 && now.water <= 0.0);
+    SetBool(thread, "changed", now.water != life.water);
+    return 1;
+}
+
+int CharactersGet(lua_State *thread) {
+    const int character = CharacterId(thread);
+    if (character < 0) {
+        return Fail(thread, "game.characters.get: id is a playable character's, toan to osmond", "invalid_argument");
+    }
+    const quest::IGame *game = quest::Game();
+    const bool          playing = game != nullptr && game->InPlay();
+    lua_createtable(thread, 0, playing ? 11 : 3);
+    SetString(thread, "id", kCharacters[static_cast<std::size_t>(character)]);
+    SetString(thread, "kind", "playable");
+    SetNumber(thread, "character_id", character);
+    if (playing) {
+        const quest::Life life = game->CharacterLife(character);
+        SetBool(thread, "in_party", character < game->PartySize());
+        SetBool(thread, "active", character == game->ActiveCharacter());
+        SetNumber(thread, "hp", life.hp);
+        SetNumber(thread, "max_hp", life.max_hp);
+        SetNumber(thread, "water", life.water);
+        SetNumber(thread, "max_water", life.max_water);
+        PushAilments(thread, character);
+        lua_setfield(thread, -2, "ailments");
+    }
     return 1;
 }
 
@@ -846,7 +1015,16 @@ int WeaponsStatsSet(lua_State *thread) {
     return 1;
 }
 
-constexpr std::string_view kLife = "{character: string, character_id: number, hp: number, max_hp: number, water: number, max_water: number}";
+#define DC_AILMENT "(\"freeze\" | \"stamina\" | \"poison\" | \"curse\" | \"goo\")"
+constexpr std::string_view kLife =
+    "{character: string, character_id: number, hp: number, max_hp: number, water: number, max_water: number, ailments: {" DC_AILMENT "}}";
+constexpr std::string_view kStatusRemove = "{status: " DC_AILMENT ", character: string, character_id: number, removed: boolean, active: false, ailments: {" DC_AILMENT "}}";
+constexpr std::string_view kStatusRemoveTakes = "(request: {status: " DC_AILMENT ", character: string?})";
+constexpr std::string_view kThirst = "{character: string, character_id: number, previous_water: number, water: number, max_water: number, "
+                                     "drained_out: boolean, dried_out: boolean, changed: boolean}";
+constexpr std::string_view kCharacter = "{id: string, kind: \"playable\", character_id: number, in_party: boolean?, active: boolean?, hp: number?, "
+                                        "max_hp: number?, water: number?, max_water: number?, ailments: {" DC_AILMENT "}?}";
+#undef DC_AILMENT
 
 #define DC_WEAPON_ELEMENTS "{fire: number, ice: number, thunder: number, wind: number, holy: number}"
 #define DC_WEAPON_FAMILIES                                                                                                                     \
@@ -878,6 +1056,10 @@ const std::array kCalls = {
     Call{.domain = "party", .name = "list", .summary = "Who has joined the party, in the game's order, and who is being played.", .takes = "()", .returns = "{{id: string, character_id: number, active: boolean}}", .function = PartyList},
     Call{.domain = "party", .name = "active", .summary = "The character being played.", .takes = "()", .returns = "{id: string, character_id: number, active: true}", .function = PartyActive},
     Call{.domain = "player", .name = "get", .summary = "A character's life and water: the one being played, or one named.", .takes = "(request: {character: string?}?)", .returns = kLife, .function = PlayerGet, .args = Args::OptionalTable, .fields = "character"},
+    Call{.domain = "party", .name = "set_active", .summary = "Changes the character being played, in a dungeon, where the game's own change would let the player.", .takes = "(request: {id: string})", .returns = "{previous: string, active: string, changed: boolean}", .phase = Phase::Free, .permission = Permission::Write, .function = PartySetActive, .args = Args::Table, .fields = "id"},
+    Call{.domain = "player", .name = "status_remove", .summary = "Cures one of a character's ailments, as a cure item does.", .takes = kStatusRemoveTakes, .returns = kStatusRemove, .phase = Phase::Free, .permission = Permission::Write, .function = PlayerStatusRemove, .args = Args::Table, .fields = "status character"},
+    Call{.domain = "player", .name = "thirst_set", .summary = "Sets a character's water (water) or adds to it (restore; less with a negative amount), 0 to its most.", .takes = "(request: {water: number?, restore: number?, character: string?})", .returns = kThirst, .phase = Phase::Free, .permission = Permission::Write, .function = PlayerThirstSet, .args = Args::Table, .fields = "water restore character"},
+    Call{.domain = "characters", .name = "get", .summary = "A playable character by ID; with a save being played, whether they've joined, their life, water and ailments.", .takes = "(request: {id: string})", .returns = kCharacter, .phase = Phase::Any, .function = CharactersGet, .args = Args::Table, .fields = "id"},
     Call{.domain = "player", .name = "heal", .summary = "Heals a character who isn't knocked out by 1 to 32,767, up to their most.", .takes = "(request: {amount: number, character: string?})", .returns = "{character: string, character_id: number, hp: number, max_hp: number, water: number, max_water: number, healed: number}", .phase = Phase::Free, .permission = Permission::Write, .function = PlayerHeal, .args = Args::Table, .fields = "amount character"},
     Call{.domain = "player", .name = "set", .summary = "Sets one of a character's life (1 to its most) or water (0 to its most), at once.", .takes = "(request: {hp: number?, water: number?, character: string?})", .returns = "{character: string, character_id: number, hp: number, max_hp: number, water: number, max_water: number, previous_hp: number, "
                                                                                                                                                                                                                                 "previous_water: number, changed: boolean}",

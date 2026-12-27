@@ -33,5 +33,7 @@ void PostNewGame();
 void PostQuestStage(std::string_view quest, std::string_view stage, std::string_view previous, std::string_view first);
 /** game.enemy_hit: who hit as the kill hook gives them (character 0 to 5, -1 an item), the damage taken and the HP left. */
 void PostEnemyHit(int slot, int species, int character, int weapon, int element, int damage, int hp, int max_hp, bool critical);
+/** game.party.active_changed: characters 0 to 5; source player, knocked_out or script; pack whose call made a script's (empty: none). */
+void PostActiveChanged(int previous, int active, std::string_view source, std::string_view pack);
 
 } // namespace dc::script

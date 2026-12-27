@@ -7,11 +7,17 @@
 #include <fstream>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
+#include "btactstatus.hpp"
+#include "dngstatusdata.hpp"
+#include "dun/gameloop.hpp"
+#include "dungeon/party.hpp"
 #include "item/framework.hpp"
 #include "item/host.hpp"
 #include "itemdata.hpp"
+#include "main.hpp"
 #include "platform/mod_report.hpp"
 #include "quest/framework.hpp"
 #include "quest/host.hpp"
@@ -20,6 +26,7 @@
 #include "script/host.hpp"
 #include "tests/platform_fixture.hpp"
 #include "tests/stub_game.hpp"
+#include "userstatus.hpp"
 
 // The calls scripts make into the game (script/api.hpp, script/calls.cpp; docs/SCRIPTING.md, "Calls"), against a test's game.
 namespace dc::test {
@@ -360,6 +367,206 @@ TEST_F(ScriptCalls, WeaponsChangeOnlyWhileThePlayerWalksFreely) {
     EXPECT_TRUE(printed[1].ends_with("phase_violation"));
     EXPECT_EQ(printed[2], "1");
     EXPECT_EQ(game.weapons.size(), 1u);
+}
+
+TEST_F(ScriptCalls, AilmentsAreReadAndCuredAsACureItemDoes) {
+    game.ailments[0] = (1 << static_cast<int>(quest::Ailment::Poison)) | (1 << static_cast<int>(quest::Ailment::Curse));
+    Run(R"(
+        local p = game.player.get() print(#p.ailments, p.ailments[1], p.ailments[2])
+        local r = game.player.status_remove({status = "poison"}) print(r.status, r.character, r.character_id, r.removed, r.active, #r.ailments, r.ailments[1])
+        print(game.player.status_remove({status = "poison"}).removed)
+        print(game.player.status_remove({status = "stone"}))
+        print(game.player.status_remove({status = "goo", character = "xiao"}))
+        print(game.player.status_remove({status = "goo", character = "ruby"}))
+        print(#game.player.get({character = "goro"}).ailments)
+    )");
+    ASSERT_EQ(printed.size(), 7u);
+    EXPECT_EQ(printed[0], "2\tpoison\tcurse");
+    EXPECT_EQ(printed[1], "poison\ttoan\t0\ttrue\tfalse\t1\tcurse");
+    EXPECT_EQ(printed[2], "false") << "one not there is no failure";
+    EXPECT_EQ(printed[3], "nil\tgame.player.status_remove: status is one of freeze, stamina, poison, curse or goo\tinvalid_argument");
+    EXPECT_EQ(printed[4], "nil\tgame.player.status_remove: xiao is knocked out; reviving is the game's own\tfailed");
+    EXPECT_EQ(printed[5], "nil\tgame.player.status_remove: character is one in the party, toan to osmond, or \"active\"\tinvalid_argument");
+    EXPECT_EQ(printed[6], "0");
+    EXPECT_EQ(game.ailments[0], 1 << static_cast<int>(quest::Ailment::Curse));
+}
+
+TEST_F(ScriptCalls, WaterIsSetOrRestoredWithinTheGauge) {
+    Run(R"(
+        local a = game.player.thirst_set({restore = 25}) print(a.character, a.previous_water, a.water, a.max_water, a.changed, a.drained_out)
+        local b = game.player.thirst_set({water = -5}) print(b.water, b.drained_out, b.dried_out)
+        local c = game.player.thirst_set({restore = 2.5, character = "goro"}) print(c.character, c.water, c.dried_out)
+        print(game.player.thirst_set({water = 0}).changed)
+        print(game.player.thirst_set({water = 1, restore = 1}))
+        print(game.player.thirst_set({}))
+        print(game.player.thirst_set({restore = 40000}))
+        print(game.player.thirst_set({water = 0 / 0}))
+        print(game.player.thirst_set({water = 5, character = "xiao"}))
+    )");
+    ASSERT_EQ(printed.size(), 9u);
+    EXPECT_EQ(printed[0], "toan\t20\t30\t30\ttrue\tfalse") << "restored to the most";
+    EXPECT_EQ(printed[1], "0\ttrue\ttrue") << "a level below 0 is 0";
+    EXPECT_EQ(printed[2], "goro\t7.5\tfalse") << "fractions and all";
+    EXPECT_EQ(printed[3], "false");
+    EXPECT_EQ(printed[4], "nil\tgame.player.thirst_set takes exactly one of water or restore\tinvalid_argument");
+    EXPECT_EQ(printed[5], "nil\tgame.player.thirst_set takes exactly one of water or restore\tinvalid_argument");
+    EXPECT_EQ(printed[6], "nil\tgame.player.thirst_set: restore is a number from -32,767 to 32,767\tinvalid_argument");
+    EXPECT_EQ(printed[7], "nil\tgame.player.thirst_set: water is a number from -32,767 to 32,767\tinvalid_argument");
+    EXPECT_EQ(printed[8], "nil\tgame.player.thirst_set: xiao is knocked out; reviving is the game's own\tfailed");
+    EXPECT_DOUBLE_EQ(game.lives[2].water, 7.5);
+}
+
+TEST_F(ScriptCalls, APlayableCharacterIsReadByID) {
+    game.active = 2;
+    game.ailments[2] = 1 << static_cast<int>(quest::Ailment::Goo);
+    Run(R"(
+        local g = game.characters.get({id = "goro"}) print(g.id, g.kind, g.character_id, g.in_party, g.active, g.hp, g.max_hp, g.water, g.max_water, g.ailments[1])
+        local r = game.characters.get({id = "ruby"}) print(r.in_party, r.active)
+        print(game.characters.get({id = "max"}))
+        print(game.characters.get({}))
+    )");
+    ASSERT_EQ(printed.size(), 4u);
+    EXPECT_EQ(printed[0], "goro\tplayable\t2\ttrue\ttrue\t40\t90\t5\t30\tgoo");
+    EXPECT_EQ(printed[1], "false\tfalse");
+    EXPECT_EQ(printed[2], "nil\tgame.characters.get: id is a playable character's, toan to osmond\tinvalid_argument");
+    EXPECT_EQ(printed[3], "nil\tgame.characters.get: id is a playable character's, toan to osmond\tinvalid_argument");
+
+    game.in_play = false;
+    Run(R"(local t = game.characters.get({id = "toan"}) print(t.id, t.kind, t.character_id, t.in_party, t.hp, t.ailments))");
+    ASSERT_EQ(printed.size(), 1u);
+    EXPECT_EQ(printed[0], "toan\tplayable\t0\tnil\tnil\tnil") << "on the title, who they are only";
+}
+
+TEST_F(ScriptCalls, ThePlayedCharacterIsChangedWhereTheGameWouldLetThePlayer) {
+    Run(R"(
+        local s = game.party.set_active({id = "goro"}) print(s.previous, s.active, s.changed)
+        local same = game.party.set_active({id = "toan"}) print(same.previous, same.active, same.changed)
+        print(game.party.set_active({id = "xiao"}))
+        print(game.party.set_active({id = "ruby"}))
+        print(game.party.set_active({id = "max"}))
+        print(game.party.active().id)
+    )");
+    ASSERT_EQ(printed.size(), 6u);
+    EXPECT_EQ(printed[0], "toan\tgoro\ttrue");
+    EXPECT_EQ(printed[1], "toan\ttoan\tfalse");
+    EXPECT_EQ(printed[2], "nil\tgame.party.set_active: xiao is knocked out\tfailed");
+    EXPECT_EQ(printed[3], "nil\tgame.party.set_active: ruby hasn't joined the party\tfailed");
+    EXPECT_EQ(printed[4], "nil\tgame.party.set_active: id is a character's, toan to osmond\tinvalid_argument");
+    EXPECT_EQ(printed[5], "toan") << "the change is the game's to make, at its next frame of play";
+    ASSERT_EQ(game.asked.size(), 2u);
+    EXPECT_EQ(game.asked[0].first, 2);
+    EXPECT_EQ(game.asked[1].first, 0) << "asking for the character being played calls a change off";
+    EXPECT_FALSE(game.asked[0].second.empty()) << "the pack whose call asked";
+    EXPECT_EQ(game.asked[0].second, game.asked[1].second);
+
+    const std::pair<quest::Switch, std::string_view> refusals[] = {
+        {quest::Switch::NotInDungeon,   "characters are changed in a dungeon only"                },
+        {quest::Switch::Busy,           "the character being played is in the middle of an action"},
+        {quest::Switch::RestrictedZone, "the party can't be changed in this part of the floor"    },
+        {quest::Switch::OsmondGround,   "osmond can't be changed where he stands"                 },
+    };
+    for (const auto &[refusal, message] : refusals) {
+        game.refusal = refusal;
+        Run(R"(print(game.party.set_active({id = "goro"})))");
+        ASSERT_EQ(printed.size(), 1u);
+        EXPECT_EQ(printed[0], std::format("nil\tgame.party.set_active: {}\tfailed", message));
+    }
+    EXPECT_EQ(game.asked.size(), 2u) << "nothing asked where the game refuses";
+    game.refusal = quest::Switch::NotInDungeon;
+    Run(R"(print(game.party.set_active({id = "toan"})))");
+    ASSERT_EQ(printed.size(), 1u);
+    EXPECT_EQ(printed[0], "nil\tgame.party.set_active: characters are changed in a dungeon only\tfailed") << "even the one being played";
+
+    game.refusal = quest::Switch::Allowed;
+    game.free_play = false;
+    Run(R"(
+        print(game.party.set_active({id = "goro"}))
+        print(game.player.status_remove({status = "curse"}))
+        print(game.player.thirst_set({water = 3}))
+        print(game.characters.get({id = "toan"}).hp)
+    )");
+    ASSERT_EQ(printed.size(), 4u);
+    EXPECT_TRUE(printed[0].ends_with("phase_violation"));
+    EXPECT_TRUE(printed[1].ends_with("phase_violation"));
+    EXPECT_TRUE(printed[2].ends_with("phase_violation"));
+    EXPECT_EQ(printed[3], "50");
+}
+
+// The save's own game: an ailment cured as a cure item cures it, the freeze and stamina timer stopped where neither is left; and a
+// change of character refused as the quick change refuses it.
+TEST(ScriptCallsSave, TheSavesAilmentsAreCuredAndAChangeRefusedAsTheGameDoes) {
+    quest::QuestHostSetup();
+    alignas(64) static game::CSaveData save;
+    save = {};
+    game::SaveData = &save;
+    const int saved_mode = game::mode;
+    const int saved_task = game::gameTask;
+
+    const struct Reset {
+        int mode;
+        int task;
+
+        ~Reset() {
+            game::SaveData = nullptr;
+            game::UserStatus = nullptr;
+            game::mode = mode;
+            game::gameTask = task;
+            game::BtActStatus = {};
+        }
+    } reset{saved_mode, saved_task};
+
+    game::CDngStatusData &status = *save.GetDngStatus();
+    quest::IGame         &real = *quest::Game();
+    status.party_size = 3;
+    for (int chara = 0; chara < 6; chara++) {
+        status.hp[chara] = 50;
+        status.max_hp[chara] = 50;
+    }
+
+    status.ailments[0] = game::AILMENT_FREEZE | game::AILMENT_CURSE;
+    status.ailment_frames[0] = 200;
+    EXPECT_EQ(real.Ailments(0), (1 << static_cast<int>(quest::Ailment::Freeze)) | (1 << static_cast<int>(quest::Ailment::Curse)));
+    EXPECT_FALSE(real.CureAilment(0, quest::Ailment::Poison));
+    EXPECT_EQ(status.ailment_frames[0], 200);
+    EXPECT_TRUE(real.CureAilment(0, quest::Ailment::Freeze));
+    EXPECT_EQ(status.ailments[0], game::AILMENT_CURSE);
+    EXPECT_EQ(status.ailment_frames[0], 0) << "no timed ailment left";
+    status.ailments[1] = game::AILMENT_STAMINA | game::AILMENT_POISON;
+    status.ailment_frames[1] = 900;
+    EXPECT_TRUE(real.CureAilment(1, quest::Ailment::Poison));
+    EXPECT_EQ(status.ailment_frames[1], 900) << "the Stamina Drink's time runs on";
+
+    EXPECT_EQ(real.SwitchRefusal(1), quest::Switch::NotInDungeon);
+    game::mode = game::GAME_MODE_DUNGEON;
+    game::UserStatus = &status;
+    game::gameTask = game::GAME_TASK_PLAY;
+    status.cur_chara = 0;
+    status.res_limit_zone_current = game::RES_LIMIT_ZONE_NONE;
+    EXPECT_EQ(real.SwitchRefusal(1), quest::Switch::Allowed);
+    EXPECT_EQ(real.SwitchRefusal(3), quest::Switch::NotInParty);
+    status.hp[2] = 0;
+    EXPECT_EQ(real.SwitchRefusal(2), quest::Switch::KnockedOut);
+    status.hp[2] = 50;
+    status.ailments[2] = game::AILMENT_KNOCKED_OUT;
+    EXPECT_EQ(real.SwitchRefusal(2), quest::Switch::KnockedOut);
+    game::BtActStatus.action_on = 1;
+    EXPECT_EQ(real.SwitchRefusal(1), quest::Switch::Busy);
+    game::BtActStatus.action_on = 0;
+    game::gameTask = game::GAME_TASK_CHARA_CHANGED;
+    EXPECT_EQ(real.SwitchRefusal(1), quest::Switch::Busy);
+    game::gameTask = game::GAME_TASK_PLAY;
+    status.res_limit_zone_current = 2;
+    EXPECT_EQ(real.SwitchRefusal(1), quest::Switch::RestrictedZone);
+
+    // Refused when the frame comes, a change asked is dropped, not kept for later.
+    real.AskSwitch(1, "test");
+    EXPECT_FALSE(dungeon::MakeAskedSwitch());
+    status.res_limit_zone_current = game::RES_LIMIT_ZONE_NONE;
+    EXPECT_FALSE(dungeon::MakeAskedSwitch()) << "asked once";
+    status.cur_chara = game::CHARA_OSMOND;
+    status.party_size = 6;
+    game::BtActStatus.ground_kind = 10;
+    EXPECT_EQ(real.SwitchRefusal(1), quest::Switch::OsmondGround);
 }
 
 // The save's own game (quest/host.cpp): a weapon given as a treasure box gives it, and a copy set within retail's caps.

@@ -15,7 +15,7 @@ local events = {
     "game.runtime.started", "game.enemy_defeated", "game.enemy_spawned", "game.item_picked_up", "game.chest.opened", "game.item_used",
     "game.npc.talk", "game.town.event_started", "game.dungeon.generated", "game.fishing.caught", "game.fishing.lost", "game.scene.left",
     "game.scene.entered", "game.dungeon.floor_entered", "game.time.day_passed", "game.save.loaded", "game.session.new_game",
-    "game.quest.stage_changed", "game.quest.started", "game.enemy_hit",
+    "game.quest.stage_changed", "game.quest.started", "game.enemy_hit", "game.party.active_changed",
 }
 for _, name in events do
     -- Two subscriptions each, as two features of one pack would have.

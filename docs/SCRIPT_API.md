@@ -32,7 +32,11 @@ An editor with luau-lsp checks scripts against the same declarations: tools/data
 | `items.remove` | `(request: {id: string, count: number?})` | `{id: string, requested: number, removed: number, remaining: number}` | `free` | Takes up to 1 to 999 of a bag item the player carries. |
 | `party.list` | `()` | `{{id: string, character_id: number, active: boolean}}` | `play` | Who has joined the party, in the game's order, and who is being played. |
 | `party.active` | `()` | `{id: string, character_id: number, active: true}` | `play` | The character being played. |
-| `player.get` | `(request: {character: string?}?)` | `{character: string, character_id: number, hp: number, max_hp: number, water: number, max_water: number}` | `play` | A character's life and water: the one being played, or one named. |
+| `player.get` | `(request: {character: string?}?)` | `{character: string, character_id: number, hp: number, max_hp: number, water: number, max_water: number, ailments: {("freeze" \| "stamina" \| "poison" \| "curse" \| "goo")}}` | `play` | A character's life and water: the one being played, or one named. |
+| `party.set_active` | `(request: {id: string})` | `{previous: string, active: string, changed: boolean}` | `free` | Changes the character being played, in a dungeon, where the game's own change would let the player. |
+| `player.status_remove` | `(request: {status: ("freeze" \| "stamina" \| "poison" \| "curse" \| "goo"), character: string?})` | `{status: ("freeze" \| "stamina" \| "poison" \| "curse" \| "goo"), character: string, character_id: number, removed: boolean, active: false, ailments: {("freeze" \| "stamina" \| "poison" \| "curse" \| "goo")}}` | `free` | Cures one of a character's ailments, as a cure item does. |
+| `player.thirst_set` | `(request: {water: number?, restore: number?, character: string?})` | `{character: string, character_id: number, previous_water: number, water: number, max_water: number, drained_out: boolean, dried_out: boolean, changed: boolean}` | `free` | Sets a character's water (water) or adds to it (restore; less with a negative amount), 0 to its most. |
+| `characters.get` | `(request: {id: string})` | `{id: string, kind: "playable", character_id: number, in_party: boolean?, active: boolean?, hp: number?, max_hp: number?, water: number?, max_water: number?, ailments: {("freeze" \| "stamina" \| "poison" \| "curse" \| "goo")}?}` | `any` | A playable character by ID; with a save being played, whether they've joined, their life, water and ailments. |
 | `player.heal` | `(request: {amount: number, character: string?})` | `{character: string, character_id: number, hp: number, max_hp: number, water: number, max_water: number, healed: number}` | `free` | Heals a character who isn't knocked out by 1 to 32,767, up to their most. |
 | `player.set` | `(request: {hp: number?, water: number?, character: string?})` | `{character: string, character_id: number, hp: number, max_hp: number, water: number, max_water: number, previous_hp: number, previous_water: number, changed: boolean}` | `free` | Sets one of a character's life (1 to its most) or water (0 to its most), at once. |
 | `world.get` | `()` | `{context: "town" \| "dungeon", dungeon: string?, floor: number?}` | `play` | Where the player is: a town, or a dungeon (by its ID) and floor. |
@@ -81,6 +85,7 @@ An editor with luau-lsp checks scripts against the same declarations: tools/data
 | `game.quest.stage_changed` |  | `{id: string, stage: string, previous: string, frame: number}` | A quest document's stage was set. |
 | `game.quest.started` | `quests.started` | `{id: string, stage: string, previous: string, frame: number}` | A quest left its first stage. |
 | `game.enemy_hit` |  | `{slot: number, species: string, character: string, weapon: string, element: string, damage: number, hp: number, max_hp: number, critical: boolean, frame: number}` | A monster was hit for damage. |
+| `game.party.active_changed` |  | `{previous: string, active: string, source: string, pack: string, frame: number}` | The character being played changed: the player's change, the one a knock-out makes, a script's. |
 
 ## Attached scripts' handlers
 

@@ -33,6 +33,7 @@ attached villager decide_talk
 attached villager decide_talk_line
 attached villager on_event_started
 attached villager on_talk
+call characters.get
 call economy.add
 call economy.get
 call economy.spend
@@ -45,9 +46,12 @@ call items.give
 call items.remove
 call party.active
 call party.list
+call party.set_active
 call player.get
 call player.heal
 call player.set
+call player.status_remove
+call player.thirst_set
 call runtime.wait
 call save.get
 call save.migrate
@@ -79,6 +83,7 @@ event game.fishing.lost
 event game.item_picked_up
 event game.item_used
 event game.npc.talk
+event game.party.active_changed
 event game.quest.stage_changed
 event game.quest.started
 event game.runtime.started

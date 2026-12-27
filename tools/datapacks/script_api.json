@@ -116,9 +116,41 @@
       "name": "player.get",
       "permission": "game.read",
       "phase": "play",
-      "returns": "{character: string, character_id: number, hp: number, max_hp: number, water: number, max_water: number}",
+      "returns": "{character: string, character_id: number, hp: number, max_hp: number, water: number, max_water: number, ailments: {(\"freeze\" | \"stamina\" | \"poison\" | \"curse\" | \"goo\")}}",
       "summary": "A character's life and water: the one being played, or one named.",
       "takes": "(request: {character: string?}?)"
+    },
+    {
+      "name": "party.set_active",
+      "permission": "game.write",
+      "phase": "free",
+      "returns": "{previous: string, active: string, changed: boolean}",
+      "summary": "Changes the character being played, in a dungeon, where the game's own change would let the player.",
+      "takes": "(request: {id: string})"
+    },
+    {
+      "name": "player.status_remove",
+      "permission": "game.write",
+      "phase": "free",
+      "returns": "{status: (\"freeze\" | \"stamina\" | \"poison\" | \"curse\" | \"goo\"), character: string, character_id: number, removed: boolean, active: false, ailments: {(\"freeze\" | \"stamina\" | \"poison\" | \"curse\" | \"goo\")}}",
+      "summary": "Cures one of a character's ailments, as a cure item does.",
+      "takes": "(request: {status: (\"freeze\" | \"stamina\" | \"poison\" | \"curse\" | \"goo\"), character: string?})"
+    },
+    {
+      "name": "player.thirst_set",
+      "permission": "game.write",
+      "phase": "free",
+      "returns": "{character: string, character_id: number, previous_water: number, water: number, max_water: number, drained_out: boolean, dried_out: boolean, changed: boolean}",
+      "summary": "Sets a character's water (water) or adds to it (restore; less with a negative amount), 0 to its most.",
+      "takes": "(request: {water: number?, restore: number?, character: string?})"
+    },
+    {
+      "name": "characters.get",
+      "permission": "game.read",
+      "phase": "any",
+      "returns": "{id: string, kind: \"playable\", character_id: number, in_party: boolean?, active: boolean?, hp: number?, max_hp: number?, water: number?, max_water: number?, ailments: {(\"freeze\" | \"stamina\" | \"poison\" | \"curse\" | \"goo\")}?}",
+      "summary": "A playable character by ID; with a save being played, whether they've joined, their life, water and ailments.",
+      "takes": "(request: {id: string})"
     },
     {
       "name": "player.heal",
@@ -535,6 +567,12 @@
       "name": "game.enemy_hit",
       "payload": "{slot: number, species: string, character: string, weapon: string, element: string, damage: number, hp: number, max_hp: number, critical: boolean, frame: number}",
       "summary": "A monster was hit for damage."
+    },
+    {
+      "alias": "",
+      "name": "game.party.active_changed",
+      "payload": "{previous: string, active: string, source: string, pack: string, frame: number}",
+      "summary": "The character being played changed: the player's change, the one a knock-out makes, a script's."
     }
   ],
   "handlers": [

@@ -14,6 +14,7 @@
 #include "combat/hooks.hpp"
 #include "dialog/hooks.hpp"
 #include "dungeon/hooks.hpp"
+#include "dungeon/party.hpp"
 #include "enemies/hooks.hpp"
 #include "fishing/hooks.hpp"
 #include "item/hooks.hpp"
@@ -189,8 +190,8 @@ TEST_F(ScriptEvents, EveryHookEventHasItsBridge) {
         {Event::FishingLost,      [] { return fishing::LostHook().Active(); }          },
         {Event::SceneLeft,        [] { return world::MapJumpHook().Active(); }         },
     };
-    // Every event but the runtime's two and the eight the game posts where it does them.
-    ASSERT_EQ(bridged.size(), static_cast<std::size_t>(Event::Count) - 2 - 8);
+    // Every event but the runtime's two and the nine the game posts where it does them.
+    ASSERT_EQ(bridged.size(), static_cast<std::size_t>(Event::Count) - 2 - 9);
     for (const Bridged &each : bridged) {
         ASSERT_FALSE(each.active()) << script::Events()[static_cast<std::size_t>(each.event)].name;
         script::Bridge(host, each.event, true);
@@ -244,6 +245,7 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
         show("game.quest.stage_changed", {"id", "stage", "previous"})
         show("quests.started", {"id", "stage", "previous"})
         show("game.enemy_hit", {"slot", "species", "character", "weapon", "element", "damage", "hp", "max_hp", "critical"})
+        show("game.party.active_changed", {"previous", "active", "source", "pack"})
     )";
     platform::datapacks::Load(dir / "data", {});
     script::Load([&printed](std::string_view, std::string_view text) { printed.emplace_back(text); }, RoomyLimits());
@@ -259,6 +261,10 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
     script::PostQuestStage("test:hunt", "done", "hunting", "start");
     script::PostQuestStage("test:hunt", "done", "done", "start");
     script::PostEnemyHit(3, -1, 4, -1, 2, 25, -5, 60, true);
+    dungeon::SwitchMade(0, 2, false);
+    dungeon::SwitchMade(2, 1, true);
+    dungeon::SwitchMade(1, 1, false);
+    script::PostActiveChanged(1, 5, "script", "watch");
     script::Deliver();
     EXPECT_EQ(printed, (std::vector<std::string>{
                            "game.scene.entered 0 town vanilla:norune none",
@@ -271,6 +277,9 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
                            "quests.started test:hunt hunting start",
                            "game.quest.stage_changed test:hunt done hunting",
                            "game.enemy_hit 3 none ungaga none thunder 25 0 60 true",
+                           "game.party.active_changed toan goro player none",
+                           "game.party.active_changed goro xiao knocked_out none",
+                           "game.party.active_changed xiao osmond script watch",
                        }))
         << "a stage set to the one it was at is no change";
 }
@@ -356,6 +365,7 @@ TEST(ScriptGameEvents, EveryPayloadIsItsDeclaration) {
     script::PostNewGame();
     script::PostQuestStage("test:q", "next", "start", "start");
     script::PostEnemyHit(1, -1, 0, -1, 0, 5, 10, 20, false);
+    script::PostActiveChanged(0, 1, "player", "");
     script::Deliver();
     script::Stop();
 

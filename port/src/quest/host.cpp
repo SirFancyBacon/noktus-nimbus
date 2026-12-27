@@ -17,6 +17,7 @@
 #include "dialog/npc.hpp"
 #include "dngstatusdata.hpp"
 #include "dun/gameloop.hpp"
+#include "dungeon/party.hpp"
 #include "ebattle.hpp"
 #include "edit.hpp"
 #include "edit_in.hpp"
@@ -60,6 +61,23 @@ constexpr int         kMostMoney = 0xFFFF;
 
 // The party's characters, Toan to Osmond.
 constexpr int kCharacters = 6;
+
+// An ailment's bit of CUserStatus::ailments.
+int AilmentBit(Ailment ailment) {
+    switch (ailment) {
+        case Ailment::Freeze:
+            return AILMENT_FREEZE;
+        case Ailment::Stamina:
+            return AILMENT_STAMINA;
+        case Ailment::Poison:
+            return AILMENT_POISON;
+        case Ailment::Curse:
+            return AILMENT_CURSE;
+        case Ailment::Goo:
+            return AILMENT_GOO;
+    }
+    return 0;
+}
 
 // Whether a character's life is 0 or headed there.
 bool Dying(const CDngStatusData &status, int character) {
@@ -358,6 +376,40 @@ public:
             status->water_now[character] = static_cast<float>(std::clamp(water, 0.0, static_cast<double>(status->water_max[character])));
         }
     }
+
+    [[nodiscard]] int Ailments(int character) const override {
+        const CDngStatusData *status = Status();
+        if (status == nullptr || character < 0 || character >= kCharacters) {
+            return 0;
+        }
+        int ailments = 0;
+        for (int ailment = 0; ailment < kAilments; ailment++) {
+            if ((status->ailments[character] & AilmentBit(static_cast<Ailment>(ailment))) != 0) {
+                ailments |= 1 << ailment;
+            }
+        }
+        return ailments;
+    }
+
+    // As the item menu's cures clear one (UseItem), and the freeze and stamina timer stopped where neither is left, which ticks only
+    // under one of them and clears every ailment as it ends.
+    bool CureAilment(int character, Ailment ailment) override {
+        CDngStatusData *status = Status();
+        if (status == nullptr || character < 0 || character >= kCharacters || (status->ailments[character] & AilmentBit(ailment)) == 0) {
+            return false;
+        }
+        status->ailments[character] &= ~AilmentBit(ailment);
+        if ((status->ailments[character] & (AILMENT_FREEZE | AILMENT_STAMINA)) == 0) {
+            status->ailment_frames[character] = 0;
+        }
+        return true;
+    }
+
+    [[nodiscard]] Switch SwitchRefusal(int character) const override {
+        return SaveData != nullptr ? dungeon::SwitchRefusal(character) : Switch::NotInDungeon;
+    }
+
+    void AskSwitch(int character, std::string_view pack) override { dungeon::AskSwitch(character, pack); }
 
     [[nodiscard]] std::optional<WeaponCopy> Weapon(int character, int slot) const override {
         WEAPON_HAVE *held = Held(character, slot);

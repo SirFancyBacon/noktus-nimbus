@@ -41,14 +41,15 @@ enum class Event : std::uint8_t {
     FishingLost,      /**< game.fishing.lost: a fish got away (vanilla:fishing.lost). */
     SceneLeft,        /**< game.scene.left: the game moving to another map, the old area gone (vanilla:world.map_jump's). */
     // Posted where the game does it (script/bridges.hpp's Post functions), not from a hook.
-    SceneEntered,      /**< game.scene.entered: a town or a dungeon loaded and handed to the player. */
-    FloorEntered,      /**< game.dungeon.floor_entered: a dungeon floor begun. */
-    DayPassed,         /**< game.time.day_passed: the save's day counted on. */
-    SaveLoaded,        /**< game.save.loaded: a save read. */
-    NewGame,           /**< game.session.new_game: a new game begun. */
-    QuestStageChanged, /**< game.quest.stage_changed: a quest document's stage set. */
-    QuestStarted,      /**< game.quest.started: a quest left its first stage. */
-    EnemyHit,          /**< game.enemy_hit: a monster hit for damage. */
+    SceneEntered,       /**< game.scene.entered: a town or a dungeon loaded and handed to the player. */
+    FloorEntered,       /**< game.dungeon.floor_entered: a dungeon floor begun. */
+    DayPassed,          /**< game.time.day_passed: the save's day counted on. */
+    SaveLoaded,         /**< game.save.loaded: a save read. */
+    NewGame,            /**< game.session.new_game: a new game begun. */
+    QuestStageChanged,  /**< game.quest.stage_changed: a quest document's stage set. */
+    QuestStarted,       /**< game.quest.started: a quest left its first stage. */
+    EnemyHit,           /**< game.enemy_hit: a monster hit for damage. */
+    PartyActiveChanged, /**< game.party.active_changed: the character being played changed. */
     Count,
 };
 

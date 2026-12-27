@@ -5,6 +5,9 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
 
 #include "item/host.hpp"
 #include "quest/framework.hpp"
@@ -21,22 +24,42 @@ public:
     int                dungeon = -1; /**< The dungeon the player is in; -1 none. */
     int                floor = -1;   /**< Its floor, counted from 1; -1 none. */
     // What scripts' calls read and change (script_calls_test.cpp).
-    bool                             in_play = true;
-    bool                             free_play = true;
-    int                              active = 0;
-    std::array<quest::Life, 6>       lives{};
-    int                              money = 0;
-    std::map<int, bool>              game_flags;
-    std::map<int, int>               game_numbers;
-    std::map<int, bool>              map_flags;    // by map * kMapFlags + flag
-    int                              bag_room = 0; // items GiveItem may still put in
-    std::map<int, quest::WeaponCopy> weapons;      // by character * kWeaponSlots + slot
+    bool                                     in_play = true;
+    bool                                     free_play = true;
+    int                                      active = 0;
+    std::array<quest::Life, 6>               lives{};
+    int                                      money = 0;
+    std::map<int, bool>                      game_flags;
+    std::map<int, int>                       game_numbers;
+    std::map<int, bool>                      map_flags;    // by map * kMapFlags + flag
+    int                                      bag_room = 0; // items GiveItem may still put in
+    std::map<int, quest::WeaponCopy>         weapons;      // by character * kWeaponSlots + slot
+    std::array<int, 6>                       ailments{};   // bits 1 << quest::Ailment
+    quest::Switch                            refusal = quest::Switch::Allowed;
+    std::vector<std::pair<int, std::string>> asked; // AskSwitch's, in order
 
     [[nodiscard]] bool InPlay() const override { return in_play; }
 
     [[nodiscard]] bool FreePlay() const override { return in_play && free_play; }
 
     [[nodiscard]] int ActiveCharacter() const override { return active; }
+
+    [[nodiscard]] int Ailments(int character) const override { return ailments.at(static_cast<std::size_t>(character)); }
+
+    bool CureAilment(int character, quest::Ailment ailment) override {
+        int       &held = ailments.at(static_cast<std::size_t>(character));
+        const int  bit = 1 << static_cast<int>(ailment);
+        const bool had = (held & bit) != 0;
+        held &= ~bit;
+        return had;
+    }
+
+    [[nodiscard]] quest::Switch SwitchRefusal(int character) const override {
+        return character >= party ? quest::Switch::NotInParty : lives.at(static_cast<std::size_t>(character)).hp <= 0 ? quest::Switch::KnockedOut
+                                                                                                                      : refusal;
+    }
+
+    void AskSwitch(int character, std::string_view pack) override { asked.emplace_back(character, std::string(pack)); }
 
     [[nodiscard]] quest::Life CharacterLife(int character) const override { return lives.at(static_cast<std::size_t>(character)); }
 

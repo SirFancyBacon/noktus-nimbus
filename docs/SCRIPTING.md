@@ -62,6 +62,7 @@ doesn't run.
 | `game.quest.stage_changed` | `id` (the quest's), `stage`, `previous` | a quest document's stage set to another, by its steps or rules (docs/QUEST_FRAMEWORK.md) |
 | `game.quest.started` | as `game.quest.stage_changed` | a quest leaving its first stage; Jeffie's `quests.started` subscribes to it too |
 | `game.enemy_hit` | `slot`, `species`, `character`, `weapon`, `element`, `damage` (as taken), `hp` (left, 0 at a killing blow), `max_hp`, `critical` (the Critical ability's blow) | a monster hit for damage, before a kill is decided: a kill a hook's handler cancels leaves it the HP the handler gave (docs/HOOKS.md, `combat.monster_killed`); not its poison |
+| `game.party.active_changed` | `previous`, `active` (`toan` to `osmond`), `source` (`player`: the party ring or the menu; `knocked_out`: the change a knock-out makes; `script`: `party.set_active`), `pack` (the pack whose call it was, else `none`) | the character being played changed, as the game shows it (the change's flash) |
 
 Things are named by their IDs (`vanilla:bread`, `vanilla:norune`, a species' ID), as documents name them. Every event but the
 runtime's two also carries `frame`. From `game.enemy_defeated` to `game.scene.left` they come from the game's hooks
@@ -80,7 +81,7 @@ Calls are made as `game.<domain>.<name>(...)`, most with one table of named fiel
 named by their IDs, as documents name them: an item as `vanilla:bread` or a pack's own, a dungeon as
 `vanilla:divine_beast_cave`, a character as `toan` to `osmond`.
 
-Every call but `session.get`, `weapons.get`, `save.get`, `save.version` and the runtime's needs a save being played, in a town or a dungeon: as
+Every call but `session.get`, `weapons.get`, `characters.get`, `save.get`, `save.version` and the runtime's needs a save being played, in a town or a dungeon: as
 the game starts (a main script's first run) and on the title it returns `nil, message, "phase_violation"` (the store calls count
 a save from the moment it loads: "State in saves"). A call that changes the save needs more: the
 player walking freely, with no menu, talk, event, fishing or game over in progress, as the game's own code partway through one
@@ -98,9 +99,13 @@ try again. Calls change the save as a quest's steps do, through the same code (d
 | `items.remove({id, count})` | takes up to `count` of a bag item the player carries: `{id, requested, removed, remaining}` |
 | `party.list()` | who has joined, in the game's order: `{{id, character_id, active}, ...}` |
 | `party.active()` | the character being played: `{id, character_id, active = true}` |
-| `player.get({character})` | a character's `{character, character_id, hp, max_hp, water, max_water}`: the one being played, or `character` (one in the party, or `"active"`) |
+| `party.set_active({id})` | changes the character being played to `id`, in a dungeon, where the game's own change would let the player (below): `{previous, active, changed}`, `changed` false where `id` is being played |
+| `characters.get({id})` | a playable character, `toan` to `osmond`: `{id, kind = "playable", character_id}`, and with a save being played `in_party`, `active`, `hp`, `max_hp`, `water`, `max_water` and `ailments` |
+| `player.get({character})` | a character's `{character, character_id, hp, max_hp, water, max_water, ailments}`: the one being played, or `character` (one in the party, or `"active"`); `ailments` lists theirs by name |
 | `player.heal({amount, character})` | heals 1 to 32,767 up to the most: the record above and `healed` |
 | `player.set({hp or water, character})` | sets one of life (1 to the most) or water (0 to the most) at once: the record, `previous_hp`, `previous_water` and `changed` |
+| `player.thirst_set({water or restore, character})` | sets water (`water`) or adds to it (`restore`, less with a negative amount), numbers from -32,767 to 32,767, fractions and all, the result held to 0 to the most: `{character, character_id, previous_water, water, max_water, drained_out, dried_out, changed}` (`drained_out` the gauge empty, `dried_out` this call emptied it) |
+| `player.status_remove({status, character})` | cures one of a character's ailments, `freeze`, `stamina`, `poison`, `curse` or `goo`, as a cure item does: `{status, character, character_id, removed, active = false, ailments}`, `removed` false where they didn't have it, `ailments` those left |
 | `world.get()` | `{context = "town" or "dungeon", dungeon, floor}` (the last two in a dungeon) |
 | `world.story_flag_get({id})`, `world.story_flag_set({id, value})` | the save's story flags, 0 to 8,191, as the towns' scripts read and set them: `{id, value}`, `{id, previous, value, changed}`; set only one whose meaning is known |
 | `world.map_flag_get({map_id, flag_id})`, `world.map_flag_set({map_id, flag_id, value})` | a map's flags, maps 0 to 79 and flags 1 to 511 |
@@ -121,12 +126,35 @@ strongest, as the weapon menu does. In a dungeon the weapon in hand follows a ch
 swing's colour and effect follow from the next time the character is loaded (a floor, a character change).
 
 A character's life and water are read where their gauges are headed: damage drains a gauge over some frames, and a character
-whose life is headed to 0 counts as knocked out. `heal` and `set` refuse a character knocked out (`"failed"`): reviving is the
-game's own.
+whose life is headed to 0 counts as knocked out. `heal`, `set`, `thirst_set` and `status_remove` refuse a character knocked out
+(`"failed"`): reviving is the game's own. Ailments are the dungeon's: the game clears them as the party leaves one, and `stamina`
+is the Stamina Drink's help. Freeze and stamina last a time, which stops once neither is left.
+
+`party.set_active` changes characters as the party ring does (Select). It fails (`"failed"`) where the ring would refuse:
+- outside a dungeon;
+- while the character being played is in the middle of an attack or other action;
+- in a part of a floor that keeps the party as it is;
+- with Osmond on ground he can't be changed on;
+- where `id` hasn't joined, or is knocked out.
+
+The game makes the change at the start of its next frame of play, before the player moves: the character is loaded as for the
+ring, with the change's flash. Until then `party.active` and `player.get` answer the character before. `game.party.active_changed`
+says when the change is made, and the player's own changes send it too; a dungeon event's own change of character
+doesn't. A change asked and not yet made is called off by asking
+for the character being played, and is dropped where the dungeon is left first or the game would refuse it by then.
 
 The names and shapes are Jeffie's API's (its `tools/modapi`), with these differences:
 
-- **Ours alone:** `items.count`, `world.number_get` and `world.number_set`; `player.get` taking a `character`.
+- **Ours alone:** `items.count`, `world.number_get` and `world.number_set`; `player.get` taking a `character`, and its
+  `ailments`.
+- **Characters and the party:** `characters.get` takes `{id}` only (his also a bare string) and answers the six playable characters
+  (his also enemy definitions and spawned monsters: not yet ours); `party.set_active`'s refusals are the party ring's, so a frozen
+  character may be changed (his refuses one frozen in place), and its change is made at the start of the next frame;
+  `game.party.active_changed` is sent for every change, the player's too (his only for a call's), with `source` and `pack` (his
+  `source_mod`) and no `changed`.
+- **Ailments and water:** `status_remove` takes Dark Cloud's five and any character in the party (his the one being played) and
+  refuses one knocked out; it returns the `ailments` left and no `duration_frames`. `thirst_set` sends no `game.player.thirst_changed`
+  and returns no `drain_per_frame`, `source`, `reason` or `frame`; there's no `thirst_get` (`player.get` has the water).
 - **One ID scheme:** items only by ID, never by number (`item_no`); `world.get`'s `dungeon` as its ID, its `context` `"town"`
   (Jeffie's `"georama"`), and no area or map numbers yet.
 - **The bag's items only** in `items.*` for now: weapons and attachments are refused (`invalid_argument`), where Jeffie's take

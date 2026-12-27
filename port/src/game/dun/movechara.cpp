@@ -36,6 +36,7 @@
 #include "dranmapfield.hpp"
 #include "dun/gameloop.hpp"
 #include "dungeon/doors.hpp"
+#include "dungeon/party.hpp"
 #include "dungeoneventman.hpp"
 #include "dungeonmap.hpp"
 #include "dungeonparts.hpp"
@@ -337,6 +338,10 @@ void DunMoveChara() {
     switch (gameTask) {
         case GAME_TASK_PLAY:
             if (app::GameTakeDungeonUra() && StartUraSwap()) {
+                break;
+            }
+            // A script's change of character (game.party.set_active), made before the frame's play as the menu's is between frames.
+            if (dungeon::MakeAskedSwitch()) {
                 break;
             }
             // Only once Cross there would be taken, so it opens as a press would.
@@ -2601,6 +2606,8 @@ void DunMoveChara() {
         }
         case GAME_TASK_MENU_CLOSE:
             if (MenuMapJumpMode != 0) {
+                // A change made in the menu left by an escape is still one.
+                dungeon::SwitchMade(oldUnitNow, UserStatus->cur_chara, false);
                 gameTask = GAME_TASK_ESCAPE_INIT;
                 g_exit_reason = world::JumpReason::Escape;
                 autoCamTrial();
@@ -2655,6 +2662,7 @@ void DunMoveChara() {
 
             break;
         case GAME_TASK_CHARA_CHANGED:
+            dungeon::SwitchMade(oldUnitNow, UserStatus->cur_chara, BtActStatus.swapped_on_death != 0);
             BtActStatus.action_on = 0;
             BtActStatus.motion_no = 0;
             gameTask = GAME_TASK_PLAY;

@@ -90,6 +90,32 @@ struct Life {
     double max_water = 0.0;
 };
 
+/**
+ * The ailments a character can have, retail's (CUserStatus::ailments), as bits of IGame::Ailments: 1 << Freeze and on. Stamina is the
+ * Stamina Drink's, a help; freeze and stamina run on a timer, the others until cured or the dungeon is left.
+ */
+enum class Ailment : std::uint8_t {
+    Freeze,
+    Stamina,
+    Poison,
+    Curse,
+    Goo
+};
+inline constexpr int kAilments = 5;
+
+/**
+ * Why the character being played can't be switched to another now (IGame::SwitchRefusal), the game's own quick change's refusals.
+ */
+enum class Switch : std::uint8_t {
+    Allowed,
+    NotInDungeon,   /**< Characters are changed in a dungeon only. */
+    Busy,           /**< Not under the player's control, or an attack or action under way. */
+    RestrictedZone, /**< A floor's zone that keeps the party as it is (the quick change's first message). */
+    OsmondGround,   /**< Osmond on the ground he can't be changed on (its second). */
+    NotInParty,     /**< That one hasn't joined. */
+    KnockedOut,     /**< That one has no life. */
+};
+
 // A character's weapon slots (CUserStatus's chara_weapons): ten held, an eleventh the overflow the game makes them throw one away from.
 inline constexpr int kWeaponSlots = 10;
 
@@ -253,6 +279,41 @@ public:
      * Sets a character's water at once, 0 to its maximum.
      */
     virtual void SetCharacterWater(int character, double water) = 0;
+
+    /**
+     * A character's ailments (0 Toan to 5 Osmond), bits 1 << Ailment; 0 where no save is played.
+     */
+    virtual int Ailments(int character) const {
+        (void) character;
+        return 0;
+    }
+
+    /**
+     * Cures a character's ailment as a cure item does, the freeze and stamina timer stopped where neither is left. Whether they had it.
+     */
+    virtual bool CureAilment(int character, Ailment ailment) {
+        (void) character;
+        (void) ailment;
+        return false;
+    }
+
+    /**
+     * Whether the character being played could be changed to character now, as the quick change would allow it; Allowed where it could.
+     */
+    virtual Switch SwitchRefusal(int character) const {
+        (void) character;
+        return Switch::NotInDungeon;
+    }
+
+    /**
+     * Asks for the character being played to be changed to character (SwitchRefusal Allowed), by the game's own change, at the start of
+     * the dungeon's next frame of play: game.party.active_changed says when it's made, pack (a pack's ID) whose call asked. The
+     * character being played calls off a change asked and not yet made.
+     */
+    virtual void AskSwitch(int character, std::string_view pack) {
+        (void) character;
+        (void) pack;
+    }
 
     /**
      * The weapon in a character's slot (0 Toan to 5 Osmond; slots 0 to kWeaponSlots - 1), or none where it's empty or no save is played.

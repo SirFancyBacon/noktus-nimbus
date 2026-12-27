@@ -170,6 +170,7 @@ inline void FireEveryHookAndEvent(int species, const fishing::Species *fish) {
     script::PostNewGame();
     script::PostQuestStage("v1_scripted:quest", "next", "start", "start");
     script::PostEnemyHit(1, species, 0, -1, 0, 5, 10, 20, false);
+    script::PostActiveChanged(0, 1, "player", "");
 }
 
 } // namespace dc::test

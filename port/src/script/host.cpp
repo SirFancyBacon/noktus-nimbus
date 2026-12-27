@@ -66,6 +66,7 @@ constexpr std::array<EventInfo, static_cast<std::size_t>(Event::Count)> kEvents 
      {.name = "game.quest.stage_changed", .summary = "A quest document's stage was set.", .payload = "{id: string, stage: string, previous: string, frame: number}"},
      {.name = "game.quest.started", .alias = "quests.started", .summary = "A quest left its first stage.", .payload = "{id: string, stage: string, previous: string, frame: number}"},
      {.name = "game.enemy_hit", .summary = "A monster was hit for damage.", .payload = "{slot: number, species: string, character: string, weapon: string, element: string, damage: number, hp: number, max_hp: number, critical: boolean, frame: number}"},
+     {.name = "game.party.active_changed", .summary = "The character being played changed: the player's change, the one a knock-out makes, a script's.", .payload = "{previous: string, active: string, source: string, pack: string, frame: number}"},
      }
 };
 

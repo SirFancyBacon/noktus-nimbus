@@ -46,6 +46,7 @@
 #include "dngstatusdata.hpp"
 #include "dranmapfield.hpp"
 #include "dungeon/hooks.hpp"
+#include "dungeon/party.hpp"
 #include "dungeoneventman.hpp"
 #include "dungeonmap.hpp"
 #include "dungeonparts.hpp"
@@ -1751,6 +1752,7 @@ void GameInit() {
     UserStatus->water_drain_disable = 0;
     UserStatus->step_disable = 0;
     nowUnitNow = UserStatus->cur_chara;
+    dungeon::ForgetSwitch();
     rogoY3 = 32;
     BtStatusAlarmInit();
 

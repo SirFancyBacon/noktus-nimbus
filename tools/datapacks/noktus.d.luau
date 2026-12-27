@@ -25,6 +25,7 @@ export type SessionNewGameEvent = {frame: number}
 export type QuestStageChangedEvent = {id: string, stage: string, previous: string, frame: number}
 export type QuestStartedEvent = {id: string, stage: string, previous: string, frame: number}
 export type EnemyHitEvent = {slot: number, species: string, character: string, weapon: string, element: string, damage: number, hp: number, max_hp: number, critical: boolean, frame: number}
+export type PartyActiveChangedEvent = {previous: string, active: string, source: string, pack: string, frame: number}
 
 -- What a script's handler on a hook sees (game.hooks.add); the outputs it may change are among them.
 export type CombatMonsterDamageFields = {character: string, weapon: string, element: string, species: string, hp: number, max_hp: number, damage: number}
@@ -84,11 +85,17 @@ declare game: {
     party: {
         list: () -> ({{id: string, character_id: number, active: boolean}}?, string?, ErrorCode?),
         active: () -> ({id: string, character_id: number, active: true}?, string?, ErrorCode?),
+        set_active: (request: {id: string}) -> ({previous: string, active: string, changed: boolean}?, string?, ErrorCode?),
     },
     player: {
-        get: (request: {character: string?}?) -> ({character: string, character_id: number, hp: number, max_hp: number, water: number, max_water: number}?, string?, ErrorCode?),
+        get: (request: {character: string?}?) -> ({character: string, character_id: number, hp: number, max_hp: number, water: number, max_water: number, ailments: {("freeze" | "stamina" | "poison" | "curse" | "goo")}}?, string?, ErrorCode?),
+        status_remove: (request: {status: ("freeze" | "stamina" | "poison" | "curse" | "goo"), character: string?}) -> ({status: ("freeze" | "stamina" | "poison" | "curse" | "goo"), character: string, character_id: number, removed: boolean, active: false, ailments: {("freeze" | "stamina" | "poison" | "curse" | "goo")}}?, string?, ErrorCode?),
+        thirst_set: (request: {water: number?, restore: number?, character: string?}) -> ({character: string, character_id: number, previous_water: number, water: number, max_water: number, drained_out: boolean, dried_out: boolean, changed: boolean}?, string?, ErrorCode?),
         heal: (request: {amount: number, character: string?}) -> ({character: string, character_id: number, hp: number, max_hp: number, water: number, max_water: number, healed: number}?, string?, ErrorCode?),
         set: (request: {hp: number?, water: number?, character: string?}) -> ({character: string, character_id: number, hp: number, max_hp: number, water: number, max_water: number, previous_hp: number, previous_water: number, changed: boolean}?, string?, ErrorCode?),
+    },
+    characters: {
+        get: (request: {id: string}) -> ({id: string, kind: "playable", character_id: number, in_party: boolean?, active: boolean?, hp: number?, max_hp: number?, water: number?, max_water: number?, ailments: {("freeze" | "stamina" | "poison" | "curse" | "goo")}?}?, string?, ErrorCode?),
     },
     world: {
         get: () -> ({context: "town" | "dungeon", dungeon: string?, floor: number?}?, string?, ErrorCode?),

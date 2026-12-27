@@ -17,7 +17,7 @@ local events = {
     "game.enemy_spawned", "game.item_picked_up", "game.chest.opened", "game.item_used", "game.npc.talk", "game.town.event_started",
     "game.dungeon.generated", "game.fishing.caught", "game.fishing.lost", "game.scene.left", "game.scene.entered",
     "game.dungeon.floor_entered", "game.time.day_passed", "game.save.loaded", "game.session.new_game", "game.quest.stage_changed",
-    "game.quest.started", "quests.started", "game.enemy_hit",
+    "game.quest.started", "quests.started", "game.enemy_hit", "game.party.active_changed",
 }
 for _, name in events do
     local token, why = game.events.subscribe(name, function(payload: {[string]: any})
@@ -83,9 +83,13 @@ game.events.subscribe("game.runtime.started", function()
     call("items.remove", {id = "vanilla:bread"})
     call("party.list")
     call("party.active")
+    call("party.set_active", {id = "toan"})
+    call("characters.get", {id = "toan"})
     call("player.get", {character = "toan"})
     call("player.heal", {amount = 5})
     call("player.set", {water = 10})
+    call("player.thirst_set", {restore = 1})
+    call("player.status_remove", {status = "poison"})
     call("weapons.give", {id = "vanilla:weapon_baselard"})
     assert(call("weapons.get", {id = "vanilla:weapon_baselard"}).owned_count == 1)
     call("weapons.durability_set", {id = "vanilla:weapon_baselard", durability = 5})
