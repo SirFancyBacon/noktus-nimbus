@@ -78,6 +78,18 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
   entry its own price in that shop, sell it only once a condition holds (a floor reached, an event done) or only while the party doesn't
   have one, and make a shop of its own that a quest opens and other packs can add to. Several packs adding to one shop all keep theirs.
   The game's shops sell what they always did. docs/SHOPS.md.
+
+### Changed
+
+- The launcher's Mods page also shows what went wrong with packs while the game ran (a script's errors, a hook's refusals), written as
+  the game closes; before, only what the game found as it started.
+- Mods: a pack's model now replaces only the parts of the game's model it names; the rest stay the game's own. A model that left a
+  part out to hide it needs an empty object of that part's name instead. docs/MODEL_FRAMEWORK.md, "Only the frames it names".
+
+## 1.0.0-rc.6 (2026-12-24)
+
+### Added
+
 - Mods: a pack can be shared as a ZIP and used as it is: put `<name>.zip` in the Mods folder, or use the launcher's new Add a pack (ZIP)
   button, and turn it on in the Mods page. docs/DOCUMENTS.md, "Packs".
 - Options, Mods: the packs' own settings. Each pack with settings is listed; choose one to open its page, where its settings are
@@ -118,10 +130,6 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Changed
 
-- The launcher's Mods page also shows what went wrong with packs while the game ran (a script's errors, a hook's refusals), written as
-  the game closes; before, only what the game found as it started.
-- Mods: a pack's model now replaces only the parts of the game's model it names; the rest stay the game's own. A model that left a
-  part out to hide it needs an empty object of that part's name instead. docs/MODEL_FRAMEWORK.md, "Only the frames it names".
 - Custom soundtrack and packs' music: a recording now plays from the first time its song starts, however long it is, where before the
   game's own song played that first time (and again after two others, or after one long one). Recordings are decoded as they play and
   resampled to 48 kHz with a better filter, and Ogg Vorbis files are no longer cut to 16 bits first. docs/SOUNDTRACK.md.
