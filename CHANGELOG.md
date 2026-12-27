@@ -17,6 +17,9 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
   reported without stopping the game. docs/SCRIPTING.md.
 - Mods: scripts read and change the save: money, items, the party's life and water, story and map flags and the game's numbers
   (`game.economy`, `game.items`, `game.party`, `game.player`, `game.world`), as a quest's steps do. docs/SCRIPTING.md, "Calls".
+- Mods: scripts read and change the party's weapons: a weapon's stats and every copy held (`game.weapons.get`), give one to its
+  owner as a treasure box does (`give`), and set a held copy's durability, ABS and stats within the game's own caps
+  (`durability_set`, `abs_add`, `stats_set`). docs/SCRIPTING.md, "Calls".
 - Mods: scripts hear the game's events: a monster hit, killed or placed, an item picked up or used, a treasure box opened, a villager's talk,
   a town's event, a floor built or begun, a fish caught or lost, a map left or entered, a day passed, a save loaded, a new game, a quest's
   stage changed. An event no script listens for costs nothing. docs/SCRIPTING.md, "Events".

@@ -3,8 +3,10 @@
 #include <algorithm>
 #include <array>
 #include <map>
+#include <optional>
 #include <string>
 
+#include "item/host.hpp"
 #include "quest/framework.hpp"
 
 namespace dc::test {
@@ -19,15 +21,16 @@ public:
     int                dungeon = -1; /**< The dungeon the player is in; -1 none. */
     int                floor = -1;   /**< Its floor, counted from 1; -1 none. */
     // What scripts' calls read and change (script_calls_test.cpp).
-    bool                       in_play = true;
-    bool                       free_play = true;
-    int                        active = 0;
-    std::array<quest::Life, 6> lives{};
-    int                        money = 0;
-    std::map<int, bool>        game_flags;
-    std::map<int, int>         game_numbers;
-    std::map<int, bool>        map_flags;    // by map * kMapFlags + flag
-    int                        bag_room = 0; // items GiveItem may still put in
+    bool                             in_play = true;
+    bool                             free_play = true;
+    int                              active = 0;
+    std::array<quest::Life, 6>       lives{};
+    int                              money = 0;
+    std::map<int, bool>              game_flags;
+    std::map<int, int>               game_numbers;
+    std::map<int, bool>              map_flags;    // by map * kMapFlags + flag
+    int                              bag_room = 0; // items GiveItem may still put in
+    std::map<int, quest::WeaponCopy> weapons;      // by character * kWeaponSlots + slot
 
     [[nodiscard]] bool InPlay() const override { return in_play; }
 
@@ -45,6 +48,42 @@ public:
     void SetCharacterWater(int character, double water) override {
         quest::Life &life = lives.at(static_cast<std::size_t>(character));
         life.water = std::clamp(water, 0.0, life.max_water);
+    }
+
+    [[nodiscard]] std::optional<quest::WeaponCopy> Weapon(int character, int slot) const override {
+        const auto found = weapons.find((character * quest::kWeaponSlots) + slot);
+        return found != weapons.end() ? std::optional(found->second) : std::nullopt;
+    }
+
+    // Into the owner's first empty slot, with the copy's numbers zero but a most durability of 10 and 50 ABS to the next level.
+    int GiveWeapon(int item) override {
+        const int owner = item::WeaponOwner(item);
+        for (int slot = 0; owner >= 0 && slot < quest::kWeaponSlots; slot++) {
+            if (!weapons.contains((owner * quest::kWeaponSlots) + slot)) {
+                weapons[(owner * quest::kWeaponSlots) + slot] =
+                    quest::WeaponCopy{.item = item, .max_durability = 10, .durability = 10.0, .abs_max = 50};
+                return slot;
+            }
+        }
+        return -1;
+    }
+
+    bool SetWeapon(int character, int slot, const quest::WeaponCopy &copy) override {
+        const auto found = weapons.find((character * quest::kWeaponSlots) + slot);
+        if (found == weapons.end()) {
+            return false;
+        }
+        quest::WeaponCopy      &held = found->second;
+        const quest::WeaponCopy kept = held;
+        held = copy;
+        held.item = kept.item;
+        held.level = kept.level;
+        held.abs_max = kept.abs_max;
+        held.synthesis = kept.synthesis;
+        held.equipped = kept.equipped;
+        held.durability = std::clamp(copy.durability, 1.0, static_cast<double>(held.max_durability));
+        held.abs = std::clamp(copy.abs, 0, held.abs_max);
+        return true;
     }
 
     [[nodiscard]] int Dungeon() const override { return dungeon; }

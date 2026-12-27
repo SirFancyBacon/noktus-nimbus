@@ -193,6 +193,46 @@
       "takes": "(request: {slot: number, value: number})"
     },
     {
+      "name": "weapons.get",
+      "permission": "game.read",
+      "phase": "any",
+      "returns": "{id: string, owner: string, attack: number, endurance: number, speed: number, magic: number, durability: number, attack_max: number, magic_max: number, sockets: number, broken: boolean, elements: {fire: number, ice: number, thunder: number, wind: number, holy: number}, families: {dragon: number, undead: number, marine: number, rock: number, plant: number, beast: number, sky: number, metal: number, mimic: number, mage: number}, owned_count: number, instances: {{character: string, slot: number, equipped: boolean, level: number, attack: number, endurance: number, speed: number, magic: number, durability: number, max_durability: number, abs: number, abs_max: number, synthesis: number, elements: {fire: number, ice: number, thunder: number, wind: number, holy: number}, families: {dragon: number, undead: number, marine: number, rock: number, plant: number, beast: number, sky: number, metal: number, mimic: number, mage: number}}}}",
+      "summary": "A weapon's starting stats, and every copy of it the party holds.",
+      "takes": "(request: {id: string})"
+    },
+    {
+      "name": "weapons.give",
+      "permission": "game.write",
+      "phase": "free",
+      "returns": "{id: string, character: string, slot: number, added: true}",
+      "summary": "Gives a weapon to its owner, into their first empty slot, as a treasure box does, while they hold fewer than ten.",
+      "takes": "(request: {id: string, character: string?})"
+    },
+    {
+      "name": "weapons.durability_set",
+      "permission": "game.write",
+      "phase": "free",
+      "returns": "{id: string, character: string, slot: number, previous: number, durability: number, max_durability: number}",
+      "summary": "Sets a held weapon's durability, 1 to its most, fractions and all.",
+      "takes": "(request: {id: string, durability: number, character: string?, slot: number?})"
+    },
+    {
+      "name": "weapons.abs_add",
+      "permission": "game.write",
+      "phase": "free",
+      "returns": "{id: string, character: string, slot: number, level: number, previous_abs: number, abs: number, abs_max: number, added: number, ready: boolean}",
+      "summary": "Adds ABS to a held weapon (or takes it, with a negative amount), 0 to what its next level takes; it doesn't level up by itself.",
+      "takes": "(request: {id: string, amount: number, character: string?, slot: number?})"
+    },
+    {
+      "name": "weapons.stats_set",
+      "permission": "game.write",
+      "phase": "free",
+      "returns": "{id: string, previous: {character: string, slot: number, equipped: boolean, level: number, attack: number, endurance: number, speed: number, magic: number, durability: number, max_durability: number, abs: number, abs_max: number, synthesis: number, elements: {fire: number, ice: number, thunder: number, wind: number, holy: number}, families: {dragon: number, undead: number, marine: number, rock: number, plant: number, beast: number, sky: number, metal: number, mimic: number, mage: number}}, weapon: {character: string, slot: number, equipped: boolean, level: number, attack: number, endurance: number, speed: number, magic: number, durability: number, max_durability: number, abs: number, abs_max: number, synthesis: number, elements: {fire: number, ice: number, thunder: number, wind: number, holy: number}, families: {dragon: number, undead: number, marine: number, rock: number, plant: number, beast: number, sky: number, metal: number, mimic: number, mage: number}}}",
+      "summary": "Sets a held weapon's stats, most durability, elements and families, within retail's caps.",
+      "takes": "(request: {id: string, character: string?, slot: number?, attack: number?, endurance: number?, speed: number?, magic: number?, durability: number?, elements: {[string]: number}?, families: {[string]: number}?})"
+    },
+    {
       "name": "save.get",
       "permission": "game.read",
       "phase": "any",

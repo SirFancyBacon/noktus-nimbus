@@ -1,4 +1,4 @@
-// The frameworks' calls scripts make (script/api.hpp; docs/SCRIPTING.md, "Calls"), wave 1: the save's money, items, party, flags and numbers,
+// The frameworks' calls scripts make (script/api.hpp; docs/SCRIPTING.md, "Calls"): the save's money, items, weapons, party, flags and numbers,
 // read and changed through the quest framework's game (quest::IGame), as a quest's steps change them, so a script and a quest do the same
 // thing the same way and the calls run against a test's game as against the save. Names and shapes are Jeffie's API's (pr16) where they fit.
 
@@ -9,12 +9,16 @@
 #include <cmath>
 #include <format>
 #include <limits>
+#include <numeric>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "item/framework.hpp"
 #include "item/host.hpp"
+#include "itemdata.hpp"
 #include "quest/framework.hpp"
 #include "script/api.hpp"
 #include "world/ids.hpp"
@@ -445,7 +449,423 @@ int NumberSet(lua_State *thread) {
     return 1;
 }
 
+// Weapons (W2a): a weapon by its ID, and one copy of it a character holds, by character and slot or the first found.
+
+// Retail's broken weapons, one a character, which a break leaves in their hand and Repair Powder mends: stand-ins, given and changed only by
+// the game.
+constexpr std::array<int, 6> kBrokenWeapons = {game::ITEM_WEAPON_DAGGER_BROKEN, game::ITEM_WEAPON_WOODENSLINGSHOT_BROKEN, game::ITEM_WEAPON_MALLET_BROKEN,
+                                               game::ITEM_WEAPON_GOLD_RING_BROKEN, game::ITEM_WEAPON_FIGHTING_STICK_BROKEN, game::ITEM_WEAPON_MACHINE_GUN_BROKEN};
+constexpr int                kMostWeaponStat = 99; // endurance, speed, the most durability, an element, a family (retail's caps)
+constexpr int                kMostAbsAdd = 32767;
+
+bool Broken(int item) {
+    return std::ranges::find(kBrokenWeapons, item) != kBrokenWeapons.end();
+}
+
+// The weapon a request's id names, or none (said in message).
+const item::Def *WeaponField(lua_State *thread, const char *call, std::string &message) {
+    const item::Def *found = nullptr;
+    if (lua_istable(thread, 1)) {
+        lua_getfield(thread, 1, "id");
+        if (lua_type(thread, -1) == LUA_TSTRING) {
+            found = item::Find(std::string_view(lua_tostring(thread, -1)));
+        }
+        lua_pop(thread, 1);
+    }
+    if (found == nullptr || item::KindOf(found->number) != item::Kind::Weapon) {
+        message = std::format("{}: id is a weapon's ID, as vanilla:weapon_dagger", call);
+        return nullptr;
+    }
+    return found;
+}
+
+// A character a request names, toan to osmond, one in the party; std::nullopt (said in message) for another, -1 where none is named.
+std::optional<int> OptionalCharacter(lua_State *thread, const char *call, std::string &message) {
+    int character = -1;
+    lua_getfield(thread, 1, "character");
+    if (!lua_isnil(thread, -1)) {
+        const char *name = lua_type(thread, -1) == LUA_TSTRING ? lua_tostring(thread, -1) : "";
+        const auto  at = std::ranges::find(kCharacters, std::string_view(name));
+        character = at != kCharacters.end() ? static_cast<int>(at - kCharacters.begin()) : -2;
+    }
+    lua_pop(thread, 1);
+    if (character == -2 || character >= std::min(Game().PartySize(), static_cast<int>(kCharacters.size()))) {
+        message = std::format("{}: character is one in the party, toan to osmond", call);
+        return std::nullopt;
+    }
+    return character;
+}
+
+struct HeldWeapon {
+    int               character = -1;
+    int               slot = -1;
+    quest::WeaponCopy copy;
+};
+
+// The copy of weapon a request means: in its character's slot, both named; else the first of the character's (or, none named, anyone's),
+// the one in hand first. None (said in message, with code) where it names no held copy of weapon.
+std::optional<HeldWeapon> CopyField(lua_State *thread, const char *call, const item::Def &weapon, std::string &message, const char *&code) {
+    code = "invalid_argument";
+    const std::optional<int> character = OptionalCharacter(thread, call, message);
+    const std::optional<int> slot = character ? WholeField(thread, call, "slot", 0, quest::kWeaponSlots - 1, -1, message) : std::nullopt;
+    if (!character || !slot) {
+        return std::nullopt;
+    }
+    if (*slot >= 0 && *character < 0) {
+        message = std::format("{}: slot needs character", call);
+        return std::nullopt;
+    }
+    code = "failed";
+    const int                 first = *character >= 0 ? *character : 0;
+    const int                 last = *character >= 0 ? *character : std::min(Game().PartySize(), static_cast<int>(kCharacters.size())) - 1;
+    std::optional<HeldWeapon> found;
+    for (int who = first; who <= last; who++) {
+        for (int at = *slot >= 0 ? *slot : 0; at <= (*slot >= 0 ? *slot : quest::kWeaponSlots - 1); at++) {
+            const std::optional<quest::WeaponCopy> copy = Game().Weapon(who, at);
+            if (copy && copy->item == weapon.number && (!found || (copy->equipped && !found->copy.equipped))) {
+                found = HeldWeapon{.character = who, .slot = at, .copy = *copy};
+            }
+        }
+        if (found) {
+            break;
+        }
+    }
+    if (!found) {
+        message = *slot >= 0        ? std::format("{}: {}'s slot {} doesn't hold {}", call, kCharacters[static_cast<std::size_t>(*character)], *slot, weapon.id)
+                  : *character >= 0 ? std::format("{}: {} holds no {}", call, kCharacters[static_cast<std::size_t>(*character)], weapon.id)
+                                    : std::format("{}: no one holds {}", call, weapon.id);
+    } else if (Broken(found->copy.item)) {
+        message = std::format("{}: {} is a broken weapon, which only the game changes", call, weapon.id);
+        found.reset();
+    }
+    return found;
+}
+
+// A table of names to whole numbers 0..most, as {fire = 10}; fills values at the names given. False (said in message) for another name, value
+// or type.
+bool NamedValues(lua_State *thread, const char *call, const char *field, std::span<const std::string_view> names, int most, std::span<int> values,
+                 std::string &message) {
+    if (!lua_istable(thread, -1)) {
+        message = std::format("{}: {} is a table of names to numbers", call, field);
+        return false;
+    }
+    lua_pushnil(thread);
+    while (lua_next(thread, -2) != 0) {
+        const char *name = lua_type(thread, -2) == LUA_TSTRING ? lua_tostring(thread, -2) : "";
+        const auto  at = std::ranges::find(names, std::string_view(name));
+        const bool  whole = lua_type(thread, -1) == LUA_TNUMBER && lua_tonumber(thread, -1) == std::floor(lua_tonumber(thread, -1));
+        if (at == names.end() || !whole || lua_tonumber(thread, -1) < 0 || lua_tonumber(thread, -1) > most) {
+            message = std::format("{}: {} takes {} (whole numbers 0 to {})", call, field,
+                                  std::accumulate(names.begin() + 1, names.end(), std::string(names.front()),
+                                                  [](std::string all, std::string_view name) { return all + ", " + std::string(name); }),
+                                  most);
+            lua_pop(thread, 2);
+            return false;
+        }
+        values[static_cast<std::size_t>(at - names.begin())] = static_cast<int>(lua_tonumber(thread, -1));
+        lua_pop(thread, 1);
+    }
+    return true;
+}
+
+// A copy's table with its elements' and families' tables in it, sized for every field FillCopy sets, so filling it allocates nothing (and a
+// script out of memory fails here, before the save changes).
+void PushCopyTable(lua_State *thread) {
+    lua_createtable(thread, 0, 16);
+    lua_createtable(thread, 0, static_cast<int>(item::kWeaponElements.size()));
+    lua_setfield(thread, -2, "elements");
+    lua_createtable(thread, 0, static_cast<int>(item::kMonsterFamilies.size()));
+    lua_setfield(thread, -2, "families");
+}
+
+void FillCopy(lua_State *thread, const HeldWeapon &held) {
+    const quest::WeaponCopy &copy = held.copy;
+    SetString(thread, "character", kCharacters[static_cast<std::size_t>(held.character)]);
+    SetNumber(thread, "slot", held.slot);
+    SetBool(thread, "equipped", copy.equipped);
+    SetNumber(thread, "level", copy.level);
+    SetNumber(thread, "attack", copy.attack);
+    SetNumber(thread, "endurance", copy.endurance);
+    SetNumber(thread, "speed", copy.speed);
+    SetNumber(thread, "magic", copy.magic);
+    SetNumber(thread, "durability", copy.durability);
+    SetNumber(thread, "max_durability", copy.max_durability);
+    SetNumber(thread, "abs", copy.abs);
+    SetNumber(thread, "abs_max", copy.abs_max);
+    SetNumber(thread, "synthesis", copy.synthesis);
+    lua_getfield(thread, -1, "elements");
+    for (std::size_t i = 0; i < item::kWeaponElements.size(); i++) {
+        SetNumber(thread, item::kWeaponElements[i].data(), copy.elements[i]);
+    }
+    lua_pop(thread, 1);
+    lua_getfield(thread, -1, "families");
+    for (std::size_t i = 0; i < item::kMonsterFamilies.size(); i++) {
+        SetNumber(thread, item::kMonsterFamilies[i].data(), copy.families[i]);
+    }
+    lua_pop(thread, 1);
+}
+
+int WeaponsGet(lua_State *thread) {
+    std::string              message;
+    const item::Def *const   weapon = WeaponField(thread, "game.weapons.get", message);
+    const game::WEAPON_DATA *data = weapon != nullptr ? game::GetWeaponData(weapon->number) : nullptr;
+    if (data == nullptr) {
+        return Fail(thread, weapon == nullptr ? message : std::format("game.weapons.get: {} has no weapon data", weapon->id), "invalid_argument");
+    }
+    std::vector<HeldWeapon> held;
+    const quest::IGame     *game = quest::Game();
+    if (game != nullptr && game->InPlay()) {
+        for (int who = 0; who < std::min(game->PartySize(), static_cast<int>(kCharacters.size())); who++) {
+            for (int at = 0; at < quest::kWeaponSlots; at++) {
+                const std::optional<quest::WeaponCopy> copy = game->Weapon(who, at);
+                if (copy && copy->item == weapon->number) {
+                    held.push_back({.character = who, .slot = at, .copy = *copy});
+                }
+            }
+        }
+    }
+    const int owner = item::WeaponOwner(weapon->number);
+    lua_createtable(thread, 0, 16);
+    SetString(thread, "id", weapon->id);
+    SetString(thread, "owner", owner >= 0 && owner < static_cast<int>(kCharacters.size()) ? kCharacters[static_cast<std::size_t>(owner)] : "");
+    SetNumber(thread, "attack", data->attack);
+    SetNumber(thread, "endurance", data->endurance);
+    SetNumber(thread, "speed", data->speed);
+    SetNumber(thread, "magic", data->magic);
+    SetNumber(thread, "durability", data->durability);
+    SetNumber(thread, "attack_max", data->attack_max);
+    SetNumber(thread, "magic_max", data->magic_max);
+    SetNumber(thread, "sockets", data->hole_num);
+    SetBool(thread, "broken", Broken(weapon->number));
+    lua_createtable(thread, 0, static_cast<int>(item::kWeaponElements.size()));
+    for (std::size_t i = 0; i < item::kWeaponElements.size(); i++) {
+        SetNumber(thread, item::kWeaponElements[i].data(), data->elem[i]);
+    }
+    lua_setfield(thread, -2, "elements");
+    lua_createtable(thread, 0, static_cast<int>(item::kMonsterFamilies.size()));
+    for (std::size_t i = 0; i < item::kMonsterFamilies.size(); i++) {
+        SetNumber(thread, item::kMonsterFamilies[i].data(), data->vs_monster[i]);
+    }
+    lua_setfield(thread, -2, "families");
+    SetNumber(thread, "owned_count", static_cast<double>(held.size()));
+    lua_createtable(thread, static_cast<int>(held.size()), 0);
+    for (std::size_t i = 0; i < held.size(); i++) {
+        PushCopyTable(thread);
+        FillCopy(thread, held[i]);
+        lua_rawseti(thread, -2, static_cast<int>(i + 1));
+    }
+    lua_setfield(thread, -2, "instances");
+    return 1;
+}
+
+int WeaponsGive(lua_State *thread) {
+    std::string            message;
+    const item::Def *const weapon = WeaponField(thread, "game.weapons.give", message);
+    if (weapon == nullptr) {
+        return Fail(thread, message, "invalid_argument");
+    }
+    // Any of the six, joined or not: one not yet joined fails below, as the owner does.
+    int character = -1;
+    lua_getfield(thread, 1, "character");
+    if (!lua_isnil(thread, -1)) {
+        const char *name = lua_type(thread, -1) == LUA_TSTRING ? lua_tostring(thread, -1) : "";
+        const auto  at = std::ranges::find(kCharacters, std::string_view(name));
+        character = at != kCharacters.end() ? static_cast<int>(at - kCharacters.begin()) : -2;
+    }
+    lua_pop(thread, 1);
+    if (character == -2) {
+        return Fail(thread, "game.weapons.give: character is toan, xiao, goro, ruby, ungaga or osmond", "invalid_argument");
+    }
+    const int owner = item::WeaponOwner(weapon->number);
+    if (Broken(weapon->number)) {
+        return Fail(thread, std::format("game.weapons.give: {} is a broken weapon, which only a break leaves", weapon->id), "invalid_argument");
+    }
+    if (owner < 0 || owner >= static_cast<int>(kCharacters.size())) {
+        return Fail(thread, std::format("game.weapons.give: {} has no owner", weapon->id), "invalid_argument");
+    }
+    if (character >= 0 && character != owner) {
+        return Fail(thread, std::format("game.weapons.give: {} is {}'s; only they can hold it", weapon->id, kCharacters[static_cast<std::size_t>(owner)]),
+                    "invalid_argument");
+    }
+    if (owner >= Game().PartySize()) {
+        return Fail(thread, std::format("game.weapons.give: {} hasn't joined the party", kCharacters[static_cast<std::size_t>(owner)]), "failed");
+    }
+    lua_createtable(thread, 0, 4);
+    const int slot = Game().GiveWeapon(weapon->number);
+    if (slot < 0) {
+        return Fail(thread, std::format("game.weapons.give: {} holds ten weapons", kCharacters[static_cast<std::size_t>(owner)]), "failed");
+    }
+    SetString(thread, "id", weapon->id);
+    SetString(thread, "character", kCharacters[static_cast<std::size_t>(owner)]);
+    SetNumber(thread, "slot", slot);
+    SetBool(thread, "added", true);
+    return 1;
+}
+
+int WeaponsDurabilitySet(lua_State *thread) {
+    std::string               message;
+    const char               *code = "invalid_argument";
+    const item::Def *const    weapon = WeaponField(thread, "game.weapons.durability_set", message);
+    std::optional<HeldWeapon> held = weapon != nullptr ? CopyField(thread, "game.weapons.durability_set", *weapon, message, code) : std::nullopt;
+    if (!held) {
+        return Fail(thread, message, code);
+    }
+    std::optional<double> durability;
+    lua_getfield(thread, 1, "durability");
+    if (lua_type(thread, -1) == LUA_TNUMBER && lua_tonumber(thread, -1) >= 1.0 && lua_tonumber(thread, -1) <= held->copy.max_durability) {
+        durability = lua_tonumber(thread, -1);
+    }
+    lua_pop(thread, 1);
+    if (!durability) {
+        return Fail(thread, std::format("game.weapons.durability_set: durability is a number from 1 to this copy's most, {}", held->copy.max_durability),
+                    "invalid_argument");
+    }
+    const double previous = held->copy.durability;
+    lua_createtable(thread, 0, 6);
+    held->copy.durability = *durability;
+    if (!Game().SetWeapon(held->character, held->slot, held->copy)) {
+        return Fail(thread, std::format("game.weapons.durability_set: {} has no weapon data", weapon->id), "failed");
+    }
+    SetString(thread, "id", weapon->id);
+    SetString(thread, "character", kCharacters[static_cast<std::size_t>(held->character)]);
+    SetNumber(thread, "slot", held->slot);
+    SetNumber(thread, "previous", previous);
+    SetNumber(thread, "durability", Game().Weapon(held->character, held->slot)->durability);
+    SetNumber(thread, "max_durability", held->copy.max_durability);
+    return 1;
+}
+
+int WeaponsAbsAdd(lua_State *thread) {
+    std::string               message;
+    const char               *code = "invalid_argument";
+    const item::Def *const    weapon = WeaponField(thread, "game.weapons.abs_add", message);
+    std::optional<HeldWeapon> held = weapon != nullptr ? CopyField(thread, "game.weapons.abs_add", *weapon, message, code) : std::nullopt;
+    if (!held) {
+        return Fail(thread, message, code);
+    }
+    const std::optional<int> amount = WholeField(thread, "game.weapons.abs_add", "amount", -kMostAbsAdd, kMostAbsAdd, std::nullopt, message);
+    if (!amount || *amount == 0) {
+        return Fail(thread, amount ? "game.weapons.abs_add: amount isn't 0" : message, "invalid_argument");
+    }
+    const int previous = held->copy.abs;
+    lua_createtable(thread, 0, 9);
+    held->copy.abs = std::clamp(previous + *amount, 0, held->copy.abs_max);
+    if (!Game().SetWeapon(held->character, held->slot, held->copy)) {
+        return Fail(thread, std::format("game.weapons.abs_add: {} has no weapon data", weapon->id), "failed");
+    }
+    SetString(thread, "id", weapon->id);
+    SetString(thread, "character", kCharacters[static_cast<std::size_t>(held->character)]);
+    SetNumber(thread, "slot", held->slot);
+    SetNumber(thread, "level", held->copy.level);
+    SetNumber(thread, "previous_abs", previous);
+    SetNumber(thread, "abs", held->copy.abs);
+    SetNumber(thread, "abs_max", held->copy.abs_max);
+    SetNumber(thread, "added", held->copy.abs - previous);
+    SetBool(thread, "ready", held->copy.abs >= held->copy.abs_max);
+    return 1;
+}
+
+int WeaponsStatsSet(lua_State *thread) {
+    std::string               message;
+    const char               *code = "invalid_argument";
+    const item::Def *const    weapon = WeaponField(thread, "game.weapons.stats_set", message);
+    std::optional<HeldWeapon> held = weapon != nullptr ? CopyField(thread, "game.weapons.stats_set", *weapon, message, code) : std::nullopt;
+    const game::WEAPON_DATA  *data = held ? game::GetWeaponData(held->copy.item) : nullptr;
+    if (!held || data == nullptr) {
+        return Fail(thread, held ? std::format("game.weapons.stats_set: {} has no weapon data", weapon->id) : message, code);
+    }
+    const HeldWeapon   before = *held;
+    quest::WeaponCopy &copy = held->copy;
+
+    struct Stat {
+        const char *field;
+        int        *value;
+        int         least;
+        int         most;
+    };
+
+    const std::array stats = {
+        Stat{"attack",     &copy.attack,         1, data->attack_max},
+        Stat{"endurance",  &copy.endurance,      0, kMostWeaponStat },
+        Stat{"speed",      &copy.speed,          0, kMostWeaponStat },
+        Stat{"magic",      &copy.magic,          0, data->magic_max },
+        Stat{"durability", &copy.max_durability, 1, kMostWeaponStat },
+    };
+    bool any = false;
+    for (const Stat &stat : stats) {
+        lua_getfield(thread, 1, stat.field);
+        const bool given = !lua_isnil(thread, -1);
+        lua_pop(thread, 1);
+        if (given) {
+            const std::optional<int> value = WholeField(thread, "game.weapons.stats_set", stat.field, stat.least, stat.most, std::nullopt, message);
+            if (!value) {
+                return Fail(thread, message, "invalid_argument");
+            }
+            *stat.value = *value;
+            any = true;
+        }
+    }
+
+    struct Named {
+        const char                       *field;
+        std::span<const std::string_view> names;
+        std::span<int>                    values;
+    };
+
+    for (const Named &named : {
+             Named{"elements", item::kWeaponElements,  copy.elements},
+             Named{"families", item::kMonsterFamilies, copy.families}
+    }) {
+        lua_getfield(thread, 1, named.field);
+        if (!lua_isnil(thread, -1)) {
+            if (!NamedValues(thread, "game.weapons.stats_set", named.field, named.names, kMostWeaponStat, named.values, message)) {
+                lua_pop(thread, 1);
+                return Fail(thread, message, "invalid_argument");
+            }
+            any = true;
+        }
+        lua_pop(thread, 1);
+    }
+    if (!any) {
+        return Fail(thread, "game.weapons.stats_set: give one of attack, endurance, speed, magic, durability, elements, families", "invalid_argument");
+    }
+    // Retail's trap gates keep the durability left as the most changes, cut to a lower most.
+    copy.durability = std::min(copy.durability, static_cast<double>(copy.max_durability));
+    lua_createtable(thread, 0, 4);
+    SetString(thread, "id", weapon->id);
+    PushCopyTable(thread);
+    FillCopy(thread, before);
+    lua_setfield(thread, -2, "previous");
+    PushCopyTable(thread);
+    if (!Game().SetWeapon(held->character, held->slot, copy)) {
+        return Fail(thread, std::format("game.weapons.stats_set: {} has no weapon data", weapon->id), "failed");
+    }
+    held->copy = *Game().Weapon(held->character, held->slot);
+    FillCopy(thread, *held);
+    lua_setfield(thread, -2, "weapon");
+    return 1;
+}
+
 constexpr std::string_view kLife = "{character: string, character_id: number, hp: number, max_hp: number, water: number, max_water: number}";
+
+#define DC_WEAPON_ELEMENTS "{fire: number, ice: number, thunder: number, wind: number, holy: number}"
+#define DC_WEAPON_FAMILIES                                                                                                                     \
+    "{dragon: number, undead: number, marine: number, rock: number, plant: number, beast: number, sky: number, metal: number, mimic: number, " \
+    "mage: number}"
+#define DC_WEAPON_COPY                                                                                                                      \
+    "{character: string, slot: number, equipped: boolean, level: number, attack: number, endurance: number, speed: number, magic: number, " \
+    "durability: number, max_durability: number, abs: number, abs_max: number, synthesis: number, elements: " DC_WEAPON_ELEMENTS            \
+    ", families: " DC_WEAPON_FAMILIES "}"
+constexpr std::string_view kWeapon =
+    "{id: string, owner: string, attack: number, endurance: number, speed: number, magic: number, durability: number, attack_max: number, "
+    "magic_max: number, sockets: number, broken: boolean, elements: " DC_WEAPON_ELEMENTS ", families: " DC_WEAPON_FAMILIES
+    ", owned_count: number, instances: {" DC_WEAPON_COPY "}}";
+constexpr std::string_view kWeaponStats = "(request: {id: string, character: string?, slot: number?, attack: number?, endurance: number?, "
+                                          "speed: number?, magic: number?, durability: number?, elements: {[string]: number}?, families: {[string]: number}?})";
+constexpr std::string_view kWeaponStatsResult = "{id: string, previous: " DC_WEAPON_COPY ", weapon: " DC_WEAPON_COPY "}";
+#undef DC_WEAPON_COPY
+#undef DC_WEAPON_FAMILIES
+#undef DC_WEAPON_ELEMENTS
 
 const std::array kCalls = {
     Call{.domain = "session", .name = "get", .summary = "Whether a save is being played (story) or not (title).", .takes = "()", .returns = "{kind: \"title\" | \"story\"}", .phase = Phase::Any, .function = SessionGet},
@@ -473,6 +893,11 @@ const std::array kCalls = {
     Call{.domain = "world", .name = "map_flag_set", .summary = "Sets or clears a map's flag.", .takes = "(request: {map_id: number, flag_id: number, value: boolean})", .returns = "{map_id: number, flag_id: number, previous: boolean, value: boolean, changed: boolean}", .phase = Phase::Free, .permission = Permission::Write, .function = MapFlagSet, .args = Args::Table, .fields = "map_id flag_id value"},
     Call{.domain = "world", .name = "number_get", .summary = "One of the save's 32 game numbers, as the towns' scripts read it.", .takes = "(query: {slot: number})", .returns = "{slot: number, value: number}", .function = NumberGet, .args = Args::Table, .fields = "slot"},
     Call{.domain = "world", .name = "number_set", .summary = "Sets one of the save's game numbers.", .takes = "(request: {slot: number, value: number})", .returns = "{slot: number, previous: number, value: number, changed: boolean}", .phase = Phase::Free, .permission = Permission::Write, .function = NumberSet, .args = Args::Table, .fields = "slot value"},
+    Call{.domain = "weapons", .name = "get", .summary = "A weapon's starting stats, and every copy of it the party holds.", .takes = "(request: {id: string})", .returns = kWeapon, .phase = Phase::Any, .function = WeaponsGet, .args = Args::Table, .fields = "id"},
+    Call{.domain = "weapons", .name = "give", .summary = "Gives a weapon to its owner, into their first empty slot, as a treasure box does, while they hold fewer than ten.", .takes = "(request: {id: string, character: string?})", .returns = "{id: string, character: string, slot: number, added: true}", .phase = Phase::Free, .permission = Permission::Write, .function = WeaponsGive, .args = Args::Table, .fields = "id character"},
+    Call{.domain = "weapons", .name = "durability_set", .summary = "Sets a held weapon's durability, 1 to its most, fractions and all.", .takes = "(request: {id: string, durability: number, character: string?, slot: number?})", .returns = "{id: string, character: string, slot: number, previous: number, durability: number, max_durability: number}", .phase = Phase::Free, .permission = Permission::Write, .function = WeaponsDurabilitySet, .args = Args::Table, .fields = "id durability character slot"},
+    Call{.domain = "weapons", .name = "abs_add", .summary = "Adds ABS to a held weapon (or takes it, with a negative amount), 0 to what its next level takes; it doesn't level up by itself.", .takes = "(request: {id: string, amount: number, character: string?, slot: number?})", .returns = "{id: string, character: string, slot: number, level: number, previous_abs: number, abs: number, abs_max: number, added: number, ready: boolean}", .phase = Phase::Free, .permission = Permission::Write, .function = WeaponsAbsAdd, .args = Args::Table, .fields = "id amount character slot"},
+    Call{.domain = "weapons", .name = "stats_set", .summary = "Sets a held weapon's stats, most durability, elements and families, within retail's caps.", .takes = kWeaponStats, .returns = kWeaponStatsResult, .phase = Phase::Free, .permission = Permission::Write, .function = WeaponsStatsSet, .args = Args::Table, .fields = "id character slot attack endurance speed magic durability elements families"},
 };
 
 } // namespace

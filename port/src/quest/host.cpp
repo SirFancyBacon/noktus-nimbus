@@ -31,6 +31,9 @@
 #include "itemdata.hpp"
 #include "localize/localize.hpp"
 #include "main.hpp"
+#include "menu_dungeon.hpp"
+#include "menu_inventory.hpp"
+#include "menu_misc.hpp"
 #include "menu_save.hpp"
 #include "menuetc.hpp"
 #include "platform/files.hpp"
@@ -83,6 +86,17 @@ bool WeaponHasRoom(const CDngStatusData &status, int owner) {
         count += status.chara_weapons[owner][slot].item_no >= ITEM_WEAPON_START ? 1 : 0;
     }
     return count < 10;
+}
+
+// The weapon in a character's slot, or null where none is held there or no save is played.
+WEAPON_HAVE *Held(int character, int slot) {
+    CDngStatusData *status = Status();
+    if (status == nullptr || character < 0 || character >= static_cast<int>(std::size(status->chara_weapons)) || slot < 0 ||
+        slot >= kWeaponSlots) {
+        return nullptr;
+    }
+    WEAPON_HAVE &held = status->chara_weapons[character][slot];
+    return held.item_no >= ITEM_WEAPON_START ? &held : nullptr;
 }
 
 // Counted as CDngStatusData::GetItem counts: the items in the pack's slots and in its quick-use slots.
@@ -158,13 +172,7 @@ public:
             return true;
         }
         if (IsWeapon(item)) {
-            const WEAPON_DATA *weapon = GetWeaponData(item);
-            if (weapon == nullptr || weapon->owner >= std::size(status->chara_weapons) ||
-                !WeaponHasRoom(*status, weapon->owner)) {
-                return false;
-            }
-            status->GetItem(item, 0);
-            return true;
+            return GiveWeapon(item) >= 0;
         }
         if (item::KindOf(item) == item::Kind::Attachment) {
             // Among the attachments carried, forty at most; a value-rolling one comes with the least value, as a prize's does.
@@ -351,6 +359,102 @@ public:
         }
     }
 
+    [[nodiscard]] std::optional<WeaponCopy> Weapon(int character, int slot) const override {
+        WEAPON_HAVE *held = Held(character, slot);
+        if (held == nullptr) {
+            return std::nullopt;
+        }
+        WeaponCopy copy;
+        copy.item = held->item_no;
+        copy.level = held->level;
+        copy.attack = held->attack;
+        copy.endurance = held->endurance;
+        copy.speed = held->speed;
+        copy.magic = held->magic;
+        copy.max_durability = held->durability;
+        copy.durability = held->durability_f;
+        copy.abs = held->experience;
+        copy.abs_max = GetWeaponMaxExp(held);
+        std::ranges::copy(held->elem, copy.elements.begin());
+        std::ranges::copy(held->vs_monster, copy.families.begin());
+        copy.synthesis = held->synthesis_count;
+        copy.equipped = Status()->equipped_weapon_slot[character] == slot;
+        return copy;
+    }
+
+    int GiveWeapon(int item) override {
+        CDngStatusData *status = Status();
+        const int       owner = IsWeapon(item) ? item::WeaponOwner(item) : -1;
+        if (status == nullptr || owner < 0 || owner >= static_cast<int>(std::size(status->chara_weapons)) ||
+            GetWeaponData(item) == nullptr || !WeaponHasRoom(*status, owner)) {
+            return -1;
+        }
+        // The first empty slot of the row, which WeaponHasRoom has made one of the ten; the tenth weapon opens the menu (GetItem's
+        // overflow flag), as a treasure box's does.
+        return status->GetItem(item, 0);
+    }
+
+    bool SetWeapon(int character, int slot, const WeaponCopy &copy) override {
+        WEAPON_HAVE       *held = Held(character, slot);
+        const WEAPON_DATA *data = held != nullptr ? GetWeaponData(held->item_no) : nullptr;
+        if (data == nullptr) {
+            return false;
+        }
+        // Only what differs from the copy held is written, each within retail's caps, so a call changing one thing leaves the rest as
+        // they were: a pack's weapon past a cap, durability worn below 1.
+        const auto set = [](s16 &field, int value, int least, int most) {
+            if (value != field) {
+                field = static_cast<s16>(std::clamp(value, least, std::max(least, most)));
+            }
+        };
+        set(held->attack, copy.attack, 1, data->attack_max);
+        set(held->endurance, copy.endurance, 0, 99);
+        set(held->speed, copy.speed, 0, 99);
+        set(held->magic, copy.magic, 0, data->magic_max);
+        if (copy.max_durability != held->durability) {
+            // As retail's trap gates: the durability left is kept, cut to a lower most.
+            held->durability = static_cast<s16>(std::clamp(copy.max_durability, 1, 99));
+            held->durability_f = std::min(held->durability_f, static_cast<float>(held->durability));
+        }
+        if (copy.durability != static_cast<double>(held->durability_f)) {
+            held->durability_f = static_cast<float>(std::clamp(copy.durability, 1.0, std::max(1.0, static_cast<double>(held->durability))));
+        }
+        set(held->experience, copy.abs, 0, GetWeaponMaxExp(held));
+        bool elements_changed = false;
+        for (std::size_t i = 0; i < copy.elements.size(); ++i) {
+            if (copy.elements[i] != held->elem[i]) {
+                held->elem[i] = static_cast<s8>(std::clamp(copy.elements[i], 0, 99));
+                elements_changed = true;
+            }
+        }
+        for (std::size_t i = 0; i < copy.families.size(); ++i) {
+            if (copy.families[i] != held->vs_monster[i]) {
+                held->vs_monster[i] = static_cast<char>(std::clamp(copy.families[i], 0, 99));
+            }
+        }
+        if (elements_changed) {
+            // The element in use is the player's choice (best_elem; 5 none): kept while the weapon and its attachments still give it, as
+            // retail's weapon menu has it (WeaponMenuCheckElemValue), and one that must have an element takes its strongest.
+            WEAPON_HAVE total{};
+            WeaponAllValueSet(held, &total, 0);
+            const int chosen = held->best_elem;
+            if (chosen >= 0 && chosen < 5 && total.elem[chosen] <= 0) {
+                held->best_elem = 5;
+            }
+            if (held->best_elem == 5 && item::TraitsOf(held->item_no).needs_element) {
+                SetWeaponElementStatus(held);
+            }
+        }
+        // The weapon in hand in a dungeon is its own copy, with the attachments' values and a last-stand weapon's rate (which follows
+        // durability): built again, as a trap gate's change has it.
+        CDngStatusData *status = Status();
+        if (mode == GAME_MODE_DUNGEON && NowWeaponHave != nullptr && character == status->cur_chara &&
+            status->equipped_weapon_slot[character] == slot) {
+            SetWeaponAttachStatus(NowWeaponHave);
+        }
+        return true;
+    }
+
     [[nodiscard]] std::string TalkLine(int message) const override {
         return DialogNpcTalkLine(message);
     }
@@ -413,15 +517,16 @@ bool SaveGame::ShowItemReceived(int item) {
 } // namespace
 
 void QuestHostSetup() {
+    // The save's game every time (a test may have set another); the rest once.
+    static SaveGame game;
+    SetGame(&game);
     static bool done = false;
     if (done) {
         return;
     }
     done = true;
 
-    static SaveGame game;
     RegisterAllQuests();
-    SetGame(&game);
     dialog::RegisterOptionProvider(
         [](const dialog::NpcContext &npc, std::vector<dialog::ChoiceItem> &out) { CollectOptions(npc, out); });
 }

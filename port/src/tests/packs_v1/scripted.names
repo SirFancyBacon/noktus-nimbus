@@ -56,6 +56,11 @@ call save.profile_set
 call save.set
 call save.version
 call session.get
+call weapons.abs_add
+call weapons.durability_set
+call weapons.get
+call weapons.give
+call weapons.stats_set
 call world.get
 call world.map_flag_get
 call world.map_flag_set

@@ -80,7 +80,7 @@ Calls are made as `game.<domain>.<name>(...)`, most with one table of named fiel
 named by their IDs, as documents name them: an item as `vanilla:bread` or a pack's own, a dungeon as
 `vanilla:divine_beast_cave`, a character as `toan` to `osmond`.
 
-Every call but `session.get`, `save.get`, `save.version` and the runtime's needs a save being played, in a town or a dungeon: as
+Every call but `session.get`, `weapons.get`, `save.get`, `save.version` and the runtime's needs a save being played, in a town or a dungeon: as
 the game starts (a main script's first run) and on the title it returns `nil, message, "phase_violation"` (the store calls count
 a save from the moment it loads: "State in saves"). A call that changes the save needs more: the
 player walking freely, with no menu, talk, event, fishing or game over in progress, as the game's own code partway through one
@@ -105,6 +105,20 @@ try again. Calls change the save as a quest's steps do, through the same code (d
 | `world.story_flag_get({id})`, `world.story_flag_set({id, value})` | the save's story flags, 0 to 8,191, as the towns' scripts read and set them: `{id, value}`, `{id, previous, value, changed}`; set only one whose meaning is known |
 | `world.map_flag_get({map_id, flag_id})`, `world.map_flag_set({map_id, flag_id, value})` | a map's flags, maps 0 to 79 and flags 1 to 511 |
 | `world.number_get({slot})`, `world.number_set({slot, value})` | the save's 32 game numbers |
+| `weapons.get({id})` | a weapon's starting `attack`, `endurance`, `speed`, `magic`, `durability`, its `attack_max` and `magic_max`, `sockets`, `elements` and `families` by name, its `owner`, whether it's a `broken` one, and `instances`, every copy the party holds (none on the title): `{character, slot, equipped, level, attack, endurance, speed, magic, durability, max_durability, abs, abs_max, synthesis, elements, families}`, with `owned_count` |
+| `weapons.give({id, character})` | gives a weapon to its owner (`character`, if given, must be them) into their first empty slot, as a treasure box does, with retail's chance of a durable or fragile copy, and the tenth opens the menu, as a box's does; fails (`"failed"`) where the owner hasn't joined or holds ten: `{id, character, slot, added = true}` |
+| `weapons.durability_set({id, durability, character, slot})` | sets a held copy's durability, 1 to its most, fractions and all: `{id, character, slot, previous, durability, max_durability}` |
+| `weapons.abs_add({id, amount, character, slot})` | adds ABS (or takes it, with a negative amount; not 0), staying 0 to what the next level takes; the weapon doesn't level up by itself: `{id, character, slot, level, previous_abs, abs, abs_max, added, ready}` |
+| `weapons.stats_set({id, character, slot, ...})` | sets any of a held copy's `attack` (1 to its `attack_max`), `endurance` and `speed` (0 to 99), `magic` (0 to its `magic_max`), `durability` (its most, 1 to 99: the durability left is kept, cut to a lower most), `elements` and `families` (by name, 0 to 99), retail's caps; what isn't given stays as it is: `{id, previous, weapon}`, the copy before and after |
+
+A held copy is named by `character` and `slot` (0 to 9) together, or by `character` alone (their copy of the weapon, the one in
+hand first), or by neither (the first character holding one). A broken weapon, which a break leaves in a character's hand and
+Repair Powder mends, is the game's to give and change: the weapon calls refuse it; a starting weapon, which retail's trap gates
+leave alone, may be changed. A call changes only what it names: a pack's weapon past a cap, or durability worn below 1, stays so
+until a call sets that value. The element a weapon strikes with is the player's choice (the dungeon's ring, the weapon menu): it
+stays while the weapon and its attachments still give it, else none, and a weapon that must have one (Ruby's, the guns) takes its
+strongest, as the weapon menu does. In a dungeon the weapon in hand follows a change at once, its hits' element and values too; its
+swing's colour and effect follow from the next time the character is loaded (a floor, a character change).
 
 A character's life and water are read where their gauges are headed: damage drains a gauge over some frames, and a character
 whose life is headed to 0 counts as knocked out. `heal` and `set` refuse a character knocked out (`"failed"`): reviving is the
@@ -117,6 +131,13 @@ The names and shapes are Jeffie's API's (its `tools/modapi`), with these differe
   (Jeffie's `"georama"`), and no area or map numbers yet.
 - **The bag's items only** in `items.*` for now: weapons and attachments are refused (`invalid_argument`), where Jeffie's take
   attachments; no `remaining_capacity`.
+- **Weapons:** by ID only (no `item_no`), elements and families by name (Jeffie's `elem` and `vs_monster` lists); a copy named
+  by `character` and `slot` as his, or by neither; a weapon given isn't equipped (the hand always holds one), and no `requested`
+  or `equipped` in what `give` returns; `durability_set` from 1 (his from 0: 0 doesn't break a weapon, which only wear does);
+  `abs_add` stays within what the next level takes (his up to 32,767); `stats_set` within retail's caps (his 0 to 32,767), keeping
+  the durability left as a new most is set, as retail's trap gates do (his keeps its share), keeping the element chosen where his
+  works out the strongest, and no `flags`; `give` names a character as his but refuses one who isn't the owner; `get` returns the
+  definition flat (his nests `stats` and `stat_caps`); no `weapons.list`, `upgrade` or `definition_set` (weapons documents).
 - **Stricter, for the save's sake:** `player.set` and `heal` refuse a character knocked out and `set` takes life from 1 (Jeffie's
   from 0); map flags start at 1 (0 isn't one); a call without a save fails as `phase_violation` (Jeffie's `failed`), and one
   that changes the save needs the player walking freely.

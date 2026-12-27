@@ -1,10 +1,12 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <initializer_list>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -86,6 +88,30 @@ struct Life {
     int    max_hp = 0;
     double water = 0.0; /**< As the gauge holds it, ten to a drop. */
     double max_water = 0.0;
+};
+
+// A character's weapon slots (CUserStatus's chara_weapons): ten held, an eleventh the overflow the game makes them throw one away from.
+inline constexpr int kWeaponSlots = 10;
+
+/**
+ * One weapon a character holds (WEAPON_HAVE), as a script reads and changes it. Retail's caps hold for what's set: attack 1 to the
+ * weapon's most, endurance and speed to 99, magic to its most, the most durability 1 to 99, each element and family 0 to 99.
+ */
+struct WeaponCopy {
+    int                 item = 0; /**< Its item number. */
+    int                 level = 0;
+    int                 attack = 0;
+    int                 endurance = 0;
+    int                 speed = 0;
+    int                 magic = 0;
+    int                 max_durability = 0;
+    double              durability = 0.0; /**< As the gauge holds it, fractions and all. */
+    int                 abs = 0;          /**< ABS toward the next level. */
+    int                 abs_max = 0;      /**< The ABS the next level takes (GetWeaponMaxExp). */
+    std::array<int, 5>  elements{};       /**< fire, ice, thunder, wind, holy */
+    std::array<int, 10> families{};       /**< dragon, undead, marine, rock, plant, beast, sky, metal, mimic, mage */
+    int                 synthesis = 0;    /**< Synthesis points, drawn as stars. */
+    bool                equipped = false;
 };
 
 /**
@@ -191,6 +217,7 @@ public:
      * The dungeon being played (0 the Divine Beast Cave), or -1 outside one.
      */
     virtual int Dungeon() const { return -1; }
+
     /**
      * The floor being played, counted from 1 as the floor select counts them, or -1 outside a dungeon.
      */
@@ -226,6 +253,37 @@ public:
      * Sets a character's water at once, 0 to its maximum.
      */
     virtual void SetCharacterWater(int character, double water) = 0;
+
+    /**
+     * The weapon in a character's slot (0 Toan to 5 Osmond; slots 0 to kWeaponSlots - 1), or none where it's empty or no save is played.
+     */
+    virtual std::optional<WeaponCopy> Weapon(int character, int slot) const {
+        (void) character;
+        (void) slot;
+        return std::nullopt;
+    }
+
+    /**
+     * Gives a weapon (an item number of a weapon) to its owner as a treasure box does, into their first empty slot. The slot it went to,
+     * or -1 where the owner has no room (ten held) or no save is played.
+     */
+    virtual int GiveWeapon(int item) {
+        (void) item;
+        return -1;
+    }
+
+    /**
+     * Sets what differs between copy and the held weapon of its stats, durability (1 to its most), ABS (0 to abs_max), elements and
+     * families, each within retail's caps (WeaponCopy; attack from 1), the rest left as they are; the element in use (the player's choice)
+     * is dropped where the weapon and its attachments no longer give it, and the weapon in hand follows at once. Its item, level,
+     * abs_max, synthesis and equipped aren't changed. False where the slot is empty or the weapon has no data.
+     */
+    virtual bool SetWeapon(int character, int slot, const WeaponCopy &copy) {
+        (void) character;
+        (void) slot;
+        (void) copy;
+        return false;
+    }
 
     /**
      * Line message of the town's villager message file, the one the NPCs' own conversations come

@@ -9,8 +9,8 @@
 namespace dc::quest {
 
 /**
- * Registers the quests, the game and the conversation choices, the first time it is called.
- * Later calls do nothing.
+ * Registers the quests and the conversation choices, the first time it is called, and makes the
+ * save's game the quests' and scripts' (quest::SetGame) every time.
  */
 void QuestHostSetup();
 

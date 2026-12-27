@@ -14,6 +14,8 @@
 #include "itemdata.hpp"
 #include "platform/mod_report.hpp"
 #include "quest/framework.hpp"
+#include "quest/host.hpp"
+#include "savedata.hpp"
 #include "script/api.hpp"
 #include "script/host.hpp"
 #include "tests/platform_fixture.hpp"
@@ -232,6 +234,229 @@ TEST_F(ScriptCalls, FlagsAndNumbersAreReadAndSetWithinTheSave) {
     EXPECT_TRUE(game.GameFlag(400));
     EXPECT_TRUE(game.MapFlag(3, 7));
     EXPECT_EQ(game.GameNumber(5), -12);
+}
+
+TEST_F(ScriptCalls, AWeaponGoesToItsOwnerWhileTheyHoldFewerThanTen) {
+    Run(R"(
+        local g = game.weapons.give({id = "vanilla:weapon_baselard"}) print(g.id, g.character, g.slot, g.added)
+        print(game.weapons.give({id = "vanilla:weapon_baselard", character = "xiao"}))
+        print(game.weapons.give({id = "vanilla:weapon_dagger_broken"}))
+        print(game.weapons.give({id = "vanilla:weapon_gold_ring"}))
+        print(game.weapons.give({id = "vanilla:weapon_gold_ring", character = "ruby"}))
+        print(game.weapons.give({id = "vanilla:bread"}))
+        for _ = 2, 10 do game.weapons.give({id = "vanilla:weapon_dagger", character = "toan"}) end
+        print(game.weapons.give({id = "vanilla:weapon_dagger"}))
+    )");
+    ASSERT_EQ(printed.size(), 7u);
+    EXPECT_EQ(printed[0], "vanilla:weapon_baselard\ttoan\t0\ttrue");
+    EXPECT_EQ(printed[1], "nil\tgame.weapons.give: vanilla:weapon_baselard is toan's; only they can hold it\tinvalid_argument");
+    EXPECT_EQ(printed[2], "nil\tgame.weapons.give: vanilla:weapon_dagger_broken is a broken weapon, which only a break leaves\tinvalid_argument");
+    EXPECT_EQ(printed[3], "nil\tgame.weapons.give: ruby hasn't joined the party\tfailed");
+    EXPECT_EQ(printed[4], printed[3]) << "named or not, one not yet joined";
+    EXPECT_EQ(printed[5], "nil\tgame.weapons.give: id is a weapon's ID, as vanilla:weapon_dagger\tinvalid_argument");
+    EXPECT_EQ(printed[6], "nil\tgame.weapons.give: toan holds ten weapons\tfailed");
+    EXPECT_EQ(game.weapons.size(), 10u);
+}
+
+TEST_F(ScriptCalls, AWeaponsStartingStatsAndEveryCopyHeldAreRead) {
+    game.GiveWeapon(game::ITEM_WEAPON_BASELARD);
+    game.GiveWeapon(game::ITEM_WEAPON_DAGGER);
+    game.GiveWeapon(game::ITEM_WEAPON_BASELARD);
+    game.weapons[2].equipped = true;
+    game.weapons[2].elements[1] = 7;
+    game.weapons[2].families[8] = 3;
+    const game::WEAPON_DATA *data = game::GetWeaponData(game::ITEM_WEAPON_BASELARD);
+    ASSERT_NE(data, nullptr);
+    Run(R"(
+        local w = game.weapons.get({id = "vanilla:weapon_baselard"})
+        print(w.id, w.owner, w.attack, w.endurance, w.speed, w.magic, w.durability, w.attack_max, w.magic_max, w.sockets, w.broken)
+        print(w.elements.fire, w.families.mage, w.owned_count, #w.instances)
+        local c = w.instances[2]
+        print(c.character, c.slot, c.equipped, c.durability, c.max_durability, c.abs, c.abs_max, c.elements.ice, c.families.mimic)
+        print(game.weapons.get({id = "vanilla:weapon_dagger_broken"}).broken)
+    )");
+    ASSERT_EQ(printed.size(), 4u);
+    EXPECT_EQ(printed[0], std::format("vanilla:weapon_baselard\ttoan\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\tfalse", data->attack, data->endurance,
+                                      data->speed, data->magic, data->durability, data->attack_max, data->magic_max, data->hole_num));
+    EXPECT_EQ(printed[1], std::format("{}\t{}\t2\t2", data->elem[0], data->vs_monster[9]));
+    EXPECT_EQ(printed[2], "toan\t2\ttrue\t10\t10\t0\t50\t7\t3");
+    EXPECT_EQ(printed[3], "true");
+
+    game.in_play = false; // the title: the weapon, with no copies
+    Run(R"(print(game.weapons.get({id = "vanilla:weapon_baselard"}).owned_count))");
+    EXPECT_EQ(printed, std::vector<std::string>{"0"});
+}
+
+TEST_F(ScriptCalls, AHeldWeaponsDurabilityAndAbsAreSetWithinItsMost) {
+    game.GiveWeapon(game::ITEM_WEAPON_BASELARD);
+    Run(R"(
+        local d = game.weapons.durability_set({id = "vanilla:weapon_baselard", durability = 4.5})
+        print(d.character, d.slot, d.previous, d.durability, d.max_durability)
+        print(game.weapons.durability_set({id = "vanilla:weapon_baselard", durability = 0}))
+        print(game.weapons.durability_set({id = "vanilla:weapon_baselard", durability = 11}))
+        print(game.weapons.durability_set({id = "vanilla:weapon_baselard", durability = 3, slot = 0}))
+        print(game.weapons.durability_set({id = "vanilla:weapon_baselard", durability = 3, character = "xiao"}))
+        print(game.weapons.durability_set({id = "vanilla:weapon_baselard", durability = 3, character = "toan", slot = 1}))
+        print(game.weapons.durability_set({id = "vanilla:weapon_dagger", durability = 3}))
+        local a = game.weapons.abs_add({id = "vanilla:weapon_baselard", amount = 30}) print(a.previous_abs, a.abs, a.abs_max, a.added, a.ready)
+        a = game.weapons.abs_add({id = "vanilla:weapon_baselard", amount = 100}) print(a.abs, a.added, a.ready)
+        a = game.weapons.abs_add({id = "vanilla:weapon_baselard", amount = -80}) print(a.abs, a.added, a.ready)
+        print(game.weapons.abs_add({id = "vanilla:weapon_baselard", amount = 0}))
+    )");
+    ASSERT_EQ(printed.size(), 11u);
+    EXPECT_EQ(printed[0], "toan\t0\t10\t4.5\t10");
+    EXPECT_EQ(printed[1], "nil\tgame.weapons.durability_set: durability is a number from 1 to this copy's most, 10\tinvalid_argument");
+    EXPECT_TRUE(printed[2].ends_with("invalid_argument"));
+    EXPECT_EQ(printed[3], "nil\tgame.weapons.durability_set: slot needs character\tinvalid_argument");
+    EXPECT_EQ(printed[4], "nil\tgame.weapons.durability_set: xiao holds no vanilla:weapon_baselard\tfailed");
+    EXPECT_EQ(printed[5], "nil\tgame.weapons.durability_set: toan's slot 1 doesn't hold vanilla:weapon_baselard\tfailed");
+    EXPECT_EQ(printed[6], "nil\tgame.weapons.durability_set: no one holds vanilla:weapon_dagger\tfailed");
+    EXPECT_EQ(printed[7], "0\t30\t50\t30\tfalse");
+    EXPECT_EQ(printed[8], "50\t20\ttrue") << "no further than the next level takes";
+    EXPECT_EQ(printed[9], "0\t-50\tfalse");
+    EXPECT_EQ(printed[10], "nil\tgame.weapons.abs_add: amount isn't 0\tinvalid_argument");
+    EXPECT_DOUBLE_EQ(game.weapons[0].durability, 4.5);
+}
+
+TEST_F(ScriptCalls, AHeldWeaponsStatsAreSetWithinRetailsCaps) {
+    game.GiveWeapon(game::ITEM_WEAPON_BASELARD);
+    const game::WEAPON_DATA *data = game::GetWeaponData(game::ITEM_WEAPON_BASELARD);
+    ASSERT_NE(data, nullptr);
+    Run(std::format(R"(
+        local s = game.weapons.stats_set({{id = "vanilla:weapon_baselard", attack = {}, speed = 99, durability = 5,
+                                           elements = {{fire = 10, holy = 99}}, families = {{undead = 4}}}})
+        print(s.id, s.previous.attack, s.previous.max_durability, s.weapon.attack, s.weapon.speed, s.weapon.max_durability, s.weapon.durability)
+        print(s.weapon.elements.fire, s.weapon.elements.holy, s.weapon.elements.ice, s.weapon.families.undead)
+        print(game.weapons.stats_set({{id = "vanilla:weapon_baselard", attack = {}}}))
+        print(game.weapons.stats_set({{id = "vanilla:weapon_baselard", endurance = 100}}))
+        print(game.weapons.stats_set({{id = "vanilla:weapon_baselard", durability = 0}}))
+        print(game.weapons.stats_set({{id = "vanilla:weapon_baselard", elements = {{heat = 1}}}}))
+        print(game.weapons.stats_set({{id = "vanilla:weapon_baselard", families = {{undead = 100}}}}))
+        print(game.weapons.stats_set({{id = "vanilla:weapon_baselard"}}))
+    )",
+                    data->attack_max, data->attack_max + 1));
+    ASSERT_EQ(printed.size(), 8u);
+    EXPECT_EQ(printed[0], std::format("vanilla:weapon_baselard\t0\t10\t{}\t99\t5\t5", data->attack_max)) << "the durability left cut to the most";
+    EXPECT_EQ(printed[1], "10\t99\t0\t4");
+    EXPECT_EQ(printed[2], std::format("nil\tgame.weapons.stats_set: attack is a whole number from 1 to {}\tinvalid_argument", data->attack_max));
+    EXPECT_EQ(printed[3], "nil\tgame.weapons.stats_set: endurance is a whole number from 0 to 99\tinvalid_argument");
+    EXPECT_EQ(printed[4], "nil\tgame.weapons.stats_set: durability is a whole number from 1 to 99\tinvalid_argument");
+    EXPECT_EQ(printed[5], "nil\tgame.weapons.stats_set: elements takes fire, ice, thunder, wind, holy (whole numbers 0 to 99)\tinvalid_argument");
+    EXPECT_TRUE(printed[6].starts_with("nil\tgame.weapons.stats_set: families takes dragon, undead,"));
+    EXPECT_EQ(printed[7], "nil\tgame.weapons.stats_set: give one of attack, endurance, speed, magic, durability, elements, families\tinvalid_argument");
+    EXPECT_EQ(game.weapons[0].families[1], 4);
+}
+
+TEST_F(ScriptCalls, WeaponsChangeOnlyWhileThePlayerWalksFreely) {
+    game.GiveWeapon(game::ITEM_WEAPON_BASELARD);
+    game.free_play = false;
+    Run(R"(
+        print(game.weapons.give({id = "vanilla:weapon_dagger"}))
+        print(game.weapons.durability_set({id = "vanilla:weapon_baselard", durability = 2}))
+        print(game.weapons.get({id = "vanilla:weapon_baselard"}).owned_count)
+    )");
+    ASSERT_EQ(printed.size(), 3u);
+    EXPECT_TRUE(printed[0].ends_with("phase_violation"));
+    EXPECT_TRUE(printed[1].ends_with("phase_violation"));
+    EXPECT_EQ(printed[2], "1");
+    EXPECT_EQ(game.weapons.size(), 1u);
+}
+
+// The save's own game (quest/host.cpp): a weapon given as a treasure box gives it, and a copy set within retail's caps.
+TEST(ScriptCallsSave, TheSavesWeaponsAreGivenAndSetWithinRetailsCaps) {
+    item::Load();
+    quest::QuestHostSetup();
+    alignas(64) static game::CSaveData save;
+    save = {};
+    game::SaveData = &save;
+
+    const struct Reset {
+        ~Reset() { game::SaveData = nullptr; }
+    } reset;
+
+    game::CDngStatusData &status = *save.GetDngStatus();
+    quest::IGame         &real = *quest::Game();
+    status.chara_weapons[0][0].item_no = game::ITEM_WEAPON_DAGGER;
+    status.equipped_weapon_slot[0] = 0;
+
+    const int slot = real.GiveWeapon(game::ITEM_WEAPON_BASELARD);
+    EXPECT_EQ(slot, 1) << "the first empty slot";
+    const game::WEAPON_DATA *data = game::GetWeaponData(game::ITEM_WEAPON_BASELARD);
+    ASSERT_NE(data, nullptr);
+    std::optional<quest::WeaponCopy> copy = real.Weapon(0, slot);
+    ASSERT_TRUE(copy.has_value());
+    EXPECT_EQ(copy->item, game::ITEM_WEAPON_BASELARD);
+    EXPECT_EQ(copy->attack, data->attack);
+    EXPECT_EQ(copy->max_durability, data->durability);
+    EXPECT_DOUBLE_EQ(copy->durability, data->durability);
+    EXPECT_FALSE(copy->equipped);
+    EXPECT_TRUE(real.Weapon(0, 0)->equipped);
+    EXPECT_FALSE(real.Weapon(0, 2).has_value());
+    EXPECT_EQ(real.GiveWeapon(game::ITEM_WEAPON_GOLD_RING), 0) << "into Ruby's row, joined or not: the call checks the party";
+
+    // Past every cap, each held to it; the element chosen dropped where the new elements no longer give it.
+    copy->attack = 5000;
+    copy->endurance = 150;
+    copy->speed = -3;
+    copy->magic = 5000;
+    copy->max_durability = 120;
+    copy->durability = 500.0;
+    copy->abs = 5000;
+    copy->elements = {0, 30, 120, 0, 0};
+    copy->families = {200, 0, 0, 0, 0, 0, 0, 0, 0, 5};
+    copy->level = 50;                            // not set: the level is the game's
+    status.chara_weapons[0][slot].best_elem = 0; // fire chosen, which the new elements no longer give
+    ASSERT_TRUE(real.SetWeapon(0, slot, *copy));
+    const game::WEAPON_HAVE &held = status.chara_weapons[0][slot];
+    EXPECT_EQ(held.attack, data->attack_max);
+    EXPECT_EQ(held.endurance, 99);
+    EXPECT_EQ(held.speed, 0);
+    EXPECT_EQ(held.magic, data->magic_max);
+    EXPECT_EQ(held.durability, 99);
+    EXPECT_FLOAT_EQ(held.durability_f, 99.0f);
+    EXPECT_EQ(held.experience, real.Weapon(0, slot)->abs_max);
+    EXPECT_EQ(held.elem[2], 99);
+    EXPECT_EQ(held.best_elem, 5) << "fire gone: none, the Baselard needing no element";
+    EXPECT_EQ(held.vs_monster[0], 99);
+    EXPECT_EQ(held.vs_monster[9], 5);
+    EXPECT_EQ(held.level, 0);
+    copy->durability = 0.0;
+    ASSERT_TRUE(real.SetWeapon(0, slot, *copy));
+    EXPECT_FLOAT_EQ(held.durability_f, 1.0f) << "never 0: only wear breaks a weapon";
+    EXPECT_FALSE(real.SetWeapon(0, 5, *copy)) << "an empty slot";
+
+    // Only what differs is written: a value past a cap (a pack's weapon), durability worn below 1 and the element chosen stay.
+    game::WEAPON_HAVE &worn = status.chara_weapons[0][slot];
+    worn.speed = 150;
+    worn.durability_f = 0.5f;
+    worn.best_elem = 1; // ice, which the weapon gives
+    copy = real.Weapon(0, slot);
+    copy->abs = 1;
+    copy->families[2] = 9;
+    ASSERT_TRUE(real.SetWeapon(0, slot, *copy));
+    EXPECT_EQ(worn.speed, 150);
+    EXPECT_FLOAT_EQ(worn.durability_f, 0.5f);
+    EXPECT_EQ(worn.best_elem, 1);
+    EXPECT_EQ(worn.experience, 1);
+    EXPECT_EQ(worn.vs_monster[2], 9);
+    copy->elements[4] = 20; // another element: ice still given, still chosen
+    ASSERT_TRUE(real.SetWeapon(0, slot, *copy));
+    EXPECT_EQ(worn.best_elem, 1);
+
+    // A weapon that must have an element (Ruby's) takes its strongest where the one chosen goes.
+    game::WEAPON_HAVE &ring = status.chara_weapons[3][0];
+    ring.best_elem = 5;
+    std::optional<quest::WeaponCopy> ring_copy = real.Weapon(3, 0);
+    ring_copy->elements = {0, 0, 40, 10, 0};
+    ASSERT_TRUE(real.SetWeapon(3, 0, *ring_copy));
+    EXPECT_EQ(ring.best_elem, 2);
+
+    // Ten held: no more.
+    for (int more = 2; more < quest::kWeaponSlots; more++) {
+        EXPECT_EQ(real.GiveWeapon(game::ITEM_WEAPON_DAGGER), more);
+    }
+    EXPECT_EQ(real.GiveWeapon(game::ITEM_WEAPON_DAGGER), -1);
+    EXPECT_LT(status.chara_weapons[0][10].item_no, game::ITEM_WEAPON_START) << "never the overflow slot";
 }
 
 TEST_F(ScriptCalls, TheCallTablesAreReadOnly) {
