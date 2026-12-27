@@ -23,6 +23,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 - Mods: scripts attached to things, as Papyrus attaches them in Skyrim: a `script_attach` document gives a pack's script to items, monster
   species, dungeons, towns or fish (by ID or tag), with values for the properties it declares; each thing gets its own instance, and the
   script's handlers (`on_used`, `on_defeated`, `on_entered`...) hear that thing's events. docs/SCRIPTING.md, "Scripts attached to things".
+- Mods: a script's handler on `vanilla:shop.stock` changes what a shop sells: the goods as a list of `{item, price}`, which it may
+  change, add to or take from. docs/SCRIPTING.md, "Hooks".
 - Mods: an attached script takes part in the game's decisions about its thing with `decide_` handlers: an item's price
   (`decide_price`), a species' damage (`decide_monster_damage`), a villager's talk (`decide_talk`)...; and scripts attach to
   villagers, by their town and number (`vanilla:norune/3`). docs/SCRIPTING.md, "Scripts attached to things".

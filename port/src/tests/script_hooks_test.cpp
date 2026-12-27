@@ -9,10 +9,13 @@
 #include "combat/hooks.hpp"
 #include "dungeon/hooks.hpp"
 #include "hooks/hooks.hpp"
+#include "item/host.hpp"
+#include "itemdata.hpp"
 #include "platform/mod_report.hpp"
 #include "quest/framework.hpp"
 #include "script/host.hpp"
 #include "script/state.hpp"
+#include "shop/hooks.hpp"
 #include "tests/stub_game.hpp"
 #include "world/hooks.hpp"
 
@@ -116,6 +119,7 @@ protected:
 
     void SetUp() override {
         platform::mod_report::Clear();
+        item::Load(); // the game's items, whose IDs the hooks give: a test alone in its process has none yet
         quest::SetGame(&game);
         script::LoadStateChunk(nullptr);
     }
@@ -364,7 +368,7 @@ TEST_F(ScriptHooks, WhatAHookTakesIsChecked) {
     )");
     ASSERT_EQ(printed.size(), 6u);
     EXPECT_EQ(printed[0], "a: nil\tgame.hooks.add takes a hook's ID, as tools/datapacks/hooks.json lists them\tinvalid_argument");
-    EXPECT_EQ(printed[1], "a: nil\ttest:script_event takes no scripts' handlers: a list's value hook, or an event scripts only hear (game.events.subscribe)\tinvalid_argument");
+    EXPECT_EQ(printed[1], "a: nil\ttest:script_event takes no scripts' handlers: an event scripts only hear (game.events.subscribe)\tinvalid_argument");
     EXPECT_EQ(printed[2], "a: nil\tgame.hooks.add takes a function, called with the hook's fields\tinvalid_argument");
     for (std::size_t i = 3; i < 6; i++) {
         EXPECT_EQ(printed[i], "a: nil\tgame.hooks.add's options are {priority}, a whole number from -1000 to 1000\tinvalid_argument") << i;
@@ -487,7 +491,150 @@ TEST_F(ScriptHooks, NothingIsSeenAsNone) {
     EXPECT_EQ(printed[0], "a: none");
 }
 
-TEST(ScriptHooksGame, ScriptsTakePartInEveryValueHookButAListAndTheCancellableEvents) {
+TEST_F(ScriptHooks, AHandlerChangesAShopsGoodsAsAList) {
+    Add("a", R"(
+        game.hooks.add("vanilla:shop.stock", function(stock)
+            print(stock.shop, #stock.goods, stock.goods[1].item, stock.goods[1].price)
+            stock.goods[1].price = 99
+            table.insert(stock.goods, { item = "vanilla:cheese", price = -1 })
+        end)
+    )");
+    shop::ShopStock stock{.shop = "pack:shop", .goods = {{.item = game::ITEM_BREAD, .price = 30}}};
+    shop::RunShopStock(stock);
+    ASSERT_EQ(stock.goods.size(), 2u);
+    EXPECT_EQ(stock.goods[0].item, game::ITEM_BREAD);
+    EXPECT_EQ(stock.goods[0].price, 99);
+    EXPECT_EQ(stock.goods[1].item, game::ITEM_CHEESE);
+    EXPECT_EQ(stock.goods[1].price, -1);
+    EXPECT_EQ(printed, (std::vector<std::string>{"a: pack:shop\t1\tvanilla:bread\t30"}));
+}
+
+TEST_F(ScriptHooks, WhatAHandlerLeavesInAListIsChecked) {
+    Add("a", R"(
+        local wrong = {
+            function(stock) stock.goods[1].item = "vanilla:missing" end,
+            function(stock) stock.goods[1].price = 2.5 end,
+            function(stock) stock.goods[1].price = -2 end,
+            function(stock) stock.goods[1].price = 32768 end,
+            function(stock) stock.goods[1].price = math.huge end,
+            function(stock) stock.goods[1].item = 5 end,
+            function(stock) stock.goods[1].price = nil end,
+            function(stock) stock.goods[1].prcie = 5 end,
+            function(stock) stock.goods[1] = { "vanilla:bread", 30 } end,
+            function(stock) stock.goods = "everything" end,
+            function(stock) stock.goods[1] = nil; stock.goods[3] = { item = "vanilla:bread", price = 1 } end,
+            function(stock) for i = 1, 61 do stock.goods[i] = { item = "vanilla:bread", price = 1 } end end,
+            function(stock) for i = 1, 1025 do stock.goods[i] = { item = "vanilla:bread", price = 1 } end end,
+        }
+        for _, handler in wrong do game.hooks.add("vanilla:shop.stock", handler) end
+    )");
+    shop::ShopStock stock{.shop = "pack:shop", .goods = {{.item = game::ITEM_BREAD, .price = 30}}};
+    shop::RunShopStock(stock);
+    ASSERT_EQ(stock.goods.size(), 1u);
+    EXPECT_EQ(stock.goods[0].price, 30) << "nothing kept";
+    EXPECT_TRUE(Reported("goods[1].item: nothing loaded is vanilla:missing"));
+    EXPECT_TRUE(Reported("goods[1].price: 2.5 is not a whole number"));
+    EXPECT_TRUE(Reported("goods[1].price: -2 is not a whole number"));
+    EXPECT_TRUE(Reported("goods[1].price: 32768 is not a whole number"));
+    EXPECT_TRUE(Reported("goods[1].price: inf is not a whole number"));
+    EXPECT_TRUE(Reported("it left goods[1].item number, not text"));
+    EXPECT_TRUE(Reported("it left goods[1].price nil, not a number"));
+    EXPECT_TRUE(Reported("it left goods[1] with prcie, which a row doesn't have"));
+    EXPECT_TRUE(Reported("it left goods[1] with [1], which a row doesn't have"));
+    EXPECT_TRUE(Reported("it left goods string, not a list"));
+    EXPECT_TRUE(Reported("it left goods a table that isn't a list"));
+    EXPECT_TRUE(Reported("goods has 61 goods, more than a shop's 60"));
+    EXPECT_TRUE(Reported("it left goods 1025 rows, more than 1024"));
+    EXPECT_FALSE(shop::ShopStockHook().Active()) << "each switched off";
+}
+
+TEST_F(ScriptHooks, AListsBoundsAreTakenAndEachHandlerSeesTheLastsList) {
+    Add("a", R"(
+        game.hooks.add("vanilla:shop.stock", function(stock)
+            stock.goods[1].price = 32767
+            table.insert(stock.goods, { item = "vanilla:cheese", price = -1 })
+        end, { priority = 2 })
+        game.hooks.add("vanilla:shop.stock", function(stock)
+            print(#stock.goods, stock.goods[1].price, stock.goods[2].item)
+            table.remove(stock.goods, 1)
+        end, { priority = 1 })
+    )");
+    shop::ShopStock stock{.shop = "pack:shop", .goods = {{.item = game::ITEM_BREAD, .price = 30}}};
+    shop::RunShopStock(stock);
+    ASSERT_EQ(stock.goods.size(), 1u);
+    EXPECT_EQ(stock.goods[0].item, game::ITEM_CHEESE);
+    EXPECT_EQ(stock.goods[0].price, -1);
+    EXPECT_EQ(printed, (std::vector<std::string>{"a: 2\t32767\tvanilla:cheese"}));
+}
+
+TEST_F(ScriptHooks, AHandlerSeesOnlyTheGoodsTheBoardWouldTake) {
+    Add("a", R"(
+        game.hooks.add("vanilla:shop.stock", function(stock)
+            print(#stock.goods, stock.goods[1].item, stock.goods[1].price)
+            stock.goods[1].price = 5
+        end)
+    )");
+    // A number no item has, then a price past the tables': neither the board's, so neither a handler's to answer for.
+    shop::ShopStock stock{
+        .shop = "pack:shop", .goods = {{.item = 99999, .price = 1}, {.item = game::ITEM_BREAD, .price = 40000}}
+    };
+    shop::RunShopStock(stock);
+    ASSERT_EQ(stock.goods.size(), 1u);
+    EXPECT_EQ(stock.goods[0].item, game::ITEM_BREAD);
+    EXPECT_EQ(stock.goods[0].price, 5);
+    EXPECT_EQ(printed, (std::vector<std::string>{"a: 1\tvanilla:bread\t32767"}));
+    EXPECT_FALSE(Reported("switched off"));
+}
+
+TEST(ScriptHooksList, AListWithoutItsPartsIsRefusedAsTheHookIsMade) {
+    struct Goods {
+        int count = 0;
+    };
+
+    const auto made = [](hooks::FieldAccess<Goods> list) {
+        return hooks::Point<Goods>({.id = "test:list", .kind = hooks::Kind::Value, .input = {{.name = "list", .type = "list"}}, .output = {{.name = "list", .type = "list"}}},
+                                   {std::move(list)});
+    };
+    hooks::FieldAccess<Goods> untyped{
+        .field = {.name = "list", .type = "list"}
+    };
+    untyped.rows = [](const Goods &) { return std::vector<std::vector<hooks::ScriptValue>>{}; };
+    untyped.rows_fields = {
+        {.name = "item", .type = "string"}
+    };
+    EXPECT_THROW(made(untyped), std::logic_error) << "no Luau type";
+    hooks::FieldAccess<Goods> unchecked = untyped;
+    unchecked.rows_type = "{{item: string}}";
+    unchecked.set_rows = [](Goods &, const std::vector<std::vector<hooks::ScriptValue>> &) {};
+    EXPECT_THROW(made(unchecked), std::logic_error) << "set without checks";
+    hooks::FieldAccess<Goods> whole = unchecked;
+    whole.wrong_rows = [](const std::vector<std::vector<hooks::ScriptValue>> &) { return std::optional<std::string>(); };
+    EXPECT_NO_THROW(made(whole));
+}
+
+TEST_F(ScriptHooks, AHandlerMayFillAShopOrEmptyIt) {
+    Add("a", R"(
+        local full = true
+        game.hooks.add("vanilla:shop.stock", function(stock)
+            if full then
+                for i = 1, 60 do stock.goods[i] = { item = "vanilla:bread", price = i } end
+            else
+                stock.goods = {}
+            end
+            full = not full
+        end)
+    )");
+    shop::ShopStock filled{.shop = "pack:shop", .goods = {{.item = game::ITEM_CHEESE, .price = 30}}};
+    shop::RunShopStock(filled);
+    ASSERT_EQ(filled.goods.size(), 60u);
+    EXPECT_EQ(filled.goods[59].price, 60);
+    shop::ShopStock emptied{.shop = "pack:shop", .goods = {{.item = game::ITEM_CHEESE, .price = 30}}};
+    shop::RunShopStock(emptied);
+    EXPECT_TRUE(emptied.goods.empty());
+    EXPECT_FALSE(Reported("switched off"));
+}
+
+TEST(ScriptHooksGame, ScriptsTakePartInEveryValueHookAndTheCancellableEvents) {
     // The events a script's before handler takes part in; the notices only tell, so scripts hear them as events.
     const std::set<std::string, std::less<>> events = {"vanilla:item.pickup", "vanilla:item.use", "vanilla:dialog.talk",
                                                        "vanilla:world.map_jump", "vanilla:town.event_start", "vanilla:fishing.catch",
@@ -497,7 +644,7 @@ TEST(ScriptHooksGame, ScriptsTakePartInEveryValueHookButAListAndTheCancellableEv
         if (!declared.id.starts_with("vanilla:")) {
             continue;
         }
-        const bool expected = declared.kind == hooks::Kind::Value ? declared.id != "vanilla:shop.stock" : events.contains(declared.id);
+        const bool expected = declared.kind == hooks::Kind::Value || events.contains(declared.id);
         EXPECT_EQ(each->TakesScripts(), expected) << declared.id;
         if (each->TakesScripts()) {
             // What a script sees is the declaration's input, in its order (an output it may change is among them), then cancelled where
@@ -512,7 +659,10 @@ TEST(ScriptHooksGame, ScriptsTakePartInEveryValueHookButAListAndTheCancellableEv
             std::vector<std::string> seen;
             for (const hooks::ScriptField &field : each->ScriptFields()) {
                 seen.push_back(field.name);
-                EXPECT_TRUE(field.type == "number" || field.type == "string" || field.type == "boolean") << declared.id << "." << field.name;
+                // A list (a shop's goods) is a list of tables: {{name: type, ...}}.
+                EXPECT_TRUE(field.type == "number" || field.type == "string" || field.type == "boolean" ||
+                            (field.type.starts_with("{{") && field.type.ends_with("}}")))
+                    << declared.id << "." << field.name;
             }
             EXPECT_EQ(seen, inputs) << declared.id;
         }

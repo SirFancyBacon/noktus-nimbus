@@ -943,9 +943,26 @@
       },
       "phase": "simulation",
       "rules": false,
-      "script": null,
+      "script": [
+        {
+          "name": "shop",
+          "type": "string"
+        },
+        {
+          "name": "shop_no",
+          "type": "number"
+        },
+        {
+          "name": "keeper",
+          "type": "string"
+        },
+        {
+          "name": "goods",
+          "type": "{{item: string, price: number}}"
+        }
+      ],
       "since": "1.0.0",
-      "summary": "What a shop sells (items, each with its price in this shop or -1 for its own; an item's first price is every copy's), as its documents and their conditions leave it, each time the board is filled (as the shop opens, and after a deal settled on the board): at most 60. Takes no hook_rule documents: shops.patch documents change lists."
+      "summary": "What a shop sells (items, each with its price in this shop or -1 for its own; an item's first price is every copy's), as its documents and their conditions leave it, each time the board is filled (as the shop opens, and after a deal settled on the board): at most 60. Takes no hook_rule documents (shops.patch documents change lists); a script's handler sees the goods as a list of {item, price} and may change it."
     },
     {
       "cancellable": true,

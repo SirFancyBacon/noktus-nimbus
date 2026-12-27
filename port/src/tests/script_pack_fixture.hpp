@@ -132,6 +132,8 @@ inline void FireEveryHookAndEvent(int species, const fishing::Species *fish) {
     item::ItemUseAmountHook().Run(amount);
     shop::ShopPrice price{.item = game::ITEM_BREAD, .price = 30};
     shop::ShopPriceHook().Run(price);
+    shop::ShopStock stock{.shop = "vanilla:norune_shop", .goods = {{.item = game::ITEM_BREAD, .price = 30}}};
+    shop::RunShopStock(stock);
 
     combat::MonsterKilled kill{.slot = 1, .character = 0, .weapon = -1, .species = species, .max_hp = 20};
     combat::MonsterKilledHook().RunBefore(kill);

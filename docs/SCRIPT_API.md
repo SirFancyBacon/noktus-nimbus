@@ -145,6 +145,6 @@ Its decide_ handlers take part in the game's decisions about that thing as a `ga
 | `vanilla:item.use` | event | yes | `{item: string, source: string, action: string, character: string, target: string, weapon: string, place: string, cancelled: boolean}` | `cancelled` |
 | `vanilla:item.use_amount` | value | yes | `{item: string, source: string, effect: string, character: string, now: number, most: number, roll: number, amount: number}` | `amount` |
 | `vanilla:shop.price` | value | yes | `{shop: string, shop_no: number, keeper: string, item: string, side: string, price: number}` | `price` |
-| `vanilla:shop.stock` | value | no |  | `goods` |
+| `vanilla:shop.stock` | value | yes | `{shop: string, shop_no: number, keeper: string, goods: {{item: string, price: number}}}` | `goods` |
 | `vanilla:town.event_start` | event | yes | `{map: number, town: string, interior: string, script: string, reason: string, program: number, villager: number, item: string, can_cancel: boolean, can_change: boolean, outcome: string, cancelled: boolean}` | `program`, `cancelled` |
 | `vanilla:world.map_jump` | event | yes | `{from: number, to: number, event: number, reason: string, can_cancel: boolean, can_change: boolean, cancelled: boolean}` | `to`, `cancelled` |

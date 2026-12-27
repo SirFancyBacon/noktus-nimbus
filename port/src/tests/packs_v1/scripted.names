@@ -99,5 +99,6 @@ hook vanilla:item.pickup
 hook vanilla:item.use
 hook vanilla:item.use_amount
 hook vanilla:shop.price
+hook vanilla:shop.stock
 hook vanilla:town.event_start
 hook vanilla:world.map_jump

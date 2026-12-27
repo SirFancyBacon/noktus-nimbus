@@ -282,16 +282,22 @@ end)
   loaded has, or a number that isn't one, switches the handler off); changing an input does nothing.
 - Handlers, scripts' and rules' alike, run highest priority first, then in the order added; each sees what the one before it
   left. The game's own checks come after them all (each hook says what it keeps in range).
-- Every value hook takes scripts' handlers but `vanilla:shop.stock`, whose goods are a list. So does every event a before
-  handler takes part in: `combat.monster_killed`, `enemy.spawn`, `item.pickup`, `item.use`, `dialog.talk`, `world.map_jump`,
-  `town.event_start` and `fishing.catch`. On an event the handler is a before handler: it sees `cancelled` too (an event that
-  can be cancelled), and may set it, or set it back where an earlier handler set it (the last word wins), and change what the
-  event lets a before handler change. The event's own checks of what its before handlers left come after (docs/HOOKS.md: a
-  cancel the event doesn't take, such as a boss's death or a story spawn's, a map the world map doesn't offer, an item that
-  doesn't fit the box, are each refused there; the kill's, the spawn's and the event start's refusals are said in the mod
-  report, the others in the log). An event's `can_cancel` and `can_change`, where it has them, say beforehand what it takes. What happened is heard after, as an event (`game.events.subscribe`); the notices (`dungeon.floor_generated`,
-  `fishing.lost`) take no handler.
+- Every value hook takes scripts' handlers. So does every event a before handler takes part in: `combat.monster_killed`,
+  `enemy.spawn`, `item.pickup`, `item.use`, `dialog.talk`, `world.map_jump`, `town.event_start` and `fishing.catch`. On an event
+  the handler is a before handler: it sees `cancelled` too (an event that can be cancelled), and may set it, or set it back where
+  an earlier handler set it (the last word wins), and change what the event lets a before handler change. The event's own checks
+  of what its before handlers left come after (docs/HOOKS.md: a cancel the event doesn't take, such as a boss's death or a story
+  spawn's, a map the world map doesn't offer, an item that doesn't fit the box, are each refused there; the kill's, the spawn's
+  and the event start's refusals are said in the mod report, the others in the log). An event's `can_cancel` and `can_change`,
+  where it has them, say beforehand what it takes. What happened is heard after, as an event (`game.events.subscribe`); the
+  notices (`dungeon.floor_generated`, `fishing.lost`) take no handler.
 - Words and IDs are text, `none` where there's none; true-or-false fields (`interior`, `can_cancel`...) are booleans.
+- A list is a list of tables: `vanilla:shop.stock`'s `goods`, each `{item = "vanilla:bread", price = 30}` (a price of -1 is the
+  item's own). A handler may change a row, add or take away rows (`table.insert`, `table.remove`), or leave another list; what it
+  leaves must be a list (keys 1 to n, no hole) of tables with those fields only, of their types, and then pass the hook's checks
+  (`shop.stock`: at most 60 goods, items loaded, not a save's placeholder for a missing one, prices whole numbers from -1 to
+  32,767), or none of it is kept and the handler is switched off, as for any output the hook refuses. It sees only goods the
+  board would take, and an empty list empties the shop.
 - The game waits on the handler, so it has 2 ms each call. It can't wait (`game.runtime.wait`) or change the save (calls that
   do return `"phase_violation"`); it may read anything.
 - A pack's hook handlers have 8 ms together each tick, a backstop against a stall: once that's spent, the pack's handlers are

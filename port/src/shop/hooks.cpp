@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <format>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -24,7 +26,8 @@ hooks::Declaration ShopStockDeclared() {
         .output = {{.name = "goods", .type = "goods"}},
         .summary = "What a shop sells (items, each with its price in this shop or -1 for its own; an item's first price is every copy's), "
                    "as its documents and their conditions leave it, each time the board is filled (as the shop opens, and after a deal "
-                   "settled on the board): at most 60. Takes no hook_rule documents: shops.patch documents change lists.",
+                   "settled on the board): at most 60. Takes no hook_rule documents (shops.patch documents change lists); a script's "
+                   "handler sees the goods as a list of {item, price} and may change it.",
     };
 }
 
@@ -39,6 +42,51 @@ std::vector<hooks::FieldAccess<ShopStock>> ShopStockFields() {
     keeper.text = [](const ShopStock &stock) { return stock.keeper; };
     hooks::FieldAccess<ShopStock> goods{
         .field = {.name = "goods", .type = "goods"}
+    };
+    // A script's handler sees the goods as {item, price} rows and may leave others: items loaded, prices whole, -1 for the item's own.
+    goods.rows_fields = {
+        {.name = "item",  .type = "string"},
+        {.name = "price", .type = "number"}
+    };
+    goods.rows_type = "{{item: string, price: number}}";
+    // A handler sees what the board would take (RunShopStock's own checks), so a row it didn't touch can't fail its checks.
+    goods.rows = [](const ShopStock &stock) {
+        std::vector<std::vector<hooks::ScriptValue>> rows;
+        for (const StockGood &good : stock.goods) {
+            const item::Def *def = item::Find(good.item);
+            if (def == nullptr || item::IsOrphan(good.item) || rows.size() >= static_cast<std::size_t>(kMostGoods)) {
+                continue;
+            }
+            const int price = good.price < 0 ? -1 : std::min(good.price, kMostPrice);
+            rows.push_back({
+                hooks::ScriptValue{.name = "item", .text = true, .word = def->id},
+                hooks::ScriptValue{.name = "price", .number = static_cast<double>(price)}
+            });
+        }
+        return rows;
+    };
+    goods.wrong_rows = [](const std::vector<std::vector<hooks::ScriptValue>> &rows) -> std::optional<std::string> {
+        if (rows.size() > static_cast<std::size_t>(kMostGoods)) {
+            return std::format("goods has {} goods, more than a shop's {}", rows.size(), kMostGoods);
+        }
+        for (std::size_t r = 0; r < rows.size(); r++) {
+            // Each row's fields in rows_fields' order (hooks::ScriptValue): item, then price.
+            const std::string &id = rows[r][0].word;
+            if (item::Find(id) == nullptr || item::IsOrphan(item::Find(id)->number)) {
+                return std::format("goods[{}].item: nothing loaded is {}", r + 1, id);
+            }
+            const double price = rows[r][1].number;
+            if (!std::isfinite(price) || std::trunc(price) != price || price < -1.0 || price > kMostPrice) {
+                return std::format("goods[{}].price: {} is not a whole number from -1 (the item's own) to {}", r + 1, price, kMostPrice);
+            }
+        }
+        return std::nullopt;
+    };
+    goods.set_rows = [](ShopStock &stock, const std::vector<std::vector<hooks::ScriptValue>> &rows) {
+        stock.goods.clear();
+        for (const std::vector<hooks::ScriptValue> &row : rows) {
+            stock.goods.push_back({.item = item::Find(row[0].word)->number, .price = static_cast<int>(row[1].number)});
+        }
     };
     return {std::move(shop), hooks::NumberField("shop_no", &ShopStock::shop_no), std::move(keeper), std::move(goods)};
 }

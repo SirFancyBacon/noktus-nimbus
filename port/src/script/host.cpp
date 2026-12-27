@@ -726,7 +726,7 @@ struct Host::Impl {
             return Fail(thread, "game.hooks.add takes a hook's ID, as tools/datapacks/hooks.json lists them", "invalid_argument");
         }
         if (!hook->TakesScripts()) {
-            return Fail(thread, std::format("{} takes no scripts' handlers: a list's value hook, or an event scripts only hear (game.events.subscribe)", id), "invalid_argument");
+            return Fail(thread, std::format("{} takes no scripts' handlers: an event scripts only hear (game.events.subscribe)", id), "invalid_argument");
         }
         if (!lua_isfunction(thread, 2)) {
             return Fail(thread, "game.hooks.add takes a function, called with the hook's fields", "invalid_argument");
@@ -798,6 +798,96 @@ struct Host::Impl {
         DropHook(pack, handler);
     }
 
+    // A list's rows (hooks::ScriptValue::list) as a list of tables, each row's fields text or numbers.
+    static void PushRows(lua_State *thread, const std::vector<std::vector<hooks::ScriptValue>> &rows) {
+        lua_createtable(thread, static_cast<int>(rows.size()), 0);
+        for (std::size_t r = 0; r < rows.size(); r++) {
+            lua_createtable(thread, 0, static_cast<int>(rows[r].size()));
+            for (const hooks::ScriptValue &field : rows[r]) {
+                lua_pushlstring(thread, field.name.data(), field.name.size());
+                if (field.text) {
+                    lua_pushlstring(thread, field.word.data(), field.word.size());
+                } else {
+                    lua_pushnumber(thread, field.number);
+                }
+                lua_rawset(thread, -3);
+            }
+            lua_rawseti(thread, -2, static_cast<int>(r + 1));
+        }
+    }
+
+    // The rows a handler left in a list (on the stack's top), each a table of the row's fields and nothing else, of their types; or what's
+    // wrong. At most kMostRows, so a runaway list stops here: the hook's own checks say what it takes.
+    static std::optional<std::string> ReadRows(lua_State *state, const hooks::ScriptValue &value, std::vector<std::vector<hooks::ScriptValue>> &rows) {
+        constexpr int kMostRows = 1024;
+        if (!lua_istable(state, -1)) {
+            return std::format("it left {} {}, not a list", value.name, luaL_typename(state, -1));
+        }
+        const int count = lua_objlen(state, -1);
+        if (count > kMostRows) {
+            return std::format("it left {} {} rows, more than {}", value.name, count, kMostRows);
+        }
+        int keys = 0;
+        lua_pushnil(state);
+        while (lua_next(state, -2) != 0) {
+            lua_pop(state, 1);
+            if (++keys > count) {
+                lua_pop(state, 1); // the key: the walk ends here
+                break;
+            }
+        }
+        if (keys != count) {
+            return std::format("it left {} a table that isn't a list (keys 1 to n, no hole, nothing else)", value.name);
+        }
+        const std::vector<hooks::ScriptField> &fields = *value.row_fields;
+        for (int r = 1; r <= count; r++) {
+            lua_rawgeti(state, -1, r);
+            if (!lua_istable(state, -1)) {
+                const std::string why = std::format("it left {}[{}] {}, not a table", value.name, r, luaL_typename(state, -1));
+                lua_pop(state, 1);
+                return why;
+            }
+            lua_pushnil(state);
+            while (lua_next(state, -2) != 0) {
+                lua_pop(state, 1);
+                std::size_t length = 0;
+                const char *chars = lua_type(state, -1) == LUA_TSTRING ? lua_tolstring(state, -1, &length) : nullptr;
+                const bool  named = chars != nullptr && std::ranges::contains(fields, std::string_view(chars, length), &hooks::ScriptField::name);
+                if (!named) {
+                    // A name as it is; another key in brackets ([1]: a row written as a list, { "vanilla:bread", 30 }).
+                    const std::string key = chars != nullptr                     ? std::string(chars, length)
+                                            : lua_type(state, -1) == LUA_TNUMBER ? std::format("[{}]", lua_tonumber(state, -1))
+                                                                                 : std::format("a {} key", luaL_typename(state, -1));
+                    lua_pop(state, 2);
+                    return std::format("it left {}[{}] with {}, which a row doesn't have", value.name, r, key);
+                }
+            }
+            std::vector<hooks::ScriptValue> row;
+            for (const hooks::ScriptField &field : fields) {
+                lua_rawgetfield(state, -1, field.name.c_str());
+                const bool text = field.type == "string";
+                if (lua_type(state, -1) != (text ? LUA_TSTRING : LUA_TNUMBER)) {
+                    const std::string why = std::format("it left {}[{}].{} {}, not {}", value.name, r, field.name, luaL_typename(state, -1), text ? "text" : "a number");
+                    lua_pop(state, 2);
+                    return why;
+                }
+                hooks::ScriptValue each{.name = field.name, .text = text};
+                if (text) {
+                    std::size_t length = 0;
+                    const char *chars = lua_tolstring(state, -1, &length);
+                    each.word.assign(chars, length);
+                } else {
+                    each.number = lua_tonumber(state, -1);
+                }
+                row.push_back(std::move(each));
+                lua_pop(state, 1);
+            }
+            rows.push_back(std::move(row));
+            lua_pop(state, 1);
+        }
+        return std::nullopt;
+    }
+
     // How a script's handler on a hook ended (CallHandler).
     struct HandlerEnd {
         std::vector<std::string_view> changed;        // it ran, and left these outputs changed, which are kept
@@ -839,7 +929,9 @@ struct Host::Impl {
         lua_createtable(thread, 0, static_cast<int>(values.size()));
         for (const hooks::ScriptValue &value : values) {
             lua_pushlstring(thread, value.name.data(), value.name.size());
-            if (value.flag) {
+            if (value.list) {
+                PushRows(thread, value.rows);
+            } else if (value.flag) {
                 lua_pushboolean(thread, value.truth ? 1 : 0);
             } else if (value.text) {
                 lua_pushlstring(thread, value.word.data(), value.word.size());
@@ -868,7 +960,14 @@ struct Host::Impl {
                     continue;
                 }
                 lua_rawgetfield(state, -1, value.name.data());
-                if (value.flag && lua_type(state, -1) == LUA_TBOOLEAN) {
+                if (value.list) {
+                    std::vector<std::vector<hooks::ScriptValue>> rows;
+                    if (std::optional<std::string> bad = ReadRows(state, value, rows)) {
+                        wrong = std::move(bad);
+                    } else if (!hooks::SameRows(rows, value.rows)) {
+                        left.emplace_back(i, hooks::ScriptValue{.name = value.name, .output = true, .list = true, .rows = std::move(rows), .row_fields = value.row_fields});
+                    }
+                } else if (value.flag && lua_type(state, -1) == LUA_TBOOLEAN) {
                     if (const bool truth = lua_toboolean(state, -1) != 0; truth != value.truth) {
                         left.emplace_back(i, hooks::ScriptValue{.name = value.name, .output = true, .flag = true, .truth = truth});
                     }

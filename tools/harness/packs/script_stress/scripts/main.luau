@@ -52,6 +52,7 @@ local hooks: {[string]: {string}} = {
     ["vanilla:enemy.drops"] = {"item", "money"},
     ["vanilla:item.use_amount"] = {"amount"},
     ["vanilla:shop.price"] = {"price"},
+    ["vanilla:shop.stock"] = {"goods"},
     ["vanilla:combat.monster_killed"] = {"hp"},
     ["vanilla:dialog.talk"] = {},
     ["vanilla:enemy.spawn"] = {"max_hp", "defense"},

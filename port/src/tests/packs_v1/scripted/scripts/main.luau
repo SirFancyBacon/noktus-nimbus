@@ -44,6 +44,7 @@ local hooks: {[string]: {string}} = {
     ["vanilla:item.use"] = {},
     ["vanilla:item.use_amount"] = {"amount"},
     ["vanilla:shop.price"] = {"price"},
+    ["vanilla:shop.stock"] = {"goods"},
     ["vanilla:town.event_start"] = {"program"},
     ["vanilla:world.map_jump"] = {"to"},
 }

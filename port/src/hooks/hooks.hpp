@@ -89,33 +89,45 @@ enum class Fit {
     Wrong,   /**< Not a value the field holds: refuses the rule. */
 };
 
-/**
- * One of a hook's fields as a script's handler sees it (script/host.cpp, game.hooks.add): a number, or text (a word or an ID), and whether
- * the handler may change it. The hook's checks apply to what it leaves, as to a rule's changes. name views the field's own name, a whole
- * std::string's: it ends in a zero byte.
- */
-struct ScriptValue {
-    std::string_view name;
-    bool             text = false;
-    std::string      word;
-    double           number = 0.0;
-    bool             output = false;
-    bool             flag = false; /**< True or false (an event's cancelled), in truth, rather than a number or text. */
-    bool             truth = false;
-};
-
-/**
- * A script's handler as a hook calls it: the fields, which it may change where they're outputs. It deals with its own failures.
- */
-using ScriptHandler = std::function<void(std::vector<ScriptValue> &)>;
-
-/** A field as a script's handler sees it: its name, and its Luau type (number, string or boolean). */
+/** A field as a script's handler sees it: its name, and its Luau type (number, string or boolean, or a list's: FieldAccess::rows_type). */
 struct ScriptField {
     std::string      name;
     std::string_view type;
 
     bool operator==(const ScriptField &) const = default;
 };
+
+/**
+ * One of a hook's fields as a script's handler sees it (script/host.cpp, game.hooks.add): a number, text (a word or an ID), true or false,
+ * or a list of rows, and whether the handler may change it. The hook's checks apply to what it leaves, as to a rule's changes. name views
+ * the field's own name, a whole std::string's: it ends in a zero byte. A list's rows hold their fields in row_fields' order.
+ */
+struct ScriptValue {
+    std::string_view                      name;
+    bool                                  text = false;
+    std::string                           word;
+    double                                number = 0.0;
+    bool                                  output = false;
+    bool                                  flag = false; /**< True or false (an event's cancelled), in truth, rather than a number or text. */
+    bool                                  truth = false;
+    bool                                  list = false; /**< A list of rows (a shop's goods), a list of tables to the script: rows, each row's fields row_fields'. */
+    std::vector<std::vector<ScriptValue>> rows;
+    const std::vector<ScriptField>       *row_fields = nullptr;
+};
+
+/** Whether two lists' rows are the same: each row's fields, as text or numbers. */
+inline bool SameRows(const std::vector<std::vector<ScriptValue>> &a, const std::vector<std::vector<ScriptValue>> &b) {
+    return std::ranges::equal(a, b, [](const std::vector<ScriptValue> &x, const std::vector<ScriptValue> &y) {
+        return std::ranges::equal(x, y, [](const ScriptValue &p, const ScriptValue &q) {
+            return p.name == q.name && p.text == q.text && (p.text ? p.word == q.word : p.number == q.number);
+        });
+    });
+}
+
+/**
+ * A script's handler as a hook calls it: the fields, which it may change where they're outputs. It deals with its own failures.
+ */
+using ScriptHandler = std::function<void(std::vector<ScriptValue> &)>;
 
 /**
  * Told when what a script's handler left fails the hook's checks, with why and the field that failed: nothing it left was kept, and the
@@ -177,7 +189,8 @@ public:
     [[nodiscard]] virtual bool TakesWholeNumbers(std::string_view field) const = 0;
 
     /**
-     * Whether scripts' handlers can take part: a value hook whose every field is a number or text (not a list); events not yet.
+     * Whether scripts' handlers can take part: a value hook whose every field a script sees (a number, text, true or false, or a list a
+     * handler may change), or an event a before handler takes part in.
      */
     [[nodiscard]] virtual bool TakesScripts() const { return false; }
 
@@ -243,6 +256,14 @@ struct FieldAccess {
     /** What a script's handler sees of a field rules don't match on: as text, or as true or false. Empty for the rest. */
     std::function<std::string(const Context &)> seen;
     std::function<bool(const Context &)>        flag;
+    /** A list a script's handler sees as a list of tables and may change (a shop's goods), which rules don't: each row's fields (number
+        or string, in order), the list's Luau type ({{item: string, price: number}}), the rows as a handler sees them, what's wrong with
+        rows a handler left (or nothing), and setting them. */
+    std::vector<ScriptField>                                                                 rows_fields;
+    std::string                                                                              rows_type;
+    std::function<std::vector<std::vector<ScriptValue>>(const Context &)>                    rows;
+    std::function<std::optional<std::string>(const std::vector<std::vector<ScriptValue>> &)> wrong_rows;
+    std::function<void(Context &, const std::vector<std::vector<ScriptValue>> &)>            set_rows;
 };
 
 /**
@@ -290,21 +311,30 @@ FieldAccess<Context> WholeNumberField(std::string name, std::string type, int Co
 }
 
 /**
- * Whether a script's handler can see every field: each a number or text (an ID it may set is read as text).
+ * Whether a script's handler can see every field: each a number, text (an ID it may set is read as text), true or false, or a list.
  */
 template <class Context>
 bool ScriptsSeeAll(const std::vector<FieldAccess<Context>> &fields) {
     return !fields.empty() && std::ranges::all_of(fields, [](const FieldAccess<Context> &access) {
-        return access.set_id ? static_cast<bool>(access.text) : access.text || access.number || access.seen || access.flag;
+        return access.set_id ? static_cast<bool>(access.text) : access.text || access.number || access.seen || access.flag || access.rows;
     });
 }
 
-/** How a script's handler sees a field: a number where it's read as one (not an ID it may set), text where it's read as text, else true
- * or false. RunScript gives it so, and ScriptFields declares it so. */
+/** How a script's handler sees a field: a list as its rows_type, a number where it's read as one (not an ID it may set), text where it's
+ * read as text, else true or false. RunScript gives it so, and ScriptFields declares it so. */
 template <class Context>
 std::string_view ScriptType(const FieldAccess<Context> &access) {
+    if (access.rows) {
+        return access.rows_type;
+    }
     return access.number && !access.set_id ? "number" : access.text || access.seen ? "string"
                                                                                    : "boolean";
+}
+
+/** Whether a script's handler may change a list a hook's fields hold (FieldAccess::set_rows): it takes scripts, though no rules. */
+template <class Context>
+bool ScriptsChangeAList(const std::vector<FieldAccess<Context>> &fields) {
+    return std::ranges::any_of(fields, [](const FieldAccess<Context> &access) { return static_cast<bool>(access.set_rows); });
 }
 
 /** The fields a script's handler sees as RunScript gives them (ScriptType), cancelled after them where the handler may cancel. */
@@ -364,7 +394,12 @@ void RunScript(const std::vector<FieldAccess<Context>> &fields, const ScriptHand
     for (const FieldAccess<Context> &access : fields) {
         ScriptValue            value{.name = access.field.name, .output = access.set || access.set_id};
         const std::string_view type = ScriptType(access);
-        if (type == "number") {
+        if (access.rows) {
+            value.list = true;
+            value.rows = access.rows(context);
+            value.row_fields = &access.rows_fields;
+            value.output = static_cast<bool>(access.set_rows);
+        } else if (type == "number") {
             value.number = access.number(context);
         } else if (type == "string") {
             value.text = true;
@@ -385,6 +420,17 @@ void RunScript(const std::vector<FieldAccess<Context>> &fields, const ScriptHand
     for (std::size_t i = 0; i < fields.size(); i++) {
         const FieldAccess<Context> &access = fields[i];
         const ScriptValue          &value = values[i];
+        if (access.rows) {
+            if (!value.output || SameRows(value.rows, access.rows(context))) {
+                continue;
+            }
+            if (std::optional<std::string> wrong = access.wrong_rows(value.rows)) {
+                failed(*wrong, access.field.name);
+                return;
+            }
+            changed.push_back(i);
+            continue;
+        }
         if (!value.output || (value.text ? value.word == ScriptText(access.text(context)) : value.number == access.number(context))) {
             continue;
         }
@@ -395,7 +441,9 @@ void RunScript(const std::vector<FieldAccess<Context>> &fields, const ScriptHand
         changed.push_back(i);
     }
     for (const std::size_t i : changed) {
-        if (fields[i].set_id) {
+        if (fields[i].rows) {
+            fields[i].set_rows(context, values[i].rows);
+        } else if (fields[i].set_id) {
             fields[i].set_id(context, values[i].word);
         } else {
             fields[i].set(context, values[i].number);
@@ -539,7 +587,14 @@ class Point final : public Hook {
 public:
     using Handler = std::function<void(Context &)>;
 
-    Point(Declaration declaration, std::vector<FieldAccess<Context>> fields) : Hook(std::move(declaration)), fields_(std::move(fields)) {}
+    Point(Declaration declaration, std::vector<FieldAccess<Context>> fields) : Hook(std::move(declaration)), fields_(std::move(fields)) {
+        // A list a script sees has its rows' fields and Luau type; one it may change, the checks its rows pass.
+        for (const FieldAccess<Context> &access : fields_) {
+            if ((access.rows && (access.rows_fields.empty() || access.rows_type.empty())) || (access.set_rows && (!access.rows || !access.wrong_rows))) {
+                throw std::logic_error(std::format("{}: the list {} lacks its rows' fields, its type or its checks", Declared().id, access.field.name));
+            }
+        }
+    }
 
     /**
      * Whether any handler would run: the one branch retail's code pays when none does.
@@ -568,7 +623,7 @@ public:
     void ClearRules() override { handlers_.Remove(true); }
 
     [[nodiscard]] bool TakesScripts() const override {
-        return TakesRules() && ScriptsSeeAll(fields_);
+        return (TakesRules() || ScriptsChangeAList(fields_)) && ScriptsSeeAll(fields_);
     }
 
     [[nodiscard]] std::vector<ScriptField> ScriptFields() const override {

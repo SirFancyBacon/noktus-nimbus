@@ -20,10 +20,10 @@ Two things of proposal 02 aren't here yet: a reason given with a cancel, and the
 handlers would see. A before handler changes only what its event lets it; the rest of what it sees stays the game's.
 
 Handlers of value hooks come from a pack's `hook_rule` documents (a fixed adjustment, no script) and from scripts
-(`game.hooks.add`, docs/SCRIPTING.md, "Hooks"), every value hook but `shop.stock`. Events take handlers from the game's own code (a
-quest's counters) and scripts' before handlers (every event but the notices); scripts hear what happened as events. A rule naming an
-event is refused, and so is one naming a value hook whose value is neither a number nor an ID (a shop's list of goods), which takes
-handlers as events do.
+(`game.hooks.add`, docs/SCRIPTING.md, "Hooks"), on every value hook (`shop.stock`'s goods as a list of tables). Events take
+handlers from the game's own code (a quest's counters) and scripts' before handlers (every event but the notices); scripts hear
+what happened as events. A rule naming an event is refused, and so is one naming a value hook whose value is neither a number nor
+an ID (a shop's list of goods): packs change that with their documents.
 
 ## Rules
 
