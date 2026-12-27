@@ -256,8 +256,7 @@ end)
   `fishing.lost`) take no handler.
 - Words and IDs are text, `none` where there's none; true-or-false fields (`interior`, `can_cancel`...) are booleans.
 - The game waits on the handler, so it has 2 ms each call. It can't wait (`game.runtime.wait`) or change the save (calls that
-  do return `"phase_violation"`); it may read anything. On Windows a handler that runs on can take up to about 16 ms before
-  it's stopped.
+  do return `"phase_violation"`); it may read anything.
 - A pack's hook handlers have 8 ms together each tick, a backstop against a stall: once that's spent, the pack's handlers are
   skipped until the next tick, so the game decides without them, even partway through a run of decisions (a shop's board
   priced, a floor's boxes filled: some with the pack's say, the rest without). A handler cut short as it runs out changes
@@ -298,8 +297,8 @@ Each pack's scripts may take 1 ms of a tick (a starting number, to be set again 
 turn ends when its time does: a script still running then is stopped, as an error naming its line ("ran past the pack's time
 this tick"; a `pcall` doesn't keep it going), and the pack's handlers left wait for its next turn, a tick later. A pack whose
 scripts are stopped for their time 3 times within 600 ticks is suspended for the session: its handlers, waits and queued
-events dropped. A main script has 50 ms as the game starts. On Windows the stop can come up to about 16 ms late, the system's
-timer step; a pack that keeps to its time isn't affected.
+events dropped. A main script has 50 ms as the game starts. The stop comes within about a millisecond of the time running out, on
+Windows too (a high-resolution timer; before Windows 10 1803, which has none, a step or two of the system's timer late, 16 ms each).
 
 Every pack's scripts together take 4 ms of a tick before the rest wait: no pack's turn starts once that's spent, and the next
 tick starts with the packs whose turn didn't come. A turn already started has its pack's own time, so a tick can go a pack's

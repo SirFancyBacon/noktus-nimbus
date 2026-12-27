@@ -33,7 +33,8 @@ set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/convert_models_test.cpp 
     ${CMAKE_CURRENT_SOURCE_DIR}/../../../third_party)
 
 # A test that stalls is cut off; graphics startup can take several seconds on some systems. The clock
-# cases measure short sleeps, which the parallel gfx cases skew, so they run on their own.
+# cases measure short sleeps, and the scripts' watchdog cases how soon a deadline is kept, which the parallel gfx cases
+# skew, so they run on their own.
 set(DC_TEST_TIMEOUT 30 CACHE STRING "Seconds a test case may run before it is cut off")
 # The cases that need a Vulkan device have the gpu label, so a machine without one runs ctest -LE gpu. They are
 # every suite in a test file that includes gfx_fixture.hpp or tex_fixture.hpp, found here so that a new one is labeled without a
@@ -61,7 +62,7 @@ set(DC_SLOW_TEST_TIMEOUT 300 CACHE STRING "Seconds a slow case may run")
 set(slow_filter "DataArchive.PacksAndReadsPastClassicEntryLimit:MenuTree.TheShippedFloorSelectDrawsWhatRetailDrew")
 gtest_discover_tests(darkcloud_tests
     DISCOVERY_MODE PRE_TEST
-    TEST_FILTER -PlatformClock.*:${device_filter}:${slow_filter}
+    TEST_FILTER -PlatformClock.*:ScriptWatchdog.*:${device_filter}:${slow_filter}
     PROPERTIES TIMEOUT ${DC_TEST_TIMEOUT} ENVIRONMENT "DC_TEST_FONT=${CMAKE_SOURCE_DIR}/tools/font/ChronicleSharp-Bold.ttf")
 gtest_discover_tests(darkcloud_tests
     DISCOVERY_MODE PRE_TEST
@@ -70,7 +71,7 @@ gtest_discover_tests(darkcloud_tests
         ENVIRONMENT "DC_TEST_FONT=${CMAKE_SOURCE_DIR}/tools/font/ChronicleSharp-Bold.ttf")
 gtest_discover_tests(darkcloud_tests
     DISCOVERY_MODE PRE_TEST
-    TEST_FILTER PlatformClock.*
+    TEST_FILTER PlatformClock.*:ScriptWatchdog.*
     PROPERTIES TIMEOUT ${DC_TEST_TIMEOUT} ENVIRONMENT "DC_TEST_FONT=${CMAKE_SOURCE_DIR}/tools/font/ChronicleSharp-Bold.ttf" RUN_SERIAL TRUE)
 gtest_discover_tests(darkcloud_tests
     DISCOVERY_MODE PRE_TEST

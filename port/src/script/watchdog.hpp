@@ -4,11 +4,14 @@
  * @file
  * The scripts' time budget without a cost while it lasts: a thread of its own sets the VM's interrupt once a deadline passes (Luau allows
  * the interrupt to be set from any thread), so a script runs with no interrupt at all, at full speed, until its time is up, and then stops
- * at its next call or loop's turn.
+ * at its next call or loop's turn. On Windows the thread waits on a high-resolution waitable timer, so the stop comes within about a
+ * millisecond rather than at the system's timer step (about 16 ms); where Windows has none (before Windows 10 1803), on an ordinary one, a step or two late.
  */
 
 #include <chrono>
+#ifndef _WIN32
 #include <condition_variable>
+#endif
 #include <mutex>
 #include <thread>
 
@@ -43,15 +46,23 @@ public:
 private:
     void Watch();
 
-    lua_State                            *state_;
-    Interrupt                             interrupt_;
-    std::mutex                            mutex_;
-    std::condition_variable               wake_;
+    /** Wakes the thread to look again: Arm, or the destructor. */
+    void Wake();
+
+    lua_State *state_;
+    Interrupt  interrupt_;
+    std::mutex mutex_;
+#ifdef _WIN32
+    void *wake_event_ = nullptr; // HANDLEs: an auto-reset event, and the waitable timer set to the deadline
+    void *timer_ = nullptr;
+#else
+    std::condition_variable wake_;
+#endif
     std::chrono::steady_clock::time_point deadline_;
     bool                                  armed_ = false;
     bool                                  fired_ = false; // the deadline passed since Arm
     bool                                  quit_ = false;
-    std::thread                           thread_; // last: it starts once the rest is set
+    std::thread                           thread_; // started in the constructor's body, once the rest is set
 };
 
 } // namespace dc::script
