@@ -131,6 +131,13 @@ declare game: {
     },
     ui: {
         notify: (request: {message: string, duration_frames: number?}) -> ({queued: true, duration_frames: number}?, string?, ErrorCode?),
+        hud_set: (request: {values: {[string]: number | boolean | string}}) -> ({set: number}?, string?, ErrorCode?),
+    },
+    render: {
+        bar_register: (request: {id: string, label: string, current: number, max: number, boss: boolean?, color: {number}?, where: ("town" | "dungeon" | "both")?}) -> ({id: string, label: string, current: number, max: number, percent: number, status: "registered"}?, string?, ErrorCode?),
+        bar_remove: (request: {id: string}) -> ({id: string, removed: true}?, string?, ErrorCode?),
+        layer_register: (request: {id: string, text: string, where: ("town" | "dungeon" | "both")?}) -> ({id: string, text: string, status: "registered"}?, string?, ErrorCode?),
+        layer_remove: (request: {id: string}) -> ({id: string, removed: true}?, string?, ErrorCode?),
     },
     weapons: {
         get: (request: {id: string}) -> ({id: string, owner: string, attack: number, endurance: number, speed: number, magic: number, durability: number, attack_max: number, magic_max: number, sockets: number, broken: boolean, elements: {fire: number, ice: number, thunder: number, wind: number, holy: number}, families: {dragon: number, undead: number, marine: number, rock: number, plant: number, beast: number, sky: number, metal: number, mimic: number, mage: number}, owned_count: number, instances: {{character: string, slot: number, equipped: boolean, level: number, attack: number, endurance: number, speed: number, magic: number, durability: number, max_durability: number, abs: number, abs_max: number, synthesis: number, elements: {fire: number, ice: number, thunder: number, wind: number, holy: number}, families: {dragon: number, undead: number, marine: number, rock: number, plant: number, beast: number, sky: number, metal: number, mimic: number, mage: number}}}}?, string?, ErrorCode?),

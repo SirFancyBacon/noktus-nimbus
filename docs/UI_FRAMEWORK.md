@@ -574,7 +574,10 @@ under it.
 ### Drawing
 
 `RenderCanvas` draws on the game's 2D path in the logical 640x480 frame. A retail picture
-(`MenuPicture`, by its name in the texture manager) is found and its block made resident as it's drawn,
+(`MenuPicture`, by its name in the texture manager) is found and its block made resident as it's drawn (one of the sheets the
+framework lists where the area hasn't loaded it: `itempack`, the HUD's gauges, which only a dungeon loads, read once from the converted
+data, packs' pictures for it included, into a texture of the framework's own outside the area's texture manager and its budget,
+`port/src/ui/node/standing_pictures.hpp`; the area's own wherever it has one),
 and drawn at whole pixels through `DrawMenu2DSprite` (its alpha-only form for a picture drawn as painted, as
 the framework's `Picture` drew them, its coloured form for a tinted one), so the port's swaps for retail's sprites (a
 controller's glyphs, translated painted titles) still apply; the port's own pictures (`OwnPicture`) and
@@ -683,7 +686,10 @@ once as it's read, so one that can't be is reported in the mod report then, nami
 - **Text** is named: `"text": "title"` is the document's `title`, whose key is `ui.<id>.<name>` for the language files, the ID's
   `:` as `.` (`ui.pack.board.title`). A label's, button's or banner's `args` fill its text's `%1`, `%2`... and are read again each
   tick: `{"quest_stage": id}`, `{"quest_var": {"quest", "var"}}`, `"money"`, `{"item_count": item_id}` (what the party carries),
-  `{"game_number": slot}`.
+  `{"game_number": slot}`, `{"script_value": "<pack>:<name>"}` (a value a pack's script sets, `game.ui.hud_set`, docs/SCRIPTING.md:
+  a whole number without decimals, another with up to two, true or false, text as it is; empty where it isn't set). A progress bar's
+  `value` and `max` are a number or one of these but a quest's stage, read again each tick the same way (a script's text that isn't
+  a number is 0).
 - **Pictures** are retail's by their name in the texture manager, `"retail:gaiji"`, or a pack's PNG or KTX2 by its path in the
   packs, `"ui/board.png"` (the highest-priority pack's file), up to 4096 pixels a side. A pack's picture is read as the document
   is and is as many logical pixels as it has pixels: draw one at more detail at a smaller size with a texture_rect's `expand` and
@@ -819,6 +825,9 @@ The dungeon's HUD is a scene (`game:dungeon_hud`), which slides in from above: H
 a frame as long as there is of it, what's left in the colour that calls for, the experience under a weapon's, and their
 numbers, `game:hud_number`), thirst, the active items, the floor and what's found on it, and the weapon at the bottom left; with an
 ailment's name under it (`game:hud_ailments`). The weapon's gauge of how charged it is stands beside that (`game:weapon_gauge`).
+What packs' scripts put on the HUD is drawn by two more, in a dungeon and in a town (docs/SCRIPTING.md, `render.bar_register`): their
+bars, labels and lines in a column at the top left (`game:script_hud`, each bar the HP gauge's frame from `itempack`, its gauges lined
+up after the widest label), and the boss bar at the bottom (`game:boss_bar`).
 
 The minimap is one scene (`game:minimap`) the floor, the monsters and the items each give their values of: its cells, a `tile_map`
 of the parts found (and, with a map, of those that aren't, darker), the player's arrow, and the traps, boxes, Atla, monsters

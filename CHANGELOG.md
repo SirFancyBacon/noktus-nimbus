@@ -32,6 +32,9 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 - Mods: scripts show the player a notice in the game's own message window (`game.ui.notify`): a dungeon's at the bottom right, where
   its hints show, a town's at the bottom, where "Got the Bread" shows; one at a time, while no menu, talk, event or message of the
   game's has the window. docs/SCRIPTING.md, "Calls".
+- Mods: scripts put bars and lines of text on the HUD (`game.render.bar_register`, `layer_register`): at the top left, under the
+  dungeon's status and in towns too, each bar the HUD's own gauge with its label and how full it is, and one boss bar wide at the
+  bottom. A pack's own HUD scene can show values its script sets (`game.ui.hud_set`). docs/SCRIPTING.md, "Calls".
 - Mods: scripts hear the game's events: a monster hit, killed or placed, an item picked up or used, a treasure box opened, a villager's talk,
   a town's event, a floor built or begun, a fish caught or lost, a map left or entered, a day passed, a save loaded, a new game, a quest's
   stage changed. An event no script listens for costs nothing. docs/SCRIPTING.md, "Events".

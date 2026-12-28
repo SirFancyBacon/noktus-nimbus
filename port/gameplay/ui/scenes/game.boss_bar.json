@@ -1,0 +1,24 @@
+{
+  "schema_version": 2,
+  "kind": "ui_scene",
+  "id": "game:boss_bar",
+  "root": {
+    "type": "control", "name": "boss_bar", "position": [0, 0],
+    "bind": { "alpha": "alpha" },
+    "children": [
+      { "type": "label", "name": "label", "align": "center", "grow": { "h": "both" }, "position": [320, 416], "looks": { "font_sizes": { "font_size": 0.7 } },
+        "bind": { "text": "label" } },
+      { "type": "control", "name": "gauge", "position": [180, 436], "children": [
+          { "type": "texture_rect", "name": "start", "picture": "retail:itempack", "region": [104, 112, 4, 16], "expand": true, "call": "plain", "position": [0, 0], "size": [4, 16] },
+          { "type": "texture_rect", "name": "column", "picture": "retail:itempack", "region": [108, 112, 4, 16], "expand": true, "call": "plain", "stretch": "tile", "position": [4, 0], "size": [272, 16] },
+          { "type": "texture_rect", "name": "end", "picture": "retail:itempack", "region": [112, 112, 4, 16], "expand": true, "call": "plain", "position": [276, 0], "size": [4, 16] },
+          { "type": "color_rect", "name": "shaded", "shade": [[255, 0, 0], [255, 180, 0]], "position": [3, 4], "size": [0, 7],
+            "bind": { "visible": "shaded", "width": "fill" } },
+          { "type": "color_rect", "name": "own", "color": [255, 255, 255], "position": [3, 4], "size": [0, 7],
+            "bind": { "visible": "own", "width": "fill", "color": "color" } },
+          { "type": "label", "name": "percent", "position": [284, 0], "looks": { "font_sizes": { "font_size": 0.62 } },
+            "bind": { "text": "percent" } }
+        ] }
+    ]
+  }
+}

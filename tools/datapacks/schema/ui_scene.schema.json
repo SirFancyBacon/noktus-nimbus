@@ -259,11 +259,8 @@
       ]
     },
     "ui_arg": {
-      "description": "A value a text's %1... shows, read again each tick (ArgAt): a quest's stage, one of its numbers, the money, how many of an item the party carries, one of the game's 32 numbers.",
+      "description": "A value a text's %1... shows, read again each tick (ArgAt): a quest's stage, one of its numbers, the money, how many of an item the party carries, one of the game's 32 numbers, a value a pack's script sets (game.ui.hud_set).",
       "anyOf": [
-        {
-          "const": "money"
-        },
         {
           "type": "object",
           "properties": {
@@ -277,55 +274,7 @@
           "additionalProperties": false
         },
         {
-          "type": "object",
-          "properties": {
-            "quest_var": {
-              "type": "object",
-              "properties": {
-                "quest": {
-                  "type": "string"
-                },
-                "var": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "quest",
-                "var"
-              ],
-              "additionalProperties": false
-            }
-          },
-          "required": [
-            "quest_var"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "item_count": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "item_count"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "game_number": {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 31
-            }
-          },
-          "required": [
-            "game_number"
-          ],
-          "additionalProperties": false
+          "$ref": "#/$defs/ui_number_value"
         }
       ]
     },
@@ -738,10 +687,26 @@
           "type": "number"
         },
         "max": {
-          "type": "number"
+          "description": "A progress bar's most: a number, or a value read again each tick.",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/$defs/ui_number_value"
+            }
+          ]
         },
         "value": {
-          "type": "number"
+          "description": "How full a progress bar is: a number, or a value read again each tick.",
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/$defs/ui_number_value"
+            }
+          ]
         },
         "vertical": {
           "type": "boolean"
@@ -1050,6 +1015,80 @@
         "type"
       ],
       "additionalProperties": false
+    },
+    "ui_number_value": {
+      "description": "A number read again each tick (NumberAt): the money, one of a quest's numbers, how many of an item the party carries, one of the game's 32 numbers, a value a pack's script sets (game.ui.hud_set; text that isn't a number is 0).",
+      "anyOf": [
+        {
+          "const": "money"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "quest_var": {
+              "type": "object",
+              "properties": {
+                "quest": {
+                  "type": "string"
+                },
+                "var": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "quest",
+                "var"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "quest_var"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "item_count": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "item_count"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "game_number": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 31
+            }
+          },
+          "required": [
+            "game_number"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "script_value": {
+              "description": "The pack's ID and the value's name, as mypack:rats.",
+              "type": "string",
+              "pattern": "^[^:]+:.+$",
+              "patternErrorMessage": "Should be the pack's ID and the value's name, as mypack:rats."
+            }
+          },
+          "required": [
+            "script_value"
+          ],
+          "additionalProperties": false
+        }
+      ]
     },
     "ui_picture": {
       "description": "One of retail's pictures by its name in the texture manager, retail:<name>, or a pack's PNG or KTX2 by its path in the packs, drawn at its own size in pixels (PictureAt).",

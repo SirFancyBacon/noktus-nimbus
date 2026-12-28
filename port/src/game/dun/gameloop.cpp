@@ -110,6 +110,7 @@
 #include "textureanime.hpp"
 #include "ui/node/hud_layer.hpp"
 #include "ui/notices.hpp"
+#include "ui/script_hud.hpp"
 #include "userstatus.hpp"
 #include "vutext.hpp"
 #include "weaponeffect.hpp"
@@ -2640,7 +2641,9 @@ void DunMainDraw() {
         topStatusInfo(rogoY3, itemNowSel, UserStatus->cur_floor);
         BtStatusErrDraw(rogoY3);
         render::SetUiAnchor({});
-        // Packs' HUD scenes, over the dungeon's own status (ui/node/hud_layer.hpp).
+        // Packs' scripts' bars and lines under the status block, moving with it and gone as it is, from -0x60 (hidden) to 0x20 (in place)
+        // (ui/script_hud.hpp); then their HUD scenes, over the dungeon's own status (ui/node/hud_layer.hpp).
+        ui::script_hud::DrawDungeon(static_cast<float>(rogoY3 - 10 + BtActStatus.hud_shake_y), static_cast<float>(rogoY3 + 0x60) / static_cast<float>(0x20 + 0x60));
         ui::node::DrawHud(ui::node::HudPlace::Dungeon);
 
         for (CHitValue &value : HitValue) {

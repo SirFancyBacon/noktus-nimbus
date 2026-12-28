@@ -28,6 +28,7 @@
 #include "ui/node/render_canvas.hpp"
 #include "ui/node/retail.hpp"
 #include "ui/node/widgets.hpp"
+#include "ui/script_hud.hpp"
 
 namespace dc::ui::node {
 
@@ -362,6 +363,17 @@ SceneAction ActionsAt(const Json &value, const std::string &where) {
 }
 
 using ArgFn = std::function<std::string()>;
+using NumberFn = std::function<double()>;
+
+// A value a pack's script sets (game.ui.hud_set), by its qualified name, pack:name.
+std::string ScriptValueName(const Json &value, const std::string &where) {
+    const std::string name = String(value, where);
+    const std::size_t colon = name.find(':');
+    if (colon == std::string::npos || colon == 0 || colon + 1 == name.size()) {
+        Fail(where, "is a script's value by its pack and name, as mypack:rats");
+    }
+    return name;
+}
 
 // A value a text's %1... shows, read again each tick (quest stage, a quest's number, money, an item's count, a game number).
 ArgFn ArgAt(const Json &arg, const std::string &where) {
@@ -369,7 +381,7 @@ ArgFn ArgAt(const Json &arg, const std::string &where) {
         return [] { return std::to_string(quest::Game() != nullptr ? quest::Game()->Money() : 0); };
     }
     if (!arg.is_object() || arg.size() != 1) {
-        Fail(where, "is not a value (quest_stage, quest_var, money, item_count or game_number)");
+        Fail(where, "is not a value (quest_stage, quest_var, money, item_count, game_number or script_value)");
     }
     if (const Json *stage = Optional(arg, "quest_stage")) {
         return [quest_id = String(*stage, where + ".quest_stage")] {
@@ -404,7 +416,24 @@ ArgFn ArgAt(const Json &arg, const std::string &where) {
         }
         return [slot_no = static_cast<int>(number)] { return std::to_string(quest::Game() != nullptr ? quest::Game()->GameNumber(slot_no) : 0); };
     }
-    Fail(where, "is not a value (quest_stage, quest_var, money, item_count or game_number)");
+    if (const Json *value = Optional(arg, "script_value")) {
+        return [name = ScriptValueName(*value, where + ".script_value")] { return script_hud::ValueText(script_hud::FindValue(name)); };
+    }
+    Fail(where, "is not a value (quest_stage, quest_var, money, item_count, game_number or script_value)");
+}
+
+// A number a bar shows, read again each tick: any value but a quest's stage, which is a name.
+NumberFn NumberAt(const Json &arg, const std::string &where) {
+    if (arg.is_object() && arg.size() == 1 && arg.contains("quest_stage")) {
+        Fail(where, "is a quest's stage, a name, not a number");
+    }
+    if (arg.is_object() && arg.size() == 1 && arg.contains("script_value")) {
+        return [name = ScriptValueName(arg["script_value"], where + ".script_value")] { return script_hud::ValueNumber(script_hud::FindValue(name)); };
+    }
+    return [text = ArgAt(arg, where)] {
+        const script_hud::Value shown = text();
+        return script_hud::ValueNumber(&shown);
+    };
 }
 
 // A text with its %1... filled from values.
@@ -847,12 +876,26 @@ struct Builder {
             if (const Json *least = Optional(node, "min")) {
                 bar->min_value = Number(*least, where + ".min");
             }
-            if (const Json *most = Optional(node, "max")) {
-                bar->max_value = Number(*most, where + ".max");
-            }
-            if (const Json *value = Optional(node, "value")) {
-                bar->value = Number(*value, where + ".value");
-            }
+            // Its max and value: a number, or a value read again each tick.
+            const auto keep = [&](const char *field, float ProgressBar::*member) {
+                const Json *given = Optional(node, field);
+                if (given == nullptr) {
+                    return;
+                }
+                if (given->is_number()) {
+                    bar->*member = Number(*given, where + "." + field);
+                    return;
+                }
+                // A number past a float's range is none: a bar of infinities would fill by NaN.
+                NumberFn read = [number = NumberAt(*given, where + "." + field)] {
+                    const auto value = static_cast<float>(number());
+                    return std::isfinite(value) ? value : 0.0f;
+                };
+                bar->*member = static_cast<float>(read());
+                bar->process.Connect([bar, member, read = std::move(read)] { bar->*member = static_cast<float>(read()); });
+            };
+            keep("max", &ProgressBar::max_value);
+            keep("value", &ProgressBar::value);
             if (const Json *vertical = Optional(node, "vertical")) {
                 bar->vertical = Bool(*vertical, where + ".vertical");
             }

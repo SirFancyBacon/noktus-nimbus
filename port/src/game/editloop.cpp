@@ -98,6 +98,7 @@
 #include "texture.hpp"
 #include "town/hooks.hpp"
 #include "ui/node/hud_layer.hpp"
+#include "ui/script_hud.hpp"
 #include "vutext.hpp"
 #include "weaponlevelup.hpp"
 #include "wind.hpp"
@@ -2929,8 +2930,9 @@ void EditMainDraw() {
         if (GameMode != ED_MODE_TALK) {
             DrawSysGra();
         }
-        // Packs' HUD scenes, over the town's own while the player walks (ui/node/hud_layer.hpp).
+        // Packs' scripts' bars and lines (ui/script_hud.hpp), then their HUD scenes, over the town's own while the player walks (ui/node/hud_layer.hpp).
         if (GameMode == ED_MODE_WALK) {
+            ui::script_hud::DrawTown();
             ui::node::DrawHud(ui::node::HudPlace::Town);
         }
 

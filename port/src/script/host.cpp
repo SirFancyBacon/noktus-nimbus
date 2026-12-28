@@ -34,6 +34,7 @@
 #include "script/host.hpp"
 #include "script/vm.hpp"
 #include "script/watchdog.hpp"
+#include "ui/script_hud.hpp"
 
 namespace dc::script {
 
@@ -1206,6 +1207,8 @@ struct Host::Impl {
             pack.on = false;
             on--;
         }
+        // What it put on the HUD goes with it, as Jeffie's API takes a mod's away as it unloads.
+        ui::script_hud::RemovePack(pack.id);
         for (const Subscription &subscription : pack.subscriptions) {
             Forget(subscription);
         }

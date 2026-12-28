@@ -32,6 +32,7 @@
 #include "tests/platform_fixture.hpp"
 #include "tests/stub_game.hpp"
 #include "ui/notices.hpp"
+#include "ui/script_hud.hpp"
 #include "userstatus.hpp"
 
 // The calls scripts make into the game (script/api.hpp, script/calls.cpp; docs/SCRIPTING.md, "Calls"), against a test's game.
@@ -796,6 +797,165 @@ TEST_F(ScriptCalls, ANoticeIsQueuedForTheGamesMessageWindow) {
     EXPECT_EQ(held[0].text, "Ready");
     EXPECT_EQ(held[0].frames, 300);
     EXPECT_EQ(held[3].text, "Fourth");
+}
+
+TEST_F(ScriptCalls, APacksBarsAndLinesGoOnTheHudUnderItsOwnNames) {
+    ui::script_hud::Clear();
+    const struct Forget {
+        ~Forget() { ui::script_hud::Clear(); }
+    } forget;
+
+    game.in_play = false;
+    Run(R"(
+        local b = game.render.bar_register({id = "rats", label = "Rats left", current = 3, max = 5})
+        print(b.id, b.label, b.current, b.max, b.percent, b.status)
+        print(game.render.bar_register({id = "hud:rats", label = "Rats", current = 4, max = 5, color = {90, 170, 255}, where = "dungeon"}).percent)
+        local l = game.render.layer_register({id = "status", text = "Hunting"}) print(l.id, l.text, l.status)
+        print(game.render.bar_register({id = "boss", label = "Dran", current = 1, max = 3, boss = true}).percent)
+        print(game.render.bar_register({id = "boss2", label = "Other", current = 1, max = 3, boss = true}))
+        print(game.render.layer_register({id = "rats", text = "x"}))
+        print(game.render.bar_register({id = "status", label = "x", current = 0, max = 1}))
+        print(game.render.bar_register({id = "other:rats", label = "x", current = 0, max = 1}))
+        print(game.render.bar_register({id = "Rats", label = "x", current = 0, max = 1}))
+        print(game.render.bar_register({id = "a", label = "", current = 0, max = 1}))
+        print(game.render.bar_register({id = "a", label = string.rep("a", 25), current = 0, max = 1}))
+        print(game.render.bar_register({id = "a", label = string.rep("\u{E9}", 24), current = 0, max = 1}).percent)
+        print(game.render.bar_register({id = "a", label = "x", current = 0, max = 0}))
+        print(game.render.bar_register({id = "a", label = "x", current = 2, max = 1}))
+        print(game.render.bar_register({id = "a", label = "x", current = 0/0, max = 1}))
+        print(game.render.bar_register({id = "a", label = "x", current = 0, max = 1, color = {1, 2, 3, 4}}))
+        print(game.render.bar_register({id = "a", label = "x", current = 0, max = 1, color = {256, 0, 0}}))
+        print(game.render.bar_register({id = "a", label = "x", current = 0, max = 1, where = "sky"}))
+        print(game.render.layer_register({id = "b", text = string.rep("a", 49)}))
+        print(game.render.layer_register({id = "b", text = "{red}"}))
+        print(game.render.bar_remove({id = "nothing"}))
+        print(game.render.layer_remove({id = "rats"}))
+        local r = game.render.layer_remove({id = "status"}) print(r.id, r.removed)
+    )",
+        "hud");
+    ASSERT_EQ(printed.size(), 23u);
+    EXPECT_EQ(printed[0], "hud:rats\tRats left\t3\t5\t60\tregistered");
+    EXPECT_EQ(printed[1], "80") << "the same bar, its qualified name";
+    EXPECT_EQ(printed[2], "hud:status\tHunting\tregistered");
+    EXPECT_EQ(printed[3], "33");
+    EXPECT_EQ(printed[4], "nil\tgame.render.bar_register: hud:boss is the boss bar; one shows at a time\tfailed");
+    EXPECT_EQ(printed[5], "nil\tgame.render.layer_register: hud:rats is a bar's id (render.bar_register); a line takes another\tinvalid_argument");
+    EXPECT_EQ(printed[6], "nil\tgame.render.bar_register: hud:status is a line's id (render.layer_register); a bar takes another\tinvalid_argument");
+    const std::string id = "nil\tgame.render.bar_register: id is one of this pack's names: 1 to 32 of a-z, 0-9 and _, or hud:<name>\tinvalid_argument";
+    EXPECT_EQ(printed[7], id) << "another pack's";
+    EXPECT_EQ(printed[8], id);
+    const std::string label = "nil\tgame.render.bar_register: label is 1 to 24 characters of text, without control characters or braces\tinvalid_argument";
+    EXPECT_EQ(printed[9], label);
+    EXPECT_EQ(printed[10], label);
+    EXPECT_EQ(printed[11], "0") << "characters, not bytes";
+    EXPECT_EQ(printed[12], "nil\tgame.render.bar_register: max is a number above 0\tinvalid_argument");
+    EXPECT_EQ(printed[13], "nil\tgame.render.bar_register: current is a number from 0 to max\tinvalid_argument");
+    EXPECT_EQ(printed[14], printed[13]) << "not a number";
+    const std::string color = "nil\tgame.render.bar_register: color is {r, g, b}, three whole numbers from 0 to 255\tinvalid_argument";
+    EXPECT_EQ(printed[15], color);
+    EXPECT_EQ(printed[16], color);
+    EXPECT_EQ(printed[17], "nil\tgame.render.bar_register: where is \"town\", \"dungeon\" or \"both\"\tinvalid_argument");
+    const std::string text = "nil\tgame.render.layer_register: text is 1 to 48 characters of text, without control characters or braces\tinvalid_argument";
+    EXPECT_EQ(printed[18], text);
+    EXPECT_EQ(printed[19], text);
+    EXPECT_EQ(printed[20], "nil\tgame.render.bar_remove: this pack has no bar called hud:nothing\tinvalid_argument");
+    EXPECT_EQ(printed[21], "nil\tgame.render.layer_remove: this pack has no line called hud:rats\tinvalid_argument") << "a bar's";
+    EXPECT_EQ(printed[22], "hud:status\ttrue");
+
+    // In the order they were added, a bar changed in its place.
+    const auto &entries = ui::script_hud::Entries();
+    ASSERT_EQ(entries.size(), 3u);
+    EXPECT_EQ(entries[0].id, "hud:rats");
+    const auto *rats = std::get_if<ui::script_hud::Bar>(&entries[0].what);
+    ASSERT_NE(rats, nullptr);
+    EXPECT_EQ(rats->label, "Rats");
+    EXPECT_EQ(rats->where, ui::script_hud::Where::Dungeon);
+    ASSERT_TRUE(rats->color.has_value());
+    EXPECT_EQ(rats->color->b, 255);
+    EXPECT_EQ(entries[1].id, "hud:boss");
+    EXPECT_EQ(entries[2].id, "hud:a");
+    EXPECT_EQ(ui::script_hud::BossBar(), "hud:boss");
+
+    // Its scripts stopped: its bars and lines go, the boss bar free for another.
+    ui::script_hud::RemovePack("hud");
+    EXPECT_TRUE(ui::script_hud::Entries().empty());
+    EXPECT_TRUE(ui::script_hud::BossBar().empty());
+}
+
+TEST_F(ScriptCalls, TwelveBarsAndLinesAreOnTheHudAtMostEveryPacksTogether) {
+    ui::script_hud::Clear();
+    const struct Forget {
+        ~Forget() { ui::script_hud::Clear(); }
+    } forget;
+
+    Run(R"(
+        for i = 1, 8 do game.render.bar_register({id = "b" .. i, label = "x", current = 0, max = 1}) end
+    )",
+        "first");
+    Run(R"(
+        for i = 1, 4 do game.render.layer_register({id = "l" .. i, text = "x"}) end
+        print(game.render.layer_register({id = "l5", text = "x"}))
+        print(game.render.layer_register({id = "l4", text = "changed"}).text)
+        print(game.render.bar_register({id = "first:b1", label = "x", current = 0, max = 1}))
+    )",
+        "second");
+    ASSERT_EQ(printed.size(), 3u);
+    EXPECT_EQ(printed[0], "nil\tgame.render.layer_register: 12 bars and lines are on the HUD already, every pack's together; remove one first\tfailed");
+    EXPECT_EQ(printed[1], "changed") << "one already there is changed";
+    EXPECT_TRUE(printed[2].ends_with("invalid_argument")) << "another pack's bar";
+    EXPECT_EQ(ui::script_hud::Entries().size(), 12u);
+}
+
+TEST_F(ScriptCalls, APacksHudValuesAreItsOwnSetAllOrNone) {
+    ui::script_hud::Clear();
+    const struct Forget {
+        ~Forget() { ui::script_hud::Clear(); }
+    } forget;
+
+    game.in_play = false;
+    Run(R"(
+        print(game.ui.hud_set({values = {rats = 3, title = "Rats", done = false}}).set)
+        print(game.ui.hud_set({values = {["vals:rats"] = 4}}).set)
+        print(game.ui.hud_set({values = {}}))
+        print(game.ui.hud_set({values = {good = 1, ["other:rats"] = 2}}))
+        print(game.ui.hud_set({values = {Bad = 1}}))
+        print(game.ui.hud_set({values = {x = {}}}))
+        print(game.ui.hud_set({values = {x = 1/0}}))
+        print(game.ui.hud_set({values = {x = "{red}"}}))
+        print(game.ui.hud_set({values = {[1] = 2}}))
+        local many = {} for i = 1, 29 do many["n" .. i] = i end
+        print(game.ui.hud_set({values = many}).set)
+        print(game.ui.hud_set({values = {one = 1, two = 2}}))
+        print(game.ui.hud_set({values = {rats = 5, n1 = 0}}).set)
+        print(game.ui.hud_set({values = {rats = 6, ["vals:rats"] = 7}}))
+    )",
+        "vals");
+    ASSERT_EQ(printed.size(), 13u);
+    EXPECT_EQ(printed[0], "3");
+    EXPECT_EQ(printed[1], "1") << "its qualified name";
+    const std::string wrong =
+        "nil\tgame.ui.hud_set: values is a table of 1 to 32 of this pack's names (1 to 32 of a-z, 0-9 and _), each a finite number, true or false, "
+        "or 1 to 48 characters of text without control characters or braces\tinvalid_argument";
+    for (int i = 2; i <= 8; i++) {
+        EXPECT_EQ(printed[static_cast<std::size_t>(i)], wrong) << i;
+    }
+    EXPECT_EQ(printed[9], "29");
+    EXPECT_EQ(printed[10], "nil\tgame.ui.hud_set: a pack holds 32 values at most; this would make 34\tfailed");
+    EXPECT_EQ(printed[11], "2") << "ones it holds already";
+    EXPECT_EQ(printed[12], wrong) << "one name twice";
+    EXPECT_EQ(ui::script_hud::ValueCount("vals"), 32u);
+    EXPECT_EQ(ui::script_hud::FindValue("vals:good"), nullptr) << "nothing of a refused call is kept";
+    EXPECT_EQ(ui::script_hud::FindValue("vals:one"), nullptr);
+    EXPECT_EQ(ui::script_hud::ValueText(ui::script_hud::FindValue("vals:rats")), "5");
+    EXPECT_EQ(ui::script_hud::ValueText(ui::script_hud::FindValue("vals:title")), "Rats");
+    EXPECT_EQ(ui::script_hud::ValueText(ui::script_hud::FindValue("vals:done")), "false");
+
+    // A pack's scripts stopped: its values go, another's stay.
+    EXPECT_TRUE(ui::script_hud::SetValue("valsx", "valsx:rats", 1.0));
+    ui::script_hud::RemovePack("vals");
+    EXPECT_EQ(ui::script_hud::ValueCount("vals"), 0u);
+    EXPECT_EQ(ui::script_hud::FindValue("vals:rats"), nullptr);
+    EXPECT_NE(ui::script_hud::FindValue("valsx:rats"), nullptr);
 }
 
 TEST(ScriptNotices, OneShowsAtATimeCountingDownOnlyWhileShown) {

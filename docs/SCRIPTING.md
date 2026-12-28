@@ -81,7 +81,7 @@ Calls are made as `game.<domain>.<name>(...)`, most with one table of named fiel
 named by their IDs, as documents name them: an item as `vanilla:bread` or a pack's own, a dungeon as
 `vanilla:divine_beast_cave`, a character as `toan` to `osmond`.
 
-Every call but `session.get`, `ui.notify`, `weapons.get`, `characters.get`, `dungeons.get`, `save.slot_id`, `save.get`, `save.version` and the runtime's needs a save being played, in a town or a dungeon: as
+Every call but `session.get`, `ui.notify`, `ui.hud_set`, the `render` calls, `weapons.get`, `characters.get`, `dungeons.get`, `save.slot_id`, `save.get`, `save.version` and the runtime's needs a save being played, in a town or a dungeon: as
 the game starts (a main script's first run) and on the title it returns `nil, message, "phase_violation"` (the store calls count
 a save from the moment it loads: "State in saves"). A call that changes the save needs more: the
 player walking freely, with no menu, talk, event, fishing or game over in progress, as the game's own code partway through one
@@ -114,6 +114,10 @@ try again. Calls change the save as a quest's steps do, through the same code (d
 | `quests.start({id, stage})` | moves this pack's quest on from its first stage, to its second or `stage`: `{id, stage, status, idempotent}`, `idempotent` true where it had already left its first stage; fails (`"failed"`) for one at its last |
 | `quests.advance({id, objective, amount})` | adds `amount` (1 to 1,000,000,000, 1 if left out) to one of this pack's quest's numbers, `objective` (1 to 64 of `a-z`, `A-Z`, `0-9`, `_`, `.`, `-`; a number not yet set starts at 0, as the quest's own `add_var` does, and is saved with the quest), then every quest's rules apply: `{id, objective, progress, advanced, stage, status}`; fails for a quest at its last stage |
 | `ui.notify({message, duration_frames})` | shows the player a notice in the game's own message window (below): `message` 1 to 200 bytes of UTF-8, without control characters or braces; shown for `duration_frames` (1 to 3,600, 240 if left out), at least 180: `{queued = true, duration_frames}`, the time it's shown for (the one showing, queued again, keeps its own); fails (`"failed"`) while four are held, the one showing among them |
+| `render.bar_register({id, label, current, max, boss, color, where})` | shows one of this pack's bars on the HUD, or changes it where it's there already (below): `id` one of the pack's names (1 to 32 of `a-z`, `0-9` and `_`, or `<pack>:<name>`), `label` 1 to 24 characters, `max` above 0, `current` from 0 to `max`; `boss` (false if left out) draws it wide at the bottom; `color` `{r, g, b}`, 0 to 255, fills it (the weapon gauge's orange if left out); `where` `"town"`, `"dungeon"` or `"both"`, the default: `{id, label, current, max, percent, status = "registered"}`; fails (`"failed"`) with twelve bars and lines on the HUD, every pack's together, or another bar the boss bar |
+| `render.bar_remove({id})`, `render.layer_remove({id})` | takes one of this pack's bars or lines off: `{id, removed = true}` |
+| `render.layer_register({id, text, where})` | shows one of this pack's lines of text on the HUD, under its bars, or changes it: `text` 1 to 48 characters: `{id, text, status = "registered"}` |
+| `ui.hud_set({values})` | sets this pack's named values, which its HUD scenes show (below): `values` a table of 1 to 32 of the pack's names, each once, each a finite number, true or false, or 1 to 48 characters of text: `{set}`, how many; all or none, and a pack holds 32 at most (`"failed"`) |
 | `audio.se_play({se, volume})` | plays one of the game's sound effects by its table number, 0 to 2,799, at its own volume or `volume`, 0 to 127; in a menu too: `{se}`; fails (`"failed"`) for a number that names no sound here (below) |
 | `world.story_flag_get({id})`, `world.story_flag_set({id, value})` | the save's story flags, 0 to 8,191, as the towns' scripts read and set them: `{id, value}`, `{id, previous, value, changed}`; set only one whose meaning is known |
 | `world.map_flag_get({map_id, flag_id})`, `world.map_flag_set({map_id, flag_id, value})` | a map's flags, maps 0 to 79 and flags 1 to 511 |
@@ -155,6 +159,20 @@ one waiting, its time started again, and leaves the one showing as it is. A noti
 run): it shows once a town or a dungeon is played. Notices are the game's, not a save's: one queued and not yet shown is still shown
 after loading another save. Showing one leaves the game's random numbers as they are.
 
+A pack's bars and lines show in a column at the top left: in a dungeon under the status block, moving with it as it slides in and
+shakes, and in a town (an interior too) as high as that block's top, while the player walks. Bars come first, each its label in the
+game's lettering, the HUD's own gauge (the frame HP's is drawn in) and how full it is in hundredths, the gauges lined up after the
+widest label; then the lines. A boss bar is wide at the bottom middle, its label over it, filled in the lock-on gauge's red. They're
+the game's scenes `game:script_hud` and `game:boss_bar` (docs/UI_FRAMEWORK.md), in the order they were registered, one changed in its
+place; a character the game's font lacks shows as `?`. In a dungeon they're hidden with the status block, as the game hides it for a
+floor's title and its menu, and fade in as it slides in. A pack's bars, lines and values go if its scripts are suspended. Like notices,
+they're the game's, not a save's: they stay as they are when
+another save is loaded, so a script sets them again on `game.save.loaded` and `game.session.new_game` where they depend on the save.
+
+A pack's own HUD scene (a `ui_scene` with a `hud` field, docs/UI_FRAMEWORK.md) shows the values `ui.hud_set` sets by name,
+`{"script_value": "<pack>:<name>"}`, in a text's `args` and as a progress bar's `value` or `max`, read again each tick; a value not
+yet set is empty text, or 0. A scene may show any pack's values; a script sets only its own pack's.
+
 Sound effects' numbers are the game's table's (`SndSePlay`); those from 100 to 499 are the area's, the chapter's and the
 voices' own, so one number sounds different from place to place, and those tables are short: a number past the end of the one in
 use, or an empty row of any, names no sound and isn't played.
@@ -194,6 +212,11 @@ The names and shapes are Jeffie's API's (its `tools/modapi`), with these differe
 - **Notices:** `ui.notify` shows in a town's system message window too (his an overlay line outside a dungeon); no `icon` (the
   status badges, a pack's picture) and no `manager_open` (there's no mod manager in the game); at most four held, the one showing
   among them, a fifth refused (`"failed"`); braces refused (the game's text reads them as codes).
+- **The HUD:** `render.bar_register` and `layer_register` draw a bar as the HUD's own gauge and a line in the game's lettering, in a
+  town too (his overlay lines outside a dungeon); a bar takes `color` and `where`, and its result no `text`; labels and lines are any
+  UTF-8 without control characters or braces, counted in characters (his ASCII letters, digits and a few signs); ids 1 to 32 of
+  `a-z`, `0-9` and `_`; one boss bar at a time, another refused (`"failed"`); twelve in all, as his code allows, ids not shared with
+  his `debug.overlay_register` (not ours). `ui.hud_set` and a scene's `script_value` are ours alone.
 - **Sound:** `audio.se_play`'s numbers stop at 2,799, the table's size (his 4,095), and it can be made in a menu.
 - **Ailments and water:** `status_remove` takes Dark Cloud's five and any character in the party (his the one being played) and
   refuses one knocked out; it returns the `ailments` left and no `duration_frames`. `thirst_set` sends no `game.player.thirst_changed`

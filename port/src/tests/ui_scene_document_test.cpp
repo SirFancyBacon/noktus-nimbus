@@ -26,6 +26,7 @@
 #include "ui/node/screen_values.hpp"
 #include "ui/node/scene_document.hpp"
 #include "ui/node/widgets.hpp"
+#include "ui/script_hud.hpp"
 
 namespace {
 
@@ -223,7 +224,49 @@ TEST(UiSceneDocument, AValueThatCannotBeReadSaysWhere) {
               "root.args[0].game_number: is not from 0 to 31");
     EXPECT_EQ(refused(R"({"id": "t:v2", "hud": {"where": ["sky"]}, "root": {"type": "control"}})"), "hud.where[0]: can't be sky");
     EXPECT_EQ(refused(R"({"id": "t:v3", "text": {"a": "%1"}, "root": {"type": "label", "text": "a", "args": ["luck"]}})"),
-              "root.args[0]: is not a value (quest_stage, quest_var, money, item_count or game_number)");
+              "root.args[0]: is not a value (quest_stage, quest_var, money, item_count, game_number or script_value)");
+    EXPECT_EQ(refused(R"({"id": "t:v4", "text": {"a": "%1"}, "root": {"type": "label", "text": "a", "args": [{"script_value": "rats"}]}})"),
+              "root.args[0].script_value: is a script's value by its pack and name, as mypack:rats");
+    EXPECT_EQ(refused(R"({"id": "t:v5", "root": {"type": "progress_bar", "value": {"quest_stage": "t:q"}}})"),
+              "root.value: is a quest's stage, a name, not a number");
+}
+
+TEST(UiSceneDocument, AHudSceneShowsWhatAPacksScriptSets) {
+    dc::ui::script_hud::Clear();
+    const struct Forget {
+        ~Forget() { dc::ui::script_hud::Clear(); }
+    } forget;
+    const auto scene = ParseSceneDocument(R"({ "id": "test:rats",
+      "hud": { "where": ["town"] },
+      "text": { "line": "%1: %2 left" },
+      "root": { "type": "control", "name": "rats", "children": [
+        { "type": "label", "name": "line", "text": "line", "args": [{ "script_value": "test:title" }, { "script_value": "test:rats" }] },
+        { "type": "progress_bar", "name": "bar", "max": { "script_value": "test:most" }, "value": { "script_value": "test:rats" } } ] } })");
+    RecordingActions actions;
+    Root             root;
+    root.Content().AddChild(BuildScene(*scene, actions));
+    auto *line = root.Content().Child(0).Find<Label>("rats/line");
+    auto *bar = root.Content().Child(0).Find<ProgressBar>("rats/bar");
+    ASSERT_NE(line, nullptr);
+    ASSERT_NE(bar, nullptr);
+    EXPECT_EQ(line->Text(), ":  left") << "nothing set yet";
+    EXPECT_EQ(bar->value, 0.0f);
+
+    EXPECT_TRUE(dc::ui::script_hud::SetValue("test", "test:title", std::string("Rats")));
+    EXPECT_TRUE(dc::ui::script_hud::SetValue("test", "test:rats", 3.0));
+    EXPECT_TRUE(dc::ui::script_hud::SetValue("test", "test:most", std::string("5")));
+    root.Process();
+    EXPECT_EQ(line->Text(), "Rats: 3 left");
+    EXPECT_EQ(bar->value, 3.0f);
+    EXPECT_EQ(bar->max_value, 5.0f) << "text that is a number";
+
+    EXPECT_TRUE(dc::ui::script_hud::SetValue("test", "test:rats", 2.5));
+    root.Process();
+    EXPECT_EQ(line->Text(), "Rats: 2.5 left");
+    EXPECT_TRUE(dc::ui::script_hud::SetValue("test", "test:rats", 1.0 / 3.0));
+    EXPECT_TRUE(dc::ui::script_hud::SetValue("test", "test:title", true));
+    root.Process();
+    EXPECT_EQ(line->Text(), "true: 0.33 left");
 }
 
 } // namespace

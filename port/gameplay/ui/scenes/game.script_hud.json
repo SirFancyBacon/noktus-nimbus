@@ -1,0 +1,33 @@
+{
+  "schema_version": 2,
+  "kind": "ui_scene",
+  "id": "game:script_hud",
+  "root": {
+    "type": "control", "name": "script_hud", "position": [0, 0],
+    "bind": { "position": "column", "alpha": "alpha" },
+    "children": [
+      { "type": "control", "name": "bar", "position": [0, 0],
+        "repeat": { "over": "bars", "max": 12, "step": [0, 18] }, "children": [
+          { "type": "label", "name": "label", "position": [0, 0], "looks": { "font_sizes": { "font_size": 0.62 } },
+            "bind": { "text": "label" } },
+          { "type": "control", "name": "gauge", "position": [0, 0],
+            "bind": { "position": "gauge" }, "children": [
+              { "type": "texture_rect", "name": "start", "picture": "retail:itempack", "region": [104, 112, 4, 16], "expand": true, "call": "plain", "position": [0, 0], "size": [4, 16] },
+              { "type": "texture_rect", "name": "column", "picture": "retail:itempack", "region": [108, 112, 4, 16], "expand": true, "call": "plain", "stretch": "tile", "position": [4, 0], "size": [92, 16] },
+              { "type": "texture_rect", "name": "end", "picture": "retail:itempack", "region": [112, 112, 4, 16], "expand": true, "call": "plain", "position": [96, 0], "size": [4, 16] },
+              { "type": "color_rect", "name": "shaded", "shade": [[255, 128, 0], [255, 32, 0]], "position": [3, 4], "size": [0, 7],
+                "bind": { "visible": "shaded", "width": "fill" } },
+              { "type": "color_rect", "name": "own", "color": [255, 255, 255], "position": [3, 4], "size": [0, 7],
+                "bind": { "visible": "own", "width": "fill", "color": "color" } },
+              { "type": "label", "name": "percent", "position": [104, 0], "looks": { "font_sizes": { "font_size": 0.62 } },
+                "bind": { "text": "percent" } }
+            ] }
+        ] },
+      { "type": "control", "name": "lines", "position": [0, 0],
+        "bind": { "position": "lines_at" }, "children": [
+          { "type": "label", "name": "line", "position": [0, 0], "looks": { "font_sizes": { "font_size": 0.62 } },
+            "repeat": { "over": "lines", "max": 12, "step": [0, 16] }, "bind": { "text": "text" } }
+        ] }
+    ]
+  }
+}

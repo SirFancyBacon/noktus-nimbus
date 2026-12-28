@@ -15,6 +15,7 @@
 #include "render/texture_registry.hpp"
 #include "snd.hpp"
 #include "texture.hpp"
+#include "ui/node/standing_pictures.hpp"
 
 namespace dc::ui::node {
 
@@ -47,6 +48,10 @@ game::CTexture *FindMenuPicture(const std::string &name) {
     game::CTexture *found = draw2d::Get().find_texture(name.c_str());
     if (found == nullptr) {
         found = game::TexManager.GetTexture(const_cast<char *>(name.c_str()), -1);
+    }
+    // One of the sheets the framework loads where the area doesn't (ui/node/standing_pictures.hpp).
+    if (found == nullptr) {
+        found = StandingPicture(name);
     }
     return found;
 }

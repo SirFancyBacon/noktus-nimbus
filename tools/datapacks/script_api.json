@@ -289,6 +289,46 @@
       "takes": "(request: {message: string, duration_frames: number?})"
     },
     {
+      "name": "ui.hud_set",
+      "permission": "game.write",
+      "phase": "any",
+      "returns": "{set: number}",
+      "summary": "Sets this pack's named values, which its HUD scenes show ({\"script_value\": \"pack:name\"}).",
+      "takes": "(request: {values: {[string]: number | boolean | string}})"
+    },
+    {
+      "name": "render.bar_register",
+      "permission": "game.write",
+      "phase": "any",
+      "returns": "{id: string, label: string, current: number, max: number, percent: number, status: \"registered\"}",
+      "summary": "Shows or changes one of this pack's bars on the HUD: under the status at the top left, or a boss bar at the bottom.",
+      "takes": "(request: {id: string, label: string, current: number, max: number, boss: boolean?, color: {number}?, where: (\"town\" | \"dungeon\" | \"both\")?})"
+    },
+    {
+      "name": "render.bar_remove",
+      "permission": "game.write",
+      "phase": "any",
+      "returns": "{id: string, removed: true}",
+      "summary": "Takes one of this pack's bars off the HUD.",
+      "takes": "(request: {id: string})"
+    },
+    {
+      "name": "render.layer_register",
+      "permission": "game.write",
+      "phase": "any",
+      "returns": "{id: string, text: string, status: \"registered\"}",
+      "summary": "Shows or changes one of this pack's lines of text on the HUD, under its bars at the top left.",
+      "takes": "(request: {id: string, text: string, where: (\"town\" | \"dungeon\" | \"both\")?})"
+    },
+    {
+      "name": "render.layer_remove",
+      "permission": "game.write",
+      "phase": "any",
+      "returns": "{id: string, removed: true}",
+      "summary": "Takes one of this pack's lines off the HUD.",
+      "takes": "(request: {id: string})"
+    },
+    {
       "name": "weapons.get",
       "permission": "game.read",
       "phase": "any",

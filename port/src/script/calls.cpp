@@ -17,6 +17,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "dun/gameloop.hpp"
@@ -28,6 +29,7 @@
 #include "script/api.hpp"
 #include "shop/stock.hpp"
 #include "ui/notices.hpp"
+#include "ui/script_hud.hpp"
 #include "world/ids.hpp"
 
 namespace dc::script {
@@ -1342,6 +1344,11 @@ bool PlainText(std::string_view text) {
     return true;
 }
 
+// How many characters (code points) UTF-8 text holds.
+std::size_t HudCharacters(std::string_view text) {
+    return static_cast<std::size_t>(std::ranges::count_if(text, [](char c) { return (static_cast<unsigned char>(c) & 0xC0) != 0x80; }));
+}
+
 int UiNotify(lua_State *thread) {
     std::string                      message;
     const std::optional<std::string> text = StringField(thread, "message");
@@ -1362,6 +1369,294 @@ int UiNotify(lua_State *thread) {
     const auto  notice = std::ranges::find(held, *text, &ui::notices::Notice::text);
     SetBool(thread, "queued", true);
     SetNumber(thread, "duration_frames", notice != held.end() ? notice->frames : std::max(*frames, ui::notices::kLeastShown));
+    return 1;
+}
+
+// A text of a HUD entry or value: 1 to most characters (code points) of plain text (PlainText), or nothing.
+std::optional<std::string> HudText(lua_State *thread, const char *field, std::size_t most) {
+    std::optional<std::string> text = StringField(thread, field);
+    if (!text || text->empty() || !PlainText(*text) || HudCharacters(*text) > most) {
+        return std::nullopt;
+    }
+    return text;
+}
+
+// One of a pack's own names: a local one (1 to 32 of a-z, 0-9 and _) or one qualified with the pack's ID; the qualified name, pack:name, or
+// empty for anything else (another pack's name among them).
+std::string OwnName(std::string_view given, std::string_view pack) {
+    std::string_view local = given;
+    if (const std::size_t colon = given.find(':'); colon != std::string_view::npos) {
+        if (given.substr(0, colon) != pack) {
+            return {};
+        }
+        local = given.substr(colon + 1);
+    }
+    const auto plain = [](char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_'; };
+    if (pack.empty() || local.empty() || local.size() > ui::script_hud::kMostName || !std::ranges::all_of(local, plain)) {
+        return {};
+    }
+    return std::format("{}:{}", pack, local);
+}
+
+// A HUD entry's id as its pack's qualified name, or empty (said in message).
+std::string HudId(lua_State *thread, const char *call, std::string &message) {
+    const std::optional<std::string> id = StringField(thread, "id");
+    std::string                      name = id ? OwnName(*id, CallingPack(thread)) : std::string();
+    if (name.empty()) {
+        message = std::format("{}: id is one of this pack's names: 1 to {} of a-z, 0-9 and _, or {}:<name>", call, ui::script_hud::kMostName,
+                              CallingPack(thread));
+    }
+    return name;
+}
+
+// Where an entry shows: "town", "dungeon" or "both", the default; nothing (said in message) for anything else.
+std::optional<ui::script_hud::Where> HudWhere(lua_State *thread, const char *call, std::string &message) {
+    if (!HasField(thread, "where")) {
+        return ui::script_hud::Where::Both;
+    }
+    const std::optional<std::string> where = StringField(thread, "where");
+    if (where == "town") {
+        return ui::script_hud::Where::Town;
+    }
+    if (where == "dungeon") {
+        return ui::script_hud::Where::Dungeon;
+    }
+    if (where == "both") {
+        return ui::script_hud::Where::Both;
+    }
+    message = std::format("{}: where is \"town\", \"dungeon\" or \"both\"", call);
+    return std::nullopt;
+}
+
+// A finite number field of the request, or nothing.
+std::optional<double> FiniteField(lua_State *thread, const char *field) {
+    std::optional<double> value;
+    if (lua_istable(thread, 1)) {
+        lua_getfield(thread, 1, field);
+        if (lua_type(thread, -1) == LUA_TNUMBER && std::isfinite(lua_tonumber(thread, -1))) {
+            value = lua_tonumber(thread, -1);
+        }
+        lua_pop(thread, 1);
+    }
+    return value;
+}
+
+// A bar's colour, {r, g, b}, three whole numbers from 0 to 255; nothing (said in message) for anything else.
+std::optional<ui::script_hud::Rgb> HudColor(lua_State *thread, const char *call, std::string &message) {
+    std::optional<ui::script_hud::Rgb> color;
+    lua_getfield(thread, 1, "color");
+    if (lua_istable(thread, -1) && lua_objlen(thread, -1) == 3) {
+        std::array<std::uint8_t, 3> parts{};
+        bool                        good = true;
+        for (int i = 0; i < 3; i++) {
+            lua_rawgeti(thread, -1, i + 1);
+            const double part = lua_type(thread, -1) == LUA_TNUMBER ? lua_tonumber(thread, -1) : -1.0;
+            lua_pop(thread, 1);
+            good = good && part >= 0.0 && part <= 255.0 && part == std::floor(part);
+            parts[static_cast<std::size_t>(i)] = good ? static_cast<std::uint8_t>(part) : 0;
+        }
+        if (good) {
+            color = ui::script_hud::Rgb{parts[0], parts[1], parts[2]};
+        }
+    }
+    lua_pop(thread, 1);
+    if (!color) {
+        message = std::format("{}: color is {{r, g, b}}, three whole numbers from 0 to 255", call);
+    }
+    return color;
+}
+
+int RenderBarRegister(lua_State *thread) {
+    constexpr const char *kCall = "game.render.bar_register";
+    std::string           message;
+    const std::string     id = HudId(thread, kCall, message);
+    if (id.empty()) {
+        return Fail(thread, message, "invalid_argument");
+    }
+    ui::script_hud::Bar              bar;
+    const std::optional<std::string> label = HudText(thread, "label", ui::script_hud::kMostLabel);
+    if (!label) {
+        return Fail(thread, std::format("{}: label is 1 to {} characters of text, without control characters or braces", kCall, ui::script_hud::kMostLabel),
+                    "invalid_argument");
+    }
+    bar.label = *label;
+    const std::optional<double> max = FiniteField(thread, "max");
+    if (!max || *max <= 0.0) {
+        return Fail(thread, std::format("{}: max is a number above 0", kCall), "invalid_argument");
+    }
+    const std::optional<double> current = FiniteField(thread, "current");
+    if (!current || *current < 0.0 || *current > *max) {
+        return Fail(thread, std::format("{}: current is a number from 0 to max", kCall), "invalid_argument");
+    }
+    bar.max = *max;
+    bar.current = *current;
+    if (HasField(thread, "boss")) {
+        const std::optional<bool> boss = BoolField(thread, kCall, "boss", message);
+        if (!boss) {
+            return Fail(thread, message, "invalid_argument");
+        }
+        bar.boss = *boss;
+    }
+    if (HasField(thread, "color")) {
+        bar.color = HudColor(thread, kCall, message);
+        if (!bar.color) {
+            return Fail(thread, message, "invalid_argument");
+        }
+    }
+    const std::optional<ui::script_hud::Where> where = HudWhere(thread, kCall, message);
+    if (!where) {
+        return Fail(thread, message, "invalid_argument");
+    }
+    bar.where = *where;
+    const int percent = ui::script_hud::Percent(bar);
+    lua_createtable(thread, 0, 6);
+    switch (ui::script_hud::SetBar(id, std::move(bar))) {
+        case ui::script_hud::Placed::Full:
+            return Fail(thread, std::format("{}: {} bars and lines are on the HUD already, every pack's together; remove one first", kCall, ui::script_hud::kMostEntries),
+                        "failed");
+        case ui::script_hud::Placed::OtherKind:
+            return Fail(thread, std::format("{}: {} is a line's id (render.layer_register); a bar takes another", kCall, id), "invalid_argument");
+        case ui::script_hud::Placed::BossShown:
+            return Fail(thread, std::format("{}: {} is the boss bar; one shows at a time", kCall, ui::script_hud::BossBar()), "failed");
+        case ui::script_hud::Placed::Added:
+        case ui::script_hud::Placed::Updated:
+            break;
+    }
+    SetString(thread, "id", id);
+    SetString(thread, "label", *label);
+    SetNumber(thread, "current", *current);
+    SetNumber(thread, "max", *max);
+    SetNumber(thread, "percent", percent);
+    SetString(thread, "status", "registered");
+    return 1;
+}
+
+int RenderBarRemove(lua_State *thread) {
+    constexpr const char *kCall = "game.render.bar_remove";
+    std::string           message;
+    const std::string     id = HudId(thread, kCall, message);
+    if (id.empty()) {
+        return Fail(thread, message, "invalid_argument");
+    }
+    if (!ui::script_hud::RemoveBar(id)) {
+        return Fail(thread, std::format("{}: this pack has no bar called {}", kCall, id), "invalid_argument");
+    }
+    lua_createtable(thread, 0, 2);
+    SetString(thread, "id", id);
+    SetBool(thread, "removed", true);
+    return 1;
+}
+
+int RenderLayerRegister(lua_State *thread) {
+    constexpr const char *kCall = "game.render.layer_register";
+    std::string           message;
+    const std::string     id = HudId(thread, kCall, message);
+    if (id.empty()) {
+        return Fail(thread, message, "invalid_argument");
+    }
+    const std::optional<std::string> text = HudText(thread, "text", ui::script_hud::kMostText);
+    if (!text) {
+        return Fail(thread, std::format("{}: text is 1 to {} characters of text, without control characters or braces", kCall, ui::script_hud::kMostText),
+                    "invalid_argument");
+    }
+    const std::optional<ui::script_hud::Where> where = HudWhere(thread, kCall, message);
+    if (!where) {
+        return Fail(thread, message, "invalid_argument");
+    }
+    lua_createtable(thread, 0, 3);
+    switch (ui::script_hud::SetLine(id, {.text = *text, .where = *where})) {
+        case ui::script_hud::Placed::Full:
+            return Fail(thread, std::format("{}: {} bars and lines are on the HUD already, every pack's together; remove one first", kCall, ui::script_hud::kMostEntries),
+                        "failed");
+        case ui::script_hud::Placed::OtherKind:
+            return Fail(thread, std::format("{}: {} is a bar's id (render.bar_register); a line takes another", kCall, id), "invalid_argument");
+        case ui::script_hud::Placed::BossShown:
+        case ui::script_hud::Placed::Added:
+        case ui::script_hud::Placed::Updated:
+            break;
+    }
+    SetString(thread, "id", id);
+    SetString(thread, "text", *text);
+    SetString(thread, "status", "registered");
+    return 1;
+}
+
+int RenderLayerRemove(lua_State *thread) {
+    constexpr const char *kCall = "game.render.layer_remove";
+    std::string           message;
+    const std::string     id = HudId(thread, kCall, message);
+    if (id.empty()) {
+        return Fail(thread, message, "invalid_argument");
+    }
+    if (!ui::script_hud::RemoveLine(id)) {
+        return Fail(thread, std::format("{}: this pack has no line called {}", kCall, id), "invalid_argument");
+    }
+    lua_createtable(thread, 0, 2);
+    SetString(thread, "id", id);
+    SetBool(thread, "removed", true);
+    return 1;
+}
+
+int UiHudSet(lua_State *thread) {
+    constexpr const char                                      *kCall = "game.ui.hud_set";
+    const std::string_view                                     pack = CallingPack(thread);
+    const std::string                                          wrong = std::format("{}: values is a table of 1 to {} of this pack's names (1 to {} of a-z, 0-9 and _), each a finite number, "
+                                                                                   "true or false, or 1 to {} characters of text without control characters or braces",
+                                                                                   kCall, ui::script_hud::kMostValues, ui::script_hud::kMostName, ui::script_hud::kMostValueText);
+    std::vector<std::pair<std::string, ui::script_hud::Value>> given;
+    lua_getfield(thread, 1, "values");
+    bool good = lua_istable(thread, -1);
+    if (good) {
+        lua_pushnil(thread);
+        while (lua_next(thread, -2) != 0) {
+            std::string name;
+            if (lua_type(thread, -2) == LUA_TSTRING) {
+                std::size_t size = 0;
+                const char *key = lua_tolstring(thread, -2, &size);
+                name = OwnName(std::string_view(key, size), pack);
+            }
+            std::optional<ui::script_hud::Value> value;
+            if (lua_type(thread, -1) == LUA_TNUMBER && std::isfinite(lua_tonumber(thread, -1))) {
+                value = lua_tonumber(thread, -1);
+            } else if (lua_isboolean(thread, -1)) {
+                value = lua_toboolean(thread, -1) != 0;
+            } else if (lua_type(thread, -1) == LUA_TSTRING) {
+                std::size_t       size = 0;
+                const char       *bytes = lua_tolstring(thread, -1, &size);
+                const std::string text(bytes, size);
+                if (!text.empty() && PlainText(text) && HudCharacters(text) <= ui::script_hud::kMostValueText) {
+                    value = text;
+                }
+            }
+            lua_pop(thread, 1);
+            // A name given twice (rats and <pack>:rats) is refused rather than one of them kept by the table's order.
+            const bool twice = std::ranges::find(given, name, &std::pair<std::string, ui::script_hud::Value>::first) != given.end();
+            if (name.empty() || !value || twice || given.size() >= ui::script_hud::kMostValues) {
+                good = false;
+                lua_pop(thread, 1);
+                break;
+            }
+            given.emplace_back(std::move(name), std::move(*value));
+        }
+    }
+    lua_pop(thread, 1);
+    if (!good || given.empty()) {
+        return Fail(thread, wrong, "invalid_argument");
+    }
+    // All of them or none: a pack holds at most kMostValues.
+    std::size_t added = 0;
+    for (const auto &[name, value] : given) {
+        added += ui::script_hud::FindValue(name) == nullptr ? 1 : 0;
+    }
+    if (ui::script_hud::ValueCount(pack) + added > ui::script_hud::kMostValues) {
+        return Fail(thread, std::format("{}: a pack holds {} values at most; this would make {}", kCall, ui::script_hud::kMostValues, ui::script_hud::ValueCount(pack) + added),
+                    "failed");
+    }
+    for (auto &[name, value] : given) {
+        ui::script_hud::SetValue(pack, name, std::move(value));
+    }
+    lua_createtable(thread, 0, 1);
+    SetNumber(thread, "set", static_cast<double>(given.size()));
     return 1;
 }
 
@@ -1438,6 +1733,11 @@ const std::array kCalls = {
     Call{.domain = "quests", .name = "advance", .summary = "Adds 1 to 1,000,000,000 (1 if left out) to one of this pack's quest's numbers, then its rules apply.", .takes = "(request: {id: string, objective: string, amount: number?})", .returns = "{id: string, objective: string, progress: number, advanced: number, stage: string, status: \"registered\" | \"active\" | \"completed\"}", .phase = Phase::Free, .permission = Permission::Write, .function = QuestsAdvance, .args = Args::Table, .fields = "id objective amount"},
     Call{.domain = "audio", .name = "se_play", .summary = "Plays one of the game's sound effects by its table number, 0 to 2,799, at its own volume or one of 0 to 127.", .takes = "(request: {se: number, volume: number?})", .returns = "{se: number}", .permission = Permission::Write, .function = AudioSePlay, .args = Args::Table, .fields = "se volume"},
     Call{.domain = "ui", .name = "notify", .summary = "Shows the player a notice in the game's message window: a dungeon's at the bottom right, a town's at the bottom.", .takes = "(request: {message: string, duration_frames: number?})", .returns = "{queued: true, duration_frames: number}", .phase = Phase::Any, .permission = Permission::Write, .function = UiNotify, .args = Args::Table, .fields = "message duration_frames"},
+    Call{.domain = "ui", .name = "hud_set", .summary = "Sets this pack's named values, which its HUD scenes show ({\"script_value\": \"pack:name\"}).", .takes = "(request: {values: {[string]: number | boolean | string}})", .returns = "{set: number}", .phase = Phase::Any, .permission = Permission::Write, .function = UiHudSet, .args = Args::Table, .fields = "values"},
+    Call{.domain = "render", .name = "bar_register", .summary = "Shows or changes one of this pack's bars on the HUD: under the status at the top left, or a boss bar at the bottom.", .takes = "(request: {id: string, label: string, current: number, max: number, boss: boolean?, color: {number}?, where: (\"town\" | \"dungeon\" | \"both\")?})", .returns = "{id: string, label: string, current: number, max: number, percent: number, status: \"registered\"}", .phase = Phase::Any, .permission = Permission::Write, .function = RenderBarRegister, .args = Args::Table, .fields = "id label current max boss color where"},
+    Call{.domain = "render", .name = "bar_remove", .summary = "Takes one of this pack's bars off the HUD.", .takes = "(request: {id: string})", .returns = "{id: string, removed: true}", .phase = Phase::Any, .permission = Permission::Write, .function = RenderBarRemove, .args = Args::Table, .fields = "id"},
+    Call{.domain = "render", .name = "layer_register", .summary = "Shows or changes one of this pack's lines of text on the HUD, under its bars at the top left.", .takes = "(request: {id: string, text: string, where: (\"town\" | \"dungeon\" | \"both\")?})", .returns = "{id: string, text: string, status: \"registered\"}", .phase = Phase::Any, .permission = Permission::Write, .function = RenderLayerRegister, .args = Args::Table, .fields = "id text where"},
+    Call{.domain = "render", .name = "layer_remove", .summary = "Takes one of this pack's lines off the HUD.", .takes = "(request: {id: string})", .returns = "{id: string, removed: true}", .phase = Phase::Any, .permission = Permission::Write, .function = RenderLayerRemove, .args = Args::Table, .fields = "id"},
     Call{.domain = "weapons", .name = "get", .summary = "A weapon's starting stats, and every copy of it the party holds.", .takes = "(request: {id: string})", .returns = kWeapon, .phase = Phase::Any, .function = WeaponsGet, .args = Args::Table, .fields = "id"},
     Call{.domain = "weapons", .name = "give", .summary = "Gives a weapon to its owner, into their first empty slot, as a treasure box does, while they hold fewer than ten.", .takes = "(request: {id: string, character: string?})", .returns = "{id: string, character: string, slot: number, added: true}", .phase = Phase::Free, .permission = Permission::Write, .function = WeaponsGive, .args = Args::Table, .fields = "id character"},
     Call{.domain = "weapons", .name = "durability_set", .summary = "Sets a held weapon's durability, 1 to its most, fractions and all.", .takes = "(request: {id: string, durability: number, character: string?, slot: number?})", .returns = "{id: string, character: string, slot: number, previous: number, durability: number, max_durability: number}", .phase = Phase::Free, .permission = Permission::Write, .function = WeaponsDurabilitySet, .args = Args::Table, .fields = "id durability character slot"},

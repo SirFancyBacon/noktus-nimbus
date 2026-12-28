@@ -57,6 +57,10 @@ call player.thirst_set
 call quests.advance
 call quests.get
 call quests.start
+call render.bar_register
+call render.bar_remove
+call render.layer_register
+call render.layer_remove
 call runtime.wait
 call save.get
 call save.migrate
@@ -67,6 +71,7 @@ call save.slot_id
 call save.version
 call session.get
 call shops.get
+call ui.hud_set
 call ui.notify
 call weapons.abs_add
 call weapons.durability_set
