@@ -35,6 +35,9 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 - Mods: scripts put bars and lines of text on the HUD (`game.render.bar_register`, `layer_register`): at the top left, under the
   dungeon's status and in towns too, each bar the HUD's own gauge with its label and how full it is, and one boss bar wide at the
   bottom. A pack's own HUD scene can show values its script sets (`game.ui.hud_set`). docs/SCRIPTING.md, "Calls".
+- Mods: scripts ask the player a question in the game's own window (`game.ui.choice_open`): a title over up to six options, the hand
+  on one, its details in the help window, in towns and dungeons, play held while it's up; the answer is `game.ui.choice_made`.
+  docs/SCRIPTING.md, "Calls".
 - Mods: scripts bind keys of their own (`game.input.bind`, `state`, `consume`, with contexts) and read the sticks (`input.axis`). A
   pack's keys are listed on the Options' Mods page under the pack, where the player can rebind them; a pack can't take a key the game
   already uses, and its keys only count while walking freely. docs/SCRIPTING.md, "Calls".

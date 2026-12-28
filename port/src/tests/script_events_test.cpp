@@ -190,8 +190,8 @@ TEST_F(ScriptEvents, EveryHookEventHasItsBridge) {
         {Event::FishingLost,      [] { return fishing::LostHook().Active(); }          },
         {Event::SceneLeft,        [] { return world::MapJumpHook().Active(); }         },
     };
-    // Every event but the runtime's two and the nine the game posts where it does them.
-    ASSERT_EQ(bridged.size(), static_cast<std::size_t>(Event::Count) - 2 - 9);
+    // Every event but the runtime's two and the ten the game posts where it does them.
+    ASSERT_EQ(bridged.size(), static_cast<std::size_t>(Event::Count) - 2 - 10);
     for (const Bridged &each : bridged) {
         ASSERT_FALSE(each.active()) << script::Events()[static_cast<std::size_t>(each.event)].name;
         script::Bridge(host, each.event, true);
@@ -366,6 +366,7 @@ TEST(ScriptGameEvents, EveryPayloadIsItsDeclaration) {
     script::PostQuestStage("test:q", "next", "start", "start");
     script::PostEnemyHit(1, -1, 0, -1, 0, 5, 10, 20, false);
     script::PostActiveChanged(0, 1, "player", "");
+    script::PostChoiceMade("road", 2, false, "pack");
     script::Deliver();
     script::Stop();
 

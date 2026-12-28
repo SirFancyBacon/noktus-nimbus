@@ -30,6 +30,7 @@
 #include "dataalloc.hpp"
 #include "dataread.hpp"
 #include "dataset.hpp"
+#include "dialog/script_choice.hpp"
 #include "dispctrl.hpp"
 #include "dngmessageman.hpp"
 #include "dngstatusdata.hpp"
@@ -77,6 +78,7 @@
 #include "objanime.hpp"
 #include "platform/config.hpp"
 #include "platform/input.hpp"
+#include "quest/framework.hpp"
 #include "randomitem.hpp"
 #include "rect.hpp"
 #include "runeffect.hpp"
@@ -342,6 +344,16 @@ void DunMoveChara() {
             }
             // A script's change of character (game.party.set_active), made before the frame's play as the menu's is between frames.
             if (dungeon::MakeAskedSwitch()) {
+                break;
+            }
+            // A pack's script's question (game.ui.choice_open), asked once the player can act, play held as the pause holds it.
+            if (BtActStatus.can_act != 0 && BtActStatus.movement_locked == 0 && BtActStatus.event_block_frames == 0 && quest::Game() != nullptr &&
+                quest::Game()->FreePlay() && dialog::script_choice::BeginDungeon()) {
+                driveStepHold = 1;
+                CMonUnitHold = 1;
+                CEffectHold = 1;
+                PlayTimeCountFlag(0);
+                gameTask = GAME_TASK_PACK_CHOICE;
                 break;
             }
             // Only once Cross there would be taken, so it opens as a press would.
@@ -2146,6 +2158,15 @@ void DunMoveChara() {
             gameTask = GAME_TASK_PLAY;
             break;
         }
+        case GAME_TASK_PACK_CHOICE:
+            if (!dialog::script_choice::StepDungeon()) {
+                driveStepHold = 0;
+                CMonUnitHold = 0;
+                CEffectHold = 0;
+                PlayTimeCountFlag(1);
+                gameTask = GAME_TASK_PLAY;
+            }
+            break;
         case GAME_TASK_PAUSE:
             if (GamePad.Down(PAD_START) != 0) {
                 driveStepHold = 0;

@@ -10,6 +10,7 @@
 #include <cctype>
 #include <cmath>
 #include <format>
+#include <initializer_list>
 #include <limits>
 #include <map>
 #include <numeric>
@@ -20,6 +21,8 @@
 #include <utility>
 #include <vector>
 
+#include "dialog/framework.hpp"
+#include "dialog/script_choice.hpp"
 #include "dun/gameloop.hpp"
 #include "enemies/floors.hpp"
 #include "gamepad.hpp"
@@ -1950,6 +1953,194 @@ int InputContextGet(lua_State *thread) {
     return 1;
 }
 
+// A string field of the table on the stack's top: its bytes where it's a string of plain text (PlainText) and 1 (0 where it may be empty)
+// to most bytes; nothing where it's absent and may be; refused (false) otherwise.
+bool ChoiceText(lua_State *thread, const char *field, std::size_t least, std::size_t most, std::string &out) {
+    lua_getfield(thread, -1, field);
+    bool good = false;
+    if (lua_isnil(thread, -1)) {
+        good = least == 0;
+    } else if (lua_type(thread, -1) == LUA_TSTRING) {
+        std::size_t size = 0;
+        const char *text = lua_tolstring(thread, -1, &size);
+        out.assign(text, size);
+        good = size >= least && size <= most && PlainText(out);
+    }
+    lua_pop(thread, 1);
+    return good;
+}
+
+// The fields a table on the stack's top has that aren't among known, as for a request's own fields.
+bool OnlyFields(lua_State *thread, std::initializer_list<std::string_view> known) {
+    bool good = true;
+    lua_pushnil(thread);
+    while (lua_next(thread, -2) != 0) {
+        lua_pop(thread, 1);
+        if (lua_type(thread, -1) != LUA_TSTRING || std::ranges::find(known, std::string_view(lua_tostring(thread, -1))) == known.end()) {
+            good = false;
+        }
+    }
+    return good;
+}
+
+// Whether the table on the stack's top has a text field, a string (empty or not).
+bool HasText(lua_State *thread) {
+    lua_getfield(thread, -1, "text");
+    const bool has = lua_type(thread, -1) == LUA_TSTRING;
+    lua_pop(thread, 1);
+    return has;
+}
+
+// Whether the table on the stack's top is a plain list: only the keys 1 to its length, as lua_objlen reads it.
+bool PlainList(lua_State *thread) {
+    const auto length = static_cast<int>(lua_objlen(thread, -1));
+    int        keys = 0;
+    lua_pushnil(thread);
+    while (lua_next(thread, -2) != 0) {
+        lua_pop(thread, 1);
+        keys++;
+    }
+    return keys == length;
+}
+
+// An option of a question, the table on the stack's top: {title, subtitle, lines}, each line a string or {text, tone}.
+std::optional<dialog::script_choice::Option> ChoiceOption(lua_State *thread) {
+    namespace choice = dialog::script_choice;
+    if (!lua_istable(thread, -1) || !OnlyFields(thread, {"title", "subtitle", "lines"})) {
+        return std::nullopt;
+    }
+    choice::Option option;
+    if (!ChoiceText(thread, "title", 1, choice::kMostOptionTitle, option.title) || !ChoiceText(thread, "subtitle", 0, choice::kMostOptionSubtitle, option.subtitle)) {
+        return std::nullopt;
+    }
+    lua_getfield(thread, -1, "lines");
+    bool good = lua_isnil(thread, -1);
+    if (lua_istable(thread, -1)) {
+        const int count = static_cast<int>(lua_objlen(thread, -1));
+        good = count <= static_cast<int>(choice::kMostLines) && PlainList(thread);
+        for (int i = 1; i <= count && good; i++) {
+            lua_rawgeti(thread, -1, i);
+            choice::Line line;
+            if (lua_type(thread, -1) == LUA_TSTRING) {
+                std::size_t size = 0;
+                const char *text = lua_tolstring(thread, -1, &size);
+                line.text.assign(text, size);
+                good = size <= choice::kMostLine && PlainText(line.text);
+            } else if (lua_istable(thread, -1) && OnlyFields(thread, {"text", "tone"}) && HasText(thread) &&
+                       ChoiceText(thread, "text", 0, choice::kMostLine, line.text)) {
+                std::string tone;
+                if (ChoiceText(thread, "tone", 0, 8, tone)) {
+                    constexpr std::array<std::pair<std::string_view, choice::Tone>, 5> kTones = {
+                        {
+                         {"", choice::Tone::Plain},
+                         {"good", choice::Tone::Good},
+                         {"bad", choice::Tone::Bad},
+                         {"dim", choice::Tone::Dim},
+                         {"gold", choice::Tone::Gold},
+                         }
+                    };
+                    const auto found = std::ranges::find(kTones, tone, &std::pair<std::string_view, choice::Tone>::first);
+                    good = found != kTones.end();
+                    line.tone = good ? found->second : choice::Tone::Plain;
+                } else {
+                    good = false;
+                }
+            } else {
+                good = false;
+            }
+            lua_pop(thread, 1);
+            option.lines.push_back(std::move(line));
+        }
+    }
+    lua_pop(thread, 1);
+    if (!good) {
+        return std::nullopt;
+    }
+    return option;
+}
+
+int UiChoiceOpen(lua_State *thread) {
+    namespace choice = dialog::script_choice;
+    constexpr const char *kCall = "game.ui.choice_open";
+    std::string           message;
+    choice::Request       request;
+    request.pack = std::string(CallingPack(thread));
+    lua_pushvalue(thread, 1);
+    const bool texts = ChoiceText(thread, "id", 1, choice::kMostId, request.id) && ChoiceText(thread, "title", 1, choice::kMostTitle, request.title) &&
+                       ChoiceText(thread, "subtitle", 0, choice::kMostSubtitle, request.subtitle);
+    lua_pop(thread, 1);
+    if (!texts) {
+        return Fail(thread,
+                    std::format("{}: id is 1 to {} bytes and title 1 to {}, subtitle up to {}, of text without control characters or braces", kCall,
+                                choice::kMostId, choice::kMostTitle, choice::kMostSubtitle),
+                    "invalid_argument");
+    }
+    for (const char *flag : {"cancel", "town"}) {
+        if (HasField(thread, flag)) {
+            const std::optional<bool> on = BoolField(thread, kCall, flag, message);
+            if (!on) {
+                return Fail(thread, message, "invalid_argument");
+            }
+            if (std::string_view(flag) == "cancel") {
+                request.cancel = *on;
+            }
+        }
+    }
+    lua_getfield(thread, 1, "options");
+    const int count = lua_istable(thread, -1) ? static_cast<int>(lua_objlen(thread, -1)) : 0;
+    bool      good = count >= 1 && count <= static_cast<int>(choice::kMostOptions) && PlainList(thread);
+    for (int i = 1; i <= count && good; i++) {
+        lua_rawgeti(thread, -1, i);
+        std::optional<choice::Option> option = ChoiceOption(thread);
+        lua_pop(thread, 1);
+        good = option.has_value();
+        if (option) {
+            request.options.push_back(std::move(*option));
+        }
+    }
+    lua_pop(thread, 1);
+    if (!good) {
+        return Fail(thread,
+                    std::format("{}: options is a list of 1 to {} options, each {{title, subtitle, lines}}: title 1 to {} bytes, subtitle up to {}, "
+                                "up to {} lines, each up to {} bytes or {{text, tone}} with tone good, bad, dim or gold; text without control "
+                                "characters or braces",
+                                kCall, choice::kMostOptions, choice::kMostOptionTitle, choice::kMostOptionSubtitle, choice::kMostLines, choice::kMostLine),
+                    "invalid_argument");
+    }
+    const std::optional<int> cursor = WholeField(thread, kCall, "cursor", 1, count, 1, message);
+    if (!cursor) {
+        return Fail(thread, message, "invalid_argument");
+    }
+    request.cursor = *cursor - 1;
+    // The window has ten rows (ClsMes's): the title and subtitle as wrapped there (a villager's conversation's width), then the options.
+    std::string prompt = request.title;
+    if (!request.subtitle.empty()) {
+        prompt += "\n" + request.subtitle;
+    }
+    // Only where the game's font measures already (not as the game starts, before it's loaded): the question checks again as it opens.
+    // A font not yet loaded measures nothing as too wide (the framework's float max), not as 0.
+    const float       letter = dialog::MeasureMarkupLineWidth("M");
+    const bool        measured = letter > 0.0f && letter < std::numeric_limits<float>::max();
+    const std::size_t rows = measured ? dialog::BuildWrappedSlice(prompt, 380.0f).wrapped_markup_lines.size() + request.options.size() : 0;
+    if (rows > 10) {
+        return Fail(thread, std::format("{}: its title, subtitle and options take {} rows of the window's 10", kCall, rows), "invalid_argument");
+    }
+    const std::string id = request.id;
+    if (!choice::Open(std::move(request))) {
+        return Fail(thread, std::format("{}: a question is waiting or open already; one at a time", kCall), "failed");
+    }
+    lua_createtable(thread, 0, 1);
+    SetString(thread, "id", id);
+    return 1;
+}
+
+int UiChoiceClose(lua_State *thread) {
+    dialog::script_choice::Close(CallingPack(thread));
+    lua_createtable(thread, 0, 1);
+    SetBool(thread, "closed", true);
+    return 1;
+}
+
 constexpr std::string_view kLife =
     "{character: string, character_id: number, hp: number, max_hp: number, water: number, max_water: number, ailments: {" DC_AILMENT "}}";
 constexpr std::string_view kStatusRemove = "{status: " DC_AILMENT ", character: string, character_id: number, removed: boolean, active: false, ailments: {" DC_AILMENT "}}";
@@ -2023,6 +2214,8 @@ const std::array kCalls = {
     Call{.domain = "quests", .name = "advance", .summary = "Adds 1 to 1,000,000,000 (1 if left out) to one of this pack's quest's numbers, then its rules apply.", .takes = "(request: {id: string, objective: string, amount: number?})", .returns = "{id: string, objective: string, progress: number, advanced: number, stage: string, status: \"registered\" | \"active\" | \"completed\"}", .phase = Phase::Free, .permission = Permission::Write, .function = QuestsAdvance, .args = Args::Table, .fields = "id objective amount"},
     Call{.domain = "audio", .name = "se_play", .summary = "Plays one of the game's sound effects by its table number, 0 to 2,799, at its own volume or one of 0 to 127.", .takes = "(request: {se: number, volume: number?})", .returns = "{se: number}", .permission = Permission::Write, .function = AudioSePlay, .args = Args::Table, .fields = "se volume"},
     Call{.domain = "ui", .name = "notify", .summary = "Shows the player a notice in the game's message window: a dungeon's at the bottom right, a town's at the bottom.", .takes = "(request: {message: string, duration_frames: number?})", .returns = "{queued: true, duration_frames: number}", .phase = Phase::Any, .permission = Permission::Write, .function = UiNotify, .args = Args::Table, .fields = "message duration_frames"},
+    Call{.domain = "ui", .name = "choice_open", .summary = "Asks the player a question in the game's window, play held: the answer is game.ui.choice_made.", .takes = "(request: {id: string, title: string, subtitle: string?, options: {{title: string, subtitle: string?, lines: {string | {text: string, tone: (\"good\" | \"bad\" | \"dim\" | \"gold\")?}}?}}, cancel: boolean?, cursor: number?, town: boolean?})", .returns = "{id: string}", .phase = Phase::Any, .permission = Permission::Write, .function = UiChoiceOpen, .args = Args::Table, .fields = "id title subtitle options cancel cursor town"},
+    Call{.domain = "ui", .name = "choice_close", .summary = "Takes back this pack's question, waiting or open, with no game.ui.choice_made.", .takes = "()", .returns = "{closed: true}", .phase = Phase::Any, .permission = Permission::Write, .function = UiChoiceClose, .args = Args::None},
     Call{.domain = "ui", .name = "hud_set", .summary = "Sets this pack's named values, which its HUD scenes show ({\"script_value\": \"pack:name\"}).", .takes = "(request: {values: {[string]: number | boolean | string}})", .returns = "{set: number}", .phase = Phase::Any, .permission = Permission::Write, .function = UiHudSet, .args = Args::Table, .fields = "values"},
     Call{.domain = "input", .name = "bind", .summary = "Binds one of this pack's actions to 1 to 8 keys, mouse buttons or gamepad buttons, which the player may rebind on the Mods page.", .takes = "(request: {id: string, keys: {string}, context: string?, label: string?})", .returns = "{id: string, keys: {string}, context: string, player_chosen: boolean}", .phase = Phase::Any, .permission = Permission::Write, .function = InputBind, .args = Args::Table, .fields = "id keys context label"},
     Call{.domain = "input", .name = "unbind", .summary = "Removes one of this pack's actions.", .takes = "(request: {id: string})", .returns = "{id: string, removed: true}", .phase = Phase::Any, .permission = Permission::Write, .function = InputUnbind, .args = Args::Table, .fields = "id"},

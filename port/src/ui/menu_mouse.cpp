@@ -13,6 +13,7 @@
 #include "battlemenu/main_ring.hpp"
 #include "clsmes.hpp"
 #include "dialog/npc.hpp"
+#include "dialog/script_choice.hpp"
 #include "dngstatusdata.hpp"
 #include "editmenu.hpp"
 #include "editpartsinfo.hpp"
@@ -1247,6 +1248,14 @@ void MenuMouseUpdate() {
         return;
     }
     DialogNpcMouseRelease();
+
+    if (dialog::script_choice::MouseOpen()) {
+        // A pack's script's question (dialog/script_choice.cpp).
+        g_battle.Close();
+        dialog::script_choice::MouseUpdate();
+        return;
+    }
+    dialog::script_choice::MouseRelease();
 
     if (EditMenuMouseOpen()) {
         // The Georama menu's pages on the UI framework (editmenu.cpp).

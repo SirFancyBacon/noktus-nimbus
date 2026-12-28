@@ -292,7 +292,9 @@ bool Held() {
                town_mode == game::ED_MODE_GEORAMA_MENU_INIT || town_mode == game::ED_MODE_GEORAMA_MENU;
     }
     if (game::mode == game::GAME_MODE_DUNGEON) {
-        return game::gameTask == game::GAME_TASK_PAUSE || game::BtGameModeFlag == game::BT_GAME_MODE_BATTLE_MENU;
+        // A pack's script's question holds play as the pause does (dialog/script_choice.hpp).
+        return game::gameTask == game::GAME_TASK_PAUSE || game::gameTask == game::GAME_TASK_PACK_CHOICE ||
+               game::BtGameModeFlag == game::BT_GAME_MODE_BATTLE_MENU;
     }
     return false;
 }

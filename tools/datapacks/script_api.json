@@ -289,6 +289,22 @@
       "takes": "(request: {message: string, duration_frames: number?})"
     },
     {
+      "name": "ui.choice_open",
+      "permission": "game.write",
+      "phase": "any",
+      "returns": "{id: string}",
+      "summary": "Asks the player a question in the game's window, play held: the answer is game.ui.choice_made.",
+      "takes": "(request: {id: string, title: string, subtitle: string?, options: {{title: string, subtitle: string?, lines: {string | {text: string, tone: (\"good\" | \"bad\" | \"dim\" | \"gold\")?}}?}}, cancel: boolean?, cursor: number?, town: boolean?})"
+    },
+    {
+      "name": "ui.choice_close",
+      "permission": "game.write",
+      "phase": "any",
+      "returns": "{closed: true}",
+      "summary": "Takes back this pack's question, waiting or open, with no game.ui.choice_made.",
+      "takes": "()"
+    },
+    {
       "name": "ui.hud_set",
       "permission": "game.write",
       "phase": "any",
@@ -741,6 +757,12 @@
       "name": "game.party.active_changed",
       "payload": "{previous: string, active: string, source: string, pack: string, frame: number}",
       "summary": "The character being played changed: the player's change, the one a knock-out makes, a script's."
+    },
+    {
+      "alias": "ui.choice_made",
+      "name": "game.ui.choice_made",
+      "payload": "{id: string, choice: number, cancelled: boolean, pack: string, frame: number}",
+      "summary": "A pack's question (ui.choice_open) was answered, or backed out of."
     }
   ],
   "handlers": [

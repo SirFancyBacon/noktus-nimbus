@@ -54,6 +54,8 @@ An editor with luau-lsp checks scripts against the same declarations: tools/data
 | `quests.advance` | `(request: {id: string, objective: string, amount: number?})` | `{id: string, objective: string, progress: number, advanced: number, stage: string, status: "registered" \| "active" \| "completed"}` | `free` | Adds 1 to 1,000,000,000 (1 if left out) to one of this pack's quest's numbers, then its rules apply. |
 | `audio.se_play` | `(request: {se: number, volume: number?})` | `{se: number}` | `play` | Plays one of the game's sound effects by its table number, 0 to 2,799, at its own volume or one of 0 to 127. |
 | `ui.notify` | `(request: {message: string, duration_frames: number?})` | `{queued: true, duration_frames: number}` | `any` | Shows the player a notice in the game's message window: a dungeon's at the bottom right, a town's at the bottom. |
+| `ui.choice_open` | `(request: {id: string, title: string, subtitle: string?, options: {{title: string, subtitle: string?, lines: {string \| {text: string, tone: ("good" \| "bad" \| "dim" \| "gold")?}}?}}, cancel: boolean?, cursor: number?, town: boolean?})` | `{id: string}` | `any` | Asks the player a question in the game's window, play held: the answer is game.ui.choice_made. |
+| `ui.choice_close` | `()` | `{closed: true}` | `any` | Takes back this pack's question, waiting or open, with no game.ui.choice_made. |
 | `ui.hud_set` | `(request: {values: {[string]: number \| boolean \| string}})` | `{set: number}` | `any` | Sets this pack's named values, which its HUD scenes show ({"script_value": "pack:name"}). |
 | `input.bind` | `(request: {id: string, keys: {string}, context: string?, label: string?})` | `{id: string, keys: {string}, context: string, player_chosen: boolean}` | `any` | Binds one of this pack's actions to 1 to 8 keys, mouse buttons or gamepad buttons, which the player may rebind on the Mods page. |
 | `input.unbind` | `(request: {id: string})` | `{id: string, removed: true}` | `any` | Removes one of this pack's actions. |
@@ -107,6 +109,7 @@ An editor with luau-lsp checks scripts against the same declarations: tools/data
 | `game.quest.started` | `quests.started` | `{id: string, stage: string, previous: string, frame: number}` | A quest left its first stage. |
 | `game.enemy_hit` |  | `{slot: number, species: string, character: string, weapon: string, element: string, damage: number, hp: number, max_hp: number, critical: boolean, frame: number}` | A monster was hit for damage. |
 | `game.party.active_changed` |  | `{previous: string, active: string, source: string, pack: string, frame: number}` | The character being played changed: the player's change, the one a knock-out makes, a script's. |
+| `game.ui.choice_made` | `ui.choice_made` | `{id: string, choice: number, cancelled: boolean, pack: string, frame: number}` | A pack's question (ui.choice_open) was answered, or backed out of. |
 
 ## Attached scripts' handlers
 

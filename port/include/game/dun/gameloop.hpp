@@ -81,6 +81,7 @@ enum GameTask {
     GAME_TASK_REVIVE_DONE              = 0x213, /**< Waiting for the revival message to close. */
     GAME_TASK_SYSMES_WAIT              = 0x21C, /**< Waiting for a system message to close. */
     GAME_TASK_FLOOR_FADE_RESET         = 0x226, /**< Resetting the floor once a fade ends. */
+    GAME_TASK_PACK_CHOICE              = 0x300, /**< The port's: a pack's script's question, play held (dialog/script_choice.hpp). */
 };
 
 // clang-format on

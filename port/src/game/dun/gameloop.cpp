@@ -41,6 +41,7 @@
 #include "dataread.hpp"
 #include "dataset.hpp"
 #include "debugfont.hpp"
+#include "dialog/script_choice.hpp"
 #include "dispctrl.hpp"
 #include "dngmessageman.hpp"
 #include "dngstatusdata.hpp"
@@ -2680,6 +2681,9 @@ void DunMainDraw() {
         BtEventMes0.DrawMesWin();
         BtEventMes1.DrawMesWin();
     }
+
+    // A pack's script's question, while it holds play (dialog/script_choice.hpp).
+    dialog::script_choice::Draw();
 
     if (EdEventInfo.item_frame[0] != nullptr) {
         TexManager.ReloadTexture(Vif1Packet, 0x28);

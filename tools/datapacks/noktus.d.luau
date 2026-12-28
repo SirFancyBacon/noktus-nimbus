@@ -26,6 +26,7 @@ export type QuestStageChangedEvent = {id: string, stage: string, previous: strin
 export type QuestStartedEvent = {id: string, stage: string, previous: string, frame: number}
 export type EnemyHitEvent = {slot: number, species: string, character: string, weapon: string, element: string, damage: number, hp: number, max_hp: number, critical: boolean, frame: number}
 export type PartyActiveChangedEvent = {previous: string, active: string, source: string, pack: string, frame: number}
+export type UiChoiceMadeEvent = {id: string, choice: number, cancelled: boolean, pack: string, frame: number}
 
 -- What a script's handler on a hook sees (game.hooks.add); the outputs it may change are among them.
 export type CombatMonsterDamageFields = {character: string, weapon: string, element: string, species: string, hp: number, max_hp: number, damage: number}
@@ -131,6 +132,8 @@ declare game: {
     },
     ui: {
         notify: (request: {message: string, duration_frames: number?}) -> ({queued: true, duration_frames: number}?, string?, ErrorCode?),
+        choice_open: (request: {id: string, title: string, subtitle: string?, options: {{title: string, subtitle: string?, lines: {string | {text: string, tone: ("good" | "bad" | "dim" | "gold")?}}?}}, cancel: boolean?, cursor: number?, town: boolean?}) -> ({id: string}?, string?, ErrorCode?),
+        choice_close: () -> ({closed: true}?, string?, ErrorCode?),
         hud_set: (request: {values: {[string]: number | boolean | string}}) -> ({set: number}?, string?, ErrorCode?),
     },
     input: {

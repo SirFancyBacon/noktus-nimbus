@@ -79,6 +79,8 @@ call save.slot_id
 call save.version
 call session.get
 call shops.get
+call ui.choice_close
+call ui.choice_open
 call ui.hud_set
 call ui.notify
 call weapons.abs_add
@@ -115,9 +117,11 @@ event game.scene.left
 event game.session.new_game
 event game.time.day_passed
 event game.town.event_started
+event game.ui.choice_made
 event quests.started
 event runtime.started
 event runtime.stopping
+event ui.choice_made
 hook vanilla:combat.monster_damage
 hook vanilla:combat.monster_killed
 hook vanilla:combat.player_damage

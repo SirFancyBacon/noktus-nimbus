@@ -17,7 +17,7 @@ local events = {
     "game.enemy_spawned", "game.item_picked_up", "game.chest.opened", "game.item_used", "game.npc.talk", "game.town.event_started",
     "game.dungeon.generated", "game.fishing.caught", "game.fishing.lost", "game.scene.left", "game.scene.entered",
     "game.dungeon.floor_entered", "game.time.day_passed", "game.save.loaded", "game.session.new_game", "game.quest.stage_changed",
-    "game.quest.started", "quests.started", "game.enemy_hit", "game.party.active_changed",
+    "game.quest.started", "quests.started", "game.enemy_hit", "game.party.active_changed", "game.ui.choice_made", "ui.choice_made",
 }
 for _, name in events do
     local token, why = game.events.subscribe(name, function(payload: {[string]: any})
@@ -117,6 +117,8 @@ game.events.subscribe("game.runtime.started", function()
     assert(call("input.context_get").active == errand_context.id)
     call("input.context_pop", {token = errand_context.token})
     assert(call("input.unbind", {id = "errand_key"}).removed)
+    assert(call("ui.choice_open", {id = "errand_road", title = "Version 1 question", options = {{title = "Yes"}, {title = "No", lines = {{text = "Later", tone = "dim"}}}}}).id == "errand_road")
+    assert(call("ui.choice_close").closed)
     call("world.story_flag_set", {id = 10, value = true})
     assert(call("world.story_flag_get", {id = 10}).value == true)
     call("world.map_flag_set", {map_id = 0, flag_id = 1, value = true})

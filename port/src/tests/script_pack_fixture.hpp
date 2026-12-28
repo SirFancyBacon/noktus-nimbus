@@ -34,6 +34,7 @@
 #include "tests/stub_game.hpp"
 #include "town/hooks.hpp"
 #include "ui/notices.hpp"
+#include "dialog/script_choice.hpp"
 #include "ui/script_hud.hpp"
 #include "world/hooks.hpp"
 
@@ -113,6 +114,7 @@ private:
             shop::LoadStock();
             ui::notices::Notices().Clear();
             ui::script_hud::Clear();
+            dialog::script_choice::Clear();
             platform::mod_report::Clear();
             // A destructor mustn't throw: a folder that can't go (a file held open) is left.
             std::error_code ignored;
@@ -183,6 +185,7 @@ inline void FireEveryHookAndEvent(int species, const fishing::Species *fish) {
     script::PostQuestStage("v1_scripted:quest", "next", "start", "start");
     script::PostEnemyHit(1, species, 0, -1, 0, 5, 10, 20, false);
     script::PostActiveChanged(0, 1, "player", "");
+    script::PostChoiceMade("fixture", 1, false, "");
 }
 
 } // namespace dc::test

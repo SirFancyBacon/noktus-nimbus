@@ -35,5 +35,7 @@ void PostQuestStage(std::string_view quest, std::string_view stage, std::string_
 void PostEnemyHit(int slot, int species, int character, int weapon, int element, int damage, int hp, int max_hp, bool critical);
 /** game.party.active_changed: characters 0 to 5; source player, knocked_out or script; pack whose call made a script's (empty: none). */
 void PostActiveChanged(int previous, int active, std::string_view source, std::string_view pack);
+/** game.ui.choice_made: the question's id, the option picked from 1 (0 backed out of, cancelled), the pack that asked. */
+void PostChoiceMade(std::string_view id, int choice, bool cancelled, std::string_view pack);
 
 } // namespace dc::script

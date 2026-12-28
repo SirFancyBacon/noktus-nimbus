@@ -309,6 +309,7 @@ void Bridge(Host &host, Event event, bool listened) {
         case Event::QuestStarted:
         case Event::EnemyHit:
         case Event::PartyActiveChanged:
+        case Event::UiChoiceMade:
         case Event::Count:
             break;
     }
@@ -397,6 +398,17 @@ void PostActiveChanged(int previous, int active, std::string_view source, std::s
                                             {.name = "active",   .value = Character(active)                        },
                                             {.name = "source",   .value = std::string(source)                      },
                                             {.name = "pack",     .value = std::string(pack.empty() ? "none" : pack)},
+        });
+    });
+}
+
+void PostChoiceMade(std::string_view id, int choice, bool cancelled, std::string_view pack) {
+    Guarded(Event::UiChoiceMade, [&] {
+        Post(Event::UiChoiceMade, {
+                                      {.name = "id", .value = std::string(id)},
+                                      {.name = "choice", .value = std::int64_t{choice}},
+                                      {.name = "cancelled", .value = cancelled},
+                                      {.name = "pack", .value = std::string(pack)},
         });
     });
 }

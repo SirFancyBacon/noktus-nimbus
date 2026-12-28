@@ -31,6 +31,7 @@
 #include "snd.hpp"
 #include "tests/platform_fixture.hpp"
 #include "tests/stub_game.hpp"
+#include "dialog/script_choice.hpp"
 #include "input/pack_actions.hpp"
 #include "ui/notices.hpp"
 #include "ui/script_hud.hpp"
@@ -1029,6 +1030,117 @@ TEST_F(ScriptCalls, APacksActionsAreItsOwnOffTheGamesKeys) {
     EXPECT_EQ(input::pack_actions::Find("keys:map")->label, "Open Map");
     EXPECT_EQ(input::pack_actions::Find("keys:y")->label, "y") << "its name without a label";
     EXPECT_EQ(input::pack_actions::Find("keys:a_name_longer_than_a_row_takes")->label, "a_name_longer_than_a_row") << "as long as a row takes";
+}
+
+TEST_F(ScriptCalls, AQuestionWaitsForFreePlayOneAtATime) {
+    dialog::script_choice::Clear();
+    const struct Forget {
+        ~Forget() { dialog::script_choice::Clear(); }
+    } forget;
+
+    game.in_play = false;
+    Run(R"(
+        local options = {
+            {title = "River", subtitle = "Quicker", lines = {"plain", {text = "fish", tone = "good"}, {text = "wet", tone = "bad"}}},
+            {title = "Mine", lines = {{text = "dark", tone = "dim"}, {text = "gold", tone = "gold"}}},
+            {title = "Home"},
+        }
+        print(game.ui.choice_open({id = "road", title = "Which road?", options = options, cancel = true, cursor = 2, town = true}).id)
+        print(game.ui.choice_open({id = "again", title = "Again?", options = {{title = "x"}}}))
+        print(game.ui.choice_close().closed)
+        print(game.ui.choice_open({id = "", title = "x", options = {{title = "x"}}}))
+        print(game.ui.choice_open({id = "x", title = "{red}", options = {{title = "x"}}}))
+        print(game.ui.choice_open({id = "x", title = "x", options = {}}))
+        print(game.ui.choice_open({id = "x", title = "x", options = {{title = "1"}, {title = "2"}, {title = "3"}, {title = "4"}, {title = "5"}, {title = "6"}, {title = "7"}}}))
+        print(game.ui.choice_open({id = "x", title = "x", options = {{title = "x", lines = {{text = "y", tone = "loud"}}}}}))
+        print(game.ui.choice_open({id = "x", title = "x", options = {{title = "x", colour = "red"}}}))
+        print(game.ui.choice_open({id = "x", title = "x", options = {{title = "x"}}, cursor = 2}))
+        print(game.ui.choice_open({id = "keep", title = "Kept", options = {{title = "x"}}}).id)
+        print(game.ui.choice_open({id = "x", title = "x", options = {{title = "x", lines = {{tone = "good"}}}}}))
+        print(game.ui.choice_open({id = "x", title = "x", options = {{title = "x"}, stray = 1}}))
+    )",
+        "asks");
+    ASSERT_EQ(printed.size(), 13u);
+    EXPECT_EQ(printed[0], "road");
+    EXPECT_EQ(printed[1], "nil\tgame.ui.choice_open: a question is waiting or open already; one at a time\tfailed");
+    EXPECT_EQ(printed[2], "true");
+    const std::string texts =
+        "nil\tgame.ui.choice_open: id is 1 to 48 bytes and title 1 to 64, subtitle up to 96, of text without control characters or braces\tinvalid_argument";
+    EXPECT_EQ(printed[3], texts);
+    EXPECT_EQ(printed[4], texts);
+    for (int i = 5; i <= 8; i++) {
+        EXPECT_TRUE(printed[static_cast<std::size_t>(i)].starts_with("nil\tgame.ui.choice_open: options is a list of 1 to 6 options")) << i;
+    }
+    EXPECT_EQ(printed[9], "nil\tgame.ui.choice_open: cursor is a whole number from 1 to 1\tinvalid_argument");
+    EXPECT_EQ(printed[10], "keep");
+    EXPECT_TRUE(printed[11].starts_with("nil\tgame.ui.choice_open: options is a list")) << "a toned line has text";
+    EXPECT_TRUE(printed[12].starts_with("nil\tgame.ui.choice_open: options is a list")) << "a list, only";
+
+    const dialog::script_choice::Request *held = dialog::script_choice::Current();
+    ASSERT_NE(held, nullptr);
+    EXPECT_EQ(held->id, "keep");
+    EXPECT_EQ(held->pack, "asks");
+    EXPECT_FALSE(dialog::script_choice::Showing()) << "waits for free play";
+    EXPECT_FALSE(dialog::script_choice::Close("other")) << "another pack's";
+    dialog::script_choice::RemovePack("asks");
+    EXPECT_EQ(dialog::script_choice::Current(), nullptr) << "gone with its pack's scripts";
+}
+
+TEST_F(ScriptCalls, AQuestionTakesTheWindowsTenRowsAtMost) {
+    dialog::script_choice::Clear();
+    dialog::SetTextMeasurer([](std::string_view text) { return 10.0f * static_cast<float>(text.size()); });
+    const struct Forget {
+        ~Forget() {
+            dialog::script_choice::Clear();
+            dialog::SetTextMeasurer(nullptr);
+        }
+    } forget;
+
+    Run(R"(
+        local six = {{title = "1"}, {title = "2"}, {title = "3"}, {title = "4"}, {title = "5"}, {title = "6"}}
+        print(game.ui.choice_open({id = "x", title = "Which road do you take from here, traveller, at this late hour?", subtitle = string.rep("word ", 19), options = six}))
+        print(game.ui.choice_open({id = "y", title = "Which road?", subtitle = "short", options = six}).id)
+    )",
+        "rows");
+    ASSERT_EQ(printed.size(), 2u);
+    EXPECT_TRUE(printed[0].starts_with("nil\tgame.ui.choice_open: its title, subtitle and options take 11 rows of the window's 10")) << printed[0];
+    EXPECT_EQ(printed[1], "y");
+}
+
+TEST(ScriptChoice, OneAskedAfterTheOneShowingWasTakenBackFollowsIt) {
+    namespace choice = dialog::script_choice;
+    choice::Clear();
+    const struct Forget {
+        ~Forget() { choice::Clear(); }
+    } forget;
+    EXPECT_TRUE(choice::Open({.id = "first", .pack = "p", .title = "First", .options = {{.title = "x"}}}));
+    EXPECT_FALSE(choice::Open({.id = "second", .pack = "p", .title = "Second", .options = {{.title = "x"}}})) << "one waiting";
+    EXPECT_TRUE(choice::Close("p"));
+    EXPECT_EQ(choice::Current(), nullptr);
+    EXPECT_TRUE(choice::Open({.id = "second", .pack = "p", .title = "Second", .options = {{.title = "x"}}})) << "the waiting one was taken back";
+    ASSERT_NE(choice::Current(), nullptr);
+    EXPECT_EQ(choice::Current()->id, "second");
+}
+
+TEST(ScriptChoice, AQuestionFollowingOneTakenBackCanBeTakenBackToo) {
+    namespace choice = dialog::script_choice;
+    choice::Clear();
+    const struct Forget {
+        ~Forget() { choice::Clear(); }
+    } forget;
+    ASSERT_TRUE(choice::Open({.id = "first", .pack = "p", .title = "First", .options = {{.title = "x"}}}));
+    ASSERT_TRUE(choice::BeginDungeon());
+    EXPECT_TRUE(choice::Showing());
+    EXPECT_TRUE(choice::Close("p")) << "taken back, ended at its host's next tick";
+    EXPECT_TRUE(choice::Open({.id = "second", .pack = "q", .title = "Second", .options = {{.title = "x"}}}));
+    ASSERT_NE(choice::Current(), nullptr);
+    EXPECT_EQ(choice::Current()->id, "second") << "the one to follow";
+    EXPECT_FALSE(choice::Close("p")) << "not p's";
+    EXPECT_TRUE(choice::Close("q"));
+    EXPECT_EQ(choice::Current(), nullptr);
+    EXPECT_FALSE(choice::StepDungeon()) << "the first ends, nothing after it";
+    EXPECT_FALSE(choice::Showing());
+    EXPECT_EQ(choice::Current(), nullptr);
 }
 
 TEST(ScriptNotices, OneShowsAtATimeCountingDownOnlyWhileShown) {

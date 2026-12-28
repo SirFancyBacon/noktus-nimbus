@@ -158,6 +158,37 @@ TEST_F(DialogFramework, AGreetingGoesAboveTheChoicesWhereTheNpcHasOne) {
     EXPECT_EQ(View().current_slice.wrapped_markup_lines, (std::vector<std::string>{"Is there something you need?"}));
 }
 
+TEST_F(DialogFramework, AQuestionWithNoVillagerIsOnePageOfChoices) {
+    int picked = -1;
+    std::vector<ChoiceItem> choices;
+    for (int i = 0; i < 3; i++) {
+        ChoiceItem item;
+        item.id = std::to_string(i);
+        item.fallback_label = "Option " + std::to_string(i);
+        item.on_select = [i, &picked](ISessionController &session) {
+            picked = i;
+            session.Close();
+        };
+        choices.push_back(std::move(item));
+    }
+    ASSERT_TRUE(OpenQuestion(NpcContext{}, "Which road?", choices));
+    EXPECT_FALSE(OpenQuestion(NpcContext{}, "Another?", choices)) << "one session at a time";
+    const ActiveView *view = GetActiveView();
+    ASSERT_NE(view, nullptr);
+    ASSERT_EQ(view->formatted_choice_labels.size(), 3u) << "no Talk or Never mind around them";
+    EXPECT_EQ(view->formatted_choice_labels[0], "Option 0");
+    EXPECT_TRUE(InputMoveDown());
+    EXPECT_TRUE(InputConfirm());
+    EXPECT_EQ(picked, 1);
+    EXPECT_FALSE(IsSessionActive());
+    EXPECT_EQ(TakeSessionEnd(), SessionEnd::Closed);
+
+    ASSERT_TRUE(OpenQuestion(NpcContext{}, "Which road?", choices));
+    EXPECT_TRUE(InputCancel()) << "Circle on its only page leaves it";
+    EXPECT_FALSE(IsSessionActive());
+    EXPECT_FALSE(OpenQuestion(NpcContext{}, "Empty?", {})) << "no choices, no question";
+}
+
 TEST_F(DialogFramework, TalkHandsBackToTheHost) {
     dialog::RegisterOptionProvider([](const dialog::NpcContext &, std::vector<dialog::ChoiceItem> &out) {
         out.push_back(Item("Quest"));

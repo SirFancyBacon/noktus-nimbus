@@ -50,6 +50,7 @@ enum class Event : std::uint8_t {
     QuestStarted,       /**< game.quest.started: a quest left its first stage. */
     EnemyHit,           /**< game.enemy_hit: a monster hit for damage. */
     PartyActiveChanged, /**< game.party.active_changed: the character being played changed. */
+    UiChoiceMade,       /**< game.ui.choice_made: a pack's question answered or backed out of (dialog/script_choice.hpp). */
     Count,
 };
 

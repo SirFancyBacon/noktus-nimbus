@@ -373,6 +373,13 @@ void UpdateAnchor(float anchor_x, float anchor_y, bool has_anchor = true);
 bool TryInterceptOpen(const NpcContext &ctx, std::string_view decoded_original_message);
 
 /**
+ * Opens a session that is one question, not a villager's conversation: the prompt's text over the choices, raw text (no keys), for a host
+ * of its own to show (a pack's script's question, dialog/script_choice.hpp). Circle on it ends the session as leaving a conversation does.
+ * False, opening nothing, while another session is open or with no choices.
+ */
+bool OpenQuestion(const NpcContext &ctx, std::string_view raw_prompt, std::vector<ChoiceItem> choices);
+
+/**
  * Returns whether a session is open.
  */
 bool IsSessionActive() noexcept;

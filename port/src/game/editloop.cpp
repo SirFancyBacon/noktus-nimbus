@@ -39,6 +39,7 @@
 #include "dataset.hpp"
 #include "debugfont.hpp"
 #include "dialog/npc.hpp"
+#include "dialog/script_choice.hpp"
 #include "dialog/script_question.hpp"
 #include "dispctrl.hpp"
 #include "dngstatusdata.hpp"
@@ -672,7 +673,9 @@ void InitWorkBuffer() {
 }
 
 int run_event_check() {
-    if (goto_dungeon != 0 || goto_menu != 0 || goto_cmp_event != 0 || debug_menu_mode != 0 || EdSystemMesCheck() != 0 || EdCheckItemOver() != 0) {
+    // A pack's script's question holds the town as a system message does (dialog/script_choice.hpp).
+    if (goto_dungeon != 0 || goto_menu != 0 || goto_cmp_event != 0 || debug_menu_mode != 0 || EdSystemMesCheck() != 0 || EdCheckItemOver() != 0 ||
+        dialog::script_choice::Showing()) {
         return 1;
     }
 
@@ -2332,6 +2335,9 @@ int EditLoop() {
         simple_event = 0;
     }
 
+    // A pack's script's question (dialog/script_choice.hpp), asked as the player walks freely, the town held while it's up.
+    dialog::script_choice::StepWalk(Chara, GameMode == ED_MODE_WALK && EdMoveCharaInfo.fishing == 0 && run_event_check() == 0 && key_lock == 0,
+                                    GameMode == ED_MODE_WALK);
     PauseOffCheck();
     static int old_mode;
 
@@ -2934,6 +2940,8 @@ void EditMainDraw() {
         if (GameMode == ED_MODE_WALK) {
             ui::script_hud::DrawTown();
             ui::node::DrawHud(ui::node::HudPlace::Town);
+            // A pack's script's question, while it holds the town (dialog/script_choice.hpp).
+            dialog::script_choice::Draw();
         }
 
         if (GameMode == ED_MODE_GEORAMA) {
@@ -3635,7 +3643,8 @@ void MainEditMode() {
         time_step = 0.0f;
     }
 
-    if (time_flag != 0 && GameMode == ED_MODE_WALK) {
+    // The clock waits while a pack's script's question holds the town (dialog/script_choice.hpp), so no hour's event starts under it.
+    if (time_flag != 0 && GameMode == ED_MODE_WALK && !dialog::script_choice::Showing()) {
         SaveData->AddNowTime(time_step);
     }
 

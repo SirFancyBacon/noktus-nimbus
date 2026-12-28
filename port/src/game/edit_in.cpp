@@ -26,6 +26,7 @@
 #include "dataread.hpp"
 #include "dataset.hpp"
 #include "dialog/npc.hpp"
+#include "dialog/script_choice.hpp"
 #include "dispctrl.hpp"
 #include "ebattle.hpp"
 #include "edit.hpp"
@@ -561,7 +562,11 @@ int EditInLoop() {
     sceVu0FMATRIX view;
     sceVu0FVECTOR position;
 
-    if (EdSystemMesCheck() || EdCheckItemOver()) {
+    // A pack's script's question, asked as the player walks freely, holds the interior as a system message does (dialog/script_choice.hpp):
+    // stepped first, so the tick it opens on is held too.
+    dialog::script_choice::StepWalk(EdIn_Chara, GameMode == EdInMode::WALK && EdIn_loop_counter > 0 && !EdSystemMesCheck() && !EdCheckItemOver(),
+                                    GameMode == EdInMode::WALK);
+    if (EdSystemMesCheck() || EdCheckItemOver() || dialog::script_choice::Showing()) {
         EdSetKeyMode(0);
     } else {
         EdSetKeyMode(0xFFFF);
@@ -1082,6 +1087,9 @@ void MainDraw() {
             EditSystemMes.DrawMesWin();
         }
     }
+
+    // A pack's script's question, while it holds the interior (dialog/script_choice.hpp).
+    dialog::script_choice::Draw();
 
     if (GameMode == EdInMode::WALK) {
         MonsterNameDraw();

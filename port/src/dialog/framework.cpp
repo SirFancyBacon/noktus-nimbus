@@ -846,6 +846,16 @@ bool TryInterceptOpen(const NpcContext &ctx, std::string_view decoded_original_m
     return true;
 }
 
+bool OpenQuestion(const NpcContext &ctx, std::string_view raw_prompt, std::vector<ChoiceItem> choices) {
+    if (g_state.active || choices.empty()) {
+        return false;
+    }
+    BeginSession(ctx, {});
+    g_state.stack.push_back(MakeFrameNode(raw_prompt, {}, std::move(choices), false));
+    RebuildActiveView();
+    return true;
+}
+
 bool IsSessionActive() noexcept {
     return g_state.active;
 }

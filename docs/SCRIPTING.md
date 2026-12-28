@@ -62,6 +62,7 @@ doesn't run.
 | `game.quest.stage_changed` | `id` (the quest's), `stage`, `previous` | a quest document's stage set to another, by its steps or rules (docs/QUEST_FRAMEWORK.md) |
 | `game.quest.started` | as `game.quest.stage_changed` | a quest leaving its first stage; Jeffie's `quests.started` subscribes to it too |
 | `game.enemy_hit` | `slot`, `species`, `character`, `weapon`, `element`, `damage` (as taken), `hp` (left, 0 at a killing blow), `max_hp`, `critical` (the Critical ability's blow) | a monster hit for damage, before a kill is decided: a kill a hook's handler cancels leaves it the HP the handler gave (docs/HOOKS.md, `combat.monster_killed`); not its poison |
+| `game.ui.choice_made` | `id` (the question's), `choice` (the option picked, from 1; 0 backed out of), `cancelled`, `pack` (the pack that asked) | a pack's question (`ui.choice_open`) answered or backed out of; Jeffie's `ui.choice_made` subscribes to it too |
 | `game.party.active_changed` | `previous`, `active` (`toan` to `osmond`), `source` (`player`: the party ring or the menu; `knocked_out`: the change a knock-out makes; `script`: `party.set_active`), `pack` (the pack whose call it was, else `none`) | the character being played changed, as the game shows it (the change's flash) |
 
 Things are named by their IDs (`vanilla:bread`, `vanilla:norune`, a species' ID), as documents name them. Every event but the
@@ -81,7 +82,7 @@ Calls are made as `game.<domain>.<name>(...)`, most with one table of named fiel
 named by their IDs, as documents name them: an item as `vanilla:bread` or a pack's own, a dungeon as
 `vanilla:divine_beast_cave`, a character as `toan` to `osmond`.
 
-Every call but `session.get`, `ui.notify`, `ui.hud_set`, the `render` and `input` calls, `weapons.get`, `characters.get`, `dungeons.get`, `save.slot_id`, `save.get`, `save.version` and the runtime's needs a save being played, in a town or a dungeon: as
+Every call but `session.get`, `ui.notify`, `ui.hud_set`, `ui.choice_open`, `ui.choice_close`, the `render` and `input` calls, `weapons.get`, `characters.get`, `dungeons.get`, `save.slot_id`, `save.get`, `save.version` and the runtime's needs a save being played, in a town or a dungeon: as
 the game starts (a main script's first run) and on the title it returns `nil, message, "phase_violation"` (the store calls count
 a save from the moment it loads: "State in saves"). A call that changes the save needs more: the
 player walking freely, with no menu, talk, event, fishing or game over in progress, as the game's own code partway through one
@@ -114,6 +115,8 @@ try again. Calls change the save as a quest's steps do, through the same code (d
 | `quests.start({id, stage})` | moves this pack's quest on from its first stage, to its second or `stage`: `{id, stage, status, idempotent}`, `idempotent` true where it had already left its first stage; fails (`"failed"`) for one at its last |
 | `quests.advance({id, objective, amount})` | adds `amount` (1 to 1,000,000,000, 1 if left out) to one of this pack's quest's numbers, `objective` (1 to 64 of `a-z`, `A-Z`, `0-9`, `_`, `.`, `-`; a number not yet set starts at 0, as the quest's own `add_var` does, and is saved with the quest), then every quest's rules apply: `{id, objective, progress, advanced, stage, status}`; fails for a quest at its last stage |
 | `ui.notify({message, duration_frames})` | shows the player a notice in the game's own message window (below): `message` 1 to 200 bytes of UTF-8, without control characters or braces; shown for `duration_frames` (1 to 3,600, 240 if left out), at least 180: `{queued = true, duration_frames}`, the time it's shown for (the one showing, queued again, keeps its own); fails (`"failed"`) while four are held, the one showing among them |
+| `ui.choice_open({id, title, subtitle, options, cancel, cursor})` | asks the player a question as the game asks its own (below): `id` 1 to 48 bytes, `title` 1 to 64, `subtitle` up to 96; `options` 1 to 6, each `{title, subtitle, lines}`: `title` 1 to 48 bytes, `subtitle` up to 64, up to 10 `lines` of up to 96, each a string or `{text, tone}`, `tone` `"good"`, `"bad"`, `"dim"` or `"gold"`; text without control characters or braces; `cancel` (false if left out) lets Circle back out; `cursor` the option the hand starts on, from 1; `town` is taken and changes nothing: `{id}`; the answer is `game.ui.choice_made`; fails (`"failed"`) while a question is waiting or open |
+| `ui.choice_close()` | takes back this pack's question, waiting or open, with no `game.ui.choice_made`: `{closed = true}` |
 | `input.bind({id, keys, context, label})` | binds one of this pack's actions (below): `id` 1 to 64 of letters, digits, `_`, `.` and `-` (or `<pack>:<name>`), `keys` a list of 1 to 8 keys (SDL's names, as config.json's `input.bindings` takes them: `F6`, `Left Shift`), mouse buttons (`Mouse1` to `Mouse5`) or gamepad buttons (`Gamepad:a`, `Gamepad:paddle3`, `Gamepad:lefttrigger`), not Escape; `context` one of the pack's names or `"default"`, the default; `label` 1 to 24 characters for the Mods page (its name, cut to 24, if left out). Binding the same `id` again replaces it: `{id, keys, context, player_chosen}`, `keys` those it's on now, the player's where they chose (`player_chosen`); fails (`"failed"`) for a key the game's own bindings use now, naming it, and past 32 actions a pack |
 | `input.unbind({id})` | removes one of this pack's actions: `{id, removed = true}` |
 | `input.state({id})` | `{id, context, active, down}`: whether its context is the active one, and one of its keys held while it is, in free play |
@@ -164,6 +167,19 @@ an event or the game's message holds it back); its time counts down only while i
 one waiting, its time started again, and leaves the one showing as it is. A notice can be queued before play (a main script's first
 run): it shows once a town or a dungeon is played. Notices are the game's, not a save's: one queued and not yet shown is still shown
 after loading another save. Showing one leaves the game's random numbers as they are.
+
+A pack's question is asked as the game asks its own, through the dialog framework (docs/DIALOG_FRAMEWORK.md, "A pack's script's
+question") in a window set up as the game's: a town's or an interior's choice prompt, the paper window over the player, and in a
+dungeon an event's window, in the middle of the screen. Its title (and subtitle) is the window's text, its options the rows under it,
+the hand on one and the others dimmed; the option the hand is on shows its subtitle and lines in the help window at the bottom right,
+the tones in the game's text colours (good green, bad yellow, dim grey, gold gold). Up and Down move, Cross takes; Circle backs out
+where `cancel` lets it; the mouse works it as it works a villager's conversation. It waits until the player walks freely in a town, an interior or a dungeon (as a quest's steps run), and holds
+play while it's up: a dungeon as the pause holds it (monsters, effects, wind and the play time), a town or an interior as its system
+messages do (the player's controls), its clock and play time waiting too. One question at a time, every pack's together; one asked
+after another was taken back follows it. Its title, subtitle and options take the window's ten rows at most (`"invalid_argument"`; asked as the game starts, before its
+font is there, it's checked as it opens, and a subtitle that won't fit is left out).
+Like notices, a question is the game's, not a save's: one waiting is still asked after loading another save. It goes with its pack's
+scripts.
 
 A pack's actions are its own keys for its own things (a map, a quick spell). Each is listed under the pack on the Options' Mods page,
 where the player rebinds it as the Bindings page does (a key or mouse button replaces its keys and mouse buttons, a gamepad button its
@@ -231,6 +247,11 @@ The names and shapes are Jeffie's API's (its `tools/modapi`), with these differe
 - **Notices:** `ui.notify` shows in a town's system message window too (his an overlay line outside a dungeon); no `icon` (the
   status badges, a pack's picture) and no `manager_open` (there's no mod manager in the game); at most four held, the one showing
   among them, a fifth refused (`"failed"`); braces refused (the game's text reads them as codes).
+- **Questions:** `ui.choice_open` is asked in the game's own question window, the options as its rows and an option's subtitle and
+  lines in the help window (his cards side by side); it opens in towns and interiors as in dungeons whatever `town` says (his only with
+  `town = true`), and holds the town as its system messages do (his lets the town go on); every pack's scripts hear
+  `game.ui.choice_made`, with `pack` and `cancelled` (his only the asker's, `cancelled` alone). The mouse works it as it works a
+  villager's conversation.
 - **Input:** `input.bind` takes a `label`, its keys are only defaults (the player rebinds them on the Mods page, and `player_chosen`
   says so), and it refuses a key the game's bindings use (his binds any key but Escape); actions count only in free play (his in any
   phase); `axis` reads the triggers as the buttons the game takes them as, 0 or 1 (his 0 to 1); `consume` can be made in any phase (his

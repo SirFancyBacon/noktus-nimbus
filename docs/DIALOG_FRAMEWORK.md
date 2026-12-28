@@ -141,6 +141,19 @@ framework then asks the question in the script's own window:
 
 ---
 
+### A pack's script's question
+
+`dialog::OpenQuestion` opens a session that is one question, not a villager's conversation: its prompt over the choices, raw
+text, with no Talk or Never mind around them; Circle on it ends the session. `dialog/script_choice.cpp` is its host, for a pack's
+script's `ui.choice_open` (docs/SCRIPTING.md): it waits for free play and holds it. In a town (`editloop.cpp`, `run_event_check`) or an interior (`edit_in.cpp`)
+the question holds the player's controls as a system message does, and stops the town's clock and the play-time count; in a dungeon
+it's a task of the port's, `GAME_TASK_PACK_CHOICE`, started where `GAME_TASK_PLAY` begins and held as `GAME_TASK_PAUSE` is
+(`movechara.cpp`). Its window is its own `ClsMes`, set up as `EditMes1` in a town (placed over the player, no tail, as retail's
+prompts are) and as `BtEventMes0` in a dungeon (in the middle); its text is `WindowText`'s (`dialog/window_text.hpp`), the
+villager host's, and its rows are marked with `ClsMesSetChoiceRows` while it draws. The option the hand is on has its subtitle and
+lines in the menus' help window (`MenuHelpWinDraw`, from `stayframe`, which towns and dungeons load). It reads the pad, and the mouse as a conversation's window
+takes it (`script_choice::MouseUpdate`, from `MenuMouseUpdate`).
+
 ## 4. Text
 
 Text is the game's markup, as `GameTextDecode` writes it and `docs/LOCALIZATION.md` lists it:

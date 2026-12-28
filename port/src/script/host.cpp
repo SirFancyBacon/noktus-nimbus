@@ -22,6 +22,7 @@
 #include <vector>
 
 #include "app/gameloop.hpp"
+#include "dialog/script_choice.hpp"
 #include "hooks/hooks.hpp"
 #include "input/pack_actions.hpp"
 #include "noktus/pack_manifest.hpp"
@@ -69,6 +70,7 @@ constexpr std::array<EventInfo, static_cast<std::size_t>(Event::Count)> kEvents 
      {.name = "game.quest.started", .alias = "quests.started", .summary = "A quest left its first stage.", .payload = "{id: string, stage: string, previous: string, frame: number}"},
      {.name = "game.enemy_hit", .summary = "A monster was hit for damage.", .payload = "{slot: number, species: string, character: string, weapon: string, element: string, damage: number, hp: number, max_hp: number, critical: boolean, frame: number}"},
      {.name = "game.party.active_changed", .summary = "The character being played changed: the player's change, the one a knock-out makes, a script's.", .payload = "{previous: string, active: string, source: string, pack: string, frame: number}"},
+     {.name = "game.ui.choice_made", .alias = "ui.choice_made", .summary = "A pack's question (ui.choice_open) was answered, or backed out of.", .payload = "{id: string, choice: number, cancelled: boolean, pack: string, frame: number}"},
      }
 };
 
@@ -1211,6 +1213,7 @@ struct Host::Impl {
         // What it put on the HUD goes with it, as Jeffie's API takes a mod's away as it unloads.
         ui::script_hud::RemovePack(pack.id);
         input::pack_actions::RemovePack(pack.id);
+        dialog::script_choice::RemovePack(pack.id);
         for (const Subscription &subscription : pack.subscriptions) {
             Forget(subscription);
         }
@@ -1907,8 +1910,9 @@ std::unique_ptr<Host> &g_host = *new std::unique_ptr<Host>();
 
 void Load(PrintSink print, Limits limits) {
     g_host.reset();
-    // Nothing of the scripts before is left on the keys (their packs' actions and contexts).
+    // Nothing of the scripts before is left on the keys (their packs' actions and contexts), nor a question of theirs.
     input::pack_actions::Clear();
+    dialog::script_choice::Clear();
     const Clock::time_point                start = Clock::now();
     const std::vector<datapacks::PackFile> mains = datapacks::FindInEach("scripts/main.luau");
     const std::vector<Attachment>          attachments = ReadAttachments();
