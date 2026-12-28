@@ -10,6 +10,10 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Added
 
+- A modern camera (Options, Controls, Camera: Modern, the default): the right stick turns and tilts the camera smoothly at a speed
+  you set (Camera Speed X and Y), the stick up looking up (in first person too), and the camera stays where you put it (Camera
+  Auto-Turn brings back the swing behind you as you walk). Original keeps the PS2's camera. If you had Invert Stick Y or Invert Gyro Y
+  on to look up with the stick up, it's switched off once, as Modern already does that.
 - Every number the game shows (the HUD's, the hit numbers, the floor plate, the menus' counts, money and weapon values) is drawn
   from a smooth font of its own, Chronicle Digits, at the screen's detail, each set in its painted colours, outline and slant; the
   money in its lit metal, the hit numbers on their drop.

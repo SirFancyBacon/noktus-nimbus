@@ -430,6 +430,19 @@ bool Apply(Config &config, std::string_view name, const Json &value) {
         config.dead_zone_size = size;
         return true;
     }
+    if (name == "input.camera") {
+        return ReadChoice(value, "original", "modern", config.camera_modern);
+    }
+    if (name == "input.camera_speed_x" || name == "input.camera_speed_y") {
+        if (!value.is_number_integer() || value.get<std::int64_t>() < 1 || value.get<std::int64_t>() > 10) {
+            return false;
+        }
+        (name == "input.camera_speed_x" ? config.camera_speed_x : config.camera_speed_y) = static_cast<int>(value.get<std::int64_t>());
+        return true;
+    }
+    if (name == "input.camera_auto_turn") {
+        return ReadBool(value, config.camera_auto_turn);
+    }
     if (name == "input.gyro_invert_x") {
         return ReadBool(value, config.gyro_invert_x);
     }
@@ -969,6 +982,17 @@ Config ConfigParse(std::string_view text, bool *cloth_switched) {
     if (root.contains("video") && root["video"].is_object() && root["video"].contains("high_detail_meshes")) {
         Apply(config, "video.high_detail_meshes", root["video"]["high_detail_meshes"]);
     }
+    // The Modern camera (2026-12-28) looks up with the stick up (and the gyro, which reaches it as the stick), the PS2's down: a setting
+    // saved before it, which turned Invert Stick Y or Invert Gyro Y on to look up that way, keeps that way round with it off; saved at once
+    // (as the cloth's switch), so it's made only this once.
+    if ((config.stick_invert_y || config.gyro_invert_y) &&
+        (!root.contains("input") || !root["input"].is_object() || !root["input"].contains("camera"))) {
+        config.stick_invert_y = false;
+        config.gyro_invert_y = false;
+        if (cloth_switched != nullptr) {
+            *cloth_switched = true;
+        }
+    }
     // Enhanced cloth became the default on 2026-12-02 (the owner's), and every earlier build saved "original" on its first start: a setting
     // saved before then is turned to Enhanced once, which the marker saved with it records, so Original chosen after sticks.
     if (!root.contains("video") || !root["video"].is_object() || !root["video"].contains("cloth_enhanced_once")) {
@@ -1062,6 +1086,10 @@ std::string ConfigSerialize(const Config &config) {
     root["input"]["stick_invert_y"] = config.stick_invert_y;
     root["input"]["dead_zone"] = config.radial_dead_zone ? "radial" : "axial";
     root["input"]["dead_zone_size"] = Shortest(config.dead_zone_size);
+    root["input"]["camera"] = config.camera_modern ? "modern" : "original";
+    root["input"]["camera_speed_x"] = config.camera_speed_x;
+    root["input"]["camera_speed_y"] = config.camera_speed_y;
+    root["input"]["camera_auto_turn"] = config.camera_auto_turn;
     root["input"]["gyro"] = std::string(kGyroNames[static_cast<std::size_t>(config.gyro)]);
     root["input"]["gyro_sensitivity"] = Shortest(config.gyro_sensitivity);
     root["input"]["gyro_invert_x"] = config.gyro_invert_x;

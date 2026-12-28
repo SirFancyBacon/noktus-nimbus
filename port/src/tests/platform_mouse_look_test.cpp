@@ -9,7 +9,9 @@
 #include <filesystem>
 #include <memory>
 #include <numbers>
+#include <string>
 #include <string_view>
+#include <system_error>
 #include <vector>
 
 #include "camera.hpp"
@@ -25,6 +27,7 @@
 #include "gamepad.hpp"
 #include "input/mouse_collision.hpp"
 #include "input/mouse_look.hpp"
+#include "input/stick_camera.hpp"
 #include "platform/clock.hpp"
 #include "platform/config.hpp"
 #include "platform/input.hpp"
@@ -52,6 +55,27 @@ void Settings(float sensitivity, bool invert_y) {
     ClockSetUnbounded(true);
     ClockReset();
 }
+
+// The camera (Modern or Original) for the length of a test, the settings and the save folder put back after.
+struct CameraScope {
+    std::filesystem::path before = PathsSaveRoot();
+    std::filesystem::path root =
+        std::filesystem::temp_directory_path() / ("chronicle-mouse-look-test-" + std::to_string(dc::test::ProcessId()));
+
+    explicit CameraScope(bool modern) {
+        PathsSetSaveRoot(root);
+        Config config;
+        config.camera_modern = modern;
+        EXPECT_TRUE(ConfigChange(config));
+    }
+
+    ~CameraScope() {
+        ConfigChange(Config{});
+        PathsSetSaveRoot(before);
+        std::error_code error;
+        std::filesystem::remove_all(root, error);
+    }
+};
 
 void Move(float dx, float dy) {
     SDL_Event event{};
@@ -441,8 +465,9 @@ TEST(PlatformMouseLook, TownTurnStopsAtAWall) {
     }
     ASSERT_NEAR(Gap(camera.GetAngle(), stopped), 0.0f, 1e-4f);
 
-    // The town's RX is the stick's alone, so an AddAngle of what the mouse's reading would have been
+    // The town's RX is the stick's alone (the Original camera), so an AddAngle of what the mouse's reading would have been
     // turns nothing at once, and a request outliving its pad read applies nothing.
+    const CameraScope original(false);
     Settings(0.2f, false);
     viewMode = 0;
     EdMoveCharaInfo.camera = &camera;
@@ -457,6 +482,42 @@ TEST(PlatformMouseLook, TownTurnStopsAtAWall) {
     InputLatchPad(0);
     TownMouseApply(&camera, nullptr, 0, 0);
     ASSERT_TRUE(camera.GetAngle() == start);
+}
+
+TEST(PlatformMouseLook, ModernStickTurnsAtOnceAndTheTownsRxRests) {
+    const CameraScope modern(true);
+    Settings(0.2f, false);
+    CCameraFollow camera(60.0f, 5.0f, 0.0f, 8.0f);
+    camera.Step(-1);
+    InputLatchPad(0);
+    // The stick's turn joins the mouse's: taken at once, before the camera steps, right turning right.
+    const float start = camera.GetAngle();
+    const float reading = CameraTurn(&camera, 0.04f, 1.0f);
+    camera.AddAngle(0.04f * -reading);
+    EXPECT_LT(camera.GetAngle(), start);
+    EXPECT_NEAR(start - camera.GetAngle(), StickCameraYaw(1.0f), 1e-6f); // asked again in the same read: the same turn
+    // The town's RX reads as resting: its turn goes to the walk's request, as the mouse's does.
+    viewMode = 0;
+    EdMoveCharaInfo.camera = &camera;
+    EdMoveCharaInfo.interior = 0;
+    InputLatchPad(0);
+    TownMouseBegin(&camera, nullptr, 0, 0);
+    EXPECT_EQ(EdGetRXf(1), 0.0f);
+}
+
+TEST(PlatformMouseLook, TheOriginalCameraKeepsThePs2Stick) {
+    const CameraScope original(false);
+    Settings(0.2f, false);
+    CCameraFollow camera(60.0f, 5.0f, 0.0f, 8.0f);
+    camera.Step(-1);
+    InputLatchPad(0);
+    // No Modern turn: the stick's reading goes back as the PS2 read it, for the camera to ease to.
+    EXPECT_EQ(StickCameraYaw(1.0f), 0.0f);
+    EXPECT_EQ(StickCameraPitch(-1.0f), 0.0f);
+    EXPECT_EQ(CameraTurn(&camera, 0.04f, 1.0f), 1.0f);
+    const float start = camera.GetAngle();
+    camera.AddAngle(0.04f * -1.0f);
+    EXPECT_EQ(camera.GetAngle(), start); // not at once: the next steps ease to it
 }
 
 TEST(PlatformMouseLook, ThinWallStopsTheContinuousRayFan) {

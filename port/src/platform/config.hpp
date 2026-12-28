@@ -114,9 +114,13 @@ struct Config : HostSettings {
     bool               quality_settled = true;     /**< video.quality_settled: false from a first start's pick of the Quality preset (options/quality_pick) until play has checked it. */
     bool               seven_one = false; /**< audio.sound "7.1": surround (HostSettings::surround) for 7.1 speakers rather than 5.1. */
     bool               cubic_interpolation = true; /**< audio.interpolation: a cubic between samples ("cubic", crisper; the owner's default of 2026-11-21), or the PS2's Gaussian ("ps2", its soft top). */
-    float             mouse_camera_return = 0.2f; /**< Third-person vertical return after mouse input: 0 holds height, 1 is retail's rate. */
+    float             mouse_camera_return = 0.2f; /**< Third-person vertical return after the mouse (or the Modern camera's stick) tilts it: 0 holds height, 1 is retail's rate. */
     bool              radial_dead_zone = true;    /**< input.dead_zone: true (radial) measures from the centre, false (axial) zeroes each stick axis on its own. */
     float             dead_zone_size = 0.15f;     /**< input.dead_zone_size: the share of a stick's travel the game doesn't read, 0 to 0.4 (retail's was about 0.29 at the default stick sensitivity). */
+    bool              camera_modern = true;       /**< input.camera: "modern", the right stick turns and tilts the third-person cameras at a speed (input/stick_camera), or "original", the PS2's. */
+    int               camera_speed_x = 5;         /**< input.camera_speed_x: how fast the Modern camera turns at the stick's full tilt, 1 to 10. */
+    int               camera_speed_y = 5;         /**< input.camera_speed_y: how fast the Modern camera tilts at the stick's full tilt, 1 to 10. */
+    bool              camera_auto_turn = false;   /**< input.camera_auto_turn: the Modern camera swings behind a walking character as the PS2's does (the Original camera always does). */
     ConfigGameOptions options;
     bool              discord_rich_presence = true;
     /**
@@ -181,7 +185,7 @@ int ConfigQualityPreset(const Config &config);
  * audio, input and discord. Unknown keys and bad values are reported on stderr and leave the default in
  * place, as does a text that is not JSON; an empty text is the defaults.
  */
-Config ConfigParse(std::string_view text, bool *cloth_switched = nullptr); // cloth_switched: a file saved by a build without video.cloth_enhanced_once turned to Enhanced cloth, to save at once
+Config ConfigParse(std::string_view text, bool *cloth_switched = nullptr); // cloth_switched: a setting switched once as it's read (Enhanced cloth for a file without video.cloth_enhanced_once, the Y inverts for one without input.camera), to save at once
 
 /**
  * The JSON text ConfigParse reads back as the same settings.

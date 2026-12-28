@@ -97,6 +97,35 @@ TEST(PlatformConfig, CameraReturnValidatesBoundsAndRoundTripsCustomRates) {
     ASSERT_FALSE(ConfigAppliesOnRestart("input.mouse_camera_return"));
 }
 
+TEST(PlatformConfig, CameraSettingsValidateAndRoundTrip) {
+    const Config defaults = ConfigParse("");
+    ASSERT_TRUE(defaults.camera_modern);
+    ASSERT_EQ(defaults.camera_speed_x, 5);
+    ASSERT_EQ(defaults.camera_speed_y, 5);
+    ASSERT_FALSE(defaults.camera_auto_turn);
+    Config config = ConfigParse(R"({"input":{"camera":"original","camera_speed_x":10,"camera_speed_y":1,"camera_auto_turn":true}})");
+    ASSERT_FALSE(config.camera_modern);
+    ASSERT_EQ(config.camera_speed_x, 10);
+    ASSERT_EQ(config.camera_speed_y, 1);
+    ASSERT_TRUE(config.camera_auto_turn);
+    ASSERT_EQ(ConfigParse(ConfigSerialize(config)), config);
+    for (const char *value : {"0", "11", "5.5", "\"fast\"", "true", "null"}) {
+        std::string json = std::string(R"({"input":{"camera_speed_x":)") + value + "}}";
+        ASSERT_EQ(ConfigParse(json).camera_speed_x, 5) << value;
+    }
+    ASSERT_TRUE(ConfigParse(R"({"input":{"camera":"retro"}})").camera_modern);
+    // Invert Stick Y on before the Camera row looked up with the stick up, as Modern does with it off: it's turned off once.
+    ASSERT_FALSE(ConfigParse(R"({"input":{"stick_invert_y":true}})").stick_invert_y);
+    ASSERT_TRUE(ConfigParse(R"({"input":{"stick_invert_y":true,"camera":"modern"}})").stick_invert_y);
+    ASSERT_TRUE(ConfigParse(R"({"input":{"stick_invert_y":true,"camera":"original"}})").stick_invert_y);
+    ASSERT_FALSE(ConfigParse(R"({"input":{"gyro_invert_y":true}})").gyro_invert_y);
+    bool switched = false;
+    ConfigParse(R"({"input":{"stick_invert_y":true},"video":{"cloth_enhanced_once":true}})", &switched);
+    ASSERT_TRUE(switched); // saved at once, so it's made once
+    ASSERT_FALSE(ConfigAppliesOnRestart("input.camera"));
+    ASSERT_FALSE(ConfigAppliesOnRestart("input.camera_speed_x"));
+}
+
 TEST(PlatformConfig, ParsesJson) {
     Config config = ConfigParse(R"({
         // comment
@@ -183,7 +212,7 @@ TEST(PlatformConfig, ParsesMouseSettingsAndBindings) {
     ASSERT_TRUE(ConfigParse(R"({"input": {"gyro": "first_person"}})").gyro == ConfigGyro::FirstPerson);
     ASSERT_TRUE(ConfigParse(R"({"input": {"gyro": true}})").gyro == ConfigGyro::Held);
     Config inverted =
-        ConfigParse(ConfigSerialize(ConfigParse(R"({"input": {"gyro": "always", "gyro_invert_y": true, "stick_invert_x": true}})")));
+        ConfigParse(ConfigSerialize(ConfigParse(R"({"input": {"gyro": "always", "gyro_invert_y": true, "stick_invert_x": true, "camera": "modern"}})")));
     ASSERT_TRUE(inverted.gyro == ConfigGyro::Always && inverted.gyro_invert_y && inverted.stick_invert_x);
     ASSERT_TRUE(ConfigParse(R"({"input": {"gyro_sensitivity": 1.25}})").gyro_sensitivity == 1.25f);
     ASSERT_TRUE(ConfigParse(R"({"input": {"gyro_sensitivity": -1}})").gyro_sensitivity == 0.5f);

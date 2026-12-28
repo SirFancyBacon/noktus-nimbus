@@ -66,6 +66,7 @@
 #include "hitmark.hpp"
 #include "hitvalue.hpp"
 #include "input/mouse_look.hpp"
+#include "input/stick_camera.hpp"
 #include "item/hooks.hpp"
 #include "item/host.hpp"
 #include "itembombeffect.hpp"
@@ -5363,7 +5364,8 @@ void autoCamTrial() {
         NowCamera__3->AddDistance(-(NowCamera__3->GetDistance() - camera_far_dist_limmit) / 10.0f);
     }
 
-    if (BtActStatus.slow_walking == 0 && NowCamera__3->GetDistance() < camera_far_dist__2) {
+    // The left stick swings the camera behind the player (the Modern camera's only with Camera Auto-Turn).
+    if (BtActStatus.slow_walking == 0 && NowCamera__3->GetDistance() < camera_far_dist__2 && input::CameraAutoTurn()) {
         float turn = inputH1;
 
         inputH1 = inputH1 * (DistVector(ref_off) / 1.3f / 2.0f);
@@ -6216,7 +6218,8 @@ void EyeCamera() {
     auto  keyboard = InputGetKeyboardMovement();
     bool  walking = keyboard.x || keyboard.y;
     float stick_x = walking ? 0.0f : GamePad.GetLXf();
-    float stick_y = walking ? 0.0f : -GamePad.GetLYf();
+    // The PS2's view looks down with the stick up; the Modern camera's looks up, as its third-person camera does.
+    float stick_y = walking ? 0.0f : (ModernCamera() ? GamePad.GetLYf() : -GamePad.GetLYf());
 
     if (stick_x > 0.0f) {
         float rate = 0.02f;

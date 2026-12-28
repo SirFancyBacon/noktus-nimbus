@@ -12,6 +12,7 @@
 #include "gameutil.hpp"
 #include "input/camera_zoom.hpp"
 #include "input/mouse_collision.hpp"
+#include "input/stick_camera.hpp"
 #include "platform/config.hpp"
 #include "platform/input.hpp"
 
@@ -95,13 +96,14 @@ void Orbit(float *point, const float *centre, float turn) {
 
 } // namespace
 
-float MouseLookTurn(CCameraFollow *camera, float radians, float stick) {
+float MouseLookTurn(CCameraFollow *camera, float radians, float stick, float extra) {
     const InputMouseLook &look = InputGetMouseLook();
     g_turn = {};
-    if (look.yaw == 0.0f) {
+    const float yaw = look.yaw + extra;
+    if (yaw == 0.0f) {
         return stick;
     }
-    float reading = stick + look.yaw / radians;
+    float reading = stick + yaw / radians;
     // Mouse and stick that cancel turn nothing, as in the town, which then makes no AddAngle.
     if (reading != 0.0f) {
         g_turn = {.camera = camera, .delta = radians * -reading, .stick_delta = radians * -stick, .read = look.read};
@@ -109,9 +111,9 @@ float MouseLookTurn(CCameraFollow *camera, float radians, float stick) {
     return reading;
 }
 
-float MouseLookRise(CCameraFollow *camera, float stick, float ceiling, float floor) {
+float MouseLookRise(CCameraFollow *camera, float stick, float ceiling, float floor, float extra) {
     const InputMouseLook &look = InputGetMouseLook();
-    float                 pitch = look.pitch;
+    float                 pitch = look.pitch + extra;
     bool                  moving = look.yaw != 0.0f || pitch != 0.0f;
     bool                  native = g_height.camera == camera && g_height.native;
     if (!camera->follow_on || CCamera::StopCamera) {
@@ -134,6 +136,14 @@ float MouseLookRise(CCameraFollow *camera, float stick, float ceiling, float flo
                 .moving = moving,
                 .stick = stick != 0.0f};
     return reading;
+}
+
+float CameraTurn(CCameraFollow *camera, float radians, float stick) {
+    return ModernCamera() ? MouseLookTurn(camera, radians, 0.0f, StickCameraYaw(stick)) : MouseLookTurn(camera, radians, stick);
+}
+
+float CameraRise(CCameraFollow *camera, float stick, float ceiling, float floor) {
+    return ModernCamera() ? MouseLookRise(camera, 0.0f, ceiling, floor, StickCameraPitch(stick)) : MouseLookRise(camera, stick, ceiling, floor);
 }
 
 float MouseLookHeightDelta(CCameraFollow *camera, float delta) {
@@ -245,9 +255,9 @@ void TownMouseBegin(CCameraFollow *camera, CEditGround *ground, int map, int mod
               .read = InputGetMouseLook().read};
 }
 
-void TownMouseRecord(CCameraFollow *camera, bool fishing) {
+void TownMouseRecord(CCameraFollow *camera, bool fishing, float extra) {
     if (g_town.open && g_town.camera == camera && g_town.read == InputGetMouseLook().read && g_town.yaw == 0.0f) {
-        g_town.yaw = InputGetMouseLook().yaw;
+        g_town.yaw = InputGetMouseLook().yaw + extra;
         g_town.fishing = fishing;
         if (!fishing) {
             TownZoomRead(camera);

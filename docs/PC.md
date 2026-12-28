@@ -235,6 +235,10 @@ key is optional; these are the defaults:
         "stick_invert_y": false,    // ...and up and down
         "dead_zone": "radial",      // radial: measured from the centre; axial: the game zeroes each stick axis on its own
         "dead_zone_size": 0.15,     // the share of a stick's travel the game ignores, 0 to 0.4 (the game's own was about 0.29)
+        "camera": "modern",         // or "original": the right stick turns and tilts the camera at a speed, or the PS2's camera
+        "camera_speed_x": 5,        // how fast the Modern camera turns, 1 to 10
+        "camera_speed_y": 5,        // how fast it tilts, 1 to 10
+        "camera_auto_turn": false,  // the Modern camera swings behind a walking character as the PS2's does
         "gyro": "held",             // when the gyroscope turns the camera: off, always, first_person (R2's view) or held (gyro_hold)
         "gyro_sensitivity": 0.5,    // camera-stick deflection per radian per second the pad turns
         "gyro_invert_x": false,
@@ -246,7 +250,7 @@ key is optional; these are the defaults:
         "mouse_invert_y": false,
         "mouse_capture": true,      // SDL relative mouse mode while the window has focus
         "mouse_zoom": false,        // optional third-person wheel zoom; middle click resets by default
-        "mouse_camera_return": 0.2, // vertical auto-return: 0 off, 1 retail speed after mouse input stops
+        "mouse_camera_return": 0.2, // vertical auto-return: 0 off, 1 retail speed after the mouse (or the Modern camera's stick) stops
         "mouse_release": [],       // keys that give the cursor back in a window; Escape is reserved for menus
         "vibration": true,          // the gamepad's rumble
         "bindings": {
@@ -389,8 +393,8 @@ The square button is not a guard in this game: the guard is R1 held while
 locked on, so right click is R1. The follow camera sits at
 `follow + distance * (sin a, cos a)` (`camerafollow.cpp`) and the stick's
 right is the screen's right (`move_x = lx cos a + ly sin a`), so a positive
-RX, which lowers `a`, turns the view right, and a positive RY lowers the
-camera, which looks up. Mouse right turns the view right and mouse up looks
+RX, which lowers `a`, turns the view right, and with the Original camera a positive RY lowers the
+camera, which looks up (the Modern camera looks up with the stick up: "Camera" below). Mouse right turns the view right and mouse up looks
 up; `mouse_invert_y` flips the latter.
 
 The actions are `up down left right cross circle square triangle l1 r1 l2
@@ -445,6 +449,18 @@ Each key-down of a toggle's key counts once, however briefly it is held.
   - **Rumble.** `rumble_strength` scales both motors, for pads whose motors feel stronger than a
     DualShock 2's.
   Adaptive triggers are not used.
+- **Camera (`input.camera`).** Modern (the default): the right stick turns and tilts the third-person cameras (a dungeon's, a town's
+  walk, an interior's) at a speed rather than by the PS2's steps (`input/stick_camera`). The stick's tilt past the dead zone goes
+  through a curve (fine near the centre, whole at the edge) to a share of a top speed, Camera Speed X turning 90 to 360 degrees a
+  second (5: 210) and Camera Speed Y tilting 56 to 200 (5: 120), the speed easing in and out over about a twentieth of a second. Its
+  turn and tilt each pad read join the mouse's ("Mouse look"): the turn taken at once, a town's checked against its walls, the tilt
+  an angle of the view, the game's own height easing held while the player tilts and afterwards coming back at Vertical Return's
+  rate (`mouse_camera_return`), as after the mouse. The stick up looks up, in the first-person views too, where the PS2's looked down
+  (Invert Stick Y flips it; the gyro's up and down follow the stick's; a setting saved before the Camera row, with Invert Stick Y or
+  Invert Gyro Y on, has them turned off once, keeping the way round its player chose). The camera stays where the player puts it: the PS2's swing behind a walking character from the left stick
+  comes back with Camera Auto-Turn, and waits, as the PS2's did, for the right stick to rest. R1 and L1, L2, the recentring buttons,
+  lock-on, the first-person views' speed and the Georama editor are the PS2's. Original: the PS2's camera. The gyro reaches the
+  camera as the stick (`input.gyro`), so in Modern it takes the curve too.
 - **First-person view.** R2's view, in a dungeon or outdoors in a town, reads
   only the left stick, so while it is on, the right stick and the gyro drive the left stick whenever
   the left stick itself is centred.
@@ -546,7 +562,7 @@ than a quarter of a second (a load) drops what came during it. A script's
 Third-person mouse pitch changes the follow camera's height while it keeps
 looking at the player. It does not rotate the view independently of the player.
 Height requests stay inside the gameplay limits. The return toward the baseline
-pauses while either mouse axis moves. **Vertical Return**, under Options >
+pauses while either mouse axis moves (or the Modern camera's stick tilts). **Vertical Return**, under Options >
 Controls, sets the idle return speed: Off, Very Slow, Slow (the default, one fifth
 of retail), Moderate or Retail. A custom `input.mouse_camera_return` from 0 to 1
 can be set in the configuration file and takes effect without a restart. Floor and
@@ -1471,7 +1487,7 @@ help. Retail's screen-position row is gone: `MGAdjustScreen` moves nothing on PC
 | Display | window mode, resolution (the monitor's own and the sizes that fit it), V-Sync (`fifo`, `mailbox`, `immediate`), frame limit, aspect ratio, interface size (`ui_scale`), smooth motion (`interpolation`), FPS counter, FPS info (`fps_detail`), cloth (`cloth`), and on Windows HDR, Calibrate HDR, Paper White and Peak Brightness (`hdr`, `hdr_paper_white`, `hdr_peak`) |
 | Quality | quality (Low, Medium, High or Ultra, setting the rows below it but render resolution, supersampling and soft focus; Custom once one is changed by hand, High being the defaults; a first start picks it for the GPU, as below), render resolution, anti-aliasing, supersampling, anisotropic filter (`anisotropy`), shadows, ambient occlusion, lights, reflections, water, glow, soft focus |
 | Audio | volume, sound (mono, stereo, 5.1 or 7.1), soundtrack (PS2 or custom), interpolation (PS2 or cubic) |
-| Controls | vibration, mouse sensitivity (in hundredths below 1 and tenths above, whatever its unit), invert mouse Y, vertical return, mouse wheel zoom, reset zoom (its binding), stick sensitivity, invert stick X and Y, gyro, gyro sensitivity, invert gyro X and Y |
+| Controls | vibration, mouse sensitivity (in hundredths below 1 and tenths above, whatever its unit), invert mouse Y, vertical return, mouse wheel zoom, reset zoom (its binding), camera (Modern or Original, `camera`), camera speed X and Y (1 to 10, `camera_speed_x`, `camera_speed_y`), camera auto-turn (`camera_auto_turn`), stick sensitivity, invert stick X and Y, dead zone, dead zone size, gyro, gyro sensitivity, invert gyro X and Y |
 | Text | language, message speed, button symbols (original or new), symbols shown (glyph device), text font (sharp or original), text shadow, symbol shadow, area name shadow, floor label shadow, boss name shadow |
 | Accessibility | always win QTEs |
 | Bindings | keyboard and mouse button bindings for game actions |

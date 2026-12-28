@@ -657,6 +657,43 @@ void RestoreStickSensitivity(Config &config, const Config &defaults) {
     config.stick_sensitivity = defaults.stick_sensitivity;
 }
 
+// The Modern camera's speeds, 1 to 10.
+int CameraSpeedCount(const Config & /*config*/) {
+    return 10;
+}
+
+int CameraSpeedXChoice(const Config &config) {
+    return std::clamp(config.camera_speed_x, 1, 10) - 1;
+}
+
+void SetCameraSpeedX(Config &config, int choice) {
+    config.camera_speed_x = choice + 1;
+}
+
+std::string CameraSpeedXText(const Config &config) {
+    return std::to_string(std::clamp(config.camera_speed_x, 1, 10));
+}
+
+void RestoreCameraSpeedX(Config &config, const Config &defaults) {
+    config.camera_speed_x = defaults.camera_speed_x;
+}
+
+int CameraSpeedYChoice(const Config &config) {
+    return std::clamp(config.camera_speed_y, 1, 10) - 1;
+}
+
+void SetCameraSpeedY(Config &config, int choice) {
+    config.camera_speed_y = choice + 1;
+}
+
+std::string CameraSpeedYText(const Config &config) {
+    return std::to_string(std::clamp(config.camera_speed_y, 1, 10));
+}
+
+void RestoreCameraSpeedY(Config &config, const Config &defaults) {
+    config.camera_speed_y = defaults.camera_speed_y;
+}
+
 // 0% to 40% of the stick's travel, by 1%.
 int DeadZoneSizeCount(const Config & /*config*/) {
     return 41;
@@ -1004,12 +1041,21 @@ constexpr Row kControlRows[] = {
     OnOffRow<&Config::mouse_invert_y>("input.mouse_invert_y", "Invert Mouse Y",
                                       "\"Invert Mouse Y\"\nMoving the mouse up\nlooks down."),
     SettingRow("input.mouse_camera_return", "Vertical Return",
-               "\"Vertical Return\"\nHow quickly the camera\nreturns to normal height\nwhen the mouse stops.",
+               "\"Vertical Return\"\nHow quickly the camera\nreturns to normal height\nafter you tilt it.",
                CameraReturnCount, CameraReturnChoice, SetCameraReturn, CameraReturnText, nullptr, RestoreCameraReturn),
     OnOffRow<&Config::mouse_zoom>("input.mouse_zoom", "Mouse Wheel Zoom",
                                   "\"Mouse Wheel Zoom\"\nScroll to move closer\nor farther from your\ncharacter."),
     SettingRow("input.bindings.zoom_reset", "Reset Zoom", "\"Reset Zoom\"\nRestores the normal\ncamera distance.",
                ZoomResetCount, ZoomResetChoice, SetZoomReset, ZoomResetText, nullptr, RestoreZoomReset),
+    NamedRow<&Config::camera_modern>("input.camera", "Camera",
+                                     "\"Camera\"\nModern: the right\nstick turns and tilts\nthe camera at a speed.\nOriginal: the PS2's.",
+                                     "Original|Modern"),
+    SettingRow("input.camera_speed_x", "Camera Speed X", "\"Camera Speed X\"\nHow fast the right\nstick turns the camera.\nModern camera.",
+               CameraSpeedCount, CameraSpeedXChoice, SetCameraSpeedX, CameraSpeedXText, nullptr, RestoreCameraSpeedX),
+    SettingRow("input.camera_speed_y", "Camera Speed Y", "\"Camera Speed Y\"\nHow fast the right\nstick tilts the camera.\nModern camera.",
+               CameraSpeedCount, CameraSpeedYChoice, SetCameraSpeedY, CameraSpeedYText, nullptr, RestoreCameraSpeedY),
+    OnOffRow<&Config::camera_auto_turn>("input.camera_auto_turn", "Camera Auto-Turn",
+                                        "\"Camera Auto-Turn\"\nThe camera swings\nbehind you as you walk.\nModern camera."),
     SettingRow("input.stick_sensitivity", "Stick Sensitivity",
                "\"Stick Sensitivity\"\nHow far a gamepad's\nstick has to tilt.", StickSensitivityCount,
                StickSensitivityChoice, SetStickSensitivity, StickSensitivityText, nullptr, RestoreStickSensitivity),

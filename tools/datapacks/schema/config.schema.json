@@ -671,6 +671,38 @@
           "maximum": 0.4,
           "description": "The share of a stick's travel the game doesn't read (0.15 by default; retail's was about 0.29)."
         },
+        "camera": {
+          "description": "modern: the right stick turns and tilts the third-person cameras at a speed, the stick up looking up; original: the PS2's camera. Read in any case.",
+          "anyOf": [
+            {
+              "enum": [
+                "original",
+                "modern"
+              ]
+            },
+            {
+              "type": "string",
+              "pattern": "^(?:[oO][rR][iI][gG][iI][nN][aA][lL]|[mM][oO][dD][eE][rR][nN])$"
+            }
+          ],
+          "default": "modern"
+        },
+        "camera_speed_x": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10,
+          "description": "How fast the Modern camera turns at the stick's full tilt (5 by default: 210 degrees a second)."
+        },
+        "camera_speed_y": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10,
+          "description": "How fast the Modern camera tilts at the stick's full tilt (5 by default: 120 degrees a second)."
+        },
+        "camera_auto_turn": {
+          "type": "boolean",
+          "description": "The Modern camera swings behind a walking character as the PS2's does (false by default)."
+        },
         "gyro": {
           "description": "Read in any case.",
           "anyOf": [

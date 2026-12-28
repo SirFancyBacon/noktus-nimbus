@@ -34,6 +34,7 @@
 #include "gamepad.hpp"
 #include "gameutil.hpp"
 #include "input/mouse_look.hpp"
+#include "input/stick_camera.hpp"
 #include "item/hooks.hpp"
 #include "mainselect.hpp"
 #include "mapparts.hpp"
@@ -958,12 +959,17 @@ int EdSetKeyMode(int mode) {
 // turn goes to EditLoop's request (input/mouse_look.hpp), which checks it against the walls itself; so
 // the drift behind a walking character and R1 and L1, which wait for RX to rest, see only the stick.
 // RY takes the mouse as input/mouse_look.hpp describes. In an interior's first-person view EdMoveChara
-// turns the character by RX only while the left stick rests, so the mouse turns it in EyeCamera.
+// turns the character by RX only while the left stick rests, so the mouse turns it in EyeCamera. With the Modern camera
+// (input/stick_camera.hpp) the stick's turn goes to the request as the mouse's does, and RX reads as resting.
 
 float EdGetRXf(int mode) {
     if (PortEdCheckKeyMode(mode)) {
         CCameraFollow *camera = EdMoveCharaInfo.camera;
         if (viewMode == 0 && !EdMoveCharaInfo.interior && camera != nullptr) {
+            if (ModernCamera()) {
+                TownMouseRecord(camera, EdMoveCharaInfo.fishing != 0, StickCameraYaw(GamePad.GetRXf()));
+                return 0.0f;
+            }
             TownMouseRecord(camera, EdMoveCharaInfo.fishing != 0);
         }
         return GamePad.GetRXf();
@@ -980,10 +986,11 @@ float EdGetRYf(int mode) {
         if (camera == nullptr) {
             return stick;
         }
-        float reading = MouseLookRise(camera, stick, EdDebugCameraFlag == 0 ? 30.0f : INFINITY, 5.0f);
+        float reading = CameraRise(camera, stick, EdDebugCameraFlag == 0 ? 30.0f : INFINITY, 5.0f);
         // Retail ignores RY at the ceiling, including a request to lower the camera. Let a
-        // native mouse reversal leave that ceiling; the subsequent floor checks still apply.
-        if (EdDebugCameraFlag == 0 && camera->GetHeight() >= 30.0f && InputGetMouseLook().pitch > 0.0f) {
+        // native mouse reversal (or the Modern camera's stick) leave that ceiling; the subsequent floor checks still apply.
+        const float pitch = InputGetMouseLook().pitch + (ModernCamera() ? StickCameraPitch(stick) : 0.0f);
+        if (EdDebugCameraFlag == 0 && camera->GetHeight() >= 30.0f && pitch > 0.0f) {
             camera->AddHeight(-reading);
             return 0.0f;
         }
@@ -1172,12 +1179,14 @@ void EyeCamera(CCamera *camera, CCharacter *character, int right_stick) {
     const auto keyboard = InputGetKeyboardMovement();
     const bool walking = viewMode != 0 && (keyboard.x || keyboard.y);
 
+    // The PS2's view looks down with the stick up; the Modern camera's looks up, as its third-person camera does.
+    const float up = ModernCamera() ? 1.0f : -1.0f;
     if (right_stick != 0) {
         stick_x = 0.0f;
-        stick_y = unlocked && PortEdCheckKeyMode(1) ? -GamePad.GetRYf() : 0.0f;
+        stick_y = unlocked && PortEdCheckKeyMode(1) ? up * GamePad.GetRYf() : 0.0f;
     } else {
         stick_x = unlocked && !walking ? EdGetLXf(1) : 0.0f;
-        stick_y = unlocked && !walking ? -EdGetLYf(1) : 0.0f;
+        stick_y = unlocked && !walking ? up * EdGetLYf(1) : 0.0f;
     }
 
     if (stick_x > 0.0f) {
@@ -1798,7 +1807,8 @@ void EdMoveChara() {
             camera->AddAngle(0.03f * -rx);
         }
 
-        if (rx == 0.0f) {
+        // R1 and L1, and the drift behind, wait for the stick to rest (the Modern camera's RX reads as resting while it turns).
+        if (ModernCamera() ? GamePad.GetRXf() == 0.0f : rx == 0.0f) {
             if (left_clear != 0 && PadOn(8) != 0) {
                 camera->AddAngle(-DEG_TO_RAD);
             } else if (right_clear != 0 && PadOn(4) != 0) {
@@ -1816,8 +1826,8 @@ void EdMoveChara() {
             camera->AddDistance(-(camera->GetDistance() - camera_near_dist) / 10.0f);
         }
 
-        // With the right stick at rest the camera swings round behind a walking character.
-        if (drift != 0) {
+        // With the right stick at rest the camera swings round behind a walking character (the Modern camera's only with Camera Auto-Turn).
+        if (drift != 0 && CameraAutoTurn()) {
             float turn = lx;
 
             if (ly > 0.05f) {

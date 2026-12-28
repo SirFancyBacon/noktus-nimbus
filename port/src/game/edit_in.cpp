@@ -1313,8 +1313,8 @@ void MoveCharacter() {
 void MoveCamera(CCameraFollow *camera) {
     static constexpr std::array<float, 3> camera_distance = {20.0f, 60.0f, 100.0f};
 
-    const float horizontal = MouseLookTurn(camera, 0.04f, GamePad.GetRXf());
-    camera->AddHeight(-MouseLookRise(camera, GamePad.GetRYf(), 30.0f));
+    const float horizontal = CameraTurn(camera, 0.04f, GamePad.GetRXf());
+    camera->AddHeight(-CameraRise(camera, GamePad.GetRYf(), 30.0f));
 
     if (!(camera->GetHeight() <= 30.0f)) {
         camera->SetHeight(30.0f);

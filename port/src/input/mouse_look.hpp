@@ -28,9 +28,10 @@ namespace dc::input {
 
 /**
  * The stick's reading plus the mouse's turn this tick, for a camera that turns by
- * AddAngle(radians * -reading): right turns right.
+ * AddAngle(radians * -reading): right turns right. extra (radians) is turned as the mouse's turn is:
+ * the Modern camera's stick (input/stick_camera.hpp).
  */
-float MouseLookTurn(game::CCameraFollow *camera, float radians, float stick);
+float MouseLookTurn(game::CCameraFollow *camera, float radians, float stick, float extra = 0.0f);
 
 /**
  * The stick's reading plus the mouse's tilt this tick, for a follow camera that lowers its eye by
@@ -39,7 +40,16 @@ float MouseLookTurn(game::CCameraFollow *camera, float radians, float stick);
  * ceiling, and never requests a height below floor. The eye continues looking at the follow
  * target; height changes keep the retail easing and collision correction.
  */
-float MouseLookRise(game::CCameraFollow *camera, float stick, float ceiling, float floor = 1.6f);
+float MouseLookRise(game::CCameraFollow *camera, float stick, float ceiling, float floor = 1.6f, float extra = 0.0f);
+
+/**
+ * A third-person camera's turn from the right stick: MouseLookTurn with the stick as the PS2 read it (the Original camera), or the
+ * stick's Modern turn joining the mouse's.
+ */
+float CameraTurn(game::CCameraFollow *camera, float radians, float stick);
+
+/** As CameraTurn, its tilt: MouseLookRise with the stick as the PS2 read it, or the stick's Modern tilt joining the mouse's. */
+float CameraRise(game::CCameraFollow *camera, float stick, float ceiling, float floor = 1.6f);
 
 /**
  * Preserves manual input and floor clearance, but holds baseline descent while either mouse axis
@@ -102,9 +112,10 @@ void MouseLookTurnOrbit(game::CCameraFollow *camera, float turn);
 void TownMouseBegin(game::CCameraFollow *camera, game::CEditGround *ground, int map, int mode);
 
 /**
- * From EdGetRXf: the mouse's turn this read for camera, if a request for it is open.
+ * From EdGetRXf: the mouse's turn this read for camera, with extra (radians, the Modern camera's stick) as part of it, if a request for
+ * it is open.
  */
-void TownMouseRecord(game::CCameraFollow *camera, bool fishing);
+void TownMouseRecord(game::CCameraFollow *camera, bool fishing, float extra = 0.0f);
 
 /**
  * Applies and closes the request, if the camera shown, the ground, the map and the mode are still
