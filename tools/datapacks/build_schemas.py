@@ -2043,6 +2043,7 @@ config_sections = {
         "mouse_release": {"description": "A key or a list of keys.", "anyOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}]},
         "vibration": b("", True),
         "bindings": {"description": "Action (lower-cased) to a key or a list of keys; one that is neither is ignored.", "type": "object", "additionalProperties": {"anyOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}]}},
+        "pack_bindings": {"description": "A pack's action (pack:action, docs/SCRIPTING.md input.bind) to the keys, mouse buttons or gamepad buttons the player chose for it on the Mods page; an action left out is on the pack's own keys.", "type": "object", "additionalProperties": {"anyOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}]}},
     },
     "discord": {"rich_presence": b("", True)},
 }

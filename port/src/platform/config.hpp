@@ -71,6 +71,11 @@ struct Config : HostSettings {
      * as JSON text; a setting left out takes its default. Written into the pack's documents as they're read at the next start.
      */
     std::map<std::string, std::map<std::string, std::string>> pack_settings;
+    /**
+     * input.pack_bindings: the keys the player chose for packs' actions (docs/SCRIPTING.md, `input.bind`) on the Mods page, by the action's
+     * ID (pack:action), each a key, mouse button or gamepad button as input.bindings names them; an action left out is on the pack's own.
+     */
+    std::map<std::string, std::vector<std::string>> pack_key_bindings;
     bool debug_mode = false;
     bool qte_always_win = false;
     bool element_quick_select = false;

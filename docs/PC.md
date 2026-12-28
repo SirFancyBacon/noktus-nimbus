@@ -254,6 +254,9 @@ key is optional; these are the defaults:
             "ry": "-MouseY*0.5",    // lx ly rx ry take MouseX or MouseY, with a sign and a scale: the mouse as that stick
             "fps_toggle": "F3",     // the FPS counter on and off
             "zoom_reset": "Mouse3"  // optional zoom: restore the camera's normal distance
+        },
+        "pack_bindings": {          // packs' actions as the player rebound them on the Mods page (docs/SCRIPTING.md, input.bind)
+            "mypack:open_map": ["F5"]
         }
     },
     "discord": {

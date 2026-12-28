@@ -16,6 +16,7 @@
 #include <SDL3/SDL_video.h>
 
 #include "game/crowns.hpp"
+#include "input/pack_actions.hpp"
 #include "localize/localize.hpp"
 #include "options/menu_option.hpp"
 #include "platform/datapacks.hpp"
@@ -1255,27 +1256,55 @@ bool Always() {
 struct ModsMade {
     std::vector<Row>              list;
     std::vector<std::vector<Row>> packs;
+    std::vector<std::string>      names; /**< Each pack's page's heading. */
 };
+
+// A pack's action's row, on its page: rebound as a key binding is (input::pack_actions).
+Row PackActionRow(const input::pack_actions::Action &action) {
+    Row row;
+    row.key = Keep("packs." + action.id);
+    row.label = Keep(Readable(action.label));
+    row.help = "\"Mods\"\nPress confirm, then a\nkey or button, to\nrebind this action.";
+    row.count = One;
+    row.get = Zero;
+    row.set = NoopSet;
+    row.pack_action = Keep(action.id);
+    return row;
+}
 
 const ModsMade &Mods(int first) {
     static ModsMade      made;
     static std::uint64_t built = ~std::uint64_t{0};
     static int           built_first = -1;
-    if (built == platform::datapacks::Generation() && built_first == first) {
+    static std::uint64_t built_actions = ~std::uint64_t{0};
+    if (built == platform::datapacks::Generation() && built_actions == input::pack_actions::Generation() && built_first == first) {
         return made;
     }
     built = platform::datapacks::Generation();
+    built_actions = input::pack_actions::Generation();
     built_first = first;
     made = {};
+    // A pack's page: its settings, then the actions its scripts bound; a pack with actions and no settings has one too.
+    const auto add_page = [&](const std::string &id, const std::string &name) -> std::vector<Row> & {
+        Row entry;
+        entry.key = Keep("packs." + id);
+        entry.label = Keep(Readable(name)); // a folder's name may hold _, which the game font can't draw
+        entry.help = "\"Mods\"\nOpens this pack's\nsettings.";
+        entry.enters = first + static_cast<int>(made.packs.size());
+        made.list.push_back(entry);
+        made.names.push_back(Readable(name));
+        return made.packs.emplace_back();
+    };
+    const auto add_actions = [](std::vector<Row> &rows, std::string_view id) {
+        for (const input::pack_actions::Action &action : input::pack_actions::Actions()) {
+            if (action.pack == id) {
+                rows.push_back(PackActionRow(action));
+            }
+        }
+    };
     const auto &packs = platform::datapacks::Settings();
     for (std::size_t pack = 0; pack < packs.size(); pack++) {
-        Row entry;
-        entry.key = Keep("packs." + packs[pack].id);
-        entry.label = Keep(Readable(packs[pack].name)); // a folder's name may hold _, which the game font can't draw
-        entry.help = "\"Mods\"\nOpens this pack's\nsettings.";
-        entry.enters = first + static_cast<int>(pack);
-        made.list.push_back(entry);
-        std::vector<Row> &rows = made.packs.emplace_back();
+        std::vector<Row> &rows = add_page(packs[pack].id, packs[pack].name);
         for (std::size_t setting = 0; setting < packs[pack].settings.size(); setting++) {
             Row row;
             row.key = Keep(std::format("packs.{}.{}", packs[pack].id, packs[pack].settings[setting].id));
@@ -1283,6 +1312,13 @@ const ModsMade &Mods(int first) {
             row.pack = static_cast<int>(pack);
             row.setting = static_cast<int>(setting);
             rows.push_back(row);
+        }
+        add_actions(rows, packs[pack].id);
+    }
+    for (const input::pack_actions::Action &action : input::pack_actions::Actions()) {
+        const bool listed = std::ranges::any_of(made.list, [&](const Row &entry) { return std::string_view(entry.key) == "packs." + action.pack; });
+        if (!listed) {
+            add_actions(add_page(action.pack, action.pack), action.pack);
         }
     }
     if (made.list.empty()) {
@@ -1338,17 +1374,32 @@ std::string RowHelp(const Row &row) {
     if (row.enters >= 0) {
         return LocalizeText("options.mods.pack.help", row.help);
     }
+    if (row.pack_action != nullptr) {
+        return LocalizeText("options.mods.action.help", row.help);
+    }
     return row.help != nullptr ? LocalizeText("options." + std::string(row.key) + ".help", row.help) : std::string();
+}
+
+namespace {
+
+bool g_pages_held = false;
+
+} // namespace
+
+void HoldPages(bool held) {
+    g_pages_held = held;
 }
 
 std::span<const Page> Pages() {
     static std::vector<Page>  pages;
     static std::uint64_t      built = ~std::uint64_t{0};
-    // The Mods page's rows are the packs': made again when they are.
-    if (built == platform::datapacks::Generation()) {
+    static std::uint64_t      built_actions = ~std::uint64_t{0};
+    // The Mods page's rows are the packs' settings and actions: made again when they are, but not while the screen shows them.
+    if (!pages.empty() && (g_pages_held || (built == platform::datapacks::Generation() && built_actions == input::pack_actions::Generation()))) {
         return pages;
     }
     built = platform::datapacks::Generation();
+    built_actions = input::pack_actions::Generation();
     pages = {
         {"Game",          "\"Game\"\nHow the game plays.",                           kGameRows         },
         {"Display",       "\"Display\"\nThe window and screen.",                     DisplayRows()     },
@@ -1363,10 +1414,9 @@ std::span<const Page> Pages() {
     const int  mods = static_cast<int>(pages.size());
     const auto &made = Mods(mods + 1);
     pages.push_back({"Mods", "\"Mods\"\nSettings of the packs\nthat are on. They apply\nat the next start.", made.list});
-    const auto &packs = platform::datapacks::Settings();
     for (std::size_t pack = 0; pack < made.packs.size(); pack++) {
-        pages.push_back({.name = Keep(Readable(packs[pack].name)),
-                         .help = "\"Mods\"\nThis pack's settings.\nThey apply at the next\nstart.",
+        pages.push_back({.name = Keep(made.names[pack]),
+                         .help = "\"Mods\"\nThis pack's settings,\nfrom the next start,\nand its keys, at once.",
                          .rows = made.packs[pack],
                          .parent = mods});
     }
@@ -1459,7 +1509,10 @@ std::vector<std::pair<std::string, std::string>> RowStrings() {
     }
     // A pack's row on the Mods page and its page, whose names are the pack's own: their help, whether or not a pack shows.
     add("options.mods.pack.help", "\"Mods\"\nOpens this pack's\nsettings.");
-    add("options.mods.pack_page.help", "\"Mods\"\nThis pack's settings.\nThey apply at the next\nstart.");
+    add("options.mods.pack_page.help", "\"Mods\"\nThis pack's settings,\nfrom the next start,\nand its keys, at once.");
+    // A pack's action's row on its page, whose label is the pack's: its help and the mark of a key the game uses too.
+    add("options.mods.action.help", "\"Mods\"\nPress confirm, then a\nkey or button, to\nrebind this action.");
+    add("options.mods.action.shared", "(shared)");
     // Translated everywhere, whether or not this platform shows them.
     for (const Row &row : std::span(kDisplayRows).last(kHdrRows)) {
         add_row(row);
@@ -1484,6 +1537,18 @@ bool RowUnavailable(const Row &row) {
 std::string RowValue(const Row &row, const Config &config) {
     if (row.action != nullptr) {
         return InputBindingLabel(row.action);
+    }
+    if (row.pack_action != nullptr) {
+        // The keys it's on, and whether the game uses one too (only the player can have chosen that).
+        const input::pack_actions::Action *action = input::pack_actions::Find(row.pack_action);
+        if (action == nullptr) {
+            return {};
+        }
+        std::string value = input::pack_actions::Label(*action);
+        if (input::pack_actions::Shared(*action)) {
+            value += " " + LocalizeText("options.mods.action.shared", "(shared)");
+        }
+        return value;
     }
     if (RowUnavailable(row)) {
         return LocalizeText("options." + std::string(row.key) + ".unavailable", row.unavailable_text);
@@ -1519,6 +1584,8 @@ void ResetPage(const Page &page, Config &config) {
     for (const Row &row : page.rows) {
         if (row.action != nullptr) {
             RemoveBinding(config, row.action);
+        } else if (row.pack_action != nullptr) {
+            config.pack_key_bindings.erase(row.pack_action); // back on the pack's own keys
         } else if (row.activate != nullptr || row.enters >= 0) {
             continue; // nothing of its own to reset
         } else if (row.restore != nullptr) {
@@ -1597,6 +1664,28 @@ void SetBinding(Config &config, std::string_view action, std::string_view key) {
     } else {
         binding->keys = std::move(keys);
     }
+}
+
+bool SetPackBinding(Config &config, std::string_view action, std::string_view key) {
+    using input::pack_actions::Source;
+    const std::optional<Source> source = input::pack_actions::Parse(key);
+    if (!source) {
+        return false;
+    }
+    // As the Bindings page keeps an action's keys apart from its gamepad buttons: a key replaces its keys and mouse buttons, a button its
+    // gamepad buttons, and the others stay.
+    const auto pad = [](const Source &one) { return one.kind == Source::Kind::Button || one.kind == Source::Kind::Trigger; };
+    std::vector<std::string> names;
+    if (const input::pack_actions::Action *now = input::pack_actions::Find(action)) {
+        for (const Source &other : now->sources) {
+            if (pad(other) != pad(*source) && names.size() + 1 < input::pack_actions::kMostKeys) {
+                names.push_back(input::pack_actions::NameOf(other));
+            }
+        }
+    }
+    names.push_back(input::pack_actions::NameOf(*source));
+    config.pack_key_bindings[std::string(action)] = std::move(names);
+    return true;
 }
 
 } // namespace dc::options

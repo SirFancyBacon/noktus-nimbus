@@ -576,6 +576,8 @@
     "options.mods.none.help": "\"Mod\"\nI pacchetti si attivano e\ndisattivano nel launcher.",
     "options.shortcuts.pack": "{square} Predefiniti\n{triangle} Annulla\n{circle} Indietro",
     "options.mods.pack.help": "\"Mod\"\nApre le impostazioni di\nquesto pacchetto.",
-    "options.mods.pack_page.help": "\"Mod\"\nLe impostazioni di questo\npacchetto, dal prossimo\navvio.",
+    "options.mods.pack_page.help": "\"Mod\"\nLe impostazioni di questo\npacchetto, dal prossimo\navvio, e i suoi tasti,\nsubito.",
+    "options.mods.action.help": "\"Mod\"\nConferma, poi premi\nun tasto o pulsante\nper cambiare questa\nazione.",
+    "options.mods.action.shared": "(condivisa)",
     "options.mods.back": "{circle} Indietro"
 }

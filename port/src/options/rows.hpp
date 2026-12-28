@@ -32,7 +32,11 @@ struct Row {
     int         pack = -1;    /**< A pack's setting (a pack's page): its pack in datapacks::Settings(), and */
     int         setting = -1; /**< the setting in it; its strings are the pack's, pack.<pack>.setting.<id>, .help, .choice.<choice id>. */
     int         enters = -1;  /**< A row that opens a page of its own (a pack's, from the Mods page): that page in Pages(); else -1. */
+    const char *pack_action = nullptr; /**< A pack's action a binding row on its page edits (pack:action, input::pack_actions), else nullptr. */
 };
+
+/** Whether a row binds keys: one of the game's actions (Row::action) or a pack's (Row::pack_action). */
+inline bool BindingRow(const Row &row) { return row.action != nullptr || row.pack_action != nullptr; }
 
 /**
  * One tab of the options screen and the rows it lists.
@@ -48,6 +52,12 @@ struct Page {
  * Every page of the options screen: the tabs in their order (TabCount of them), then the pages entered from their rows (each pack's).
  */
 std::span<const Page> Pages();
+
+/**
+ * Keeps Pages() as they are while the options screen is open, though packs' scripts bind and unbind actions meanwhile: made again
+ * once it closes.
+ */
+void HoldPages(bool held);
 
 /**
  * How many of Pages() are tabs: the first ones.
@@ -97,6 +107,12 @@ void ResetPage(const Page &page, platform::Config &config);
  * Binds an action to a single key or button name ("F", "Mouse2", "Gamepad:paddle2"), replacing its keys.
  */
 void SetBinding(platform::Config &config, std::string_view action, std::string_view key);
+
+/**
+ * Binds a pack's action to a single key or button name, replacing the pack's keys (config.json's input.pack_bindings); false, changing
+ * nothing, for a name that's no key or button a pack's action takes.
+ */
+bool SetPackBinding(platform::Config &config, std::string_view action, std::string_view key);
 
 /**
  * Starts the Calibrate HDR row's two steps, Peak Brightness then Paper White, or refuses when HDR isn't being sent.

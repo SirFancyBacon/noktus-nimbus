@@ -31,6 +31,7 @@
 #include "georama/tables.hpp"
 #include "gfx/gfx.hpp"
 #include "hooks/hooks.hpp"
+#include "input/pack_actions.hpp"
 #include "item/host.hpp"
 #include "langset.hpp"
 #include "localize/localize.hpp"
@@ -398,6 +399,14 @@ void ApplyConfigChange(const Config &before, const Config &after) {
     sound::Audio().SetSurround(after.surround, after.seven_one);
     sound::Audio().SetInterpolation(after.cubic_interpolation);
     InputApplyConfig(after);
+    if (after.pack_key_bindings != before.pack_key_bindings) {
+        input::pack_actions::SetPlayerBindings(after.pack_key_bindings);
+    }
+    // Which packs' keys the game's share, as the player rebinds the game's.
+    if (after.key_bindings != before.key_bindings || after.pad_bindings != before.pad_bindings ||
+        after.mouse_release_keys != before.mouse_release_keys) {
+        input::pack_actions::GameBindingsChanged();
+    }
     if (after.tick_rate != before.tick_rate) {
         ClockSetTickRate(after.tick_rate);
         render::NoktusTickRate(after.tick_rate);

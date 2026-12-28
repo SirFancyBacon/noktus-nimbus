@@ -359,14 +359,14 @@ int Pressed(std::uint16_t held, int mask, bool repeat) {
 
 void RunBindingCapture() {
     const Row *row = CurrentRow();
-    if (row == nullptr || row->action == nullptr) {
+    if (row == nullptr || !BindingRow(*row)) {
         g_screen.binding_row = -1;
         g_screen.binding_wait.clear();
         return;
     }
     if (!g_screen.binding_wait.empty()) {
         if (InputBindSourceHeld(g_screen.binding_wait)) {
-            g_screen.binding_prompt = InputBindingLabel(row->action);
+            g_screen.binding_prompt = RowValue(*row, ConfigGet());
             return;
         }
         g_screen.binding_wait.clear();
@@ -378,7 +378,8 @@ void RunBindingCapture() {
         ComMenuSePlay(MENU_SOUND_REFUSE);
         return;
     }
-    std::string key = InputTakeBindKey(InputActionTakesGamepad(row->action));
+    // A pack's action takes a gamepad's buttons as its keys do (input::pack_actions).
+    std::string key = InputTakeBindKey(row->pack_action != nullptr || InputActionTakesGamepad(row->action));
     if (key.empty()) {
         return;
     }
@@ -388,9 +389,16 @@ void RunBindingCapture() {
         return;
     }
     Config config = ConfigGet();
-    SetBinding(config, row->action, key);
+    if (row->pack_action != nullptr) {
+        if (!SetPackBinding(config, row->pack_action, key)) {
+            ComMenuSePlay(MENU_SOUND_REFUSE);
+            return;
+        }
+    } else {
+        SetBinding(config, row->action, key);
+    }
     Apply(config);
-    g_screen.binding_prompt = InputBindingLabel(row->action);
+    g_screen.binding_prompt = RowValue(*row, ConfigGet());
     g_screen.binding_wait = key;
     ComMenuSePlay(MENU_SOUND_CONFIRM);
 }
@@ -577,7 +585,7 @@ void RunMouse() {
                 if (x < kValueX) {
                     row.activate();
                 }
-            } else if (row.action != nullptr) {
+            } else if (BindingRow(row)) {
                 BeginBinding(over_row);
             } else if (x >= kValueX - 8) {
                 int value_center = (kValueX + kValueRight) / 2;
@@ -688,7 +696,7 @@ void RunKeys() {
         } else if ((actions & PAD_CROSS) != 0) {
             if (row->activate != nullptr) {
                 row->activate();
-            } else if (row->action != nullptr) {
+            } else if (BindingRow(*row)) {
                 BeginBinding(g_screen.row);
             } else {
                 Step(*row, 1, true);
@@ -973,6 +981,8 @@ int Open(int mode, int block_no, u_long128 *buffer) {
     ListResolutions();
     g_screen.step = OPTION_STEP_FADE_IN;
     g_screen.first_row.assign(Pages().size(), 0);
+    // The pages as they are now, for as long as the screen is open.
+    HoldPages(true);
     g_screen.cursor_x = kLabelX - 48.0f;
     g_screen.cursor_y = RowTop(0);
     g_screen.opened = ConfigGet();
@@ -1038,6 +1048,7 @@ int Run() {
                 CommonMenuMes2.SetBuff(g_screen.game_messages);
                 CommonMenuMes2.mes_made = -1;
                 g_screen.open = false;
+                HoldPages(false);
                 result = 1;
             }
 

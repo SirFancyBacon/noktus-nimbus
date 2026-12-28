@@ -576,6 +576,8 @@
     "options.mods.none.help": "\"Mods\"\nLos paquetes se activan y\ndesactivan en el lanzador.",
     "options.shortcuts.pack": "{square} Predeterm.\n{triangle} Deshacer\n{circle} Atrás",
     "options.mods.pack.help": "\"Mods\"\nAbre los ajustes de\neste paquete.",
-    "options.mods.pack_page.help": "\"Mods\"\nLos ajustes de este\npaquete, desde el\npróximo inicio.",
+    "options.mods.pack_page.help": "\"Mods\"\nLos ajustes de este\npaquete, desde el\npróximo inicio, y sus\nteclas, al momento.",
+    "options.mods.action.help": "\"Mods\"\nConfirma y pulsa una\ntecla o botón para\ncambiar esta acción.",
+    "options.mods.action.shared": "(compartida)",
     "options.mods.back": "{circle} Atrás"
 }

@@ -31,6 +31,7 @@
 #include "snd.hpp"
 #include "tests/platform_fixture.hpp"
 #include "tests/stub_game.hpp"
+#include "input/pack_actions.hpp"
 #include "ui/notices.hpp"
 #include "ui/script_hud.hpp"
 #include "userstatus.hpp"
@@ -956,6 +957,78 @@ TEST_F(ScriptCalls, APacksHudValuesAreItsOwnSetAllOrNone) {
     EXPECT_EQ(ui::script_hud::ValueCount("vals"), 0u);
     EXPECT_EQ(ui::script_hud::FindValue("vals:rats"), nullptr);
     EXPECT_NE(ui::script_hud::FindValue("valsx:rats"), nullptr);
+}
+
+TEST_F(ScriptCalls, APacksActionsAreItsOwnOffTheGamesKeys) {
+    input::pack_actions::Clear();
+    const struct Forget {
+        ~Forget() { input::pack_actions::Clear(); }
+    } forget;
+
+    game.in_play = false;
+    Run(R"(
+        local b = game.input.bind({id = "map", keys = {"f6", "gamepad:paddle3", "F6"}, label = "Open Map"})
+        print(b.id, #b.keys, b.keys[1], b.keys[2], b.context, b.player_chosen)
+        print(game.input.bind({id = "x", keys = {"E"}}))
+        print(game.input.bind({id = "x", keys = {"Gamepad:a"}}))
+        print(game.input.bind({id = "x", keys = {"Escape"}}))
+        print(game.input.bind({id = "x", keys = {}}))
+        print(game.input.bind({id = "x", keys = {"F7", "F8", "F9", "F10", "F11", "F12", "Mouse4", "Mouse5", "Insert"}}))
+        print(game.input.bind({id = "bad id!", keys = {"F7"}}))
+        print(game.input.bind({id = "other:x", keys = {"F7"}}))
+        print(game.input.bind({id = "x", keys = {"F7"}, context = "default"}).context)
+        print(game.input.bind({id = "keys:y", keys = {"F8"}, context = "menu"}).context)
+        local s = game.input.state({id = "map"}) print(s.id, s.context, s.active, s.down)
+        print(game.input.consume({id = "map"}).pressed)
+        print(game.input.state({id = "nothing"}))
+        local p = game.input.context_push({id = "menu"}) print(p.id, p.active, p.depth)
+        print(game.input.context_push({id = "default"}))
+        print(game.input.state({id = "map"}).active, game.input.state({id = "y"}).active)
+        local g = game.input.context_get() print(g.active, g.depth, g.stack[1].id, g.stack[1].owner, g.stack[1].token == p.token)
+        print(game.input.context_pop({token = "nope"}))
+        local q = game.input.context_pop({token = p.token}) print(q.id, q.active, q.depth)
+        local a = game.input.axis({axis = "left_x"}) print(a.axis, a.pad, a.value)
+        print(game.input.axis({axis = "up"}))
+        print(game.input.axis({axis = "left_y", pad = 2}))
+        print(game.input.unbind({id = "x"}).removed)
+        print(game.input.unbind({id = "x"}))
+        print(game.input.bind({id = "a_name_longer_than_a_row_takes", keys = {"F10"}}).id)
+    )",
+        "keys");
+    ASSERT_EQ(printed.size(), 25u);
+    EXPECT_EQ(printed[0], "keys:map\t2\tF6\tGamepad:paddle3\tdefault\tfalse") << "a key given twice is once";
+    EXPECT_EQ(printed[1],
+              "nil\tgame.input.bind: E is the game's square now (Options, Bindings); a pack's key can't be one the game uses, though the player may choose "
+              "it on the Mods page\tfailed");
+    EXPECT_TRUE(printed[2].starts_with("nil\tgame.input.bind: Gamepad:a is the game's cross now")) << printed[2];
+    const std::string keys = "nil\tgame.input.bind: keys is a list of 1 to 8 keys (SDL's names, as F or Left Shift), mouse buttons (Mouse1 to Mouse5) or "
+                             "gamepad buttons (Gamepad:a, Gamepad:lefttrigger...); not Escape";
+    EXPECT_EQ(printed[3], keys + ": Escape names no key, mouse button or gamepad button\tinvalid_argument");
+    EXPECT_EQ(printed[4], keys + "\tinvalid_argument");
+    EXPECT_EQ(printed[5], keys + "\tinvalid_argument") << "nine";
+    const std::string id = "nil\tgame.input.bind: id is one of this pack's names: 1 to 64 of letters, digits, _, . and -, or keys:<name>\tinvalid_argument";
+    EXPECT_EQ(printed[6], id);
+    EXPECT_EQ(printed[7], id) << "another pack's";
+    EXPECT_EQ(printed[8], "default");
+    EXPECT_EQ(printed[9], "keys:menu");
+    EXPECT_EQ(printed[10], "keys:map\tdefault\ttrue\tfalse");
+    EXPECT_EQ(printed[11], "false");
+    EXPECT_EQ(printed[12], "nil\tgame.input.state: this pack has no action called keys:nothing (input.bind)\tinvalid_argument");
+    EXPECT_EQ(printed[13], "keys:menu\tkeys:menu\t1");
+    EXPECT_EQ(printed[14], "nil\tgame.input.context_push: \"default\" is no pack's to push\tinvalid_argument");
+    EXPECT_EQ(printed[15], "false\ttrue");
+    EXPECT_EQ(printed[16], "keys:menu\t1\tkeys:menu\tkeys\ttrue");
+    EXPECT_EQ(printed[17], "nil\tgame.input.context_pop: token is one this pack's context_push gave, still on the stack\tinvalid_argument");
+    EXPECT_EQ(printed[18], "keys:menu\tdefault\t0");
+    EXPECT_EQ(printed[19], "left_x\t0\t0");
+    EXPECT_EQ(printed[20], "nil\tgame.input.axis: axis is left_x, left_y, right_x, right_y, left_trigger or right_trigger\tinvalid_argument");
+    EXPECT_EQ(printed[21], "nil\tgame.input.axis: pad is a whole number from 0 to 1\tinvalid_argument");
+    EXPECT_EQ(printed[22], "true");
+    EXPECT_EQ(printed[23], "nil\tgame.input.unbind: this pack has no action called keys:x (input.bind)\tinvalid_argument");
+    ASSERT_NE(input::pack_actions::Find("keys:map"), nullptr);
+    EXPECT_EQ(input::pack_actions::Find("keys:map")->label, "Open Map");
+    EXPECT_EQ(input::pack_actions::Find("keys:y")->label, "y") << "its name without a label";
+    EXPECT_EQ(input::pack_actions::Find("keys:a_name_longer_than_a_row_takes")->label, "a_name_longer_than_a_row") << "as long as a row takes";
 }
 
 TEST(ScriptNotices, OneShowsAtATimeCountingDownOnlyWhileShown) {

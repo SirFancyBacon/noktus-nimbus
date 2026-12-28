@@ -133,6 +133,16 @@ declare game: {
         notify: (request: {message: string, duration_frames: number?}) -> ({queued: true, duration_frames: number}?, string?, ErrorCode?),
         hud_set: (request: {values: {[string]: number | boolean | string}}) -> ({set: number}?, string?, ErrorCode?),
     },
+    input: {
+        bind: (request: {id: string, keys: {string}, context: string?, label: string?}) -> ({id: string, keys: {string}, context: string, player_chosen: boolean}?, string?, ErrorCode?),
+        unbind: (request: {id: string}) -> ({id: string, removed: true}?, string?, ErrorCode?),
+        state: (request: {id: string}) -> ({id: string, context: string, active: boolean, down: boolean}?, string?, ErrorCode?),
+        consume: (request: {id: string}) -> ({id: string, context: string, active: boolean, pressed: boolean}?, string?, ErrorCode?),
+        axis: (request: {axis: "left_x" | "left_y" | "right_x" | "right_y" | "left_trigger" | "right_trigger", pad: number?}) -> ({axis: string, pad: number, connected: boolean, value: number}?, string?, ErrorCode?),
+        context_push: (request: {id: string}) -> ({id: string, token: string, active: string, depth: number}?, string?, ErrorCode?),
+        context_pop: (request: {token: string}) -> ({id: string, active: string, depth: number}?, string?, ErrorCode?),
+        context_get: () -> ({active: string, depth: number, stack: {{id: string, token: string, owner: string}}}?, string?, ErrorCode?),
+    },
     render: {
         bar_register: (request: {id: string, label: string, current: number, max: number, boss: boolean?, color: {number}?, where: ("town" | "dungeon" | "both")?}) -> ({id: string, label: string, current: number, max: number, percent: number, status: "registered"}?, string?, ErrorCode?),
         bar_remove: (request: {id: string}) -> ({id: string, removed: true}?, string?, ErrorCode?),

@@ -186,7 +186,10 @@ Options, **Mods** (`noktus::packs::ReadSetting`, `options::Pages`):
 - Options' Mods page lists each loaded pack with settings by its name; with none, a row says so. Confirming a pack opens its
   own page: its name the heading where the tabs were, a row a setting. Reset Page there forgets that pack's choices only, and
   Circle goes back to the list (the owner's, 2026-12-23). The pack pages come after the tabs in `options::Pages()`
-  (`Page::parent`, `Row::enters`).
+  (`Page::parent`, `Row::enters`). A pack's actions its scripts bind (docs/SCRIPTING.md, `input.bind`) follow its settings there,
+  a row each the player rebinds as a Bindings row (`Row::pack_action`, saved as config.json's `input.pack_bindings`), and a pack
+  with actions and no settings is listed by its ID; Reset Page puts them back on the pack's own keys. The pages are made again as
+  the actions change (`input::pack_actions::Generation`).
 
 ## Conditions
 

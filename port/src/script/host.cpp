@@ -23,6 +23,7 @@
 
 #include "app/gameloop.hpp"
 #include "hooks/hooks.hpp"
+#include "input/pack_actions.hpp"
 #include "noktus/pack_manifest.hpp"
 #include "platform/datapacks.hpp"
 #include "platform/hitches.hpp"
@@ -1209,6 +1210,7 @@ struct Host::Impl {
         }
         // What it put on the HUD goes with it, as Jeffie's API takes a mod's away as it unloads.
         ui::script_hud::RemovePack(pack.id);
+        input::pack_actions::RemovePack(pack.id);
         for (const Subscription &subscription : pack.subscriptions) {
             Forget(subscription);
         }
@@ -1905,6 +1907,8 @@ std::unique_ptr<Host> &g_host = *new std::unique_ptr<Host>();
 
 void Load(PrintSink print, Limits limits) {
     g_host.reset();
+    // Nothing of the scripts before is left on the keys (their packs' actions and contexts).
+    input::pack_actions::Clear();
     const Clock::time_point                start = Clock::now();
     const std::vector<datapacks::PackFile> mains = datapacks::FindInEach("scripts/main.luau");
     const std::vector<Attachment>          attachments = ReadAttachments();
@@ -1989,6 +1993,9 @@ void Post(Event event, std::vector<Field> payload) {
 }
 
 void Deliver() {
+    // Packs' actions counted for the tick, before any handler reads them.
+    const quest::IGame *game = quest::Game();
+    input::pack_actions::Tick(game != nullptr && game->FreePlay());
     if (g_host) {
         g_host->Deliver();
     }

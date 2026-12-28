@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "input/pack_actions.hpp"
 #include "noktus/pack_manifest.hpp"
 #include "options/rows.hpp"
 #include "platform/config.hpp"
@@ -219,6 +220,49 @@ TEST_F(PackSettings, TheModsPageListsThePacksAndEachHasAPageOfItsSettings) {
     ASSERT_EQ(none->rows.size(), 1u);
     EXPECT_EQ(std::string_view(none->rows[0].key), "mods.none");
     EXPECT_EQ(options::TabCount(), static_cast<int>(options::Pages().size())) << "no packs, no pages of theirs";
+}
+
+TEST_F(PackSettings, APacksActionsAreRowsOnItsPageThePlayerRebinds) {
+    input::pack_actions::Clear();
+    const struct Forget {
+        ~Forget() { input::pack_actions::Clear(); }
+    } forget;
+    input::pack_actions::Bind("keyed:open_map", "keyed", "open_map", std::string(input::pack_actions::kDefaultContext), {*input::pack_actions::Parse("F6")});
+
+    // A pack with actions and no settings has a page too, its heading the pack's ID.
+    const auto pages = options::Pages();
+    const auto mods = std::ranges::find_if(pages, [](const options::Page &page) { return std::string_view(page.name) == "Mods"; });
+    ASSERT_NE(mods, pages.end());
+    ASSERT_EQ(mods->rows.size(), 1u);
+    EXPECT_EQ(std::string_view(mods->rows[0].label), "keyed");
+    const options::Page &page = pages[static_cast<std::size_t>(mods->rows[0].enters)];
+    EXPECT_EQ(std::string_view(page.name), "keyed");
+    ASSERT_EQ(page.rows.size(), 1u);
+    const options::Row &row = page.rows[0];
+    ASSERT_TRUE(options::BindingRow(row));
+    EXPECT_EQ(std::string_view(row.pack_action), "keyed:open_map");
+    EXPECT_EQ(std::string_view(row.label), "open map");
+    EXPECT_EQ(options::RowValue(row, ConfigGet()), "F6");
+
+    // Rebound by the player, on a key the game uses too: kept in config.json and shown as shared.
+    Config config = ConfigGet();
+    EXPECT_FALSE(options::SetPackBinding(config, "keyed:open_map", "Escape"));
+    ASSERT_TRUE(options::SetPackBinding(config, "keyed:open_map", "e"));
+    EXPECT_EQ(config.pack_key_bindings["keyed:open_map"], std::vector<std::string>{"E"});
+    input::pack_actions::SetPlayerBindings(config.pack_key_bindings);
+    EXPECT_EQ(options::RowValue(row, config), "E (shared)");
+    // A gamepad button replaces its buttons and keeps its keys, as the Bindings page keeps them apart.
+    Config pad = config;
+    ASSERT_TRUE(options::SetPackBinding(pad, "keyed:open_map", "Gamepad:x"));
+    EXPECT_EQ(pad.pack_key_bindings["keyed:open_map"], (std::vector<std::string>{"E", "Gamepad:x"}));
+    EXPECT_EQ(ConfigParse(ConfigSerialize(config)).pack_key_bindings, config.pack_key_bindings);
+    options::ResetPage(page, config);
+    EXPECT_TRUE(config.pack_key_bindings.empty()) << "back on the pack's own keys";
+
+    input::pack_actions::RemovePack("keyed");
+    EXPECT_EQ(std::string_view(std::ranges::find_if(options::Pages(), [](const options::Page &page) { return std::string_view(page.name) == "Mods"; })->rows[0].key),
+              "mods.none")
+        << "made again as its actions go";
 }
 
 } // namespace dc::test

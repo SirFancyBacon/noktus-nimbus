@@ -81,7 +81,7 @@ Calls are made as `game.<domain>.<name>(...)`, most with one table of named fiel
 named by their IDs, as documents name them: an item as `vanilla:bread` or a pack's own, a dungeon as
 `vanilla:divine_beast_cave`, a character as `toan` to `osmond`.
 
-Every call but `session.get`, `ui.notify`, `ui.hud_set`, the `render` calls, `weapons.get`, `characters.get`, `dungeons.get`, `save.slot_id`, `save.get`, `save.version` and the runtime's needs a save being played, in a town or a dungeon: as
+Every call but `session.get`, `ui.notify`, `ui.hud_set`, the `render` and `input` calls, `weapons.get`, `characters.get`, `dungeons.get`, `save.slot_id`, `save.get`, `save.version` and the runtime's needs a save being played, in a town or a dungeon: as
 the game starts (a main script's first run) and on the title it returns `nil, message, "phase_violation"` (the store calls count
 a save from the moment it loads: "State in saves"). A call that changes the save needs more: the
 player walking freely, with no menu, talk, event, fishing or game over in progress, as the game's own code partway through one
@@ -114,6 +114,12 @@ try again. Calls change the save as a quest's steps do, through the same code (d
 | `quests.start({id, stage})` | moves this pack's quest on from its first stage, to its second or `stage`: `{id, stage, status, idempotent}`, `idempotent` true where it had already left its first stage; fails (`"failed"`) for one at its last |
 | `quests.advance({id, objective, amount})` | adds `amount` (1 to 1,000,000,000, 1 if left out) to one of this pack's quest's numbers, `objective` (1 to 64 of `a-z`, `A-Z`, `0-9`, `_`, `.`, `-`; a number not yet set starts at 0, as the quest's own `add_var` does, and is saved with the quest), then every quest's rules apply: `{id, objective, progress, advanced, stage, status}`; fails for a quest at its last stage |
 | `ui.notify({message, duration_frames})` | shows the player a notice in the game's own message window (below): `message` 1 to 200 bytes of UTF-8, without control characters or braces; shown for `duration_frames` (1 to 3,600, 240 if left out), at least 180: `{queued = true, duration_frames}`, the time it's shown for (the one showing, queued again, keeps its own); fails (`"failed"`) while four are held, the one showing among them |
+| `input.bind({id, keys, context, label})` | binds one of this pack's actions (below): `id` 1 to 64 of letters, digits, `_`, `.` and `-` (or `<pack>:<name>`), `keys` a list of 1 to 8 keys (SDL's names, as config.json's `input.bindings` takes them: `F6`, `Left Shift`), mouse buttons (`Mouse1` to `Mouse5`) or gamepad buttons (`Gamepad:a`, `Gamepad:paddle3`, `Gamepad:lefttrigger`), not Escape; `context` one of the pack's names or `"default"`, the default; `label` 1 to 24 characters for the Mods page (its name, cut to 24, if left out). Binding the same `id` again replaces it: `{id, keys, context, player_chosen}`, `keys` those it's on now, the player's where they chose (`player_chosen`); fails (`"failed"`) for a key the game's own bindings use now, naming it, and past 32 actions a pack |
+| `input.unbind({id})` | removes one of this pack's actions: `{id, removed = true}` |
+| `input.state({id})` | `{id, context, active, down}`: whether its context is the active one, and one of its keys held while it is, in free play |
+| `input.consume({id})` | takes one press: `{id, context, active, pressed}`, `pressed` true once a press, then false until the next |
+| `input.axis({axis, pad})` | a stick or trigger of pad 0 (the default) or 1 as the game reads it: `axis` `left_x`, `left_y`, `right_x`, `right_y` (-1 to 1, x negative left, y negative up), `left_trigger`, `right_trigger` (0 or 1: the game reads L2 and R2 as buttons): `{axis, pad, connected, value}` |
+| `input.context_push({id})`, `input.context_pop({token})`, `input.context_get()` | the stack of packs' input contexts: push one of this pack's (not `"default"`), making it the active one, `{id, token, active, depth}`; pop it by its token wherever it stands, `{id, active, depth}`; read it, `{active, depth, stack = {{id, token, owner}, ...}}` oldest first. 64 in all, 16 a pack (`"failed"`) |
 | `render.bar_register({id, label, current, max, boss, color, where})` | shows one of this pack's bars on the HUD, or changes it where it's there already (below): `id` one of the pack's names (1 to 32 of `a-z`, `0-9` and `_`, or `<pack>:<name>`), `label` 1 to 24 characters, `max` above 0, `current` from 0 to `max`; `boss` (false if left out) draws it wide at the bottom; `color` `{r, g, b}`, 0 to 255, fills it (the weapon gauge's orange if left out); `where` `"town"`, `"dungeon"` or `"both"`, the default: `{id, label, current, max, percent, status = "registered"}`; fails (`"failed"`) with twelve bars and lines on the HUD, every pack's together, or another bar the boss bar |
 | `render.bar_remove({id})`, `render.layer_remove({id})` | takes one of this pack's bars or lines off: `{id, removed = true}` |
 | `render.layer_register({id, text, where})` | shows one of this pack's lines of text on the HUD, under its bars, or changes it: `text` 1 to 48 characters: `{id, text, status = "registered"}` |
@@ -158,6 +164,19 @@ an event or the game's message holds it back); its time counts down only while i
 one waiting, its time started again, and leaves the one showing as it is. A notice can be queued before play (a main script's first
 run): it shows once a town or a dungeon is played. Notices are the game's, not a save's: one queued and not yet shown is still shown
 after loading another save. Showing one leaves the game's random numbers as they are.
+
+A pack's actions are its own keys for its own things (a map, a quick spell). Each is listed under the pack on the Options' Mods page,
+where the player rebinds it as the Bindings page does (a key or mouse button replaces its keys and mouse buttons, a gamepad button its
+gamepad buttons, so each kind stays); that choice is kept in config.json
+(`input.pack_bindings`, docs/PC.md) and wins over the pack's keys, which are only its defaults. A pack's default can't be a key the
+game's own bindings use as it binds (the player's keys as they've set them, and those that give the cursor back), so a pack never makes E both use an item and do its own
+thing; the player may choose such a key on purpose, and the Mods page shows it "(shared)". The game still sees every key: an action
+takes nothing from it. Presses count only while the player walks freely in a town or a dungeon, as a quest's steps run (no menu, talk,
+event, name entry, fishing or game over); one made elsewhere is thrown away, and a key held as a menu closes is no press. They count
+from the window's own key-downs, so a tap shorter than a tick isn't lost; binding an action again as it was keeps a press not yet
+taken. The Mods page shows the actions bound as the Options screen opens. Only the actions of the active context count: the top of the
+context stack, or `"default"` with it empty; while another is on top, `state` says `down = false` and `consume` throws presses away. A
+pack's actions and contexts go with it if its scripts are suspended.
 
 A pack's bars and lines show in a column at the top left: in a dungeon under the status block, moving with it as it slides in and
 shakes, and in a town (an interior too) as high as that block's top, while the player walks. Bars come first, each its label in the
@@ -212,6 +231,10 @@ The names and shapes are Jeffie's API's (its `tools/modapi`), with these differe
 - **Notices:** `ui.notify` shows in a town's system message window too (his an overlay line outside a dungeon); no `icon` (the
   status badges, a pack's picture) and no `manager_open` (there's no mod manager in the game); at most four held, the one showing
   among them, a fifth refused (`"failed"`); braces refused (the game's text reads them as codes).
+- **Input:** `input.bind` takes a `label`, its keys are only defaults (the player rebinds them on the Mods page, and `player_chosen`
+  says so), and it refuses a key the game's bindings use (his binds any key but Escape); actions count only in free play (his in any
+  phase); `axis` reads the triggers as the buttons the game takes them as, 0 or 1 (his 0 to 1); `consume` can be made in any phase (his
+  the input phase). No `block_native` or `wheel_mode_set` yet: they'd change the game's own pad read and camera.
 - **The HUD:** `render.bar_register` and `layer_register` draw a bar as the HUD's own gauge and a line in the game's lettering, in a
   town too (his overlay lines outside a dungeon); a bar takes `color` and `where`, and its result no `text`; labels and lines are any
   UTF-8 without control characters or braces, counted in characters (his ASCII letters, digits and a few signs); ids 1 to 32 of

@@ -576,6 +576,8 @@
     "options.mods.none.help": "\"Mods\"\nPakete werden im Launcher\nein- und ausgeschaltet.",
     "options.shortcuts.pack": "{square} Standard\n{triangle} Verwerfen\n{circle} Zurück",
     "options.mods.pack.help": "\"Mods\"\nÖffnet die Einstellungen\ndieses Pakets.",
-    "options.mods.pack_page.help": "\"Mods\"\nDie Einstellungen dieses\nPakets, ab dem nächsten\nStart.",
+    "options.mods.pack_page.help": "\"Mods\"\nDie Einstellungen dieses\nPakets ab dem nächsten\nStart, seine Tasten\nsofort.",
+    "options.mods.action.help": "\"Mods\"\nBestätigen, dann eine\nTaste oder einen Knopf\nzum Neubelegen\ndrücken.",
+    "options.mods.action.shared": "(doppelt)",
     "options.mods.back": "{circle} Zurück"
 }

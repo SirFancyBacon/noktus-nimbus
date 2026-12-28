@@ -502,6 +502,20 @@ bool Apply(Config &config, std::string_view name, const Json &value) {
     if (name == "input.bindings") {
         return ApplyBindings(config, value);
     }
+    if (name == "input.pack_bindings") {
+        if (!value.is_object()) {
+            return false;
+        }
+        for (const auto &[action, keys] : value.items()) {
+            std::vector<std::string> names;
+            if (ReadList(keys, names)) {
+                config.pack_key_bindings[action] = std::move(names);
+            } else {
+                Ignore("input.pack_bindings." + action, keys);
+            }
+        }
+        return true;
+    }
     if (name.starts_with("packs.")) {
         // A pack's settings as the player chose them: each a switch's true or false, a choice's id or a number. What a setting can take is
         // the pack's to say, as its documents are read (datapacks::SettingsFor); a value of no such kind is left out.
@@ -1065,6 +1079,13 @@ std::string ConfigSerialize(const Config &config) {
     root["input"]["mouse_release"] = config.mouse_release_keys;
     root["input"]["vibration"] = options.vibration;
     root["input"]["bindings"] = std::move(bindings);
+    if (!config.pack_key_bindings.empty()) {
+        Json packs = Json::object();
+        for (const auto &[action, keys] : config.pack_key_bindings) {
+            packs[action] = keys;
+        }
+        root["input"]["pack_bindings"] = std::move(packs);
+    }
     root["discord"]["rich_presence"] = config.discord_rich_presence;
     return root.dump(4) + "\n";
 }

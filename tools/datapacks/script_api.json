@@ -297,6 +297,70 @@
       "takes": "(request: {values: {[string]: number | boolean | string}})"
     },
     {
+      "name": "input.bind",
+      "permission": "game.write",
+      "phase": "any",
+      "returns": "{id: string, keys: {string}, context: string, player_chosen: boolean}",
+      "summary": "Binds one of this pack's actions to 1 to 8 keys, mouse buttons or gamepad buttons, which the player may rebind on the Mods page.",
+      "takes": "(request: {id: string, keys: {string}, context: string?, label: string?})"
+    },
+    {
+      "name": "input.unbind",
+      "permission": "game.write",
+      "phase": "any",
+      "returns": "{id: string, removed: true}",
+      "summary": "Removes one of this pack's actions.",
+      "takes": "(request: {id: string})"
+    },
+    {
+      "name": "input.state",
+      "permission": "game.read",
+      "phase": "any",
+      "returns": "{id: string, context: string, active: boolean, down: boolean}",
+      "summary": "Whether one of this pack's actions is held, in free play with its context active.",
+      "takes": "(request: {id: string})"
+    },
+    {
+      "name": "input.consume",
+      "permission": "game.write",
+      "phase": "any",
+      "returns": "{id: string, context: string, active: boolean, pressed: boolean}",
+      "summary": "Takes one press of one of this pack's actions.",
+      "takes": "(request: {id: string})"
+    },
+    {
+      "name": "input.axis",
+      "permission": "game.read",
+      "phase": "any",
+      "returns": "{axis: string, pad: number, connected: boolean, value: number}",
+      "summary": "Reads a stick or trigger of a pad as the game sees it.",
+      "takes": "(request: {axis: \"left_x\" | \"left_y\" | \"right_x\" | \"right_y\" | \"left_trigger\" | \"right_trigger\", pad: number?})"
+    },
+    {
+      "name": "input.context_push",
+      "permission": "game.write",
+      "phase": "any",
+      "returns": "{id: string, token: string, active: string, depth: number}",
+      "summary": "Pushes one of this pack's input contexts, making it the active one: only actions in it count.",
+      "takes": "(request: {id: string})"
+    },
+    {
+      "name": "input.context_pop",
+      "permission": "game.write",
+      "phase": "any",
+      "returns": "{id: string, active: string, depth: number}",
+      "summary": "Pops one of this pack's input contexts by its token.",
+      "takes": "(request: {token: string})"
+    },
+    {
+      "name": "input.context_get",
+      "permission": "game.read",
+      "phase": "any",
+      "returns": "{active: string, depth: number, stack: {{id: string, token: string, owner: string}}}",
+      "summary": "Reads the active input context and the stack, oldest first.",
+      "takes": "()"
+    },
+    {
       "name": "render.bar_register",
       "permission": "game.write",
       "phase": "any",

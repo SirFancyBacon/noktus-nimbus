@@ -22,9 +22,12 @@
 
 #include "dun/gameloop.hpp"
 #include "enemies/floors.hpp"
+#include "gamepad.hpp"
+#include "input/pack_actions.hpp"
 #include "item/framework.hpp"
 #include "item/host.hpp"
 #include "itemdata.hpp"
+#include "platform/input.hpp"
 #include "quest/framework.hpp"
 #include "script/api.hpp"
 #include "shop/stock.hpp"
@@ -1660,6 +1663,293 @@ int UiHudSet(lua_State *thread) {
     return 1;
 }
 
+// An input action's or context's local name (1 to 64 of letters, digits, _, . and -, as Jeffie's API has them) or one qualified with the
+// pack's ID: the qualified name, or empty for anything else (another pack's among them).
+std::string InputName(std::string_view given, std::string_view pack) {
+    std::string_view local = given;
+    if (const std::size_t colon = given.find(':'); colon != std::string_view::npos) {
+        if (given.substr(0, colon) != pack) {
+            return {};
+        }
+        local = given.substr(colon + 1);
+    }
+    const auto plain = [](char c) { return std::isalnum(static_cast<unsigned char>(c)) != 0 || c == '_' || c == '.' || c == '-'; };
+    if (pack.empty() || local.empty() || local.size() > input::pack_actions::kMostLocalId || !std::ranges::all_of(local, plain)) {
+        return {};
+    }
+    return std::format("{}:{}", pack, local);
+}
+
+// A request's named field as one of this pack's input names, or empty (said in message).
+std::string InputNameField(lua_State *thread, const char *call, const char *field, std::string &message) {
+    const std::optional<std::string> given = StringField(thread, field);
+    std::string                      name = given ? InputName(*given, CallingPack(thread)) : std::string();
+    if (name.empty()) {
+        message = std::format("{}: {} is one of this pack's names: 1 to 64 of letters, digits, _, . and -, or {}:<name>", call, field, CallingPack(thread));
+    }
+    return name;
+}
+
+// The pack's action a request's id names, or none (said in message).
+const input::pack_actions::Action *OwnAction(lua_State *thread, const char *call, std::string &message) {
+    const std::string id = InputNameField(thread, call, "id", message);
+    if (id.empty()) {
+        return nullptr;
+    }
+    const input::pack_actions::Action *action = input::pack_actions::Find(id);
+    if (action == nullptr) {
+        message = std::format("{}: this pack has no action called {} (input.bind)", call, id);
+    }
+    return action;
+}
+
+void PushNames(lua_State *thread, const std::vector<input::pack_actions::Source> &sources) {
+    lua_createtable(thread, static_cast<int>(sources.size()), 0);
+    for (std::size_t i = 0; i < sources.size(); i++) {
+        lua_pushstring(thread, input::pack_actions::NameOf(sources[i]).c_str());
+        lua_rawseti(thread, -2, static_cast<int>(i) + 1);
+    }
+}
+
+int InputBind(lua_State *thread) {
+    constexpr const char  *kCall = "game.input.bind";
+    const std::string_view pack = CallingPack(thread);
+    std::string            message;
+    const std::string      id = InputNameField(thread, kCall, "id", message);
+    if (id.empty()) {
+        return Fail(thread, message, "invalid_argument");
+    }
+    std::string context(input::pack_actions::kDefaultContext);
+    if (HasField(thread, "context")) {
+        const std::optional<std::string> given = StringField(thread, "context");
+        if (given != input::pack_actions::kDefaultContext) {
+            context = InputNameField(thread, kCall, "context", message);
+            if (context.empty()) {
+                return Fail(thread, message + ", or \"default\"", "invalid_argument");
+            }
+        }
+    }
+    std::string label;
+    if (HasField(thread, "label")) {
+        const std::optional<std::string> given = HudText(thread, "label", input::pack_actions::kMostLabel);
+        if (!given) {
+            return Fail(thread,
+                        std::format("{}: label is 1 to {} characters of text, without control characters or braces", kCall, input::pack_actions::kMostLabel),
+                        "invalid_argument");
+        }
+        label = *given;
+    }
+    // Its keys: 1 to 8 names, each read as a source and checked against the game's own bindings as they are now.
+    const std::string                        wrong = std::format("{}: keys is a list of 1 to {} keys (SDL's names, as F or Left Shift), mouse buttons "
+                                                                 "(Mouse1 to Mouse5) or gamepad buttons (Gamepad:a, Gamepad:lefttrigger...); not Escape",
+                                                                 kCall, input::pack_actions::kMostKeys);
+    std::vector<input::pack_actions::Source> sources;
+    std::string                              bad;
+    lua_getfield(thread, 1, "keys");
+    const bool list = lua_istable(thread, -1);
+    const int  count = list ? static_cast<int>(lua_objlen(thread, -1)) : 0;
+    // A list too long is refused before any of it is read.
+    const int read = count <= static_cast<int>(input::pack_actions::kMostKeys) ? count : 0;
+    for (int i = 1; i <= read && bad.empty(); i++) {
+        lua_rawgeti(thread, -1, i);
+        if (lua_type(thread, -1) != LUA_TSTRING) {
+            bad = "a key that isn't a name";
+        } else {
+            std::size_t      size = 0;
+            const char      *text = lua_tolstring(thread, -1, &size);
+            std::string_view name(text, size);
+            if (const std::optional<input::pack_actions::Source> source = input::pack_actions::Parse(name); source && size <= 64) {
+                if (std::ranges::find(sources, *source) == sources.end()) {
+                    sources.push_back(*source);
+                }
+            } else {
+                bad = std::format("{} names no key, mouse button or gamepad button", name);
+            }
+        }
+        lua_pop(thread, 1);
+    }
+    lua_pop(thread, 1);
+    if (!list || count < 1 || count > static_cast<int>(input::pack_actions::kMostKeys) || !bad.empty()) {
+        return Fail(thread, bad.empty() ? wrong : std::format("{}: {}", wrong, bad), "invalid_argument");
+    }
+    for (const input::pack_actions::Source &source : sources) {
+        if (const std::string game = input::pack_actions::GameActionOn(source); !game.empty()) {
+            // Where the player sets it: the Bindings page, or config.json's keys that give the cursor back.
+            const std::string_view set = game == "mouse_release" ? "config.json, input.mouse_release" : "Options, Bindings";
+            return Fail(thread,
+                        std::format("{}: {} is the game's {} now ({}); a pack's key can't be one the game uses, though the player may "
+                                    "choose it on the Mods page",
+                                    kCall, input::pack_actions::NameOf(source), game, set),
+                        "failed");
+        }
+    }
+    // Without a label, its name, as long as the Mods page's row takes.
+    if (label.empty()) {
+        label = id.substr(pack.size() + 1, input::pack_actions::kMostLabel);
+    }
+    if (input::pack_actions::Bind(id, std::string(pack), std::move(label), context, std::move(sources)) == input::pack_actions::Bound::TooMany) {
+        return Fail(thread, std::format("{}: a pack has {} actions at most; unbind one first", kCall, input::pack_actions::kMostActions), "failed");
+    }
+    const input::pack_actions::Action *action = input::pack_actions::Find(id);
+    lua_createtable(thread, 0, 4);
+    SetString(thread, "id", id);
+    PushNames(thread, action->sources);
+    lua_setfield(thread, -2, "keys");
+    SetString(thread, "context", context);
+    SetBool(thread, "player_chosen", action->player);
+    return 1;
+}
+
+int InputUnbind(lua_State *thread) {
+    std::string                        message;
+    const input::pack_actions::Action *action = OwnAction(thread, "game.input.unbind", message);
+    if (action == nullptr) {
+        return Fail(thread, message, "invalid_argument");
+    }
+    const std::string id = action->id;
+    input::pack_actions::Unbind(id);
+    lua_createtable(thread, 0, 2);
+    SetString(thread, "id", id);
+    SetBool(thread, "removed", true);
+    return 1;
+}
+
+int InputState(lua_State *thread) {
+    std::string                        message;
+    const input::pack_actions::Action *action = OwnAction(thread, "game.input.state", message);
+    if (action == nullptr) {
+        return Fail(thread, message, "invalid_argument");
+    }
+    lua_createtable(thread, 0, 4);
+    SetString(thread, "id", action->id);
+    SetString(thread, "context", action->context);
+    SetBool(thread, "active", input::pack_actions::Active(action->context));
+    SetBool(thread, "down", action->held && input::pack_actions::Active(action->context));
+    return 1;
+}
+
+int InputConsume(lua_State *thread) {
+    std::string                        message;
+    const input::pack_actions::Action *action = OwnAction(thread, "game.input.consume", message);
+    if (action == nullptr) {
+        return Fail(thread, message, "invalid_argument");
+    }
+    const std::string id = action->id;
+    const std::string context = action->context;
+    const bool        pressed = input::pack_actions::Consume(id);
+    lua_createtable(thread, 0, 4);
+    SetString(thread, "id", id);
+    SetString(thread, "context", context);
+    SetBool(thread, "active", input::pack_actions::Active(context));
+    SetBool(thread, "pressed", pressed);
+    return 1;
+}
+
+int InputAxis(lua_State *thread) {
+    constexpr const char                     *kCall = "game.input.axis";
+    constexpr std::array<std::string_view, 6> kAxes = {"left_x", "left_y", "right_x", "right_y", "left_trigger", "right_trigger"};
+    const std::optional<std::string>          axis = StringField(thread, "axis");
+    const auto                                found = axis ? std::ranges::find(kAxes, *axis) : kAxes.end();
+    if (found == kAxes.end()) {
+        return Fail(thread, std::format("{}: axis is left_x, left_y, right_x, right_y, left_trigger or right_trigger", kCall), "invalid_argument");
+    }
+    std::string              message;
+    const std::optional<int> pad = WholeField(thread, kCall, "pad", 0, 1, 0, message);
+    if (!pad) {
+        return Fail(thread, message, "invalid_argument");
+    }
+    const InputPadState &state = InputGetPad(*pad);
+    // A stick as the game reads it, -1 to 1 from its byte about the centre; a trigger as the game sees it, the L2 or R2 button: 0 or 1.
+    const auto stick = [](std::uint8_t byte) {
+        const double off = static_cast<double>(byte) - kInputAxisCentre;
+        return std::clamp(off / (off < 0.0 ? kInputAxisCentre : 255.0 - kInputAxisCentre), -1.0, 1.0);
+    };
+    double value = 0.0;
+    switch (found - kAxes.begin()) {
+        case 0:
+            value = stick(state.left_x);
+            break;
+        case 1:
+            value = stick(state.left_y);
+            break;
+        case 2:
+            value = stick(state.right_x);
+            break;
+        case 3:
+            value = stick(state.right_y);
+            break;
+        case 4:
+            value = (state.buttons & game::PAD_L2) != 0 ? 1.0 : 0.0;
+            break;
+        default:
+            value = (state.buttons & game::PAD_R2) != 0 ? 1.0 : 0.0;
+            break;
+    }
+    lua_createtable(thread, 0, 4);
+    SetString(thread, "axis", *axis);
+    SetNumber(thread, "pad", *pad);
+    SetBool(thread, "connected", state.connected);
+    SetNumber(thread, "value", value);
+    return 1;
+}
+
+int InputContextPush(lua_State *thread) {
+    constexpr const char *kCall = "game.input.context_push";
+    std::string           message;
+    if (StringField(thread, "id") == input::pack_actions::kDefaultContext) {
+        return Fail(thread, std::format("{}: \"default\" is no pack's to push", kCall), "invalid_argument");
+    }
+    const std::string id = InputNameField(thread, kCall, "id", message);
+    if (id.empty()) {
+        return Fail(thread, message, "invalid_argument");
+    }
+    std::string token;
+    switch (input::pack_actions::Push(id, std::string(CallingPack(thread)), token)) {
+        case input::pack_actions::Pushed::Full:
+            return Fail(thread, std::format("{}: {} contexts are on the stack already, every pack's together", kCall, input::pack_actions::kMostContexts), "failed");
+        case input::pack_actions::Pushed::PackFull:
+            return Fail(thread, std::format("{}: a pack has {} contexts on the stack at most", kCall, input::pack_actions::kMostPackContexts), "failed");
+        case input::pack_actions::Pushed::Pushed:
+            break;
+    }
+    lua_createtable(thread, 0, 4);
+    SetString(thread, "id", id);
+    SetString(thread, "token", token);
+    SetString(thread, "active", input::pack_actions::ActiveContext());
+    SetNumber(thread, "depth", static_cast<double>(input::pack_actions::Stack().size()));
+    return 1;
+}
+
+int InputContextPop(lua_State *thread) {
+    const std::optional<std::string> token = StringField(thread, "token");
+    const std::string                id = token && !token->empty() && token->size() <= 128 ? input::pack_actions::Pop(*token, CallingPack(thread)) : std::string();
+    if (id.empty()) {
+        return Fail(thread, "game.input.context_pop: token is one this pack's context_push gave, still on the stack", "invalid_argument");
+    }
+    lua_createtable(thread, 0, 3);
+    SetString(thread, "id", id);
+    SetString(thread, "active", input::pack_actions::ActiveContext());
+    SetNumber(thread, "depth", static_cast<double>(input::pack_actions::Stack().size()));
+    return 1;
+}
+
+int InputContextGet(lua_State *thread) {
+    const auto &stack = input::pack_actions::Stack();
+    lua_createtable(thread, 0, 3);
+    SetString(thread, "active", input::pack_actions::ActiveContext());
+    SetNumber(thread, "depth", static_cast<double>(stack.size()));
+    lua_createtable(thread, static_cast<int>(stack.size()), 0);
+    for (std::size_t i = 0; i < stack.size(); i++) {
+        lua_createtable(thread, 0, 3);
+        SetString(thread, "id", stack[i].id);
+        SetString(thread, "token", stack[i].token);
+        SetString(thread, "owner", stack[i].owner);
+        lua_rawseti(thread, -2, static_cast<int>(i) + 1);
+    }
+    lua_setfield(thread, -2, "stack");
+    return 1;
+}
+
 constexpr std::string_view kLife =
     "{character: string, character_id: number, hp: number, max_hp: number, water: number, max_water: number, ailments: {" DC_AILMENT "}}";
 constexpr std::string_view kStatusRemove = "{status: " DC_AILMENT ", character: string, character_id: number, removed: boolean, active: false, ailments: {" DC_AILMENT "}}";
@@ -1734,6 +2024,14 @@ const std::array kCalls = {
     Call{.domain = "audio", .name = "se_play", .summary = "Plays one of the game's sound effects by its table number, 0 to 2,799, at its own volume or one of 0 to 127.", .takes = "(request: {se: number, volume: number?})", .returns = "{se: number}", .permission = Permission::Write, .function = AudioSePlay, .args = Args::Table, .fields = "se volume"},
     Call{.domain = "ui", .name = "notify", .summary = "Shows the player a notice in the game's message window: a dungeon's at the bottom right, a town's at the bottom.", .takes = "(request: {message: string, duration_frames: number?})", .returns = "{queued: true, duration_frames: number}", .phase = Phase::Any, .permission = Permission::Write, .function = UiNotify, .args = Args::Table, .fields = "message duration_frames"},
     Call{.domain = "ui", .name = "hud_set", .summary = "Sets this pack's named values, which its HUD scenes show ({\"script_value\": \"pack:name\"}).", .takes = "(request: {values: {[string]: number | boolean | string}})", .returns = "{set: number}", .phase = Phase::Any, .permission = Permission::Write, .function = UiHudSet, .args = Args::Table, .fields = "values"},
+    Call{.domain = "input", .name = "bind", .summary = "Binds one of this pack's actions to 1 to 8 keys, mouse buttons or gamepad buttons, which the player may rebind on the Mods page.", .takes = "(request: {id: string, keys: {string}, context: string?, label: string?})", .returns = "{id: string, keys: {string}, context: string, player_chosen: boolean}", .phase = Phase::Any, .permission = Permission::Write, .function = InputBind, .args = Args::Table, .fields = "id keys context label"},
+    Call{.domain = "input", .name = "unbind", .summary = "Removes one of this pack's actions.", .takes = "(request: {id: string})", .returns = "{id: string, removed: true}", .phase = Phase::Any, .permission = Permission::Write, .function = InputUnbind, .args = Args::Table, .fields = "id"},
+    Call{.domain = "input", .name = "state", .summary = "Whether one of this pack's actions is held, in free play with its context active.", .takes = "(request: {id: string})", .returns = "{id: string, context: string, active: boolean, down: boolean}", .phase = Phase::Any, .permission = Permission::Read, .function = InputState, .args = Args::Table, .fields = "id"},
+    Call{.domain = "input", .name = "consume", .summary = "Takes one press of one of this pack's actions.", .takes = "(request: {id: string})", .returns = "{id: string, context: string, active: boolean, pressed: boolean}", .phase = Phase::Any, .permission = Permission::Write, .function = InputConsume, .args = Args::Table, .fields = "id"},
+    Call{.domain = "input", .name = "axis", .summary = "Reads a stick or trigger of a pad as the game sees it.", .takes = "(request: {axis: \"left_x\" | \"left_y\" | \"right_x\" | \"right_y\" | \"left_trigger\" | \"right_trigger\", pad: number?})", .returns = "{axis: string, pad: number, connected: boolean, value: number}", .phase = Phase::Any, .permission = Permission::Read, .function = InputAxis, .args = Args::Table, .fields = "axis pad"},
+    Call{.domain = "input", .name = "context_push", .summary = "Pushes one of this pack's input contexts, making it the active one: only actions in it count.", .takes = "(request: {id: string})", .returns = "{id: string, token: string, active: string, depth: number}", .phase = Phase::Any, .permission = Permission::Write, .function = InputContextPush, .args = Args::Table, .fields = "id"},
+    Call{.domain = "input", .name = "context_pop", .summary = "Pops one of this pack's input contexts by its token.", .takes = "(request: {token: string})", .returns = "{id: string, active: string, depth: number}", .phase = Phase::Any, .permission = Permission::Write, .function = InputContextPop, .args = Args::Table, .fields = "token"},
+    Call{.domain = "input", .name = "context_get", .summary = "Reads the active input context and the stack, oldest first.", .takes = "()", .returns = "{active: string, depth: number, stack: {{id: string, token: string, owner: string}}}", .phase = Phase::Any, .permission = Permission::Read, .function = InputContextGet, .args = Args::None},
     Call{.domain = "render", .name = "bar_register", .summary = "Shows or changes one of this pack's bars on the HUD: under the status at the top left, or a boss bar at the bottom.", .takes = "(request: {id: string, label: string, current: number, max: number, boss: boolean?, color: {number}?, where: (\"town\" | \"dungeon\" | \"both\")?})", .returns = "{id: string, label: string, current: number, max: number, percent: number, status: \"registered\"}", .phase = Phase::Any, .permission = Permission::Write, .function = RenderBarRegister, .args = Args::Table, .fields = "id label current max boss color where"},
     Call{.domain = "render", .name = "bar_remove", .summary = "Takes one of this pack's bars off the HUD.", .takes = "(request: {id: string})", .returns = "{id: string, removed: true}", .phase = Phase::Any, .permission = Permission::Write, .function = RenderBarRemove, .args = Args::Table, .fields = "id"},
     Call{.domain = "render", .name = "layer_register", .summary = "Shows or changes one of this pack's lines of text on the HUD, under its bars at the top left.", .takes = "(request: {id: string, text: string, where: (\"town\" | \"dungeon\" | \"both\")?})", .returns = "{id: string, text: string, status: \"registered\"}", .phase = Phase::Any, .permission = Permission::Write, .function = RenderLayerRegister, .args = Args::Table, .fields = "id text where"},

@@ -100,7 +100,7 @@ void DrawSelection(int alpha) {
 
         std::string val_str;
         if (!ConfirmOnly(row)) {
-            val_str = (row.action != nullptr && g_screen.binding_row == g_screen.row)
+            val_str = (BindingRow(row) && g_screen.binding_row == g_screen.row)
                           ? g_screen.binding_prompt
                           : RowValue(row, config);
         }
@@ -123,8 +123,8 @@ void DrawSelection(int alpha) {
         int left_arrow_x = val_left - arrow_pad - arrow_w;
         int right_arrow_x = val_right + arrow_pad + arrow_w;
 
-        int b_left = (has_prev && row.action == nullptr && !ConfirmOnly(row)) ? left_arrow_x : (val_left - 14);
-        int b_right = (has_next && row.action == nullptr && !ConfirmOnly(row)) ? right_arrow_x : (val_right + 14);
+        int b_left = (has_prev && !BindingRow(row) && !ConfirmOnly(row)) ? left_arrow_x : (val_left - 14);
+        int b_right = (has_next && !BindingRow(row) && !ConfirmOnly(row)) ? right_arrow_x : (val_right + 14);
 
         int pad_x = 18;
         int box_left = b_left - pad_x;
@@ -212,7 +212,7 @@ void DrawRows(int alpha) {
 
         std::string val_str;
         if (!ConfirmOnly(row)) {
-            if (row.action != nullptr && g_screen.binding_row == r) {
+            if (BindingRow(row) && g_screen.binding_row == r) {
                 val_str = g_screen.binding_prompt;
             } else {
                 val_str = RowValue(row, config);
@@ -230,7 +230,7 @@ void DrawRows(int alpha) {
 
             val_lbl.Draw(val_center, y, alpha);
 
-            if (selected && row.action == nullptr && !ConfirmOnly(row)) {
+            if (selected && !BindingRow(row) && !ConfirmOnly(row)) {
                 int choice = RowGet(row, config);
                 int count = RowCount(row, config);
                 int arrow_pad = 12;
