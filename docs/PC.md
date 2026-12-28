@@ -2087,7 +2087,17 @@ a texture's memory. The log counts what packs have given as it doubles
 (`datapacks: N textures from packs so far, ...`). A few textures the game edits by their texels after
 loading are brought down to the game's size first: a language's translated picture, which wins over a
 pack's, the area cards, the dungeon name plates and three dungeon grounds made to tile; the painted
-menu captions are measured on a copy and drawn at the pack's detail. Packs are read at start-up, and
+menu captions are measured on a copy and drawn at the pack's detail.
+
+The digit sheets (`stayframe`, `perbrd`, `status`, `wepstatus`) are painted over as they load where no pack replaces them
+(`text/digit_sheets.cpp`): every digit set on them, with the `/`, `+`, `-` and brackets beside them, is drawn from Chronicle Digits
+(`tools/font/README.md`) into the sheet at 4 times its detail, or 8 where the UI draws more than 4 pixels to a texel (as the sheet
+loads; a fixed sheet such as `stayframe` keeps the detail it loaded at), or 2 with Pack Textures at Game Size. The cells painted are
+kept for the last few sheets painted, so a menu loading its sheet again only copies them in. Each set keeps the look the sheet paints it in, measured
+from the sheet as it loads: its outline's colour, its fill's colour row by row (the money rows' lit metal: three flat faces split on
+45-degree lines, each its own slope of colour, and a glint), its slant, its weight and the drop the big sets stand on, each glyph
+filling the box the painted one fills. The game draws the sheets as it always has, so every number it shows is the font's. A
+pack's picture of a sheet, at any detail, is used as it is (`PortDecodedTexture::from_pack`). Packs are read at start-up, and
 only the files a pack held then are found. Textures read from data set up without baking (the raw
 path) aren't replaced.
 `gameplay` writes the gameplay documents tracked in

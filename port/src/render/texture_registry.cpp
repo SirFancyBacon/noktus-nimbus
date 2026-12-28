@@ -768,6 +768,7 @@ bool PortLoadBakedTexture(std::string_view document, std::string_view name, unsi
             if (picture && pack_level(picture, out.width, out.height, true, out.scale, pack_rgba)) {
                 out.levels.push_back(std::move(pack_rgba));
                 replaced_above = true;
+                out.from_pack = true;
                 continue;
             }
             if (!have_game && !game_level(png_path, rgba, decoded_width, decoded_height)) {
@@ -786,6 +787,7 @@ bool PortLoadBakedTexture(std::string_view document, std::string_view name, unsi
         if (picture && pack_level(picture, level_width, level_height, false, same, rgba)) {
             out.levels.push_back(std::move(rgba));
             replaced_above = true;
+            out.from_pack = true;
             continue;
         }
         if (replaced_above) {

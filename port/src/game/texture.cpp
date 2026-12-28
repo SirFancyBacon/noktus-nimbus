@@ -31,6 +31,7 @@
 #include "render/texture_registry.hpp"
 #include "render/types.hpp"
 #include "text/caption_text.hpp"
+#include "text/digit_sheets.hpp"
 #include "texture.hpp"
 #include "tim2.hpp"
 #include "ui/dungeon_plates.hpp"
@@ -595,6 +596,7 @@ void Enter(CTextureManager &manager, EnterMode mode, int block, char *name, u_ch
         LocalizeTexture(name, decoded);
         ui::dungeon_plates::Prepare(name, decoded);
         caption::PreparePainted(name, decoded);
+        digits::Prepare(name, decoded);
         MakeGroundPeriodic(name, decoded);
         DumpTexture(name, decoded);
         if (baked) {
@@ -789,6 +791,7 @@ void EnterRawFixTextureZ(CTextureManager &manager, u_char *buffer) {
     if (PortDecodeTexture(1, width, height, levels.data(), 1, clut, 256, false, decoded)) {
         LocalizeTexture(name, decoded);
         caption::PreparePainted(name, decoded);
+        digits::Prepare(name, decoded);
         DumpTexture(name, decoded);
         tbp = PortCreateTexture(decoded, PortTextureOwner::Manager, &cbp);
     }
@@ -846,6 +849,7 @@ void CTextureManager::EnterFixTextureZ(u_char *buffer) {
     tex->block = 73;
     LocalizeTexture(name, decoded);
     caption::PreparePainted(name, decoded);
+    digits::Prepare(name, decoded);
     DumpTexture(name, decoded);
     const unsigned tbp = PortCreateTexture(decoded, PortTextureOwner::Manager, nullptr);
     tex->tex0 = SCE_GS_SET_TEX0(tbp, 10, SCE_GS_PSMCT32, 10, 8, 1, 0, 0, 0, 0, 0, 0);

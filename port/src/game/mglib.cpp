@@ -37,6 +37,7 @@
 #include "renderinfo.hpp"
 #include "script/host.hpp"
 #include "text/caption_text.hpp"
+#include "text/digit_sheets.hpp"
 #include "text/textwipe.hpp"
 #include "texture.hpp"
 #include "ui/framework/buttons.hpp"
@@ -554,6 +555,8 @@ void MGEndFrame() {
     g_old_vcount = static_cast<int>(ClockTickCount());
     app::GamePresentTickEnd();
     platform::HitchTickWorkBegins();
+    // The digit font loaded before anything is painted ahead: loading a font starts that painting over.
+    text::digits::Ready();
     text::caption::PaintButtonWordsAhead();
     ui::MakeButtonSurfacesAhead();
 

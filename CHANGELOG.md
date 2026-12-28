@@ -10,6 +10,10 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Added
 
+- Every number the game shows (the HUD's, the hit numbers, the floor plate, the menus' counts, money and weapon values) is drawn
+  from a smooth font of its own, Chronicle Digits, at the screen's detail, each set in its painted colours, outline and slant; the
+  money in its lit metal, the hit numbers on their drop.
+
 - High Detail Meshes: Norune's entrance gate is remade: timber posts and lintel, riveted iron collars with their fire cups, the low
   gate, and the village sign repainted at high resolution.
 - Mods: a pack can run Luau scripts. Its `scripts/main.luau` runs as the game starts, sandboxed, and can subscribe to events (the game

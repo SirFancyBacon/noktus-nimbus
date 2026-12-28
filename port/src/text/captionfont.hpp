@@ -183,6 +183,19 @@ bool LoadTitleFontMemory(const unsigned char *data, std::size_t size);
  */
 bool TitleFontLoaded();
 
+/** The digit font's slot (Chronicle Digits, which text::digits paints the game's digit sheets with). */
+constexpr int kDigitSlot = 4;
+
+/**
+ * Loads the digit font (ChronicleDigits-Regular.ttf) into kDigitSlot from size bytes at data (copied).
+ */
+bool LoadDigitFontMemory(const unsigned char *data, std::size_t size);
+
+/**
+ * Whether the digit font (kDigitSlot) is loaded.
+ */
+bool DigitFontLoaded();
+
 /**
  * How far the active font kerns right after left at em_px pixels to the em, in screen pixels (negative closes them
  * up), from its kerning table or GPOS pair kerning.

@@ -35,6 +35,22 @@ Copyright 2010, 2012 Adobe Systems Incorporated﻿
 ﻿license: SIL Open Font License (OFL)
 link: https://www.fontspace.com/source-sans-pro-font-f15035
 
+## ChronicleDigits-Regular.ttf
+
+Chronicle Digits, the game's digit font (`port/src/text/digit_sheets.cpp`), embedded in the executable. Its digits are Source Sans
+Pro Semibold's (copyright 2010, 2012 Adobe Systems Incorporated, with Reserved Font Name 'Source'), made one size and weight and
+placed by fitting them, drawn into the texels of the game's upright menu digits, to cover each texel as the painted fill does, every
+corner then rounded; 0, 1, 4 and 7 stay Source Sans's (the 4's stem narrower under its crossbar), and 2, 3, 5, 6, 8 and 9 are
+warped gently on a smooth grid toward the painted shapes. `/` and `+` are Source Sans's, and the brackets its square ones, as the
+painted ones are flat with rounded ends, each fitted to the painted glyph at the digits' scale, weight and rounding; the minus (on
+the hyphen too) is the plus's bar, the period centred on the baseline, and U+E000 a small round 0, an even rounded ring fitted to the
+HUD's painted one (the game draws a full-size 0 there). The digits are 700 units tall in a 1000-unit em, every glyph a digit's width.
+
+The game draws no number from the font directly: as each of the game's digit sheets loads, every painted digit set on it is painted
+over from the font in that set's own look (`docs/PC.md`, "Game data"). It is under the SIL Open Font License 1.1, whose text is in
+`ChronicleDigits-OFL.txt`. The font was made with fontTools, skia-pathops, Shapely, NumPy, SciPy and scikit-image by scripts kept
+outside the repository; the font is the only output that ships.
+
 ## ChronicleTitle-Bold.ttf
 
 Chronicle Title Bold, the title menu's font (`port/src/title/title_menu.cpp`), embedded in the executable as the status

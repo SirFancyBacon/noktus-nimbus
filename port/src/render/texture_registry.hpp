@@ -137,6 +137,8 @@ struct PortDecodedTexture {
     std::shared_ptr<const PortSurfaceMaps> surface_maps;
     /** Its first level's path without its extension, as packs name pictures (render::IsPathPicture): empty where it has none. */
     std::string                       picture;
+    /** A pack's picture stands in for one of its levels: what the port paints into the game's own pictures leaves it as the pack has it. */
+    bool                              from_pack = false;
 };
 
 /**

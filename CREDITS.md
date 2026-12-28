@@ -465,6 +465,8 @@ SOFTWARE.
 - **Chronicle Title Bold**, built into the game and beside it in `assets/fonts`: its lower case, digits and punctuation are Albert Sans 1.025,
   copyright 2021 The Albert Sans Project Authors (https://github.com/usted/Albert-Sans), under the SIL Open Font License 1.1, whose text is in
   `assets/fonts/ChronicleTitle-OFL.txt` and under Source Sans 3 above.
+- **Chronicle Digits**, built into the game for its numbers: its glyphs are Source Sans Pro Semibold's, copyright 2010, 2012 Adobe Systems
+  Incorporated, with Reserved Font Name 'Source', under the SIL Open Font License 1.1, whose text is under Source Sans 3 above.
 - **Source Sans Pro Semibold**, built into the game for its captions: copyright 2010, 2012 Adobe Systems Incorporated, with Reserved Font Name
   'Source', under the SIL Open Font License 1.1, whose text is under Source Sans 3 above.
 

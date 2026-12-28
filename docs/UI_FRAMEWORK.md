@@ -163,7 +163,7 @@ Each move is its own pull request and follows the same steps.
 
 ### Fonts
 
-`port/src/text/captionfont.{hpp,cpp}` and `port/src/text/caption_text.{hpp,cpp}` keep four TrueType font
+`port/src/text/captionfont.{hpp,cpp}` and `port/src/text/caption_text.{hpp,cpp}` keep five TrueType font
 slots, switched with `capfont::UseFontSlot`:
 
 | Slot | Font | `ui::FontWeight` | Draws |
@@ -172,6 +172,7 @@ slots, switched with `capfont::UseFontSlot`:
 | 1 | `ChronicleSharp-Regular.ttf` (`lang/font_thin.ttf`) | `Thin` | the weapon menu's buttons, area cards, the floor select's boss names |
 | 2 | `SourceSansProSemibold.ttf` (embedded, or `lang/`) | `Status` | the weapon status abbreviations and numbers the port draws |
 | 3 | `ChronicleTitle-Bold.ttf` (embedded) | `Title` | the title menu's rows, in Chronicle Title Bold (Regular, to come, is PUSH START BUTTON's): retail's painted capitals fitted into the font, the letters the painting lacks built by its rules, spaced by the usual method for capitals (`tools/font/README.md`) |
+| 4 | `ChronicleDigits-Regular.ttf` (embedded, `capfont::kDigitSlot`) | none | the game's digit sheets, painted from it as they load (`text/digit_sheets.cpp`) |
 
 `tools/font/README.md` has each font's origin and licence.
 

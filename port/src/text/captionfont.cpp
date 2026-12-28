@@ -60,7 +60,7 @@ struct Atlas {
     std::set<std::string>                     painted_missing; // ones that could not be made
 };
 
-constexpr int kSlotCount = 4;
+constexpr int kSlotCount = 5;
 
 std::array<Font, kSlotCount> g_fonts;
 int                          g_variant = 0;
@@ -576,6 +576,18 @@ bool LoadTitleFontMemory(const unsigned char *data, std::size_t size) {
 
 bool TitleFontLoaded() {
     return g_fonts[3].loaded;
+}
+
+bool LoadDigitFontMemory(const unsigned char *data, std::size_t size) {
+    if (data == nullptr || size == 0) {
+        return false;
+    }
+    const std::span<const unsigned char> source(data, size);
+    return InitFontSlotFromBytes(kDigitSlot, std::vector<unsigned char>(source.begin(), source.end()));
+}
+
+bool DigitFontLoaded() {
+    return g_fonts[kDigitSlot].loaded;
 }
 
 float KernPixels(char32_t left, char32_t right, int em_px) {
