@@ -42,7 +42,9 @@
 #include "quest/framework.hpp"
 #include "quest/quests.hpp"
 #include "runscript.hpp"
+#include "save/save_slots.hpp"
 #include "savedata.hpp"
+#include "snd.hpp"
 #include "stockitem.hpp"
 #include "text/gametext.hpp"
 
@@ -404,6 +406,16 @@ public:
         }
         return true;
     }
+
+    bool PlaySound(int effect, int volume) override {
+        if (!SndSePlayable(effect)) {
+            return false;
+        }
+        SndSePlay(effect, std::clamp(volume, -1, 127), 0);
+        return true;
+    }
+
+    [[nodiscard]] int SaveSlot() const override { return save::SlotInPlay(); }
 
     [[nodiscard]] Switch SwitchRefusal(int character) const override {
         return SaveData != nullptr ? dungeon::SwitchRefusal(character) : Switch::NotInDungeon;

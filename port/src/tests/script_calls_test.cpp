@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -14,6 +15,7 @@
 #include "dngstatusdata.hpp"
 #include "dun/gameloop.hpp"
 #include "dungeon/party.hpp"
+#include "enemies/floors.hpp"
 #include "item/framework.hpp"
 #include "item/host.hpp"
 #include "itemdata.hpp"
@@ -24,6 +26,8 @@
 #include "savedata.hpp"
 #include "script/api.hpp"
 #include "script/host.hpp"
+#include "shop/stock.hpp"
+#include "snd.hpp"
 #include "tests/platform_fixture.hpp"
 #include "tests/stub_game.hpp"
 #include "userstatus.hpp"
@@ -65,11 +69,11 @@ protected:
         platform::mod_report::Clear();
     }
 
-    // Runs source as a pack's main script; the lines it prints are kept.
-    void Run(std::string_view source) {
+    // Runs source as a pack's main script, the pack named name or one of its own; the lines it prints are kept.
+    void Run(std::string_view source, std::string name = {}) {
         printed.clear();
         static int        packs = 0;
-        const std::string pack = std::format("p{}", packs++);
+        const std::string pack = name.empty() ? std::format("p{}", packs++) : std::move(name);
         ASSERT_TRUE(host.AddPack(pack, std::format("{}/scripts/main.luau", pack), source, pack)) << platform::mod_report::Entries().back().message;
     }
 };
@@ -567,6 +571,182 @@ TEST(ScriptCallsSave, TheSavesAilmentsAreCuredAndAChangeRefusedAsTheGameDoes) {
     status.party_size = 6;
     game::BtActStatus.ground_kind = 10;
     EXPECT_EQ(real.SwitchRefusal(1), quest::Switch::OsmondGround);
+}
+
+TEST_F(ScriptCalls, AShopsGoodsAreReadAsItsDocumentsLeaveThem) {
+    shop::LoadStock();
+    const shop::Stock *gaffer = shop::Find("vanilla:gaffer");
+    ASSERT_NE(gaffer, nullptr);
+    const std::vector<shop::Good> goods = shop::OnSale(*gaffer);
+    ASSERT_FALSE(goods.empty());
+    const std::optional<shop::Prices> own = shop::ItemPrices(goods[0].item);
+    ASSERT_TRUE(own.has_value());
+    Run(R"(
+        local s = game.shops.get({id = "vanilla:gaffer"}) print(s.id, s.shop_no, s.keeper, s.currency, s.item_count, #s.items)
+        local first = s.items[1] print(first.slot, first.id, first.buy_price, first.sell_price)
+        print(game.shops.get({shop_no = 13}).id)
+        print(game.shops.get({}))
+        print(game.shops.get({id = "vanilla:gaffer", shop_no = 0}))
+        print(game.shops.get({id = "vanilla:nobody"}))
+        print(game.shops.get({shop_no = 18}))
+    )");
+    ASSERT_EQ(printed.size(), 7u);
+    EXPECT_EQ(printed[0], std::format("vanilla:gaffer\t0\t{}\tgilda\t{}\t{}", gaffer->keeper, goods.size(), goods.size()));
+    EXPECT_EQ(printed[1], std::format("0\t{}\t{}\t{}", item::Find(goods[0].item)->id, goods[0].price >= 0 ? goods[0].price : own->buy, own->sell));
+    EXPECT_EQ(printed[2], "vanilla:gaffer_early");
+    EXPECT_EQ(printed[3], "nil\tgame.shops.get takes exactly one of id or shop_no\tinvalid_argument");
+    EXPECT_EQ(printed[4], "nil\tgame.shops.get takes exactly one of id or shop_no\tinvalid_argument");
+    EXPECT_EQ(printed[5], "nil\tgame.shops.get: id is a shop's ID, as vanilla:gaffer\tinvalid_argument");
+    EXPECT_EQ(printed[6], "nil\tgame.shops.get: shop_no is a whole number from 0 to 17\tinvalid_argument");
+}
+
+TEST_F(ScriptCalls, ADungeonIsReadByID) {
+    enemies::LoadFloors();
+    game.deepest[1] = 4;
+    game.deepest[2] = -1;
+    game.deepest[5] = 25; // the final battle's list
+    Run(R"(
+        local d = game.dungeons.get({id = "vanilla:wise_owl_forest"}) print(d.id, d.native_id, d.floor_count, d.deepest_floor_reached, d.started)
+        local s = game.dungeons.get({id = "vanilla:shipwreck"}) print(s.native_id, s.deepest_floor_reached, s.started)
+        print(game.dungeons.get({id = "wise_owl_forest"}))
+        local g = game.dungeons.get({id = "vanilla:gallery_of_time"}) print(g.floor_count, g.deepest_floor_reached)
+    )");
+    ASSERT_EQ(printed.size(), 4u);
+    EXPECT_EQ(printed[3], "25\t25") << "the final battle's list counts as the last floor, as the floor select counts it";
+    EXPECT_EQ(printed[0], std::format("vanilla:wise_owl_forest\t1\t{}\t5\ttrue", enemies::FloorCount(1))) << "floors counted from 1, as the floor select";
+    EXPECT_EQ(printed[1], "2\tnil\tfalse") << "never entered";
+    EXPECT_EQ(printed[2], "nil\tgame.dungeons.get: id is a dungeon's ID, as vanilla:divine_beast_cave\tinvalid_argument");
+    EXPECT_GT(enemies::FloorCount(1), 0);
+
+    Run(R"(
+        local counts = {}
+        for _, id in {"vanilla:divine_beast_cave", "vanilla:wise_owl_forest", "vanilla:shipwreck", "vanilla:sun_and_moon_temple", "vanilla:moon_sea", "vanilla:gallery_of_time", "vanilla:demon_shaft"} do
+            table.insert(counts, game.dungeons.get({id = id}).floor_count)
+        end
+        print(table.concat(counts, " "))
+    )");
+    ASSERT_EQ(printed.size(), 1u);
+    EXPECT_EQ(printed[0], "15 17 18 18 15 25 100") << "as each floor select shows them, the Gallery of Time's final battle not among them";
+
+    game.in_play = false;
+    Run(R"(local d = game.dungeons.get({id = "vanilla:wise_owl_forest"}) print(d.native_id, d.deepest_floor_reached, d.started))");
+    ASSERT_EQ(printed.size(), 1u);
+    EXPECT_EQ(printed[0], "1\tnil\tnil");
+}
+
+TEST_F(ScriptCalls, TheNumberedSaveBeingPlayed) {
+    game.slot = 3;
+    Run("print(game.save.slot_id().slot_id)");
+    EXPECT_EQ(printed, std::vector<std::string>{"3"});
+    game.slot = 0;
+    Run("print(game.save.slot_id().slot_id)");
+    EXPECT_EQ(printed, std::vector<std::string>{"nil"}) << "a new game, or the autosave";
+    game.slot = 3;
+    game.in_play = false;
+    Run("print(game.save.slot_id().slot_id)");
+    EXPECT_EQ(printed, std::vector<std::string>{"nil"}) << "the title";
+}
+
+TEST_F(ScriptCalls, APacksQuestsAreReadStartedAndAdvancedOnTheirStagesAndNumbers) {
+    quest::Clear();
+
+    const struct Forget {
+        ~Forget() { quest::Clear(); }
+    } forget;
+
+    quest::Register(quest::Builder("q1:errand").Stages({"hidden", "asked", "done"}).Advance("asked", quest::VarAtLeast("found", 3), "done").Build());
+    quest::Register(quest::Builder("q1:other").Stages({"start", "middle", "end"}).Build());
+    quest::Register(quest::Builder("q1:single").Stages({"only"}).Build());
+    quest::Register(quest::Builder("other:theirs").Stages({"a", "b"}).Build());
+    quest::Register(quest::Builder("mayor_x").Stages({"a", "b"}).Build());
+    Run(R"(
+        local all = game.quests.get() print(#all.quests, all.quests[1].id, all.quests[1].status, all.quests[1].stages[3], all.quests[2].id)
+        local theirs = game.quests.get({id = "other:theirs"}) print(theirs.id, theirs.stage, theirs.status)
+        print(game.quests.get({id = "nobody:quest"}))
+        print(game.quests.advance({id = "other:theirs", objective = "x"}))
+        print(game.quests.start({id = "mayor_x"}))
+        local s = game.quests.start({id = "q1:errand"}) print(s.id, s.stage, s.status, s.idempotent)
+        print(game.quests.start({id = "q1:errand"}).idempotent)
+        local a = game.quests.advance({id = "q1:errand", objective = "found", amount = 2}) print(a.progress, a.advanced, a.stage, a.status)
+        local b = game.quests.advance({id = "q1:errand", objective = "found"}) print(b.progress, b.advanced, b.stage, b.status)
+        print(game.quests.get({id = "q1:errand"}).vars.found)
+        print(game.quests.advance({id = "q1:errand", objective = "found"}))
+        print(game.quests.start({id = "q1:errand"}))
+        print(game.quests.start({id = "q1:other", stage = "start"}))
+        print(game.quests.start({id = "q1:other", stage = "end"}).status)
+        print(game.quests.start({id = "q1:single"}))
+        print(game.quests.advance({id = "q1:other", objective = "bad name!"}))
+        print(game.quests.advance({id = "q1:other", objective = "n", amount = 0}))
+        print(game.quests.start({id = "q1:missing"}))
+    )",
+        "q1");
+    ASSERT_EQ(printed.size(), 18u);
+    EXPECT_EQ(printed[0], "3\tq1:errand\tregistered\tdone\tq1:other") << "this pack's own, in the order registered";
+    EXPECT_EQ(printed[1], "other:theirs\ta\tregistered") << "any quest may be read";
+    EXPECT_EQ(printed[2], "nil\tgame.quests.get: id is a quest's ID, as mypack:lost_ring\tinvalid_argument");
+    EXPECT_EQ(printed[3], "nil\tgame.quests.advance: other:theirs isn't this pack's quest; a pack changes only its own, q1:...\tinvalid_argument");
+    EXPECT_EQ(printed[4], "nil\tgame.quests.start: mayor_x isn't this pack's quest; a pack changes only its own, q1:...\tinvalid_argument");
+    EXPECT_EQ(printed[5], "q1:errand\tasked\tactive\tfalse");
+    EXPECT_EQ(printed[6], "true");
+    EXPECT_EQ(printed[7], "2\t2\tasked\tactive");
+    EXPECT_EQ(printed[8], "3\t1\tdone\tcompleted") << "the quest's rule applies at once";
+    EXPECT_EQ(printed[9], "3");
+    EXPECT_EQ(printed[10], "nil\tgame.quests.advance: q1:errand is completed\tfailed");
+    EXPECT_EQ(printed[11], "nil\tgame.quests.start: q1:errand is completed\tfailed");
+    EXPECT_EQ(printed[12], "nil\tgame.quests.start: stage is one of q1:other's stages after its first\tinvalid_argument");
+    EXPECT_EQ(printed[13], "completed") << "started straight to its last stage";
+    EXPECT_EQ(printed[14], "nil\tgame.quests.start: q1:single has one stage; there's nothing to start\tfailed");
+    EXPECT_EQ(printed[15], "nil\tgame.quests.advance: objective is one of the quest's numbers, 1 to 64 of a-z, A-Z, 0-9, _, . and -\tinvalid_argument");
+    EXPECT_EQ(printed[16], "nil\tgame.quests.advance: amount is a whole number from 1 to 1000000000\tinvalid_argument");
+    EXPECT_EQ(printed[17], "nil\tgame.quests.start: q1:missing isn't registered (no such quest document loaded)\tfailed");
+    EXPECT_EQ(quest::FindProgress("other:theirs")->stage, "a");
+
+    game.free_play = false;
+    Run(R"(
+        print(game.quests.advance({id = "q1:other", objective = "n"}))
+        print(#game.quests.get().quests)
+    )",
+        "q1");
+    ASSERT_EQ(printed.size(), 2u);
+    EXPECT_TRUE(printed[0].ends_with("phase_violation"));
+    EXPECT_EQ(printed[1], "3");
+}
+
+TEST_F(ScriptCalls, AGameSoundIsPlayedByItsTableNumber) {
+    game.free_play = false;
+    game.silent = {3};
+    Run(R"(
+        print(game.audio.se_play({se = 20}).se)
+        print(game.audio.se_play({se = 5, volume = 64}).se)
+        print(game.audio.se_play({se = 2800}))
+        print(game.audio.se_play({se = 1, volume = 200}))
+        print(game.audio.se_play({se = 3}))
+    )");
+    ASSERT_EQ(printed.size(), 5u);
+    EXPECT_EQ(printed[4], "nil\tgame.audio.se_play: 3 is no sound here (an empty row of the table, or past the end of this area's, chapter's or voices' own)\tfailed");
+    EXPECT_EQ(printed[0], "20") << "in a menu too";
+    EXPECT_EQ(printed[1], "5");
+    EXPECT_EQ(printed[2], "nil\tgame.audio.se_play: se is a whole number from 0 to 2799\tinvalid_argument");
+    EXPECT_EQ(printed[3], "nil\tgame.audio.se_play: volume is a whole number from 0 to 127\tinvalid_argument");
+    EXPECT_EQ(game.sounds, (std::vector<std::pair<int, int>>{
+                               {20, -1},
+                               {5,  64}
+    }));
+
+    game.in_play = false;
+    Run("print(game.audio.se_play({se = 20}))");
+    ASSERT_EQ(printed.size(), 1u);
+    EXPECT_TRUE(printed[0].ends_with("phase_violation"));
+}
+
+// The sound tables' rows a script's number may name (SndSePlayable): the game's table's own, an empty row not, and none past the end
+// of the area's table (the first area's, geo, whose 199 rows end in its -128 row, picked before any area is set).
+TEST(ScriptCallsSound, OnlyANumberNamingASoundHereIsPlayed) {
+    EXPECT_TRUE(game::SndSePlayable(0));
+    EXPECT_FALSE(game::SndSePlayable(3)) << "an empty row";
+    EXPECT_FALSE(game::SndSePlayable(299)) << "past geo's end (or, with no area's table picked, an empty row of the game's)";
+    EXPECT_FALSE(game::SndSePlayable(-1));
+    EXPECT_FALSE(game::SndSePlayable(2800));
 }
 
 // The save's own game (quest/host.cpp): a weapon given as a treasure box gives it, and a copy set within retail's caps.

@@ -225,6 +225,62 @@
       "takes": "(request: {slot: number, value: number})"
     },
     {
+      "name": "shops.get",
+      "permission": "game.read",
+      "phase": "play",
+      "returns": "{id: string, shop_no: number, keeper: string, currency: \"gilda\", item_count: number, items: {{slot: number, id: string, buy_price: number, sell_price: number}}}",
+      "summary": "A shop's goods as its documents leave them now, by ID or number, with what each costs and fetches.",
+      "takes": "(query: {id: string?, shop_no: number?})"
+    },
+    {
+      "name": "dungeons.get",
+      "permission": "game.read",
+      "phase": "any",
+      "returns": "{id: string, native_id: number, floor_count: number, deepest_floor_reached: number?, started: boolean?}",
+      "summary": "A dungeon by ID: its number and floors, and with a save being played the deepest floor reached.",
+      "takes": "(query: {id: string})"
+    },
+    {
+      "name": "save.slot_id",
+      "permission": "game.read",
+      "phase": "any",
+      "returns": "{slot_id: number?}",
+      "summary": "The numbered save being played, 1 up; nil for a new game, or the autosave until saved to a numbered save.",
+      "takes": "()"
+    },
+    {
+      "name": "quests.get",
+      "permission": "game.read",
+      "phase": "play",
+      "returns": "{id: string, stage: string, status: \"registered\" | \"active\" | \"completed\", stages: {string}, vars: {[string]: number}} | {quests: {{id: string, stage: string, status: \"registered\" | \"active\" | \"completed\", stages: {string}, vars: {[string]: number}}}}",
+      "summary": "A quest by ID, or this pack's own: its stage, stages, status and numbers.",
+      "takes": "(query: {id: string}?)"
+    },
+    {
+      "name": "quests.start",
+      "permission": "game.write",
+      "phase": "free",
+      "returns": "{id: string, stage: string, status: \"registered\" | \"active\" | \"completed\", idempotent: boolean}",
+      "summary": "Moves this pack's quest on from its first stage, to its second or the stage given.",
+      "takes": "(request: {id: string, stage: string?})"
+    },
+    {
+      "name": "quests.advance",
+      "permission": "game.write",
+      "phase": "free",
+      "returns": "{id: string, objective: string, progress: number, advanced: number, stage: string, status: \"registered\" | \"active\" | \"completed\"}",
+      "summary": "Adds 1 to 1,000,000,000 (1 if left out) to one of this pack's quest's numbers, then its rules apply.",
+      "takes": "(request: {id: string, objective: string, amount: number?})"
+    },
+    {
+      "name": "audio.se_play",
+      "permission": "game.write",
+      "phase": "play",
+      "returns": "{se: number}",
+      "summary": "Plays one of the game's sound effects by its table number, 0 to 2,799, at its own volume or one of 0 to 127.",
+      "takes": "(request: {se: number, volume: number?})"
+    },
+    {
       "name": "weapons.get",
       "permission": "game.read",
       "phase": "any",

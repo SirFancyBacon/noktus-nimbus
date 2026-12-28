@@ -116,6 +116,9 @@ enum class Switch : std::uint8_t {
     KnockedOut,     /**< That one has no life. */
 };
 
+// The game's sound effects' table (GetSeInfo): numbers 0 to 2,799, those of 100 up the area's, the characters' and the voices' own.
+inline constexpr int kSoundEffects = 2800;
+
 // A character's weapon slots (CUserStatus's chara_weapons): ten held, an eleventh the overflow the game makes them throw one away from.
 inline constexpr int kWeaponSlots = 10;
 
@@ -314,6 +317,22 @@ public:
         (void) character;
         (void) pack;
     }
+
+    /**
+     * Plays one of the game's sound effects by its table number (0 to kSoundEffects - 1), at volume (0 to 127; -1 the table's own), as
+     * the game's own code plays one (SndSePlay). False, playing nothing, where the number names no sound here (an empty row, a number
+     * past the end of the area's, the chapter's or the voices' table).
+     */
+    virtual bool PlaySound(int effect, int volume) {
+        (void) effect;
+        (void) volume;
+        return false;
+    }
+
+    /**
+     * The save being played as the player numbers saves, 1 up; 0 for none (a new game, the autosave until saved to a numbered save).
+     */
+    virtual int SaveSlot() const { return 0; }
 
     /**
      * The weapon in a character's slot (0 Toan to 5 Osmond; slots 0 to kWeaponSlots - 1), or none where it's empty or no save is played.
@@ -646,6 +665,10 @@ void Register(Definition quest);
 void              Clear();
 const Definition *Find(std::string_view id);
 const Progress   *FindProgress(std::string_view id);
+/**
+ * The registered quests' IDs, in the order they were registered (an NPC's menu's order).
+ */
+std::vector<std::string> Ids();
 
 /**
  * Sets a registered quest's number to change(its value), from outside its rules and choices (what it

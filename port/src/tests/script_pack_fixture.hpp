@@ -22,11 +22,13 @@
 #include "itemdata.hpp"
 #include "platform/datapacks.hpp"
 #include "platform/mod_report.hpp"
+#include "quest/documents.hpp"
 #include "quest/framework.hpp"
 #include "script/bridges.hpp"
 #include "script/host.hpp"
 #include "script/state.hpp"
 #include "shop/hooks.hpp"
+#include "shop/stock.hpp"
 #include "tags/tags.hpp"
 #include "tests/data_fixture.hpp"
 #include "tests/stub_game.hpp"
@@ -66,6 +68,10 @@ public:
         item::Load();
         tags::Load();
         fishing::Load();
+        shop::LoadStock();
+        quest::Clear();
+        quest::LoadDocuments();
+        quest::RegisterDocuments();
 
         // A save being played, the player walking freely: every call can be made.
         game.party = 2;
@@ -97,10 +103,12 @@ private:
             script::CloseStores();
             script::CloseProfiles();
             quest::SetGame(nullptr);
+            quest::Clear();
             platform::datapacks::Clear();
             item::Load();
             tags::Load();
             fishing::Load();
+            shop::LoadStock();
             platform::mod_report::Clear();
             // A destructor mustn't throw: a folder that can't go (a file held open) is left.
             std::error_code ignored;

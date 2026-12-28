@@ -240,7 +240,9 @@ TEST(SaveSlots, SaveListAndLoad) {
     ASSERT_TRUE(SaveSlots.files.empty() && SaveSlots.saves.empty());
     ASSERT_FALSE(g_mc.CheckFileNo(13));
 
+    SetSlotInPlay(0);
     ASSERT_TRUE(SaveNew(13) == 1);
+    EXPECT_EQ(SlotInPlay(), 14) << "the save written is the one being played";
     std::vector<char> image = ReadFile(root / "saves" / "14" / "save.dat");
     ASSERT_TRUE(image.size() == static_cast<std::size_t>(kImageSize));
     ASSERT_TRUE(std::memcmp(image.data(), g_mc.save_buffer, kImageSize) == 0);
@@ -280,6 +282,7 @@ TEST(SaveSlots, SaveListAndLoad) {
     std::memcpy(expected.data() + config_offset + kLastFile * sizeof(s32), &loaded_file, sizeof(loaded_file));
     ASSERT_TRUE(std::memcmp(&g_save, expected.data(), kSaveDataSize) == 0);
     ASSERT_TRUE(SaveStateRead(root / "saves" / "state.json", state) && state.last_save == 3);
+    EXPECT_EQ(SlotInPlay(), 3) << "the save loaded";
 
     // A flipped byte fails the checksum and leaves the save in memory alone.
     image[100] ^= 0x40;
@@ -287,6 +290,7 @@ TEST(SaveSlots, SaveListAndLoad) {
     MapNoOf(g_save) = 9;
     ASSERT_TRUE(RunOperation(g_mc, MC_OPERATION_LOAD) == -1);
     ASSERT_TRUE(MapNoOf(g_save) == 9);
+    EXPECT_EQ(SlotInPlay(), 3) << "a load that failed changes nothing";
 
     // Neither the broken save nor a short one is listed, but both keep their numbers.
     WriteSave(root, 0, std::vector<char>(100, 'x'));
@@ -306,7 +310,9 @@ TEST(SaveSlots, AutosaveIsOneFileTheLoadScreenListsFirst) {
     PrepareSave();
     fs::path autosave = root / "saves" / "autosave" / "save.dat";
 
+    SetSlotInPlay(0);
     ASSERT_TRUE(SaveSlotWriteAutosave());
+    EXPECT_EQ(SlotInPlay(), 0) << "the autosave is no numbered save";
     ASSERT_TRUE(ReadFile(autosave).size() == static_cast<std::size_t>(kImageSize));
     ASSERT_TRUE(std::memcmp(ReadFile(autosave).data(), g_mc.save_buffer, kImageSize) == 0);
     g_save.AddPlayTime(60);
@@ -315,6 +321,7 @@ TEST(SaveSlots, AutosaveIsOneFileTheLoadScreenListsFirst) {
     ASSERT_TRUE(SaveSlotFiles().empty());
 
     ASSERT_TRUE(SaveNew(0) == 1);
+    EXPECT_EQ(SlotInPlay(), 1);
     SaveMenu.mode = SAVE_MENU_MODE_LOAD;
     ASSERT_TRUE(RunOperation(g_mc, MC_OPERATION_GET_ALL_SAVE_FILE_INFO) == 1);
     ASSERT_TRUE(SaveSlots.saves.size() == 2 && SaveSlots.saves[0].file_no == kSaveSlotAutosave + 1);
@@ -327,6 +334,7 @@ TEST(SaveSlots, AutosaveIsOneFileTheLoadScreenListsFirst) {
     g_mc.file_no = kSaveSlotAutosave;
     ASSERT_TRUE(RunOperation(g_mc, MC_OPERATION_LOAD) == 1);
     ASSERT_TRUE(ConfigWord(kLastFile) == 0);
+    EXPECT_EQ(SlotInPlay(), 0) << "loaded from the autosave: no numbered save until one is written";
     SaveState state;
     ASSERT_TRUE(SaveStateRead(root / "saves" / "state.json", state) && state.last_save == 1);
 

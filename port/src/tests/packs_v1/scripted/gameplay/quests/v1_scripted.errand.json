@@ -1,0 +1,22 @@
+{
+  "schema_version": 2,
+  "kind": "quest",
+  "id": "v1_scripted:errand",
+  "stages": [
+    "hidden",
+    "asked",
+    "done"
+  ],
+  "rules": [
+    {
+      "from": "asked",
+      "when": {
+        "var_at_least": {
+          "var": "found",
+          "value": 3
+        }
+      },
+      "to": "done"
+    }
+  ]
+}

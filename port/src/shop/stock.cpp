@@ -23,6 +23,7 @@
 #include "platform/native_config.hpp"
 #include "platform/paths.hpp"
 #include "quest/documents.hpp"
+#include "shop.hpp"
 #include "shop/hooks.hpp"
 #include "tags/tags.hpp"
 
@@ -512,6 +513,19 @@ bool ExportStock(const std::filesystem::path &directory) {
         return false;
     }
     return true;
+}
+
+std::optional<Prices> ItemPrices(int item) {
+    const game::ITEM_MONEY_ENTRY *price = nullptr;
+    if (item >= item::kCustomFirst) {
+        price = item::CustomPrice(item);
+    } else if (item >= game::ITEM_ATTACH_START && item - game::ITEM_ATTACH_START < static_cast<int>(std::size(game::PriceList))) {
+        price = &game::PriceList[item - game::ITEM_ATTACH_START];
+    }
+    if (price == nullptr) {
+        return std::nullopt;
+    }
+    return Prices{.buy = price->buy_price, .sell = price->sell_price};
 }
 
 } // namespace dc::shop

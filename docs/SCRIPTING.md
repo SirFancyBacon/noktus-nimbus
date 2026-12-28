@@ -81,7 +81,7 @@ Calls are made as `game.<domain>.<name>(...)`, most with one table of named fiel
 named by their IDs, as documents name them: an item as `vanilla:bread` or a pack's own, a dungeon as
 `vanilla:divine_beast_cave`, a character as `toan` to `osmond`.
 
-Every call but `session.get`, `weapons.get`, `characters.get`, `save.get`, `save.version` and the runtime's needs a save being played, in a town or a dungeon: as
+Every call but `session.get`, `weapons.get`, `characters.get`, `dungeons.get`, `save.slot_id`, `save.get`, `save.version` and the runtime's needs a save being played, in a town or a dungeon: as
 the game starts (a main script's first run) and on the title it returns `nil, message, "phase_violation"` (the store calls count
 a save from the moment it loads: "State in saves"). A call that changes the save needs more: the
 player walking freely, with no menu, talk, event, fishing or game over in progress, as the game's own code partway through one
@@ -107,6 +107,13 @@ try again. Calls change the save as a quest's steps do, through the same code (d
 | `player.thirst_set({water or restore, character})` | sets water (`water`) or adds to it (`restore`, less with a negative amount), numbers from -32,767 to 32,767, fractions and all, the result held to 0 to the most: `{character, character_id, previous_water, water, max_water, drained_out, dried_out, changed}` (`drained_out` the gauge empty, `dried_out` this call emptied it) |
 | `player.status_remove({status, character})` | cures one of a character's ailments, `freeze`, `stamina`, `poison`, `curse` or `goo`, as a cure item does: `{status, character, character_id, removed, active = false, ailments}`, `removed` false where they didn't have it, `ailments` those left |
 | `world.get()` | `{context = "town" or "dungeon", dungeon, floor}` (the last two in a dungeon) |
+| `dungeons.get({id})` | a dungeon by ID: `{id, native_id, floor_count}` (its number, 0 to 6, and its floors), and with a save being played `started` and `deepest_floor_reached` (counted from 1, as the floor select counts them; nil where never entered) |
+| `shops.get({id or shop_no})` | a shop by ID (`vanilla:gaffer`, or a pack's, whose `shop_no` is -1) or by the game's number (0 to 17): `{id, shop_no, keeper, currency = "gilda", item_count, items}`, `items` its goods as its documents and their conditions leave them now, `{slot, id, buy_price, sell_price}` (`slot` from 0), the price the first of its entries giving the item one gives (as the board prices every cell of that item), else the item's own; a handler of `vanilla:shop.stock` or `vanilla:shop.price` changes them as the shop opens, not here |
+| `save.slot_id()` | `{slot_id}`: the numbered save being played, as the save screen numbers them; nil for a new game, on the title, and after loading the autosave until it's saved to a numbered save |
+| `quests.get({id})` | a quest's `{id, stage, stages, status, vars}`, any quest by ID; without `id`, `{quests = {...}}` this pack's own (below) |
+| `quests.start({id, stage})` | moves this pack's quest on from its first stage, to its second or `stage`: `{id, stage, status, idempotent}`, `idempotent` true where it had already left its first stage; fails (`"failed"`) for one at its last |
+| `quests.advance({id, objective, amount})` | adds `amount` (1 to 1,000,000,000, 1 if left out) to one of this pack's quest's numbers, `objective` (1 to 64 of `a-z`, `A-Z`, `0-9`, `_`, `.`, `-`; a number not yet set starts at 0, as the quest's own `add_var` does, and is saved with the quest), then every quest's rules apply: `{id, objective, progress, advanced, stage, status}`; fails for a quest at its last stage |
+| `audio.se_play({se, volume})` | plays one of the game's sound effects by its table number, 0 to 2,799, at its own volume or `volume`, 0 to 127; in a menu too: `{se}`; fails (`"failed"`) for a number that names no sound here (below) |
 | `world.story_flag_get({id})`, `world.story_flag_set({id, value})` | the save's story flags, 0 to 8,191, as the towns' scripts read and set them: `{id, value}`, `{id, previous, value, changed}`; set only one whose meaning is known |
 | `world.map_flag_get({map_id, flag_id})`, `world.map_flag_set({map_id, flag_id, value})` | a map's flags, maps 0 to 79 and flags 1 to 511 |
 | `world.number_get({slot})`, `world.number_set({slot, value})` | the save's 32 game numbers |
@@ -130,6 +137,17 @@ whose life is headed to 0 counts as knocked out. `heal`, `set`, `thirst_set` and
 (`"failed"`): reviving is the game's own. Ailments are the dungeon's: the game clears them as the party leaves one, and `stamina`
 is the Stamina Drink's help. Freeze and stamina last a time, which stops once neither is left.
 
+Quests are the quest documents' (docs/QUEST_FRAMEWORK.md): stages and numbers. A quest's `status` follows its stages:
+`registered` at its first, `completed` at its last, `active` between (as `game.quest.started` is sent as a quest leaves its
+first). A pack changes only its own quests, those whose ID is its own namespace (`<its ID>:...`), and reads any. A stage
+changed sends `game.quest.stage_changed` as the quest's own steps do. After `start` and `advance` every quest's rules apply at once,
+as after a quest's choice, so another quest whose rule now holds moves on too, as it would at the next talk. A pack's ID owns quests
+only where it can be a quest's namespace (lower-case letters, digits and `_`).
+
+Sound effects' numbers are the game's table's (`SndSePlay`); those from 100 to 499 are the area's, the chapter's and the
+voices' own, so one number sounds different from place to place, and those tables are short: a number past the end of the one in
+use, or an empty row of any, names no sound and isn't played.
+
 `party.set_active` changes characters as the party ring does (Select). It fails (`"failed"`) where the ring would refuse:
 - outside a dungeon;
 - while the character being played is in the middle of an attack or other action;
@@ -152,6 +170,17 @@ The names and shapes are Jeffie's API's (its `tools/modapi`), with these differe
   character may be changed (his refuses one frozen in place), and its change is made at the start of the next frame;
   `game.party.active_changed` is sent for every change, the player's too (his only for a call's), with `source` and `pack` (his
   `source_mod`) and no `changed`.
+- **Shops, dungeons, the save:** `shops.get` takes `{id}` or `{shop_no}` only (his also a bare number or string), shop IDs
+  as documents name them (his `chronicle:shop:<n>`), items by ID (no `item_no`), adds `keeper`, and needs a save being played
+  (the goods' conditions read it); `dungeons.get` takes `{id}` only and answers the game's seven, `native_id`, `floor_count`,
+  `deepest_floor_reached` and `started` (no `name`, added floors or floor list); `save.slot_id` has no `slot_generation` (a
+  pack's `game.save` store goes with its save), and loading the autosave leaves the slot nil where his keeps the last.
+- **Quests:** on quest documents' stages and numbers, not registered objectives: `quests.get` reads any quest (his only the
+  pack's own) and returns `stage`, `stages` and `vars` (no `title`, `description`, `objectives` or `rewards`) and needs a save
+  being played; `start` takes a `stage`, and `advance` names one of the quest's numbers, with no target (the quest's rules decide
+  what follows), and works at any stage but the last (his only while active); no `quests.register` (quest documents) and no
+  `objective_advanced` or `completed` events (`game.quest.stage_changed`).
+- **Sound:** `audio.se_play`'s numbers stop at 2,799, the table's size (his 4,095), and it can be made in a menu.
 - **Ailments and water:** `status_remove` takes Dark Cloud's five and any character in the party (his the one being played) and
   refuses one knocked out; it returns the `ailments` left and no `duration_frames`. `thirst_set` sends no `game.player.thirst_changed`
   and returns no `drain_per_frame`, `source`, `reason` or `frame`; there's no `thirst_get` (`player.get` has the water).

@@ -13,6 +13,8 @@ namespace fs = std::filesystem;
 
 namespace {
 
+int g_slot_in_play = 0;
+
 // Nine digits always fit an int.
 constexpr std::size_t kMaxDigits = 9;
 
@@ -99,6 +101,14 @@ int SaveSlotFileAt(const SaveSlotList &list, int row) {
         return list.saves[row].file_no - 1;
     }
     return SaveSlotFirstFree(list.files);
+}
+
+int SlotInPlay() {
+    return g_slot_in_play;
+}
+
+void SetSlotInPlay(int slot) {
+    g_slot_in_play = slot;
 }
 
 } // namespace dc::save

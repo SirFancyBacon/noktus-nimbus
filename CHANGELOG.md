@@ -25,6 +25,10 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
   party ring would allow it (`game.party.set_active`); `game.party.active_changed` says when the party ring, the menu, a knock-out or
   a script changes the character being played.
   docs/SCRIPTING.md, "Calls".
+- Mods: scripts read a shop's goods and prices (`game.shops.get`), a dungeon's floors and the deepest reached
+  (`game.dungeons.get`) and the numbered save being played (`game.save.slot_id`); start and advance their pack's quest documents
+  (`game.quests.start`, `advance`) and read any quest (`get`); and play one of the game's sound effects (`game.audio.se_play`).
+  docs/SCRIPTING.md, "Calls".
 - Mods: scripts hear the game's events: a monster hit, killed or placed, an item picked up or used, a treasure box opened, a villager's talk,
   a town's event, a floor built or begun, a fish caught or lost, a map left or entered, a day passed, a save loaded, a new game, a quest's
   stage changed. An event no script listens for costs nothing. docs/SCRIPTING.md, "Events".

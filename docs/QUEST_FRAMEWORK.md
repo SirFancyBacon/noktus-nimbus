@@ -272,6 +272,9 @@ shorter than that shopkeeper may need a `look_of_shop` whose shopkeeper is more 
 
 ---
 
+A pack's scripts read any quest and move their pack's own on (`game.quests.get`, `start`, `advance`; docs/SCRIPTING.md,
+"Calls"), through `quest::Ids`, `ChangeStage` and `ChangeVar`, then `Evaluate`, as a quest's own steps and choices do.
+
 ## 6. Saving
 
 Each save's folder gets a `quests.json` beside it, written with the save (and the autosave) and read

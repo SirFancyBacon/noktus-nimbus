@@ -4,6 +4,7 @@
 #include <array>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -36,13 +37,27 @@ public:
     std::map<int, quest::WeaponCopy>         weapons;      // by character * kWeaponSlots + slot
     std::array<int, 6>                       ailments{};   // bits 1 << quest::Ailment
     quest::Switch                            refusal = quest::Switch::Allowed;
-    std::vector<std::pair<int, std::string>> asked; // AskSwitch's, in order
+    std::vector<std::pair<int, std::string>> asked;    // AskSwitch's, in order
+    std::vector<std::pair<int, int>>         sounds;   // PlaySound's effect and volume, in order
+    std::set<int>                            silent;   // effects PlaySound finds no sound for
+    int                                      slot = 0; // SaveSlot's
+    std::map<int, int>                       deepest;  // DeepestFloor's by dungeon, 0 where not given
 
     [[nodiscard]] bool InPlay() const override { return in_play; }
 
     [[nodiscard]] bool FreePlay() const override { return in_play && free_play; }
 
     [[nodiscard]] int ActiveCharacter() const override { return active; }
+
+    bool PlaySound(int effect, int volume) override {
+        if (silent.contains(effect)) {
+            return false;
+        }
+        sounds.emplace_back(effect, volume);
+        return true;
+    }
+
+    [[nodiscard]] int SaveSlot() const override { return slot; }
 
     [[nodiscard]] int Ailments(int character) const override { return ailments.at(static_cast<std::size_t>(character)); }
 
@@ -151,7 +166,7 @@ public:
 
     [[nodiscard]] bool HasItemAnywhere(int item) const override { return ItemCount(item) > 0; }
 
-    [[nodiscard]] int DeepestFloor(int) const override { return 0; }
+    [[nodiscard]] int DeepestFloor(int dungeon) const override { return deepest.contains(dungeon) ? deepest.at(dungeon) : 0; }
 
     [[nodiscard]] int DungeonCount(int) const override { return 0; }
 

@@ -351,6 +351,7 @@ void StartNewGame() {
     }
     QuestHostNewGame();
     ExtensionNewGame();
+    SetSlotInPlay(0);
     if (script::Listens(script::Event::NewGame)) {
         script::PostNewGame();
     }

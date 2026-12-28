@@ -53,6 +53,19 @@ struct Stock {
 };
 
 /**
+ * An item's own prices, before a shop's entry or vanilla:shop.price changes them: the price table's, or a pack's item's document's.
+ */
+struct Prices {
+    int buy = 0;  /**< What a shop charges for it. */
+    int sell = 0; /**< What a shop pays for it. */
+};
+
+/**
+ * An item's own prices (as the shop board reads them, GetItemMoney); none for a number the price table doesn't hold.
+ */
+std::optional<Prices> ItemPrices(int item);
+
+/**
  * Reads the stock: the highest-priority usable document, then the data's own, or as compiled; then every pack's patch.
  * After the items and the tags, which name what is sold.
  */

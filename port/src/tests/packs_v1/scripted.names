@@ -33,7 +33,9 @@ attached villager decide_talk
 attached villager decide_talk_line
 attached villager on_event_started
 attached villager on_talk
+call audio.se_play
 call characters.get
+call dungeons.get
 call economy.add
 call economy.get
 call economy.spend
@@ -52,14 +54,19 @@ call player.heal
 call player.set
 call player.status_remove
 call player.thirst_set
+call quests.advance
+call quests.get
+call quests.start
 call runtime.wait
 call save.get
 call save.migrate
 call save.profile_get
 call save.profile_set
 call save.set
+call save.slot_id
 call save.version
 call session.get
+call shops.get
 call weapons.abs_add
 call weapons.durability_set
 call weapons.get

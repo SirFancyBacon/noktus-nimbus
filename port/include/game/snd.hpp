@@ -228,6 +228,12 @@ int SndSoundSyncBG();
 void SndSePlay(int se_no, int vol, int voice);
 
 /**
+ * Port: whether se_no names a sound now, as GetSeInfo picks its row: within the table it picks (the area's, the chapter's, the voice
+ * set's, each ended by a row of -128) and not an empty row. Retail plays only numbers it knows; a script's number may be any.
+ */
+bool SndSePlayable(int se_no);
+
+/**
  * Plays a sound effect at a world position, attenuated between a near and a
  * far distance; a negative distance picks the default one.
  */

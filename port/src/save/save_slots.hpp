@@ -23,6 +23,13 @@ std::filesystem::path SaveSlotsRoot();
 constexpr int kSaveSlotAutosave = -2;
 
 /**
+ * The save being played as the player numbers saves, 1 up (file N's is N + 1): the one last loaded or written; 0 for none, a new game
+ * or one loaded from the autosave until it's saved to a numbered save.
+ */
+int  SlotInPlay();
+void SetSlotInPlay(int slot);
+
+/**
  * Returns the folder holding file_no's save.
  */
 std::filesystem::path SaveSlotDirectory(int file_no);

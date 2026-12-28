@@ -106,19 +106,34 @@ declare game: {
         number_get: (query: {slot: number}) -> ({slot: number, value: number}?, string?, ErrorCode?),
         number_set: (request: {slot: number, value: number}) -> ({slot: number, previous: number, value: number, changed: boolean}?, string?, ErrorCode?),
     },
-    weapons: {
-        get: (request: {id: string}) -> ({id: string, owner: string, attack: number, endurance: number, speed: number, magic: number, durability: number, attack_max: number, magic_max: number, sockets: number, broken: boolean, elements: {fire: number, ice: number, thunder: number, wind: number, holy: number}, families: {dragon: number, undead: number, marine: number, rock: number, plant: number, beast: number, sky: number, metal: number, mimic: number, mage: number}, owned_count: number, instances: {{character: string, slot: number, equipped: boolean, level: number, attack: number, endurance: number, speed: number, magic: number, durability: number, max_durability: number, abs: number, abs_max: number, synthesis: number, elements: {fire: number, ice: number, thunder: number, wind: number, holy: number}, families: {dragon: number, undead: number, marine: number, rock: number, plant: number, beast: number, sky: number, metal: number, mimic: number, mage: number}}}}?, string?, ErrorCode?),
-        give: (request: {id: string, character: string?}) -> ({id: string, character: string, slot: number, added: true}?, string?, ErrorCode?),
-        durability_set: (request: {id: string, durability: number, character: string?, slot: number?}) -> ({id: string, character: string, slot: number, previous: number, durability: number, max_durability: number}?, string?, ErrorCode?),
-        abs_add: (request: {id: string, amount: number, character: string?, slot: number?}) -> ({id: string, character: string, slot: number, level: number, previous_abs: number, abs: number, abs_max: number, added: number, ready: boolean}?, string?, ErrorCode?),
-        stats_set: (request: {id: string, character: string?, slot: number?, attack: number?, endurance: number?, speed: number?, magic: number?, durability: number?, elements: {[string]: number}?, families: {[string]: number}?}) -> ({id: string, previous: {character: string, slot: number, equipped: boolean, level: number, attack: number, endurance: number, speed: number, magic: number, durability: number, max_durability: number, abs: number, abs_max: number, synthesis: number, elements: {fire: number, ice: number, thunder: number, wind: number, holy: number}, families: {dragon: number, undead: number, marine: number, rock: number, plant: number, beast: number, sky: number, metal: number, mimic: number, mage: number}}, weapon: {character: string, slot: number, equipped: boolean, level: number, attack: number, endurance: number, speed: number, magic: number, durability: number, max_durability: number, abs: number, abs_max: number, synthesis: number, elements: {fire: number, ice: number, thunder: number, wind: number, holy: number}, families: {dragon: number, undead: number, marine: number, rock: number, plant: number, beast: number, sky: number, metal: number, mimic: number, mage: number}}}?, string?, ErrorCode?),
+    shops: {
+        get: (query: {id: string?, shop_no: number?}) -> ({id: string, shop_no: number, keeper: string, currency: "gilda", item_count: number, items: {{slot: number, id: string, buy_price: number, sell_price: number}}}?, string?, ErrorCode?),
+    },
+    dungeons: {
+        get: (query: {id: string}) -> ({id: string, native_id: number, floor_count: number, deepest_floor_reached: number?, started: boolean?}?, string?, ErrorCode?),
     },
     save: {
+        slot_id: () -> ({slot_id: number?}?, string?, ErrorCode?),
         get: (key: string) -> (any, string?, ErrorCode?),
         set: (key: string, value: any) -> (true?, string?, ErrorCode?),
         version: () -> (number?, string?, ErrorCode?),
         profile_get: (key: string) -> (any, string?, ErrorCode?),
         profile_set: (key: string, value: any) -> (true?, string?, ErrorCode?),
         migrate: (request: {from_version: number, to_version: number, set: {[string]: any}?, delete: {string}?}) -> ({migrated: boolean, version: number}?, string?, ErrorCode?),
+    },
+    quests: {
+        get: (query: {id: string}?) -> ({id: string, stage: string, status: "registered" | "active" | "completed", stages: {string}, vars: {[string]: number}} | {quests: {{id: string, stage: string, status: "registered" | "active" | "completed", stages: {string}, vars: {[string]: number}}}}?, string?, ErrorCode?),
+        start: (request: {id: string, stage: string?}) -> ({id: string, stage: string, status: "registered" | "active" | "completed", idempotent: boolean}?, string?, ErrorCode?),
+        advance: (request: {id: string, objective: string, amount: number?}) -> ({id: string, objective: string, progress: number, advanced: number, stage: string, status: "registered" | "active" | "completed"}?, string?, ErrorCode?),
+    },
+    audio: {
+        se_play: (request: {se: number, volume: number?}) -> ({se: number}?, string?, ErrorCode?),
+    },
+    weapons: {
+        get: (request: {id: string}) -> ({id: string, owner: string, attack: number, endurance: number, speed: number, magic: number, durability: number, attack_max: number, magic_max: number, sockets: number, broken: boolean, elements: {fire: number, ice: number, thunder: number, wind: number, holy: number}, families: {dragon: number, undead: number, marine: number, rock: number, plant: number, beast: number, sky: number, metal: number, mimic: number, mage: number}, owned_count: number, instances: {{character: string, slot: number, equipped: boolean, level: number, attack: number, endurance: number, speed: number, magic: number, durability: number, max_durability: number, abs: number, abs_max: number, synthesis: number, elements: {fire: number, ice: number, thunder: number, wind: number, holy: number}, families: {dragon: number, undead: number, marine: number, rock: number, plant: number, beast: number, sky: number, metal: number, mimic: number, mage: number}}}}?, string?, ErrorCode?),
+        give: (request: {id: string, character: string?}) -> ({id: string, character: string, slot: number, added: true}?, string?, ErrorCode?),
+        durability_set: (request: {id: string, durability: number, character: string?, slot: number?}) -> ({id: string, character: string, slot: number, previous: number, durability: number, max_durability: number}?, string?, ErrorCode?),
+        abs_add: (request: {id: string, amount: number, character: string?, slot: number?}) -> ({id: string, character: string, slot: number, level: number, previous_abs: number, abs: number, abs_max: number, added: number, ready: boolean}?, string?, ErrorCode?),
+        stats_set: (request: {id: string, character: string?, slot: number?, attack: number?, endurance: number?, speed: number?, magic: number?, durability: number?, elements: {[string]: number}?, families: {[string]: number}?}) -> ({id: string, previous: {character: string, slot: number, equipped: boolean, level: number, attack: number, endurance: number, speed: number, magic: number, durability: number, max_durability: number, abs: number, abs_max: number, synthesis: number, elements: {fire: number, ice: number, thunder: number, wind: number, holy: number}, families: {dragon: number, undead: number, marine: number, rock: number, plant: number, beast: number, sky: number, metal: number, mimic: number, mage: number}}, weapon: {character: string, slot: number, equipped: boolean, level: number, attack: number, endurance: number, speed: number, magic: number, durability: number, max_durability: number, abs: number, abs_max: number, synthesis: number, elements: {fire: number, ice: number, thunder: number, wind: number, holy: number}, families: {dragon: number, undead: number, marine: number, rock: number, plant: number, beast: number, sky: number, metal: number, mimic: number, mage: number}}}?, string?, ErrorCode?),
     },
 }

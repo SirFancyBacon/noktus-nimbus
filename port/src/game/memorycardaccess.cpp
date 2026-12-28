@@ -467,6 +467,7 @@ int CMemoryCardAccess::SaveToMc(int file_no) {
 
     this->file_no = file_no;
     ConfigWord(kConfigLastFile) = file_no;
+    SetSlotInPlay(file_no + 1);
     this->card[this->port].dir_exists = 1;
     // The quests' progress goes beside the save; a failure is reported, and the save stands.
     QuestHostSave(SaveSlotDirectory(file_no));
@@ -485,6 +486,7 @@ int CMemoryCardAccess::LoadFromMc(int file_no) {
     std::memcpy(SaveData, g_image, sizeof(CSaveData));
     ExtensionLoad(file_no, std::span(g_image, kImageSize));
     QuestHostLoad(SaveSlotDirectory(file_no));
+    SetSlotInPlay(file_no == kSaveSlotAutosave ? 0 : file_no + 1);
     if (script::Listens(script::Event::SaveLoaded)) {
         // The save's number as the player sees it (its board, its folder): 1 up, and 0 for the autosave.
         script::PostSaveLoaded(file_no == kSaveSlotAutosave ? 0 : file_no + 1, file_no == kSaveSlotAutosave);

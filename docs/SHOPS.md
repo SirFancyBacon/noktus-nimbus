@@ -92,4 +92,6 @@ screen's `GetItemMoney`; `CommonShopLoop` ends the visit). Shop numbers 18 to 20
 read past its lists for, sell shop 0's. Before the board takes the list, handlers of `vanilla:shop.stock` may change it
 (docs/HOOKS.md): the game's own code, and scripts' handlers, which see the goods as a list of `{item, price}` (docs/SCRIPTING.md,
 "Hooks"); packs change lists with their documents. A pack's
-hook rule can change what goods cost or fetch in a shop (`vanilla:shop.price`, docs/HOOKS.md).
+hook rule can change what goods cost or fetch in a shop (`vanilla:shop.price`, docs/HOOKS.md). A script reads a shop's goods and their
+prices as its documents leave them (`game.shops.get`, docs/SCRIPTING.md, "Calls"): `shop::OnSale` and `shop::ItemPrices`, the
+item's own prices as `GetItemMoney` reads them.

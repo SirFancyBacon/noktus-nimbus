@@ -389,6 +389,15 @@ void Clear() {
     state.orphans.clear();
 }
 
+std::vector<std::string> Ids() {
+    std::vector<std::string> ids;
+    ids.reserve(Get().quests.size());
+    for (const std::unique_ptr<Entry> &entry : Get().quests) {
+        ids.push_back(entry->quest.Id());
+    }
+    return ids;
+}
+
 const Definition *Find(std::string_view id) {
     const Entry *entry = FindEntry(id);
     return entry != nullptr ? &entry->quest : nullptr;

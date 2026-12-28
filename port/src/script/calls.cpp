@@ -7,9 +7,11 @@
 #include <algorithm>
 #include <array>
 #include <bit>
+#include <cctype>
 #include <cmath>
 #include <format>
 #include <limits>
+#include <map>
 #include <numeric>
 #include <optional>
 #include <span>
@@ -17,11 +19,14 @@
 #include <string_view>
 #include <vector>
 
+#include "dun/gameloop.hpp"
+#include "enemies/floors.hpp"
 #include "item/framework.hpp"
 #include "item/host.hpp"
 #include "itemdata.hpp"
 #include "quest/framework.hpp"
 #include "script/api.hpp"
+#include "shop/stock.hpp"
 #include "world/ids.hpp"
 
 namespace dc::script {
@@ -1016,6 +1021,296 @@ int WeaponsStatsSet(lua_State *thread) {
 }
 
 #define DC_AILMENT "(\"freeze\" | \"stamina\" | \"poison\" | \"curse\" | \"goo\")"
+
+// A string field of the request, or nothing where it's missing or another type.
+std::optional<std::string> StringField(lua_State *thread, const char *field) {
+    std::optional<std::string> value;
+    if (lua_istable(thread, 1)) {
+        lua_getfield(thread, 1, field);
+        if (lua_type(thread, -1) == LUA_TSTRING) {
+            std::size_t size = 0;
+            const char *text = lua_tolstring(thread, -1, &size);
+            value.emplace(text, size);
+        }
+        lua_pop(thread, 1);
+    }
+    return value;
+}
+
+bool HasField(lua_State *thread, const char *field) {
+    if (!lua_istable(thread, 1)) {
+        return false;
+    }
+    lua_getfield(thread, 1, field);
+    const bool has = !lua_isnil(thread, -1);
+    lua_pop(thread, 1);
+    return has;
+}
+
+int ShopsGet(lua_State *thread) {
+    std::string                message;
+    const bool                 by_id = HasField(thread, "id");
+    const bool                 by_number = HasField(thread, "shop_no");
+    const shop::Stock         *stock = nullptr;
+    std::optional<std::string> id;
+    if (by_id == by_number) {
+        return Fail(thread, "game.shops.get takes exactly one of id or shop_no", "invalid_argument");
+    }
+    if (by_id) {
+        id = StringField(thread, "id");
+        stock = id ? shop::Find(std::string_view(*id)) : nullptr;
+        if (stock == nullptr) {
+            return Fail(thread, "game.shops.get: id is a shop's ID, as vanilla:gaffer", "invalid_argument");
+        }
+    } else {
+        const std::optional<int> number = WholeField(thread, "game.shops.get", "shop_no", 0, shop::kRetailShops - 1, std::nullopt, message);
+        stock = number ? shop::Find(*number) : nullptr;
+        if (stock == nullptr) {
+            return Fail(thread, message.empty() ? "game.shops.get: no such shop" : message, "invalid_argument");
+        }
+    }
+    const std::vector<shop::Good> goods = shop::OnSale(*stock);
+    // As the board prices them: the first entry giving an item a price sets every cell of that item's (shop::BeginVisit).
+    std::map<int, int> priced;
+    for (const shop::Good &good : goods) {
+        if (good.price >= 0) {
+            priced.emplace(good.item, good.price);
+        }
+    }
+    lua_createtable(thread, 0, 6);
+    SetString(thread, "id", stock->id);
+    SetNumber(thread, "shop_no", stock->shop_no);
+    SetString(thread, "keeper", stock->keeper);
+    SetString(thread, "currency", "gilda");
+    SetNumber(thread, "item_count", static_cast<double>(goods.size()));
+    lua_createtable(thread, static_cast<int>(goods.size()), 0);
+    for (std::size_t at = 0; at < goods.size(); at++) {
+        const shop::Good                 &good = goods[at];
+        const std::optional<shop::Prices> own = shop::ItemPrices(good.item);
+        const item::Def                  *def = item::Find(good.item);
+        lua_createtable(thread, 0, 4);
+        SetNumber(thread, "slot", static_cast<double>(at));
+        SetString(thread, "id", def != nullptr ? std::string_view(def->id) : std::string_view());
+        const auto given = priced.find(good.item);
+        SetNumber(thread, "buy_price", given != priced.end() ? given->second : own ? own->buy
+                                                                                   : 0);
+        SetNumber(thread, "sell_price", own ? own->sell : 0);
+        lua_rawseti(thread, -2, static_cast<int>(at + 1));
+    }
+    lua_setfield(thread, -2, "items");
+    return 1;
+}
+
+constexpr int kGalleryOfTime = 5;
+
+int DungeonsGet(lua_State *thread) {
+    const std::optional<std::string> id = StringField(thread, "id");
+    int                              dungeon = -1;
+    for (int at = 0; id && at < world::kDungeons; at++) {
+        if (world::DungeonId(at) == *id) {
+            dungeon = at;
+        }
+    }
+    if (dungeon < 0) {
+        return Fail(thread, "game.dungeons.get: id is a dungeon's ID, as vanilla:divine_beast_cave", "invalid_argument");
+    }
+    const quest::IGame *game = quest::Game();
+    const bool          playing = game != nullptr && game->InPlay();
+    lua_createtable(thread, 0, 5);
+    SetString(thread, "id", *id);
+    SetNumber(thread, "native_id", dungeon);
+    // The floors its floor select shows: the Gallery of Time's last list is the final battle's, which has no year (BtGetFloorLevel).
+    int floors = 0;
+    for (int floor = 0; floor < enemies::FloorCount(dungeon); floor++) {
+        floors += dungeon != kGalleryOfTime || game::BtGetFloorLevel(floor) != 0 ? 1 : 0;
+    }
+    SetNumber(thread, "floor_count", floors);
+    if (playing) {
+        const int deepest = game->DeepestFloor(dungeon);
+        if (deepest >= 0) {
+            // The final battle's list counts as the last floor, as the floor select counts it.
+            SetNumber(thread, "deepest_floor_reached", std::min(deepest + 1, floors));
+        }
+        SetBool(thread, "started", game->DungeonCount(dungeon) > 0 || deepest >= 0);
+    }
+    return 1;
+}
+
+int SaveSlotId(lua_State *thread) {
+    const quest::IGame *game = quest::Game();
+    const int           slot = game != nullptr && game->InPlay() ? game->SaveSlot() : 0;
+    lua_createtable(thread, 0, 1);
+    if (slot > 0) {
+        SetNumber(thread, "slot_id", slot);
+    }
+    return 1;
+}
+
+// A quest's ID names its pack before the colon: a pack's own are "<its ID>:...", the game's own have none.
+bool PacksQuest(std::string_view quest, std::string_view pack) {
+    return !pack.empty() && quest.size() > pack.size() + 1 && quest.starts_with(pack) && quest[pack.size()] == ':';
+}
+
+std::string_view QuestStatus(const quest::Definition &quest, const quest::Progress &progress) {
+    return progress.stage == quest.Stages().front() ? "registered" : progress.stage == quest.Stages().back() ? "completed"
+                                                                                                             : "active";
+}
+
+// A quest's record, a new table on top of the stack: id, stage, stages, status and its numbers.
+void PushQuest(lua_State *thread, const quest::Definition &quest, const quest::Progress &progress) {
+    lua_createtable(thread, 0, 5);
+    SetString(thread, "id", quest.Id());
+    SetString(thread, "stage", progress.stage);
+    SetString(thread, "status", QuestStatus(quest, progress));
+    lua_createtable(thread, static_cast<int>(quest.Stages().size()), 0);
+    for (std::size_t at = 0; at < quest.Stages().size(); at++) {
+        lua_pushlstring(thread, quest.Stages()[at].data(), quest.Stages()[at].size());
+        lua_rawseti(thread, -2, static_cast<int>(at + 1));
+    }
+    lua_setfield(thread, -2, "stages");
+    lua_createtable(thread, 0, static_cast<int>(progress.vars.size()));
+    for (const auto &[name, value] : progress.vars) {
+        SetNumber(thread, name.c_str(), value);
+    }
+    lua_setfield(thread, -2, "vars");
+}
+
+int QuestsGet(lua_State *thread) {
+    if (HasField(thread, "id")) {
+        const std::optional<std::string> id = StringField(thread, "id");
+        const quest::Definition         *quest = id ? quest::Find(*id) : nullptr;
+        const quest::Progress           *progress = id ? quest::FindProgress(*id) : nullptr;
+        if (quest == nullptr || progress == nullptr) {
+            return Fail(thread, "game.quests.get: id is a quest's ID, as mypack:lost_ring", "invalid_argument");
+        }
+        PushQuest(thread, *quest, *progress);
+        return 1;
+    }
+    const std::string_view   pack = CallingPack(thread);
+    std::vector<std::string> own;
+    for (std::string &id : quest::Ids()) {
+        if (PacksQuest(id, pack)) {
+            own.push_back(std::move(id));
+        }
+    }
+    lua_createtable(thread, 0, 1);
+    lua_createtable(thread, static_cast<int>(own.size()), 0);
+    int at = 1;
+    for (const std::string &id : own) {
+        const quest::Definition *quest = quest::Find(id);
+        const quest::Progress   *progress = quest::FindProgress(id);
+        if (quest != nullptr && progress != nullptr) {
+            PushQuest(thread, *quest, *progress);
+            lua_rawseti(thread, -2, at++);
+        }
+    }
+    lua_setfield(thread, -2, "quests");
+    return 1;
+}
+
+// The pack's own quest a request names, or none (said, with its code, in message and code).
+const quest::Definition *OwnQuest(lua_State *thread, const char *call, std::string &message, const char *&code) {
+    const std::optional<std::string> id = StringField(thread, "id");
+    code = "invalid_argument";
+    if (!id) {
+        message = std::format("{}: id is a quest's ID, as mypack:lost_ring", call);
+        return nullptr;
+    }
+    if (!PacksQuest(*id, CallingPack(thread))) {
+        message = std::format("{}: {} isn't this pack's quest; a pack changes only its own, {}:...", call, *id, CallingPack(thread));
+        return nullptr;
+    }
+    const quest::Definition *quest = quest::Find(*id);
+    if (quest == nullptr || quest::FindProgress(*id) == nullptr) {
+        message = std::format("{}: {} isn't registered (no such quest document loaded)", call, *id);
+        code = "failed";
+    }
+    return quest;
+}
+
+int QuestsStart(lua_State *thread) {
+    std::string              message;
+    const char              *code = nullptr;
+    const quest::Definition *quest = OwnQuest(thread, "game.quests.start", message, code);
+    if (quest == nullptr) {
+        return Fail(thread, message, code);
+    }
+    const std::vector<std::string>  &stages = quest->Stages();
+    const std::optional<std::string> asked = StringField(thread, "stage");
+    if (HasField(thread, "stage") && (!asked || !quest->HasStage(*asked) || *asked == stages.front())) {
+        return Fail(thread, std::format("game.quests.start: stage is one of {}'s stages after its first", quest->Id()), "invalid_argument");
+    }
+    if (stages.size() < 2) {
+        return Fail(thread, std::format("game.quests.start: {} has one stage; there's nothing to start", quest->Id()), "failed");
+    }
+    const quest::Progress &progress = *quest::FindProgress(quest->Id());
+    if (progress.stage == stages.back()) {
+        return Fail(thread, std::format("game.quests.start: {} is completed", quest->Id()), "failed");
+    }
+    const bool started = progress.stage != stages.front();
+    lua_createtable(thread, 0, 4); // before the save changes, as the other calls
+    if (!started) {
+        quest::ChangeStage(quest->Id(), asked ? *asked : stages[1]);
+        quest::Evaluate();
+    }
+    SetString(thread, "id", quest->Id());
+    SetString(thread, "stage", progress.stage);
+    SetString(thread, "status", QuestStatus(*quest, progress));
+    SetBool(thread, "idempotent", started);
+    return 1;
+}
+
+int QuestsAdvance(lua_State *thread) {
+    std::string              message;
+    const char              *code = nullptr;
+    const quest::Definition *quest = OwnQuest(thread, "game.quests.advance", message, code);
+    if (quest == nullptr) {
+        return Fail(thread, message, code);
+    }
+    const std::optional<std::string> objective = StringField(thread, "objective");
+    const auto                       named = [](char c) { return std::isalnum(static_cast<unsigned char>(c)) != 0 || c == '_' || c == '.' || c == '-'; };
+    if (!objective || objective->empty() || objective->size() > 64 || !std::ranges::all_of(*objective, named)) {
+        return Fail(thread, "game.quests.advance: objective is one of the quest's numbers, 1 to 64 of a-z, A-Z, 0-9, _, . and -", "invalid_argument");
+    }
+    const std::optional<int> amount = WholeField(thread, "game.quests.advance", "amount", 1, 1000000000, 1, message);
+    if (!amount) {
+        return Fail(thread, message, "invalid_argument");
+    }
+    const quest::Progress &progress = *quest::FindProgress(quest->Id());
+    if (progress.stage == quest->Stages().back()) {
+        return Fail(thread, std::format("game.quests.advance: {} is completed", quest->Id()), "failed");
+    }
+    const auto found = progress.vars.find(*objective);
+    const int  previous = found != progress.vars.end() ? found->second : 0;
+    const int  now = previous > std::numeric_limits<int>::max() - *amount ? std::numeric_limits<int>::max() : previous + *amount;
+    lua_createtable(thread, 0, 6); // before the save changes, as the other calls
+    quest::ChangeVar(quest->Id(), *objective, [now](int) { return now; });
+    quest::Evaluate();
+    SetString(thread, "id", quest->Id());
+    SetString(thread, "objective", *objective);
+    SetNumber(thread, "progress", now);
+    SetNumber(thread, "advanced", now - previous);
+    SetString(thread, "stage", progress.stage);
+    SetString(thread, "status", QuestStatus(*quest, progress));
+    return 1;
+}
+
+int AudioSePlay(lua_State *thread) {
+    std::string              message;
+    const std::optional<int> effect = WholeField(thread, "game.audio.se_play", "se", 0, quest::kSoundEffects - 1, std::nullopt, message);
+    const std::optional<int> volume = effect ? WholeField(thread, "game.audio.se_play", "volume", 0, 127, -1, message) : std::nullopt;
+    if (!effect || !volume) {
+        return Fail(thread, message, "invalid_argument");
+    }
+    lua_createtable(thread, 0, 1);
+    if (!Game().PlaySound(*effect, *volume)) {
+        return Fail(thread, std::format("game.audio.se_play: {} is no sound here (an empty row of the table, or past the end of this area's, chapter's or voices' own)", *effect),
+                    "failed");
+    }
+    SetNumber(thread, "se", *effect);
+    return 1;
+}
+
 constexpr std::string_view kLife =
     "{character: string, character_id: number, hp: number, max_hp: number, water: number, max_water: number, ailments: {" DC_AILMENT "}}";
 constexpr std::string_view kStatusRemove = "{status: " DC_AILMENT ", character: string, character_id: number, removed: boolean, active: false, ailments: {" DC_AILMENT "}}";
@@ -1025,6 +1320,12 @@ constexpr std::string_view kThirst = "{character: string, character_id: number, 
 constexpr std::string_view kCharacter = "{id: string, kind: \"playable\", character_id: number, in_party: boolean?, active: boolean?, hp: number?, "
                                         "max_hp: number?, water: number?, max_water: number?, ailments: {" DC_AILMENT "}?}";
 #undef DC_AILMENT
+constexpr std::string_view kShop = "{id: string, shop_no: number, keeper: string, currency: \"gilda\", item_count: number, items: {{slot: number, id: string, "
+                                   "buy_price: number, sell_price: number}}}";
+#define DC_QUEST "{id: string, stage: string, status: \"registered\" | \"active\" | \"completed\", stages: {string}, vars: {[string]: number}}"
+// One quest's record with an id given; without one, this pack's quests.
+constexpr std::string_view kQuestsGet = DC_QUEST " | {quests: {" DC_QUEST "}}";
+#undef DC_QUEST
 
 #define DC_WEAPON_ELEMENTS "{fire: number, ice: number, thunder: number, wind: number, holy: number}"
 #define DC_WEAPON_FAMILIES                                                                                                                     \
@@ -1075,6 +1376,13 @@ const std::array kCalls = {
     Call{.domain = "world", .name = "map_flag_set", .summary = "Sets or clears a map's flag.", .takes = "(request: {map_id: number, flag_id: number, value: boolean})", .returns = "{map_id: number, flag_id: number, previous: boolean, value: boolean, changed: boolean}", .phase = Phase::Free, .permission = Permission::Write, .function = MapFlagSet, .args = Args::Table, .fields = "map_id flag_id value"},
     Call{.domain = "world", .name = "number_get", .summary = "One of the save's 32 game numbers, as the towns' scripts read it.", .takes = "(query: {slot: number})", .returns = "{slot: number, value: number}", .function = NumberGet, .args = Args::Table, .fields = "slot"},
     Call{.domain = "world", .name = "number_set", .summary = "Sets one of the save's game numbers.", .takes = "(request: {slot: number, value: number})", .returns = "{slot: number, previous: number, value: number, changed: boolean}", .phase = Phase::Free, .permission = Permission::Write, .function = NumberSet, .args = Args::Table, .fields = "slot value"},
+    Call{.domain = "shops", .name = "get", .summary = "A shop's goods as its documents leave them now, by ID or number, with what each costs and fetches.", .takes = "(query: {id: string?, shop_no: number?})", .returns = kShop, .function = ShopsGet, .args = Args::Table, .fields = "id shop_no"},
+    Call{.domain = "dungeons", .name = "get", .summary = "A dungeon by ID: its number and floors, and with a save being played the deepest floor reached.", .takes = "(query: {id: string})", .returns = "{id: string, native_id: number, floor_count: number, deepest_floor_reached: number?, started: boolean?}", .phase = Phase::Any, .function = DungeonsGet, .args = Args::Table, .fields = "id"},
+    Call{.domain = "save", .name = "slot_id", .summary = "The numbered save being played, 1 up; nil for a new game, or the autosave until saved to a numbered save.", .takes = "()", .returns = "{slot_id: number?}", .phase = Phase::Any, .function = SaveSlotId},
+    Call{.domain = "quests", .name = "get", .summary = "A quest by ID, or this pack's own: its stage, stages, status and numbers.", .takes = "(query: {id: string}?)", .returns = kQuestsGet, .phase = Phase::Play, .function = QuestsGet, .args = Args::OptionalTable, .fields = "id"},
+    Call{.domain = "quests", .name = "start", .summary = "Moves this pack's quest on from its first stage, to its second or the stage given.", .takes = "(request: {id: string, stage: string?})", .returns = "{id: string, stage: string, status: \"registered\" | \"active\" | \"completed\", idempotent: boolean}", .phase = Phase::Free, .permission = Permission::Write, .function = QuestsStart, .args = Args::Table, .fields = "id stage"},
+    Call{.domain = "quests", .name = "advance", .summary = "Adds 1 to 1,000,000,000 (1 if left out) to one of this pack's quest's numbers, then its rules apply.", .takes = "(request: {id: string, objective: string, amount: number?})", .returns = "{id: string, objective: string, progress: number, advanced: number, stage: string, status: \"registered\" | \"active\" | \"completed\"}", .phase = Phase::Free, .permission = Permission::Write, .function = QuestsAdvance, .args = Args::Table, .fields = "id objective amount"},
+    Call{.domain = "audio", .name = "se_play", .summary = "Plays one of the game's sound effects by its table number, 0 to 2,799, at its own volume or one of 0 to 127.", .takes = "(request: {se: number, volume: number?})", .returns = "{se: number}", .permission = Permission::Write, .function = AudioSePlay, .args = Args::Table, .fields = "se volume"},
     Call{.domain = "weapons", .name = "get", .summary = "A weapon's starting stats, and every copy of it the party holds.", .takes = "(request: {id: string})", .returns = kWeapon, .phase = Phase::Any, .function = WeaponsGet, .args = Args::Table, .fields = "id"},
     Call{.domain = "weapons", .name = "give", .summary = "Gives a weapon to its owner, into their first empty slot, as a treasure box does, while they hold fewer than ten.", .takes = "(request: {id: string, character: string?})", .returns = "{id: string, character: string, slot: number, added: true}", .phase = Phase::Free, .permission = Permission::Write, .function = WeaponsGive, .args = Args::Table, .fields = "id character"},
     Call{.domain = "weapons", .name = "durability_set", .summary = "Sets a held weapon's durability, 1 to its most, fractions and all.", .takes = "(request: {id: string, durability: number, character: string?, slot: number?})", .returns = "{id: string, character: string, slot: number, previous: number, durability: number, max_durability: number}", .phase = Phase::Free, .permission = Permission::Write, .function = WeaponsDurabilitySet, .args = Args::Table, .fields = "id durability character slot"},

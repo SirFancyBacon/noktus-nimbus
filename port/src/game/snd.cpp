@@ -2412,6 +2412,43 @@ int SndSoundSyncBG() {
     return 0;
 }
 
+bool SndSePlayable(int se_no) {
+    if (se_no < 0 || se_no >= 2800) {
+        return false;
+    }
+    const SND_SE_INFO *table = nullptr;
+    int                row = 0;
+    // GetSeInfo's choice, checked where it doesn't: a table that isn't there, a set number past its list.
+    if (basic_se_table_no >= 0 && se_no >= 100 && se_no < 300) {
+        if (std::cmp_greater_equal(basic_se_table_no, basic_se_info.size()) || basic_se_info[basic_se_table_no] == nullptr) {
+            return false;
+        }
+        table = basic_se_info[basic_se_table_no];
+        row = se_no - 100;
+    } else if (se_no >= 300 && se_no < 400 && se_table_no >= 0) {
+        if (std::cmp_greater_equal(se_table_no, cap_se_info.size())) {
+            return false;
+        }
+        table = cap_se_info[se_table_no];
+        row = se_no - 300;
+    } else if (se_no >= 400 && se_no < 500 && now_voice_set >= 0) {
+        if (std::cmp_greater_equal(now_voice_set, voice_info.size())) {
+            return false;
+        }
+        table = voice_info[now_voice_set];
+        row = se_no - 400;
+    }
+    if (table == nullptr) {
+        return se_info[se_no].bank >= 0;
+    }
+    for (int at = 0; at < row; at++) {
+        if (table[at].bank == -128) {
+            return false;
+        }
+    }
+    return table[row].bank >= 0;
+}
+
 void SndSePlay(int se_no, int vol, int voice) {
     if (combat::trace::On()) {
         combat::trace::Say(std::format("sound {}", se_no));
