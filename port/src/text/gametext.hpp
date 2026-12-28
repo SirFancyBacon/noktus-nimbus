@@ -32,6 +32,18 @@ char32_t GameTextChar(s16 code);
 bool GameTextKeepsRandom();
 
 /**
+ * While one lives, text laid out leaves the game's random stream as it is (MakeRandTbl skips its draws): for text the game itself
+ * doesn't show, so showing it can't change what the game does next.
+ */
+class GameTextKeepRandom {
+public:
+    GameTextKeepRandom();
+    ~GameTextKeepRandom();
+    GameTextKeepRandom(const GameTextKeepRandom &) = delete;
+    GameTextKeepRandom &operator=(const GameTextKeepRandom &) = delete;
+};
+
+/**
  * Appends utf8's codes and MES_CODE_END to out. A control code, one that is not a character, is
  * written in braces by its name ("{page}", "{cyan}...{/color}", "{L1}", "{value3}", "{name1}",
  * "{wait 12}", "{icon 32}"; docs/LOCALIZATION.md lists them) or by its number, "{-253}", the s16

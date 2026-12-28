@@ -322,6 +322,14 @@ bool GameTextKeepsRandom() {
     return g_keep_random > 0;
 }
 
+GameTextKeepRandom::GameTextKeepRandom() {
+    g_keep_random++;
+}
+
+GameTextKeepRandom::~GameTextKeepRandom() {
+    g_keep_random--;
+}
+
 s16 GameTextCode(char32_t ch) {
     switch (ch) {
         case U' ':

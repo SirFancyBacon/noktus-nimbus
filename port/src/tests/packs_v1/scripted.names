@@ -67,6 +67,7 @@ call save.slot_id
 call save.version
 call session.get
 call shops.get
+call ui.notify
 call weapons.abs_add
 call weapons.durability_set
 call weapons.get

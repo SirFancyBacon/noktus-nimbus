@@ -48,6 +48,7 @@
 #include "mglib.hpp"
 #include "npcharacter.hpp"
 #include "objanime.hpp"
+#include "quest/framework.hpp"
 #include "rect.hpp"
 #include "render/draw2d.hpp"
 #include "render/draw3d.hpp"
@@ -61,6 +62,7 @@
 #include "sound/places.hpp"
 #include "sysmes.hpp"
 #include "texture.hpp"
+#include "ui/notices.hpp"
 
 namespace dc::game {
 
@@ -2364,6 +2366,10 @@ void EdSystemMesStep() {
 /* The window's own textures are put back every frame it is drawn, because whatever the game drew
    in between is free to have taken the video memory they were in. */
 void EdSystemMesDraw() {
+    // A script's notice (game.ui.notify) takes the system message's window while the player walks and no message of the game's has it.
+    const quest::IGame *game = quest::Game();
+    ui::notices::DrawTown(SystemMesWait <= 0 && SystemMesCount <= 0 && HelpMesNo <= 0 && SystemMesCheck() == 0 && game != nullptr && game->FreePlay());
+
     if (SystemMesWait > 0) {
         return;
     }

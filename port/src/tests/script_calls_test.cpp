@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "btactstatus.hpp"
+#include "dialog/framework.hpp"
 #include "dngstatusdata.hpp"
 #include "dun/gameloop.hpp"
 #include "dungeon/party.hpp"
@@ -30,6 +31,7 @@
 #include "snd.hpp"
 #include "tests/platform_fixture.hpp"
 #include "tests/stub_game.hpp"
+#include "ui/notices.hpp"
 #include "userstatus.hpp"
 
 // The calls scripts make into the game (script/api.hpp, script/calls.cpp; docs/SCRIPTING.md, "Calls"), against a test's game.
@@ -747,6 +749,100 @@ TEST(ScriptCallsSound, OnlyANumberNamingASoundHereIsPlayed) {
     EXPECT_FALSE(game::SndSePlayable(299)) << "past geo's end (or, with no area's table picked, an empty row of the game's)";
     EXPECT_FALSE(game::SndSePlayable(-1));
     EXPECT_FALSE(game::SndSePlayable(2800));
+}
+
+TEST_F(ScriptCalls, ANoticeIsQueuedForTheGamesMessageWindow) {
+    ui::notices::Notices().Clear();
+
+    const struct Forget {
+        ~Forget() { ui::notices::Notices().Clear(); }
+    } forget;
+
+    game.in_play = false;
+    Run(R"(
+        local n = game.ui.notify({message = "Ready"}) print(n.queued, n.duration_frames)
+        print(game.ui.notify({message = "Longer", duration_frames = 600}).duration_frames)
+        print(game.ui.notify({message = "Short", duration_frames = 10}).duration_frames)
+        print(game.ui.notify({message = "Ready", duration_frames = 300}).duration_frames)
+        print(game.ui.notify({message = "Fourth"}).queued)
+        print(game.ui.notify({message = "Fifth"}))
+        print(game.ui.notify({message = ""}))
+        print(game.ui.notify({message = string.rep("a", 201)}))
+        print(game.ui.notify({message = "tab\there"}))
+        print(game.ui.notify({message = "{red}"}))
+        print(game.ui.notify({message = "c1 \u{85} here"}))
+        print(game.ui.notify({message = "bad \xC3"}))
+        print(game.ui.notify({message = "x", duration_frames = 0}))
+        print(game.ui.notify({message = "x", icon = "poison"}))
+    )");
+    ASSERT_EQ(printed.size(), 14u);
+    EXPECT_EQ(printed[0], "true\t240") << "queued on the title, shown once play begins";
+    EXPECT_EQ(printed[1], "600");
+    EXPECT_EQ(printed[2], "180") << "long enough to read";
+    EXPECT_EQ(printed[3], "300") << "the same text replaces the earlier";
+    EXPECT_EQ(printed[4], "true");
+    EXPECT_EQ(printed[5], "nil\tgame.ui.notify: 4 notices are waiting already; try again once one has been shown\tfailed");
+    const std::string bad = "nil\tgame.ui.notify: message is 1 to 200 bytes of text, without control characters or braces\tinvalid_argument";
+    EXPECT_EQ(printed[6], bad);
+    EXPECT_EQ(printed[7], bad);
+    EXPECT_EQ(printed[8], bad);
+    EXPECT_EQ(printed[9], bad);
+    EXPECT_EQ(printed[10], bad) << "a C1 control character";
+    EXPECT_EQ(printed[11], bad) << "not UTF-8";
+    EXPECT_EQ(printed[12], "nil\tgame.ui.notify: duration_frames is a whole number from 1 to 3600\tinvalid_argument");
+    EXPECT_TRUE(printed[13].ends_with("invalid_argument")) << "no icons yet";
+    const auto &held = ui::notices::Notices().Held();
+    ASSERT_EQ(held.size(), 4u);
+    EXPECT_EQ(held[0].text, "Ready");
+    EXPECT_EQ(held[0].frames, 300);
+    EXPECT_EQ(held[3].text, "Fourth");
+}
+
+TEST(ScriptNotices, OneShowsAtATimeCountingDownOnlyWhileShown) {
+    ui::notices::Queue queue;
+    EXPECT_EQ(queue.Tick(true), nullptr);
+    EXPECT_EQ(queue.Push("one", 1), ui::notices::Queue::Queued::Added);
+    EXPECT_EQ(queue.Push("two", 200), ui::notices::Queue::Queued::Added);
+    EXPECT_EQ(queue.Tick(false), nullptr) << "the window is the game's";
+    EXPECT_EQ(queue.Held().front().left, ui::notices::kLeastShown) << "no time passes unseen";
+    for (int frame = 0; frame < ui::notices::kLeastShown; frame++) {
+        const ui::notices::Notice *shown = queue.Tick(true);
+        ASSERT_NE(shown, nullptr);
+        ASSERT_EQ(shown->text, "one") << frame;
+    }
+    const ui::notices::Notice *next = queue.Tick(true);
+    ASSERT_NE(next, nullptr);
+    EXPECT_EQ(next->text, "two");
+    EXPECT_EQ(next->left, 199);
+    EXPECT_EQ(queue.Push("two", 400), ui::notices::Queue::Queued::Replaced);
+    EXPECT_EQ(queue.Held().front().left, 199) << "the one showing keeps its time: a text queued again and again can't hold the window";
+    EXPECT_EQ(queue.Push("three", 200), ui::notices::Queue::Queued::Added);
+    EXPECT_EQ(queue.Push("three", 500), ui::notices::Queue::Queued::Replaced);
+    EXPECT_EQ(queue.Held().back().left, 500) << "one waiting takes the new time";
+    EXPECT_EQ(queue.Size(), 2u);
+}
+
+TEST(ScriptNotices, ALongNoticeIsWrappedToItsRowsAndEndsInDots) {
+    dialog::SetTextMeasurer([](std::string_view text) { return 10.0f * static_cast<float>(text.size()); });
+
+    const struct Reset {
+        ~Reset() { dialog::SetTextMeasurer(nullptr); }
+    } reset;
+
+    EXPECT_EQ(ui::notices::Layout("short", 100.0f, 3), "short");
+    EXPECT_EQ(ui::notices::Layout("aaa bbb ccc ddd", 70.0f, 3), "aaa bbb\nccc ddd");
+    EXPECT_EQ(ui::notices::Layout("one two three four five six seven", 90.0f, 2), "one two\nthree...");
+    EXPECT_EQ(ui::notices::Layout("abcdefghij klmnopqrst uvwxyz", 100.0f, 2), "abcdefghij\nklmnopq...");
+    EXPECT_EQ(ui::notices::Layout(std::string(25, 'a'), 100.0f, 3), "aaaaaaaaaa\naaaaaaaaaa\naaaaa") << "a word wider than the window is broken";
+    EXPECT_EQ(ui::notices::Layout(std::string(40, 'a'), 100.0f, 2), "aaaaaaaaaa\naaaaaaa...");
+    // The measurer counts bytes: "\xC3\xA9" (é) is two, so a row of 100 holds 5 of them.
+    std::string accents;
+    for (int at = 0; at < 8; at++) {
+        accents += "\xC3\xA9";
+    }
+    EXPECT_EQ(ui::notices::Layout(accents, 100.0f, 1), "\xC3\xA9\xC3\xA9\xC3\xA9...") << "trimmed by whole characters";
+    EXPECT_EQ(ui::notices::Layout("x\xC3\xA9y" + std::string(20, ' ') + "zzzzzzzzzzzz", 60.0f, 1), "x\xC3\xA9...")
+        << "the y goes, not the character before it";
 }
 
 // The save's own game (quest/host.cpp): a weapon given as a treasure box gives it, and a copy set within retail's caps.

@@ -90,6 +90,7 @@
 #include "objanime.hpp"
 #include "platform/config.hpp"
 #include "platform/input.hpp"
+#include "quest/framework.hpp"
 #include "randomitem.hpp"
 #include "rect.hpp"
 #include "render/passes.hpp"
@@ -108,6 +109,7 @@
 #include "texture.hpp"
 #include "textureanime.hpp"
 #include "ui/node/hud_layer.hpp"
+#include "ui/notices.hpp"
 #include "userstatus.hpp"
 #include "vutext.hpp"
 #include "weaponeffect.hpp"
@@ -2735,6 +2737,11 @@ void DunMainDraw() {
             }
         }
     }
+
+    // A script's notice (game.ui.notify) takes the message window while the player walks and the game's own message doesn't have it.
+    const quest::IGame *game = quest::Game();
+    ui::notices::DrawDungeon(DngMessMan.hide_timer <= 0 && DngMessMan.enabled != 0 && DngMessMan.message == -1 && SystemMesCheck() == 0 && game != nullptr &&
+                             game->FreePlay());
 
     if (BtEventMode != 0) {
         if (DebugStatus[4] != 0) {

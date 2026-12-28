@@ -33,6 +33,7 @@
 #include "tests/data_fixture.hpp"
 #include "tests/stub_game.hpp"
 #include "town/hooks.hpp"
+#include "ui/notices.hpp"
 #include "world/hooks.hpp"
 
 // A pack's scripts run as the game runs them, headless (script_fixtures_test.cpp, script_stress_test.cpp): the pack copied into a datapacks
@@ -109,6 +110,7 @@ private:
             tags::Load();
             fishing::Load();
             shop::LoadStock();
+            ui::notices::Notices().Clear();
             platform::mod_report::Clear();
             // A destructor mustn't throw: a folder that can't go (a file held open) is left.
             std::error_code ignored;

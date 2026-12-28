@@ -281,6 +281,14 @@
       "takes": "(request: {se: number, volume: number?})"
     },
     {
+      "name": "ui.notify",
+      "permission": "game.write",
+      "phase": "any",
+      "returns": "{queued: true, duration_frames: number}",
+      "summary": "Shows the player a notice in the game's message window: a dungeon's at the bottom right, a town's at the bottom.",
+      "takes": "(request: {message: string, duration_frames: number?})"
+    },
+    {
       "name": "weapons.get",
       "permission": "game.read",
       "phase": "any",

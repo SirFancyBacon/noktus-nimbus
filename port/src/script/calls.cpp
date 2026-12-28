@@ -27,6 +27,7 @@
 #include "quest/framework.hpp"
 #include "script/api.hpp"
 #include "shop/stock.hpp"
+#include "ui/notices.hpp"
 #include "world/ids.hpp"
 
 namespace dc::script {
@@ -1311,6 +1312,59 @@ int AudioSePlay(lua_State *thread) {
     return 1;
 }
 
+// Whether text is UTF-8 without control characters (C0, DEL, C1) or braces, which the game's text reads as codes: refused rather
+// than shown as something else.
+bool PlainText(std::string_view text) {
+    for (std::size_t at = 0; at < text.size();) {
+        const auto  lead = static_cast<unsigned char>(text[at]);
+        std::size_t size = lead < 0x80 ? 1 : (lead & 0xE0) == 0xC0 ? 2
+                                         : (lead & 0xF0) == 0xE0   ? 3
+                                         : (lead & 0xF8) == 0xF0   ? 4
+                                                                   : 0;
+        if (size == 0 || at + size > text.size()) {
+            return false;
+        }
+        char32_t code = size == 1 ? lead : lead & (0x7F >> size);
+        for (std::size_t more = 1; more < size; more++) {
+            const auto next = static_cast<unsigned char>(text[at + more]);
+            if ((next & 0xC0) != 0x80) {
+                return false;
+            }
+            code = (code << 6) | (next & 0x3F);
+        }
+        const char32_t least[] = {0, 0, 0x80, 0x800, 0x10000};
+        if (code < least[size] || code > 0x10FFFF || (code >= 0xD800 && code <= 0xDFFF) || code < 0x20 || (code >= 0x7F && code <= 0x9F) ||
+            code == '{' || code == '}') {
+            return false;
+        }
+        at += size;
+    }
+    return true;
+}
+
+int UiNotify(lua_State *thread) {
+    std::string                      message;
+    const std::optional<std::string> text = StringField(thread, "message");
+    if (!text || text->empty() || text->size() > ui::notices::kMostBytes || !PlainText(*text)) {
+        return Fail(thread, std::format("game.ui.notify: message is 1 to {} bytes of text, without control characters or braces", ui::notices::kMostBytes),
+                    "invalid_argument");
+    }
+    const std::optional<int> frames = WholeField(thread, "game.ui.notify", "duration_frames", 1, ui::notices::kMostFrames, ui::notices::kDefaultFrames, message);
+    if (!frames) {
+        return Fail(thread, message, "invalid_argument");
+    }
+    lua_createtable(thread, 0, 3);
+    if (ui::notices::Notices().Push(*text, *frames) == ui::notices::Queue::Queued::Full) {
+        return Fail(thread, std::format("game.ui.notify: {} notices are waiting already; try again once one has been shown", ui::notices::kMostHeld), "failed");
+    }
+    // The time it's shown for: the one showing already keeps its own.
+    const auto &held = ui::notices::Notices().Held();
+    const auto  notice = std::ranges::find(held, *text, &ui::notices::Notice::text);
+    SetBool(thread, "queued", true);
+    SetNumber(thread, "duration_frames", notice != held.end() ? notice->frames : std::max(*frames, ui::notices::kLeastShown));
+    return 1;
+}
+
 constexpr std::string_view kLife =
     "{character: string, character_id: number, hp: number, max_hp: number, water: number, max_water: number, ailments: {" DC_AILMENT "}}";
 constexpr std::string_view kStatusRemove = "{status: " DC_AILMENT ", character: string, character_id: number, removed: boolean, active: false, ailments: {" DC_AILMENT "}}";
@@ -1383,6 +1437,7 @@ const std::array kCalls = {
     Call{.domain = "quests", .name = "start", .summary = "Moves this pack's quest on from its first stage, to its second or the stage given.", .takes = "(request: {id: string, stage: string?})", .returns = "{id: string, stage: string, status: \"registered\" | \"active\" | \"completed\", idempotent: boolean}", .phase = Phase::Free, .permission = Permission::Write, .function = QuestsStart, .args = Args::Table, .fields = "id stage"},
     Call{.domain = "quests", .name = "advance", .summary = "Adds 1 to 1,000,000,000 (1 if left out) to one of this pack's quest's numbers, then its rules apply.", .takes = "(request: {id: string, objective: string, amount: number?})", .returns = "{id: string, objective: string, progress: number, advanced: number, stage: string, status: \"registered\" | \"active\" | \"completed\"}", .phase = Phase::Free, .permission = Permission::Write, .function = QuestsAdvance, .args = Args::Table, .fields = "id objective amount"},
     Call{.domain = "audio", .name = "se_play", .summary = "Plays one of the game's sound effects by its table number, 0 to 2,799, at its own volume or one of 0 to 127.", .takes = "(request: {se: number, volume: number?})", .returns = "{se: number}", .permission = Permission::Write, .function = AudioSePlay, .args = Args::Table, .fields = "se volume"},
+    Call{.domain = "ui", .name = "notify", .summary = "Shows the player a notice in the game's message window: a dungeon's at the bottom right, a town's at the bottom.", .takes = "(request: {message: string, duration_frames: number?})", .returns = "{queued: true, duration_frames: number}", .phase = Phase::Any, .permission = Permission::Write, .function = UiNotify, .args = Args::Table, .fields = "message duration_frames"},
     Call{.domain = "weapons", .name = "get", .summary = "A weapon's starting stats, and every copy of it the party holds.", .takes = "(request: {id: string})", .returns = kWeapon, .phase = Phase::Any, .function = WeaponsGet, .args = Args::Table, .fields = "id"},
     Call{.domain = "weapons", .name = "give", .summary = "Gives a weapon to its owner, into their first empty slot, as a treasure box does, while they hold fewer than ten.", .takes = "(request: {id: string, character: string?})", .returns = "{id: string, character: string, slot: number, added: true}", .phase = Phase::Free, .permission = Permission::Write, .function = WeaponsGive, .args = Args::Table, .fields = "id character"},
     Call{.domain = "weapons", .name = "durability_set", .summary = "Sets a held weapon's durability, 1 to its most, fractions and all.", .takes = "(request: {id: string, durability: number, character: string?, slot: number?})", .returns = "{id: string, character: string, slot: number, previous: number, durability: number, max_durability: number}", .phase = Phase::Free, .permission = Permission::Write, .function = WeaponsDurabilitySet, .args = Args::Table, .fields = "id durability character slot"},

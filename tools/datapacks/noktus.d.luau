@@ -129,6 +129,9 @@ declare game: {
     audio: {
         se_play: (request: {se: number, volume: number?}) -> ({se: number}?, string?, ErrorCode?),
     },
+    ui: {
+        notify: (request: {message: string, duration_frames: number?}) -> ({queued: true, duration_frames: number}?, string?, ErrorCode?),
+    },
     weapons: {
         get: (request: {id: string}) -> ({id: string, owner: string, attack: number, endurance: number, speed: number, magic: number, durability: number, attack_max: number, magic_max: number, sockets: number, broken: boolean, elements: {fire: number, ice: number, thunder: number, wind: number, holy: number}, families: {dragon: number, undead: number, marine: number, rock: number, plant: number, beast: number, sky: number, metal: number, mimic: number, mage: number}, owned_count: number, instances: {{character: string, slot: number, equipped: boolean, level: number, attack: number, endurance: number, speed: number, magic: number, durability: number, max_durability: number, abs: number, abs_max: number, synthesis: number, elements: {fire: number, ice: number, thunder: number, wind: number, holy: number}, families: {dragon: number, undead: number, marine: number, rock: number, plant: number, beast: number, sky: number, metal: number, mimic: number, mage: number}}}}?, string?, ErrorCode?),
         give: (request: {id: string, character: string?}) -> ({id: string, character: string, slot: number, added: true}?, string?, ErrorCode?),
