@@ -1,4 +1,5 @@
 #include "common.h"
+#include "input/controls.hpp"
 
 /* The per-character attack key handlers: Toan's, Ungaga's and Goro's. Their
  * timing is their actions' events (game/action_events.hpp). */
@@ -114,7 +115,7 @@ void ToanKey_Play() {
     if (BtActStatus.action_no == 0x24) {
         BtActStatus.motion_no = 0x24;
 
-        if (GamePad.On(PadInput_OK) == 0) {
+        if (!input::controls::Held(input::controls::Action::Attack)) {
             BtActStatus.action_step = 1;
         }
 
@@ -305,7 +306,7 @@ void ToanKey_Play() {
     }
 
     if (BtActStatus.action_no == 14) {
-        if (GamePad.On(PadInput_OK) == 0) {
+        if (!input::controls::Held(input::controls::Action::Attack)) {
             BtActStatus.action_step = 1;
         }
 
@@ -534,7 +535,7 @@ void UngagaKey_Play() {
     sceVu0ApplyMatrix(BtActStatus.move_vector, matrix, forward);
 
     if (BtActStatus.action_no == 0x25) {
-        if (GamePad.On(PadInput_OK) == 0) {
+        if (!input::controls::Held(input::controls::Action::Attack)) {
             BtActStatus.action_step = 1;
         }
 
@@ -582,7 +583,7 @@ void UngagaKey_Play() {
     }
 
     if (BtActStatus.action_no == 0x26) {
-        if (GamePad.On(PadInput_OK) == 0) {
+        if (!input::controls::Held(input::controls::Action::Attack)) {
             BtActStatus.action_step = 1;
         }
 
@@ -621,7 +622,7 @@ void UngagaKey_Play() {
     }
 
     if (BtActStatus.action_no == 0x27) {
-        if (GamePad.On(PadInput_OK) == 0) {
+        if (!input::controls::Held(input::controls::Action::Attack)) {
             BtActStatus.action_step = 1;
         }
 
@@ -645,7 +646,7 @@ void UngagaKey_Play() {
     }
 
     if (BtActStatus.action_no == 13) {
-        if (GamePad.On(PadInput_OK) == 0) {
+        if (!input::controls::Held(input::controls::Action::Attack)) {
             BtActStatus.action_step = 1;
         }
 
@@ -671,7 +672,7 @@ void UngagaKey_Play() {
     }
 
     if (BtActStatus.action_no == 14) {
-        if (GamePad.On(PadInput_OK) == 0) {
+        if (!input::controls::Held(input::controls::Action::Attack)) {
             BtActStatus.action_step = 1;
         }
 
@@ -780,7 +781,7 @@ void GoroKey_Play() {
     if (BtActStatus.action_no == 0x24) {
         BtActStatus.motion_no = 0x24;
 
-        if (GamePad.On(PadInput_OK) == 0) {
+        if (!input::controls::Held(input::controls::Action::Attack)) {
             BtActStatus.action_step = 1;
         }
 
@@ -825,7 +826,7 @@ void GoroKey_Play() {
 
         BtActStatus.motion_no = 13;
 
-        if (GamePad.On(PadInput_OK) == 0) {
+        if (!input::controls::Held(input::controls::Action::Attack)) {
             if (BtActStatus.action_step < 45) {
                 sceVu0FVECTOR restart_rotation;
 

@@ -120,6 +120,7 @@ struct Config : HostSettings {
     bool              camera_modern = true;       /**< input.camera: "modern", the right stick turns and tilts the third-person cameras at a speed (input/stick_camera), or "original", the PS2's. */
     int               camera_speed_x = 5;         /**< input.camera_speed_x: how fast the Modern camera turns at the stick's full tilt, 1 to 10. */
     int               camera_speed_y = 5;         /**< input.camera_speed_y: how fast the Modern camera tilts at the stick's full tilt, 1 to 10. */
+    bool              control_type_b = false;     /**< input.controls: "type_b", the field's modern button layout (input/controls: R1 attacks, L1 guards, R3 locks on...), or "type_a", the PS2's. */
     bool              camera_auto_turn = false;   /**< input.camera_auto_turn: the Modern camera swings behind a walking character as the PS2's does (the Original camera always does). */
     ConfigGameOptions options;
     bool              discord_rich_presence = true;

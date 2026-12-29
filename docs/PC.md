@@ -235,6 +235,7 @@ key is optional; these are the defaults:
         "stick_invert_y": false,    // ...and up and down
         "dead_zone": "radial",      // radial: measured from the centre; axial: the game zeroes each stick axis on its own
         "dead_zone_size": 0.15,     // the share of a stick's travel the game ignores, 0 to 0.4 (the game's own was about 0.29)
+        "controls": "type_a",       // or "type_b": the field's button layout, the PS2's or a modern action game's (R1 attacks, L1 guards...)
         "camera": "modern",         // or "original": the right stick turns and tilts the camera at a speed, or the PS2's camera
         "camera_speed_x": 5,        // how fast the Modern camera turns, 1 to 10
         "camera_speed_y": 5,        // how fast it tilts, 1 to 10
@@ -382,6 +383,19 @@ dungeon's `PadInput_OK` is cross and `PadInput_NO` circle,
 | gamepad L4 (`paddle2`) | none | the developer menu, in debug mode |
 | gamepad R4 (`paddle1`) | none | the town or dungeon debug menu, in debug mode, without Select+L2 |
 | gamepad L5 (`paddle4`) | none | held, the gyroscope turns the camera (`gyro` set to `held`) |
+
+**Button layout (`input.controls`).** The table is Type A, the PS2's layout (the default). Type B is a modern action game's, in the
+field only (`input/controls`: the dungeon's and the town's walk ask for game actions, and the layout gives each its button): R1
+attacks (its charges and combos too), L1 guards (while locked on, as the PS2's guard), Cross interacts (opens a chest or a door,
+talks, an event's button) and no longer attacks, Square uses the item, R3 locks on or lets go, or with nothing near swings the
+camera behind (the PS2's Circle and L2), a flick of the right stick past three quarters, once from rest, changes target while
+locked on (the PS2's L1, the next target whichever way; the camera then follows the lock-on, not the stick), L2 is the
+first-person view (in a dungeon Circle leaves it too), and R1 and L1 don't turn the camera. The gyro reaches the game as the right
+stick, so with Gyro on Always a quick turn of the pad changes target too while locked on (Held, the default, only while its button
+is held). A middle click, which also resets the zoom, isn't a lock-on. Triangle, Select, Start and the d-pad are the PS2's. Menus and messages read the PS2's
+buttons in both: confirm is Cross and cancel Circle. The keyboard's keys press the pad's buttons, so in Type B the attack is R1's
+key. Each action is read in the same tick as the pad, R3's press and the flick found on the read itself (`controls::Tick` in
+`CGamePad::UpDate`): nothing waits a frame.
 
 The pad's buttons are the DualShock 2's, whichever gamepad SDL reports
 (`platform/gamepad_map.hpp`). Back/View is Select on every pad but the
@@ -1487,7 +1501,7 @@ help. Retail's screen-position row is gone: `MGAdjustScreen` moves nothing on PC
 | Display | window mode, resolution (the monitor's own and the sizes that fit it), V-Sync (`fifo`, `mailbox`, `immediate`), frame limit, aspect ratio, interface size (`ui_scale`), smooth motion (`interpolation`), FPS counter, FPS info (`fps_detail`), cloth (`cloth`), and on Windows HDR, Calibrate HDR, Paper White and Peak Brightness (`hdr`, `hdr_paper_white`, `hdr_peak`) |
 | Quality | quality (Low, Medium, High or Ultra, setting the rows below it but render resolution, supersampling and soft focus; Custom once one is changed by hand, High being the defaults; a first start picks it for the GPU, as below), render resolution, anti-aliasing, supersampling, anisotropic filter (`anisotropy`), shadows, ambient occlusion, lights, reflections, water, glow, soft focus |
 | Audio | volume, sound (mono, stereo, 5.1 or 7.1), soundtrack (PS2 or custom), interpolation (PS2 or cubic) |
-| Controls | vibration, mouse sensitivity (in hundredths below 1 and tenths above, whatever its unit), invert mouse Y, vertical return, mouse wheel zoom, reset zoom (its binding), camera (Modern or Original, `camera`), camera speed X and Y (1 to 10, `camera_speed_x`, `camera_speed_y`), camera auto-turn (`camera_auto_turn`), stick sensitivity, invert stick X and Y, dead zone, dead zone size, gyro, gyro sensitivity, invert gyro X and Y |
+| Controls | vibration, mouse sensitivity (in hundredths below 1 and tenths above, whatever its unit), invert mouse Y, vertical return, mouse wheel zoom, reset zoom (its binding), button layout (Type A or Type B, `controls`), camera (Modern or Original, `camera`), camera speed X and Y (1 to 10, `camera_speed_x`, `camera_speed_y`), camera auto-turn (`camera_auto_turn`), stick sensitivity, invert stick X and Y, dead zone, dead zone size, gyro, gyro sensitivity, invert gyro X and Y |
 | Text | language, message speed, button symbols (original or new), symbols shown (glyph device), text font (sharp or original), text shadow, symbol shadow, area name shadow, floor label shadow, boss name shadow |
 | Accessibility | always win QTEs |
 | Bindings | keyboard and mouse button bindings for game actions |

@@ -699,6 +699,22 @@
           "maximum": 10,
           "description": "How fast the Modern camera tilts at the stick's full tilt (5 by default: 120 degrees a second)."
         },
+        "controls": {
+          "description": "The field's button layout: type_a the PS2's; type_b a modern action game's (R1 attacks, L1 guards, Cross interacts, R3 locks on or recentres, a flick of the right stick changes target, L2 first person). Read in any case.",
+          "anyOf": [
+            {
+              "enum": [
+                "type_a",
+                "type_b"
+              ]
+            },
+            {
+              "type": "string",
+              "pattern": "^(?:[tT][yY][pP][eE]_[aA]|[tT][yY][pP][eE]_[bB])$"
+            }
+          ],
+          "default": "type_a"
+        },
         "camera_auto_turn": {
           "type": "boolean",
           "description": "The Modern camera swings behind a walking character as the PS2's does (false by default)."

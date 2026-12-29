@@ -33,6 +33,7 @@
 #include "fishing/host.hpp"
 #include "gamepad.hpp"
 #include "gameutil.hpp"
+#include "input/controls.hpp"
 #include "input/mouse_look.hpp"
 #include "input/stick_camera.hpp"
 #include "item/hooks.hpp"
@@ -1578,7 +1579,7 @@ void EdMoveChara() {
         EyeCamera(view_camera, chara, interior);
     }
 
-    if (EdMoveCharaInfo.fishing == 0 && PadDown(2) != 0) {
+    if (EdMoveCharaInfo.fishing == 0 && PadDown(controls::Button(controls::Action::FirstPerson)) != 0) {
         if (viewMode == 0) {
             sceVu0FVECTOR eye_pos;
             sceVu0FVECTOR eye_ref;
@@ -1809,9 +1810,9 @@ void EdMoveChara() {
 
         // R1 and L1, and the drift behind, wait for the stick to rest (the Modern camera's RX reads as resting while it turns).
         if (ModernCamera() ? GamePad.GetRXf() == 0.0f : rx == 0.0f) {
-            if (left_clear != 0 && PadOn(8) != 0) {
+            if (left_clear != 0 && PadOn(controls::Button(controls::Action::CameraTurnRight)) != 0) {
                 camera->AddAngle(-DEG_TO_RAD);
-            } else if (right_clear != 0 && PadOn(4) != 0) {
+            } else if (right_clear != 0 && PadOn(controls::Button(controls::Action::CameraTurnLeft)) != 0) {
                 camera->AddAngle(DEG_TO_RAD);
             } else {
                 drift = 1;
@@ -1909,7 +1910,7 @@ void EdMoveChara() {
         // The button swings the camera round behind the character over thirty frames.
         static int rot_count = 0;
 
-        if (PadOn(0x20) != 0 && EdDebugMoveFlag == 0) {
+        if (PadOn(controls::Button(controls::Action::TownCameraBehind)) != 0 && EdDebugMoveFlag == 0) {
             rot_count = 30;
         }
 

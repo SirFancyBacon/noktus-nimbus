@@ -43,6 +43,7 @@
 #include "framevu1.hpp"
 #include "gamemode.hpp"
 #include "gamepad.hpp"
+#include "input/controls.hpp"
 #include "input/mouse_look.hpp"
 #include "mainselect.hpp"
 #include "mapparts.hpp"
@@ -1322,11 +1323,11 @@ void MoveCamera(CCameraFollow *camera) {
 
     camera->AddAngle(0.04f * -horizontal);
 
-    if (GamePad.On(PAD_R1) != 0) {
+    if (controls::Held(controls::Action::CameraTurnRight)) {
         camera->AddAngle(-DEG_TO_RAD);
     }
 
-    if (GamePad.On(PAD_L1) != 0) {
+    if (controls::Held(controls::Action::CameraTurnLeft)) {
         camera->AddAngle(DEG_TO_RAD);
     }
 

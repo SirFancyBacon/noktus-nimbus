@@ -55,6 +55,7 @@
 #include "hitmark.hpp"
 #include "hitvalue.hpp"
 #include "input/camera_zoom.hpp"
+#include "input/controls.hpp"
 #include "input/first_person_walk.hpp"
 #include "input/mouse_look.hpp"
 #include "item/hooks.hpp"
@@ -571,7 +572,7 @@ void DunMoveChara() {
                                 }
                             }
 
-                            if (GamePad.Down(PadInput_NO) != 0) {
+                            if (controls::Pressed(controls::Action::LockOn)) {
                                 if (lockOnTargetNo == -1) {
                                     sceVu0FMATRIX look;
 
@@ -588,7 +589,7 @@ void DunMoveChara() {
                                 }
                             }
 
-                            if (GamePad.Down(PAD_L1) != 0 && BtActStatus.movement_locked == 0 && lockOnTargetFlag != 0) {
+                            if (controls::Pressed(controls::Action::NextTarget) && BtActStatus.movement_locked == 0 && lockOnTargetFlag != 0) {
                                 if (targetCursorShiftNo >= targetCursorShiftRot - 1) {
                                     targetCursorShiftNo = 0;
                                     targetCursorShiftRot = SetNearLockOnTarget(0, 0);
@@ -668,7 +669,7 @@ void DunMoveChara() {
                                 CharaFrame->SetRotation(0.0f, unitRotation(CharaFrame, atan2f(move_x, move_z)), 0.0f);
                             }
 
-                            if (GamePad.On(PAD_R1) != 0 && lockOnTargetFlag != 0 && BtActStatus.movement_locked == 0 && BtActStatus.in_water == 0 && BtActStatus.action_on == 0) {
+                            if (controls::Held(controls::Action::Guard) && lockOnTargetFlag != 0 && BtActStatus.movement_locked == 0 && BtActStatus.in_water == 0 && BtActStatus.action_on == 0) {
                                 BtActStatus.action_on = 6;
                                 BtActStatus.action_no = 8;
                                 driveNoInterpolate = 1;
@@ -697,7 +698,7 @@ void DunMoveChara() {
                                     BtActStatus.motion_no = 9;
                                     BtActStatus.guard_mode = 5;
 
-                                    if (GamePad.On(PAD_R1) == 0) {
+                                    if (!controls::Held(controls::Action::Guard)) {
                                         BtActStatus.action_no = 0xA;
                                         BtActStatus.motion_no = 0xA;
                                         driveNoInterpolate = 1;
@@ -839,7 +840,7 @@ void DunMoveChara() {
                                         }
 
                                         if (BtEventInfo.script_no != -1) {
-                                            if (state->event->chara_no != -1 && GamePad.Down(PadInput_OK) != 0) {
+                                            if (state->event->chara_no != -1 && controls::Pressed(controls::Action::Interact)) {
                                                 if (UserStatus->cur_chara == state->event->chara_no) {
                                                     state->chara_done = UserStatus->cur_chara;
                                                 }
@@ -859,7 +860,7 @@ void DunMoveChara() {
                                                 gameTask = GAME_TASK_SCRIPT_START;
                                                 BtEventInfo.action_mode = 2;
                                                 run_action = false;
-                                            } else if (GamePad.Down(PadInput_OK) != 0) {
+                                            } else if (controls::Pressed(controls::Action::Interact)) {
                                                 gameTask = GAME_TASK_SCRIPT_START;
                                                 // docs/DUNGEON.md: at a locked door with its key, as Square starts it.
                                                 BtEventInfo.action_mode = dungeon::AutoOpenLockedDoor(*state) ? 2 : 1;
@@ -881,7 +882,7 @@ void DunMoveChara() {
                                             ResetMovePower();
                                         }
 
-                                        if (GamePad.Down(PadInput_OK | 0x80) != 0 && BtActStatus.movement_locked == 0 && BtActStatus.in_water != 0) {
+                                        if ((controls::Pressed(controls::Action::Attack) || GamePad.Down(0x80) != 0) && BtActStatus.movement_locked == 0 && BtActStatus.in_water != 0) {
                                             SetSystemMes(0x47, 0x5A, MES_POS_BOTTOM, 0, nullptr, nullptr);
                                             DngMessMan.hide_timer = 0x5A;
                                             autoCamTrial();
@@ -893,7 +894,7 @@ void DunMoveChara() {
                                             BtActStatus.action_gauge = 100.0f;
                                             BtActStatus.gauge_exhausted = 0;
                                             ResetMovePower();
-                                        } else if (GamePad.Down(PadInput_OK) != 0 && BtActStatus.ground_kind == 0xA && BtActStatus.movement_locked == 0 && UserStatus->cur_chara == CHARA_OSMOND) {
+                                        } else if (controls::Pressed(controls::Action::Attack) && BtActStatus.ground_kind == 0xA && BtActStatus.movement_locked == 0 && UserStatus->cur_chara == CHARA_OSMOND) {
                                             SetSystemMes(0x50, 0x5A, MES_POS_BOTTOM, 0, nullptr, nullptr);
                                             DngMessMan.hide_timer = 0x5A;
                                             autoCamTrial();
@@ -913,9 +914,12 @@ void DunMoveChara() {
                                             }
 
                                             bool run_play = true;
-                                            if (GamePad.Down(PadInput_OK) != 0 && BtActStatus.movement_locked == 0 && BtActStatus.event_block_frames == 0) {
+                                            // Beside a chest the interact button opens it and the attack button attacks (one button in Type A).
+                                            const bool chest_near = iventActive != -1 && BtActStatus.recoil_frames == 0;
+                                            const bool opens = chest_near && controls::Pressed(controls::Action::Interact);
+                                            if ((opens || controls::Pressed(controls::Action::Attack)) && BtActStatus.movement_locked == 0 && BtActStatus.event_block_frames == 0) {
                                                 run_play = false;
-                                                if (iventActive != -1 && BtActStatus.recoil_frames == 0) {
+                                                if (opens) {
                                                     int done = 0;
 
                                                     switch (NowDngMap->events[iventActive].kind) {
@@ -1640,7 +1644,7 @@ void DunMoveChara() {
                                                                 }
 
                                                                 HealingWater();
-                                                                float turn = CameraTurn(NowCamera__3, 0.04f, GamePad.GetRXf());
+                                                                float turn = CameraTurn(NowCamera__3, 0.04f, controls::CameraStickX(GamePad.GetRXf(), lockOnTargetFlag != 0));
 
                                                                 NowCamera__3->AddHeight(-CameraRise(NowCamera__3, GamePad.GetRYf(), 30.0f));
 
@@ -1651,23 +1655,23 @@ void DunMoveChara() {
                                                                 NowCamera__3->AddAngle(0.04f * -turn);
 
                                                                 if (lockOnTargetFlag == 0) {
-                                                                    if (GamePad.On(PAD_R1) != 0) {
+                                                                    if (controls::Held(controls::Action::CameraTurnRight)) {
                                                                         NowCamera__3->AddAngle(-0.034906585f);
                                                                     }
 
-                                                                    if (GamePad.On(PAD_L1) != 0) {
+                                                                    if (controls::Held(controls::Action::CameraTurnLeft)) {
                                                                         NowCamera__3->AddAngle(0.034906585f);
                                                                     }
                                                                 }
 
-                                                                if (GamePad.On(PAD_L2) != 0) {
+                                                                if (controls::Held(controls::Action::CameraBehind)) {
                                                                     sceVu0FMATRIX look;
 
                                                                     CharaFrame->GetLWMatrix(look);
                                                                     NowCamera__3->SetAngle(atan2f(look[2][0], look[2][2]) - PI_D);
                                                                 }
 
-                                                                if (GamePad.Down(PAD_R2) != 0 && BtActStatus.recoil_frames == 0 && BtActStatus.action_busy == 0) {
+                                                                if (controls::Pressed(controls::Action::FirstPerson) && BtActStatus.recoil_frames == 0 && BtActStatus.action_busy == 0) {
                                                                     oldCameraAngle = NowCamera__3->GetAngle();
                                                                     oldCameraHeight = NowCamera__3->GetHeight();
                                                                     NowCamera__3->FollowOff();
@@ -2320,13 +2324,13 @@ void DunMoveChara() {
                     }
                 }
 
-                if (GamePad.Down(PadInput_OK) != 0 && BtActStatus.movement_locked == 0 && BtActStatus.in_water != 0) {
+                if (controls::Pressed(controls::Action::Attack) && BtActStatus.movement_locked == 0 && BtActStatus.in_water != 0) {
                     SetSystemMes(0x47, 0x5A, MES_POS_BOTTOM, 0, nullptr, nullptr);
                     DngMessMan.hide_timer = 0x5A;
                     hand_ok = 0;
                 }
 
-                if (GamePad.Down(PadInput_OK) != 0 && BtActStatus.ground_kind == 0xA && BtActStatus.movement_locked == 0 && UserStatus->cur_chara == CHARA_OSMOND) {
+                if (controls::Pressed(controls::Action::Attack) && BtActStatus.ground_kind == 0xA && BtActStatus.movement_locked == 0 && UserStatus->cur_chara == CHARA_OSMOND) {
                     SetSystemMes(0x50, 0x5A, MES_POS_BOTTOM, 0, nullptr, nullptr);
                     DngMessMan.hide_timer = 0x5A;
                     hand_ok = 0;
@@ -2346,19 +2350,19 @@ void DunMoveChara() {
 
                     switch (UserStatus->cur_chara) {
                         case CHARA_XIAO:
-                            if (GamePad.Down(PadInput_OK) != 0) {
+                            if (controls::Pressed(controls::Action::Attack)) {
                                 BattleActionOn_Jinn();
                             }
 
                             break;
                         case CHARA_RUBY:
-                            if (GamePad.Down(PadInput_OK) != 0) {
+                            if (controls::Pressed(controls::Action::Attack)) {
                                 BattleActionOn_Ruby();
                             }
 
                             break;
                         case CHARA_OSMOND:
-                            if (GamePad.Down(PadInput_OK) != 0) {
+                            if (controls::Pressed(controls::Action::Attack)) {
                                 if (BtActStatus.gun_type == 0) {
                                     BattleActionOn_Ozumond();
                                 }
@@ -2525,7 +2529,7 @@ void DunMoveChara() {
                         leaving = 1;
                     }
 
-                    if (GamePad.Down(PAD_R2) != 0 || GamePad.Down(PAD_L1) != 0 || GamePad.Down(PadInput_NO) != 0 || leaving != 0) {
+                    if ((controls::TypeB() ? controls::Pressed(controls::Action::FirstPerson) : GamePad.Down(PAD_R2) != 0 || GamePad.Down(PAD_L1) != 0) || GamePad.Down(PadInput_NO) != 0 || leaving != 0) {
                         sceVu0FVECTOR chara_rot;
 
                         CharaMainHandViewFlag = 0;

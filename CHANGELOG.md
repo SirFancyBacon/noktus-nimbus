@@ -10,6 +10,10 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Added
 
+- A second button layout (Options, Controls, Button Layout: Type B), as in modern action games: R1 attacks, L1 guards, Cross opens
+  and talks, R3 locks on (or turns the camera behind you), flicking the right stick changes target, and L2 looks in first person.
+  Type A, the default, is the PS2's layout. Menus keep Cross to confirm and Circle to go back. On the keyboard and mouse, Type B
+  attacks with R1's key (F or X), and a left click opens and talks.
 - A modern camera (Options, Controls, Camera: Modern, the default): the right stick turns and tilts the camera smoothly at a speed
   you set (Camera Speed X and Y), the stick up looking up (in first person too), and the camera stays where you put it (Camera
   Auto-Turn brings back the swing behind you as you walk). Original keeps the PS2's camera. If you had Invert Stick Y or Invert Gyro Y

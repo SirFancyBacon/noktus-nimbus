@@ -2029,6 +2029,7 @@ config_sections = {
         "camera": ci_enum(["original", "modern"], "modern: the right stick turns and tilts the third-person cameras at a speed, the stick up looking up; original: the PS2's camera.", "modern"),
         "camera_speed_x": {"type": "integer", "minimum": 1, "maximum": 10, "description": "How fast the Modern camera turns at the stick's full tilt (5 by default: 210 degrees a second)."},
         "camera_speed_y": {"type": "integer", "minimum": 1, "maximum": 10, "description": "How fast the Modern camera tilts at the stick's full tilt (5 by default: 120 degrees a second)."},
+        "controls": ci_enum(["type_a", "type_b"], "The field's button layout: type_a the PS2's; type_b a modern action game's (R1 attacks, L1 guards, Cross interacts, R3 locks on or recentres, a flick of the right stick changes target, L2 first person).", "type_a"),
         "camera_auto_turn": {"type": "boolean", "description": "The Modern camera swings behind a walking character as the PS2's does (false by default)."},
         "gyro": ci_enum(["off", "always", "first_person", "held"], ""),
         "gyro_sensitivity": positive("Above 0."),

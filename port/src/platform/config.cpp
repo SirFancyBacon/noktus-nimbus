@@ -440,6 +440,9 @@ bool Apply(Config &config, std::string_view name, const Json &value) {
         (name == "input.camera_speed_x" ? config.camera_speed_x : config.camera_speed_y) = static_cast<int>(value.get<std::int64_t>());
         return true;
     }
+    if (name == "input.controls") {
+        return ReadChoice(value, "type_a", "type_b", config.control_type_b);
+    }
     if (name == "input.camera_auto_turn") {
         return ReadBool(value, config.camera_auto_turn);
     }
@@ -1090,6 +1093,7 @@ std::string ConfigSerialize(const Config &config) {
     root["input"]["camera_speed_x"] = config.camera_speed_x;
     root["input"]["camera_speed_y"] = config.camera_speed_y;
     root["input"]["camera_auto_turn"] = config.camera_auto_turn;
+    root["input"]["controls"] = config.control_type_b ? "type_b" : "type_a";
     root["input"]["gyro"] = std::string(kGyroNames[static_cast<std::size_t>(config.gyro)]);
     root["input"]["gyro_sensitivity"] = Shortest(config.gyro_sensitivity);
     root["input"]["gyro_invert_x"] = config.gyro_invert_x;

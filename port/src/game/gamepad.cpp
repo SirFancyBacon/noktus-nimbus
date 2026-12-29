@@ -9,6 +9,7 @@
 #include <memory>
 #include <print>
 
+#include "input/controls.hpp"
 #include "input/dualsense.hpp"
 #include "mainselect.hpp"
 #include "platform/config.hpp"
@@ -328,6 +329,9 @@ void CGamePad::UpDate() {
         pad[1].input.status.left_x = 128;
         pad[1].input.status.left_y = 128;
     }
+
+    // The field's controls' edges that aren't a button's Down (Type B's R3, the right stick's flick), on this read.
+    controls::Tick();
 }
 
 void CGamePad::Step() {

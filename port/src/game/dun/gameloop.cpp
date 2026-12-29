@@ -65,6 +65,7 @@
 #include "hit_machingun_effect.hpp"
 #include "hitmark.hpp"
 #include "hitvalue.hpp"
+#include "input/controls.hpp"
 #include "input/mouse_look.hpp"
 #include "input/stick_camera.hpp"
 #include "item/hooks.hpp"
@@ -4611,7 +4612,7 @@ void BattleActionPlay_Jinn(CCharacter *chara, int aimed) {
     PlayActionEvents(combat::Character::Xiao, *chara, aimed != 0, damage);
 
     if (BtActStatus.action_no == 11) {
-        if (GamePad.On(PadInput_OK) == 0) {
+        if (!controls::Held(controls::Action::Attack)) {
             BtActStatus.action_step = 1;
         }
 
@@ -4641,7 +4642,7 @@ void BattleActionPlay_Jinn(CCharacter *chara, int aimed) {
     }
 
     if (BtActStatus.action_no == 12) {
-        if (GamePad.On(PadInput_OK) == 0) {
+        if (!controls::Held(controls::Action::Attack)) {
             BtActStatus.action_step = 1;
         }
 
@@ -4743,7 +4744,7 @@ void BattleActionPlay_Ruby(CCharacter *chara, int aimed) {
     PlayActionEvents(combat::Character::Ruby, *chara, aimed != 0, damage);
 
     if (BtActStatus.action_no == 11) {
-        if (GamePad.On(PadInput_OK) == 0) {
+        if (!controls::Held(controls::Action::Attack)) {
             BtActStatus.action_step = 1;
         }
 
@@ -4770,7 +4771,7 @@ void BattleActionPlay_Ruby(CCharacter *chara, int aimed) {
     }
 
     if (BtActStatus.action_no == 14) {
-        if (GamePad.On(PadInput_OK) == 0) {
+        if (!controls::Held(controls::Action::Attack)) {
             BtActStatus.action_step = 1;
         }
 
@@ -4864,7 +4865,7 @@ void BattleActionPlay_Ozumond(int aimed) {
         return;
     }
 
-    if (GamePad.On(PadInput_OK) == 0) {
+    if (!controls::Held(controls::Action::Attack)) {
         BtActStatus.action_step = 1;
     }
 
@@ -4954,7 +4955,7 @@ void BattleActionPlay_Ozumond_H(int aimed) {
         return;
     }
 
-    if (GamePad.On(PadInput_OK) == 0) {
+    if (!controls::Held(controls::Action::Attack)) {
         BtActStatus.action_step = 1;
         wait_cnt = 10;
     }
@@ -5041,7 +5042,7 @@ void BattleActionPlay_Ozumond_F(int aimed) {
             OzumondFire.Init(start, start_dir, 0, 0);
         }
 
-        if (GamePad.On(PadInput_OK) == 0) {
+        if (!controls::Held(controls::Action::Attack)) {
             EndAction();
 
             wait_cnt = 10;
@@ -5082,7 +5083,7 @@ void BattleActionPlay_Ozumond_F(int aimed) {
         BtActStatus.frames_since_attack = 0;
     }
 
-    if (GamePad.On(PadInput_OK) == 0) {
+    if (!controls::Held(controls::Action::Attack)) {
         EndAction();
 
         OzumondFire.Rset();
