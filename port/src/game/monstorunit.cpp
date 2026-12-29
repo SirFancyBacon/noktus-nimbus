@@ -61,6 +61,7 @@
 #include "texture.hpp"
 #include "userstatus.hpp"
 #include "weaponelement.hpp"
+#include "world/legs.hpp"
 
 namespace dc::game {
 
@@ -2815,7 +2816,9 @@ int CMonstorUnit::SetupViewMonstor(int model_no, float *position, int event_flag
     script[current_monster]->Reset();
     BtSetEventScript(&interpreter[current_monster], script_data[model_no], script[current_monster]);
     chara[current_monster][0] = base_chara[model_no][0];
-    foot_ik::Restart(&chara[current_monster][0]); // Port: its legs found on its model anew (game/foot_ik).
+    // Port: its legs found on its model anew (game/foot_ik), or as the legs document names its kind's.
+    foot_ik::Restart(&chara[current_monster][0]);
+    foot_ik::NameLegs(&chara[current_monster][0], world::legs::ForMonster(MonsterCombatKindSpecies(model_no)));
     chara[current_monster][0].motion[0] = &chara[current_monster][0].motion_type;
     chara[current_monster][0].SetPosition(position);
     chara[current_monster][0].SetRotation(0.0f, 0.0f, 0.0f);

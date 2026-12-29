@@ -1523,6 +1523,28 @@ add(gameplay(
                "items": {"type": "string", "pattern": "^[^\\\\:]+$", "minLength": 1}}}, []))
 
 
+# ---- foot IK's legs (port/src/world/legs.cpp) ----
+
+LEG_FRAME = {"type": "string", "minLength": 1}
+add(gameplay(
+    "legs", "Noktus legs",
+    "gameplay/visuals/legs.json: the legs a monster's model stands on, by its frames, for foot IK (Physics: Enhanced), where the rig's names don't say (Dran's three-bone hind legs), or none to keep its pose (world::legs::Load). Every pack's is read, the lowest priority's first, a species named again replacing it. docs/MODEL_FRAMEWORK.md, \"Feet on the ground\".",
+    {"monsters": {"description": "Species by their IDs, each its legs: two, or four (the hind pair first, then the front, each left then right), or none (an empty list) to keep its pose.",
+                  "type": "object", "propertyNames": {"$ref": "#/$defs/species_id"},
+                  "additionalProperties": {"type": "array", "maxItems": 4, "not": {"anyOf": [{"minItems": 1, "maxItems": 1}, {"minItems": 3, "maxItems": 3}]},
+                                           "items": obj({
+        "hip": dict(LEG_FRAME, description="The frame the thigh turns at."),
+        "knee": dict(LEG_FRAME, description="The frame the shin turns at."),
+        "ankle": dict(LEG_FRAME, description="The frame set on the ground: the leg's end."),
+        "foot": dict(LEG_FRAME, description="The foot's frame, kept facing as the motion has it and tilted to the slope; the ankle if left out."),
+        "toe": dict(LEG_FRAME, description="A toe keyed beside the foot rather than under it, carried with it; none if left out."),
+        "carried": {"description": "Frames between the knee and the ankle carried with the shin as it turns, a leg of more bones held in its shape (a hock); at most three.",
+                    "type": "array", "maxItems": 3, "items": LEG_FRAME},
+    }, ["hip", "knee", "ankle"])}}},
+    ["monsters"], defs={"species_id": MONSTER_DEFS["species_id"]},
+))
+
+
 # ---- the model framework's stand-in rule (port/src/data/stand_ins.cpp) ----
 # The fields every document kind built on the stand-in rule has (docs/MODEL_FRAMEWORK.md, "Stand-ins"): which of the game's cards, the
 # model drawn in their place, and how it's laid. A kind's own fields follow these in its rows.
@@ -2370,6 +2392,7 @@ FILE_MATCH = {
     "georama_atla": [f"{G}georama/atla.json"],
     "wind": [f"{G}visuals/wind.json"],
     "grass": [f"{G}visuals/grass.json"],
+    "legs": [f"{G}visuals/legs.json"],
     "vegetation": [f"{G}visuals/vegetation.json"],
     "music": [f"{G}audio/music.json"],
     "tag": [f"{G}tags/*.json"],

@@ -11,11 +11,13 @@
 
 #include "character.hpp"
 #include "collision.hpp"
+#include "enemies/species.hpp"
 #include "game/foot_ik.hpp"
 #include "game/frame.hpp"
 #include "platform/config.hpp"
 #include "platform/paths.hpp"
 #include "platform_fixture.hpp"
+#include "world/legs.hpp"
 
 namespace dc::test {
 
@@ -546,6 +548,98 @@ TEST(FootIk, ABodyOnFourLegsFacingDownhillTipsOnlyToItsForefeet) {
     EXPECT_NEAR(At(*dragon.foot[0])[1], foot_was[1] + 1.0f, 0.05f);
     Forget(&monster);
     monster.frame = nullptr;
+}
+
+namespace {
+
+// Dran's rig: every bone keyed under the root, the hind legs three bones (hip, knee, hock, foot), the forelegs two (shoulder, elbow, foot).
+struct DranRig : Parts {
+    std::array<dc::game::CFrame *, 2> hip{}, knee{}, hock{}, foot{}, shoulder{}, elbow{}, hand{};
+    dc::game::CFrame                 *spine = nullptr;
+
+    DranRig() {
+        dc::game::CFrame *root = &Part("null74_1", nullptr, {0.0f, 0.0f, 0.0f});
+        spine = &Part("spine", root, {0.0f, 31.0f, 0.0f});
+        for (int side = 0; side < 2; ++side) {
+            const float       x = side == 0 ? 18.0f : -18.0f;
+            const std::string s = side == 0 ? "l_" : "r_";
+            hip[side] = &Part((s + "leg1").c_str(), root, {x, 31.0f, -12.8f});
+            knee[side] = &Part((s + "leg2").c_str(), root, {x, 12.7f, -19.2f});
+            hock[side] = &Part((s + "leg3").c_str(), root, {x, 16.6f, -31.8f});
+            foot[side] = &Part((s + "leg4").c_str(), root, {x, 2.2f, -32.1f});
+            shoulder[side] = &Part((s + "arm1").c_str(), root, {x, 31.0f, 22.1f});
+            elbow[side] = &Part((s + "arm2").c_str(), root, {x, 14.9f, 19.9f});
+            hand[side] = &Part((s + "arm3").c_str(), root, {x, 1.4f, 21.1f});
+        }
+    }
+};
+
+constexpr std::string_view kDranLegs = R"({"schema_version": 2, "kind": "legs", "monsters": {"vanilla:dran": [
+    {"hip": "l_leg1", "knee": "l_leg2", "carried": ["l_leg3"], "ankle": "l_leg4"},
+    {"hip": "r_leg1", "knee": "r_leg2", "carried": ["r_leg3"], "ankle": "r_leg4"},
+    {"hip": "l_arm1", "knee": "l_arm2", "ankle": "l_arm3"},
+    {"hip": "r_arm1", "knee": "r_arm2", "ankle": "r_arm3"}]}})";
+
+} // namespace
+
+// The legs document names a species' legs by its frames: two or four, or none; a list of three, or a species there isn't, is refused.
+TEST(FootIk, TheLegsDocumentNamesASpeciesLegs) {
+    std::string why;
+    ASSERT_TRUE(dc::world::legs::LoadText(kDranLegs, &why)) << why;
+    const auto *legs = dc::world::legs::ForMonster(dc::enemies::SpeciesEntry("vanilla:dran"));
+    ASSERT_NE(legs, nullptr);
+    ASSERT_EQ(legs->size(), 4u);
+    EXPECT_EQ((*legs)[0].hip, "l_leg1");
+    ASSERT_EQ((*legs)[0].carried.size(), 1u);
+    EXPECT_EQ((*legs)[0].carried[0], "l_leg3");
+    EXPECT_EQ(dc::world::legs::ForMonster(dc::enemies::SpeciesEntry("vanilla:cave_bat")), nullptr);
+    EXPECT_FALSE(dc::world::legs::LoadText(
+        R"({"schema_version": 2, "kind": "legs", "monsters": {"vanilla:dran": [{"hip": "a", "knee": "b", "ankle": "c"}]}})", &why));
+    EXPECT_FALSE(dc::world::legs::LoadText(R"({"schema_version": 2, "kind": "legs", "monsters": {"vanilla:nobody": []}})", &why));
+    // A frame named twice in a leg would be turned twice.
+    EXPECT_FALSE(dc::world::legs::LoadText(R"({"schema_version": 2, "kind": "legs", "monsters": {"vanilla:dran": [
+        {"hip": "a", "knee": "b", "ankle": "c", "carried": ["b"]}, {"hip": "d", "knee": "e", "ankle": "f"}]}})",
+                                           &why));
+    EXPECT_NE(why.find("names b twice"), std::string::npos) << why;
+    ASSERT_TRUE(dc::world::legs::LoadText(R"({"schema_version": 2, "kind": "legs", "monsters": {"vanilla:dran": []}})", &why)) << why;
+    EXPECT_TRUE(dc::world::legs::ForMonster(dc::enemies::SpeciesEntry("vanilla:dran"))->empty());
+    dc::world::legs::LoadText("{}", nullptr);
+}
+
+// Dran's legs as the document names them, a hind foot on a step down: the body comes down with it, and the other hind leg bends to keep
+// its foot on its ground, its hock carried with its shin so the leg keeps its shape, each bone as long.
+TEST(FootIk, NamedLegsCarryTheirHocksWithTheShin) {
+    EnhancedScope        enhanced;
+    DranRig              dran;
+    dc::game::CCharacter monster;
+    monster.frame = &dran.Root();
+    monster.SetPosition(0.0f, 0.0f, 0.0f);
+    monster.SetRotation(0.0f, 0.0f, 0.0f);
+    std::string why;
+    ASSERT_TRUE(dc::world::legs::LoadText(kDranLegs, &why)) << why;
+    NameLegs(&monster, dc::world::legs::ForMonster(dc::enemies::SpeciesEntry("vanilla:dran")));
+    std::vector<dc::game::CCPoly> ground;
+    Square(ground, 10.0f, 26.0f, -40.0f, -10.0f, -3.0f); // under the left hind foot, a step down
+    Square(ground, -26.0f, -10.0f, -40.0f, -10.0f, 0.0f);
+    Square(ground, -26.0f, 26.0f, 10.0f, 30.0f, 0.0f);
+    const float standing[3] = {0.0f, 0.0f, 0.0f};
+    const float upper = Distance(*dran.hip[1], *dran.knee[1]);
+    const float knee_hock = Distance(*dran.knee[1], *dran.hock[1]);
+    const float hock_foot = Distance(*dran.hock[1], *dran.foot[1]);
+    const Vec3  foot_was = At(*dran.foot[1]);
+    for (int tick = 0; tick < 80; ++tick) {
+        SetGround(&monster, ground.data(), static_cast<int>(ground.size()), 0, true, standing, dc::game::foot_ik::Body::kCreature);
+        const ScopedPose posing(&monster, monster.frame, false);
+        Apply(monster.frame);
+    }
+    EXPECT_LT(At(*dran.spine)[1], 31.0f - 1.0f); // the body lowered
+    EXPECT_NEAR(At(*dran.foot[1])[1], foot_was[1], 0.05f);
+    EXPECT_NEAR(Distance(*dran.hip[1], *dran.knee[1]), upper, 1e-3f);
+    EXPECT_NEAR(Distance(*dran.knee[1], *dran.hock[1]), knee_hock, 1e-3f);
+    EXPECT_NEAR(Distance(*dran.hock[1], *dran.foot[1]), hock_foot, 1e-3f);
+    Forget(&monster);
+    monster.frame = nullptr;
+    dc::world::legs::LoadText("{}", nullptr);
 }
 
 } // namespace dc::test

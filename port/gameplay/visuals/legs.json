@@ -1,0 +1,12 @@
+{
+  "schema_version": 2,
+  "kind": "legs",
+  "monsters": {
+    "vanilla:dran": [
+      {"hip": "l_leg1", "knee": "l_leg2", "carried": ["l_leg3"], "ankle": "l_leg4"},
+      {"hip": "r_leg1", "knee": "r_leg2", "carried": ["r_leg3"], "ankle": "r_leg4"},
+      {"hip": "l_arm1", "knee": "l_arm2", "ankle": "l_arm3"},
+      {"hip": "r_arm1", "knee": "r_arm2", "ankle": "r_arm3"}
+    ]
+  }
+}

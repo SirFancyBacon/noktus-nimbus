@@ -282,5 +282,6 @@ A patch names only what it changes; everything it doesn't name stays as the docu
 | `shop_patch` | the shops' stock (docs/SHOPS.md) | `shop` (an ID or number) or `keeper` (every list of theirs) | `items`: a list replaces the goods, keeping the packs' additions; `add` is never a conflict; a pack's own new shop |
 
 The other kinds have no patch: a pack replaces their document whole (fishing's tables, Georama's, the dungeon rules
-and keys, QoL, the wind, the grass, the vegetation), or adds documents of its own, one a file (custom items, weapons and attachments, fish species,
+and keys, QoL, the wind, the grass, the vegetation), or names what it changes by an ID the way combat's monsters and the legs
+document do (each pack's species replacing an earlier's), or adds documents of its own, one a file (custom items, weapons and attachments, fish species,
 quests).

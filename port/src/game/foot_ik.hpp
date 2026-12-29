@@ -1,6 +1,8 @@
 #pragma once
 
 #include <array>
+#include <string>
+#include <vector>
 
 // Foot IK (Options, Display, Physics: Enhanced): a character's feet stand on the ground under them on slopes and stairs, the knees
 // bending to reach it, a planted sole tilting to the slope and the body lowered to the lower foot, rather than floating over or sinking
@@ -11,7 +13,8 @@
 // reads the joints (the weapon's hits, a monster's own hit spheres) reads the pose as drawn, lower on a slope and the same on flat ground.
 // The legs are found by their bones' names (upleg, leg and foot, as the rigs spell them; or Softimage's thigh, shin and ankle chains, the
 // two nearest the root), two of them, or four (forelegs named as arms that stand as legs, or four chains off one joint), a body on four
-// tipped to the slope; and the bodies (adult and child, male and female, and monsters') set its reach and limits.
+// tipped to the slope; or as the legs document names them (gameplay/visuals/legs.json: world/legs.hpp) where the rig can't say; and the
+// bodies (adult and child, male and female, and monsters') set its reach and limits.
 // docs/MODEL_FRAMEWORK.md, "Feet on the ground".
 
 namespace dc::game {
@@ -39,6 +42,29 @@ enum class Body {
  */
 void SetGround(const CCharacter *character, const CCPoly *polys, int count, int mode, bool landed, const float *standing,
                Body body = Body::kPerson);
+
+/**
+ * A leg as the legs document names it, by its model's frames: the hip, the knee and the ankle the two bones turn; the foot, kept facing as
+ * the motion has it (the ankle where none is named); a toe keyed beside the foot rather than under it; and the joints between the knee and
+ * the ankle, at most three, carried with the shin, a leg of more bones held in its shape.
+ */
+struct LegNames {
+    std::string              hip;
+    std::string              knee;
+    std::string              ankle;
+    std::string              foot;
+    std::string              toe;
+    std::vector<std::string> carried;
+};
+
+/** The most joints a named leg carries with its shin. */
+inline constexpr std::size_t kMostCarriedJoints = 3;
+
+/**
+ * The legs `character`'s model stands on as the legs document names them (two, or four, the hind pair first; none keeps its pose), in place
+ * of those found by the rig's names; null to find them (a monster placed in a slot, after Restart).
+ */
+void NameLegs(const CCharacter *character, const std::vector<LegNames> *legs);
 
 /** Forgets `character`'s ground: the party's walks start each tick with it, a sub map's villagers have none. */
 void ClearGround(const CCharacter *character);

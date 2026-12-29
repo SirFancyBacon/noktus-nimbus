@@ -93,6 +93,7 @@
 #include "wind.hpp"
 #include "world/grass.hpp"
 #include "world/hooks.hpp"
+#include "world/legs.hpp"
 #include "world/vegetation.hpp"
 #include "world/wind.hpp"
 
@@ -1087,6 +1088,7 @@ int RunGame([[maybe_unused]] int argc, [[maybe_unused]] char **argv) {
     enemies::LoadFloors();
     world::wind::Load();
     world::grass::Load();
+    world::legs::Load();
     world::vegetation::Load();
     sound::LoadPackMusic();
     georama::Load();

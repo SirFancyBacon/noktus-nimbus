@@ -20,6 +20,7 @@
 #include "character.hpp"
 #include "collision.hpp"
 #include "frame.hpp"
+#include "framevu1.hpp"
 #include "gameutil.hpp"
 #include "mathutil.hpp"
 #include "platform/config.hpp"
@@ -238,15 +239,28 @@ CFrame *Find(CFrame *root, std::string_view name) {
     return found;
 }
 
+constexpr int kMostCarried = static_cast<int>(kMostCarriedJoints);
+constexpr int kLegParts = 5 + kMostCarried;
+constexpr int kAnklePart = 2 + kMostCarried;
+static_assert(kMostCarried == 3, "Leg::Parts lists the carried joints by hand");
+
 struct Leg {
     CFrame *thigh = nullptr; // the hip joint
     CFrame *shin = nullptr;  // the knee
     CFrame *ankle = nullptr; // where the foot meets the leg
     CFrame *foot = nullptr;  // the foot's own joint, kept facing as the motion has it (may be null)
     CFrame *toe = nullptr;   // a toe of its own, where a rig names one apart from the ankle (may be null)
+    // Joints between the knee and the ankle carried with the shin as it turns, a leg of more than two bones held in its shape (Dran's
+    // hocks, by the legs document): none found by the rig's names.
+    std::array<CFrame *, kMostCarried> carried{};
 
-    // The leg's joints down it: hip, knee, ankle, the foot where it's a joint of its own, the toe.
-    std::array<CFrame *, 5> Parts() const { return {thigh, shin, ankle, foot != ankle ? foot : nullptr, toe != ankle ? toe : nullptr}; }
+    // The leg's joints down it: hip, knee, those carried with the shin, ankle, the foot where it's a joint of its own, the toe.
+    std::array<CFrame *, kLegParts> Parts() const {
+        return {thigh, shin, carried[0], carried[1], carried[2], ankle, foot != ankle ? foot : nullptr, toe != ankle ? toe : nullptr};
+    }
+
+    // The foot's place in Parts(): after the ankle where it's a joint of its own, else the ankle's.
+    int FootPart() const { return foot != ankle ? kAnklePart + 1 : kAnklePart; }
 };
 
 // The most legs a body stands on: two, or four (the hind pair first, then the front).
@@ -470,6 +484,51 @@ Rig FindRig(CFrame *root) {
     return rig;
 }
 
+// The legs the legs document names for each character's model, where it names them.
+std::unordered_map<const CCharacter *, std::vector<LegNames>> &NamedLegs() {
+    static std::unordered_map<const CCharacter *, std::vector<LegNames>> named;
+    return named;
+}
+
+// The rig of the legs a document names, on `root`; none (and `missing` the first name not on the model) where one isn't, or where it
+// names none.
+Rig RigFromNames(CFrame *root, const std::vector<LegNames> &names, std::string &missing) {
+    Rig        rig;
+    const auto frame = [&](const std::string &name) -> CFrame * {
+        CFrame *found = nullptr;
+        Tree(root, [&](CFrame *at) {
+            if (found == nullptr && NameIs(at, name)) {
+                found = at;
+            }
+        });
+        if (found == nullptr && missing.empty()) {
+            missing = name;
+        }
+        return found;
+    };
+    if (names.size() != 2 && names.size() != 4) {
+        return rig;
+    }
+    for (std::size_t i = 0; i < names.size(); ++i) {
+        const LegNames &named = names[i];
+        Leg            &leg = rig.legs[i];
+        leg.thigh = frame(named.hip);
+        leg.shin = frame(named.knee);
+        leg.ankle = frame(named.ankle);
+        leg.foot = named.foot.empty() ? leg.ankle : frame(named.foot);
+        leg.toe = named.toe.empty() ? nullptr : frame(named.toe);
+        for (std::size_t c = 0; c < named.carried.size() && c < leg.carried.size(); ++c) {
+            leg.carried[c] = frame(named.carried[c]);
+        }
+    }
+    if (!missing.empty()) {
+        return rig;
+    }
+    rig.count = static_cast<int>(names.size());
+    rig.found = true;
+    return rig;
+}
+
 using Local = std::array<float, 16>;
 
 struct State {
@@ -618,7 +677,7 @@ void PutBack(CFrame *model, KeptList &kept) {
 
 // `turn` (a world matrix) applied to part `from` of a leg and to the parts after it that don't hang from one already moved: a rig whose
 // parts are each keyed under the body (many monsters') has its knee, foot and toe carried along by hand, as a chain's follow on their own.
-void TurnParts(KeptList &kept, const std::array<CFrame *, 5> &parts, int from, const sceVu0FMATRIX turn) {
+void TurnParts(KeptList &kept, const std::array<CFrame *, kLegParts> &parts, int from, const sceVu0FMATRIX turn) {
     sceVu0FMATRIX by;
     std::memcpy(by, turn, sizeof by);
     for (int i = from; i < static_cast<int>(parts.size()); ++i) {
@@ -659,7 +718,12 @@ void LoweredJoints(const CCharacter &character, const Rig &rig, bool creature, s
     if (std::ranges::all_of(legs, [&](const Leg &leg) { return leg.thigh->parent == character.frame; })) {
         if (creature) {
             for (CFrame *joint = character.frame->child; joint != nullptr; joint = joint->brother) {
-                lowered.push_back(joint);
+                // Not a mesh at the root itself: there a skin (Dran's), which follows its bones already. (By its mesh, not by its being skinned,
+                // which the game knows only once it's drawn: no other root-hung rig in the game's data has a mesh at its root.)
+                const auto *mesh = dynamic_cast<const CFrameVu1 *>(joint);
+                if (mesh == nullptr || mesh->visual == nullptr) {
+                    lowered.push_back(joint);
+                }
             }
         }
         return;
@@ -684,7 +748,19 @@ void LoweredJoints(const CCharacter &character, const Rig &rig, bool creature, s
 // Finds `state`'s legs on its model as posed now, and its body; says which (once, or when legs that didn't stand are found later).
 void LookForLegs(const CCharacter &character, State &state) {
     const bool again = state.rig.bent;
-    state.rig = FindRig(state.frame);
+    const auto named = NamedLegs().find(&character);
+    if (named != NamedLegs().end()) {
+        std::string missing;
+        state.rig = RigFromNames(state.frame, named->second, missing);
+        if (!state.rig.found) {
+            std::println(stderr, "foot_ik: no legs on {}: {}", Name(state.frame),
+                         missing.empty() ? std::string("the legs document names none")
+                                         : std::format("the legs document's {} isn't one of its frames", missing));
+            return;
+        }
+    } else {
+        state.rig = FindRig(state.frame);
+    }
     Rig &rig = state.rig;
     if (!rig.found && rig.bent && (!again || --state.looks_left > 0)) {
         state.look_again = kLookAgainTicks;
@@ -855,8 +931,8 @@ void Plant(CCharacter &character, State &state) {
         }
     }
     for (int i = 0; i < count; ++i) {
-        const Leg                    &leg_joints = state.rig.legs[i];
-        const std::array<CFrame *, 5> parts = leg_joints.Parts();
+        const Leg                            &leg_joints = state.rig.legs[i];
+        const std::array<CFrame *, kLegParts> parts = leg_joints.Parts();
         // The ankle lifted from where the motion put it, wherever the body now hangs it, and the foot's tilt to the slope while it's
         // planted.
         const Vec3  target = {ankle_was[i][0], ankle_was[i][1] + state.lift[i] * state.weight, ankle_was[i][2]};
@@ -905,7 +981,7 @@ void Plant(CCharacter &character, State &state) {
             leg_joints.foot->GetLWMatrix(now);
             if (Invert(now, inverse)) {
                 MulMatrix(turn, foot_world, inverse);
-                TurnParts(kept, parts, leg_joints.foot != leg_joints.ankle ? 3 : 2, turn);
+                TurnParts(kept, parts, leg_joints.FootPart(), turn);
             }
         }
     }
@@ -1018,6 +1094,16 @@ void Forget(const CCharacter *character) {
 void Restart(const CCharacter *character) {
     States().erase(character);
     Grounds().erase(character);
+    NamedLegs().erase(character);
+}
+
+void NameLegs(const CCharacter *character, const std::vector<LegNames> *legs) {
+    if (legs == nullptr) {
+        NamedLegs().erase(character);
+        return;
+    }
+    NamedLegs()[character] = *legs;
+    States().erase(character); // its legs looked for anew, by the names
 }
 
 float Stance(float height, float planted, float raised) {
