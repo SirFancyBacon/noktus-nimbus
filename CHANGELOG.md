@@ -10,11 +10,11 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Added
 
-- With Physics on Enhanced, your character's feet stand on slopes and stairs, and so do the villagers' in town and indoors and most two-
-  and four-legged monsters' in the dungeons: each foot is set on the ground under it, the knee bending to suit and the sole tilting to the
-  slope, the body lowered to the lower foot, and a stepping foot keeps its stride; the dragons, Dran and the Black Knight's mount, on four
-  legs, tip their bodies to the slope. Original keeps the PS2's straight legs. Packs can name a monster's legs where the game can't find
-  them (gameplay/visuals/legs.json).
+- With Physics on Enhanced, your character's feet stand on slopes and stairs, and so do the villagers' in town, indoors, in the Sun and Moon
+  Temple's courtyard and in the story scenes, and most two- and four-legged monsters' in the dungeons: each foot is set on the ground under
+  it, the knee bending to suit and the sole tilting to the slope, the body lowered to the lower foot, and a stepping foot keeps its stride;
+  the dragons, Dran and the Black Knight's mount, on four legs, tip their bodies to the slope. Original keeps the PS2's straight legs. Packs
+  can name a monster's legs where the game can't find them (gameplay/visuals/legs.json).
 - With the Modern camera, lock-on keeps the camera smoothly behind you facing the target (the right stick leaves it be), and your
   character turns smoothly as you walk and runs by how far you push the stick in any direction, rather than sooner on the diagonals.
   Original keeps the PS2's.

@@ -1532,6 +1532,26 @@ int GatherVillagerGround(CEditGround *ground, float *position, bool use_terrain,
     return count;
 }
 
+// A sub map's villager's ground, for its feet (game/foot_ik, Physics: Enhanced): the sub map's collision round its feet where it stands
+// (placed in the walk, or where an event has put it), gathered before it's posed; one not drawn has none.
+void GroundSubMapVillager(CEditGround *ground, CNPCharacter &villager) {
+    if (!platform::ConfigGet().enhanced_cloth || villager.CheckDraw() == 0 || villager.frame == nullptr) {
+        foot_ik::ClearGround(&villager);
+        return;
+    }
+    WorkBuffer->used = 0;
+    auto   *polys = reinterpret_cast<CCPoly *>(WorkBuffer->Alloc(2000));
+    CBoxVu0 box;
+    box.max[0] = villager.pos[0] + kVillagerFeetReach;
+    box.min[0] = villager.pos[0] - kVillagerFeetReach;
+    box.max[2] = villager.pos[2] + kVillagerFeetReach;
+    box.min[2] = villager.pos[2] - kVillagerFeetReach;
+    box.max[1] = villager.pos[1] + 100.0f;
+    box.min[1] = villager.pos[1] - 100.0f;
+    const int count = ground->PickUpPoly(polys, box, 0);
+    foot_ik::SetGround(&villager, polys, count, 0, count > 0, villager.pos);
+}
+
 } // namespace
 
 // Retail's EdMoveVillager, with a larger detail distance and the fixed ground model's collision
@@ -1676,12 +1696,17 @@ void EdMoveVillagerSubMap(VILLAGER_INFO *villagers) {
             villager.near_camera = true;
         }
 
-        // Port: a sub map's villagers keep their pose (game/foot_ik): no ground the slot's main-map villager left.
-        foot_ik::ClearGround(&villager);
+        GroundSubMapVillager(EdExchangeInfo.ground, villager); // Port: their feet on the ground (game/foot_ik).
 
         villager.Step();
         villager.ShadowStep();
         villager.ClothStep(0);
+    }
+}
+
+void EdGroundSubMapVillagers() {
+    for (CNPCharacter &villager : EdVillager) {
+        GroundSubMapVillager(EdExchangeInfo.ground, villager);
     }
 }
 

@@ -1653,6 +1653,9 @@ int EditLoop() {
             MainEditMode();
             EventMode();
             VillagerCollision();
+            if (MapNo >= 10) {
+                EdGroundSubMapVillagers(); // Port: their feet on the ground (game/foot_ik).
+            }
             EdEventNPCStep();
             NowCamera->Step(1);
             draw_npc_cursor = 0;
