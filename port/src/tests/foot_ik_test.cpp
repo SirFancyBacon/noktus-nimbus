@@ -306,23 +306,38 @@ TEST(FootIk, AFlatRigsLegsAreFoundByTheirNames) {
     EXPECT_EQ(thighs[1], rig.thigh[1]);
 }
 
-// Four legs as long off one joint, their ankles as low (a mount), aren't two legs to stand on; nor are chains curled up as a genie's
-// arms are, folded far tighter than a leg stands.
-TEST(FootIk, FourLegsOrCurledChainsAreNoLegs) {
-    Parts             mount;
-    dc::game::CFrame *root = &mount.Part("root", nullptr, {0.0f, 0.0f, 0.0f});
-    dc::game::CFrame *body = &mount.Part("body", root, {0.0f, 18.0f, 0.0f});
-    int               number = 1;
-    for (const float x : {11.0f, -11.0f}) {
-        for (const float z : {-6.0f, 12.0f}) {
-            const std::string n = std::to_string(number++);
-            dc::game::CFrame *thigh = &mount.Part(("jnt" + n + "_1").c_str(), body, {x, 18.0f, z});
-            dc::game::CFrame *shin = &mount.Part(("jnt" + n + "_2").c_str(), thigh, {x, 10.0f, z + 1.0f});
-            mount.Part(("eff" + n).c_str(), shin, {x, 1.0f, z});
+// Four chains as long off one joint, their ankles as low (a mount), are four legs, the hind pair the two further back; three are none;
+// nor are chains curled up as a genie's arms are, folded far tighter than a leg stands.
+TEST(FootIk, FourChainsAreFourLegsThreeOrCurledChainsNone) {
+    const auto mount_of = [](Parts &mount, int legs) {
+        dc::game::CFrame *root = &mount.Part("root", nullptr, {0.0f, 0.0f, 0.0f});
+        dc::game::CFrame *body = &mount.Part("body", root, {0.0f, 18.0f, 0.0f});
+        int               number = 1;
+        for (const float x : {11.0f, -11.0f}) {
+            for (const float z : {12.0f, -6.0f}) {
+                if (number > legs) {
+                    break;
+                }
+                const std::string n = std::to_string(number++);
+                dc::game::CFrame *thigh = &mount.Part(("jnt" + n + "_1").c_str(), body, {x, 18.0f, z});
+                dc::game::CFrame *shin = &mount.Part(("jnt" + n + "_2").c_str(), thigh, {x, 10.0f, z + 1.0f});
+                mount.Part(("eff" + n).c_str(), shin, {x, 1.0f, z});
+            }
         }
-    }
-    std::array<dc::game::CFrame *, 2> thighs{};
-    EXPECT_FALSE(FindLegs(root, thighs));
+        return root;
+    };
+    Parts                             four;
+    dc::game::CFrame                 *root = mount_of(four, 4);
+    std::array<dc::game::CFrame *, 4> thighs{};
+    ASSERT_EQ(FindLegs(root, thighs), 4);
+    // The hind pair (z -6) first, then the front (z 12), each in the model's order.
+    EXPECT_EQ(std::string(thighs[0]->name), "jnt2_1");
+    EXPECT_EQ(std::string(thighs[1]->name), "jnt4_1");
+    EXPECT_EQ(std::string(thighs[2]->name), "jnt1_1");
+    EXPECT_EQ(std::string(thighs[3]->name), "jnt3_1");
+
+    Parts three;
+    EXPECT_EQ(FindLegs(mount_of(three, 3), thighs), 0);
 
     Parts             genie;
     dc::game::CFrame *top = &genie.Part("root", nullptr, {0.0f, 0.0f, 0.0f});
@@ -332,7 +347,7 @@ TEST(FootIk, FourLegsOrCurledChainsAreNoLegs) {
         dc::game::CFrame *shin = &genie.Part(("jnt" + n + "_2").c_str(), thigh, {x * 100.0f, 30.0f, 120.0f});
         genie.Part(("eff" + n).c_str(), shin, {x * 78.0f, 7.0f, 76.0f});
     }
-    EXPECT_FALSE(FindLegs(top, thighs));
+    EXPECT_EQ(FindLegs(top, thighs), 0);
 }
 
 // A flat rig's foot set on a step down: all under the root comes down with the lower foot, and the other leg bends to keep its foot on
@@ -408,6 +423,127 @@ TEST(FootIk, LegsThatDidntStandAreLookedForAgain) {
         tick();
     }
     EXPECT_NEAR(At(*rig.body)[1], 7.0f, 0.05f);
+    Forget(&monster);
+    monster.frame = nullptr;
+}
+
+namespace {
+
+// A dragon's flat rig: hind legs (upleg, leg, foot) and forelegs named as arms (arm, farm, hand), each keyed under the root, the
+// forelegs well ahead and standing as low.
+struct DragonRig : Parts {
+    std::array<dc::game::CFrame *, 2> thigh{}, knee{}, foot{}, shoulder{}, elbow{}, hand{};
+    dc::game::CFrame                 *body = nullptr;
+
+    explicit DragonRig(bool arms_down = true) {
+        dc::game::CFrame *root = &Part("e59a", nullptr, {0.0f, 0.0f, 0.0f});
+        body = &Part("body", root, {0.0f, 10.0f, 0.0f});
+        for (int side = 0; side < 2; ++side) {
+            const float       x = side == 0 ? 8.8f : -8.8f;
+            const std::string s = side == 0 ? "l_" : "r_";
+            thigh[side] = &Part((s + "upleg").c_str(), root, {x, 9.6f, -4.5f});
+            knee[side] = &Part((s + "leg").c_str(), root, {x, 4.9f, -0.9f});
+            foot[side] = &Part((s + "foot").c_str(), root, {x, 1.7f, -4.3f});
+            shoulder[side] = &Part((s + "arm").c_str(), root, {x, 10.0f, 4.5f});
+            elbow[side] = &Part((s + "farm").c_str(), root, {x, 4.1f, 3.4f});
+            hand[side] = &Part((s + "hand").c_str(), root, arms_down ? Vec3{x, 2.5f, 7.4f} : Vec3{x, 6.0f, 14.0f});
+        }
+    }
+};
+
+} // namespace
+
+// A dragon's forelegs, named as arms, are legs where they stand ahead of the hind legs and as low; a biped's arms, hanging by its sides
+// over its hips, aren't.
+TEST(FootIk, ForelegsNamedAsArmsAreLegsWhereTheyStandAhead) {
+    DragonRig                         dragon;
+    std::array<dc::game::CFrame *, 4> thighs{};
+    ASSERT_EQ(FindLegs(&dragon.Root(), thighs), 4);
+    EXPECT_EQ(thighs[2], dragon.shoulder[0]);
+    EXPECT_EQ(thighs[3], dragon.shoulder[1]);
+    // Forelegs ahead, standing as legs, but reaching forward high (a rearing pose) aren't stood on.
+    DragonRig rearing(false);
+    EXPECT_EQ(FindLegs(&rearing.Root(), thighs), 2);
+
+    Parts             biped;
+    dc::game::CFrame *root = &biped.Part("root", nullptr, {0.0f, 0.0f, 0.0f});
+    for (int side = 0; side < 2; ++side) {
+        const float       x = side == 0 ? 1.0f : -1.0f;
+        const std::string s = side == 0 ? "l_" : "r_";
+        biped.Part((s + "upleg").c_str(), root, {x, 7.0f, 0.0f});
+        biped.Part((s + "leg").c_str(), root, {x, 4.0f, 0.5f});
+        biped.Part((s + "foot").c_str(), root, {x, 0.6f, 0.0f});
+        biped.Part((s + "arm").c_str(), root, {x * 2.0f, 12.0f, 0.0f});
+        biped.Part((s + "farm").c_str(), root, {x * 2.0f, 9.0f, 0.0f});
+        biped.Part((s + "hand").c_str(), root, {x * 2.0f, 6.0f, 0.3f});
+    }
+    EXPECT_EQ(FindLegs(root, thighs), 2);
+}
+
+// A dragon with its forefeet on a step up: its body tips to the slope about its hips, the forefeet reach the step, the hind feet stay on
+// their ground, every bone keeping its length.
+TEST(FootIk, ABodyOnFourLegsTipsToTheSlope) {
+    EnhancedScope        enhanced;
+    DragonRig            dragon;
+    dc::game::CCharacter monster;
+    monster.frame = &dragon.Root();
+    monster.SetPosition(0.0f, 0.0f, 0.0f);
+    monster.SetRotation(0.0f, 0.0f, 0.0f);
+    std::vector<dc::game::CCPoly> ground;
+    Square(ground, -12.0f, 12.0f, -8.0f, 1.0f, 0.0f);
+    Square(ground, -12.0f, 12.0f, 1.0f, 12.0f, 1.5f); // the forefeet on a step up
+    const float standing[3] = {0.0f, 0.0f, 0.0f};
+    const float upper = Distance(*dragon.shoulder[0], *dragon.elbow[0]);
+    const float lower = Distance(*dragon.elbow[0], *dragon.hand[0]);
+    const float thigh_bone = Distance(*dragon.thigh[0], *dragon.knee[0]);
+    const Vec3  hand_was = At(*dragon.hand[0]);
+    const Vec3  foot_was = At(*dragon.foot[0]);
+    for (int tick = 0; tick < 80; ++tick) {
+        SetGround(&monster, ground.data(), static_cast<int>(ground.size()), 0, true, standing, dc::game::foot_ik::Body::kCreature);
+        const ScopedPose posing(&monster, monster.frame, false);
+        Apply(monster.frame);
+    }
+    // Tipped front up, about the hips: the shoulders higher, the hips where they were.
+    EXPECT_GT(At(*dragon.shoulder[0])[1], 10.0f + 1.0f);
+    EXPECT_NEAR(At(*dragon.thigh[0])[1], 9.6f, 0.05f);
+    // The forefoot on the step, the hind foot on its ground.
+    EXPECT_NEAR(At(*dragon.hand[0])[1], hand_was[1] + 1.5f, 0.05f);
+    EXPECT_NEAR(At(*dragon.hand[0])[2], hand_was[2], 0.05f);
+    EXPECT_NEAR(At(*dragon.foot[0])[1], foot_was[1], 0.05f);
+    EXPECT_NEAR(Distance(*dragon.shoulder[0], *dragon.elbow[0]), upper, 1e-3f);
+    EXPECT_NEAR(Distance(*dragon.elbow[0], *dragon.hand[0]), lower, 1e-3f);
+    EXPECT_NEAR(Distance(*dragon.thigh[0], *dragon.knee[0]), thigh_bone, 1e-3f);
+    Forget(&monster);
+    monster.frame = nullptr;
+}
+
+// A dragon facing down a slope, its hind feet on higher ground than the walk's: the body isn't raised, so the hips stay, and it tips
+// front down only as far as its forefeet's ground, not twice the slope.
+TEST(FootIk, ABodyOnFourLegsFacingDownhillTipsOnlyToItsForefeet) {
+    EnhancedScope        enhanced;
+    DragonRig            dragon;
+    dc::game::CCharacter monster;
+    monster.frame = &dragon.Root();
+    monster.SetPosition(0.0f, 0.0f, 0.0f);
+    monster.SetRotation(0.0f, 0.0f, 0.0f);
+    std::vector<dc::game::CCPoly> ground;
+    Square(ground, -12.0f, 12.0f, -8.0f, 1.0f, 1.0f);  // the hind feet a step up
+    Square(ground, -12.0f, 12.0f, 1.0f, 12.0f, -1.0f); // the forefeet a step down
+    const float standing[3] = {0.0f, 0.0f, 0.0f};
+    const Vec3  hand_was = At(*dragon.hand[0]);
+    const Vec3  shoulder_was = At(*dragon.shoulder[0]);
+    const Vec3  foot_was = At(*dragon.foot[0]);
+    for (int tick = 0; tick < 80; ++tick) {
+        SetGround(&monster, ground.data(), static_cast<int>(ground.size()), 0, true, standing, dc::game::foot_ik::Body::kCreature);
+        const ScopedPose posing(&monster, monster.frame, false);
+        Apply(monster.frame);
+    }
+    EXPECT_NEAR(At(*dragon.thigh[0])[1], 9.6f, 0.05f);
+    // The shoulders come down by the forefeet's step (1), not by both steps (2).
+    EXPECT_NEAR(At(*dragon.shoulder[0])[1], shoulder_was[1] - 1.0f, 0.15f);
+    EXPECT_NEAR(At(*dragon.hand[0])[1], hand_was[1] - 1.0f, 0.05f);
+    // The hind feet reach their step, the hind legs folding for it.
+    EXPECT_NEAR(At(*dragon.foot[0])[1], foot_was[1] + 1.0f, 0.05f);
     Forget(&monster);
     monster.frame = nullptr;
 }

@@ -10,6 +10,7 @@
 #include <limits>
 #include <numbers>
 #include <print>
+#include <span>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -61,9 +62,11 @@ constexpr float kChildLeg = 5.0f;
 // A leg as the model stands, its ankle at least this far from its hip in its length: a leg folded tighter (a tail, a curled arm) isn't
 // one to stand on.
 constexpr float kLeastStraight = 0.55f;
-// Another leg off the same joint as the two, its ankle this near theirs in the leg's length, makes a body of more than two legs, left as
-// posed (four legs need the body tipped to the slope, which this doesn't do).
+// Another leg off the same joint as the two, its ankle this near theirs in the leg's length, makes a body of more than two legs (four
+// are stood on as four, any other number left as posed).
 constexpr float kMoreLegsNear = 0.35f;
+// The most a body on four legs is tipped to the slope between its hind and front feet.
+constexpr float kMostPitch = 25.0f;
 // Ticks between looks for legs that didn't stand as the model was first posed.
 constexpr int kLookAgainTicks = 15;
 // Looks for those, at the most: about three seconds, a monster's waking or appearing.
@@ -246,10 +249,14 @@ struct Leg {
     std::array<CFrame *, 5> Parts() const { return {thigh, shin, ankle, foot != ankle ? foot : nullptr, toe != ankle ? toe : nullptr}; }
 };
 
+// The most legs a body stands on: two, or four (the hind pair first, then the front).
+constexpr int kMostLegs = 4;
+
 struct Rig {
-    bool               found = false;
-    bool               bent = false; // none found, but some leg didn't stand as posed (a crouch, a monster's waking): looked for again
-    std::array<Leg, 2> legs{};
+    bool                       found = false;
+    bool                       bent = false; // none found, but some leg didn't stand as posed (a crouch, a monster's waking): looked for again
+    int                        count = 0;    // 2 or 4, once found
+    std::array<Leg, kMostLegs> legs{};
 };
 
 int Depth(const CFrame *frame) {
@@ -308,13 +315,38 @@ bool Stands(const Leg &leg) {
     return ankle[1] < hip[1] && length > 1e-4f && Length(Sub(ankle, hip)) >= kLeastStraight * length;
 }
 
+// `at` (in the world) in `root`'s own frame, where the model faces +z.
+Vec3 InModel(CFrame *root, const Vec3 &at) {
+    sceVu0FMATRIX world;
+    sceVu0FMATRIX inverse;
+    root->GetLWMatrix(world);
+    if (!Invert(world, inverse)) {
+        return at;
+    }
+    return {inverse[0][0] * at[0] + inverse[1][0] * at[1] + inverse[2][0] * at[2] + inverse[3][0],
+            inverse[0][1] * at[0] + inverse[1][1] * at[1] + inverse[2][1] * at[2] + inverse[3][1],
+            inverse[0][2] * at[0] + inverse[1][2] * at[1] + inverse[2][2] * at[2] + inverse[3][2]};
+}
+
+// Whether `front`, a pair of limbs, are legs the body stands on as well as `hind` (a dragon's forelegs, not a biped's arms): their tops
+// well ahead of the hind legs' (more than 0.6 of a leg) and their ends down as low as the hind feet (within kMoreLegsNear of a leg).
+bool StandsOnFour(CFrame *root, const std::array<Leg, 2> &hind, const std::array<Leg, 2> &front) {
+    const float length = LegLength(hind[0]);
+    const Vec3  hips = Scale(Add(InModel(root, WorldPosition(hind[0].thigh)), InModel(root, WorldPosition(hind[1].thigh))), 0.5f);
+    const Vec3  shoulders = Scale(Add(InModel(root, WorldPosition(front[0].thigh)), InModel(root, WorldPosition(front[1].thigh))), 0.5f);
+    const float feet = std::min(InModel(root, WorldPosition(hind[0].ankle))[1], InModel(root, WorldPosition(hind[1].ankle))[1]);
+    const float hands = std::min(InModel(root, WorldPosition(front[0].ankle))[1], InModel(root, WorldPosition(front[1].ankle))[1]);
+    return shoulders[2] - hips[2] > 0.6f * length && hands - feet < kMoreLegsNear * length;
+}
+
 // The legs, by their names: upleg (or momo), leg (sune, hiza) and foot, or the toe where there's no foot (Ruby, Osmond, most villagers,
-// many monsters); or Softimage's chains, jntN_1 (thigh) over jntN_2 (shin) over effN (ankle), a jntM_1 (the foot) under it (the party,
-// some villagers and monsters). Of the chains, the two nearest the root, the legs hanging off the hips where the arms hang off a chest
-// further down, the lower ankles first among those as near: not by the pose alone, which can hang an arm lower than a raised knee. The
-// two in the model's own order, so a leg keeps its place from tick to tick. A named leg's parts needn't hang from each other: many
-// monsters' are each keyed under the body, and planting carries them along (TurnParts). A body with more than two chains off one joint
-// (a mount) is left as posed.
+// many monsters), and as forelegs arm, farm and hand where they stand as legs do (the dragons'); or Softimage's chains, jntN_1 (thigh)
+// over jntN_2 (shin) over effN (ankle), a jntM_1 (the foot) under it (the party, some villagers and monsters). Of the chains, the two
+// nearest the root, the legs hanging off the hips where the arms hang off a chest further down, the lower ankles first among those as
+// near: not by the pose alone, which can hang an arm lower than a raised knee; or four as near and as low (a mount), the hind pair the
+// two further back. Each pair in the model's own order, so a leg keeps its place from tick to tick. A named leg's parts needn't hang from
+// each other: many monsters' are each keyed under the body, and planting carries them along (TurnParts). Three such chains, or more than
+// four, leave the body as posed.
 Rig FindRig(CFrame *root) {
     Rig rig;
     int named = 0;
@@ -336,6 +368,19 @@ Rig FindRig(CFrame *root) {
     if (named == 2) {
         rig.found = true;
         rig.bent = false;
+        rig.count = 2;
+        std::array<Leg, 2> front{};
+        bool               forelegs = true;
+        for (int side = 0; side < 2 && forelegs; ++side) {
+            front[side] = {Named(root, side, {"arm"}), Named(root, side, {"farm"}), Named(root, side, {"hand"}), nullptr, nullptr};
+            front[side].foot = front[side].ankle;
+            forelegs = front[side].thigh != nullptr && front[side].shin != nullptr && front[side].ankle != nullptr && Stands(front[side]);
+        }
+        if (forelegs && StandsOnFour(root, {rig.legs[0], rig.legs[1]}, front)) {
+            rig.legs[2] = front[0];
+            rig.legs[3] = front[1];
+            rig.count = 4;
+        }
         return rig;
     }
 
@@ -386,14 +431,40 @@ Rig FindRig(CFrame *root) {
                                 least_bent_depth <= (chains.empty() ? std::numeric_limits<int>::max() : chains[0].depth));
         return rig;
     }
-    if (chains.size() > 2 && chains[2].depth == chains[1].depth &&
-        chains[2].end_y - std::max(chains[0].end_y, chains[1].end_y) < kMoreLegsNear * chains[0].length) {
+    // The chains as near the root as the first two, and as low.
+    std::size_t as_near = 2;
+    while (as_near < chains.size() && chains[as_near].depth == chains[1].depth &&
+           chains[as_near].end_y - chains[1].end_y < kMoreLegsNear * chains[0].length) {
+        ++as_near;
+    }
+    const auto in_order = [](Chain &a, Chain &b) {
+        if (a.order > b.order) {
+            std::swap(a, b);
+        }
+    };
+    if (as_near == 4) {
+        // Four legs: the hind pair the two further back in the model, the front pair the two ahead.
+        std::sort(chains.begin(), chains.begin() + 4, [&](const Chain &a, const Chain &b) {
+            return InModel(root, WorldPosition(a.leg.thigh))[2] < InModel(root, WorldPosition(b.leg.thigh))[2];
+        });
+        in_order(chains[0], chains[1]);
+        in_order(chains[2], chains[3]);
+        rig.legs = {chains[0].leg, chains[1].leg, chains[2].leg, chains[3].leg};
+        rig.count = 4;
+    } else if (as_near == 2 && std::ranges::count_if(chains, [&](const Chain &chain) { return chain.depth == chains[1].depth; }) >= 4) {
+        // Two of four legs off one joint low (a mount first seen mid-stride) aren't two legs: looked for again.
+        rig.bent = true;
+        return rig;
+    } else if (as_near == 2) {
+        in_order(chains[0], chains[1]);
+        rig.legs[0] = chains[0].leg;
+        rig.legs[1] = chains[1].leg;
+        rig.count = 2;
+    } else {
+        // Three as low (a mount first seen with a leg raised) are looked for again.
+        rig.bent = rig.bent || as_near == 3;
         return rig;
     }
-    if (chains[0].order > chains[1].order) {
-        std::swap(chains[0], chains[1]);
-    }
-    rig.legs = {chains[0].leg, chains[1].leg};
     rig.found = true;
     rig.bent = false;
     return rig;
@@ -409,14 +480,18 @@ struct State {
     bool           creature = false; // a monster's body
     int            look_again = 0;   // ticks until legs that didn't stand as posed are looked for again
     int            looks_left = kLooksAgain;
-    float          leg = 0.0f;     // the leg's length (thigh and shin)
-    float          planted = 1e9f; // the ankle's height over the feet as it stands planted: the lowest the motions have put it
-    float          weight = 0.0f;
-    float          lift[2] = {};
+    float          leg = 0.0f; // the leg's length (thigh and shin)
+    // Each pair's ankles' height over the feet as they stand planted: the lowest the motions have put them (a dragon's forefeet stand
+    // higher on their joints than its hind feet).
+    float planted[2] = {1e9f, 1e9f};
+    float weight = 0.0f;
+    float lift[kMostLegs] = {};
     // Each foot's last stance and ground slope, kept as planting eases out after its ground is lost (a jump, a ledge), so the tilt eases
     // out with the lift rather than dropping at once.
-    float stance[2] = {};
-    Vec3  slope_normal[2] = {
+    float stance[kMostLegs] = {};
+    Vec3  slope_normal[kMostLegs] = {
+        {0.0f, 1.0f, 0.0f},
+        {0.0f, 1.0f, 0.0f},
         {0.0f, 1.0f, 0.0f},
         {0.0f, 1.0f, 0.0f}
     };
@@ -580,7 +655,8 @@ void LoweredJoints(const CCharacter &character, const Rig &rig, bool creature, s
         }
         return joint;
     };
-    if (rig.legs[0].thigh->parent == character.frame && rig.legs[1].thigh->parent == character.frame) {
+    const auto legs = std::span(rig.legs).first(rig.count);
+    if (std::ranges::all_of(legs, [&](const Leg &leg) { return leg.thigh->parent == character.frame; })) {
         if (creature) {
             for (CFrame *joint = character.frame->child; joint != nullptr; joint = joint->brother) {
                 lowered.push_back(joint);
@@ -588,11 +664,14 @@ void LoweredJoints(const CCharacter &character, const Rig &rig, bool creature, s
         }
         return;
     }
-    CFrame *top = top_of(rig.legs[0].thigh);
-    if (top == nullptr || top != top_of(rig.legs[1].thigh) || top == rig.legs[0].thigh || top == rig.legs[1].thigh) {
+    CFrame *top = top_of(legs[0].thigh);
+    if (top == nullptr) {
         return;
     }
-    for (const Leg &leg : rig.legs) {
+    for (const Leg &leg : legs) {
+        if (top_of(leg.thigh) != top || leg.thigh == top) {
+            return;
+        }
         for (const CFrame *part : leg.Parts()) {
             if (part != nullptr && !HangsFrom(part, top)) {
                 return;
@@ -628,14 +707,46 @@ void LookForLegs(const CCharacter &character, State &state) {
     const std::string lowered_by = lowered.empty()       ? std::string("nothing")
                                    : lowered.size() == 1 ? std::string(Name(lowered[0]))
                                                          : std::format("the root's {} joints", lowered.size());
+    std::string       legs;
+    for (int i = 0; i < rig.count; ++i) {
+        legs += std::format("{}{} {} {}", i == 0 ? "" : " / ", Name(rig.legs[i].thigh), Name(rig.legs[i].shin), Name(rig.legs[i].ankle));
+    }
     std::println(stderr, "foot_ik: {} {}", rig.found ? "legs" : rig.bent ? "no legs standing yet on"
                                                                          : "no legs found on",
-                 rig.found ? std::format("{} {} {} / {} {} {}, leg {:.1f}, {}, lowered by {}", Name(rig.legs[0].thigh), Name(rig.legs[0].shin),
-                                         Name(rig.legs[0].ankle), Name(rig.legs[1].thigh), Name(rig.legs[1].shin), Name(rig.legs[1].ankle),
-                                         state.leg, state.creature ? "creature" : child ? "child"
-                                                                                        : "adult",
+                 rig.found ? std::format("{}, leg {:.1f}, {}, lowered by {}", legs, state.leg,
+                                         state.creature ? "creature" : child ? "child"
+                                                                             : "adult",
                                          lowered_by)
                            : std::string(Name(state.frame)));
+}
+
+// The body on four legs tipped to the slope between its hind feet and its front: lowered by the lower hind foot's lift (never raised),
+// and turned about the hips' middle so the front end comes to the lower forefoot's lift from where the hips are lowered to (at most
+// kMostPitch), as a world matrix in `by`. False where it's left as posed.
+bool BodyOnFour(const State &state, const Vec3 &forward, float most, sceVu0FMATRIX by) {
+    const float rear = std::min(state.lift[0], state.lift[1]) * state.weight;
+    const float front = std::min(state.lift[2], state.lift[3]) * state.weight;
+    const Vec3  hips = Scale(Add(WorldPosition(state.rig.legs[0].thigh), WorldPosition(state.rig.legs[1].thigh)), 0.5f);
+    const Vec3  shoulders = Scale(Add(WorldPosition(state.rig.legs[2].thigh), WorldPosition(state.rig.legs[3].thigh)), 0.5f);
+    const float span = Dot(Sub(shoulders, hips), forward);
+    const float drop = std::clamp(std::min(rear, 0.0f), -most, 0.0f);
+    const float most_rise = std::sin(kMostPitch * kDegrees);
+    const float pitch = span > 1e-3f ? std::asin(std::clamp((front - drop) / span, -most_rise, most_rise)) : 0.0f;
+    if (!(std::abs(pitch) > 1e-4f) && !(drop < -0.005f)) {
+        return false;
+    }
+    // Front up for a turn this way: about the side axis, forward crossed with up.
+    const Vec3 axis = Scale(Cross(forward, {0.0f, 1.0f, 0.0f}), 1.0f / Length(Cross(forward, {0.0f, 1.0f, 0.0f})));
+    for (int i = 0; i < 3; ++i) {
+        Vec3 unit{};
+        unit[i] = 1.0f;
+        SetColumn(by, i, Turn(unit, axis, pitch));
+        by[i][3] = 0.0f;
+    }
+    const Vec3 moved = Add(Sub(hips, Turn(hips, axis, pitch)), {0.0f, drop, 0.0f});
+    SetColumn(by, 3, moved);
+    by[3][3] = 1.0f;
+    return true;
 }
 
 void Plant(CCharacter &character, State &state) {
@@ -647,7 +758,7 @@ void Plant(CCharacter &character, State &state) {
                       std::abs(character.pos[1] - found_ground->second.at[1]) < kGroundReach;
     const bool on = platform::ConfigGet().enhanced_cloth && ours;
     if (!on && !(state.weight > 0.0f)) {
-        state.lift[0] = state.lift[1] = 0.0f;
+        std::ranges::fill(state.lift, 0.0f);
         return;
     }
     // The character's own model placed where it stands, as its cloth's step places it, so its joints' world places are its pose's.
@@ -659,18 +770,17 @@ void Plant(CCharacter &character, State &state) {
     const float    most = body.most_lift * leg;
 
     // Each foot's ground (its height over the feet, and its slope), which it's lifted to, its swing kept over it as the motion has it;
-    // and how planted the motion has it: an ankle near the height it stands planted at is on the ground, one raised a fifth of the leg
-    // over it is in the air (Havok's footPlanted and footRaised heights, found from the motions themselves). A planted foot follows its
-    // ground closely and tilts to its slope; one in the air follows more loosely, so a step's edge passing under it doesn't jerk it.
-    std::array<float, 2> ground_lift = {0.0f, 0.0f};
-    std::array<float, 2> height = {0.0f, 0.0f};
-    std::array<float, 2> stance = {0.0f, 0.0f};
-    std::array<Vec3, 2>  normal = {
-        Vec3{0.0f, 1.0f, 0.0f},
-        Vec3{0.0f, 1.0f, 0.0f}
-    };
+    // and how planted the motion has it: an ankle near the height its pair stands planted at is on the ground, one raised a fifth of the
+    // leg over it is in the air (Havok's footPlanted and footRaised heights, found from the motions themselves). A planted foot follows
+    // its ground closely and tilts to its slope; one in the air follows more loosely, so a step's edge passing under it doesn't jerk it.
+    const int                    count = state.rig.count;
+    std::array<float, kMostLegs> ground_lift{};
+    std::array<float, kMostLegs> height{};
+    std::array<float, kMostLegs> stance{};
+    std::array<Vec3, kMostLegs>  normal{};
+    normal.fill({0.0f, 1.0f, 0.0f});
     bool grounded = on && state.rig.found && leg > 0.0f;
-    for (int i = 0; i < 2 && grounded; ++i) {
+    for (int i = 0; i < count && grounded; ++i) {
         const Vec3 ankle = WorldPosition(state.rig.legs[i].ankle);
         height[i] = ankle[1] - feet_y;
         float ground_y = 0.0f;
@@ -681,17 +791,20 @@ void Plant(CCharacter &character, State &state) {
         ground_lift[i] = std::clamp(ground_y - feet_y, -most, most);
     }
     if (grounded) {
-        // The lowest the motions put the ankle, creeping back up a little each tick so one low pose (a fall, a kneel) doesn't stay it;
-        // the walk's and the idle's planted feet pull it down again as they go.
-        state.planted = std::min({state.planted + kPlantedCreep * leg, height[0], height[1]});
-        for (int i = 0; i < 2; ++i) {
-            stance[i] = Stance(height[i], state.planted, state.planted + body.raised * leg);
+        // The lowest the motions put each pair's ankles, creeping back up a little each tick so one low pose (a fall, a kneel) doesn't
+        // stay it; the walk's and the idle's planted feet pull it down again as they go.
+        for (int pair = 0; pair < count / 2; ++pair) {
+            state.planted[pair] = std::min({state.planted[pair] + kPlantedCreep * leg, height[2 * pair], height[2 * pair + 1]});
+        }
+        for (int i = 0; i < count; ++i) {
+            const float planted = state.planted[i / 2];
+            stance[i] = Stance(height[i], planted, planted + body.raised * leg);
             state.stance[i] = stance[i];
             state.slope_normal[i] = normal[i];
         }
     }
     state.weight = std::clamp(state.weight + (grounded ? 1.0f : -1.0f) / kEaseTicks, 0.0f, 1.0f);
-    for (int i = 0; i < 2; ++i) {
+    for (int i = 0; i < count; ++i) {
         const float target = grounded ? ground_lift[i] : 0.0f;
         const float speed = target > state.lift[i] ? body.up_share : body.down_share;
         state.lift[i] += (target - state.lift[i]) * speed * (body.air_share + (1.0f - body.air_share) * stance[i]);
@@ -699,44 +812,66 @@ void Plant(CCharacter &character, State &state) {
     if (!(state.weight > 0.0f) || !state.rig.found) {
         return;
     }
-    // The body lowered to the lower foot (LoweredJoints), and the character's own place stays the walk's.
+    const float turn = character.rotation.y;
+    const Vec3  forward = {std::sin(turn), 0.0f, std::cos(turn)};
+    // Where the motion put each ankle and how it turned each foot, before the body moves: each ankle is lifted from there.
+    std::array<Vec3, kMostLegs>          ankle_was{};
+    std::array<sceVu0FMATRIX, kMostLegs> foot_was{};
+    for (int i = 0; i < count; ++i) {
+        ankle_was[i] = WorldPosition(state.rig.legs[i].ankle);
+        if (state.rig.legs[i].foot != nullptr) {
+            state.rig.legs[i].foot->GetLWMatrix(foot_was[i]);
+        }
+    }
+    // The body lowered to the lower foot (LoweredJoints), and on four legs tipped to the slope between the hind feet and the front,
+    // turning about the hips; the character's own place stays the walk's.
     KeptList                    &kept = KeptOn()[state.frame];
     static std::vector<CFrame *> lowered;
     LoweredJoints(character, state.rig, state.creature, lowered);
-    const float drop = !lowered.empty() ? BodyDrop(state.lift[0] * state.weight, state.lift[1] * state.weight, most) : 0.0f;
-    if (drop < -0.005f) {
-        for (CFrame *joint : lowered) {
-            sceVu0FMATRIX world;
-            joint->GetLWMatrix(world);
-            world[3][1] += drop;
-            Keep(kept, joint);
-            SetWorld(joint, world);
+    bool pitched = false;
+    if (!lowered.empty() && count == 2) {
+        const float drop = BodyDrop(state.lift[0] * state.weight, state.lift[1] * state.weight, most);
+        if (drop < -0.005f) {
+            for (CFrame *joint : lowered) {
+                sceVu0FMATRIX world;
+                joint->GetLWMatrix(world);
+                world[3][1] += drop;
+                Keep(kept, joint);
+                SetWorld(joint, world);
+            }
+        }
+    } else if (!lowered.empty()) {
+        sceVu0FMATRIX by;
+        pitched = BodyOnFour(state, forward, most, by);
+        if (pitched) {
+            for (CFrame *joint : lowered) {
+                sceVu0FMATRIX world;
+                sceVu0FMATRIX moved;
+                joint->GetLWMatrix(world);
+                MulMatrix(moved, by, world);
+                Keep(kept, joint);
+                SetWorld(joint, moved);
+            }
         }
     }
-    const float turn = character.rotation.y;
-    const Vec3  forward = {std::sin(turn), 0.0f, std::cos(turn)};
-    for (int i = 0; i < 2; ++i) {
+    for (int i = 0; i < count; ++i) {
         const Leg                    &leg_joints = state.rig.legs[i];
         const std::array<CFrame *, 5> parts = leg_joints.Parts();
-        // The ankle's lift, less what lowering the body already brought it down, and the foot's tilt to the slope while it's planted.
-        const float rise = state.lift[i] * state.weight - drop;
+        // The ankle lifted from where the motion put it, wherever the body now hangs it, and the foot's tilt to the slope while it's
+        // planted.
+        const Vec3  target = {ankle_was[i][0], ankle_was[i][1] + state.lift[i] * state.weight, ankle_was[i][2]};
         const Vec3 &up = state.slope_normal[i];
         const float slope = std::acos(std::clamp(up[1], -1.0f, 1.0f));
         const float tilt = std::min(slope, body.most_tilt * kDegrees) * state.stance[i] * state.weight;
-        const bool  lifts = std::abs(rise) > 0.005f;
+        const bool  lifts = Length(Sub(target, WorldPosition(leg_joints.ankle))) > 0.005f;
         const bool  tilts = tilt > 0.002f && leg_joints.foot != nullptr;
-        if (!lifts && !tilts) {
+        if (!lifts && !tilts && !pitched) {
             continue;
-        }
-        sceVu0FMATRIX foot_world{};
-        if (leg_joints.foot != nullptr) {
-            leg_joints.foot->GetLWMatrix(foot_world);
         }
         if (lifts) {
             const Vec3 hip = WorldPosition(leg_joints.thigh);
             const Vec3 knee = WorldPosition(leg_joints.shin);
             const Vec3 ankle = WorldPosition(leg_joints.ankle);
-            const Vec3 target = {ankle[0], ankle[1] + rise, ankle[2]};
             Vec3       new_knee = knee;
             if (SolveKnee(hip, knee, ankle, target, forward, body.least_knee * kDegrees, new_knee)) {
                 sceVu0FMATRIX turn;
@@ -750,6 +885,8 @@ void Plant(CCharacter &character, State &state) {
         }
         // The foot keeps facing as the motion has it, wherever the leg now puts it, tilted to the ground's slope as it's planted.
         if (leg_joints.foot != nullptr) {
+            sceVu0FMATRIX foot_world;
+            std::memcpy(foot_world, foot_was[i], sizeof foot_world);
             if (tilts) {
                 const Vec3  axis_raw = Cross({0.0f, 1.0f, 0.0f}, up);
                 const float axis_length = Length(axis_raw);
@@ -861,6 +998,12 @@ bool FindLegs(CFrame *root, std::array<CFrame *, 2> &thighs) {
     const Rig rig = FindRig(root);
     thighs = {rig.legs[0].thigh, rig.legs[1].thigh};
     return rig.found;
+}
+
+int FindLegs(CFrame *root, std::array<CFrame *, 4> &thighs) {
+    const Rig rig = FindRig(root);
+    thighs = {rig.legs[0].thigh, rig.legs[1].thigh, rig.legs[2].thigh, rig.legs[3].thigh};
+    return rig.found ? rig.count : 0;
 }
 
 void Forget(const CCharacter *character) {

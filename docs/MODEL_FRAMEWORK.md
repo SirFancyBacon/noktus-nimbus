@@ -800,29 +800,34 @@ stairs as ramps, their treads flat); one in the air follows more loosely, so a s
 lowered by moving the skeleton's top joint, the one both legs hang from, down in the world, so whatever hangs from a joint (the weapon, a
 held item, the fishing rod, the cloth, a monster's hit spheres) comes down with it; a monster whose legs hang from the model's root itself
 is lowered by all the root's joints, and a model whose legs hang from no one joint, or with some part of a leg that wouldn't come down with
-the rest, isn't lowered. Then the thigh and shin are turned by two-bone IK in the plane the leg already bends in (forward, the way the
-character faces, for a leg near straight), folded no tighter than the body allows (or than the motion already folds it, a kneel or a
-crouch), the foot keeping the motion's facing. Many monsters' rigs are flat, the thigh, knee, foot and toe each keyed under the body rather
-than hanging from each other; their parts are carried along by hand as each joint above them turns, as a chain's follow on their own. The
-joints it changes are put back as the motion left them before the model is posed again, so a joint the motion doesn't key never moves
-twice; this is kept by the model, not the character, as monsters of a kind share one model, each posing and drawing it in turn (and a joint
-is put back only while it's still one of the model's own by place and name, a model loaded anew where the old one was holding others). The
-shadow model takes the same joints by name. What reads the joints reads the pose as drawn: on a slope a weapon's hits, and a monster's,
-come lower, as they're drawn; on flat ground nothing changes. Four bodies for people (adult male, adult female, child male, child female,
-the owner's) and one for monsters set how far a foot reaches, how fast it follows, how far a knee folds and a foot tilts, in the leg's own
-length, so a child's reach is a child's; a person's model is taken as a child's by its leg (under 5), male and female share their numbers
-until play says otherwise, and monsters take a grown body's numbers whatever their size. The legs are found by name, as the rigs spell them
-(`l_upleg`, `l_leg`, `l_foot` and the `r_` ones, or `lupleg`, `Lupleg`, `upleg_l`, with a `_N` after or not; `momo`, `sune` and `hiza` for
-the thigh and knee; the toe where there's no foot: Ruby, Osmond, the villagers and many monsters), or as Softimage chains (`jntN_1` over
-`jntN_2` over `effN`: Toan, Xiao, Goro, Ungaga and some monsters), the two nearest the root, in the model's own order, found again when the
-model is loaded anew and when a monster is placed in a slot. A leg must stand as the model stands, its ankle below its hip and at least
-0.55 of its length from it, so a curled tail or arm isn't taken for one (legs that don't stand so as the model is first posed, a crouch or
-a monster waking, are looked for again every quarter of a second for three seconds, named legs or chains no deeper than legs would hang);
-and a body with a third Softimage chain off the same joint as long and as low (a mount) is left as posed, four legs needing the body tipped
-to the slope. The log says which legs it took, the leg's length, the body and what lowers it. Of the monsters, 45 kinds have two legs it
-finds (the Mummy, the Werewolf, the Golem, the card soldiers, the dragons, the days of the week, the Curse Dancer...); those whose legs are
-one bone each (spiders, the Moon Bug, the Earth Digger), loose parts not joined (the Skeleton Soldier), four legs (the Black Knight's
-mount) or none keep their pose. The town's sub maps' and the interiors' villagers keep their pose for now.
+the rest, isn't lowered. A body on four legs is tipped to the slope between its hind feet and its front instead: lowered by the lower hind
+foot's lift (never raised) and turned about its hips so its front comes to the lower forefoot's from there (25 degrees at the most), each
+pair keeping its own planted height. Then the thigh and shin are turned by two-bone IK in the plane the leg already bends in (forward, the
+way the character faces, for a leg near straight), folded no tighter than the body allows (or than the motion already folds it, a kneel or
+a crouch), the foot keeping the motion's facing. Many monsters' rigs are flat, the thigh, knee, foot and toe each keyed under the body
+rather than hanging from each other; their parts are carried along by hand as each joint above them turns, as a chain's follow on their
+own. The joints it changes are put back as the motion left them before the model is posed again, so a joint the motion doesn't key never
+moves twice; this is kept by the model, not the character, as monsters of a kind share one model, each posing and drawing it in turn (and a
+joint is put back only while it's still one of the model's own by place and name, a model loaded anew where the old one was holding
+others). The shadow model takes the same joints by name. What reads the joints reads the pose as drawn: on a slope a weapon's hits, and a
+monster's, come lower, as they're drawn; on flat ground nothing changes. Four bodies for people (adult male, adult female, child male,
+child female, the owner's) and one for monsters set how far a foot reaches, how fast it follows, how far a knee folds and a foot tilts, in
+the leg's own length, so a child's reach is a child's; a person's model is taken as a child's by its leg (under 5), male and female share
+their numbers until play says otherwise, and monsters take a grown body's numbers whatever their size. The legs are found by name, as the
+rigs spell them (`l_upleg`, `l_leg`, `l_foot` and the `r_` ones, or `lupleg`, `Lupleg`, `upleg_l`, with a `_N` after or not; `momo`, `sune`
+and `hiza` for the thigh and knee; the toe where there's no foot: Ruby, Osmond, the villagers and many monsters), or as Softimage chains
+(`jntN_1` over `jntN_2` over `effN`: Toan, Xiao, Goro, Ungaga and some monsters), the two nearest the root, in the model's own order, found
+again when the model is loaded anew and when a monster is placed in a slot. A leg must stand as the model stands, its ankle below its hip
+and at least 0.55 of its length from it, so a curled tail or arm isn't taken for one (legs that don't stand so as the model is first posed,
+a crouch or a monster waking, are looked for again every quarter of a second for three seconds, named legs or chains no deeper than legs
+would hang); and four legs are found too: forelegs named as arms (`l_arm`, `l_farm`, `l_hand`) where they stand well ahead of the hind legs
+(more than 0.6 of a leg) and as low, as the dragons' do (a biped's arms hang over its hips), or four Softimage chains off one joint as long
+and as low (the Black Knight's mount), the hind pair the two further back. Three such chains, or more than four, leave the body as posed (a
+mount first seen with a leg or two raised is looked for again). The log says which legs it took, the leg's length, the body and what lowers
+it. Of the monsters, 46 kinds have legs it finds (the Mummy, the Werewolf, the Golem, the card soldiers, the days of the week, the Curse
+Dancer...), four of them on four legs (the three dragons and the Black Knight's mount); those whose legs are one bone each (spiders, the
+Moon Bug, the Earth Digger), loose parts not joined (the Skeleton Soldier, Dran's hind legs) or none keep their pose. The town's sub maps'
+and the interiors' villagers keep their pose for now.
 
 ---
 

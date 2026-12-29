@@ -10,7 +10,8 @@
 // hand their ground over. The character's place and collision stay the walk's; the body is lowered by its skeleton's top joint, so what
 // reads the joints (the weapon's hits, a monster's own hit spheres) reads the pose as drawn, lower on a slope and the same on flat ground.
 // The legs are found by their bones' names (upleg, leg and foot, as the rigs spell them; or Softimage's thigh, shin and ankle chains, the
-// two nearest the root), two of them, and the bodies (adult and child, male and female, and monsters') set its reach and limits.
+// two nearest the root), two of them, or four (forelegs named as arms that stand as legs, or four chains off one joint), a body on four
+// tipped to the slope; and the bodies (adult and child, male and female, and monsters') set its reach and limits.
 // docs/MODEL_FRAMEWORK.md, "Feet on the ground".
 
 namespace dc::game {
@@ -77,6 +78,9 @@ bool SolveKnee(const Vec3 &hip, const Vec3 &knee, const Vec3 &ankle, const Vec3 
 
 /** The thighs of the two legs found on `root`, in the model's order; false where it has no two (for tests). */
 bool FindLegs(CFrame *root, std::array<CFrame *, 2> &thighs);
+
+/** The thighs of the legs found on `root`, the hind pair then the front, each in the model's order; how many (2, 4, or 0) (for tests). */
+int FindLegs(CFrame *root, std::array<CFrame *, 4> &thighs);
 
 /**
  * How planted a foot is, 1 to 0, by its ankle's `height` over the feet: 1 at or under `planted` (where it stands on the ground), 0 at or
