@@ -70,6 +70,12 @@ bool GlyphSlotQuads(glyphs::Button button, const CRect_i_ &slot, int alpha, floa
     if (!glyphs::Find(button, image)) {
         return false;
     }
+    GlyphImageQuads(image, slot, alpha, grow, quad);
+    binding = image.binding;
+    return true;
+}
+
+void GlyphImageQuads(const glyphs::Image &image, const CRect_i_ &slot, int alpha, float grow, std::vector<render::Vertex2D> &quad) {
     float slot_w = static_cast<float>(slot.width) + 2.0f * grow;
     float slot_h = static_cast<float>(slot.height) + 2.0f * grow;
     // In text the symbol sits inside its slot with a margin, so it never touches the letters beside it;
@@ -113,8 +119,6 @@ bool GlyphSlotQuads(glyphs::Button button, const CRect_i_ &slot, int alpha, floa
         });
     }
     add(0.0f, 0.0f, 0x80, 0x80, 0x80, alpha_byte);
-    binding = image.binding;
-    return true;
 }
 
 bool GlyphDrawSlot(glyphs::Button button, const CRect_i_ &slot, int alpha, float grow) {

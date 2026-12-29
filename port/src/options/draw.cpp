@@ -10,6 +10,7 @@
 #include "memorycardaccess.hpp"
 #include "menu_draw.hpp"
 #include "menuetc.hpp"
+#include "options/controller_layout.hpp"
 #include "options/screen.hpp"
 #include "rect.hpp"
 #include "snd.hpp"
@@ -397,6 +398,19 @@ void Draw() {
     }
 
     DrawTabPlate(alpha);
+    if (ControllerLayoutOpen()) {
+        DrawHelp(alpha);
+        DrawControllerLayout(alpha);
+        int left = 0;
+        int right = 0;
+        int top = 0;
+        int bottom = 0;
+        ControllerLayoutNameBox(left, right, top, bottom);
+        ShowSelection(left, right, top, bottom, static_cast<float>(left - 4), static_cast<float>((top + bottom) / 2), alpha);
+        texts.DrawShown();
+        setbilinear(1);
+        return;
+    }
     if (g_screen.calibration != Calibration::Off) {
         DrawHelp(alpha);
         DrawCalibration(alpha);

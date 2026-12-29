@@ -1789,6 +1789,26 @@ add(document("copies", "Noktus datapack copies",
         "required": ["schema_version", "kind", "copies"],
         "additionalProperties": False,
     }))
+UNIT = {"type": "number", "minimum": 0, "maximum": 1}
+add(document("controllers", "Noktus controller pictures",
+    "lang/textures/controllers/controllers.json: the Options' Controller Layout screen's pads (port/src/options/controller_layout.cpp; docs/GLYPHS.md): which picture each button symbols' style shows, and where each button is on it, from 0 to 1 across and down. Written by tools/controllers/build_controllers.py with the pictures beside it.",
+    {
+        "type": "object",
+        "properties": {
+            "schema_version": {"description": "Must be 1.", "const": 1},
+            "kind": {"description": "Must be controllers.", "const": "controllers"},
+            "styles": {"description": "A button symbols' style (input.glyph_device's names) to the family of pad it shows.", "type": "object",
+                       "additionalProperties": {"type": "string"}},
+            "line": {"description": "The picture beside this file the screen draws its lines with (white).", "type": "string"},
+            "families": {"description": "Each family of pad: its picture beside this file, and its buttons by the symbols' names.", "type": "object",
+                         "additionalProperties": {"type": "object", "properties": {
+                             "picture": {"type": "string"},
+                             "buttons": {"type": "object", "additionalProperties": {"type": "array", "items": UNIT, "minItems": 2, "maxItems": 2}}},
+                             "required": ["picture", "buttons"], "additionalProperties": False}},
+        },
+        "required": ["schema_version", "kind", "styles", "families"],
+        "additionalProperties": False,
+    }))
 VERSION = {"description": "A semantic version, as 1.2.0 or 1.2.0-rc.1 (noktus::packs::CompareVersions).", "type": "string", "pattern": "^[0-9]+(\\.[0-9]+)*([-+][0-9A-Za-z.+-]+)?$"}
 RANGE = {"description": "A version range: comparisons separated by spaces, each >=, >, <=, < or = before a version, all of which must hold; a version alone means that version or later; empty for any (noktus::packs::InRange).",
          "type": "string", "pattern": "^ *$|^ *(>=|<=|>|<|=)?[0-9][0-9A-Za-z.+-]*( +(>=|<=|>|<|=)?[0-9][0-9A-Za-z.+-]*)* *$"}
@@ -2357,6 +2377,7 @@ FILE_MATCH = {
     "script_attach": [f"{G}scripts/*.json"],
     "datapacks": ["**/datapacks/datapacks.json"],
     "copies": ["**/copies.json"],
+    "controllers": ["**/textures/controllers/controllers.json"],
     "modpack": ["**/modpack.json"],
     "mod_report": ["**/mod_report.json"],
     "lang": ["**/lang/*.json"],

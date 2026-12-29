@@ -25,6 +25,12 @@ button: A on Xbox, B on Switch).
   rectangle a sprite draws (stderr) and `DC_TEXTURE_DUMP=<dir>` writes every texture the game loads as a PNG, which is
   how the table was made. Add the box to `kBaked`.
 
+- The Options' Controller Layout screen (Controls, `port/src/options/controller_layout.cpp`): each field button's symbol, in the
+  style shown (the PS3's where Button Symbols is Original, as the game's own font has no sticks), beside what it does in the
+  chosen button layout, with a line to it on a picture of the pad: `lang/textures/controllers` (`tools/controllers/build_controllers.py`
+  draws them: the PS3 pad and the Steam Controller on the owner's controller template, the others from their own measure), its `controllers.json` saying which picture each style shows and where each
+  button is on it. The keyboard's keys are a list.
+
 ## Files
 
 `glyphs/` beside the executable (or in the save folder, which wins): `glyphs.json` and one atlas PNG per style. The

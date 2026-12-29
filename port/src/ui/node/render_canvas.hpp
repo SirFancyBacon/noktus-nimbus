@@ -36,6 +36,13 @@ TextureRef MenuPicture(std::string_view name);
 TextureRef PackPicture(std::string_view path, std::string &why);
 
 /**
+ * One of the port's own pictures, by its path in lang/ (localize::LocalizeFindFile: the save folder's lang/ first, then the one beside the
+ * game), read as PackPicture reads a pack's: its size is its pixels', made a texture when first drawn, kept for the run. Empty, saying why,
+ * where it can't be read: said once in the log, and not looked for again.
+ */
+TextureRef LangPicture(std::string_view path, std::string &why);
+
+/**
  * A picture by the texture the game holds it in (an item's icon sheet RetCTex picks, a pack's icon): for a tree built for one draw, as the
  * texture is trusted only while the game keeps it. Its size is the texture's.
  */

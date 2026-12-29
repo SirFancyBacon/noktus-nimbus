@@ -3,10 +3,16 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <filesystem>
 #include <format>
+#include <fstream>
+#include <iterator>
+#include <map>
+#include <print>
 #include <string>
 
 #include "editloop.hpp"
+#include "localize/localize.hpp"
 #include "menu_draw.hpp"
 #include "mglib.hpp"
 #include "platform/datapacks.hpp"
@@ -137,6 +143,57 @@ TextureRef PackPicture(std::string_view path, std::string &why) {
         if (width < 1 || height < 1 || width > kLargest || height > kLargest) {
             why = std::format("is {}x{}, larger than {} on a side", width, height, kLargest);
             return {};
+        }
+        Picture picture;
+        picture.pack = key;
+        picture.pending.width = static_cast<unsigned>(width);
+        picture.pending.height = static_cast<unsigned>(height);
+        picture.pending.format = render::TextureFormat::Rgba8;
+        picture.pending.has_alpha = true;
+        picture.pending.levels.push_back(std::move(rgba));
+        picture.size = {static_cast<float>(width), static_cast<float>(height)};
+        pictures.push_back(std::move(picture));
+        found = pictures.end() - 1;
+    }
+    return {.id = static_cast<std::uint64_t>(found - pictures.begin()) + 1, .size = found->size};
+}
+
+TextureRef LangPicture(std::string_view path, std::string &why) {
+    constexpr int         kLargest = 4096;
+    std::vector<Picture> &pictures = Pictures();
+    const std::string     key = "lang:" + std::string(path); // kept apart from the packs' paths
+    auto                  found = std::ranges::find_if(pictures, [&](const Picture &picture) { return picture.pack == key; });
+    // One that couldn't be read is said once and not looked for again: a screen asks for its pictures every frame.
+    static std::map<std::string, std::string> failed;
+    if (const auto known = failed.find(key); known != failed.end()) {
+        why = known->second;
+        return {};
+    }
+    const auto fail = [&](std::string reason) -> TextureRef {
+        std::println(stderr, "lang/{}: {}; not drawn", path, reason);
+        why = reason;
+        failed.emplace(key, std::move(reason));
+        return {};
+    };
+    if (found == pictures.end()) {
+        const std::filesystem::path file = localize::LocalizeFindFile(path);
+        if (file.empty()) {
+            return fail("isn't beside the game");
+        }
+        std::ifstream             stream(file, std::ios::binary);
+        std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(stream)), std::istreambuf_iterator<char>());
+        std::vector<std::uint8_t> rgba;
+        int                       width = 0;
+        int                       height = 0;
+        if (bytes.empty()) {
+            return fail("can't be read");
+        }
+        std::string reason;
+        if (!render::PortDecodePicture(bytes, width, height, rgba, reason)) {
+            return fail(reason);
+        }
+        if (width < 1 || height < 1 || width > kLargest || height > kLargest) {
+            return fail(std::format("is {}x{}, larger than {} on a side", width, height, kLargest));
         }
         Picture picture;
         picture.pack = key;

@@ -23,6 +23,7 @@
 #include "menu_dungeon.hpp"
 #include "menu_manual.hpp"
 #include "menuetc.hpp"
+#include "options/controller_layout.hpp"
 #include "options/quality_pick.hpp"
 #include "platform/datapacks.hpp"
 #include "platform/display.hpp"
@@ -60,6 +61,7 @@ constexpr int kBarFrames = 75;
 constexpr int kPeakHelp = 993;
 constexpr int kPaperWhiteHelp = 994;
 constexpr int kDisplayNowHelp = 995;
+constexpr int kLayoutHelp = 998;
 constexpr int kDisplayHelp = 996;
 constexpr int kSaveHelp = 997;
 constexpr int kExitHelp = 999;
@@ -269,7 +271,9 @@ void ShowHelp() {
     ClsMes &mes = CommonMenuMes2;
     short  *buffer = GetTexts().help.Data();
     int     message = kExitHelp;
-    if (g_screen.calibration != Calibration::Off) {
+    if (ControllerLayoutOpen()) {
+        message = kLayoutHelp;
+    } else if (g_screen.calibration != Calibration::Off) {
         message = g_screen.calibration == Calibration::Peak ? kPeakHelp : kPaperWhiteHelp;
     } else if (DisplayGetWarning() == DisplayWarning::Kept) {
         message = kDisplayHelp;
@@ -311,6 +315,7 @@ void Close() {
     if (g_screen.calibration != Calibration::Off) {
         EndCalibration();
     }
+    ForgetControllerLayout();
     g_screen.binding_row = -1;
     g_screen.binding_wait.clear();
     g_screen.save_failed = !ConfigChange(ConfigGet());
@@ -469,6 +474,10 @@ void RunMouse() {
     if (g_screen.binding_row >= 0) {
         return;
     }
+    if (ControllerLayoutOpen() && (clicked & 2) != 0) {
+        EndControllerLayout();
+        return;
+    }
     if ((clicked & 2) != 0) {
         if (g_screen.calibration != Calibration::Off) {
             CalibrateBack();
@@ -498,6 +507,12 @@ void RunMouse() {
 
     float x = g_screen.pointer_x;
     float y = g_screen.pointer_y;
+    if (ControllerLayoutOpen()) {
+        if ((clicked & 1) != 0) {
+            ControllerLayoutClick(x, y);
+        }
+        return;
+    }
     if (g_screen.calibration != Calibration::Off) {
         if ((clicked & 1) == 0) {
             return;
@@ -620,9 +635,29 @@ void RunCalibration() {
     }
 }
 
+// The Controller Layout screen: left and right show the other layout, Circle or Cross closes it.
+void RunControllerLayout() {
+    const std::uint16_t held = HeldButtons();
+    const int           moves = Pressed(held, PAD_LEFT | PAD_RIGHT, true);
+    const int           actions = Pressed(held, PAD_CROSS | PAD_CIRCLE, false);
+    Pressed(held, 0xFFFF & ~(PAD_LEFT | PAD_RIGHT | PAD_CROSS | PAD_CIRCLE), false);
+    if (moves != 0 || actions != 0) {
+        g_screen.pointing = false;
+    }
+    if (actions != 0) {
+        EndControllerLayout();
+    } else if (moves != 0) {
+        ControllerLayoutToggle();
+    }
+}
+
 void RunKeys() {
     if (g_screen.binding_row >= 0) {
         RunBindingCapture();
+        return;
+    }
+    if (ControllerLayoutOpen()) {
+        RunControllerLayout();
         return;
     }
     if (g_screen.calibration != Calibration::Off) {
@@ -800,9 +835,14 @@ Texts::Texts() {
     exit_plate->expand = true;
     help_window = &content.Add<ui::node::Control>();
     help_window->mouse_filter = ui::node::MouseFilter::Ignore;
+    diagram = &content.Add<ControllerDiagram>();
+    diagram->texture_filter = ui::node::TextureFilter::Linear; // the pad's picture and the symbols are drawn smaller than their pixels
     for (Text *text : {&left, &right, &row_left, &row_right, &l1, &r1, &shortcuts, &pack_shortcuts, &calibrate_title, &calibrate_value, &peak, &paper_white,
-                       &next, &done, &back}) {
+                       &next, &done, &back, &layout_title, &layout_name, &layout_note}) {
         text->Attach(root.Content());
+    }
+    for (int i = 0; i < 16; ++i) {
+        layout_labels.emplace_back().Attach(root.Content());
     }
     left.SetText("<");
     right.SetText(">");
@@ -825,12 +865,16 @@ Texts::Texts() {
     set(next, LocalizeText("options.calibrate.next", kNextText), ui::ColorWhite, ui::Alignment::Left);
     set(done, LocalizeText("options.calibrate.done", kDoneText), ui::ColorWhite, ui::Alignment::Left);
     set(back, LocalizeText("options.calibrate.back", kBackText), ui::ColorWhite, ui::Alignment::Left);
+    set(layout_title, LocalizeText("options.input.controller_layout.label", "Controller Layout"), ui::ColorGold, ui::Alignment::Center);
+    set(layout_name, {}, ui::ColorYellow, ui::Alignment::Center);
+    set(layout_note, {}, ui::ColorWhite, ui::Alignment::Center);
 
     help.Set(kSaveHelp, LocalizeText("options.help.save_failed", kSaveHelpText));
     help.Set(kDisplayHelp, LocalizeText("options.help.display_kept", kDisplayHelpText));
     help.Set(kExitHelp, LocalizeText("options.help.exit", kExitHelpText));
     help.Set(kPeakHelp, LocalizeText("options.calibrate.peak.help", kPeakHelpText));
     help.Set(kPaperWhiteHelp, LocalizeText("options.calibrate.paper_white.help", kPaperWhiteHelpText));
+    help.Set(kLayoutHelp, ControllerLayoutHelp());
 
     int index = 0;
     int page_index = 0;
@@ -1088,6 +1132,9 @@ std::vector<std::pair<std::string, std::string>> OptionStrings() {
         {"options.calibrate.back",             kBackText           },
     };
     for (auto &entry : RowStrings()) {
+        out.push_back(std::move(entry));
+    }
+    for (auto &entry : ControllerLayoutStrings()) {
         out.push_back(std::move(entry));
     }
     for (auto &entry : ui::area_card::Strings()) {

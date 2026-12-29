@@ -240,6 +240,8 @@ CASES = [
     ("dungeon_loot_patch-twice", "dungeon_loot_patch", f"{EX}/gameplay/dungeon/loot.patch.json", "loot.patch.json", setin(["dungeons", 1, "dungeon"], 0), "is listed twice"),
     ("grass-height", "grass", f"{GAME}/visuals/grass.json", "grass.json", setin(["towns", 0, "height"], 2.0), "is greater than the maximum of 1.5"),
     ("grass-path", "grass", f"{GAME}/visuals/grass.json", "grass.json", setin(["paths", 0], 3), "is not of type 'string'"),
+    ("controllers-range", "controllers", "port:lang/textures/controllers/controllers.json", "controllers.json",
+     lambda d: d["families"]["xbox"]["buttons"]["cross"].__setitem__(0, 1.5), "is greater than the maximum of 1"),
     ("copies-list", "copies", "port:datapacks/high_detail_meshes/copies.json", "copies.json",
      lambda d: d["copies"].update({next(iter(d["copies"])): "textures/b.png"}), "is not of type 'array'"),
     ("copies-path", "copies", "port:datapacks/high_detail_meshes/copies.json", "copies.json",

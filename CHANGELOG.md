@@ -10,6 +10,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Added
 
+- Options, Controls, Controller Layout: a picture of the controller you use, with its own button symbols, showing what each button
+  does in Type A or Type B (left and right to compare); the keyboard's keys as a list.
 - A second button layout (Options, Controls, Button Layout: Type B), as in modern action games: R1 attacks, L1 guards, Cross opens
   and talks, R3 locks on (or turns the camera behind you), flicking the right stick changes target, and L2 looks in first person.
   Type A, the default, is the PS2's layout. Menus keep Cross to confirm and Circle to go back. On the keyboard and mouse, Type B

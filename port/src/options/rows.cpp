@@ -18,6 +18,7 @@
 #include "game/crowns.hpp"
 #include "input/pack_actions.hpp"
 #include "localize/localize.hpp"
+#include "options/controller_layout.hpp"
 #include "options/menu_option.hpp"
 #include "platform/datapacks.hpp"
 #include "platform/input.hpp"
@@ -1050,6 +1051,8 @@ constexpr Row kControlRows[] = {
     NamedRow<&Config::control_type_b>("input.controls", "Button Layout",
                                       "\"Button Layout\"\nType A: the PS2's.\nType B: R1 attacks, L1\nguards, R3 locks on,\nCross interacts.",
                                       "Type A|Type B"),
+    ActionRow("input.controller_layout", "Controller Layout",
+              "\"Controller Layout\"\nWhat each button does,\non the pad you use.", BeginControllerLayout),
     NamedRow<&Config::camera_modern>("input.camera", "Camera",
                                      "\"Camera\"\nModern: the right\nstick turns and tilts\nthe camera at a speed.\nOriginal: the PS2's.",
                                      "Original|Modern"),

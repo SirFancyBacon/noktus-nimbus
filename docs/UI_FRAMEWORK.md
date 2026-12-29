@@ -523,7 +523,7 @@ port/src/ui/node/
     containers.hpp     Container, HBox/VBoxContainer, MarginContainer, CenterContainer, PanelContainer, GridContainer
     widgets.hpp        ColorRect, Panel, TextureRect, NinePatchRect, Label, BaseButton, Button, ProgressBar,
                        ScrollContainer, ItemList, TextBlock
-    render_canvas.hpp  RenderCanvas, MenuPicture, OwnPicture: the canvas on the game's 2D drawing
+    render_canvas.hpp  RenderCanvas, MenuPicture, PackPicture, LangPicture, OwnPicture: the canvas on the game's 2D drawing
     game_font.hpp      GameFont: the game's fonts
     game_root.hpp      GameRoot: a tree run by the game's pad, menu pointer and sounds
     scene_document.hpp ui_scene and ui_theme documents: LoadUiDocuments, FindScene, BuildScene, SceneActions, HudScenes
@@ -594,7 +594,9 @@ through that same sprite call, which none of the port's swaps takes, its two tri
 (a `TextureRect`'s `sprite_call`) draws through the sprite call retail used where the colour doesn't choose it, as retail drew some
 menus' pictures: the menus' coloured call even untinted (its swaps and row cut differ from the untinted call's), or the plain call,
 which the menus' swaps (`DrawMenu2DSprite`'s) don't take and which doesn't cut a source a row or two taller than its rectangle. `GamePicture` names a picture by
-the texture the game holds it in (an item's icon sheet, a pack's icon), for a tree built for one draw. `DrawRectShaded` (a
+the texture the game holds it in (an item's icon sheet, a pack's icon), for a tree built for one draw. `LangPicture` reads one of the port's
+own pictures from `lang/` (the save folder's first, then the one beside the game, `LocalizeFindFile`), as `PackPicture` reads a pack's
+(the Controller Layout screen's pads, `lang/textures/controllers`). `DrawRectShaded` (a
 `DrawTextureTurned` (a `TextureRect`'s
 `turn`) turns a retail picture about a point through one of retail's turned sprites, the menus', the Georama editor's or the town's event pictures' (coloured), with their
 quirks (other pictures, and a retail picture at a rectangle that isn't whole, draw upright). `DrawRectShaded` (a `ColorRect`'s `shade`) fills a rectangle with a colour at each corner, as retail's gradient bars are drawn (`DrawMenuColorGradation`). `DrawRectBox`

@@ -20,6 +20,8 @@ class CTexture;
 
 namespace dc::options {
 
+class ControllerDiagram;
+
 constexpr int kTabY = 96;
 constexpr int kTabGap = 24;
 constexpr int kTabsRight = 532;
@@ -167,6 +169,7 @@ struct Texts {
     ui::node::Control         *help_window = nullptr;
     ui::node::RetailBrackets  *brackets = nullptr;
     ui::node::MenuHand        *hand = nullptr;
+    ControllerDiagram         *diagram = nullptr; /**< The Controller Layout screen's pad and lines (options/controller_layout). */
 
     std::deque<Text>             tabs;
     std::deque<std::deque<Text>> labels;
@@ -186,6 +189,10 @@ struct Texts {
     Text                         next;
     Text                         done;
     Text                         back;
+    Text                         layout_title; /**< The Controller Layout screen's: its title, the layout's name, Type B's flick, the labels. */
+    Text                         layout_name;
+    Text                         layout_note;
+    std::deque<Text>             layout_labels;
     text::GameTextFile           help;
 
     Texts();

@@ -21,6 +21,9 @@ bool GlyphDrawSlot(glyphs::Button button, const game::CRect_i_ &slot, int alpha,
 bool GlyphSlotQuads(glyphs::Button button, const game::CRect_i_ &slot, int alpha, float grow, std::vector<render::Vertex2D> &quads,
                     render::TextureBinding &binding);
 
+/** As GlyphSlotQuads, for a symbol already found (glyphs::Find or FindNamed, a style of the caller's choosing); its picture is image.binding. */
+void GlyphImageQuads(const glyphs::Image &image, const game::CRect_i_ &slot, int alpha, float grow, std::vector<render::Vertex2D> &quads);
+
 /**
  * Counts the button symbols painted into the named texture
  * that GlyphReplaceSprite and GlyphOverlaySprite know about.
