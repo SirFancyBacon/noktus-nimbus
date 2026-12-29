@@ -1532,9 +1532,11 @@ int GatherVillagerGround(CEditGround *ground, float *position, bool use_terrain,
     return count;
 }
 
-// A sub map's villager's ground, for its feet (game/foot_ik, Physics: Enhanced): the sub map's collision round its feet where it stands
-// (placed in the walk, or where an event has put it), gathered before it's posed; one not drawn has none.
-void GroundSubMapVillager(CEditGround *ground, CNPCharacter &villager) {
+// A villager's ground where it stands, for its feet (game/foot_ik, Physics: Enhanced), gathered before it's posed (a sub map's villager
+// placed in the walk, any villager where an event has put it): in a town, as a standing villager's is in the walk (Muska Lacka's terrain
+// rather than the grid over it) and the fixed parts round its feet, which an event may stand it on; in a sub map, the map's collision
+// round its feet. One not drawn has none.
+void GroundVillagerWhereItStands(CEditGround *ground, CNPCharacter &villager) {
     if (!platform::ConfigGet().enhanced_cloth || villager.CheckDraw() == 0 || villager.frame == nullptr) {
         foot_ik::ClearGround(&villager);
         return;
@@ -1548,7 +1550,23 @@ void GroundSubMapVillager(CEditGround *ground, CNPCharacter &villager) {
     box.min[2] = villager.pos[2] - kVillagerFeetReach;
     box.max[1] = villager.pos[1] + 100.0f;
     box.min[1] = villager.pos[1] - 100.0f;
-    const int count = ground->PickUpPoly(polys, box, 0);
+    int count = 0;
+    if (ground->map_no < TOWN_COUNT) {
+        const bool    terrain = ground->map_no == TOWN_MUSKA_LACKA;
+        sceVu0FVECTOR position;
+        sceVu0CopyVector(position, villager.pos);
+        count = GatherVillagerGround(ground, position, terrain, polys, kVillagerFeetReach);
+        // The fixed parts, as CEditGround::PickUpPoly gathers them (Muska Lacka's first, its terrain, is in already).
+        for (int i = terrain ? 1 : 0; i < static_cast<int>(std::size(ground->fixed_parts)); i++) {
+            CMapParts &fixed = ground->fixed_parts[i];
+            CFrame    *frame = fixed.handle < 0 ? nullptr : fixed.GetCollisionFrame();
+            if (frame != nullptr && fixed.CheckBox2(&box)) {
+                count += frame->PickUpNearPoly(polys + count, box);
+            }
+        }
+    } else {
+        count = ground->PickUpPoly(polys, box, 0);
+    }
     foot_ik::SetGround(&villager, polys, count, 0, count > 0, villager.pos);
 }
 
@@ -1696,7 +1714,7 @@ void EdMoveVillagerSubMap(VILLAGER_INFO *villagers) {
             villager.near_camera = true;
         }
 
-        GroundSubMapVillager(EdExchangeInfo.ground, villager); // Port: their feet on the ground (game/foot_ik).
+        GroundVillagerWhereItStands(EdExchangeInfo.ground, villager); // Port: their feet on the ground (game/foot_ik).
 
         villager.Step();
         villager.ShadowStep();
@@ -1704,9 +1722,9 @@ void EdMoveVillagerSubMap(VILLAGER_INFO *villagers) {
     }
 }
 
-void EdGroundSubMapVillagers() {
+void EdGroundEventVillagers() {
     for (CNPCharacter &villager : EdVillager) {
-        GroundSubMapVillager(EdExchangeInfo.ground, villager);
+        GroundVillagerWhereItStands(EdExchangeInfo.ground, villager);
     }
 }
 

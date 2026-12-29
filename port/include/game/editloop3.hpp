@@ -127,10 +127,10 @@ void EdMoveVillager(VILLAGER_INFO *villagers);
 void EdMoveVillagerSubMap(VILLAGER_INFO *villagers);
 
 /**
- * Port: gives each villager drawn in a sub map the ground round its feet, for game/foot_ik, before an event steps it (the walk's
- * EdMoveVillagerSubMap gives it there).
+ * Port: gives each villager drawn the ground round its feet where an event has put it, for game/foot_ik, before the event steps it (in
+ * the walk, EdMoveVillager and EdMoveVillagerSubMap give it).
  */
-void EdGroundSubMapVillagers();
+void EdGroundEventVillagers();
 
 /**
  * Finds the nearest event point that the character position and facing satisfy.

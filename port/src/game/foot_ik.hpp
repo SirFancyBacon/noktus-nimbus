@@ -36,9 +36,10 @@ enum class Body {
 /**
  * The ground `character` stands on: the collision polygons its walk (or a villager's height pass) gathered round it this tick (copied),
  * read as the walk reads them (CheckHitVertical's mode), where it stood (`standing`, x y z) and whether the walk landed. The party's walks
- * and the monsters' set it before the character steps, as do an interior's villagers and a sub map's; the town's villagers', after (their
- * pose takes the last tick's, a tick late at a step's edge). The ground counts while the character stays within 4 of `standing`; a
- * character with none, in the air, or with Physics on Original (which stores nothing) has its feet left as posed.
+ * and the monsters' set it before the character steps, as do an interior's villagers, a sub map's, and any town's in an event; the town's
+ * villagers' walks, after (their pose takes the last tick's, a tick late at a step's edge). The ground counts while the character stays
+ * within 4 of `standing`; a character with none, in the air, or with Physics on Original (which stores nothing) has its feet left as
+ * posed.
  */
 void SetGround(const CCharacter *character, const CCPoly *polys, int count, int mode, bool landed, const float *standing,
                Body body = Body::kPerson);
