@@ -6,11 +6,12 @@
 // bending to reach it, a planted sole tilting to the slope and the body lowered to the lower foot, rather than floating over or sinking
 // into it as the PS2's poses do; a foot in the air keeps the motion's swing over its ground. A pass on the pose the motion left (in
 // SetMotionEX, beside the waist pivot's look, so the skin, the cloth, what hangs from the joints and the shadow take it), eased in and out
-// over a few ticks so the drawing between ticks never sees a jump. The party and the town's villagers, whose walks hand their ground over.
-// The character's place and collision stay the walk's; the body is lowered by its skeleton's top joint, so what reads the joints (the
-// weapon's hits among them) reads the pose as drawn, lower on a slope and the same on flat ground. The legs are found by their bones'
-// names (upleg, leg and foot; or Softimage's thigh, shin and ankle chains, the two nearest the root), and four bodies (adult and child,
-// male and female) set its reach and limits. docs/MODEL_FRAMEWORK.md, "Feet on the ground".
+// over a few ticks so the drawing between ticks never sees a jump. The party, the town's villagers and the dungeons' monsters, whose walks
+// hand their ground over. The character's place and collision stay the walk's; the body is lowered by its skeleton's top joint, so what
+// reads the joints (the weapon's hits, a monster's own hit spheres) reads the pose as drawn, lower on a slope and the same on flat ground.
+// The legs are found by their bones' names (upleg, leg and foot, as the rigs spell them; or Softimage's thigh, shin and ankle chains, the
+// two nearest the root), two of them, and the bodies (adult and child, male and female, and monsters') set its reach and limits.
+// docs/MODEL_FRAMEWORK.md, "Feet on the ground".
 
 namespace dc::game {
 class CCharacter;
@@ -22,14 +23,21 @@ namespace dc::game::foot_ik {
 
 using Vec3 = std::array<float, 3>;
 
+/** Whose body a character's is, for its reach and limits: a person's (adult or child by the leg) or a monster's. */
+enum class Body {
+    kPerson,
+    kCreature
+};
+
 /**
  * The ground `character` stands on: the collision polygons its walk (or a villager's height pass) gathered round it this tick (copied),
  * read as the walk reads them (CheckHitVertical's mode), where it stood (`standing`, x y z) and whether the walk landed. The party's walks
- * set it before the character steps; the town's villagers', after (their pose takes the last tick's, a tick late at a step's edge). The
- * ground counts while the character stays within 4 of `standing`; a character with none, in the air, or with Physics on Original (which
- * stores nothing) has its feet left as posed.
+ * and the monsters' set it before the character steps; the town's villagers', after (their pose takes the last tick's, a tick late at a
+ * step's edge). The ground counts while the character stays within 4 of `standing`; a character with none, in the air, or with Physics
+ * on Original (which stores nothing) has its feet left as posed.
  */
-void SetGround(const CCharacter *character, const CCPoly *polys, int count, int mode, bool landed, const float *standing);
+void SetGround(const CCharacter *character, const CCPoly *polys, int count, int mode, bool landed, const float *standing,
+               Body body = Body::kPerson);
 
 /** Forgets `character`'s ground: the party's walks start each tick with it, a sub map's villagers have none. */
 void ClearGround(const CCharacter *character);
@@ -49,8 +57,14 @@ public:
 /** From SetMotionEX, once the motion and the look have posed `frame`: plants the feet of the character in scope, if it's that frame. */
 void Apply(CFrame *frame);
 
-/** Forgets `character`'s legs and planting (its model reset, as before a load). */
+/** Forgets `character`'s legs and planting, and what planting kept on its models (its model reset, as before a load). */
 void Forget(const CCharacter *character);
+
+/**
+ * Forgets `character`'s legs, planting and ground, leaving its models' (a monster placed in a slot: it takes a model its kind shares, which
+ * may have been loaded anew since the slot's last monster).
+ */
+void Restart(const CCharacter *character);
 
 /**
  * The knee of a two-bone leg whose ankle moves to `target`: the bones keep their lengths, the knee bending in the plane the leg bends in

@@ -6,6 +6,8 @@
 #include <cmath>
 #include <cstring>
 #include <format>
+#include <initializer_list>
+#include <limits>
 #include <numbers>
 #include <print>
 #include <string>
@@ -27,7 +29,8 @@ namespace {
 
 // A body's planting, for the four bodies the owner set out (2026-12-28). Lengths are in the leg's own length (thigh and shin; Toan's is
 // about 6.5 of the game's units, a child villager's about 4.5), so a smaller body reaches and lifts as far for its size. Male and female
-// share their numbers until play says otherwise; a model is taken as a child's by its leg's length.
+// share their numbers until play says otherwise; a person's model is taken as a child's by its leg's length. Monsters have a body of their
+// own, a grown body's numbers for now (a small monster's legs are short without being a child's).
 struct Profile {
     const char *name;
     float       most_lift;  // the most a foot is lifted or lowered, and the body lowered
@@ -41,16 +44,30 @@ struct Profile {
     float       most_tilt;  // degrees a planted foot tilts to the slope at the most (stairs are ramps to the walk, their treads flat)
 };
 
-constexpr std::array<Profile, 4> kProfiles = {
+constexpr std::array<Profile, 5> kProfiles = {
     {
      {"adult male", 0.62f, 0.92f, 2.15f, 0.22f, 0.5f, 0.3f, 0.6f, 35.0f, 12.0f},
      {"adult female", 0.62f, 0.92f, 2.15f, 0.22f, 0.5f, 0.3f, 0.6f, 35.0f, 12.0f},
      {"child male", 0.66f, 0.92f, 2.15f, 0.26f, 0.6f, 0.35f, 0.6f, 30.0f, 15.0f},
      {"child female", 0.66f, 0.92f, 2.15f, 0.26f, 0.6f, 0.35f, 0.6f, 30.0f, 15.0f},
+     {"creature", 0.62f, 0.92f, 2.15f, 0.22f, 0.5f, 0.3f, 0.6f, 35.0f, 12.0f},
      }
 };
-// A leg shorter than this is a child's.
+constexpr int kAdultProfile = 0;
+constexpr int kChildProfile = 2;
+constexpr int kCreatureProfile = 4;
+// A person's leg shorter than this is a child's.
 constexpr float kChildLeg = 5.0f;
+// A leg as the model stands, its ankle at least this far from its hip in its length: a leg folded tighter (a tail, a curled arm) isn't
+// one to stand on.
+constexpr float kLeastStraight = 0.55f;
+// Another leg off the same joint as the two, its ankle this near theirs in the leg's length, makes a body of more than two legs, left as
+// posed (four legs need the body tipped to the slope, which this doesn't do).
+constexpr float kMoreLegsNear = 0.35f;
+// Ticks between looks for legs that didn't stand as the model was first posed.
+constexpr int kLookAgainTicks = 15;
+// Looks for those, at the most: about three seconds, a monster's waking or appearing.
+constexpr int kLooksAgain = 12;
 // How far the planted height creeps back up a tick, in the leg's length.
 constexpr float kPlantedCreep = 0.002f;
 // The ticks the whole eases in or out over.
@@ -142,28 +159,43 @@ void SetWorld(CFrame *frame, sceVu0FMATRIX world) {
     frame->SetTransMatrix(local);
 }
 
-// A joint turned in the world so its bone, from `from` towards `to_now`, points towards `to_want`, about the joint's own place.
-void Aim(CFrame *joint, const Vec3 &from, const Vec3 &to_now, const Vec3 &to_want) {
+// The turn in the world, about `from`, that points a bone from `from` towards `to_now` towards `to_want`. False where there's none to
+// make.
+bool Aim(const Vec3 &from, const Vec3 &to_now, const Vec3 &to_want, sceVu0FMATRIX turn) {
     const Vec3  now = Sub(to_now, from);
     const Vec3  want = Sub(to_want, from);
     const float lengths = Length(now) * Length(want);
     if (!(lengths > 1e-6f)) {
-        return;
+        return false;
     }
     const Vec3  axis_raw = Cross(now, want);
     const float sin_angle = Length(axis_raw) / lengths;
     const float cos_angle = Dot(now, want) / lengths;
     if (!(sin_angle > 1e-6f)) {
-        return;
+        return false;
     }
-    const Vec3    axis = Scale(axis_raw, 1.0f / Length(axis_raw));
-    const float   angle = std::atan2(sin_angle, cos_angle);
-    sceVu0FMATRIX world;
-    joint->GetLWMatrix(world);
+    const Vec3  axis = Scale(axis_raw, 1.0f / Length(axis_raw));
+    const float angle = std::atan2(sin_angle, cos_angle);
     for (int i = 0; i < 3; ++i) {
-        SetColumn(world, i, Turn(Column(world, i), axis, angle));
+        Vec3 unit{};
+        unit[i] = 1.0f;
+        SetColumn(turn, i, Turn(unit, axis, angle));
+        turn[i][3] = 0.0f;
     }
-    SetWorld(joint, world);
+    // Moved so `from` stays where it is.
+    const Vec3 turned = Turn(from, axis, angle);
+    SetColumn(turn, 3, Sub(from, turned));
+    turn[3][3] = 1.0f;
+    return true;
+}
+
+bool HangsFrom(const CFrame *joint, const CFrame *above) {
+    for (const CFrame *at = joint->parent; at != nullptr; at = at->parent) {
+        if (at == above) {
+            return true;
+        }
+    }
+    return false;
 }
 
 bool NameIs(const CFrame *frame, std::string_view name) {
@@ -184,6 +216,15 @@ void Each(CFrame *frame, Visit &&visit) {
     }
 }
 
+// `root` and all that hangs from it (not its brothers).
+template <typename Visit>
+void Tree(CFrame *root, Visit &&visit) {
+    visit(root);
+    if (root->child != nullptr) {
+        Each(root->child, visit);
+    }
+}
+
 CFrame *Find(CFrame *root, std::string_view name) {
     CFrame *found = nullptr;
     Each(root, [&](CFrame *frame) {
@@ -199,10 +240,15 @@ struct Leg {
     CFrame *shin = nullptr;  // the knee
     CFrame *ankle = nullptr; // where the foot meets the leg
     CFrame *foot = nullptr;  // the foot's own joint, kept facing as the motion has it (may be null)
+    CFrame *toe = nullptr;   // a toe of its own, where a rig names one apart from the ankle (may be null)
+
+    // The leg's joints down it: hip, knee, ankle, the foot where it's a joint of its own, the toe.
+    std::array<CFrame *, 5> Parts() const { return {thigh, shin, ankle, foot != ankle ? foot : nullptr, toe != ankle ? toe : nullptr}; }
 };
 
 struct Rig {
     bool               found = false;
+    bool               bent = false; // none found, but some leg didn't stand as posed (a crouch, a monster's waking): looked for again
     std::array<Leg, 2> legs{};
 };
 
@@ -214,37 +260,97 @@ int Depth(const CFrame *frame) {
     return depth;
 }
 
-// The legs, by their names: upleg, leg and foot (Ruby, Osmond, most villagers), or Softimage's chains, jntN_1 (thigh) over jntN_2
-// (shin) over effN (ankle), a jntM_1 (the foot) under it (the party, some villagers). Of the chains, the two nearest the root, the legs
-// hanging off the hips where the arms hang off a chest further down, the lower ankles first among those as near: not by the pose alone,
-// which can hang an arm lower than a raised knee. The two in the model's own order, so a leg keeps its place from tick to tick.
+// A joint's name is its side's (0 left, 1 right) and `word`'s: l_upleg, lupleg, Lupleg or upleg_l, with a _N after it or without (the
+// monsters' rigs name their legs all these ways).
+bool NamedAs(std::string_view name, int side, std::string_view word) {
+    static constexpr std::array<std::array<std::string_view, 3>, 2> kBefore = {
+        {{"l_", "l", "L"}, {"r_", "r", "R"}}
+    };
+    static constexpr std::array<std::string_view, 2> kAfter = {"_l", "_r"};
+    const std::size_t                                under = name.rfind('_');
+    if (under != std::string_view::npos && under + 1 < name.size() &&
+        std::ranges::all_of(name.substr(under + 1), [](char c) { return c >= '0' && c <= '9'; })) {
+        name = name.substr(0, under);
+    }
+    for (const std::string_view before : kBefore[side]) {
+        if (name.size() == before.size() + word.size() && name.starts_with(before) && name.ends_with(word)) {
+            return true;
+        }
+    }
+    return name.size() == word.size() + kAfter[side].size() && name.starts_with(word) && name.ends_with(kAfter[side]);
+}
+
+// The first joint in the model named for `side` and the first of `words` that names one.
+CFrame *Named(CFrame *root, int side, std::initializer_list<std::string_view> words) {
+    for (const std::string_view word : words) {
+        CFrame *found = nullptr;
+        Tree(root, [&](CFrame *frame) {
+            if (found == nullptr && NamedAs(Name(frame), side, word)) {
+                found = frame;
+            }
+        });
+        if (found != nullptr) {
+            return found;
+        }
+    }
+    return nullptr;
+}
+
+float LegLength(const Leg &leg) {
+    return Length(Sub(WorldPosition(leg.shin), WorldPosition(leg.thigh))) + Length(Sub(WorldPosition(leg.ankle), WorldPosition(leg.shin)));
+}
+
+// A leg to stand on as the model stands: its ankle below its hip, and not folded up as a tail or a curled arm is.
+bool Stands(const Leg &leg) {
+    const Vec3  hip = WorldPosition(leg.thigh);
+    const Vec3  ankle = WorldPosition(leg.ankle);
+    const float length = LegLength(leg);
+    return ankle[1] < hip[1] && length > 1e-4f && Length(Sub(ankle, hip)) >= kLeastStraight * length;
+}
+
+// The legs, by their names: upleg (or momo), leg (sune, hiza) and foot, or the toe where there's no foot (Ruby, Osmond, most villagers,
+// many monsters); or Softimage's chains, jntN_1 (thigh) over jntN_2 (shin) over effN (ankle), a jntM_1 (the foot) under it (the party,
+// some villagers and monsters). Of the chains, the two nearest the root, the legs hanging off the hips where the arms hang off a chest
+// further down, the lower ankles first among those as near: not by the pose alone, which can hang an arm lower than a raised knee. The
+// two in the model's own order, so a leg keeps its place from tick to tick. A named leg's parts needn't hang from each other: many
+// monsters' are each keyed under the body, and planting carries them along (TurnParts). A body with more than two chains off one joint
+// (a mount) is left as posed.
 Rig FindRig(CFrame *root) {
-    Rig                         rig;
-    std::array<const char *, 2> sides = {"l_", "r_"};
-    int                         named = 0;
-    for (int i = 0; i < 2; ++i) {
-        Leg leg{Find(root, std::string(sides[i]) + "upleg"), Find(root, std::string(sides[i]) + "leg"), Find(root, std::string(sides[i]) + "foot"),
-                nullptr};
+    Rig rig;
+    int named = 0;
+    for (int side = 0; side < 2; ++side) {
+        Leg leg{Named(root, side, {"upleg", "momo"}), Named(root, side, {"leg", "sune", "hiza"}), Named(root, side, {"foot"}), nullptr,
+                Named(root, side, {"toe"})};
+        if (leg.ankle == nullptr) {
+            leg.ankle = leg.toe;
+        }
         leg.foot = leg.ankle;
         if (leg.thigh != nullptr && leg.shin != nullptr && leg.ankle != nullptr) {
-            rig.legs[named++] = leg;
+            if (Stands(leg)) {
+                rig.legs[named++] = leg;
+            } else {
+                rig.bent = true;
+            }
         }
     }
     if (named == 2) {
         rig.found = true;
+        rig.bent = false;
         return rig;
     }
 
     struct Chain {
         int   depth = 0;
         float end_y = 0.0f;
+        float length = 0.0f;
         int   order = 0;
         Leg   leg;
     };
 
     std::vector<Chain> chains;
     int                order = 0;
-    Each(root, [&](CFrame *frame) {
+    int                least_bent_depth = std::numeric_limits<int>::max(); // of the chains that didn't stand
+    Tree(root, [&](CFrame *frame) {
         ++order;
         const std::string_view name = Name(frame);
         if (!name.starts_with("jnt") || !name.ends_with("_1")) {
@@ -265,25 +371,31 @@ Rig FindRig(CFrame *root) {
                 }
             });
         }
-        // A leg ends below its hip.
-        const Vec3 hip = WorldPosition(frame);
-        const Vec3 end = WorldPosition(ankle);
-        if (!(end[1] < hip[1])) {
+        const Leg leg{frame, shin, ankle, foot, nullptr};
+        if (!Stands(leg)) {
+            least_bent_depth = std::min(least_bent_depth, Depth(frame));
             return;
         }
-        chains.push_back({
-            .depth = Depth(frame), .end_y = end[1], .order = order, .leg = Leg{frame, shin, ankle, foot}
-        });
+        chains.push_back({.depth = Depth(frame), .end_y = WorldPosition(ankle)[1], .length = LegLength(leg), .order = order, .leg = leg});
     });
+    std::ranges::sort(chains, [](const Chain &a, const Chain &b) { return a.depth != b.depth ? a.depth < b.depth : a.end_y < b.end_y; });
     if (chains.size() < 2) {
+        // A chain that didn't stand is looked for again only where legs would be, no deeper than the one that stood (an arm off a chest
+        // further down is no leg however it's posed).
+        rig.bent = rig.bent || (least_bent_depth != std::numeric_limits<int>::max() &&
+                                least_bent_depth <= (chains.empty() ? std::numeric_limits<int>::max() : chains[0].depth));
         return rig;
     }
-    std::ranges::sort(chains, [](const Chain &a, const Chain &b) { return a.depth != b.depth ? a.depth < b.depth : a.end_y < b.end_y; });
+    if (chains.size() > 2 && chains[2].depth == chains[1].depth &&
+        chains[2].end_y - std::max(chains[0].end_y, chains[1].end_y) < kMoreLegsNear * chains[0].length) {
+        return rig;
+    }
     if (chains[0].order > chains[1].order) {
         std::swap(chains[0], chains[1]);
     }
     rig.legs = {chains[0].leg, chains[1].leg};
     rig.found = true;
+    rig.bent = false;
     return rig;
 }
 
@@ -294,6 +406,9 @@ struct State {
     CFrame        *shadow = nullptr; // its shadow model, once the shadow has been posed
     Rig            rig;
     const Profile *profile = &kProfiles[0];
+    bool           creature = false; // a monster's body
+    int            look_again = 0;   // ticks until legs that didn't stand as posed are looked for again
+    int            looks_left = kLooksAgain;
     float          leg = 0.0f;     // the leg's length (thigh and shin)
     float          planted = 1e9f; // the ankle's height over the feet as it stands planted: the lowest the motions have put it
     float          weight = 0.0f;
@@ -305,10 +420,6 @@ struct State {
         {0.0f, 1.0f, 0.0f},
         {0.0f, 1.0f, 0.0f}
     };
-    // The joints planting changed, with their locals as the motion left them, put back before the next pose so that a joint the motion
-    // doesn't key isn't moved again on top (the model's and the shadow's).
-    std::vector<std::pair<CFrame *, Local>> kept;
-    std::vector<std::pair<CFrame *, Local>> shadow_kept;
     // The changed joints' names and new locals, for the shadow model's joints of the same names.
     std::vector<std::pair<std::string, Local>> edits;
 };
@@ -319,12 +430,30 @@ std::unordered_map<const CCharacter *, State> &States() {
     return states;
 }
 
-// The ground each character's walk handed over: the polygons, CheckHitVertical's mode, and where it stood.
+// The ground each character's walk handed over: the polygons, CheckHitVertical's mode, where it stood, and whose body it is.
 struct Ground {
     std::vector<CCPoly> polys;
     int                 mode = 1;
     Vec3                at{};
+    Body                body = Body::kPerson;
 };
+
+// A joint planting changed, its local as the motion left it, and its name.
+struct KeptJoint {
+    CFrame     *joint = nullptr;
+    Local       local{};
+    std::string name;
+};
+
+using KeptList = std::vector<KeptJoint>;
+
+// The joints planting changed on each model (a character's own or its shadow), with their locals as the motion left them, put back before
+// the model is posed again so that a joint the motion doesn't key isn't moved again on top. By the model, not the character: monsters of a
+// kind share theirs, each posing and drawing it in turn, so whichever poses it next first undoes the last planting on it.
+std::unordered_map<const CFrame *, KeptList> &KeptOn() {
+    static std::unordered_map<const CFrame *, KeptList> kept;
+    return kept;
+}
 
 std::unordered_map<const CCharacter *, Ground> &Grounds() {
     static std::unordered_map<const CCharacter *, Ground> grounds;
@@ -389,17 +518,124 @@ void SetLocal(CFrame *joint, const Local &local) {
 }
 
 // A joint's local as the motion left it, kept before planting first changes it.
-void Keep(std::vector<std::pair<CFrame *, Local>> &kept, CFrame *joint) {
-    if (std::ranges::find(kept, joint, &std::pair<CFrame *, Local>::first) == kept.end()) {
-        kept.emplace_back(joint, LocalOf(joint));
+void Keep(KeptList &kept, CFrame *joint) {
+    if (std::ranges::find(kept, joint, &KeptJoint::joint) == kept.end()) {
+        kept.push_back({.joint = joint, .local = LocalOf(joint), .name = std::string(Name(joint))});
     }
 }
 
-void PutBack(std::vector<std::pair<CFrame *, Local>> &kept) {
+// The joints kept on `model` put back, each only while it's still one of the model's own by place and name (a model loaded anew where an
+// old one was, its record left from before, holds other joints).
+void PutBack(CFrame *model, KeptList &kept) {
+    if (kept.empty()) {
+        return;
+    }
+    static std::vector<const CFrame *> joints;
+    joints.clear();
+    Tree(model, [](CFrame *joint) { joints.push_back(joint); });
     for (auto it = kept.rbegin(); it != kept.rend(); ++it) {
-        SetLocal(it->first, it->second);
+        if (std::ranges::find(joints, it->joint) != joints.end() && NameIs(it->joint, it->name)) {
+            SetLocal(it->joint, it->local);
+        }
     }
     kept.clear();
+}
+
+// `turn` (a world matrix) applied to part `from` of a leg and to the parts after it that don't hang from one already moved: a rig whose
+// parts are each keyed under the body (many monsters') has its knee, foot and toe carried along by hand, as a chain's follow on their own.
+void TurnParts(KeptList &kept, const std::array<CFrame *, 5> &parts, int from, const sceVu0FMATRIX turn) {
+    sceVu0FMATRIX by;
+    std::memcpy(by, turn, sizeof by);
+    for (int i = from; i < static_cast<int>(parts.size()); ++i) {
+        CFrame *part = parts[i];
+        if (part == nullptr) {
+            continue;
+        }
+        bool carried = false;
+        for (int j = from; j < i && !carried; ++j) {
+            carried = parts[j] != nullptr && HangsFrom(part, parts[j]);
+        }
+        if (carried) {
+            continue;
+        }
+        sceVu0FMATRIX world;
+        sceVu0FMATRIX moved;
+        part->GetLWMatrix(world);
+        MulMatrix(moved, by, world);
+        Keep(kept, part);
+        SetWorld(part, moved);
+    }
+}
+
+// The joints the body is lowered by, moved down in the world so all that hangs from them (the weapon, a held item, the cloth, a monster's
+// own parts) comes down with them: the skeleton's top joint, the one both legs hang from. Only that one: a skinned mesh beside it (the
+// party's "skin") follows its bones already. A monster whose legs hang from the model's own root, its parts each keyed there, is lowered
+// by all the root's joints. None where the legs don't hang from one top joint, or some part of a leg wouldn't come down with the rest
+// (each foot then reaching its own ground).
+void LoweredJoints(const CCharacter &character, const Rig &rig, bool creature, std::vector<CFrame *> &lowered) {
+    lowered.clear();
+    const auto top_of = [&](CFrame *joint) {
+        while (joint != nullptr && joint->parent != character.frame) {
+            joint = joint->parent;
+        }
+        return joint;
+    };
+    if (rig.legs[0].thigh->parent == character.frame && rig.legs[1].thigh->parent == character.frame) {
+        if (creature) {
+            for (CFrame *joint = character.frame->child; joint != nullptr; joint = joint->brother) {
+                lowered.push_back(joint);
+            }
+        }
+        return;
+    }
+    CFrame *top = top_of(rig.legs[0].thigh);
+    if (top == nullptr || top != top_of(rig.legs[1].thigh) || top == rig.legs[0].thigh || top == rig.legs[1].thigh) {
+        return;
+    }
+    for (const Leg &leg : rig.legs) {
+        for (const CFrame *part : leg.Parts()) {
+            if (part != nullptr && !HangsFrom(part, top)) {
+                return;
+            }
+        }
+    }
+    lowered.push_back(top);
+}
+
+// Finds `state`'s legs on its model as posed now, and its body; says which (once, or when legs that didn't stand are found later).
+void LookForLegs(const CCharacter &character, State &state) {
+    const bool again = state.rig.bent;
+    state.rig = FindRig(state.frame);
+    Rig &rig = state.rig;
+    if (!rig.found && rig.bent && (!again || --state.looks_left > 0)) {
+        state.look_again = kLookAgainTicks;
+        if (again) {
+            return;
+        }
+    } else if (!rig.found) {
+        rig.bent = false; // looked for long enough, or nothing left to look for: none
+    }
+    const bool child = !state.creature && rig.found && LegLength(rig.legs[0]) < kChildLeg;
+    if (rig.found) {
+        state.leg = LegLength(rig.legs[0]);
+        state.profile = &kProfiles[state.creature ? kCreatureProfile : child ? kChildProfile
+                                                                             : kAdultProfile];
+    }
+    std::vector<CFrame *> lowered;
+    if (rig.found) {
+        LoweredJoints(character, rig, state.creature, lowered);
+    }
+    const std::string lowered_by = lowered.empty()       ? std::string("nothing")
+                                   : lowered.size() == 1 ? std::string(Name(lowered[0]))
+                                                         : std::format("the root's {} joints", lowered.size());
+    std::println(stderr, "foot_ik: {} {}", rig.found ? "legs" : rig.bent ? "no legs standing yet on"
+                                                                         : "no legs found on",
+                 rig.found ? std::format("{} {} {} / {} {} {}, leg {:.1f}, {}, lowered by {}", Name(rig.legs[0].thigh), Name(rig.legs[0].shin),
+                                         Name(rig.legs[0].ankle), Name(rig.legs[1].thigh), Name(rig.legs[1].shin), Name(rig.legs[1].ankle),
+                                         state.leg, state.creature ? "creature" : child ? "child"
+                                                                                        : "adult",
+                                         lowered_by)
+                           : std::string(Name(state.frame)));
 }
 
 void Plant(CCharacter &character, State &state) {
@@ -463,31 +699,25 @@ void Plant(CCharacter &character, State &state) {
     if (!(state.weight > 0.0f) || !state.rig.found) {
         return;
     }
-    // The body lowered to the lower foot: the skeleton's top joint, the one the legs hang from, moved down in the world, so all that hangs
-    // from the joints (the weapon, a held item, the cloth) comes down with it, and the character's own place stays the walk's. Only that
-    // one: a skinned mesh beside it (the party's "skin") follows its bones already. A model whose legs don't hang from one top joint
-    // above them isn't lowered, each foot reaching its own ground.
-    const auto top_of = [&](CFrame *joint) {
-        while (joint != nullptr && joint->parent != character.frame) {
-            joint = joint->parent;
-        }
-        return joint;
-    };
-    CFrame     *top = top_of(state.rig.legs[0].thigh);
-    const bool  lowers = top != nullptr && top == top_of(state.rig.legs[1].thigh) && top != state.rig.legs[0].thigh &&
-                         top != state.rig.legs[1].thigh;
-    const float drop = lowers ? BodyDrop(state.lift[0] * state.weight, state.lift[1] * state.weight, most) : 0.0f;
+    // The body lowered to the lower foot (LoweredJoints), and the character's own place stays the walk's.
+    KeptList                    &kept = KeptOn()[state.frame];
+    static std::vector<CFrame *> lowered;
+    LoweredJoints(character, state.rig, state.creature, lowered);
+    const float drop = !lowered.empty() ? BodyDrop(state.lift[0] * state.weight, state.lift[1] * state.weight, most) : 0.0f;
     if (drop < -0.005f) {
-        sceVu0FMATRIX world;
-        top->GetLWMatrix(world);
-        world[3][1] += drop;
-        Keep(state.kept, top);
-        SetWorld(top, world);
+        for (CFrame *joint : lowered) {
+            sceVu0FMATRIX world;
+            joint->GetLWMatrix(world);
+            world[3][1] += drop;
+            Keep(kept, joint);
+            SetWorld(joint, world);
+        }
     }
     const float turn = character.rotation.y;
     const Vec3  forward = {std::sin(turn), 0.0f, std::cos(turn)};
     for (int i = 0; i < 2; ++i) {
-        const Leg &leg_joints = state.rig.legs[i];
+        const Leg                    &leg_joints = state.rig.legs[i];
+        const std::array<CFrame *, 5> parts = leg_joints.Parts();
         // The ankle's lift, less what lowering the body already brought it down, and the foot's tilt to the slope while it's planted.
         const float rise = state.lift[i] * state.weight - drop;
         const Vec3 &up = state.slope_normal[i];
@@ -509,10 +739,13 @@ void Plant(CCharacter &character, State &state) {
             const Vec3 target = {ankle[0], ankle[1] + rise, ankle[2]};
             Vec3       new_knee = knee;
             if (SolveKnee(hip, knee, ankle, target, forward, body.least_knee * kDegrees, new_knee)) {
-                Keep(state.kept, leg_joints.thigh);
-                Aim(leg_joints.thigh, hip, knee, new_knee);
-                Keep(state.kept, leg_joints.shin);
-                Aim(leg_joints.shin, WorldPosition(leg_joints.shin), WorldPosition(leg_joints.ankle), target);
+                sceVu0FMATRIX turn;
+                if (Aim(hip, knee, new_knee, turn)) {
+                    TurnParts(kept, parts, 0, turn);
+                }
+                if (Aim(WorldPosition(leg_joints.shin), WorldPosition(leg_joints.ankle), target, turn)) {
+                    TurnParts(kept, parts, 1, turn);
+                }
             }
         }
         // The foot keeps facing as the motion has it, wherever the leg now puts it, tilted to the ground's slope as it's planted.
@@ -528,12 +761,19 @@ void Plant(CCharacter &character, State &state) {
                 }
             }
             SetColumn(foot_world, 3, WorldPosition(leg_joints.foot));
-            Keep(state.kept, leg_joints.foot);
-            SetWorld(leg_joints.foot, foot_world);
+            // As a turn from where the foot is now, so a toe keyed beside it rather than under it comes along.
+            sceVu0FMATRIX now;
+            sceVu0FMATRIX inverse;
+            sceVu0FMATRIX turn;
+            leg_joints.foot->GetLWMatrix(now);
+            if (Invert(now, inverse)) {
+                MulMatrix(turn, foot_world, inverse);
+                TurnParts(kept, parts, leg_joints.foot != leg_joints.ankle ? 3 : 2, turn);
+            }
         }
     }
-    for (const auto &[joint, motion_local] : state.kept) {
-        state.edits.emplace_back(std::string(Name(joint)), LocalOf(joint));
+    for (const KeptJoint &changed : kept) {
+        state.edits.emplace_back(changed.name, LocalOf(changed.joint));
     }
 }
 
@@ -543,7 +783,7 @@ void ClearGround(const CCharacter *character) {
     Grounds().erase(character);
 }
 
-void SetGround(const CCharacter *character, const CCPoly *polys, int count, int mode, bool landed, const float *standing) {
+void SetGround(const CCharacter *character, const CCPoly *polys, int count, int mode, bool landed, const float *standing, Body body) {
     if (character == nullptr) {
         return;
     }
@@ -552,22 +792,27 @@ void SetGround(const CCharacter *character, const CCPoly *polys, int count, int 
         ClearGround(character);
         return;
     }
-    Ground &ground = Grounds()[character];
-    ground.polys.assign(polys, polys + std::max(count, 0));
+    // A model with no legs to plant keeps only where it stood (its polygons are no use to it), unless its legs are to be looked for again.
+    const auto known = States().find(character);
+    const bool legless = known != States().end() && known->second.frame != nullptr && !known->second.rig.found && !known->second.rig.bent;
+    Ground    &ground = Grounds()[character];
+    if (legless) {
+        ground.polys.clear();
+    } else {
+        ground.polys.assign(polys, polys + std::max(count, 0));
+    }
     ground.mode = mode;
     ground.at = {standing[0], standing[1], standing[2]};
+    ground.body = body;
 }
 
 ScopedPose::ScopedPose(CCharacter *character, CFrame *frame, bool shadow) {
     g_scope = {.character = character, .frame = frame, .shadow = shadow};
-    // The joints the last planting changed put back as the motion left them, before the motion poses the model again.
-    const auto found = States().find(character);
-    if (found != States().end() && frame != nullptr) {
-        State &state = found->second;
-        if (!shadow && state.frame == frame) {
-            PutBack(state.kept);
-        } else if (shadow && state.shadow == frame) {
-            PutBack(state.shadow_kept);
+    // The joints the last planting on this model changed (this character's or another's sharing it) put back as the motion left them,
+    // before the motion poses it again.
+    if (frame != nullptr) {
+        if (const auto found = KeptOn().find(frame); found != KeptOn().end()) {
+            PutBack(frame, found->second);
         }
     }
 }
@@ -586,13 +831,14 @@ void Apply(CFrame *frame) {
     }
     State &state = States()[g_scope.character];
     if (g_scope.shadow) {
-        if (state.shadow != frame) {
-            state.shadow = frame;
-            state.shadow_kept.clear();
+        state.shadow = frame;
+        if (state.edits.empty()) {
+            return;
         }
+        KeptList &kept = KeptOn()[frame];
         for (const auto &[name, local] : state.edits) {
             if (CFrame *joint = Find(frame, name)) {
-                Keep(state.shadow_kept, joint);
+                Keep(kept, joint);
                 SetLocal(joint, local);
             }
         }
@@ -602,19 +848,11 @@ void Apply(CFrame *frame) {
     if (state.frame != frame) {
         state = State{};
         state.frame = frame;
-        state.rig = FindRig(frame);
-        const Rig &rig = state.rig;
-        if (rig.found) {
-            const Leg &first = rig.legs[0];
-            state.leg = Length(Sub(WorldPosition(first.shin), WorldPosition(first.thigh))) +
-                        Length(Sub(WorldPosition(first.ankle), WorldPosition(first.shin)));
-            state.profile = &kProfiles[state.leg < kChildLeg ? 2 : 0];
-        }
-        std::println(stderr, "foot_ik: {} {}", rig.found ? "legs" : "no legs found on",
-                     rig.found ? std::format("{} {} {} / {} {} {}, leg {:.1f}, {}", Name(rig.legs[0].thigh), Name(rig.legs[0].shin),
-                                             Name(rig.legs[0].ankle), Name(rig.legs[1].thigh), Name(rig.legs[1].shin),
-                                             Name(rig.legs[1].ankle), state.leg, state.leg < kChildLeg ? "child" : "adult")
-                               : std::string(Name(frame)));
+        const auto ground = Grounds().find(g_scope.character);
+        state.creature = ground != Grounds().end() && ground->second.body == Body::kCreature;
+        LookForLegs(*g_scope.character, state);
+    } else if (!state.rig.found && state.rig.bent && --state.look_again <= 0) {
+        LookForLegs(*g_scope.character, state);
     }
     Plant(*g_scope.character, state);
 }
@@ -626,6 +864,15 @@ bool FindLegs(CFrame *root, std::array<CFrame *, 2> &thighs) {
 }
 
 void Forget(const CCharacter *character) {
+    Restart(character);
+    // Its models go with it: what planting kept on them goes too.
+    if (character != nullptr) {
+        KeptOn().erase(character->frame);
+        KeptOn().erase(character->shadow_frame);
+    }
+}
+
+void Restart(const CCharacter *character) {
     States().erase(character);
     Grounds().erase(character);
 }

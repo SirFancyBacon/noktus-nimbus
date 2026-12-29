@@ -1,12 +1,21 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
+#include <filesystem>
 #include <numbers>
+#include <string>
+#include <vector>
 
+#include "character.hpp"
+#include "collision.hpp"
 #include "game/foot_ik.hpp"
 #include "game/frame.hpp"
+#include "platform/config.hpp"
+#include "platform/paths.hpp"
+#include "platform_fixture.hpp"
 
 namespace dc::test {
 
@@ -174,6 +183,233 @@ TEST(FootIk, AKneeFoldedTighterThanTheLimitStaysFolded) {
     // The ankle reaches its target: the reach wasn't held open to the limit's.
     const Vec3 shin = {target[0] - out[0], target[1] - out[1], target[2] - out[2]};
     EXPECT_NEAR(std::hypot(shin[0], shin[1], shin[2]), Distance(ankle, knee), 2e-2f);
+}
+
+namespace {
+
+// A model of named parts, each placed where it is in the world (the root at the origin, unturned).
+struct Parts {
+    std::array<dc::game::CFrame, 24> frames;
+    int                              used = 0;
+
+    dc::game::CFrame &Part(const char *name, dc::game::CFrame *parent, Vec3 at) {
+        dc::game::CFrame &frame = frames.at(used++);
+        frame.Initialize();
+        std::strcpy(frame.name, name);
+        if (parent != nullptr) {
+            frame.SetParent(parent);
+            sceVu0FMATRIX world;
+            parent->GetLWMatrix(world);
+            at = {at[0] - world[3][0], at[1] - world[3][1], at[2] - world[3][2]};
+        }
+        frame.local[3][0] = at[0];
+        frame.local[3][1] = at[1];
+        frame.local[3][2] = at[2];
+        return frame;
+    }
+
+    dc::game::CFrame &Root() { return frames[0]; }
+};
+
+Vec3 At(dc::game::CFrame &frame) {
+    sceVu0FMATRIX world;
+    frame.GetLWMatrix(world);
+    return {world[3][0], world[3][1], world[3][2]};
+}
+
+// A monster's flat rig, as the Mummy's: the thighs, knees, feet and toes each keyed under the model's root, beside the body.
+struct FlatRig : Parts {
+    std::array<dc::game::CFrame *, 2> thigh{}, knee{}, foot{}, toe{};
+    dc::game::CFrame                 *body = nullptr;
+
+    FlatRig() {
+        dc::game::CFrame *root = &Part("e50a", nullptr, {0.0f, 0.0f, 0.0f});
+        body = &Part("body", root, {0.0f, 8.0f, 0.0f});
+        for (int side = 0; side < 2; ++side) {
+            const float       x = side == 0 ? 1.0f : -1.0f;
+            const std::string s = side == 0 ? "l_" : "r_";
+            thigh[side] = &Part((s + "upleg").c_str(), root, {x, 7.0f, 0.0f});
+            knee[side] = &Part((s + "leg").c_str(), root, {x, 4.0f, 0.5f});
+            foot[side] = &Part((s + "foot").c_str(), root, {x, 0.6f, 0.0f});
+            toe[side] = &Part((s + "toe").c_str(), root, {x, 0.2f, 0.8f});
+        }
+    }
+};
+
+// Two triangles making a level square of ground at `y` over x and z from `low` to `high`.
+void Square(std::vector<dc::game::CCPoly> &polys, float low_x, float high_x, float low_z, float high_z, float y) {
+    const std::array<std::array<float, 2>, 4> corners = {
+        {{low_x, low_z}, {high_x, low_z}, {high_x, high_z}, {low_x, high_z}}
+    };
+    for (const auto &triangle : {
+             std::array<int, 3>{0, 1, 2},
+             std::array<int, 3>{0, 2, 3}
+    }) {
+        dc::game::CCPoly poly{};
+        for (int i = 0; i < 3; ++i) {
+            poly.vertex[i][0] = corners[triangle[i]][0];
+            poly.vertex[i][1] = y;
+            poly.vertex[i][2] = corners[triangle[i]][1];
+            poly.vertex[i][3] = 1.0f;
+        }
+        poly.normal[1] = 1.0f;
+        polys.push_back(poly);
+    }
+}
+
+struct EnhancedScope {
+    std::filesystem::path root =
+        std::filesystem::temp_directory_path() / ("chronicle-foot-ik-test-" + std::to_string(dc::test::ProcessId()));
+
+    EnhancedScope() {
+        PathsSetSaveRoot(root);
+        dc::platform::Config config;
+        config.enhanced_cloth = true;
+        EXPECT_TRUE(dc::platform::ConfigChange(config));
+    }
+
+    ~EnhancedScope() {
+        dc::platform::ConfigChange(dc::platform::Config{});
+        std::error_code error;
+        std::filesystem::remove_all(root, error);
+    }
+};
+
+float Distance(dc::game::CFrame &a, dc::game::CFrame &b) {
+    return Distance(At(a), At(b));
+}
+
+} // namespace
+
+// The monsters' rigs spell their legs every which way: Lupleg, momo_r over sune_r over toe_r (no foot), with a _1 after.
+TEST(FootIk, TheRigsSpellingsOfALegAreFound) {
+    Parts             model;
+    dc::game::CFrame *root = &model.Part("root", nullptr, {0.0f, 0.0f, 0.0f});
+    dc::game::CFrame *left = &model.Part("Lupleg", root, {1.0f, 7.0f, 0.0f});
+    dc::game::CFrame *left_knee = &model.Part("Lleg", left, {1.0f, 4.0f, 0.5f});
+    model.Part("Lfoot", left_knee, {1.0f, 0.6f, 0.0f});
+    dc::game::CFrame *right = &model.Part("momo_r_1", root, {-1.0f, 7.0f, 0.0f});
+    dc::game::CFrame *right_knee = &model.Part("sune_r", right, {-1.0f, 4.0f, 0.5f});
+    model.Part("toe_r", right_knee, {-1.0f, 0.6f, 0.0f});
+    std::array<dc::game::CFrame *, 2> thighs{};
+    ASSERT_TRUE(FindLegs(root, thighs));
+    EXPECT_EQ(thighs[0], left);
+    EXPECT_EQ(thighs[1], right);
+}
+
+// A rig whose leg parts are each keyed under the root (as many monsters' are) has its legs found by their names all the same.
+TEST(FootIk, AFlatRigsLegsAreFoundByTheirNames) {
+    FlatRig                           rig;
+    std::array<dc::game::CFrame *, 2> thighs{};
+    ASSERT_TRUE(FindLegs(&rig.Root(), thighs));
+    EXPECT_EQ(thighs[0], rig.thigh[0]);
+    EXPECT_EQ(thighs[1], rig.thigh[1]);
+}
+
+// Four legs as long off one joint, their ankles as low (a mount), aren't two legs to stand on; nor are chains curled up as a genie's
+// arms are, folded far tighter than a leg stands.
+TEST(FootIk, FourLegsOrCurledChainsAreNoLegs) {
+    Parts             mount;
+    dc::game::CFrame *root = &mount.Part("root", nullptr, {0.0f, 0.0f, 0.0f});
+    dc::game::CFrame *body = &mount.Part("body", root, {0.0f, 18.0f, 0.0f});
+    int               number = 1;
+    for (const float x : {11.0f, -11.0f}) {
+        for (const float z : {-6.0f, 12.0f}) {
+            const std::string n = std::to_string(number++);
+            dc::game::CFrame *thigh = &mount.Part(("jnt" + n + "_1").c_str(), body, {x, 18.0f, z});
+            dc::game::CFrame *shin = &mount.Part(("jnt" + n + "_2").c_str(), thigh, {x, 10.0f, z + 1.0f});
+            mount.Part(("eff" + n).c_str(), shin, {x, 1.0f, z});
+        }
+    }
+    std::array<dc::game::CFrame *, 2> thighs{};
+    EXPECT_FALSE(FindLegs(root, thighs));
+
+    Parts             genie;
+    dc::game::CFrame *top = &genie.Part("root", nullptr, {0.0f, 0.0f, 0.0f});
+    for (const float x : {1.0f, -1.0f}) {
+        const std::string n = x > 0.0f ? "6" : "21";
+        dc::game::CFrame *thigh = &genie.Part(("jnt" + n + "_1").c_str(), top, {x * 39.0f, 17.0f, 64.0f});
+        dc::game::CFrame *shin = &genie.Part(("jnt" + n + "_2").c_str(), thigh, {x * 100.0f, 30.0f, 120.0f});
+        genie.Part(("eff" + n).c_str(), shin, {x * 78.0f, 7.0f, 76.0f});
+    }
+    EXPECT_FALSE(FindLegs(top, thighs));
+}
+
+// A flat rig's foot set on a step down: all under the root comes down with the lower foot, and the other leg bends to keep its foot on
+// its own ground, its knee, foot and toe carried along though none hangs from the thigh, each bone keeping its length.
+TEST(FootIk, AFlatRigsLegBendsWithItsPartsCarriedAlong) {
+    EnhancedScope        enhanced;
+    FlatRig              rig;
+    dc::game::CCharacter monster;
+    monster.frame = &rig.Root();
+    monster.SetPosition(0.0f, 0.0f, 0.0f);
+    monster.SetRotation(0.0f, 0.0f, 0.0f);
+    std::vector<dc::game::CCPoly> ground;
+    Square(ground, 0.5f, 1.5f, -2.0f, 2.0f, -1.0f); // under the left foot, a step down
+    Square(ground, -1.5f, -0.5f, -2.0f, 2.0f, 0.0f);
+    const float standing[3] = {0.0f, 0.0f, 0.0f};
+    const float thigh_bone = Distance(*rig.thigh[1], *rig.knee[1]);
+    const float shin_bone = Distance(*rig.knee[1], *rig.foot[1]);
+    const Vec3  toe_from_foot = {At(*rig.toe[1])[0] - At(*rig.foot[1])[0], At(*rig.toe[1])[1] - At(*rig.foot[1])[1],
+                                 At(*rig.toe[1])[2] - At(*rig.foot[1])[2]};
+    for (int tick = 0; tick < 60; ++tick) {
+        SetGround(&monster, ground.data(), static_cast<int>(ground.size()), 0, true, standing, dc::game::foot_ik::Body::kCreature);
+        const ScopedPose posing(&monster, monster.frame, false);
+        Apply(monster.frame);
+    }
+    // The body, and the left foot with it, a step lower.
+    EXPECT_NEAR(At(*rig.body)[1], 7.0f, 0.05f);
+    EXPECT_NEAR(At(*rig.foot[0])[1], -0.4f, 0.05f);
+    // The right foot on its own ground still, the leg bent to reach it, its bones as long, the toe where it was by the foot.
+    EXPECT_NEAR(At(*rig.foot[1])[1], 0.6f, 0.05f);
+    EXPECT_NEAR(Distance(*rig.thigh[1], *rig.knee[1]), thigh_bone, 1e-3f);
+    EXPECT_NEAR(Distance(*rig.knee[1], *rig.foot[1]), shin_bone, 1e-3f);
+    EXPECT_GT(At(*rig.knee[1])[2], 0.6f); // bent further forward than it was
+    for (int i = 0; i < 3; ++i) {
+        EXPECT_NEAR(At(*rig.toe[1])[i] - At(*rig.foot[1])[i], toe_from_foot[i], 1e-3f);
+    }
+    // Put back as the motion left them when posed again.
+    Restart(&monster);
+    {
+        const ScopedPose posing(&monster, monster.frame, false);
+    }
+    EXPECT_NEAR(At(*rig.body)[1], 8.0f, 1e-4f);
+    EXPECT_NEAR(At(*rig.knee[1])[2], 0.5f, 1e-4f);
+    Forget(&monster);
+    monster.frame = nullptr;
+}
+
+// Legs that don't stand as the model is first posed (a monster waking, a foot drawn up over the hip) are looked for again, and planted
+// once they stand.
+TEST(FootIk, LegsThatDidntStandAreLookedForAgain) {
+    EnhancedScope        enhanced;
+    FlatRig              rig;
+    dc::game::CCharacter monster;
+    monster.frame = &rig.Root();
+    monster.SetPosition(0.0f, 0.0f, 0.0f);
+    monster.SetRotation(0.0f, 0.0f, 0.0f);
+    std::vector<dc::game::CCPoly> ground;
+    Square(ground, 0.5f, 1.5f, -2.0f, 2.0f, -1.0f);
+    Square(ground, -1.5f, -0.5f, -2.0f, 2.0f, 0.0f);
+    const float standing[3] = {0.0f, 0.0f, 0.0f};
+    const auto  tick = [&] {
+        SetGround(&monster, ground.data(), static_cast<int>(ground.size()), 0, true, standing, dc::game::foot_ik::Body::kCreature);
+        const ScopedPose posing(&monster, monster.frame, false);
+        Apply(monster.frame);
+    };
+    const float foot_y = rig.foot[0]->local[3][1];
+    rig.foot[0]->local[3][1] = 7.5f; // over the hip
+    rig.foot[0]->SetTransMatrix(rig.foot[0]->local);
+    tick();
+    EXPECT_NEAR(At(*rig.body)[1], 8.0f, 1e-4f); // no legs yet: left as posed
+    rig.foot[0]->local[3][1] = foot_y;
+    rig.foot[0]->SetTransMatrix(rig.foot[0]->local);
+    for (int i = 0; i < 80; ++i) {
+        tick();
+    }
+    EXPECT_NEAR(At(*rig.body)[1], 7.0f, 0.05f);
+    Forget(&monster);
+    monster.frame = nullptr;
 }
 
 } // namespace dc::test

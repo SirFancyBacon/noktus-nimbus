@@ -32,6 +32,7 @@
 #include "dungeonparts.hpp"
 #include "enemies/floors.hpp"
 #include "enemies/hooks.hpp"
+#include "foot_ik.hpp"
 #include "frame.hpp"
 #include "framevu1.hpp"
 #include "gameutil.hpp"
@@ -72,6 +73,10 @@ CTexAnimeData MonsterTexAnim[320];
 int maxFloorTbl__3[7] = {15, 17, 18, 18, 15, 25, 100};
 
 namespace {
+
+// Port: a monster this near over its ground stands on it, for its feet (game/foot_ik); one further (hovering, or falling) keeps them
+// as posed.
+constexpr float kFeetLanded = 0.5f;
 
 /**
  * Draws one cell of a texture as a camera-facing sprite at a world position.
@@ -2363,8 +2368,10 @@ void CMonstorUnit::Step(int pause) {
                     chara[current_monster][0].GetPosition(position);
                     position[1] += 10.0f;
                     float ground_depth = -130.0f;
+                    bool  ground_found = false; // Port: for its feet (game/foot_ik).
 
                     if (CheckHitVertical(monster[current_monster].collision_poly, monster[current_monster].collision_poly_count, position, ground_depth, hit, 0) >= 0) {
+                        ground_found = true;
                         position[1] -= 10.0f;
 
                         if (position[1] < hit[1]) {
@@ -2393,6 +2400,16 @@ void CMonstorUnit::Step(int pause) {
                                 chara[current_monster][0].SetPosition(hit);
                             }
                         }
+                    }
+
+                    {
+                        // Port: the ground under it for its feet (game/foot_ik), the map's polygons it gathered, as it stands on them
+                        // (one that hovers over its ground, or falls, keeps its feet as posed).
+                        sceVu0FVECTOR standing;
+                        chara[current_monster][0].GetPosition(standing);
+                        const bool landed = ground_found && monster[current_monster].ground_distance < kFeetLanded;
+                        foot_ik::SetGround(&chara[current_monster][0], monster[current_monster].collision_poly, monster[current_monster].collision_poly_count, 0,
+                                           landed, standing, foot_ik::Body::kCreature);
                     }
 
                     if (monster[current_monster].turn_speed != 0.0f) {
@@ -2798,6 +2815,7 @@ int CMonstorUnit::SetupViewMonstor(int model_no, float *position, int event_flag
     script[current_monster]->Reset();
     BtSetEventScript(&interpreter[current_monster], script_data[model_no], script[current_monster]);
     chara[current_monster][0] = base_chara[model_no][0];
+    foot_ik::Restart(&chara[current_monster][0]); // Port: its legs found on its model anew (game/foot_ik).
     chara[current_monster][0].motion[0] = &chara[current_monster][0].motion_type;
     chara[current_monster][0].SetPosition(position);
     chara[current_monster][0].SetRotation(0.0f, 0.0f, 0.0f);
