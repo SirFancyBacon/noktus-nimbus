@@ -947,7 +947,7 @@ constexpr Row kDisplayRows[] = {
                                           "\"Reflections\"\nOn water. Planar: the\nscene seen in it, at a\ncost. Screen: what's on\nthe screen, cheaper.",
                                           "Screen|Planar"),
     NamedRow<&Config::enhanced_cloth>("video.cloth", "Physics",
-                                      "\"Physics\"\nOriginal: the PS2's.\nEnhanced: cloth sways\nin the wind, and no\nbody passes through.",
+                                      "\"Physics\"\nOriginal: the PS2's.\nEnhanced: cloth sways\nin the wind, clear of\nthe body, and feet\nstand on slopes.",
                                       "Original|Enhanced"),
     NamedRow<&Config::pack_textures_game_size>("video.pack_textures", "Pack Textures",
                                                "\"Pack Textures\"\nFull: a mod's textures\nin all their detail.\nGame Size: the PS2's,\nfor less GPU memory.\nFrom the next area.",

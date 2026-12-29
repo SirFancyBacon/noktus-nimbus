@@ -31,6 +31,7 @@
 #include "fish.hpp"
 #include "fishing.hpp"
 #include "fishing/host.hpp"
+#include "foot_ik.hpp"
 #include "gamepad.hpp"
 #include "gameutil.hpp"
 #include "input/controls.hpp"
@@ -1338,6 +1339,8 @@ int PortEdMoveCheck(float *pos, float *velocity, float *out_pos, MoveCheckInfo *
 void EdMoveChara() {
     static sceVu0FVECTOR reference = {0.0f, 0.0f, 0.0f, 0.0f};
 
+    // Port: the feet are planted only on the ground this tick's walk gathers (game/foot_ik).
+    foot_ik::ClearGround();
     EdMoveCharaInfo.event_no = -1;
     EdMoveCharaInfo.system_event_no = -1;
     float          time = EdMoveCharaInfo.time;
@@ -1515,6 +1518,8 @@ void EdMoveChara() {
     chara->GetVelocity(&fall);
     velocity[1] = fall.y;
     PortEdMoveCheck(pos, velocity, next, &chara->move_info, polys, poly_count, 0);
+    // Port: the ground round the character, for its feet (game/foot_ik).
+    foot_ik::SetGround(chara, polys, poly_count, 0, chara->move_info.landed != 0, pos);
 
     if (EdDebugMoveFlag >= 2) {
         next[0] = pos[0] + velocity[0];

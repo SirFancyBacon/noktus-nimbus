@@ -47,6 +47,7 @@
 #include "enemies/hooks.hpp"
 #include "frame.hpp"
 #include "frameattr.hpp"
+#include "game/foot_ik.hpp"
 #include "gamemode.hpp"
 #include "gamepad.hpp"
 #include "gameutil.hpp"
@@ -275,6 +276,8 @@ int DungeonTownMap(int dungeon) {
 }
 
 void DunMoveChara() {
+    // Port: the feet are planted only on the floor this tick's walk gathers (game/foot_ik).
+    foot_ik::ClearGround();
     // Where the camera looks relative to what it follows, before the floor's own offset is added.
     static sceVu0FVECTOR reference = {0.0f, 7.5f, 0.0f, 0.0f};
     sceVu0FVECTOR        pos;
@@ -1438,6 +1441,8 @@ void DunMoveChara() {
                                                                     }
 
                                                                     MoveCheck(pos, velo__2, moved, &info, polys, colPolyNum, mode);
+                                                                    // Port: the floor round the character, for its feet (game/foot_ik).
+                                                                    foot_ik::SetGround(&CharaMain, polys, colPolyNum, mode, info.landed != 0, pos);
 
                                                                     if (colPolyNum >= 0x190) {
                                                                         printf("er -> %d\n", colPolyNum);
@@ -1536,6 +1541,8 @@ void DunMoveChara() {
                                                                     }
 
                                                                     MoveCheck(pos, velo__2, moved, &info, polys, colPolyNum, mode);
+                                                                    // Port: the floor round the character, for its feet (game/foot_ik).
+                                                                    foot_ik::SetGround(&CharaMain, polys, colPolyNum, mode, info.landed != 0, pos);
 
                                                                     if (colPolyNum >= 0x190) {
                                                                         printf("er -> %d\n", colPolyNum);

@@ -96,7 +96,7 @@
     "options.video.reflections.choice.0": "Écran",
     "options.video.reflections.choice.1": "Planaire",
     "options.video.cloth.label": "Physique",
-    "options.video.cloth.help": "\"Physique\"\nOriginal: celle de la PS2.\nAméliorée: tissus au\nvent, le corps ne les\ntraverse plus.",
+    "options.video.cloth.help": "\"Physique\"\nOriginal: celle de la PS2.\nAméliorée: tissus au\nvent, le corps ne les\ntraverse plus, pieds\nposés sur les pentes.",
     "options.video.cloth.choice.0": "Original",
     "options.video.cloth.choice.1": "Améliorée",
     "options.video.high_detail_meshes.label": "Modèles détaillés",

@@ -210,7 +210,7 @@ key is optional; these are the defaults:
         "hdr_paper_white": 0,       // nits SDR's white is shown at; 0 takes the system's
         "hdr_peak": 0,              // the most nits to send; 0 takes the system's
         "soft_focus": true,         // depth of field; drawn by Noktus, off is none at all (retail's off dropped only the far plane)
-        "cloth": "enhanced",        // enhanced (the default): kept out of the body; original: the PS2's cloth (docs/MODEL_FRAMEWORK.md)
+        "cloth": "enhanced",        // enhanced (the default): cloth kept out of the body, feet planted on slopes; original: the PS2's (docs/MODEL_FRAMEWORK.md)
         "cloth_enhanced_once": true, // written by every save: without it, a file from an earlier build turns to enhanced once (Original by hand needs it)
         "high_detail_meshes": true, // the High Detail Meshes pack's models (the default); false: the game's own flat cards, at once (docs/VEGETATION.md). Older files' "vegetation" (enhanced or generated, original) reads as it
         "pack_textures": "full",    // a datapack's textures at the detail it gives (full, up to 8x) or at the game's own size (game), for less GPU memory; from the next load

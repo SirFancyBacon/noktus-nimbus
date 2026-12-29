@@ -20,6 +20,7 @@
 #include <string_view>
 #include <vector>
 
+#include "game/foot_ik.hpp"
 #include "sound/trace.hpp"
 #include "camera.hpp"
 #include "character.hpp"
@@ -616,6 +617,8 @@ void SetMotionEX(CFrame *frame, tagMOTION_TYPE *motion, MOTION_INFO *info, MOTIO
                 LookAt(state->look_frame, state->look_position, state->look_constraint);
             }
         }
+        // Port: the feet planted on the ground (game/foot_ik), before the skin's bones are made from the pose.
+        foot_ik::Apply(frame);
 
         for (list = motion->proc_list2; list != nullptr;) {
             list = MotionProc2(frame, motion, frame_info, list);
@@ -642,6 +645,9 @@ void SetMotionEX(CFrame *frame, tagMOTION_TYPE *motion, MOTION_INFO *info, MOTIO
             LookAt(state->look_frame, state->look_position, state->look_constraint);
         }
     }
+
+    // Port: the feet planted on the ground (game/foot_ik), before the skin's bones are made from the pose.
+    foot_ik::Apply(frame);
 
     for (list2 = motion->proc_list2; list2 != nullptr;) {
         list2 = MotionProc2(frame, motion, frame_info, list2);

@@ -96,7 +96,7 @@
     "options.video.reflections.choice.0": "Schermo",
     "options.video.reflections.choice.1": "Planare",
     "options.video.cloth.label": "Fisica",
-    "options.video.cloth.help": "\"Fisica\"\nOriginale: come su PS2.\nMigliorata: i tessuti\nondeggiano al vento, il\ncorpo non li attraversa.",
+    "options.video.cloth.help": "\"Fisica\"\nOriginale: come su PS2.\nMigliorata: tessuti\nal vento, il corpo non\nli attraversa, piedi\nposati sui pendii.",
     "options.video.cloth.choice.0": "Originale",
     "options.video.cloth.choice.1": "Migliorata",
     "options.video.high_detail_meshes.label": "Modelli dettagliati",

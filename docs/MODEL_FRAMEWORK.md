@@ -778,6 +778,26 @@ once its grid is known; each draw hands Noktus the points' places and normals wh
 Enhanced is the default (the owner, 2026-12-02). Every earlier build saved "original" on its first start, so a setting saved before turns
 to Enhanced once, saved with the marker `video.cloth_enhanced_once`; Original chosen after that stays.
 
+### Feet on the ground
+
+Enhanced also plants feet (`game/foot_ik`): a character standing or walking on a slope or a stair has each foot raised or lowered to the
+ground under it, its knee bent to suit, and the body lowered to the lower foot (never raised). The character's place and collision stay the
+walk's: the walk hands over the collision polygons it gathered that tick (the dungeon's `DunMoveChara`, the town's and the interiors'
+`EdMoveChara`), and only once it has landed, so a fall or a jump leaves the legs as the motion has them. The ground counts while the
+character stays within 4 of where its walk gathered it: standing through a menu or a talk keeps the feet planted, and a character moved
+further without its walk (a door's jump, an event's walk) eases back to the motion. As `SetMotionEX` poses the model, before the skin's
+bones are made from it, each ankle's ground is looked for from 6 over the character's feet down 14, on the highest polygon there no steeper
+than 60 degrees (a foot over a drop finds none, and planting eases out), the lift held to 4 either way and eased in over 8 ticks. The body
+is lowered by moving the skeleton's top joint, the one the legs hang from, down in the world, so whatever hangs from a joint (the weapon, a
+held item, the fishing rod, the cloth) comes down with it (a model whose legs hang from no one joint above them isn't lowered); then the
+thigh and shin are turned by two-bone IK in the plane the leg already bends in (forward, the way the character faces, for a leg near
+straight), the foot keeping the motion's facing. The joints it changes are put back as the motion left them before the next pose, so a
+joint the motion doesn't key never moves twice; the shadow model takes the same joints by name. What reads the joints reads the pose as
+drawn: on a slope a weapon's hits come at most 4 lower, as the weapon is drawn; on flat ground nothing changes. The legs are found by name
+(`l_upleg`, `l_leg`, `l_foot` and the `r_` ones) or as Softimage chains (`jntN_1` over `jntN_2` over `effN`), the two nearest the root, in
+the model's own order, found again when the model is loaded anew; the log says which it took each time (`foot_ik: legs ...`). Today only
+the party's character has its ground handed over; villagers and monsters keep their pose.
+
 ---
 
 ## 9. Phases

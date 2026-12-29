@@ -96,7 +96,7 @@
     "options.video.reflections.choice.0": "Pantalla",
     "options.video.reflections.choice.1": "Plano",
     "options.video.cloth.label": "Física",
-    "options.video.cloth.help": "\"Física\"\nOriginal: la de PS2.\nMejorada: la tela se\nmece con el viento y el\ncuerpo no la atraviesa.",
+    "options.video.cloth.help": "\"Física\"\nOriginal: la de PS2.\nMejorada: tela al\nviento, sin atravesar\nel cuerpo, y pies\nfirmes en pendientes.",
     "options.video.cloth.choice.0": "Original",
     "options.video.cloth.choice.1": "Mejorada",
     "options.video.high_detail_meshes.label": "Modelos detallados",
