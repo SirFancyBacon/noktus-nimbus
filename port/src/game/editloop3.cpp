@@ -1532,39 +1532,53 @@ int GatherVillagerGround(CEditGround *ground, float *position, bool use_terrain,
     return count;
 }
 
+// Adds the town's fixed parts round a villager's feet to its ground (game/foot_ik), as CEditGround::PickUpPoly gathers them, for one
+// placed on them (a standing villager's place, or an event's). With `has_terrain` the first, Muska Lacka's terrain, is left out:
+// GatherVillagerGround has added it already.
+int AddFixedPartsRoundFeet(CEditGround *ground, const float *position, bool has_terrain, CCPoly *polys, int count) {
+    CBoxVu0 box;
+    box.max[0] = position[0] + kVillagerFeetReach;
+    box.min[0] = position[0] - kVillagerFeetReach;
+    box.max[2] = position[2] + kVillagerFeetReach;
+    box.min[2] = position[2] - kVillagerFeetReach;
+    box.max[1] = position[1] + 100.0f;
+    box.min[1] = position[1] - 100.0f;
+    for (int i = has_terrain ? 1 : 0; i < static_cast<int>(std::size(ground->fixed_parts)); i++) {
+        CMapParts &fixed = ground->fixed_parts[i];
+        CFrame    *frame = fixed.handle < 0 ? nullptr : fixed.GetCollisionFrame();
+        if (frame != nullptr && fixed.CheckBox2(&box)) {
+            count += frame->PickUpNearPoly(polys + count, box);
+        }
+    }
+    return count;
+}
+
 // A villager's ground where it stands, for its feet (game/foot_ik, Physics: Enhanced), gathered before it's posed (a sub map's villager
 // placed in the walk, any villager where an event has put it): in a town, as a standing villager's is in the walk (Muska Lacka's terrain
-// rather than the grid over it) and the fixed parts round its feet, which an event may stand it on; in a sub map, the map's collision
-// round its feet. One not drawn has none.
+// rather than the grid over it, and the fixed parts round its feet); in a sub map, the map's collision round its feet. One not drawn has
+// none.
 void GroundVillagerWhereItStands(CEditGround *ground, CNPCharacter &villager) {
     if (!platform::ConfigGet().enhanced_cloth || villager.CheckDraw() == 0 || villager.frame == nullptr) {
         foot_ik::ClearGround(&villager);
         return;
     }
     WorkBuffer->used = 0;
-    auto   *polys = reinterpret_cast<CCPoly *>(WorkBuffer->Alloc(2000));
-    CBoxVu0 box;
-    box.max[0] = villager.pos[0] + kVillagerFeetReach;
-    box.min[0] = villager.pos[0] - kVillagerFeetReach;
-    box.max[2] = villager.pos[2] + kVillagerFeetReach;
-    box.min[2] = villager.pos[2] - kVillagerFeetReach;
-    box.max[1] = villager.pos[1] + 100.0f;
-    box.min[1] = villager.pos[1] - 100.0f;
-    int count = 0;
+    auto *polys = reinterpret_cast<CCPoly *>(WorkBuffer->Alloc(2000));
+    int   count = 0;
     if (ground->map_no < TOWN_COUNT) {
-        const bool    terrain = ground->map_no == TOWN_MUSKA_LACKA;
         sceVu0FVECTOR position;
         sceVu0CopyVector(position, villager.pos);
+        const bool terrain = ground->map_no == TOWN_MUSKA_LACKA;
         count = GatherVillagerGround(ground, position, terrain, polys, kVillagerFeetReach);
-        // The fixed parts, as CEditGround::PickUpPoly gathers them (Muska Lacka's first, its terrain, is in already).
-        for (int i = terrain ? 1 : 0; i < static_cast<int>(std::size(ground->fixed_parts)); i++) {
-            CMapParts &fixed = ground->fixed_parts[i];
-            CFrame    *frame = fixed.handle < 0 ? nullptr : fixed.GetCollisionFrame();
-            if (frame != nullptr && fixed.CheckBox2(&box)) {
-                count += frame->PickUpNearPoly(polys + count, box);
-            }
-        }
+        count = AddFixedPartsRoundFeet(ground, position, terrain, polys, count);
     } else {
+        CBoxVu0 box;
+        box.max[0] = villager.pos[0] + kVillagerFeetReach;
+        box.min[0] = villager.pos[0] - kVillagerFeetReach;
+        box.max[2] = villager.pos[2] + kVillagerFeetReach;
+        box.min[2] = villager.pos[2] - kVillagerFeetReach;
+        box.max[1] = villager.pos[1] + 100.0f;
+        box.min[1] = villager.pos[1] - 100.0f;
         count = ground->PickUpPoly(polys, box, 0);
     }
     foot_ik::SetGround(&villager, polys, count, 0, count > 0, villager.pos);
@@ -1678,12 +1692,15 @@ void EdMoveVillager(VILLAGER_INFO *villagers) {
             }
         } else if (platform::ConfigGet().enhanced_cloth && EdVillager[i].CheckDraw() && EdVillager[i].frame != nullptr) {
             // Port: a villager standing in its place has the ground under it gathered as a walking one's is, for its feet (game/foot_ik);
-            // on Muska Lacka's sculpted terrain, the fixed ground model's, which a standing villager's placed height already sits on.
+            // on Muska Lacka's sculpted terrain, the fixed ground model's, which a standing villager's placed height already sits on; and
+            // the town's fixed parts round its feet, which its place may be on.
             sceVu0FVECTOR position;
             sceVu0CopyVector(position, EdVillager[i].pos);
             WorkBuffer->used = 0;
             auto *polys = reinterpret_cast<CCPoly *>(WorkBuffer->Alloc(2000));
-            int   count = GatherVillagerGround(ground, position, ground->map_no == TOWN_MUSKA_LACKA, polys, kVillagerFeetReach);
+            const bool terrain = ground->map_no == TOWN_MUSKA_LACKA;
+            int        count = GatherVillagerGround(ground, position, terrain, polys, kVillagerFeetReach);
+            count = AddFixedPartsRoundFeet(ground, position, terrain, polys, count);
             foot_ik::SetGround(&EdVillager[i], polys, count, 0, count > 0, EdVillager[i].pos);
         }
     }

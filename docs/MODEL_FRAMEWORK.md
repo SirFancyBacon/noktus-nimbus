@@ -785,55 +785,56 @@ ground under it, its knee bent to suit, its sole tilted to the slope while it st
 raised). The character's place and collision stay the walk's: the walk hands over the collision polygons it gathered that tick for that
 character (the party's in the dungeon's `DunMoveChara`, the town's and the interiors' `EdMoveChara`, each villager drawn near in the town's
 walk (`EdMoveVillager`), after it's posed, so its feet take the last tick's ground, gathered as its height pass gathers them, the terrain
-wider round one on Muska Lacka's sculpted ground; each villager drawn in an interior (`edit_in`'s walk and events), before it's posed, the
-interior's collision gathered as its villagers' heights are, wider round the feet; each villager drawn in a sub map's walk (the Sun and Moon
-Temple's courtyard, the story scenes' maps and Brownboo, `EdMoveVillagerSubMap`; Brownboo's people's legs are one bone each and keep their
-pose), before it's posed, the sub map's collision round its feet where it's placed; and each villager drawn in an event, in a town or a sub
-map, before it's posed, where the event has put it, its ground gathered as in that map's walk (in a town as a standing villager's is, with
-the fixed parts round its feet, which an event may stand it on); each monster in the dungeon's `CMonstorUnit::Step`, before it's posed, the
-map's polygons it gathered for its own walk), and only once it stands on it (the party once landed, a monster within half a unit over its
-ground), so a fall, or a monster hovering, leaves the legs as the motion has them. The ground counts while the character stays within 4 of
-where it was gathered: standing through a menu or a talk keeps the feet planted, and a character moved further without its walk (a door's
-jump, an event's walk) eases back to the motion. As `SetMotionEX` poses the model, before the skin's bones are made from it, each ankle's
-ground is looked for on the highest polygon no steeper than 60 degrees from a little under a leg's length over the feet down a little over
-two (a foot over a drop finds none, and planting eases out), and the whole eases in over 8 ticks. Each foot is lifted to its ground with the
-motion's swing kept over it: a foot whose ankle is near the height it stands planted at (the lowest the motions have put it, creeping back
-up a little each tick so one low pose doesn't stay it) is planted, one raised a fifth of a leg over that is in the air, as Havok's foot IK
-reads its planted and raised heights. A planted foot follows its ground closely, faster rising than settling so it never sinks into a step,
-and tilts to the slope, the tilt easing out with the rest when its ground is lost (12 degrees at the most, 15 for a child: the walk takes
-stairs as ramps, their treads flat); one in the air follows more loosely, so a step's edge passing under it doesn't jerk it. The body is
-lowered by moving the skeleton's top joint, the one both legs hang from, down in the world, so whatever hangs from a joint (the weapon, a
-held item, the fishing rod, the cloth, a monster's hit spheres) comes down with it; a model whose legs hang from its root itself (most
-villagers, many monsters) is lowered by all the root's joints but a mesh there (a skin, which follows its bones: in the game's data each
-such model has one or none), and a model whose legs hang from no one joint, or with some part of a leg that wouldn't come down with the
-rest, isn't lowered. A body on four legs is tipped to the slope between its hind feet and its front instead: lowered by the lower hind
-foot's lift (never raised) and turned about its hips so its front comes to the lower forefoot's from there (25 degrees at the most), each
-pair keeping its own planted height. Then the thigh and shin are turned by two-bone IK in the plane the leg already bends in (forward, the
-way the character faces, for a leg near straight), folded no tighter than the body allows (or than the motion already folds it, a kneel or a
-crouch), the foot keeping the motion's facing. Many monsters' rigs are flat, the thigh, knee, foot and toe each keyed under the body rather
-than hanging from each other; their parts are carried along by hand as each joint above them turns, as a chain's follow on their own. The
-joints it changes are put back as the motion left them before the model is posed again, so a joint the motion doesn't key never moves twice;
-this is kept by the model, not the character, as monsters of a kind share one model, each posing and drawing it in turn (and a joint is put
-back only while it's still one of the model's own by place and name, a model loaded anew where the old one was holding others). The shadow
-model takes the same joints by name. What reads the joints reads the pose as drawn: on a slope a weapon's hits, and a monster's, come lower,
-as they're drawn; on flat ground nothing changes. Four bodies for people (adult male, adult female, child male, child female, the owner's)
-and one for monsters set how far a foot reaches, how fast it follows, how far a knee folds and a foot tilts, in the leg's own length, so a
-child's reach is a child's; a person's model is taken as a child's by its leg (under 5), male and female share their numbers until play says
-otherwise, and monsters take a grown body's numbers whatever their size. The legs are found by name, as the rigs spell them (`l_upleg`,
-`l_leg`, `l_foot` and the `r_` ones, or `lupleg`, `Lupleg`, `upleg_l`, with a `_N` after or not; `momo`, `sune` and `hiza` for the thigh and
-knee; the toe where there's no foot: Ruby, Osmond, the villagers and many monsters), or as Softimage chains (`jntN_1` over `jntN_2` over
-`effN`: Toan, Xiao, Goro, Ungaga and some monsters), the two nearest the root, in the model's own order, found again when the model is
-loaded anew and when a monster is placed in a slot. A leg must stand as the model stands, its ankle below its hip and at least 0.55 of its
-length from it, so a curled tail or arm isn't taken for one (legs that don't stand so as the model is first posed, a crouch or a monster
-waking, are looked for again every quarter of a second for three seconds, named legs or chains no deeper than legs would hang); and four
-legs are found too: forelegs named as arms (`l_arm`, `l_farm`, `l_hand`) where they stand well ahead of the hind legs (more than 0.6 of a
-leg) and as low, as the dragons' do (a biped's arms hang over its hips), or four Softimage chains off one joint as long and as low (the
-Black Knight's mount), the hind pair the two further back. Three such chains, or more than four, leave the body as posed (a mount first seen
-with a leg or two raised is looked for again). Where the rig's names don't say, the legs document names a species' legs by its model's
-frames (below). The log says which legs it took, the leg's length, the body and what lowers it. Of the monsters, 46 kinds have legs it finds
-(the Mummy, the Werewolf, the Golem, the card soldiers, the days of the week, the Curse Dancer...), four of them on four legs (the three
-dragons and the Black Knight's mount); Dran's are the legs document's; those whose legs are one bone each (spiders, the Moon Bug, the Earth
-Digger), loose parts not joined (the Skeleton Soldier) or none keep their pose.
+wider round one on Muska Lacka's sculpted ground, and round one standing in its place the town's fixed parts too, which its place may be on
+(a walking one's height counts none of them but Muska Lacka's terrain, so it may pass through a low one); each villager drawn in an interior
+(`edit_in`'s walk and events), before it's posed, the interior's collision gathered as its villagers' heights are, wider round the feet;
+each villager drawn in a sub map's walk (the Sun and Moon Temple's courtyard, the story scenes' maps and Brownboo, `EdMoveVillagerSubMap`;
+Brownboo's people's legs are one bone each and keep their pose), before it's posed, the sub map's collision round its feet where it's
+placed; and each villager drawn in an event, in a town or a sub map, before it's posed, where the event has put it, its ground gathered as
+in that map's walk (in a town as a standing villager's is); each monster in the dungeon's `CMonstorUnit::Step`, before it's posed, the map's
+polygons it gathered for its own walk), and only once it stands on it (the party once landed, a monster within half a unit over its ground),
+so a fall, or a monster hovering, leaves the legs as the motion has them. The ground counts while the character stays within 4 of where it
+was gathered: standing through a menu or a talk keeps the feet planted, and a character moved further without its walk (a door's jump, an
+event's walk) eases back to the motion. As `SetMotionEX` poses the model, before the skin's bones are made from it, each ankle's ground is
+looked for on the highest polygon no steeper than 60 degrees from a little under a leg's length over the feet down a little over two (a foot
+over a drop finds none, and planting eases out), and the whole eases in over 8 ticks. Each foot is lifted to its ground with the motion's
+swing kept over it: a foot whose ankle is near the height it stands planted at (the lowest the motions have put it, creeping back up a
+little each tick so one low pose doesn't stay it) is planted, one raised a fifth of a leg over that is in the air, as Havok's foot IK reads
+its planted and raised heights. A planted foot follows its ground closely, faster rising than settling so it never sinks into a step, and
+tilts to the slope, the tilt easing out with the rest when its ground is lost (12 degrees at the most, 15 for a child: the walk takes stairs
+as ramps, their treads flat); one in the air follows more loosely, so a step's edge passing under it doesn't jerk it. The body is lowered by
+moving the skeleton's top joint, the one both legs hang from, down in the world, so whatever hangs from a joint (the weapon, a held item,
+the fishing rod, the cloth, a monster's hit spheres) comes down with it; a model whose legs hang from its root itself (most villagers, many
+monsters) is lowered by all the root's joints but a mesh there (a skin, which follows its bones: in the game's data each such model has one
+or none), and a model whose legs hang from no one joint, or with some part of a leg that wouldn't come down with the rest, isn't lowered. A
+body on four legs is tipped to the slope between its hind feet and its front instead: lowered by the lower hind foot's lift (never raised)
+and turned about its hips so its front comes to the lower forefoot's from there (25 degrees at the most), each pair keeping its own planted
+height. Then the thigh and shin are turned by two-bone IK in the plane the leg already bends in (forward, the way the character faces, for a
+leg near straight), folded no tighter than the body allows (or than the motion already folds it, a kneel or a crouch), the foot keeping the
+motion's facing. Many monsters' rigs are flat, the thigh, knee, foot and toe each keyed under the body rather than hanging from each other;
+their parts are carried along by hand as each joint above them turns, as a chain's follow on their own. The joints it changes are put back
+as the motion left them before the model is posed again, so a joint the motion doesn't key never moves twice; this is kept by the model, not
+the character, as monsters of a kind share one model, each posing and drawing it in turn (and a joint is put back only while it's still one
+of the model's own by place and name, a model loaded anew where the old one was holding others). The shadow model takes the same joints by
+name. What reads the joints reads the pose as drawn: on a slope a weapon's hits, and a monster's, come lower, as they're drawn; on flat
+ground nothing changes. Four bodies for people (adult male, adult female, child male, child female, the owner's) and one for monsters set
+how far a foot reaches, how fast it follows, how far a knee folds and a foot tilts, in the leg's own length, so a child's reach is a
+child's; a person's model is taken as a child's by its leg (under 5), male and female share their numbers until play says otherwise, and
+monsters take a grown body's numbers whatever their size. The legs are found by name, as the rigs spell them (`l_upleg`, `l_leg`, `l_foot`
+and the `r_` ones, or `lupleg`, `Lupleg`, `upleg_l`, with a `_N` after or not; `momo`, `sune` and `hiza` for the thigh and knee; the toe
+where there's no foot: Ruby, Osmond, the villagers and many monsters), or as Softimage chains (`jntN_1` over `jntN_2` over `effN`: Toan,
+Xiao, Goro, Ungaga and some monsters), the two nearest the root, in the model's own order, found again when the model is loaded anew and
+when a monster is placed in a slot. A leg must stand as the model stands, its ankle below its hip and at least 0.55 of its length from it,
+so a curled tail or arm isn't taken for one (legs that don't stand so as the model is first posed, a crouch or a monster waking, are looked
+for again every quarter of a second for three seconds, named legs or chains no deeper than legs would hang); and four legs are found too:
+forelegs named as arms (`l_arm`, `l_farm`, `l_hand`) where they stand well ahead of the hind legs (more than 0.6 of a leg) and as low, as
+the dragons' do (a biped's arms hang over its hips), or four Softimage chains off one joint as long and as low (the Black Knight's mount),
+the hind pair the two further back. Three such chains, or more than four, leave the body as posed (a mount first seen with a leg or two
+raised is looked for again). Where the rig's names don't say, the legs document names a species' legs by its model's frames (below). The log
+says which legs it took, the leg's length, the body and what lowers it. Of the monsters, 46 kinds have legs it finds (the Mummy, the
+Werewolf, the Golem, the card soldiers, the days of the week, the Curse Dancer...), four of them on four legs (the three dragons and the
+Black Knight's mount); Dran's are the legs document's; those whose legs are one bone each (spiders, the Moon Bug, the Earth Digger), loose
+parts not joined (the Skeleton Soldier) or none keep their pose.
 
 **The legs document.** `gameplay/visuals/legs.json`, kind `legs` (schema `tools/datapacks/schema/legs.schema.json`, `world/legs.cpp`),
 names the legs a species' model stands on by its frames, where the rig's names don't say: each leg's `hip`, `knee` and `ankle` (the frames
