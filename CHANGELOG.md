@@ -17,8 +17,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
   can name a monster's legs where the game can't find them (gameplay/visuals/legs.json).
 - With Physics on Enhanced, your character takes a door's handle as the door opens, where a pack's remade house marks it (`door_handle`
   markers in its model): stood at the handle, the hand reaching onto it. Original keeps the PS2's motion.
-- Packs' remade models can hold their pictures compressed for the GPU (`noktus-convert compress-pack`), in about a quarter of the memory,
-  looking as before.
+- The game's own packs (High Detail Meshes) draw their pictures compressed for the GPU, in about a quarter of the memory, looking as before;
+  packs' remade models can be compressed the same way (`noktus-convert compress-pack`).
 - With the Modern camera, lock-on keeps the camera smoothly behind you facing the target (the right stick leaves it be), and your
   character turns smoothly as you walk and runs by how far you push the stick in any direction, rather than sooner on the diagonals.
   Original keeps the PS2's.

@@ -1,0 +1,2 @@
+# Pictures compress-pack writes beside a pack's PNGs: the build makes the shipped packs' own (port/CMakeLists.txt, dc_pack_pictures).
+*.ktx2

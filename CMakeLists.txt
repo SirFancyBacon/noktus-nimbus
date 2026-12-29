@@ -238,9 +238,18 @@ if(NOT TARGET simdjson::simdjson)
     FetchContent_MakeAvailable(simdjson)
 endif()
 target_link_libraries(noktus_convert PRIVATE ${NOKTUS_ZSTD} simdjson::simdjson)
+# The pack pictures' encoder runs as the game builds (port/CMakeLists.txt, dc_pack_pictures): optimised whatever the build, so a debug build's
+# packs don't take minutes.
+if(NOT MSVC)
+    set_source_files_properties(convert/compress_pack.cpp third_party/bc7enc/bc7enc.cpp PROPERTIES COMPILE_OPTIONS "-O2")
+endif()
 add_executable(noktus_convert_tool convert/main.cpp)
 set_target_properties(noktus_convert_tool PROPERTIES OUTPUT_NAME noktus-convert)
 target_link_libraries(noktus_convert_tool PRIVATE noktus_convert)
+# Run during the build itself (the packs' pictures), before the build copies llvm-mingw's runtime beside it: linked whole, needing no DLL.
+if(MINGW)
+    target_link_options(noktus_convert_tool PRIVATE -static)
+endif()
 
 # The launcher: sets the game up from the player's disc, looks after its datapacks and starts it (docs/LAUNCHER_PLAN.md). Dear ImGui drawn with SDL's
 # own renderer, so it needs no Vulkan.

@@ -257,19 +257,51 @@ install(DIRECTORY glyphs/ DESTINATION ${CMAKE_INSTALL_BINDIR}/glyphs)
 # those on until a player chooses in datapacks/datapacks.json (Quality of Life and High Detail Meshes; Enhanced
 # fishing is off). The packages carry assets/ already. Cleared first, as tools/release.sh packages the folder: a pack
 # since renamed or dropped isn't left in it.
+#
+# Each pack's model pictures are compressed for the GPU as it's built (noktus-convert compress-pack, docs/MODEL_FRAMEWORK.md "Pictures
+# compressed for the GPU"): a copy of the pack under the build folder, its KTX2s beside its PNGs, made again only when the pack's files or
+# the converter change, which is what's copied and installed. Cross-compiling, where the converter can't run here, the packs ship as they
+# are (drawn from their PNGs).
+set(DC_SHIPPED_PACKS enhanced_fishing qol high_detail_meshes)
+option(DC_COMPRESS_PACKS "Compress the shipped packs' model pictures for the GPU as they're built" ON)
+if(CMAKE_CROSSCOMPILING OR NOT DC_COMPRESS_PACKS)
+    set(dc_pack_source_root ${CMAKE_CURRENT_SOURCE_DIR}/datapacks)
+    set(dc_pack_stamps)
+else()
+    set(dc_pack_source_root ${CMAKE_CURRENT_BINARY_DIR}/packs_compressed)
+    set(dc_pack_stamps)
+    foreach(pack IN LISTS DC_SHIPPED_PACKS)
+        file(GLOB_RECURSE dc_pack_files CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/datapacks/${pack}/*)
+        # The pack's file list, written only when it changes (outside the copies, so taking them away doesn't take it): a file taken away
+        # or added (whatever its time) makes the copy again.
+        file(CONFIGURE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/pack_lists/${pack}.files CONTENT "${dc_pack_files}")
+        add_custom_command(OUTPUT ${dc_pack_source_root}/${pack}.stamp
+            COMMAND ${CMAKE_COMMAND} -E rm -rf ${dc_pack_source_root}/${pack}
+            COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/datapacks/${pack} ${dc_pack_source_root}/${pack}
+            COMMAND $<TARGET_FILE:noktus_convert_tool> compress-pack ${dc_pack_source_root}/${pack}
+            COMMAND ${CMAKE_COMMAND} -E touch ${dc_pack_source_root}/${pack}.stamp
+            DEPENDS ${dc_pack_files} ${CMAKE_CURRENT_BINARY_DIR}/pack_lists/${pack}.files noktus_convert_tool
+            COMMENT "Compressing the ${pack} pack's pictures"
+            VERBATIM)
+        list(APPEND dc_pack_stamps ${dc_pack_source_root}/${pack}.stamp)
+    endforeach()
+endif()
+add_custom_target(dc_pack_pictures DEPENDS ${dc_pack_stamps})
+set(dc_pack_copies)
+set(dc_pack_installs)
+foreach(pack IN LISTS DC_SHIPPED_PACKS)
+    list(APPEND dc_pack_copies COMMAND ${CMAKE_COMMAND} -E copy_directory ${dc_pack_source_root}/${pack} $<TARGET_FILE_DIR:darkcloud>/assets/datapacks/${pack})
+    list(APPEND dc_pack_installs ${dc_pack_source_root}/${pack})
+endforeach()
 add_custom_target(dc_datapacks
     COMMAND ${CMAKE_COMMAND} -E rm -rf $<TARGET_FILE_DIR:darkcloud>/assets/datapacks
-    COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/datapacks/enhanced_fishing
-            $<TARGET_FILE_DIR:darkcloud>/assets/datapacks/enhanced_fishing
-    COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/datapacks/qol
-            $<TARGET_FILE_DIR:darkcloud>/assets/datapacks/qol
-    COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/datapacks/high_detail_meshes
-            $<TARGET_FILE_DIR:darkcloud>/assets/datapacks/high_detail_meshes
+    ${dc_pack_copies}
     COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_SOURCE_DIR}/datapacks/datapacks.json
             $<TARGET_FILE_DIR:darkcloud>/assets/datapacks/datapacks.json
     COMMENT "Copying the packs the game ships")
+add_dependencies(dc_datapacks dc_pack_pictures)
 add_dependencies(darkcloud dc_datapacks)
-install(DIRECTORY datapacks/enhanced_fishing datapacks/qol datapacks/high_detail_meshes DESTINATION ${CMAKE_INSTALL_BINDIR}/assets/datapacks)
+install(DIRECTORY ${dc_pack_installs} DESTINATION ${CMAKE_INSTALL_BINDIR}/assets/datapacks)
 install(FILES datapacks/datapacks.json DESTINATION ${CMAKE_INSTALL_BINDIR}/assets/datapacks)
 
 # The gameplay documents (docs/ITEM_FRAMEWORK.md): assets/gameplay beside the executable, which the launcher's setup puts in the data, where

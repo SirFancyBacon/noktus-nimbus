@@ -532,8 +532,9 @@ shadow models stay the game's; the pack's model is drawn on them.
   are; the game draws a picture's KTX2 in place of its PNG, so after changing a PNG run the command again or delete its KTX2. The game holds
   such a picture as its blocks (`render::BlockPicture`), never unpacked but where it must work on its pixels (occlusion and roughness given
   as two pictures, put together into one; a colour factor other than white, multiplied in), and makes Noktus's texture from them, unpacked
-  to RGBA on a GPU without BC formats; the gfx layer holds only its handle. Toan's remade house's 4096 sheet: 256 MB of the GPU's memory as
-  RGBA, 67 MB compressed.
+  to RGBA on a GPU without BC formats; the gfx layer holds only its handle. The packs the game ships are compressed so as they're built
+  (port/CMakeLists.txt, `dc_pack_pictures`: a copy of each under the build folder, made again when its files change), the repository keeping
+  only their PNGs. Toan's remade house's 4096 sheet: 256 MB of the GPU's memory as RGBA, 67 MB compressed.
 - **Markers** (`game/model_markers.hpp`). An empty node that names no frame of the game's model draws nothing and replaces nothing: it marks
   a place on the model for the game to read, under its nearest ancestor that names one of the game's frames (found in the model by that
   name), where that frame stands as the model is drawn. Its name is the marker's own, or with Blender's `.001` or a `_1` after it (any other

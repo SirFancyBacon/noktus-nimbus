@@ -7,6 +7,10 @@ data folder (docs/ITEM_FRAMEWORK.md, "Datapacks"); until a player writes one, th
 turned on once for players who have a list of their own (its `defaults_seen_by_older_lists` names the defaults
 lists saved before rc.6 have seen). Packs are read at start-up.
 
+The build compresses each pack's model pictures for the GPU as it copies it (`noktus-convert compress-pack`, docs/MODEL_FRAMEWORK.md
+"Pictures compressed for the GPU"): a copy under the build folder, made again only when the pack's files change, its KTX2s beside its
+PNGs. The packs here keep only their PNGs. `-DDC_COMPRESS_PACKS=OFF`, or cross-compiling, ships them as they are.
+
 ## Enhanced fishing
 
 `enhanced_fishing/`: Dark Cloud 2's brisk bite and tension fight, and Ruty's three rods with her
