@@ -18,6 +18,7 @@
 #include "frame.hpp"
 #include "framevu1.hpp"
 #include "game/foot_ik.hpp"
+#include "game/hand_ik.hpp"
 #include "gameutil.hpp"
 #include "mathutil.hpp"
 #include "mglib.hpp"
@@ -494,6 +495,8 @@ void CCharacter::Step() {
     this->motion_flags &= ~4;
     {
         // Port: its feet planted on the ground as it's posed (game/foot_ik).
+        // Port: a hand on a handle (game/hand_ik); put back before the feet's, the reverse of the order they're applied in.
+        const hand_ik::ScopedPose reaching(this, this->frame, false);
         const foot_ik::ScopedPose planting(this, this->frame, false);
         SetMotionEX(this->frame, motion, motion->motion_info, &motion->state, motion->frame_info);
     }
@@ -661,6 +664,7 @@ void CCharacter::ShadowStep() {
     }
     {
         // Port: the shadow's legs as the body's were planted.
+        const hand_ik::ScopedPose reaching(this, this->shadow_frame, true);
         const foot_ik::ScopedPose planting(this, this->shadow_frame, true);
         SetMotionEX(this->shadow_frame, shadow, shadow->motion_info, &shadow->state, shadow->frame_info);
     }
@@ -1009,6 +1013,7 @@ void CCharacter::DeleteExtendMotion() {
 void CCharacter::Initialize() {
     LoadedPerson().erase(this);
     foot_ik::Forget(this); // Port: a model loaded anew is found its legs anew (game/foot_ik).
+    hand_ik::Forget(this); // Port: and its arms (game/hand_ik).
     CObject::Initialize(1.0f);
     this->frame = nullptr;
     this->motion_no = 0;

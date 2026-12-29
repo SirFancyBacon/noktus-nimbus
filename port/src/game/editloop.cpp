@@ -63,6 +63,8 @@
 #include "framevu1.hpp"
 #include "gamemode.hpp"
 #include "gamepad.hpp"
+#include "game/hand_ik.hpp"
+#include "game/model_markers.hpp"
 #include "gameutil.hpp"
 #include "input/camera_zoom.hpp"
 #include "input/mouse_look.hpp"
@@ -85,6 +87,7 @@
 #include "objectframe.hpp"
 #include "options/menu_option.hpp"
 #include "platform/arena.hpp"
+#include "platform/config.hpp"
 #include "platform/input.hpp"
 #include "rect.hpp"
 #include "render/draw2d.hpp"
@@ -260,6 +263,11 @@ char          interior_map_name[0x40];
 float         NowPartsCursorPos[4];
 
 namespace {
+
+// The door's spot as the game gave it, put back once the door's done when the player was moved to the handle (its place is read again
+// on the way out of the interior).
+sceVu0FVECTOR door_spot = {};
+bool          door_spot_moved = false;
 
 /** Model of the cursor the editor places parts with. */
 CFrameVu1 ecursorframe;
@@ -1719,6 +1727,11 @@ int EditLoop() {
             if (door_open_cnt < 0) {
                 door_open_cnt = 0;
                 GameMode = ED_MODE_MAP_JUMP;
+                hand_ik::StopReaching(Chara); // Port: game/hand_ik.
+                if (door_spot_moved) {
+                    sceVu0CopyVector(fix_chara_pos, door_spot);
+                    door_spot_moved = false;
+                }
                 EdStopSoundSrc();
                 EdSetAmbientVol(0.3f);
                 SndStep();
@@ -3955,6 +3968,49 @@ void EdDeleteE05RoboParts() {
     }
 }
 
+namespace {
+
+// How near the door's spot a handle marked on its part is taken as that door's.
+constexpr float kDoorHandleReach = 30.0f;
+
+// Port: the player stood at the door's handle and its hand put on it as the door's motion plays (game/hand_ik), where the door's part
+// marks its handles (`door_handle` markers in the pack's model it's drawn with, game/model_markers): moved across the ground so the
+// motion's hand comes to rest beside the nearest handle, the reach closing the rest. Physics on Original, or no handles: as the game has it.
+void ReachForDoorHandle(const ED_EVENT_PARAM *param, int motion) {
+    CMapObject *object = param->point != nullptr ? param->point->map_object : nullptr;
+    if (param->parts_no >= 0) {
+        object = pEditGround->GetPartsObject(param->parts_no);
+    }
+    std::vector<hand_ik::Vec3> handles;
+    for (int level = 0; object != nullptr && level < 4 && handles.empty(); level++) {
+        if (object->frame[level] == nullptr) {
+            continue;
+        }
+        // Placed where the part stands, as its drawing places the level it draws (a level not drawn of late may stand where it was left).
+        object->frame[level]->SetPosition(object->pos);
+        object->frame[level]->SetRotation(object->rotation.x, object->rotation.y, object->rotation.z);
+        object->frame[level]->SetScale(object->scale);
+        for (const model_markers::Vec3 &at : model_markers::Places(object->frame[level], "door_handle")) {
+            if (std::hypot(at[0] - param->position[0], at[1] - param->position[1], at[2] - param->position[2]) < kDoorHandleReach) {
+                handles.push_back(at);
+            }
+        }
+    }
+    const std::optional<hand_ik::DoorGrip> grip = hand_ik::DoorMotionGrip(motion);
+    if (grip && !handles.empty() && platform::ConfigGet().enhanced_cloth) {
+        const hand_ik::Vec3 shift =
+            hand_ik::DoorShift(*grip, {fix_chara_pos[0], fix_chara_pos[1], fix_chara_pos[2]}, fix_chara_rot[1], handles);
+        sceVu0CopyVector(door_spot, fix_chara_pos);
+        door_spot_moved = true;
+        fix_chara_pos[0] += shift[0];
+        fix_chara_pos[2] += shift[2];
+        Chara->SetPosition(fix_chara_pos);
+    }
+    hand_ik::Reach(Chara, std::move(handles), grip ? grip->arm : -1);
+}
+
+} // namespace
+
 /**
  * Loads the interior a door leads to and places the player and camera in it.
  */
@@ -3994,6 +4050,7 @@ int GotoInterior(char *name, int entrance, int direction, ED_EVENT_PARAM *param,
         sceVu0CopyVector(fix_chara_rot, param->rotation);
         Chara->SetPosition(fix_chara_pos);
         Chara->SetRotation(fix_chara_rot[0], fix_chara_rot[1], fix_chara_rot[2]);
+        ReachForDoorHandle(param, EdGetDoorMotion(param->point->linked_value, forward)); // Port: game/hand_ik.
         Chara->ClothStep(-1);
         sceVu0CopyVector(fix_camera_pos, param->camera_pos);
         MainCamera.SetPos(fix_camera_pos);

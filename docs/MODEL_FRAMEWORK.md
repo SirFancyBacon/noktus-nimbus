@@ -519,6 +519,13 @@ shadow models stay the game's; the pack's model is drawn on them.
   game's mesh beside the pack's and the first frame loses its own. Where the game's model has two frames of one name, a file with one
   node of it names the outer alone. A custom item's model (docs/ITEM_FRAMEWORK.md, "Custom models") is still the whole of the model
   it's drawn in place of: its base's other parts don't show through it.
+- **Markers** (`game/model_markers.hpp`). An empty node that names no frame of the game's model draws nothing and replaces nothing: it marks
+  a place on the model for the game to read, under its nearest ancestor that names one of the game's frames (found in the model by that
+  name), where that frame stands as the model is drawn. Its name is the marker's own, or with Blender's `.001` or a `_1` after it (any other
+  ending is another name), and a node with a mesh is no marker. `door_handle` marks a door's handle, the middle of its grip, in the nearest
+  detail level's file of a part (below, "Hands on handles"); a part placed twice keeps its markers. To add markers to a game model without
+  remaking it, hang them under a node naming a frame with no mesh of its own (the model's root): a node naming a frame with a mesh takes
+  that mesh away, as above.
 - **Drawing** (`game/pack_model_draw.hpp`). A mesh on a node named as a frame with a mesh of its own draws as that frame does, shown and
   hidden with it; a skinned one is posed from the frames its joints are, each joint the drawing frame's world inverted times the joint
   frame's world, Noktus applying the pack's inverse binds. A skin's joints may come in any order glTF allows: where one comes
@@ -853,6 +860,22 @@ game's own names Dran's: its hind legs' hips, knees and feet (`l_leg1`, `l_leg2`
   { "hip": "l_arm1", "knee": "l_arm2", "ankle": "l_arm3" },
   { "hip": "r_arm1", "knee": "r_arm2", "ankle": "r_arm3" } ] } }
 ```
+
+### Hands on handles
+
+With Physics on Enhanced, a door the player opens in town reaches its hand onto the door's handle, where the door's part marks one
+(`door_handle` markers in the pack's model it's drawn with, section 6, "Markers"): the remade houses of High Detail Meshes, Norune's first.
+The door's motion rests the hand on the door at a place of its own (measured from the game's two door motions on Toan, 3 and 10:
+`hand_ik::DoorMotionGrip`), so as the door opens the player is moved across the ground, in the instant the game places him at the door, for
+that place to rest beside the nearest handle within 4 units (`hand_ik::DoorShift`); the reach then closes the rest, most of it the handle's
+height. The reach (`game/hand_ik.hpp`) finds the arms by the hands' frames (`l_hand`, `r_hand`, a `_N` after or not: a Softimage chain's
+hangs from its wrist's joint, a named rig's is the wrist), the elbow and the shoulder the joints above it where the arm bends, and solves
+the elbow as the knee is solved (kept down and back where the arm is near straight, folded no tighter than 30 degrees), the hand's grip a
+little past the wrist along the forearm, the hand keeping its turn against the forearm as the motion has it. It eases in as the motion's
+hand comes within its arm's length of the handle and is on it from a little over half of that, eases out when the door is done, and ends at
+once when the handle is out of all reach (the door's map jump); the shadow's arms follow. A motion other than the two measured reaches
+without the move. Original keeps the game's motion, and a door with no marked handle is as the game has it. Interiors' doors when interiors
+are remade.
 
 ---
 

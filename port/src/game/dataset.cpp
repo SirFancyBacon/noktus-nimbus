@@ -28,6 +28,7 @@
 #include "crowns.hpp"
 #include "mdt.hpp"
 #include "model_data.hpp"
+#include "model_markers.hpp"
 #include "pack_model_draw.hpp"
 #include "morph_draw.hpp"
 #include "skin_draw.hpp"
@@ -278,6 +279,7 @@ CFrameVu1 *EmptyFrame(CDataAlloc2<1> *alloc) {
     frame->SetRotation(0.0f, 0.0f, 0.0f);
     frame->SetPosition(0.0f, 0.0f, 0.0f);
     CopyName(frame->name, kEmptyModelName);
+    model_markers::Note(frame, nullptr); // Port: nothing noted where an old model was (game/model_markers).
     return frame;
 }
 
@@ -818,6 +820,8 @@ CFrameVu1 *LoadMDSFile(u_int *data, CDataAlloc2<1> *alloc, int attr, char **doub
             MoveGameplayPoints(*pack_identity, frames, pack_names);
         }
     }
+    // Port: the markers in the pack's model it's drawn with (a door's handle), read where its frames stand (game/model_markers).
+    model_markers::Note(frames, pack_identity ? data::pack_models::Find(*pack_identity, pack_names) : nullptr);
 
     return frames;
 }
@@ -1054,6 +1058,7 @@ CFrameVu1 *CopyFrameVu1(CFrameVu1 *frame, CDataAlloc2<1> *alloc) {
         CopyFrameVu1(static_cast<CFrameVu1 *>(child), alloc)->SetParent(copy);
     }
 
+    model_markers::NoteCopy(copy, frame); // Port: a part placed again keeps its pack model's markers (game/model_markers).
     return copy;
 }
 

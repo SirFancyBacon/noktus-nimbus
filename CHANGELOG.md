@@ -15,6 +15,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
   it, the knee bending to suit and the sole tilting to the slope, the body lowered to the lower foot, and a stepping foot keeps its stride;
   the dragons, Dran and the Black Knight's mount, on four legs, tip their bodies to the slope. Original keeps the PS2's straight legs. Packs
   can name a monster's legs where the game can't find them (gameplay/visuals/legs.json).
+- With Physics on Enhanced, your character takes a door's handle as the door opens, where a pack's remade house marks it (`door_handle`
+  markers in its model): stood at the handle, the hand reaching onto it. Original keeps the PS2's motion.
 - With the Modern camera, lock-on keeps the camera smoothly behind you facing the target (the right stick leaves it be), and your
   character turns smoothly as you walk and runs by how far you push the stick in any direction, rather than sooner on the diagonals.
   Original keeps the PS2's.
