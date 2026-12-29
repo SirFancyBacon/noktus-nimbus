@@ -618,7 +618,23 @@ std::shared_ptr<const Model> Read(std::span<const std::uint8_t> file, std::strin
                                                      asset.images[i].data);
         int width = 0;
         int height = 0;
-        if (found && dcdata::ktx2::IsKtx2(bytes)) {
+        std::uint32_t                          block_format = 0;
+        std::vector<std::vector<std::uint8_t>> block_levels;
+        std::uint32_t                          block_width = 0;
+        std::uint32_t                          block_height = 0;
+        if (found && dcdata::ktx2::IsKtx2(bytes) &&
+            dcdata::ktx2::DecodeBlockLevels(bytes, block_width, block_height, block_format, block_levels) &&
+            (block_format == dcdata::ktx2::kBc7Unorm || block_format == dcdata::ktx2::kBc5Unorm)) {
+            // Compressed for the GPU (noktus-convert compress-pack): held as it is, every level.
+            auto held = std::make_shared<render::BlockPicture>();
+            held->format = block_format == dcdata::ktx2::kBc7Unorm ? render::BlockPicture::Format::Bc7 : render::BlockPicture::Format::Bc5;
+            held->width = block_width;
+            held->height = block_height;
+            held->levels = std::move(block_levels);
+            picture.blocks = std::move(held);
+            width = static_cast<int>(block_width);
+            height = static_cast<int>(block_height);
+        } else if (found && dcdata::ktx2::IsKtx2(bytes)) {
             std::uint32_t ktx2_width = 0;
             std::uint32_t ktx2_height = 0;
             std::string   ktx2_why;
@@ -629,7 +645,7 @@ std::shared_ptr<const Model> Read(std::span<const std::uint8_t> file, std::strin
             width = static_cast<int>(ktx2_width);
             height = static_cast<int>(ktx2_height);
         } else if (!found || !platform::PngDecodeRgba(bytes, width, height, picture.rgba) || width <= 0 || height <= 0) {
-            why = std::format("its picture {} can't be read (a PNG, or a KTX2 of RGBA8)", i);
+            why = std::format("its picture {} can't be read (a PNG, a KTX2 of RGBA8, or one of BC7 or BC5 blocks)", i);
             return nullptr;
         }
         if (static_cast<std::uint32_t>(width) > kMostSide || static_cast<std::uint32_t>(height) > kMostSide) {

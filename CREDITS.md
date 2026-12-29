@@ -174,8 +174,15 @@ interpolation table, reverb presets and resampling filter as it lists them.
 The custom soundtrack's recordings are decoded with `dr_wav.h` and `dr_flac.h` by David Reid (https://github.com/mackron/dr_libs) and
 `stb_vorbis.c` by Sean Barrett and contributors (https://github.com/nothings/stb), in `third_party/`: dr_libs under its choice of the Unlicense or
 MIT No Attribution, stb_vorbis under its choice of the MIT licence or the Unlicense, as their READMEs there say. `noktus-convert export-png`
-writes its PNGs with `stb_image_write.h` by Sean Barrett and contributors, from the same repository, under the same choice of licences.
+writes its PNGs with `stb_image_write.h` by Sean Barrett and contributors, from the same repository, under the same choice of licences. `noktus-convert compress-pack`
+reads pack pictures with `stb_image.h`, from the same repository, under the same choice of licences.
 
+
+## bc7enc and bcdec
+
+Pack pictures are compressed to BC7 by `noktus-convert compress-pack` with bc7enc by Richard Geldreich, Jr.
+(https://github.com/richgel999/bc7enc_rdo), and Noktus unpacks BC7 on a GPU without BC formats with bcdec by Sergii "iOrange" Kudlai
+(https://github.com/iOrange/bcdec), both in `third_party/` under their choice of the MIT licence or the Unlicense, as their files say.
 
 ## Dear ImGui and JSON for Modern C++
 

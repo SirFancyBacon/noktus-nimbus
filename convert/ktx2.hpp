@@ -20,6 +20,20 @@ Bytes Ktx2(std::uint32_t width, std::uint32_t height, std::span<const unsigned c
  */
 Bytes Ktx2Blocks(std::uint32_t width, std::uint32_t height, std::span<const unsigned char> blocks, bool bc5, int zstd_level);
 
+/** How a KTX2's blocks of four by four are compressed: one channel (8 bytes a block), two (16, a normal map's x and y), or four (16). */
+enum class BlockFormat : std::uint8_t {
+    Bc4,
+    Bc5,
+    Bc7
+};
+
+/**
+ * A KTX2 file of a picture's whole chain of levels, compressed in blocks of four by four: `levels[0]` is `width` by `height`, each next one
+ * half as large (at least 1), its blocks in rows top first. Each level packed with Zstandard at `zstd_level`, stored smallest first as KTX2
+ * lays them out. BC7 is written as UNORM: its texels read as they were given (a picture's colour in its own encoding, not as sRGB).
+ */
+Bytes Ktx2BlockLevels(std::uint32_t width, std::uint32_t height, BlockFormat format, std::span<const Bytes> levels, int zstd_level);
+
 /** A picture of RGBA8 texels, rows top first. */
 struct Rgba8 {
     std::uint32_t width = 0;

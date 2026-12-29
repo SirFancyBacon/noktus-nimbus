@@ -20,6 +20,7 @@
 #include "data/model_meshes.hpp"
 #include "noktus/map_motion.hpp"
 #include "platform/vfs.hpp"
+#include "render/block_picture.hpp"
 
 namespace dc::data::pack_models {
 
@@ -98,7 +99,9 @@ struct Picture {
     std::optional<std::string> game_texture;
     std::uint32_t               width = 0;
     std::uint32_t               height = 0;
-    std::vector<std::uint8_t>   rgba;
+    std::vector<std::uint8_t>   rgba;   /**< Empty where it's held compressed. */
+    /** Held compressed for the GPU (a KTX2 of BC7 or BC5 blocks, noktus-convert compress-pack), every level; null where it's RGBA. */
+    std::shared_ptr<const render::BlockPicture> blocks;
     std::string                 path; /**< Its file's path from the data's root, where it's a file beside the model; empty where it's within it. */
 };
 

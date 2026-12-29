@@ -920,7 +920,9 @@ std::optional<std::array<float, 3>> GlowFrom(const std::array<double, 4> &sum) {
 }
 
 void NoteGlow(Entry &entry, const PortDecodedTexture &decoded) {
-    const std::vector<uint8_t> &texels = decoded.levels[0];
+    // A compressed picture's colours from a small level of it, unpacked: near enough the same mean, at a fraction of the cost.
+    const std::vector<uint8_t> small = decoded.blocks ? BlockPictureRgba(*decoded.blocks, BlockPictureSmallLevel(*decoded.blocks, 64)) : std::vector<uint8_t>{};
+    const std::vector<uint8_t> &texels = decoded.blocks ? small : decoded.levels[0];
     if (decoded.format == gfx::TextureFormat::Index8) {
         entry.index_counts = std::make_unique<std::array<uint32_t, 256>>();
         for (const uint8_t index : texels) {
@@ -973,7 +975,7 @@ unsigned PortCreateTexture(const PortDecodedTexture &decoded, PortTextureOwner o
     if (palette_key != nullptr) {
         *palette_key = 0;
     }
-    if (decoded.levels.empty()) {
+    if (decoded.levels.empty() && !decoded.blocks) {
         return 0;
     }
     unsigned key = AllocateKey(EntryKind::Image, owner);
@@ -994,9 +996,17 @@ unsigned PortCreateTexture(const PortDecodedTexture &decoded, PortTextureOwner o
         desc.has_alpha = decoded.has_alpha;
         desc.logical_width = decoded.scale > 1 ? decoded.width : 0;
         desc.logical_height = decoded.scale > 1 ? decoded.height : 0;
-        entry.texture = gfx::CreateTexture(desc);
-        entry.owns_texture = true;
-        NoktusTexture(entry.texture, desc);
+        if (decoded.blocks) {
+            // Compressed: Noktus's texture made from the blocks as they are; the gfx layer holds only the handle the draws name.
+            desc.mip_levels = static_cast<uint32_t>(decoded.blocks->levels.size());
+            entry.texture = gfx::CreateTexture(desc);
+            entry.owns_texture = true;
+            NoktusTextureBlocks(entry.texture, desc, decoded.blocks);
+        } else {
+            entry.texture = gfx::CreateTexture(desc);
+            entry.owns_texture = true;
+            NoktusTexture(entry.texture, desc);
+        }
         for (size_t level = 0; entry.texture != gfx::kNullTexture && level < decoded.levels.size(); level++) {
             const uint32_t level_width = std::max(1u, desc.width >> level);
             const uint32_t level_height = std::max(1u, desc.height >> level);

@@ -3,7 +3,9 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstdlib>
+#include <string>
 #include <vector>
 
 #include "ktx2.hpp"
@@ -104,6 +106,41 @@ TEST(SurfaceDetail, BlocksReadBackThroughKtx2) {
         EXPECT_NEAR(read.rgba[i * 4 + 1], normal.rgba[i * 4 + 1], 3);
         EXPECT_GT(read.rgba[i * 4 + 2], 240) << "a gentle tilt's blue is nearly whole";
         EXPECT_EQ(read.rgba[i * 4 + 3], 255);
+    }
+}
+
+// A pack picture's whole chain of levels in blocks (noktus-convert compress-pack), BC5 and BC7, each level read back as it was written,
+// the sizes halving down to one texel.
+TEST(SurfaceDetail, BlockLevelsReadBackAsWritten) {
+    for (const bool bc7 : {false, true}) {
+        const std::uint32_t                 width = 13;
+        const std::uint32_t                 height = 6;
+        std::vector<noktus::convert::Bytes> levels;
+        for (std::uint32_t level = 0; std::max(width >> level, 1u) > 1 || std::max(height >> level, 1u) > 1 || level == 0; level++) {
+            const std::uint32_t    w = std::max(width >> level, 1u);
+            const std::uint32_t    h = std::max(height >> level, 1u);
+            noktus::convert::Bytes blocks(std::size_t((w + 3) / 4) * ((h + 3) / 4) * 16);
+            for (std::size_t i = 0; i < blocks.size(); i++) {
+                blocks[i] = static_cast<unsigned char>(i * 7 + level * 31 + (bc7 ? 5 : 0));
+            }
+            levels.push_back(std::move(blocks));
+        }
+        levels.push_back(noktus::convert::Bytes(16, 9)); // the last, 1 by 1
+        const noktus::convert::Bytes file = noktus::convert::Ktx2BlockLevels(
+            width, height, bc7 ? noktus::convert::BlockFormat::Bc7 : noktus::convert::BlockFormat::Bc5, levels, 9);
+        std::uint32_t                          read_width = 0;
+        std::uint32_t                          read_height = 0;
+        std::uint32_t                          format = 0;
+        std::vector<std::vector<std::uint8_t>> read;
+        std::string                            why;
+        ASSERT_TRUE(dcdata::ktx2::DecodeBlockLevels(file, read_width, read_height, format, read, &why)) << why;
+        EXPECT_EQ(read_width, width);
+        EXPECT_EQ(read_height, height);
+        EXPECT_EQ(format, bc7 ? dcdata::ktx2::kBc7Unorm : dcdata::ktx2::kBc5Unorm);
+        ASSERT_EQ(read.size(), levels.size());
+        for (std::size_t level = 0; level < levels.size(); level++) {
+            EXPECT_TRUE(std::equal(read[level].begin(), read[level].end(), levels[level].begin(), levels[level].end())) << "level " << level;
+        }
     }
 }
 

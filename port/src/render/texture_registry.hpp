@@ -14,6 +14,7 @@
 
 #include "gfx/gfx.hpp"
 #include "noktus/map_motion.hpp"
+#include "render/block_picture.hpp"
 
 namespace dc::game {
 class CTexture;
@@ -91,6 +92,8 @@ struct PortSurfaceMaps {
         std::uint32_t             width = 0;
         std::uint32_t             height = 0;
         std::vector<std::uint8_t> rgba;
+        /** Held compressed (a pack's KTX2 of blocks, its levels as they are), in place of `rgba`. */
+        std::shared_ptr<const BlockPicture> blocks;
     };
     std::vector<std::string>      normal;
     std::vector<std::string>      occlusion;
@@ -139,6 +142,11 @@ struct PortDecodedTexture {
     std::string                       picture;
     /** A pack's picture stands in for one of its levels: what the port paints into the game's own pictures leaves it as the pack has it. */
     bool                              from_pack = false;
+    /**
+     * A pack's picture held compressed for the GPU (BC7), in place of `levels`: made as Noktus's texture as it is, every level, the gfx layer
+     * given only its handle (no pixels are held there).
+     */
+    std::shared_ptr<const BlockPicture> blocks;
 };
 
 /**

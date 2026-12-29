@@ -5,6 +5,7 @@
 #include <cmath>
 #include <memory>
 #include <string_view>
+#include <vector>
 
 #include <zstd.h>
 
@@ -249,6 +250,101 @@ Bytes Ktx2Blocks(std::uint32_t width, std::uint32_t height, std::span<const unsi
     out.push_back(0);
     out.resize(level_at, 0);
     out.insert(out.end(), packed.begin(), packed.begin() + static_cast<std::ptrdiff_t>(packed_size));
+    return out;
+}
+
+Bytes Ktx2BlockLevels(std::uint32_t width, std::uint32_t height, BlockFormat format, std::span<const Bytes> levels, int zstd_level) {
+    const std::size_t block_bytes = format == BlockFormat::Bc4 ? 8 : 16;
+    if (width == 0 || height == 0 || levels.empty()) {
+        Fail("a compressed KTX2 of {} by {} with {} levels", width, height, levels.size());
+    }
+    thread_local std::unique_ptr<ZSTD_CCtx, FreeContext> context(ZSTD_createCCtx());
+    if (context == nullptr) {
+        Fail("zstd couldn't make a context to pack pictures with: out of memory");
+    }
+    std::vector<Bytes> packed(levels.size());
+    for (std::size_t level = 0; level < levels.size(); level++) {
+        const std::uint32_t level_width = std::max(width >> level, 1u);
+        const std::uint32_t level_height = std::max(height >> level, 1u);
+        const std::size_t   expected = std::size_t((level_width + 3) / 4) * ((level_height + 3) / 4) * block_bytes;
+        if (levels[level].size() != expected) {
+            Fail("level {} of a compressed KTX2 of {} by {} can't hold {} bytes of blocks", level, width, height, levels[level].size());
+        }
+        packed[level].resize(ZSTD_compressBound(expected));
+        const std::size_t size =
+            ZSTD_compressCCtx(context.get(), packed[level].data(), packed[level].size(), levels[level].data(), expected, zstd_level);
+        if (ZSTD_isError(size) != 0) {
+            Fail("zstd couldn't pack a picture: {}", ZSTD_getErrorName(size));
+        }
+        packed[level].resize(size);
+    }
+    // The format's descriptor: one basic block of BC4, BC5 or BC7 (colour models 131, 132, 134), BT.709, linear, a four by four block of
+    // 8 or 16 bytes, and a sample for each channel: BC4 red, BC5 red then green at bit 64, BC7 its one 128-bit sample.
+    const std::uint32_t        samples = format == BlockFormat::Bc5 ? 2 : 1;
+    const std::uint32_t        descriptor_bytes = 4 + 24 + 16 * samples;
+    const std::size_t          index_bytes = 24 * levels.size();
+    const std::size_t          descriptor_at = 48 + 32 + index_bytes;
+    const std::size_t          keys_at = descriptor_at + descriptor_bytes;
+    constexpr std::string_view kKey = "KTXwriter";
+    const std::size_t          pair = kKey.size() + 1 + kWriter.size() + 1;
+    const std::size_t          keys = 4 + pair + (4 - pair % 4) % 4;
+    // Levels one after another, smallest first: supercompressed, KTX2 asks no alignment of them (1).
+    std::size_t              data_at = keys_at + keys;
+    std::vector<std::size_t> level_at(levels.size());
+    for (std::size_t level = levels.size(); level-- > 0;) {
+        level_at[level] = data_at;
+        data_at += packed[level].size();
+    }
+
+    const std::uint32_t vk_format = format == BlockFormat::Bc4 ? 139u : format == BlockFormat::Bc5 ? 141u
+                                                                                                   : 145u; // VK_FORMAT_BC{4,5,7}_UNORM_BLOCK
+    const std::uint32_t model = format == BlockFormat::Bc4 ? 131u : format == BlockFormat::Bc5 ? 132u
+                                                                                               : 134u;
+    Bytes               out(kIdentifier.begin(), kIdentifier.end());
+    out.reserve(data_at);
+    Put32(out, vk_format);
+    Put32(out, 1);
+    Put32(out, width);
+    Put32(out, height);
+    Put32(out, 0);
+    Put32(out, 0);
+    Put32(out, 1);
+    Put32(out, static_cast<std::uint32_t>(levels.size()));
+    Put32(out, kZstandard);
+    Put32(out, static_cast<std::uint32_t>(descriptor_at));
+    Put32(out, descriptor_bytes);
+    Put32(out, static_cast<std::uint32_t>(keys_at));
+    Put32(out, static_cast<std::uint32_t>(keys));
+    Put64(out, 0);
+    Put64(out, 0);
+    for (std::size_t level = 0; level < levels.size(); level++) {
+        Put64(out, level_at[level]);
+        Put64(out, packed[level].size());
+        Put64(out, levels[level].size());
+    }
+    Put32(out, descriptor_bytes);
+    Put32(out, 0);
+    Put32(out, 2 | (descriptor_bytes - 4) << 16);
+    Put32(out, model | 1u << 8 | 1u << 16); // the block's model, BT.709, linear, straight alpha
+    Put32(out, 3 | 3 << 8);                 // a block of four by four texels
+    Put32(out, static_cast<std::uint32_t>(block_bytes));
+    Put32(out, 0);
+    for (std::uint32_t i = 0; i < samples; i++) {
+        const std::uint32_t bits = format == BlockFormat::Bc7 ? 127u : 63u;
+        Put32(out, (i * 64) | bits << 16 | i << 24); // where its bits start, how many less one, and which channel
+        Put32(out, 0);
+        Put32(out, 0);
+        Put32(out, 0xFFFFFFFF);
+    }
+    Put32(out, static_cast<std::uint32_t>(pair));
+    out.insert(out.end(), kKey.begin(), kKey.end());
+    out.push_back(0);
+    out.insert(out.end(), kWriter.begin(), kWriter.end());
+    out.push_back(0);
+    out.resize(keys_at + keys, 0);
+    for (std::size_t level = levels.size(); level-- > 0;) {
+        out.insert(out.end(), packed[level].begin(), packed[level].end());
+    }
     return out;
 }
 

@@ -373,6 +373,21 @@ std::unique_ptr<Piece> Build(const Model &model, std::size_t m, Kind kind, const
 // A generated model's own pictures as textures (Standalone's; a model in the game's place has MakeMaterials'): those its materials take as base colour, each with the normal and occlusion maps of the first material
 // taking it (surface detail, read by their paths), where those are files beside the model. Pictures only ever maps aren't made: Noktus reads
 // those itself.
+// A picture as a colour texture: held compressed where the pack holds it so (BC7), its blocks as they are; otherwise its pixels (a BC5 picture,
+// a normal map used as a colour, unpacked).
+void SetColour(PortDecodedTexture &decoded, const data::pack_models::Picture &picture) {
+    if (picture.blocks && picture.blocks->format == render::BlockPicture::Format::Bc7) {
+        decoded.blocks = picture.blocks;
+    } else {
+        decoded.levels.push_back(picture.blocks ? render::BlockPictureRgba(*picture.blocks) : picture.rgba);
+    }
+}
+
+// A picture's pixels, unpacked where it's held compressed: for what must work on them.
+std::vector<std::uint8_t> RgbaOf(const data::pack_models::Picture &picture) {
+    return picture.blocks ? render::BlockPictureRgba(*picture.blocks) : picture.rgba;
+}
+
 std::shared_ptr<Pictures> MakePictures(const Model &model) {
     auto pictures = std::make_shared<Pictures>();
     for (std::size_t p = 0; p < model.pictures.size(); p++) {
@@ -385,7 +400,7 @@ std::shared_ptr<Pictures> MakePictures(const Model &model) {
             decoded.height = picture.height;
             decoded.format = render::TextureFormat::Rgba8;
             decoded.has_alpha = true;
-            decoded.levels.push_back(picture.rgba);
+            SetColour(decoded, picture);
             const auto map_path = [&](const std::optional<std::size_t> &map) {
                 return map && *map < model.pictures.size() && !model.pictures[*map].path.empty() ? std::vector<std::string>{model.pictures[*map].path}
                                                                                                 : std::vector<std::string>{};
@@ -409,8 +424,8 @@ std::shared_ptr<Pictures> MakePictures(const Model &model) {
 }
 
 std::shared_ptr<const render::PortSurfaceMaps::Pixels> PixelsOf(const data::pack_models::Picture &picture) {
-    return std::make_shared<const render::PortSurfaceMaps::Pixels>(
-        render::PortSurfaceMaps::Pixels{.width = picture.width, .height = picture.height, .rgba = picture.rgba});
+    return std::make_shared<const render::PortSurfaceMaps::Pixels>(render::PortSurfaceMaps::Pixels{
+        .width = picture.width, .height = picture.height, .rgba = picture.blocks ? std::vector<std::uint8_t>{} : picture.rgba, .blocks = picture.blocks});
 }
 
 // glTF's occlusion (red), roughness (green) and metal (blue) put in one picture, as Noktus reads them, from two or from a metallic-roughness
@@ -420,10 +435,15 @@ std::shared_ptr<const render::PortSurfaceMaps::Pixels> Packed(const data::pack_m
     packed->width = std::max(roughness.width, occlusion != nullptr ? occlusion->width : 0u);
     packed->height = std::max(roughness.height, occlusion != nullptr ? occlusion->height : 0u);
     packed->rgba.resize(static_cast<std::size_t>(packed->width) * packed->height * 4, 255);
+    // Held compressed, unpacked to be joined (a picture held as RGBA read as it is).
+    const std::vector<std::uint8_t>  occlusion_unpacked = occlusion != nullptr && occlusion->blocks ? RgbaOf(*occlusion) : std::vector<std::uint8_t>{};
+    const std::vector<std::uint8_t>  roughness_unpacked = roughness.blocks ? RgbaOf(roughness) : std::vector<std::uint8_t>{};
+    const std::vector<std::uint8_t> &occlusion_rgba = occlusion != nullptr && occlusion->blocks ? occlusion_unpacked : occlusion != nullptr ? occlusion->rgba : occlusion_unpacked;
+    const std::vector<std::uint8_t> &roughness_rgba = roughness.blocks ? roughness_unpacked : roughness.rgba;
     const auto texel = [&](const data::pack_models::Picture &picture, std::uint32_t x, std::uint32_t y) {
         const std::size_t across = static_cast<std::size_t>(x) * picture.width / packed->width;
         const std::size_t down = static_cast<std::size_t>(y) * picture.height / packed->height;
-        return picture.rgba.data() + (down * picture.width + across) * 4;
+        return (&picture == occlusion ? occlusion_rgba : roughness_rgba).data() + (down * picture.width + across) * 4;
     };
     for (std::uint32_t y = 0; y < packed->height; y++) {
         for (std::uint32_t x = 0; x < packed->width; x++) {
@@ -525,7 +545,8 @@ void Colour(std::vector<std::uint8_t> &rgba, const std::array<float, 4> &colour)
 std::optional<render::PortSurfaceMaps> MapsOf(const Model &model, const data::pack_models::Material &material) {
     using data::pack_models::Picture;
     const auto picture_at = [&](const std::optional<std::size_t> &at) -> const Picture * {
-        const bool its_own = at && *at < model.pictures.size() && !model.pictures[*at].game_texture && !model.pictures[*at].rgba.empty();
+        const bool its_own = at && *at < model.pictures.size() && !model.pictures[*at].game_texture &&
+                             (!model.pictures[*at].rgba.empty() || model.pictures[*at].blocks);
         return its_own ? &model.pictures[*at] : nullptr;
     };
     render::PortSurfaceMaps maps;
@@ -611,11 +632,20 @@ std::shared_ptr<Pictures> MakeMaterials(const Model &model) {
         decoded.height = material.picture ? model.pictures[*material.picture].height : 1;
         decoded.format = render::TextureFormat::Rgba8;
         decoded.has_alpha = true;
-        decoded.levels.push_back(material.picture ? model.pictures[*material.picture].rgba : std::vector<std::uint8_t>{255, 255, 255, 255});
+        // Held compressed it's drawn as it is, unless its colour factor is to be multiplied into it (below), which wants its pixels.
+        const bool plain = material.colour == std::array<float, 4>{1.0f, 1.0f, 1.0f, 1.0f};
+        if (material.picture && (plain || !maps)) {
+            SetColour(decoded, model.pictures[*material.picture]);
+        } else {
+            decoded.levels.push_back(material.picture ? RgbaOf(model.pictures[*material.picture]) : std::vector<std::uint8_t>{255, 255, 255, 255});
+        }
         if (maps) {
             // Its colour factor is glTF's, linear, and its surface's own: multiplied into the picture, as a factor left to the draw would colour the
-            // light, its highlights with the rest. A plain matte material keeps it for the draw, in the game's terms, as export-model writes it.
-            Colour(decoded.levels.front(), material.colour);
+            // light, its highlights with the rest (a picture held compressed has a factor of 1). A plain matte material keeps it for the draw, in
+            // the game's terms, as export-model writes it.
+            if (!decoded.blocks) {
+                Colour(decoded.levels.front(), material.colour);
+            }
             pictures->coloured[m] = true;
             decoded.surface_maps = std::make_shared<const render::PortSurfaceMaps>(std::move(*maps));
         }

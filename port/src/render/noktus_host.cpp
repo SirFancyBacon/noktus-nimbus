@@ -954,8 +954,28 @@ noktus::TextureId MapTexture(Mirror &mirror, const std::vector<std::string> &lev
             }
         });
     };
+    // A pack's map held compressed (noktus-convert compress-pack): its levels as they are, BC5 for a normal map (green already down the
+    // picture), BC7 for occlusion and light of its own; a map of the other kind is unpacked and taken as a picture.
+    const auto from_blocks = [&](const BlockPicture &blocks) {
+        const bool fits = normal ? blocks.format == BlockPicture::Format::Bc5 : blocks.format == BlockPicture::Format::Bc7;
+        if (!fits) {
+            from_picture(BlockPictureRgba(blocks), static_cast<int>(blocks.width), static_cast<int>(blocks.height));
+            return;
+        }
+        Guarded([&] {
+            made = mirror.renderer->CreateTexture({.name = "surface detail", .width = blocks.width, .height = blocks.height,
+                                                   .levels = static_cast<std::uint32_t>(blocks.levels.size()), .has_alpha = false,
+                                                   .format = normal ? noktus::TextureFormat::Bc5 : noktus::TextureFormat::Bc7});
+            for (std::size_t level = 0; level < blocks.levels.size(); level++) {
+                mirror.renderer->UpdateTexture(made, static_cast<std::uint32_t>(level),
+                                               {0, 0, std::max(blocks.width >> level, 1u), std::max(blocks.height >> level, 1u)}, blocks.levels[level]);
+            }
+        });
+    };
     if (own != nullptr) {
-        if (own->width > 0 && own->height > 0 && own->rgba.size() == static_cast<std::size_t>(own->width) * own->height * 4) {
+        if (own->blocks) {
+            from_blocks(*own->blocks);
+        } else if (own->width > 0 && own->height > 0 && own->rgba.size() == static_cast<std::size_t>(own->width) * own->height * 4) {
             from_picture(own->rgba, static_cast<int>(own->width), static_cast<int>(own->height));
         }
         return made;
@@ -971,6 +991,14 @@ noktus::TextureId MapTexture(Mirror &mirror, const std::vector<std::string> &lev
         std::uint32_t             ktx2_width = 0;
         std::uint32_t             ktx2_height = 0;
         bool                      read = false;
+        BlockPicture  blocks;
+        std::uint32_t block_format = 0;
+        if (dcdata::ktx2::IsKtx2(bytes) && dcdata::ktx2::DecodeBlockLevels(bytes, blocks.width, blocks.height, block_format, blocks.levels) &&
+            (block_format == dcdata::ktx2::kBc7Unorm || block_format == dcdata::ktx2::kBc5Unorm)) {
+            blocks.format = block_format == dcdata::ktx2::kBc7Unorm ? BlockPicture::Format::Bc7 : BlockPicture::Format::Bc5;
+            from_blocks(blocks);
+            return made;
+        }
         if (dcdata::ktx2::IsKtx2(bytes)) {
             read = dcdata::ktx2::Decode(bytes, ktx2_width, ktx2_height, rgba);
             width = static_cast<int>(ktx2_width);
@@ -2182,6 +2210,32 @@ void NoktusTexture(gfx::TextureHandle texture, const gfx::TextureDesc &desc) {
         made.logical_width = desc.logical_width;
         made.logical_height = desc.logical_height;
         mirror.textures[texture] = mirror.renderer->CreateTexture(made);
+    });
+}
+
+void NoktusTextureBlocks(gfx::TextureHandle texture, const gfx::TextureDesc &desc, std::shared_ptr<const BlockPicture> blocks) {
+    const platform::load_profile::Span profile(platform::load_profile::Kind::GpuObjects);
+    if (!NoktusOn() || texture == gfx::kNullTexture || !blocks || blocks->levels.empty()) {
+        return;
+    }
+    Mirror          &mirror = State();
+    std::scoped_lock guard(mirror.lock);
+    Guarded([&] {
+        Start(mirror);
+        noktus::TextureDesc made;
+        made.width = blocks->width;
+        made.height = blocks->height;
+        made.levels = static_cast<std::uint32_t>(blocks->levels.size());
+        made.has_alpha = desc.has_alpha;
+        made.logical_width = desc.logical_width;
+        made.logical_height = desc.logical_height;
+        made.format = blocks->format == BlockPicture::Format::Bc7 ? noktus::TextureFormat::Bc7 : noktus::TextureFormat::Bc5;
+        const noktus::TextureId id = mirror.renderer->CreateTexture(made);
+        for (std::size_t level = 0; level < blocks->levels.size(); level++) {
+            mirror.renderer->UpdateTexture(id, static_cast<std::uint32_t>(level),
+                                           {0, 0, std::max(blocks->width >> level, 1u), std::max(blocks->height >> level, 1u)}, blocks->levels[level]);
+        }
+        mirror.textures[texture] = id;
     });
 }
 

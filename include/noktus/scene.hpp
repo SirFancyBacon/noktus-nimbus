@@ -428,11 +428,11 @@ enum class Primitive2D : std::uint8_t { Triangles, TriangleStrip, TriangleFan, Q
 
 /**
  * How a texture's pixels come: RGBA, 8 bits a channel; or compressed in blocks of four by four, BC4 one channel in 8 bytes a block, BC5 two
- * channels in 16 (a normal map's x and y). A compressed texture's updates start on a block and are whole blocks, but where a level's edge
- * ends one; its blocks come in rows, top first. On a GPU without BC formats they're unpacked to RGBA as they come (BC4 into red, BC5 into
- * red and green, the rest 0 and opaque).
+ * channels in 16 (a normal map's x and y), BC7 all four in 16 (a picture's colour and alpha, sampled as RGBA8 is, not as sRGB). A compressed
+ * texture's updates start on a block and are whole blocks, but where a level's edge ends one; its blocks come in rows, top first. On a GPU
+ * without BC formats they're unpacked to RGBA as they come (BC4 into red, BC5 into red and green, the rest 0 and opaque; BC7 as it is).
  */
-enum class TextureFormat : std::uint8_t { Rgba8, Bc4, Bc5 };
+enum class TextureFormat : std::uint8_t { Rgba8, Bc4, Bc5, Bc7 };
 
 /** A texture. Its name is how recipes find it, so it stays the same from run to run. Pixels are RGBA, 8 bits a channel, but as `format` says. */
 struct TextureDesc {

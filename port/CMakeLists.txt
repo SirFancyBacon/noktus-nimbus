@@ -161,6 +161,8 @@ target_link_libraries(dc_port PRIVATE dc_options SDL3::SDL3 Vulkan::Vulkan nlohm
 # (or fetches) for dc_host.
 function(dc_port_includes target)
     target_include_directories(${target} PRIVATE ${CMAKE_SOURCE_DIR}/include ${PORT_DIR} ${SHADER_HEADER_DIR} ${CMAKE_SOURCE_DIR}/tools/dcdata)
+    # bcdec's header (third_party/bcdec): pack pictures held as BC blocks unpacked where pixels must be worked on (render/block_picture.cpp).
+    target_include_directories(${target} SYSTEM PRIVATE ${CMAKE_SOURCE_DIR}/third_party/bcdec)
     get_target_property(dc_host_includes dc_host INCLUDE_DIRECTORIES)
     foreach(include_dir IN LISTS dc_host_includes)
         if(EXISTS ${include_dir}/stb_truetype.h OR EXISTS ${include_dir}/stb_image.h)

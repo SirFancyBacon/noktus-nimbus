@@ -156,7 +156,7 @@ endforeach()
 add_library(noktus_vulkan STATIC src/vulkan/renderer.cpp src/vulkan/gpu.cpp src/vulkan/fsr.cpp src/vulkan/vma.cpp src/vulkan/pipelines.cpp src/classes.cpp src/order.cpp src/steps.cpp src/placement.cpp src/motion.cpp src/pacing.cpp src/workers.cpp ${NOKTUS_SHADERS})
 target_include_directories(noktus_vulkan PRIVATE src ${NOKTUS_SHADER_DIR} third_party/smaa)
 # Its own warnings aren't ours to fix.
-target_include_directories(noktus_vulkan SYSTEM PRIVATE third_party/vma)
+target_include_directories(noktus_vulkan SYSTEM PRIVATE third_party/vma third_party/bcdec)
 set_source_files_properties(src/vulkan/vma.cpp PROPERTIES COMPILE_OPTIONS "-w")
 target_link_libraries(noktus_vulkan PUBLIC noktus PRIVATE Vulkan::Vulkan)
 
@@ -199,7 +199,8 @@ add_library(noktus_convert STATIC convert/disc.cpp convert/disc_search.cpp conve
     convert/sound.cpp convert/sound_formats.cpp convert/sha256.cpp convert/ktx2.cpp convert/pictures.cpp convert/texture_names.cpp
     convert/textures.cpp convert/data_version.cpp convert/model_handles.cpp convert/models.cpp convert/model_records.cpp convert/model_scripts.cpp convert/model_math.cpp convert/model_motion.cpp
     convert/model_clips.cpp convert/gltf_builder.cpp convert/memory_card_icon.cpp convert/archive.cpp convert/png.cpp convert/surface_detail.cpp
-    convert/vertex_occlusion.cpp convert/standard_motion.cpp convert/standard_motion_read.cpp convert/pack_motion.cpp convert/data_files.cpp convert/export_png.cpp convert/export_model.cpp)
+    convert/vertex_occlusion.cpp convert/standard_motion.cpp convert/standard_motion_read.cpp convert/pack_motion.cpp convert/data_files.cpp convert/export_png.cpp convert/export_model.cpp
+    convert/compress_pack.cpp third_party/bc7enc/bc7enc.cpp)
 target_compile_features(noktus_convert PUBLIC cxx_std_23)
 # The model stage's arithmetic must round as the data's converter always did, which a fused multiply-add wouldn't.
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")

@@ -18,6 +18,7 @@ namespace dc::render {
 enum class Pass : std::uint8_t;
 enum class Step : std::uint8_t;
 struct PortSurfaceMaps;
+struct BlockPicture;
 
 // DC_NOKTUS_MIRROR=<path>: writes the last picture to path at exit.
 // DC_NOKTUS_HDR=hdr10, scrgb or off overrides the HDR setting for a run, for scripted tests. DC_NOKTUS_HDR_FORCE=1 says the display is in HDR when the system says it isn't.
@@ -258,6 +259,8 @@ void NoktusCutCameraMotion();
 
 /** Notes a texture's contents, for the textures Chronicle makes itself. */
 void NoktusTexture(gfx::TextureHandle texture, const gfx::TextureDesc &desc);
+/** A texture held compressed (a pack's BC7 picture): Noktus's made from its blocks, every level, as `texture`'s; nothing more is given it. */
+void NoktusTextureBlocks(gfx::TextureHandle texture, const gfx::TextureDesc &desc, std::shared_ptr<const BlockPicture> blocks);
 void NoktusTexturePixels(gfx::TextureHandle texture, std::uint32_t level, std::uint32_t x, std::uint32_t y, std::uint32_t width,
                          std::uint32_t height, const void *pixels);
 void NoktusDestroyTexture(gfx::TextureHandle texture);

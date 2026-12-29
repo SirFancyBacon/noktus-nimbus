@@ -62,7 +62,7 @@ struct Image : Placement {
     VkImageView    view = VK_NULL_HANDLE;
     std::uint32_t  levels = 1;
     bool           has_alpha = true;
-    bool           compressed = false; // in blocks (BC4, BC5): never cleared, copied or drawn to, only uploaded whole blocks
+    bool           compressed = false; // in blocks (BC4, BC5, BC7): never cleared, copied or drawn to, only uploaded whole blocks
     // Its levels after the first made from the first (the game's textures, which mostly come with one): made again whenever the first changes.
     bool           auto_mips = false;
     std::vector<VkImageView> level_views; // with auto_mips: a view of each level alone, for making the next from it

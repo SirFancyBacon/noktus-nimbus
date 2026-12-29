@@ -6,7 +6,9 @@
 
 #include <zstd.h>
 
+#include <algorithm>
 #include <array>
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -187,6 +189,7 @@ inline bool Decode(std::span<const std::uint8_t> bytes, std::uint32_t &width, st
 
 inline constexpr std::uint32_t kBc4Unorm = 139;
 inline constexpr std::uint32_t kBc5Unorm = 141;
+inline constexpr std::uint32_t kBc7Unorm = 145;
 
 /**
  * The first level of a KTX2 file of BC4 or BC5 blocks (surface detail's occlusion and normal maps, convert/surface_detail.hpp), as they are:
@@ -238,6 +241,77 @@ inline bool DecodeBlocks(std::span<const std::uint8_t> bytes, std::uint32_t &wid
     const std::size_t unpacked = ZSTD_decompress(blocks.data(), blocks.size(), level.data(), level.size());
     if (ZSTD_isError(unpacked) != 0 || unpacked != size) {
         return fail("KTX2 level doesn't unpack to the picture's size");
+    }
+    return true;
+}
+
+/**
+ * Every level of a KTX2 file of BC4, BC5 or BC7 blocks (a pack's pictures, noktus-convert compress-pack), as they are: level 0 the whole
+ * picture, each next half as large (at least 1), rows of four-by-four blocks, 8 bytes each for BC4, 16 for BC5 and BC7. `format` says which.
+ * False, with why in `error`, for anything else.
+ */
+inline bool DecodeBlockLevels(std::span<const std::uint8_t> bytes, std::uint32_t &width, std::uint32_t &height, std::uint32_t &format,
+                              std::vector<std::vector<std::uint8_t>> &levels, std::string *error = nullptr) {
+    const auto fail = [&](const char *why) {
+        if (error != nullptr) {
+            *error = why;
+        }
+        return false;
+    };
+    if (!IsKtx2(bytes) || bytes.size() < detail::kHeaderBytes + detail::kLevelIndexBytes) {
+        return fail("not a KTX2 file");
+    }
+    format = detail::Get32(bytes, 12);
+    if (format != kBc4Unorm && format != kBc5Unorm && format != kBc7Unorm) {
+        return fail("KTX2 format isn't BC4, BC5 or BC7");
+    }
+    width = detail::Get32(bytes, 20);
+    height = detail::Get32(bytes, 24);
+    const std::uint32_t count = std::max(detail::Get32(bytes, 40), 1u);
+    const std::uint32_t scheme = detail::Get32(bytes, 44);
+    if (width == 0 || height == 0 || width > 16384 || height > 16384 || detail::Get32(bytes, 28) > 1 || detail::Get32(bytes, 32) > 1 ||
+        detail::Get32(bytes, 36) != 1 || count > 15) {
+        return fail("KTX2 file isn't one 2D picture");
+    }
+    // No more levels than halving its longer side down to one texel gives.
+    if (count > static_cast<std::uint32_t>(std::bit_width(std::max(width, height)))) {
+        return fail("KTX2 file has more levels than its size halves to");
+    }
+    if (scheme != kSupercompressionZstd && scheme != kSupercompressionNone) {
+        return fail("KTX2 file is compressed some other way than Zstandard");
+    }
+    if (bytes.size() < detail::kHeaderBytes + detail::kLevelIndexBytes * count) {
+        return fail("KTX2 file's levels lie past its end");
+    }
+    const std::size_t block_bytes = format == kBc4Unorm ? 8 : 16;
+    levels.assign(count, {});
+    for (std::uint32_t level = 0; level < count; level++) {
+        const std::size_t   entry = detail::kHeaderBytes + detail::kLevelIndexBytes * level;
+        const std::uint64_t offset = detail::Get64(bytes, entry);
+        const std::uint64_t length = detail::Get64(bytes, entry + 8);
+        const std::uint32_t level_width = std::max(width >> level, 1u);
+        const std::uint32_t level_height = std::max(height >> level, 1u);
+        const std::size_t   size = static_cast<std::size_t>((level_width + 3) / 4) * ((level_height + 3) / 4) * block_bytes;
+        if (offset > bytes.size() || length > bytes.size() - offset) {
+            return fail("KTX2 level lies past the file's end");
+        }
+        const std::span<const std::uint8_t> packed = bytes.subspan(static_cast<std::size_t>(offset), static_cast<std::size_t>(length));
+        std::vector<std::uint8_t>          &blocks = levels[level];
+        blocks.resize(size);
+        if (scheme == kSupercompressionNone) {
+            if (packed.size() != size) {
+                return fail("KTX2 level isn't the picture's size");
+            }
+            std::memcpy(blocks.data(), packed.data(), size);
+            continue;
+        }
+        if (ZSTD_getFrameContentSize(packed.data(), packed.size()) != size) {
+            return fail("KTX2 level doesn't unpack to the picture's size");
+        }
+        const std::size_t unpacked = ZSTD_decompress(blocks.data(), blocks.size(), packed.data(), packed.size());
+        if (ZSTD_isError(unpacked) != 0 || unpacked != size) {
+            return fail("KTX2 level doesn't unpack to the picture's size");
+        }
     }
     return true;
 }

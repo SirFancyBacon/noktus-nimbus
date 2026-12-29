@@ -498,13 +498,14 @@ shadow models stay the game's; the pack's model is drawn on them.
   stands in for that load alone. A read model is kept by its file and the frames it was read against, as one file may sit
   on different models.
 - **Checks.** Read once, the pack's model must be glTF the game can read, triangles only; every joint named as one of the model's frames
-  (its name before `__`, ASCII case aside, the converter's shear helper `<frame>.rotation` standing for its frame; a `func_` object,
-  which the game never places, is no frame; a new bone makes the model fall back, in 1.0); at most 8 joints a vertex; pictures PNG or KTX2,
-  at most 4096 a side; at most a million vertices. A KTX2 is the form the data's textures take: one level of RGBA8, whole or with
-  Zstandard (as KTX-Software's `ktx create` writes R8G8B8A8 with `--zstd`); not several levels, BC4 or BC5
-  (the data's own surface maps), nor Basis Universal (`KHR_texture_basisu`). A `.gltf`'s buffers and pictures come from its own pack, a
-  picture it names as a PNG found as the KTX2 of that name, or the other way round, as the data holds the game's own, the KTX2 where the
-  pack has both (as its maps are found by that name). The game's own textures unpack about six times faster as KTX2 than as PNG. Failing any, the game draws its own model and the log says the file and why.
+  (its name before `__`, ASCII case aside, the converter's shear helper `<frame>.rotation` standing for its frame; a `func_` object, which
+  the game never places, is no frame; a new bone makes the model fall back, in 1.0); at most 8 joints a vertex; pictures PNG or KTX2, at
+  most 4096 a side; at most a million vertices. A KTX2 is the form the data's textures take: one level of RGBA8, whole or with Zstandard (as
+  KTX-Software's `ktx create` writes R8G8B8A8 with `--zstd`); or a picture compressed for the GPU, every level of BC7 or BC5 blocks, as
+  `noktus-convert compress-pack` writes them (below); not BC4 (the data's own occlusion maps), nor Basis Universal (`KHR_texture_basisu`). A
+  `.gltf`'s buffers and pictures come from its own pack, a picture it names as a PNG found as the KTX2 of that name, or the other way round,
+  as the data holds the game's own, the KTX2 where the pack has both (as its maps are found by that name). The game's own textures unpack
+  about six times faster as KTX2 than as PNG. Failing any, the game draws its own model and the log says the file and why.
 - **Frames of one name.** A model may have two frames of one name, one inside the other (the Tall Hammer's `w10` under a `w10`, each
   turning it half round, so the two cancel). The nodes of that name take its frames outer to inner, by how deep each lies in the glTF
   and then in the file's order; one more than there are frames of its name takes the outermost, and a shear helper takes the frame of
@@ -519,6 +520,20 @@ shadow models stay the game's; the pack's model is drawn on them.
   game's mesh beside the pack's and the first frame loses its own. Where the game's model has two frames of one name, a file with one
   node of it names the outer alone. A custom item's model (docs/ITEM_FRAMEWORK.md, "Custom models") is still the whole of the model
   it's drawn in place of: its base's other parts don't show through it.
+- **Pictures compressed for the GPU** (rc.8; `noktus-convert compress-pack <pack folder>`, `convert/compress_pack.hpp`). A pack's model
+  pictures held as RGBA take four bytes a texel on the GPU, a 4096 picture's levels about 85 MB; compressed, a quarter of that, the look
+  kept. The command reads each `.gltf` in the pack for the pictures its materials use and what for, and writes each one's whole chain of
+  levels as `<picture>.ktx2` beside the picture the glTF names, which the game reads in its place: base colour and light of its own as BC7
+  (alpha kept), occlusion-roughness-metal as BC7, normal maps as BC5 (x and y, green turned down the picture as the game draws it, where
+  glTF's points up: the game takes every BC5 picture that way, so one from another tool must hold its green down too); a cutout's alpha kept
+  exactly clear and whole, as the game classes its draws by it. Its levels are made as the game makes them from a whole picture (colour
+  weighted by alpha, as Noktus's `mips.comp`; maps and light of its own plain means, normals made unit again), so drawing it looks as the
+  PNG does. A `.glb`'s pictures, within it, a picture used two ways, and one held only as a KTX2 (it would be written over) stay as they
+  are; the game draws a picture's KTX2 in place of its PNG, so after changing a PNG run the command again or delete its KTX2. The game holds
+  such a picture as its blocks (`render::BlockPicture`), never unpacked but where it must work on its pixels (occlusion and roughness given
+  as two pictures, put together into one; a colour factor other than white, multiplied in), and makes Noktus's texture from them, unpacked
+  to RGBA on a GPU without BC formats; the gfx layer holds only its handle. Toan's remade house's 4096 sheet: 256 MB of the GPU's memory as
+  RGBA, 67 MB compressed.
 - **Markers** (`game/model_markers.hpp`). An empty node that names no frame of the game's model draws nothing and replaces nothing: it marks
   a place on the model for the game to read, under its nearest ancestor that names one of the game's frames (found in the model by that
   name), where that frame stands as the model is drawn. Its name is the marker's own, or with Blender's `.001` or a `_1` after it (any other

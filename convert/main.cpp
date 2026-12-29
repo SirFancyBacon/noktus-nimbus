@@ -16,6 +16,7 @@
 #include "data_version.hpp"
 #include "archive.hpp"
 #include "export_model.hpp"
+#include "compress_pack.hpp"
 #include "export_png.hpp"
 
 namespace {
@@ -30,6 +31,7 @@ int Usage() {
                "       noktus-convert pack <data folder> [output.zip]\n"
                "       noktus-convert export-png <data folder or data.zip> <new folder>\n"
                "       noktus-convert export-model <data folder or data.zip> <new folder>\n"
+               "       noktus-convert compress-pack <pack folder>\n"
                "  raw   the disc's files as the game reads them, with its fixes, data.hd2 and languages.json\n"
                "  gameplay  the game's tables as documents, from assets/gameplay beside it\n"
                "  sound the sound packs in a raw data folder, published for the audio engine\n"
@@ -38,7 +40,8 @@ int Usage() {
                "  handles   once the models are published, the disc's model files replaced by handles naming them (the setup's last step)\n"
                "  pack  the data folder as one stored ZIP for the game, by default data.zip beside it\n"
                "  export-png  the textures as PNG, their documents naming those, with the models' glTF: the files to mod from\n"
-               "  export-model  each model as a .glb of its own with its pictures, for Blender, and what the game knows of it beside it\n",
+               "  export-model  each model as a .glb of its own with its pictures, for Blender, and what the game knows of it beside it\n"
+               "  compress-pack  a pack's model pictures compressed for the GPU (BC7, normal maps BC5), each a KTX2 beside its PNG\n",
                stderr);
     return 2;
 }
@@ -173,7 +176,8 @@ int main(int argc, char **argv) {
     const bool handles = argc == 3 && std::string_view(argv[1]) == "handles";
     const bool export_png = argc == 4 && std::string_view(argv[1]) == "export-png";
     const bool export_model = argc == 4 && std::string_view(argv[1]) == "export-model";
-    if (!sound && !textures && !gameplay && !models && !handles && !pack && !export_png && !export_model && (argc != 4 || std::string_view(argv[1]) != "raw")) {
+    const bool compress_pack = argc == 3 && std::string_view(argv[1]) == "compress-pack";
+    if (!sound && !textures && !gameplay && !models && !handles && !pack && !export_png && !export_model && !compress_pack && (argc != 4 || std::string_view(argv[1]) != "raw")) {
         return Usage();
     }
     using namespace noktus::convert;
@@ -205,6 +209,15 @@ int main(int argc, char **argv) {
         }
         if (export_model) {
             return ExportGlbs(Path(argv[2]), Path(argv[3]));
+        }
+        if (compress_pack) {
+            const auto started = std::chrono::steady_clock::now();
+            Report     report;
+            report.say = [](std::string_view line) { std::printf("%.*s\n", static_cast<int>(line.size()), line.data()); };
+            const CompressSummary summary = CompressPack(Path(argv[2]), report);
+            std::printf("%zu pictures compressed, %zu left as they are, from %zu glTF files, in %.1f s\n", summary.pictures, summary.kept, summary.models,
+                        std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count());
+            return 0;
         }
         if (pack) {
             return Pack(Path(argv[2]), argc == 4 ? Path(argv[3]) : std::filesystem::path());

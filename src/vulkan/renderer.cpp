@@ -28,6 +28,10 @@
 #include <variant>
 #include <vector>
 
+// bcdec (third_party/bcdec): BC7 unpacked on a GPU without BC formats.
+#define BCDEC_IMPLEMENTATION
+#include <bcdec.h>
+
 #include "classes.hpp"
 #include "motion.hpp"
 #include "order.hpp"
@@ -101,14 +105,27 @@ std::array<std::uint8_t, 16> UnpackBc4(const std::uint8_t *block) {
     return out;
 }
 
-// A compressed update unpacked to RGBA, for a GPU without BC formats: BC4 into red, BC5 into red and green, blue 0, alpha opaque.
+// A compressed update unpacked to RGBA, for a GPU without BC formats: BC4 into red, BC5 into red and green, blue 0, alpha opaque; BC7 as it
+// is (bcdec's).
 std::vector<std::uint8_t> UnpackBlocks(TextureFormat format, std::uint32_t width, std::uint32_t height, std::span<const std::uint8_t> blocks) {
     std::vector<std::uint8_t> rgba(static_cast<std::size_t>(width) * height * 4, 0);
     const std::uint32_t       across = (width + 3) / 4;
     const std::size_t         block_bytes = format == TextureFormat::Bc4 ? 8 : 16;
     for (std::uint32_t by = 0; by < (height + 3) / 4; by++) {
         for (std::uint32_t bx = 0; bx < across; bx++) {
-            const std::uint8_t                *block = blocks.data() + (static_cast<std::size_t>(by) * across + bx) * block_bytes;
+            const std::uint8_t *block = blocks.data() + (static_cast<std::size_t>(by) * across + bx) * block_bytes;
+            if (format == TextureFormat::Bc7) {
+                std::array<std::uint8_t, 64> texels{};
+                bcdec_bc7(block, texels.data(), 16);
+                for (std::uint32_t i = 0; i < 16; i++) {
+                    const std::uint32_t x = bx * 4 + i % 4;
+                    const std::uint32_t y = by * 4 + i / 4;
+                    if (x < width && y < height) {
+                        std::memcpy(rgba.data() + (static_cast<std::size_t>(y) * width + x) * 4, texels.data() + i * 4, 4);
+                    }
+                }
+                continue;
+            }
             const std::array<std::uint8_t, 16> red = UnpackBc4(block);
             const std::array<std::uint8_t, 16> green = format == TextureFormat::Bc5 ? UnpackBc4(block + 8) : std::array<std::uint8_t, 16>{};
             for (std::uint32_t i = 0; i < 16; i++) {
@@ -719,7 +736,10 @@ public:
     TextureId CreateTexture(const TextureDesc &desc) override {
         const std::scoped_lock gpu(gpu_lock_);
         const bool             compressed = desc.format != TextureFormat::Rgba8 && gpu_.CompressedTextures();
-        const VkFormat         format = !compressed ? kColorFormat : desc.format == TextureFormat::Bc4 ? VK_FORMAT_BC4_UNORM_BLOCK : VK_FORMAT_BC5_UNORM_BLOCK;
+        const VkFormat         format = !compressed                         ? kColorFormat
+                                        : desc.format == TextureFormat::Bc4 ? VK_FORMAT_BC4_UNORM_BLOCK
+                                        : desc.format == TextureFormat::Bc5 ? VK_FORMAT_BC5_UNORM_BLOCK
+                                                                            : VK_FORMAT_BC7_UNORM_BLOCK;
         // A colour texture that comes with one level is given a whole chain, made from it (MakeMips): sampled from afar without one, its texels
         // shimmer and a cutout's leaves come and go as the view moves. DC_NOKTUS_MIPS=0 leaves textures as they come, for comparing.
         const bool    auto_mips = MipsOn() && !compressed && desc.format == TextureFormat::Rgba8 && desc.levels <= 1 && std::max(desc.width, desc.height) >= 8;
@@ -795,6 +815,22 @@ public:
         }
         if (image->format == TextureFormat::Rgba8) {
             NoteAlpha(known_textures_.at(texture), level, rect, pixels.first(bytes));
+        } else if (image->format == TextureFormat::Bc7) {
+            // A picture's colour and alpha, which class its draws as an RGBA one's do: its first level's, as an RGBA picture given one level is
+            // classed by it (its smaller levels, the GPU's or the pack's, average a cutout's edge to between, as a cutout's always do), unpacked
+            // to look. Its other levels counted as given whole without looking; one made without alpha (a surface map, never drawn as a
+            // colour) only counted, its facts never needed.
+            TextureFacts &facts = known_textures_.at(texture);
+            if (level == 0 && facts.has_alpha) {
+                if (image->unpacked) {
+                    NoteAlpha(facts, level, rect, pixels.first(bytes));
+                } else {
+                    const std::vector<std::uint8_t> looked = UnpackBlocks(TextureFormat::Bc7, rect.width, rect.height, pixels.first(bytes));
+                    NoteAlpha(facts, level, rect, looked);
+                }
+            } else {
+                NoteWhole(facts, level, rect);
+            }
         }
         if (Describing()) {
             // A copy's buffer offset must be a whole texel block (16 bytes for BC5) as well as a texel (4): every update starts on 16.
@@ -2235,6 +2271,18 @@ private:
     }
 
     // A texture starts clear, at every level, so what it holds is only known once each level has had a whole picture. Until then it's taken to be unseen.
+    // A level given whole without its alpha looked at (a compressed picture's smaller levels): counted towards the facts being known.
+    static void NoteWhole(TextureFacts &facts, std::uint32_t level, const TexelRect &rect) {
+        const std::uint32_t width = std::max(facts.width >> level, 1u);
+        const std::uint32_t height = std::max(facts.height >> level, 1u);
+        if (rect.x == 0 && rect.y == 0 && rect.width == width && rect.height == height && level < 32) {
+            facts.whole_levels |= 1u << level;
+        }
+        const std::uint32_t every = facts.levels >= 32 ? ~0u : (1u << facts.levels) - 1u;
+        facts.alpha = facts.seen;
+        facts.alpha.known = facts.seen.known && (facts.whole_levels & every) == every;
+    }
+
     static void NoteAlpha(TextureFacts &facts, std::uint32_t level, const TexelRect &rect, std::span<const std::uint8_t> pixels) {
         Merge(facts.seen, ScanAlpha(pixels));
         const std::uint32_t width = std::max(facts.width >> level, 1u);
