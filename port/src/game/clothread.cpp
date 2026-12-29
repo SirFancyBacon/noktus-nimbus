@@ -23,6 +23,7 @@
 #include "dataread.hpp"
 #include "dataset.hpp"
 #include "framevu1.hpp"
+#include "input/movement_feel.hpp"
 #include "mds.hpp"
 #include "gameutil.hpp"
 #include "mathutil.hpp"
@@ -525,7 +526,10 @@ int keyCtrl(float stick_x, float stick_y, MOTION_INFO *motion) {
             stick_y *= -1.0f;
         }
 
-        const float tilt = stick_x >= stick_y ? stick_x : stick_y;
+        // The Modern camera's walk (input/movement_feel) goes by how far the stick is pushed in any direction; the PS2's by the larger axis,
+        // and it ran by the axes' sum, so a diagonal ran sooner.
+        const bool  modern = input::ModernMovement();
+        const float tilt = modern ? input::StickTilt(stick_x, stick_y) : (stick_x >= stick_y ? stick_x : stick_y);
         const float speed = 0.8f * (0.1f + tilt);
         motion[2].speed = speed;
 
@@ -533,7 +537,7 @@ int keyCtrl(float stick_x, float stick_y, MOTION_INFO *motion) {
             motion[2].speed = 0.7f;
         }
 
-        if (stick_x + stick_y >= 0.85f) {
+        if (modern ? input::StickRuns(stick_x, stick_y) : stick_x + stick_y >= 0.85f) {
             move_state = 1;
         }
     }

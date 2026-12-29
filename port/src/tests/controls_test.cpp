@@ -27,10 +27,11 @@ struct LayoutScope {
     std::filesystem::path root =
         std::filesystem::temp_directory_path() / ("chronicle-controls-test-" + std::to_string(dc::test::ProcessId()));
 
-    explicit LayoutScope(bool type_b) {
+    explicit LayoutScope(bool type_b, bool modern_camera = true) {
         PathsSetSaveRoot(root);
         Config config;
         config.control_type_b = type_b;
+        config.camera_modern = modern_camera;
         EXPECT_TRUE(ConfigChange(config));
         PadInput_OK = PAD_CROSS; // as the dungeon sets them for every language but Japanese
         PadInput_NO = PAD_CIRCLE;
@@ -63,6 +64,16 @@ TEST(Controls, TypeAIsThePs2sButtons) {
     EXPECT_EQ(controls::Button(Action::TownCameraBehind), PAD_CIRCLE);
     EXPECT_EQ(controls::Button(Action::CameraTurnLeft), PAD_L1);
     EXPECT_EQ(controls::Button(Action::CameraTurnRight), PAD_R1);
+}
+
+TEST(Controls, TheModernCameraLeavesTheLockOnToTheFraming) {
+    const LayoutScope a(false);
+    EXPECT_EQ(controls::CameraStickX(0.8f, true), 0.0f);
+    EXPECT_EQ(controls::CameraStickX(0.8f, false), 0.8f);
+}
+
+TEST(Controls, TypeAWithTheOriginalCameraTurnsByTheStickWhileLockedOn) {
+    const LayoutScope a(false, false);
     EXPECT_EQ(controls::CameraStickX(0.8f, true), 0.8f);
 }
 

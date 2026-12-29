@@ -36,7 +36,7 @@ bool Pressed(Action action);
 /** Whether the action's button is held (GamePad.On). */
 bool Held(Action action);
 
-/** The right stick's X for the camera: Type B leaves the camera to the lock-on while locked on, the stick choosing the target. */
+/** The right stick's X for the camera: locked on, Type B and the Modern camera leave the camera to the lock-on (Type B's stick choosing the target). */
 float CameraStickX(float stick, bool locked_on);
 
 /** Once a pad read, from CGamePad::UpDate: R3's press and the right stick's flick, found on the read itself. */

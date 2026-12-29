@@ -58,6 +58,7 @@
 #include "input/controls.hpp"
 #include "input/first_person_walk.hpp"
 #include "input/mouse_look.hpp"
+#include "input/movement_feel.hpp"
 #include "item/hooks.hpp"
 #include "itembombeffect.hpp"
 #include "itemdata.hpp"
@@ -488,7 +489,14 @@ void DunMoveChara() {
 
                     if (should_walk) {
                         if ((move_x != 0.0f || move_z != 0.0f) && (BtActStatus.action_on == 0 || UserStatus->cur_chara == CHARA_OSMOND)) {
-                            CharaFrame->SetRotation(0.0f, unitRotation(CharaFrame, atan2f(move_x, move_z)), 0.0f);
+                            // The Modern camera's walk turns with an ease out (input/movement_feel); the PS2's in even steps.
+                            if (ModernMovement()) {
+                                sceVu0FVECTOR facing;
+                                CharaFrame->GetRotation(facing);
+                                CharaFrame->SetRotation(0.0f, TurnStep(facing[1], atan2f(move_x, move_z)), 0.0f);
+                            } else {
+                                CharaFrame->SetRotation(0.0f, unitRotation(CharaFrame, atan2f(move_x, move_z)), 0.0f);
+                            }
                         }
                         CharaMain.motion_type.motion_info->speed = 0.05f;
                         BtActStatus.motion_no = keyCtrl(lx, ly, CharaMain.motion_type.motion_info);

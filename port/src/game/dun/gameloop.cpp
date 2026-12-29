@@ -67,6 +67,7 @@
 #include "hitvalue.hpp"
 #include "input/controls.hpp"
 #include "input/mouse_look.hpp"
+#include "input/movement_feel.hpp"
 #include "input/stick_camera.hpp"
 #include "item/hooks.hpp"
 #include "item/host.hpp"
@@ -5427,7 +5428,14 @@ void autoCamTrial() {
                 range = 10.0f;
             }
 
-            if (AngleCmp(want, angle, DEG_TO_RAD_SHORT * range) != 0) {
+            // The Modern camera eases round towards behind the player while the player plays (input/movement_feel); the PS2's
+            // turned in eighths of a half turn, and sped the camera up when it was far off, as it still does while the game waits.
+            if (ModernMovement() && gameTask == GAME_TASK_PLAY) {
+                const float framed = LockOnFraming(angle, want, DEG_TO_RAD_SHORT * range);
+                if (framed != angle) {
+                    MouseLookTurnOrbit(NowCamera__3, std::remainder(framed - angle, TWO_PI));
+                }
+            } else if (AngleCmp(want, angle, DEG_TO_RAD_SHORT * range) != 0) {
                 angle = AngleInterpolate(angle, want, EIGHTH_PI_SHORT, INTERPOLATE_STEP);
                 NowCamera__3->SetAngle(angle);
 

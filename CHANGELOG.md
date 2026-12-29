@@ -10,6 +10,9 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Added
 
+- With the Modern camera, lock-on keeps the camera smoothly behind you facing the target (the right stick leaves it be), and your
+  character turns smoothly as you walk and runs by how far you push the stick in any direction, rather than sooner on the diagonals.
+  Original keeps the PS2's.
 - Options, Controls, Controller Layout: a picture of the controller you use, with its own button symbols, showing what each button
   does in Type A or Type B (left and right to compare); the keyboard's keys as a list.
 - A second button layout (Options, Controls, Button Layout: Type B), as in modern action games: R1 attacks, L1 guards, Cross opens

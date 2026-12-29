@@ -4,6 +4,7 @@
 
 #include "dun/gameloop.hpp"
 #include "gamepad.hpp"
+#include "input/stick_camera.hpp"
 #include "platform/config.hpp"
 #include "platform/input.hpp"
 
@@ -77,7 +78,8 @@ bool Held(Action action) {
 }
 
 float CameraStickX(float stick, bool locked_on) {
-    return TypeB() && locked_on ? 0.0f : stick;
+    // Locked on, the lock-on frames the camera (Type B's stick picks the target; the Modern camera's lets the framing be).
+    return locked_on && (TypeB() || ModernCamera()) ? 0.0f : stick;
 }
 
 bool Flick(float x, bool &armed) {

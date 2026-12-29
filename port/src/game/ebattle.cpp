@@ -35,6 +35,7 @@
 #include "gameutil.hpp"
 #include "input/controls.hpp"
 #include "input/mouse_look.hpp"
+#include "input/movement_feel.hpp"
 #include "input/stick_camera.hpp"
 #include "item/hooks.hpp"
 #include "mainselect.hpp"
@@ -1418,7 +1419,9 @@ void EdMoveChara() {
         }
 
         if (move_x != 0.0f || move_z != 0.0f) {
-            chara->SetRotation(0.0f, AngleInterpolate(rot[1], atan2f(move_x, move_z), 0.2f, INTERPOLATE_STEP), 0.0f);
+            // The Modern camera's walk turns with an ease out (input/movement_feel); the PS2's in even steps.
+            const float heading = atan2f(move_x, move_z);
+            chara->SetRotation(0.0f, ModernMovement() ? TurnStep(rot[1], heading) : AngleInterpolate(rot[1], heading, 0.2f, INTERPOLATE_STEP), 0.0f);
         }
     } else if (interior != 0) {
         if (lx == 0.0f) {

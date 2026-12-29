@@ -474,8 +474,15 @@ Each key-down of a toggle's key counts once, however briefly it is held.
   rate (`mouse_camera_return`), as after the mouse. The stick up looks up, in the first-person views too, where the PS2's looked down
   (Invert Stick Y flips it; the gyro's up and down follow the stick's; a setting saved before the Camera row, with Invert Stick Y or
   Invert Gyro Y on, has them turned off once, keeping the way round its player chose). The camera stays where the player puts it: the PS2's swing behind a walking character from the left stick
-  comes back with Camera Auto-Turn, and waits, as the PS2's did, for the right stick to rest. R1 and L1, L2, the recentring buttons,
-  lock-on, the first-person views' speed and the Georama editor are the PS2's. Original: the PS2's camera. The gyro reaches the
+  comes back with Camera Auto-Turn, and waits, as the PS2's did, for the right stick to rest. Locked on, the camera eases round
+  towards behind the player as the target moves (`input/movement_feel`'s `LockOnFraming`: a tenth of the way a tick to the edge of
+  the turn it leaves alone, the PS2's range, which narrows with the target's distance, held to 20 degrees, the camera turned at once as
+  the mouse turns it), where the PS2's turned in eighths of a half turn; the right stick then leaves the camera to it (Type B's picks
+  the target). The walk feels as a modern game's too: a walking character turns towards the stick with an ease out (`TurnStep`: half
+  of what's left a tick, at most 20 degrees, the last 8 at once: 45 degrees in 4 ticks, 90 in 6, half a turn in 11, where the PS2's
+  dungeon turned 15 degrees a tick and snapped, 3, 6 and 12, and its town 0.2 radians a tick), and walks or runs by how far the stick is pushed in any direction
+  (the dungeon's PS2 walk ran by the axes' sum, so a diagonal ran sooner); speeds, collision, attacks' turns, lock-on's facing and
+  dodges are the PS2's. R1 and L1, L2, the recentring buttons, the first-person views' speed and the Georama editor are the PS2's. Original: the PS2's camera. The gyro reaches the
   camera as the stick (`input.gyro`), so in Modern it takes the curve too.
 - **First-person view.** R2's view, in a dungeon or outdoors in a town, reads
   only the left stick, so while it is on, the right stick and the gyro drive the left stick whenever
