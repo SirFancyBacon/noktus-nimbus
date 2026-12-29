@@ -46,6 +46,7 @@
 #include "effect.hpp"
 #include "fishing.hpp"
 #include "fishing/host.hpp"
+#include "foot_ik.hpp"
 #include "frame.hpp"
 #include "framevu1.hpp"
 #include "gamemode.hpp"
@@ -1483,6 +1484,54 @@ void KeepNearVillagers(CCamera *camera, CCharacter *player) {
 
 void EdSetVillagerNextPos(CNPCharacter *villager, VILLAGER_INFO *info, CEditGround *ground);
 
+// How far round a villager the terrain is gathered for its feet (game/foot_ik): its ankles stand up to about 2 from its middle.
+constexpr float kVillagerFeetReach = 4.0f;
+
+// The collision polygons under a villager, as EdMoveVillager's height pass gathers them: the editable grid's (or, on Muska Lacka's
+// sculpted terrain, the fixed ground model's, `terrain_reach` round it), the map part it stands on, and the grid's again where those give
+// none.
+int GatherVillagerGround(CEditGround *ground, float *position, bool use_terrain, CCPoly *polys, float terrain_reach) {
+    int count = 0;
+    if (!use_terrain) {
+        count = ground->PickUpEditAreaPoly(polys, position[0], position[1], position[2]);
+    }
+    CMapParts *parts = ground->GetParts(position[0], position[1], position[2]);
+
+    if (parts != nullptr) {
+        CBoxVu0 box;
+        box.max[0] = position[0] + 20.0f;
+        box.min[0] = position[0] - 20.0f;
+        box.max[2] = position[2] + 20.0f;
+        box.min[2] = position[2] - 20.0f;
+        box.max[1] = 1000.0f;
+        box.min[1] = -1000.0f;
+        CFrame *frame = parts->GetCollisionFrame();
+
+        if (frame != nullptr) {
+            count += frame->PickUpNearPoly(polys + count, box);
+        }
+    }
+
+    if (use_terrain) {
+        CBoxVu0 box;
+        box.max[0] = position[0] + terrain_reach;
+        box.min[0] = position[0] - terrain_reach;
+        box.max[2] = position[2] + terrain_reach;
+        box.min[2] = position[2] - terrain_reach;
+        box.max[1] = 1000.0f;
+        box.min[1] = -1000.0f;
+        CFrame *terrain = ground->fixed_parts[0].GetCollisionFrame();
+        if (terrain != nullptr) {
+            count += terrain->PickUpNearPoly(polys + count, box);
+        }
+    }
+
+    if (count == 0) {
+        count = ground->PickUpEditAreaPoly(polys, position[0], position[1], position[2]);
+    }
+    return count;
+}
+
 } // namespace
 
 // Retail's EdMoveVillager, with a larger detail distance and the fixed ground model's collision
@@ -1563,44 +1612,7 @@ void EdMoveVillager(VILLAGER_INFO *villagers) {
                 EdVillager[i].FootSoundEnable(g_villager_retail_near[i]);
                 WorkBuffer->used = 0;
                 auto *polys = reinterpret_cast<CCPoly *>(WorkBuffer->Alloc(2000));
-                int   count = 0;
-                if (!use_terrain) {
-                    count = ground->PickUpEditAreaPoly(polys, position[0], position[1], position[2]);
-                }
-                CMapParts *parts = ground->GetParts(position[0], position[1], position[2]);
-
-                if (parts != nullptr) {
-                    CBoxVu0 box;
-                    box.max[0] = position[0] + 20.0f;
-                    box.min[0] = position[0] - 20.0f;
-                    box.max[2] = position[2] + 20.0f;
-                    box.min[2] = position[2] - 20.0f;
-                    box.max[1] = 1000.0f;
-                    box.min[1] = -1000.0f;
-                    CFrame *frame = parts->GetCollisionFrame();
-
-                    if (frame != nullptr) {
-                        count += frame->PickUpNearPoly(polys + count, box);
-                    }
-                }
-
-                if (use_terrain) {
-                    CBoxVu0 box;
-                    box.max[0] = position[0] + 1.0f;
-                    box.min[0] = position[0] - 1.0f;
-                    box.max[2] = position[2] + 1.0f;
-                    box.min[2] = position[2] - 1.0f;
-                    box.max[1] = 1000.0f;
-                    box.min[1] = -1000.0f;
-                    CFrame *terrain = ground->fixed_parts[0].GetCollisionFrame();
-                    if (terrain != nullptr) {
-                        count += terrain->PickUpNearPoly(polys + count, box);
-                    }
-                }
-
-                if (count == 0) {
-                    count = ground->PickUpEditAreaPoly(polys, position[0], position[1], position[2]);
-                }
+                int   count = GatherVillagerGround(ground, position, use_terrain, polys, 1.0f);
 
                 if (count > 0) {
                     CCPoly poly{};
@@ -1617,7 +1629,24 @@ void EdMoveVillager(VILLAGER_INFO *villagers) {
                     position[1] = SmoothVillagerGroundHeight(i, ground->map_no, altitude);
                 }
                 EdVillager[i].SetPosition(position);
+                // Port: the ground under it, for its feet (game/foot_ik, Physics: Enhanced): the same polygons, or on the terrain
+                // gathered again wider, as its feet stand round it.
+                if (platform::ConfigGet().enhanced_cloth) {
+                    if (use_terrain) {
+                        count = GatherVillagerGround(ground, position, true, polys, kVillagerFeetReach);
+                    }
+                    foot_ik::SetGround(&EdVillager[i], polys, count, 0, count > 0, EdVillager[i].pos);
+                }
             }
+        } else if (platform::ConfigGet().enhanced_cloth && EdVillager[i].CheckDraw() && EdVillager[i].frame != nullptr) {
+            // Port: a villager standing in its place has the ground under it gathered as a walking one's is, for its feet (game/foot_ik);
+            // on Muska Lacka's sculpted terrain, the fixed ground model's, which a standing villager's placed height already sits on.
+            sceVu0FVECTOR position;
+            sceVu0CopyVector(position, EdVillager[i].pos);
+            WorkBuffer->used = 0;
+            auto *polys = reinterpret_cast<CCPoly *>(WorkBuffer->Alloc(2000));
+            int   count = GatherVillagerGround(ground, position, ground->map_no == TOWN_MUSKA_LACKA, polys, kVillagerFeetReach);
+            foot_ik::SetGround(&EdVillager[i], polys, count, 0, count > 0, EdVillager[i].pos);
         }
     }
 }
@@ -1646,6 +1675,9 @@ void EdMoveVillagerSubMap(VILLAGER_INFO *villagers) {
         if (villager.villager_id < 0) {
             villager.near_camera = true;
         }
+
+        // Port: a sub map's villagers keep their pose (game/foot_ik): no ground the slot's main-map villager left.
+        foot_ik::ClearGround(&villager);
 
         villager.Step();
         villager.ShadowStep();

@@ -277,7 +277,7 @@ int DungeonTownMap(int dungeon) {
 
 void DunMoveChara() {
     // Port: the feet are planted only on the floor this tick's walk gathers (game/foot_ik).
-    foot_ik::ClearGround();
+    foot_ik::ClearGround(&CharaMain);
     // Where the camera looks relative to what it follows, before the floor's own offset is added.
     static sceVu0FVECTOR reference = {0.0f, 7.5f, 0.0f, 0.0f};
     sceVu0FVECTOR        pos;

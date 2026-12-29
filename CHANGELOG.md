@@ -10,8 +10,9 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Added
 
-- With Physics on Enhanced, your character's feet stand on slopes and stairs: each foot is set on the ground under it, the knee bending
-  to suit, and the body lowered to the lower foot. Original keeps the PS2's straight legs.
+- With Physics on Enhanced, your character's feet stand on slopes and stairs, and so do the villagers' in town: each foot is set on the
+  ground under it, the knee bending to suit and the sole tilting to the slope, the body lowered to the lower foot, and a stepping foot
+  keeps its stride. Original keeps the PS2's straight legs.
 - With the Modern camera, lock-on keeps the camera smoothly behind you facing the target (the right stick leaves it be), and your
   character turns smoothly as you walk and runs by how far you push the stick in any direction, rather than sooner on the diagonals.
   Original keeps the PS2's.

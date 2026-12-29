@@ -781,22 +781,33 @@ to Enhanced once, saved with the marker `video.cloth_enhanced_once`; Original ch
 ### Feet on the ground
 
 Enhanced also plants feet (`game/foot_ik`): a character standing or walking on a slope or a stair has each foot raised or lowered to the
-ground under it, its knee bent to suit, and the body lowered to the lower foot (never raised). The character's place and collision stay the
-walk's: the walk hands over the collision polygons it gathered that tick (the dungeon's `DunMoveChara`, the town's and the interiors'
-`EdMoveChara`), and only once it has landed, so a fall or a jump leaves the legs as the motion has them. The ground counts while the
-character stays within 4 of where its walk gathered it: standing through a menu or a talk keeps the feet planted, and a character moved
-further without its walk (a door's jump, an event's walk) eases back to the motion. As `SetMotionEX` poses the model, before the skin's
-bones are made from it, each ankle's ground is looked for from 6 over the character's feet down 14, on the highest polygon there no steeper
-than 60 degrees (a foot over a drop finds none, and planting eases out), the lift held to 4 either way and eased in over 8 ticks. The body
-is lowered by moving the skeleton's top joint, the one the legs hang from, down in the world, so whatever hangs from a joint (the weapon, a
-held item, the fishing rod, the cloth) comes down with it (a model whose legs hang from no one joint above them isn't lowered); then the
-thigh and shin are turned by two-bone IK in the plane the leg already bends in (forward, the way the character faces, for a leg near
-straight), the foot keeping the motion's facing. The joints it changes are put back as the motion left them before the next pose, so a
-joint the motion doesn't key never moves twice; the shadow model takes the same joints by name. What reads the joints reads the pose as
-drawn: on a slope a weapon's hits come at most 4 lower, as the weapon is drawn; on flat ground nothing changes. The legs are found by name
-(`l_upleg`, `l_leg`, `l_foot` and the `r_` ones) or as Softimage chains (`jntN_1` over `jntN_2` over `effN`), the two nearest the root, in
-the model's own order, found again when the model is loaded anew; the log says which it took each time (`foot_ik: legs ...`). Today only
-the party's character has its ground handed over; villagers and monsters keep their pose.
+ground under it, its knee bent to suit, its sole tilted to the slope while it stands on it, and the body lowered to the lower foot (never
+raised). The character's place and collision stay the walk's: the walk hands over the collision polygons it gathered that tick for that
+character (the party's in the dungeon's `DunMoveChara`, the town's and the interiors' `EdMoveChara`, each villager drawn near in the town's
+`EdMoveVillager`, after it's posed, so its feet take the last tick's ground, gathered as its height pass gathers them, the terrain wider
+round one on Muska Lacka's sculpted ground), and for the party only once it has landed, so a fall leaves the legs as the motion has them.
+The ground counts while the character stays within 4 of where it was gathered: standing through a menu or a talk keeps the feet planted,
+and a character moved further without its walk (a door's jump, an event's walk) eases back to the motion. As `SetMotionEX` poses the model,
+before the skin's bones are made from it, each ankle's ground is looked for on the highest polygon no steeper than 60 degrees from a little
+under a leg's length over the feet down a little over two (a foot over a drop finds none, and planting eases out), and the whole eases in
+over 8 ticks. Each foot is lifted to its ground with the motion's swing kept over it: a foot whose ankle is near the height it stands
+planted at (the lowest the motions have put it, creeping back up a little each tick so one low pose doesn't stay it) is planted, one raised
+a fifth of a leg over that is in the air, as Havok's foot IK reads its planted and raised heights. A planted foot follows its ground
+closely, faster rising than settling so it never sinks into a step, and tilts to the slope, the tilt easing out with the rest when its
+ground is lost (12 degrees at the most, 15 for a child: the walk takes stairs as ramps, their treads flat); one in the air follows more
+loosely, so a step's edge passing under it doesn't jerk it. The body is lowered by moving the skeleton's top joint, the one both legs hang
+from, down in the world, so whatever hangs from a joint (the weapon, a held item, the fishing rod, the cloth) comes down with it (a model
+whose legs hang from no one joint above them isn't lowered); then the thigh and shin are turned by two-bone IK in the plane the leg already
+bends in (forward, the way the character faces, for a leg near straight), folded no tighter than the body allows (or than the motion
+already folds it, a kneel or a crouch), the foot keeping the motion's facing. The joints it changes are put back as the motion left them
+before the next pose, so a joint the motion doesn't key never moves twice; the shadow model takes the same joints by name. What reads the
+joints reads the pose as drawn: on a slope a weapon's hits come lower, as the weapon is drawn; on flat ground nothing changes. Four bodies
+(adult male, adult female, child male, child female, the owner's) set how far a foot reaches, how fast it follows, how far a knee folds and
+a foot tilts, in the leg's own length, so a child's reach is a child's; a model is taken as a child's by its leg (under 5), and male and
+female share their numbers until play says otherwise. The legs are found by name (`l_upleg`, `l_leg`, `l_foot` and the `r_` ones: Ruby,
+Osmond, the villagers) or as Softimage chains (`jntN_1` over `jntN_2` over `effN`: Toan, Xiao, Goro, Ungaga), the two nearest the root, in
+the model's own order, found again when the model is loaded anew; the log says which it took, the leg's length and whether it's a child's.
+The town's sub maps' and the interiors' villagers, and monsters, keep their pose for now.
 
 ---
 

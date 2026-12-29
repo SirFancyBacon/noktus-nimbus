@@ -1340,7 +1340,7 @@ void EdMoveChara() {
     static sceVu0FVECTOR reference = {0.0f, 0.0f, 0.0f, 0.0f};
 
     // Port: the feet are planted only on the ground this tick's walk gathers (game/foot_ik).
-    foot_ik::ClearGround();
+    foot_ik::ClearGround(EdMoveCharaInfo.chara);
     EdMoveCharaInfo.event_no = -1;
     EdMoveCharaInfo.system_event_no = -1;
     float          time = EdMoveCharaInfo.time;

@@ -1,7 +1,9 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <numbers>
 
 #include "game/foot_ik.hpp"
 #include "game/frame.hpp"
@@ -29,7 +31,7 @@ TEST(FootIk, AKneeBendsToLiftTheFootKeepingTheBones) {
     const Vec3 ankle = {0.0f, 0.4f, 0.0f};
     const Vec3 target = {0.0f, 2.4f, 0.0f};
     Vec3       out{};
-    ASSERT_TRUE(SolveKnee(hip, knee, ankle, target, kForward, out));
+    ASSERT_TRUE(SolveKnee(hip, knee, ankle, target, kForward, 0.0f, out));
     EXPECT_NEAR(Distance(out, hip), Distance(knee, hip), 1e-3f);
     EXPECT_NEAR(Distance(out, target), Distance(ankle, knee), 1e-3f);
     EXPECT_GT(out[2], knee[2]);       // further forward: the knee bends the way it already bent
@@ -42,7 +44,7 @@ TEST(FootIk, ATargetOutOfReachStraightensTheLeg) {
     const Vec3 knee = {0.0f, 4.6f, 0.5f};
     const Vec3 ankle = {0.0f, 0.4f, 0.0f};
     Vec3       out{};
-    ASSERT_TRUE(SolveKnee(hip, knee, ankle, {0.0f, -10.0f, 0.0f}, kForward, out));
+    ASSERT_TRUE(SolveKnee(hip, knee, ankle, {0.0f, -10.0f, 0.0f}, kForward, 0.0f, out));
     EXPECT_NEAR(Distance(out, hip), Distance(knee, hip), 1e-3f);
     EXPECT_LT(std::abs(out[2]), 0.2f);
 }
@@ -55,7 +57,7 @@ TEST(FootIk, AStraightLegBendsItsKneeForward) {
     const Vec3 ankle = {0.0f, 0.0f, 0.0f};
     const Vec3 target = {0.0f, 2.0f, 0.0f};
     Vec3       out{};
-    ASSERT_TRUE(SolveKnee(hip, knee, ankle, target, kForward, out));
+    ASSERT_TRUE(SolveKnee(hip, knee, ankle, target, kForward, 0.0f, out));
     EXPECT_NEAR(Distance(out, hip), Distance(knee, hip), 1e-3f);
     EXPECT_NEAR(Distance(out, target), Distance(ankle, knee), 1e-3f);
     EXPECT_GT(out[2], 1.0f);
@@ -65,7 +67,7 @@ TEST(FootIk, AStraightLegBendsItsKneeForward) {
 // A straight leg pointing the way the character faces has nowhere forward to bend: left as it is.
 TEST(FootIk, AStraightLegAlongForwardIsLeft) {
     Vec3 out{};
-    EXPECT_FALSE(SolveKnee({0.0f, 0.0f, 9.0f}, {0.0f, 0.0f, 4.5f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 1.0f}, {0.0f, 0.0f, -1.0f}, out));
+    EXPECT_FALSE(SolveKnee({0.0f, 0.0f, 9.0f}, {0.0f, 0.0f, 4.5f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 1.0f}, {0.0f, 0.0f, -1.0f}, 0.0f, out));
 }
 
 TEST(FootIk, TheBodyDropsToTheLowerFootNeverUp) {
@@ -131,6 +133,47 @@ TEST(FootIk, AModelWithoutChainsHasNoLegs) {
     }
     std::array<dc::game::CFrame *, 2> thighs{};
     EXPECT_FALSE(FindLegs(&body.frames[0], thighs));
+}
+
+// A knee folds no tighter than its limit: a foot lifted beyond what the limit lets the leg reach goes only as high as it allows.
+TEST(FootIk, AKneeFoldsNoTighterThanItsLimit) {
+    const Vec3  hip = {0.0f, 9.0f, 0.0f};
+    const Vec3  knee = {0.0f, 4.6f, 0.5f};
+    const Vec3  ankle = {0.0f, 0.4f, 0.0f};
+    const Vec3  target = {0.0f, 7.0f, 0.0f}; // nearly at the hip
+    const float least = 60.0f * std::numbers::pi_v<float> / 180.0f;
+    Vec3        out{};
+    ASSERT_TRUE(SolveKnee(hip, knee, ankle, target, kForward, least, out));
+    const float upper = Distance(knee, hip);
+    const float lower = Distance(ankle, knee);
+    // The knee sits where a triangle with the limit's angle puts it: its distance from the hip is the thigh's, and the reach the limit's.
+    EXPECT_NEAR(Distance(out, hip), upper, 1e-3f);
+    const float reach = std::sqrt(upper * upper + lower * lower - 2.0f * upper * lower * std::cos(least));
+    const Vec3  along = {0.0f, -1.0f, 0.0f};
+    const Vec3  ankle_out = {hip[0] + along[0] * reach, hip[1] + along[1] * reach, hip[2] + along[2] * reach};
+    EXPECT_NEAR(Distance(out, ankle_out), lower, 1e-2f);
+}
+
+// A foot near where it stands planted is on the ground; one raised past the raised height is in the air; between, in a line.
+TEST(FootIk, AFootIsPlantedByItsAnklesHeight) {
+    EXPECT_FLOAT_EQ(Stance(0.5f, 0.5f, 2.0f), 1.0f);
+    EXPECT_FLOAT_EQ(Stance(0.2f, 0.5f, 2.0f), 1.0f);
+    EXPECT_FLOAT_EQ(Stance(2.5f, 0.5f, 2.0f), 0.0f);
+    EXPECT_FLOAT_EQ(Stance(1.25f, 0.5f, 2.0f), 0.5f);
+}
+
+// A knee the motion already folds tighter than the limit (a kneel) stays as folded: the limit never opens it.
+TEST(FootIk, AKneeFoldedTighterThanTheLimitStaysFolded) {
+    const Vec3  hip = {0.0f, 5.0f, 0.0f};
+    const Vec3  knee = {0.0f, 5.0f, 4.5f};   // the thigh forward
+    const Vec3  ankle = {0.0f, 4.0f, 0.5f};  // the shin folded back under it, about 14 degrees between them
+    const Vec3  target = {0.0f, 3.8f, 0.5f}; // lowered a little: less folded than now, more than the limit
+    const float least = 35.0f * std::numbers::pi_v<float> / 180.0f;
+    Vec3        out{};
+    ASSERT_TRUE(SolveKnee(hip, knee, ankle, target, kForward, least, out));
+    // The ankle reaches its target: the reach wasn't held open to the limit's.
+    const Vec3 shin = {target[0] - out[0], target[1] - out[1], target[2] - out[2]};
+    EXPECT_NEAR(std::hypot(shin[0], shin[1], shin[2]), Distance(ankle, knee), 2e-2f);
 }
 
 } // namespace dc::test
