@@ -703,10 +703,10 @@ void TurnParts(KeptList &kept, const std::array<CFrame *, kLegParts> &parts, int
 
 // The joints the body is lowered by, moved down in the world so all that hangs from them (the weapon, a held item, the cloth, a monster's
 // own parts) comes down with them: the skeleton's top joint, the one both legs hang from. Only that one: a skinned mesh beside it (the
-// party's "skin") follows its bones already. A monster whose legs hang from the model's own root, its parts each keyed there, is lowered
-// by all the root's joints. None where the legs don't hang from one top joint, or some part of a leg wouldn't come down with the rest
-// (each foot then reaching its own ground).
-void LoweredJoints(const CCharacter &character, const Rig &rig, bool creature, std::vector<CFrame *> &lowered) {
+// party's "skin") follows its bones already. A model whose legs hang from its own root, its parts each keyed there (most villagers', many
+// monsters'), is lowered by all the root's joints but a mesh there. None where the legs don't hang from one top joint, or some part of a
+// leg wouldn't come down with the rest (each foot then reaching its own ground).
+void LoweredJoints(const CCharacter &character, const Rig &rig, std::vector<CFrame *> &lowered) {
     lowered.clear();
     const auto top_of = [&](CFrame *joint) {
         while (joint != nullptr && joint->parent != character.frame) {
@@ -716,14 +716,13 @@ void LoweredJoints(const CCharacter &character, const Rig &rig, bool creature, s
     };
     const auto legs = std::span(rig.legs).first(rig.count);
     if (std::ranges::all_of(legs, [&](const Leg &leg) { return leg.thigh->parent == character.frame; })) {
-        if (creature) {
-            for (CFrame *joint = character.frame->child; joint != nullptr; joint = joint->brother) {
-                // Not a mesh at the root itself: there a skin (Dran's), which follows its bones already. (By its mesh, not by its being skinned,
-                // which the game knows only once it's drawn: no other root-hung rig in the game's data has a mesh at its root.)
-                const auto *mesh = dynamic_cast<const CFrameVu1 *>(joint);
-                if (mesh == nullptr || mesh->visual == nullptr) {
-                    lowered.push_back(joint);
-                }
+        for (CFrame *joint = character.frame->child; joint != nullptr; joint = joint->brother) {
+            // Not a mesh at the root itself: there a skin (Dran's, a villager's "skin", "body" or "objN"), which follows its bones already.
+            // By its mesh, not by its being skinned, which the game knows only once it's drawn: in the game's data every model whose legs
+            // hang from its root has one skin there or no mesh there at all, its parts' meshes under their joints.
+            const auto *mesh = dynamic_cast<const CFrameVu1 *>(joint);
+            if (mesh == nullptr || mesh->visual == nullptr) {
+                lowered.push_back(joint);
             }
         }
         return;
@@ -778,7 +777,7 @@ void LookForLegs(const CCharacter &character, State &state) {
     }
     std::vector<CFrame *> lowered;
     if (rig.found) {
-        LoweredJoints(character, rig, state.creature, lowered);
+        LoweredJoints(character, rig, lowered);
     }
     const std::string lowered_by = lowered.empty()       ? std::string("nothing")
                                    : lowered.size() == 1 ? std::string(Name(lowered[0]))
@@ -903,7 +902,7 @@ void Plant(CCharacter &character, State &state) {
     // turning about the hips; the character's own place stays the walk's.
     KeptList                    &kept = KeptOn()[state.frame];
     static std::vector<CFrame *> lowered;
-    LoweredJoints(character, state.rig, state.creature, lowered);
+    LoweredJoints(character, state.rig, lowered);
     bool pitched = false;
     if (!lowered.empty() && count == 2) {
         const float drop = BodyDrop(state.lift[0] * state.weight, state.lift[1] * state.weight, most);

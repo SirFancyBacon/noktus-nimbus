@@ -39,6 +39,7 @@
 #include "effectmacro.hpp"
 #include "firelight.hpp"
 #include "fireomni.hpp"
+#include "foot_ik.hpp"
 #include "frame.hpp"
 #include "framevu1.hpp"
 #include "gamemode.hpp"
@@ -54,6 +55,7 @@
 #include "mglib.hpp"
 #include "npcharacter.hpp"
 #include "objanime.hpp"
+#include "platform/config.hpp"
 #include "platform/input.hpp"
 #include "rect.hpp"
 #include "render/passes.hpp"
@@ -116,6 +118,7 @@ void MoveCharacter();
 void MoveCamera(CCameraFollow *camera);
 int  GetDoorPos(int door_no, float *position, float *rotation, int *door_sound, int *motion);
 void VillagerCollision();
+void GroundVillagers();
 int  LoadTexture();
 void LoadChara();
 void LoadData();
@@ -617,6 +620,7 @@ int EditInLoop() {
             }
 
             EdSetCharaCursor(1);
+            GroundVillagers(); // Port: their feet on the floor (game/foot_ik).
 
             for (CNPCharacter &villager : EdVillager) {
                 villager.Step();
@@ -670,6 +674,7 @@ int EditInLoop() {
             }
 
             VillagerCollision();
+            GroundVillagers(); // Port: their feet on the floor (game/foot_ik).
             EdEventNPCStep();
             EdIn_goto_return_menu = 0;
             break;
@@ -1600,6 +1605,37 @@ void VillagerCollision() {
                 EdIn_Chara->SetPosition(position);
             }
         }
+    }
+}
+
+// How far round a villager the floor is gathered for its feet: its ankles stand up to about 2 from its middle.
+constexpr float kVillagerFeetReach = 4.0f;
+
+// Port: each villager drawn, the interior's collision round it for its feet (game/foot_ik, Physics: Enhanced), gathered as
+// VillagerCollision gathers it, wider round its feet: the floor, or what it stands on (a seated villager's feet find the floor or the
+// chair under them, and its planted height settles to its pose). Given in the walk and in events before the villagers are posed; a talk
+// or a door keeps the last, as the character stays where it was.
+void GroundVillagers() {
+    if (!platform::ConfigGet().enhanced_cloth) {
+        return;
+    }
+    for (CNPCharacter &villager : EdVillager) {
+        if (villager.CheckDraw() == 0) {
+            continue;
+        }
+        sceVu0FVECTOR position;
+        villager.GetPosition(position);
+        WorkBuffer->used = 0;
+        auto   *polys = reinterpret_cast<CCPoly *>(WorkBuffer->Alloc(2000));
+        CBoxVu0 box;
+        box.max[0] = position[0] + kVillagerFeetReach;
+        box.min[0] = position[0] - kVillagerFeetReach;
+        box.max[2] = position[2] + kVillagerFeetReach;
+        box.min[2] = position[2] - kVillagerFeetReach;
+        box.max[1] = 1000.0f;
+        box.min[1] = -1000.0f;
+        const int count = GetCollision(polys, &box);
+        foot_ik::SetGround(&villager, polys, count, 0, count > 0, position);
     }
 }
 

@@ -12,6 +12,7 @@
 #include "character.hpp"
 #include "collision.hpp"
 #include "enemies/species.hpp"
+#include "framevu1.hpp"
 #include "game/foot_ik.hpp"
 #include "game/frame.hpp"
 #include "platform/config.hpp"
@@ -640,6 +641,37 @@ TEST(FootIk, NamedLegsCarryTheirHocksWithTheShin) {
     Forget(&monster);
     monster.frame = nullptr;
     dc::world::legs::LoadText("{}", nullptr);
+}
+
+// A villager's rig is flat too, its parts each keyed under the root: its body comes down with the lower foot as a monster's does.
+TEST(FootIk, APersonsFlatRigIsLoweredByItsRootsJoints) {
+    EnhancedScope       enhanced;
+    FlatRig             rig;
+    dc::game::CFrameVu1 skin;
+    skin.Initialize();
+    std::strcpy(skin.name, "skin");
+    skin.SetParent(&rig.Root());
+    int mesh = 0; // a stand-in for its mesh, which planting only asks is there
+    skin.visual = reinterpret_cast<dc::game::CVisualVu1 *>(&mesh);
+    dc::game::CCharacter villager;
+    villager.frame = &rig.Root();
+    villager.SetPosition(0.0f, 0.0f, 0.0f);
+    villager.SetRotation(0.0f, 0.0f, 0.0f);
+    std::vector<dc::game::CCPoly> ground;
+    Square(ground, 0.5f, 1.5f, -2.0f, 2.0f, -1.0f); // under the left foot, a step down
+    Square(ground, -1.5f, -0.5f, -2.0f, 2.0f, 0.0f);
+    const float standing[3] = {0.0f, 0.0f, 0.0f};
+    for (int tick = 0; tick < 60; ++tick) {
+        SetGround(&villager, ground.data(), static_cast<int>(ground.size()), 0, true, standing);
+        const ScopedPose posing(&villager, villager.frame, false);
+        Apply(villager.frame);
+    }
+    EXPECT_NEAR(At(*rig.body)[1], 7.0f, 0.05f);
+    EXPECT_NEAR(At(*rig.foot[1])[1], 0.6f, 0.05f);
+    // Its skin, a mesh at the root, isn't moved: it follows its bones already.
+    EXPECT_NEAR(At(skin)[1], 0.0f, 1e-4f);
+    Forget(&villager);
+    villager.frame = nullptr;
 }
 
 } // namespace dc::test
