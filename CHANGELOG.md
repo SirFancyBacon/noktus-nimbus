@@ -117,6 +117,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Changed
 
+- The game reacts to the pad, the keyboard and the mouse a tick sooner (about 16 ms at the default 60 ticks a second): it reads
+  them right after they are polled, where the PS2 read them a tick late.
 - The launcher's Mods page also shows what went wrong with packs while the game ran (a script's errors, a hook's refusals), written as
   the game closes; before, only what the game found as it started.
 - Mods: a pack's model now replaces only the parts of the game's model it names; the rest stay the game's own. A model that left a

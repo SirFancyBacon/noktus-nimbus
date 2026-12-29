@@ -1331,12 +1331,15 @@ int RunGame([[maybe_unused]] int argc, [[maybe_unused]] char **argv) {
             }
 
             GiveOnArrival();
-            InputSetLookOnLeftStick((mode == GAME_MODE_DUNGEON && gameTask == GAME_TASK_EYE_CAMERA) ||
-                                    (mode == GAME_MODE_EDIT && viewMode != 0 && EdInteriorFlag == 0));
-            GamePad.UpDate();
+            // The tick's rumble goes out with the tick, before the frame's end waits for the next.
             GamePad.VibrationEnable(ConfigWords()[kConfigVibrationOff] == 0);
             GamePad.Step();
             MGEndFrame();
+            // The pad read right after the end of the frame polled the input (as it waits for the next tick), so the next tick's
+            // ModeLoop acts on what was pressed just before it: read before MGEndFrame, the input waited a whole tick more.
+            InputSetLookOnLeftStick((mode == GAME_MODE_DUNGEON && gameTask == GAME_TASK_EYE_CAMERA) ||
+                                    (mode == GAME_MODE_EDIT && viewMode != 0 && EdInteriorFlag == 0));
+            GamePad.UpDate();
             ++g_frames;
             PresenceTick();
 

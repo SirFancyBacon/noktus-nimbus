@@ -395,7 +395,9 @@ stick, so with Gyro on Always a quick turn of the pad changes target too while l
 is held). A middle click, which also resets the zoom, isn't a lock-on. Triangle, Select, Start and the d-pad are the PS2's. Menus and messages read the PS2's
 buttons in both: confirm is Cross and cancel Circle. The keyboard's keys press the pad's buttons, so in Type B the attack is R1's
 key. Each action is read in the same tick as the pad, R3's press and the flick found on the read itself (`controls::Tick` in
-`CGamePad::UpDate`): nothing waits a frame.
+`CGamePad::UpDate`): nothing waits a frame. The pad itself is read (`GamePad.UpDate`, `app/gameloop.cpp`) right after the frame's
+end has polled the input while waiting for the next tick, so a tick acts on what was pressed just before it; the PS2's order read
+it before the frame's end, and the input waited a whole tick more.
 
 The pad's buttons are the DualShock 2's, whichever gamepad SDL reports
 (`platform/gamepad_map.hpp`). Back/View is Select on every pad but the
@@ -660,7 +662,7 @@ needs a later line that releases it:
 525
 ```
 
-reaches the title menu at frame 560.
+is at the title menu by frame 560.
 
 ### Test hooks
 
