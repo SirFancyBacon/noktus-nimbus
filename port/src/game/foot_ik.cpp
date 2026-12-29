@@ -1130,24 +1130,43 @@ bool SolveKnee(const Vec3 &hip, const Vec3 &knee, const Vec3 &ankle, const Vec3 
     const float least_reach = std::sqrt(std::max(upper * upper + lower * lower - 2.0f * upper * lower * std::cos(least), 0.0f));
     reach = std::clamp(reach, std::max(std::abs(upper - lower), least_reach) + 1e-3f, upper + lower - 1e-3f);
     const Vec3 along = Scale(to_target, 1.0f / Length(to_target));
-    // The plane the leg bends in now, and the side the knee is on; a leg near straight (bent less than about 2 degrees) has no plane to
-    // speak of, so its knee goes forward, as a knee bends.
+    // The plane the leg bends in now, the knee turning the same way about it however far the target swings the line from the hip (a foot
+    // ahead lifted onto a step swings it past the knee: the knee stays in front rather than flipping behind). A leg near straight has no
+    // plane to speak of, so its knee goes forward, as a knee bends; the two are eased into each other as the leg comes off straight (bent
+    // about 4 to 8 degrees at the knee), so a knee bent forward crossing that doesn't jump.
     const Vec3  hip_to_ankle = Sub(ankle, hip);
     const Vec3  bend = Cross(hip_to_ankle, Sub(knee, hip));
-    const float bend_length = Length(bend);
+    const float straight = 0.035f * Length(hip_to_ankle) * upper;
+    float       plane_share = straight > 0.0f ? std::clamp(Length(bend) / straight - 1.0f, 0.0f, 1.0f) : 1.0f;
     Vec3        out{};
-    if (bend_length > 0.035f * Length(hip_to_ankle) * upper) {
-        out = Cross(Scale(bend, 1.0f / bend_length), along);
-        if (Dot(out, Sub(knee, hip)) < 0.0f) {
-            out = Scale(out, -1.0f);
+    if (plane_share > 0.0f) {
+        const Vec3  side = Cross(bend, along);
+        const float side_length = Length(side);
+        if (side_length > 1e-6f) {
+            out = Scale(side, 1.0f / side_length);
+        } else {
+            plane_share = 0.0f;
         }
-    } else {
-        out = Sub(forward, Scale(along, Dot(forward, along)));
-        const float out_length = Length(out);
-        if (!(out_length > 1e-4f)) {
-            return false;
+    }
+    if (plane_share < 1.0f) {
+        const Vec3  ahead = Sub(forward, Scale(along, Dot(forward, along)));
+        const float ahead_length = Length(ahead);
+        if (!(ahead_length > 1e-4f)) {
+            if (!(plane_share > 0.0f)) {
+                return false;
+            }
+        } else {
+            // Eased towards forward as far as the knee's side already points forward or across (fully for one bent forward or not at all),
+            // not at all for one bent straight back (a creature's elbow, standing for a knee: forward is the wrong way for it), so a side
+            // passing across turns smoothly.
+            const Vec3  unit_ahead = Scale(ahead, 1.0f / ahead_length);
+            const float towards = plane_share > 0.0f ? std::max(1.0f + Dot(out, unit_ahead), 0.0f) : 1.0f;
+            const Vec3  mixed = Add(Scale(out, plane_share), Scale(unit_ahead, (1.0f - plane_share) * std::min(towards, 1.0f)));
+            const float mixed_length = Length(mixed);
+            if (mixed_length > 1e-4f) {
+                out = Scale(mixed, 1.0f / mixed_length);
+            }
         }
-        out = Scale(out, 1.0f / out_length);
     }
     const float a = (upper * upper - lower * lower + reach * reach) / (2.0f * reach);
     const float h = std::sqrt(std::max(upper * upper - a * a, 0.0f));

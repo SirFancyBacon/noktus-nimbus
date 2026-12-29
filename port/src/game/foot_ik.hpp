@@ -96,9 +96,10 @@ void Restart(const CCharacter *character);
 
 /**
  * The knee of a two-bone leg whose ankle moves to `target`: the bones keep their lengths, the knee bending in the plane the leg bends in
- * now and to the side it bends to, or towards `forward` (the way the character faces) where the leg is near straight, and folded no
- * tighter than `least_knee` (radians between the bones), so a target too near is reached as far as the knee allows. False, leaving
- * `knee_out` as it was, where a bone has no length or a straight leg points along `forward`.
+ * now and turning the same way about it, however far the target swings the line from the hip, or towards `forward` (the way the character
+ * faces) where the leg is near straight, the two eased into each other as it comes off straight (a knee bent back keeps its own plane);
+ * folded no tighter than `least_knee` (radians between the bones), so a target too near is reached as far as the knee allows. False,
+ * leaving `knee_out` as it was, where a bone has no length or a straight leg points along `forward`.
  */
 bool SolveKnee(const Vec3 &hip, const Vec3 &knee, const Vec3 &ankle, const Vec3 &target, const Vec3 &forward, float least_knee,
                Vec3 &knee_out);

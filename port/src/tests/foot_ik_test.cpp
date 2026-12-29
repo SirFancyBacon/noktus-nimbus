@@ -76,6 +76,72 @@ TEST(FootIk, AStraightLegBendsItsKneeForward) {
     EXPECT_NEAR(out[0], 0.0f, 1e-3f);
 }
 
+// A foot ahead of the hip, its knee bent a little forward and out, lifted onto a step as it lands (walking up stairs): the line from the hip
+// to the step swings forward past the knee, and the knee stays in front of it, still a little out, rather than flipping behind.
+TEST(FootIk, AFootAheadLiftedOntoAStepKeepsItsKneeInFront) {
+    const float leg = 2.0f * 3.25f * std::sin(86.0f * std::numbers::pi_v<float> / 180.0f); // bent 8 degrees at the knee
+    const Vec3  hip = {0.0f, 6.5f, 0.0f};
+    const Vec3  ankle = {0.0f, 6.5f - std::sqrt(leg * leg - 1.9f * 1.9f), 1.9f};
+    const Vec3  line = {0.0f, (ankle[1] - hip[1]) / leg, 1.9f / leg};
+    const Vec3  in_front = {0.0f, line[2], -line[1]}; // across the line, forward
+    const float offset = 3.25f * std::cos(86.0f * std::numbers::pi_v<float> / 180.0f);
+    const float out_share = std::sin(20.0f * std::numbers::pi_v<float> / 180.0f);
+    const float front_share = std::cos(20.0f * std::numbers::pi_v<float> / 180.0f);
+    const Vec3  knee = {offset * out_share, (hip[1] + ankle[1]) / 2.0f + offset * front_share * in_front[1],
+                        ankle[2] / 2.0f + offset * front_share * in_front[2]};
+    const Vec3  target = {ankle[0], ankle[1] + 1.4f, ankle[2]};
+    Vec3        out{};
+    ASSERT_TRUE(SolveKnee(hip, knee, ankle, target, kForward, 0.0f, out));
+    EXPECT_NEAR(Distance(out, hip), Distance(knee, hip), 1e-3f);
+    EXPECT_NEAR(Distance(out, target), Distance(ankle, knee), 1e-3f);
+    // In front of the line from the hip to the step, and still out to the side.
+    const float to_target = Distance(target, hip);
+    const Vec3  along = {(target[0] - hip[0]) / to_target, (target[1] - hip[1]) / to_target, (target[2] - hip[2]) / to_target};
+    const Vec3  ahead = {0.0f, -along[1] * along[2], 1.0f - along[2] * along[2]};
+    EXPECT_GT((out[1] - hip[1]) * ahead[1] + (out[2] - hip[2]) * ahead[2], 1.0f);
+    EXPECT_GT(out[0], 0.0f);
+}
+
+// A knee coming off straight eases from forward into its own plane: a hair either side of where it's taken as bent, it barely moves.
+TEST(FootIk, AKneeComingOffStraightDoesntJump) {
+    const Vec3 hip = {0.0f, 9.0f, 0.0f};
+    const Vec3 ankle = {0.0f, 0.0f, 0.0f};
+    const Vec3 target = {0.0f, 2.0f, 0.0f};
+    // Bent out to the side, where forward and the leg's own plane differ most, either side of the straight leg's limit.
+    const float limit = 0.035f * 4.5f; // the knee this far off the line: bent about 4 degrees, where the old solve jumped
+    Vec3        below{};
+    Vec3        above{};
+    ASSERT_TRUE(SolveKnee(hip, {limit * 0.99f, 4.5f, 0.0f}, ankle, target, kForward, 0.0f, below));
+    ASSERT_TRUE(SolveKnee(hip, {limit * 1.01f, 4.5f, 0.0f}, ankle, target, kForward, 0.0f, above));
+    EXPECT_LT(Distance(below, above), 0.1f);
+}
+
+// A knee coming off straight bent across, its side turning from a little forward to a little back: the knee turns smoothly, no snap.
+TEST(FootIk, AKneesSideTurningAcrossDoesntJump) {
+    const Vec3  hip = {0.0f, 9.0f, 0.0f};
+    const Vec3  ankle = {0.0f, 0.0f, 0.0f};
+    const Vec3  target = {0.0f, 2.0f, 0.0f};
+    const float offset = 0.035f * 4.5f * 1.5f; // halfway through the easing
+    const float before = 89.9f * std::numbers::pi_v<float> / 180.0f;
+    const float after = 90.1f * std::numbers::pi_v<float> / 180.0f;
+    Vec3        a{};
+    Vec3        b{};
+    ASSERT_TRUE(SolveKnee(hip, {offset * std::sin(before), 4.5f, offset * std::cos(before)}, ankle, target, kForward, 0.0f, a));
+    ASSERT_TRUE(SolveKnee(hip, {offset * std::sin(after), 4.5f, offset * std::cos(after)}, ankle, target, kForward, 0.0f, b));
+    EXPECT_LT(Distance(a, b), 0.1f);
+}
+
+// A knee bent back as it comes off straight (a creature's elbow, standing for a knee) keeps its own plane once it has one, never turned
+// forward.
+TEST(FootIk, AKneeBentBackKeepsItsPlane) {
+    const Vec3 hip = {0.0f, 9.0f, 0.0f};
+    const Vec3 ankle = {0.0f, 0.0f, 0.0f};
+    const Vec3 target = {0.0f, 2.0f, 0.0f};
+    Vec3       out{};
+    ASSERT_TRUE(SolveKnee(hip, {0.0f, 4.5f, -0.035f * 4.5f * 1.5f}, ankle, target, kForward, 0.0f, out)); // bent about 6 degrees back
+    EXPECT_LT(out[2], -1.0f);
+}
+
 // A straight leg pointing the way the character faces has nowhere forward to bend: left as it is.
 TEST(FootIk, AStraightLegAlongForwardIsLeft) {
     Vec3 out{};
