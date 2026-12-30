@@ -120,6 +120,7 @@ event game.item_picked_up
 event game.item_removed
 event game.item_used
 event game.map_flag_changed
+event game.money.changed
 event game.npc.talk
 event game.party.active_changed
 event game.party.joined

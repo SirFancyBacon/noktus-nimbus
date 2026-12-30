@@ -16,6 +16,7 @@
 #include "dialog/framework.hpp"
 #include "dialog/npc.hpp"
 #include "dngstatusdata.hpp"
+#include "economy/wallet.hpp"
 #include "dun/gameloop.hpp"
 #include "dungeon/party.hpp"
 #include "ebattle.hpp"
@@ -235,14 +236,14 @@ public:
         if (status == nullptr || amount < 0 || std::cmp_less(status->money, amount)) {
             return false;
         }
-        status->money = static_cast<u16>(status->money - amount);
+        economy::SetMoney(status, status->money - amount, economy::MoneySource::Quest);
         return true;
     }
 
     void EarnMoney(int amount) override {
         CDngStatusData *status = Status();
         if (status != nullptr && amount > 0) {
-            status->money = static_cast<u16>(std::min(kMostMoney, status->money + amount));
+            economy::SetMoney(status, std::min(kMostMoney, status->money + amount), economy::MoneySource::Quest);
         }
     }
 

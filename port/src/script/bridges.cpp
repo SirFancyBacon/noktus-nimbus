@@ -359,6 +359,7 @@ void Bridge(Host &host, Event event, bool listened) {
         case Event::ShopSold:
         case Event::WeaponEquipped:
         case Event::LocationChanged:
+        case Event::MoneyChanged:
         case Event::Count:
             break;
     }
@@ -672,6 +673,17 @@ void LocationSide(bool back) {
 
 void ForgetLocation() {
     g_location = {};
+}
+
+void PostMoneyChanged(int previous, int money, std::string_view source) {
+    Guarded(Event::MoneyChanged, [&] {
+        Post(Event::MoneyChanged, {
+                                      {.name = "previous", .value = std::int64_t{previous}        },
+                                      {.name = "money",    .value = std::int64_t{money}           },
+                                      {.name = "change",   .value = std::int64_t{money - previous}},
+                                      {.name = "source",   .value = std::string(source)           },
+        });
+    });
 }
 
 void PostThirstChanged(int character, double water, double max_water, bool empty) {

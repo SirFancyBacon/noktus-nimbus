@@ -83,6 +83,7 @@ enum class Event : std::uint8_t {
     ShopSold,           /**< game.shop.sold: the player sold an item to a shop. */
     WeaponEquipped,     /**< game.weapon.equipped: a character's equipped weapon changed. */
     LocationChanged,    /**< game.world.location_changed: the party's place changed (a town, an interior, a dungeon floor or side). */
+    MoneyChanged,       /**< game.money.changed: the party's money changed. */
     Count,
 };
 

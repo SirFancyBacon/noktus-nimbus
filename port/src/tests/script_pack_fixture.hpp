@@ -219,6 +219,7 @@ inline void FireEveryHookAndEvent(int species, const fishing::Species *fish) {
     script::PostWeaponEquipped(0, game::ITEM_BREAD, game::ITEM_BREAD, 1, script::EquipSource::Menu);
     script::ForgetLocation();
     script::LocationTown(0);
+    script::PostMoneyChanged(10, 25, "pickup");
     script::PostSaveLoaded(1, false, 1);
     script::PostNewGame();
     script::PostQuestStage("v1_scripted:quest", "next", "start", "start");

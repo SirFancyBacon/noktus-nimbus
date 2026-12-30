@@ -19,6 +19,7 @@
 #include "clsmes.hpp"
 #include "dataalloc.hpp"
 #include "dataread.hpp"
+#include "economy/wallet.hpp"
 #include "editloop.hpp"
 #include "gamepad.hpp"
 #include "fishing/host.hpp"
@@ -1729,9 +1730,9 @@ int ChargeShopKey() {
                     int          total = status->money + step;
 
                     if (total >= 0xFFFF) {
-                        status->money = 0xFFFF;
+                        economy::SetMoney(status, 0xFFFF, economy::MoneySource::Debug);
                     } else {
-                        status->money = total;
+                        economy::SetMoney(status, total, economy::MoneySource::Debug);
                     }
                 }
 
@@ -2314,9 +2315,9 @@ void IncludeBuyItem2() {
     money = status->money + balance;
 
     if (money >= 0xFFFF) {
-        status->money = 0xFFFF;
+        economy::SetMoney(status, 0xFFFF, economy::MoneySource::ShopDeal);
     } else {
-        status->money = money;
+        economy::SetMoney(status, money, economy::MoneySource::ShopDeal);
     }
 
     ItemShopGoodInitialize(ShopMenu.shop_no);
@@ -3650,9 +3651,9 @@ int ItemShopKey2() {
                     int          total = status->money + money;
 
                     if (total >= 0xFFFF) {
-                        status->money = 0xFFFF;
+                        economy::SetMoney(status, 0xFFFF, economy::MoneySource::ShopSale);
                     } else {
-                        status->money = total;
+                        economy::SetMoney(status, total, economy::MoneySource::ShopSale);
                     }
 
                     // Port: scripts hear the sale (game.shop.sold).
@@ -3715,9 +3716,9 @@ int ItemShopKey2() {
                     int          money = status->money;
 
                     if (money - price >= 0xFFFF) {
-                        status->money = 0xFFFF;
+                        economy::SetMoney(status, 0xFFFF, economy::MoneySource::ShopBuy);
                     } else {
-                        status->money += -price;
+                        economy::SetMoney(status, status->money - price, economy::MoneySource::ShopBuy);
                     }
 
                     SetItemShopTalkMode(SHOP_TALK_NONE, SHOP_MSG_IDLE);
@@ -4144,9 +4145,9 @@ int ItemShopKey2() {
                     int          total = status->money + 1000;
 
                     if (total >= 0xFFFF) {
-                        status->money = 0xFFFF;
+                        economy::SetMoney(status, 0xFFFF, economy::MoneySource::Debug);
                     } else {
-                        status->money = total;
+                        economy::SetMoney(status, total, economy::MoneySource::Debug);
                     }
                 }
 
@@ -4154,10 +4155,11 @@ int ItemShopKey2() {
                     CUserStatus *status = ShopUserStatusPt;
                     int          money = status->money;
 
+                    // As the game does, below 1000 it wraps around (its 16 bits).
                     if (money - 1000 >= 0xFFFF) {
-                        status->money = 0xFFFF;
+                        economy::SetMoney(status, 0xFFFF, economy::MoneySource::Debug);
                     } else {
-                        status->money += -1000;
+                        economy::SetMoney(status, status->money - 1000, economy::MoneySource::Debug);
                     }
                 }
 

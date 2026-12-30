@@ -976,6 +976,12 @@
       "name": "game.world.location_changed",
       "payload": "{context: string, map: number, town: string, dungeon: string, interior: string, floor: number, side: string, previous_context: string, previous_map: number, previous_town: string, previous_dungeon: string, previous_interior: string, previous_floor: number, previous_side: string, frame: number}",
       "summary": "The party's place changed: a town, a building in it, a dungeon floor or its back side. Each field also as it was, as previous_*."
+    },
+    {
+      "alias": "",
+      "name": "game.money.changed",
+      "payload": "{previous: number, money: number, change: number, source: string, frame: number}",
+      "summary": "The party's money changed, by any of the game's ways: shops, pick-ups, a thief's hit, the dungeon circles, the escape fee, quests."
     }
   ],
   "handlers": [

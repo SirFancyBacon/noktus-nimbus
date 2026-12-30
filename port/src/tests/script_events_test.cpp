@@ -15,6 +15,7 @@
 #include "dialog/hooks.hpp"
 #include "dungeon/hooks.hpp"
 #include "dungeon/party.hpp"
+#include "economy/wallet.hpp"
 #include "enemies/hooks.hpp"
 #include "fishing/hooks.hpp"
 #include "georama/hooks.hpp"
@@ -192,8 +193,8 @@ TEST_F(ScriptEvents, EveryHookEventHasItsBridge) {
         {Event::SceneLeft,        [] { return world::MapJumpHook().Active(); }         },
         {Event::PiecePlaced,      [] { return georama::PlaceHook().Active(); }         },
     };
-    // Every event but the runtime's two and the forty-one the game posts where it does them.
-    ASSERT_EQ(bridged.size(), static_cast<std::size_t>(Event::Count) - 2 - 41);
+    // Every event but the runtime's two and the forty-two the game posts where it does them.
+    ASSERT_EQ(bridged.size(), static_cast<std::size_t>(Event::Count) - 2 - 42);
     for (const Bridged &each : bridged) {
         ASSERT_FALSE(each.active()) << script::Events()[static_cast<std::size_t>(each.event)].name;
         script::Bridge(host, each.event, true);
@@ -274,6 +275,7 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
         show("game.shop.sold", {"shop", "keeper", "item", "price", "how"})
         show("game.weapon.equipped", {"character", "weapon", "previous", "slot", "source"})
         show("game.world.location_changed", {"context", "map", "town", "dungeon", "interior", "floor", "side", "previous_context", "previous_interior", "previous_floor", "previous_side"})
+        show("game.money.changed", {"previous", "money", "change", "source"})
         show("game.session.new_game", {"frame"})
         show("game.quest.stage_changed", {"id", "stage", "previous"})
         show("quests.started", {"id", "stage", "previous"})
@@ -328,6 +330,19 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
     script::LocationSide(true);
     script::LocationSide(true);
     script::LocationFloor(201, 2, 4);
+    // The wallet: the same money isn't a change; the game's 16 bits wrap as it stores them.
+    game::CUserStatus purse{};
+    purse.money = 100;
+    economy::SetMoney(&purse, 100, economy::MoneySource::Quest);
+    economy::SetMoney(&purse, 250, economy::MoneySource::ShopSale);
+    economy::SetMoney(&purse, 250 - 1000, economy::MoneySource::Debug);
+    EXPECT_EQ(purse.money, 64786);
+    {
+        // A quest host's earn inside a script's economy call is the script's.
+        const economy::ScriptCallScope scope;
+        economy::SetMoney(&purse, 300, economy::MoneySource::Quest);
+    }
+    economy::SetMoney(&purse, 150, economy::MoneySource::Defeat);
     script::PostSaveLoaded(3, false, 2);
     script::PostNewGame();
     script::PostQuestStage("test:hunt", "hunting", "start", "start");
@@ -380,6 +395,10 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
                            "game.world.location_changed dungeon 201 none vanilla:shipwreck none 3 front town none 0 none",
                            "game.world.location_changed dungeon 201 none vanilla:shipwreck none 3 back dungeon none 3 front",
                            "game.world.location_changed dungeon 201 none vanilla:shipwreck none 4 front dungeon none 3 back",
+                           "game.money.changed 100 250 150 shop_sale",
+                           "game.money.changed 250 64786 64536 debug",
+                           "game.money.changed 64786 300 -64486 script",
+                           "game.money.changed 300 150 -150 defeat",
                            "game.save.loaded 3 false 2",
                            "game.session.new_game 0",
                            "game.quest.stage_changed test:hunt hunting start",
@@ -509,6 +528,7 @@ TEST(ScriptGameEvents, EveryPayloadIsItsDeclaration) {
     script::PostWeaponEquipped(0, game::ITEM_BREAD, game::ITEM_BREAD, 1, script::EquipSource::Menu);
     script::ForgetLocation();
     script::LocationTown(0);
+    script::PostMoneyChanged(10, 25, "pickup");
     script::Deliver();
     script::Stop();
 

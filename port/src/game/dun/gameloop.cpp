@@ -45,6 +45,7 @@
 #include "dispctrl.hpp"
 #include "dngmessageman.hpp"
 #include "dngstatusdata.hpp"
+#include "economy/wallet.hpp"
 #include "dranmapfield.hpp"
 #include "dungeon/hooks.hpp"
 #include "dungeon/party.hpp"
@@ -3357,9 +3358,9 @@ void motionDrive() {
     int          total = collector->money + picked_up;
 
     if (!(total < 0xFFFF)) {
-        collector->money = 0xFFFF;
+        economy::SetMoney(collector, 0xFFFF, economy::MoneySource::Pickup);
     } else {
-        collector->money = total;
+        economy::SetMoney(collector, total, economy::MoneySource::Pickup);
     }
 
     RandomItem->Step();
@@ -4089,7 +4090,7 @@ int BtCheckDamageProc() {
                 if (had > 10) {
                     int drained = had / 5;
 
-                    UserStatus->money -= drained;
+                    economy::SetMoney(UserStatus, UserStatus->money - drained, economy::MoneySource::Stolen);
                     SndSePlay(SE_ITEM_GET, -1, 0);
                     NowMonstorUnit->monster[monster].stolen_money += drained;
                     DngMessMan.message = 0xB5;
@@ -5507,9 +5508,9 @@ int Run_TrapCircle(MAP_TRAP_CIRCLE *trap) {
             int added = had_copy + 10;
 
             if (had + added >= 0xFFFF) {
-                status->money = 0xFFFF;
+                economy::SetMoney(status, 0xFFFF, economy::MoneySource::TrapCircle);
             } else {
-                status->money += added;
+                economy::SetMoney(status, status->money + added, economy::MoneySource::TrapCircle);
             }
 
             se = 0xE1;
@@ -5536,7 +5537,7 @@ int Run_TrapCircle(MAP_TRAP_CIRCLE *trap) {
 
             had_copy = std::max(had_copy, 0);
 
-            status->money = had_copy;
+            economy::SetMoney(status, had_copy, economy::MoneySource::TrapCircle);
             se = 0xE2;
             break;
         }

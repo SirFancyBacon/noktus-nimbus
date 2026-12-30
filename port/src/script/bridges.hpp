@@ -104,6 +104,8 @@ void LocationFloor(int map, int dungeon, int floor);
 /** The party on the floor's back side, or its front (only in a dungeon). */
 void LocationSide(bool back);
 void ForgetLocation();
+/** game.money.changed: the money before and now, and what changed it (economy::MoneySourceWord). */
+void PostMoneyChanged(int previous, int money, std::string_view source);
 /** game.player.thirst_changed: the character, their water now and most, and whether it ran out (else low, a tenth left). */
 void PostThirstChanged(int character, double water, double max_water, bool empty);
 /** game.dungeon.defeated: the dungeon and floor (from 1) the party fell on, its money before and after the game halved it. */

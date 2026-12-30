@@ -24,6 +24,7 @@
 #include "dialog/framework.hpp"
 #include "dialog/script_choice.hpp"
 #include "dun/gameloop.hpp"
+#include "economy/wallet.hpp"
 #include "enemies/floors.hpp"
 #include "gamepad.hpp"
 #include "input/pack_actions.hpp"
@@ -191,7 +192,10 @@ int EconomyAdd(lua_State *thread) {
     }
     const int previous = Game().Money();
     lua_createtable(thread, 0, 4); // before the save changes: a script out of memory fails here, with nothing changed
-    Game().EarnMoney(*amount);
+    {
+        const economy::ScriptCallScope scope; // game.money.changed tells it as the script's
+        Game().EarnMoney(*amount);
+    }
     SetString(thread, "currency", "gilda");
     SetNumber(thread, "previous", previous);
     SetNumber(thread, "amount", Game().Money());
@@ -207,7 +211,12 @@ int EconomySpend(lua_State *thread) {
     }
     const int previous = Game().Money();
     lua_createtable(thread, 0, 4);
-    if (!Game().SpendMoney(*amount)) {
+    bool spent = false;
+    {
+        const economy::ScriptCallScope scope; // game.money.changed tells it as the script's
+        spent = Game().SpendMoney(*amount);
+    }
+    if (!spent) {
         return Fail(thread, std::format("game.economy.spend: the party has {} Gilda, less than {}", previous, *amount), "failed");
     }
     SetString(thread, "currency", "gilda");

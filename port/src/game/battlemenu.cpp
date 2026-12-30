@@ -22,6 +22,7 @@
 #include "dataalloc.hpp"
 #include "dataread.hpp"
 #include "dngstatusdata.hpp"
+#include "economy/wallet.hpp"
 #include "dun/gameloop.hpp"
 #include "eastking.hpp"
 #include "gamepad.hpp"
@@ -5668,9 +5669,9 @@ int ItemMenuMainKey() {
                             int             money = status->money + 1000;
 
                             if (money >= 0xFFFF) {
-                                status->money = 0xFFFF;
+                                economy::SetMoney(status, 0xFFFF, economy::MoneySource::Debug);
                             } else {
-                                status->money = money;
+                                economy::SetMoney(status, money, economy::MoneySource::Debug);
                             }
 
                             break;
@@ -7032,9 +7033,9 @@ int MenuMoveKey() {
                                             half = money >> 1;
 
                                             if (money - half >= 0xFFFF) {
-                                                status->money = 0xFFFF;
+                                                economy::SetMoney(status, 0xFFFF, economy::MoneySource::EscapeFee);
                                             } else {
-                                                status->money += -half;
+                                                economy::SetMoney(status, status->money - half, economy::MoneySource::EscapeFee);
                                             }
 
                                             break;
