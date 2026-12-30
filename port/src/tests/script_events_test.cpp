@@ -192,8 +192,8 @@ TEST_F(ScriptEvents, EveryHookEventHasItsBridge) {
         {Event::SceneLeft,        [] { return world::MapJumpHook().Active(); }         },
         {Event::PiecePlaced,      [] { return georama::PlaceHook().Active(); }         },
     };
-    // Every event but the runtime's two and the fourteen the game posts where it does them.
-    ASSERT_EQ(bridged.size(), static_cast<std::size_t>(Event::Count) - 2 - 14);
+    // Every event but the runtime's two and the eighteen the game posts where it does them.
+    ASSERT_EQ(bridged.size(), static_cast<std::size_t>(Event::Count) - 2 - 18);
     for (const Bridged &each : bridged) {
         ASSERT_FALSE(each.active()) << script::Events()[static_cast<std::size_t>(each.event)].name;
         script::Bridge(host, each.event, true);
@@ -247,6 +247,10 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
         show("game.save.written", {"slot", "autosave", "character"})
         show("game.party.joined", {"character", "party_size"})
         show("game.georama.part_obtained", {"town", "part", "stock"})
+        show("game.dungeon.floor_reached", {"dungeon", "floor"})
+        show("game.player.knocked_out", {"character", "dungeon", "floor"})
+        show("game.world.interior_entered", {"town", "interior", "entrance"})
+        show("game.world.interior_left", {"town", "interior", "reason"})
         show("game.session.new_game", {"frame"})
         show("game.quest.stage_changed", {"id", "stage", "previous"})
         show("quests.started", {"id", "stage", "previous"})
@@ -265,6 +269,10 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
     script::PostSaveWritten(2, false, 1);
     script::PostPartyJoined(1, 2);
     script::PostPartObtained(1, 2, 1);
+    script::PostFloorReached(1, 5);
+    script::PostKnockedOut(2, 1, 5);
+    script::PostInteriorEntered(1, "mhouse2", 0);
+    script::PostInteriorLeft(1, "mhouse2", true);
     script::PostSaveLoaded(3, false, 2);
     script::PostNewGame();
     script::PostQuestStage("test:hunt", "hunting", "start", "start");
@@ -285,6 +293,10 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
                            "game.save.written 2 false 1",
                            "game.party.joined xiao 2",
                            "game.georama.part_obtained vanilla:matataki 2 1",
+                           "game.dungeon.floor_reached vanilla:wise_owl_forest 5",
+                           "game.player.knocked_out goro vanilla:wise_owl_forest 5",
+                           "game.world.interior_entered vanilla:matataki mhouse2 0",
+                           "game.world.interior_left vanilla:matataki mhouse2 map_jump",
                            "game.save.loaded 3 false 2",
                            "game.session.new_game 0",
                            "game.quest.stage_changed test:hunt hunting start",
@@ -386,6 +398,10 @@ TEST(ScriptGameEvents, EveryPayloadIsItsDeclaration) {
     script::PostSaveWritten(0, true, 1);
     script::PostPartyJoined(2, 3);
     script::PostPartObtained(0, 4, 5);
+    script::PostFloorReached(1, 4);
+    script::PostKnockedOut(0, 1, 4);
+    script::PostInteriorEntered(0, "nhouse1", 1);
+    script::PostInteriorLeft(0, "nhouse1", false);
     script::Deliver();
     script::Stop();
 

@@ -63,6 +63,10 @@ doesn't run.
 | `game.party.joined` | `character` (`toan` … `osmond`), `party_size` (the party's size with them) | a character joining the party, as the story's program adds them (one event each, in order) |
 | `game.georama.part_obtained` | `town` (any of the six, Dark Heaven Castle's too), `part` (0 to 23), `stock` (the copies now) | a Georama part's copies gained: from an Atla, or a town's program (not one already at its most) |
 | `game.georama.piece_placed` | `town`, `part`, `x`, `z`, `rotation`, `placed` (copies set down before it), `stock`, `moved` | the player setting a part down in the Georama (`vanilla:georama.place`'s after half; not a town rebuilt from its save) |
+| `game.dungeon.floor_reached` | `dungeon`, `floor` (counted from 1; the Gallery of Time's final battle is 26, one past its floors) | a dungeon floor deeper than any reached before: the first time a dungeon is entered, its floor 1 as it opens to the floor select |
+| `game.player.knocked_out` | `character`, `dungeon`, `floor` | the character being played knocked out on a dungeon floor, as the game turns to the knock-out (before a Revival Powder) |
+| `game.world.interior_entered` | `town`, `interior` (the building's name as the game's files have it), `entrance` (the town's map part its door belongs to; -1 where an event takes the player in) | the player going into a building in a town: through its door, or as an event takes them in |
+| `game.world.interior_left` | `town`, `interior`, `reason` (`outside`: to the town, by its door, the menu's Move or an event; `map_jump`: on to another map) | the player leaving a building, whichever way |
 | `game.session.new_game` | (the frame) | a new game begun |
 | `game.quest.stage_changed` | `id` (the quest's), `stage`, `previous` | a quest document's stage set to another, by its steps or rules (docs/QUEST_FRAMEWORK.md) |
 | `game.quest.started` | as `game.quest.stage_changed` | a quest leaving its first stage; Jeffie's `quests.started` subscribes to it too |

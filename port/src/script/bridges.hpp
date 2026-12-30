@@ -31,6 +31,16 @@ void PostSaveWritten(int slot, bool autosave, int character);
 void PostPartyJoined(int character, int party_size);
 /** game.georama.part_obtained: the town (its Georama's number, 0 Norune to 5 Dark Heaven Castle), the part (0 to 23) and its copies now. */
 void PostPartObtained(int town, int part, int stock);
+/** game.dungeon.floor_reached: the dungeon (as selectMapNo numbers them) and the deepest floor now, counted from 1. */
+void PostFloorReached(int dungeon, int floor);
+/** game.player.knocked_out: the character (0 Toan to 5 Osmond), the dungeon and the floor, counted from 1. */
+void PostKnockedOut(int character, int dungeon, int floor);
+/** game.world.interior_entered: the town (MapNo), the building's name as the game's files have it, and the town's map part its door
+    belongs to (-1 where an event takes the player in). */
+void PostInteriorEntered(int town, std::string_view interior, int entrance);
+/** game.world.interior_left: the town and the building left: outside to the town (its door, the menu's Move, an event), or on to another
+    map (map_jump). */
+void PostInteriorLeft(int town, std::string_view interior, bool map_jump);
 /** game.time.period_changed: the map (MapNo: a town, or a sub-map whose clock runs) and its time of day before and now, as EdGetTime
     gives it. */
 void PostPeriodChanged(int map, int previous, int period);

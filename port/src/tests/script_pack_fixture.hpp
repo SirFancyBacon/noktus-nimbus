@@ -191,6 +191,10 @@ inline void FireEveryHookAndEvent(int species, const fishing::Species *fish) {
     script::PostSaveWritten(1, false, 1);
     script::PostPartyJoined(1, 2);
     script::PostPartObtained(0, 3, 1);
+    script::PostFloorReached(1, 3);
+    script::PostKnockedOut(0, 1, 3);
+    script::PostInteriorEntered(0, "nhouse1", 0);
+    script::PostInteriorLeft(0, "nhouse1", false);
     script::PostSaveLoaded(1, false, 1);
     script::PostNewGame();
     script::PostQuestStage("v1_scripted:quest", "next", "start", "start");

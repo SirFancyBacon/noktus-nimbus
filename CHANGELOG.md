@@ -94,7 +94,9 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
   spawn, a pickup, a talk, a map change...) it can cancel it or change what it allows before it happens. docs/SCRIPTING.md, "Hooks".
 - Mods: scripts hear the time of day turn as the player walks a town (`game.time.period_changed`: morning, day, evening, night), a
   save written (`game.save.written`), a character join the party (`game.party.joined`), a Georama part's copies gained
-  (`game.georama.part_obtained`) and a part set down (`game.georama.piece_placed`). docs/SCRIPTING.md.
+  (`game.georama.part_obtained`), a part set down (`game.georama.piece_placed`), a new deepest dungeon floor
+  (`game.dungeon.floor_reached`), a knock-out (`game.player.knocked_out`) and a building gone into and left
+  (`game.world.interior_entered`, `interior_left`). docs/SCRIPTING.md.
 - Mods: a script can stop the player setting a part down in the Georama, or hear it set down (`vanilla:georama.place`), and a
   pack's rule or script can keep a part off places the game would allow, the cursor showing it can't stand there
   (`vanilla:georama.part_allowed`). docs/HOOKS.md.

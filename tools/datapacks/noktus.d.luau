@@ -32,6 +32,10 @@ export type UiChoiceMadeEvent = {id: string, choice: number, cancelled: boolean,
 export type SaveWrittenEvent = {slot: number, autosave: boolean, character: number, frame: number}
 export type PartyJoinedEvent = {character: string, party_size: number, frame: number}
 export type GeoramaPartObtainedEvent = {town: string, part: number, stock: number, frame: number}
+export type DungeonFloorReachedEvent = {dungeon: string, floor: number, frame: number}
+export type PlayerKnockedOutEvent = {character: string, dungeon: string, floor: number, frame: number}
+export type WorldInteriorEnteredEvent = {town: string, interior: string, entrance: number, frame: number}
+export type WorldInteriorLeftEvent = {town: string, interior: string, reason: string, frame: number}
 
 -- What a script's handler on a hook sees (game.hooks.add); the outputs it may change are among them.
 export type CombatMonsterDamageFields = {character: string, weapon: string, element: string, species: string, hp: number, max_hp: number, damage: number}

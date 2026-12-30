@@ -331,6 +331,10 @@ void Bridge(Host &host, Event event, bool listened) {
         case Event::SaveWritten:
         case Event::PartyJoined:
         case Event::PartObtained:
+        case Event::FloorReached:
+        case Event::KnockedOut:
+        case Event::InteriorEntered:
+        case Event::InteriorLeft:
         case Event::Count:
             break;
     }
@@ -397,6 +401,45 @@ void PostPartObtained(int town, int part, int stock) {
                                       {.name = "town",  .value = town_id.empty() ? std::string("none") : std::string(town_id)},
                                       {.name = "part",  .value = std::int64_t{part}  },
                                       {.name = "stock", .value = std::int64_t{stock} },
+        });
+    });
+}
+
+void PostFloorReached(int dungeon, int floor) {
+    Guarded(Event::FloorReached, [&] {
+        Post(Event::FloorReached, {
+                                      {.name = "dungeon", .value = DungeonId(dungeon) },
+                                      {.name = "floor",   .value = std::int64_t{floor}},
+        });
+    });
+}
+
+void PostKnockedOut(int character, int dungeon, int floor) {
+    Guarded(Event::KnockedOut, [&] {
+        Post(Event::KnockedOut, {
+                                    {.name = "character", .value = Word(kCharacters, character)},
+                                    {.name = "dungeon",   .value = DungeonId(dungeon)          },
+                                    {.name = "floor",     .value = std::int64_t{floor}         },
+        });
+    });
+}
+
+void PostInteriorEntered(int town, std::string_view interior, int entrance) {
+    Guarded(Event::InteriorEntered, [&] {
+        Post(Event::InteriorEntered, {
+                                         {.name = "town",     .value = TownId(town)            },
+                                         {.name = "interior", .value = std::string(interior)   },
+                                         {.name = "entrance", .value = std::int64_t{entrance}  },
+        });
+    });
+}
+
+void PostInteriorLeft(int town, std::string_view interior, bool map_jump) {
+    Guarded(Event::InteriorLeft, [&] {
+        Post(Event::InteriorLeft, {
+                                      {.name = "town",     .value = TownId(town)                                    },
+                                      {.name = "interior", .value = std::string(interior)                           },
+                                      {.name = "reason",   .value = std::string(map_jump ? "map_jump" : "outside")  },
         });
     });
 }

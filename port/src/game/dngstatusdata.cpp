@@ -11,6 +11,7 @@
 #include "itemdata.hpp"
 #include "menu_dungeon.hpp"
 #include "menu_inventory.hpp"
+#include "script/bridges.hpp"
 #include "userstatus.hpp"
 
 namespace dc::game {
@@ -52,6 +53,10 @@ void CDngStatusData::SetNowFloor(int floor) {
 
     if (floor > reached) {
         reached = static_cast<s8>(floor);
+        // Port: scripts hear a new deepest floor (game.dungeon.floor_reached).
+        if (script::Listens(script::Event::FloorReached)) {
+            script::PostFloorReached(this->cur_georama, floor + 1);
+        }
     }
 }
 

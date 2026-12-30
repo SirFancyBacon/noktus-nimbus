@@ -87,6 +87,7 @@
 #include "runeffect.hpp"
 #include "runscript_opcodes.hpp"
 #include "savedata.hpp"
+#include "script/bridges.hpp"
 #include "shot_effect.hpp"
 #include "shot_effect_pack.hpp"
 #include "shot_firebar.hpp"
@@ -170,6 +171,13 @@ int UraEntryCell() {
         }
     }
     return -1;
+}
+
+// Port: scripts hear the character being played knocked out (game.player.knocked_out), as the game takes them to the knock-out.
+void PostKnockedOut() {
+    if (script::Listens(script::Event::KnockedOut)) {
+        script::PostKnockedOut(UserStatus->cur_chara, UserStatus->cur_georama, UserStatus->cur_floor + 1);
+    }
 }
 
 // Test hook (--dungeon-ura): swaps to the floor's back side, as its gate would, when asked and there's one. False, and said, otherwise.
@@ -1315,6 +1323,7 @@ void DunMoveChara() {
 
                                                         if (UserStatus->CheckLife() <= 0 && BtActStatus.invincible_frames == 0 && BtActStatus.action_on != 5) {
                                                             UserStatus->hp[UserStatus->cur_chara] = 0;
+                                                            PostKnockedOut();
                                                             DeadKeyWait = 0x168;
                                                             DeadKeyStartWait = 0x3C;
                                                             BtActStatus.movement_locked = 0;
@@ -2531,6 +2540,7 @@ void DunMoveChara() {
 
                     if (UserStatus->CheckLife() <= 0 && BtActStatus.invincible_frames == 0) {
                         UserStatus->hp[UserStatus->cur_chara] = 0;
+                        PostKnockedOut();
                         DeadKeyWait = 0x168;
                         DeadKeyStartWait = 0x3C;
                         LockOffTargte();

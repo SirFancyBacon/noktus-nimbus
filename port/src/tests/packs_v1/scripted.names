@@ -100,6 +100,7 @@ call world.story_flag_get
 call world.story_flag_set
 event game.chest.opened
 event game.dungeon.floor_entered
+event game.dungeon.floor_reached
 event game.dungeon.generated
 event game.enemy_defeated
 event game.enemy_hit
@@ -113,6 +114,7 @@ event game.item_used
 event game.npc.talk
 event game.party.active_changed
 event game.party.joined
+event game.player.knocked_out
 event game.quest.stage_changed
 event game.quest.started
 event game.runtime.started
@@ -126,6 +128,8 @@ event game.time.day_passed
 event game.time.period_changed
 event game.town.event_started
 event game.ui.choice_made
+event game.world.interior_entered
+event game.world.interior_left
 event quests.started
 event runtime.started
 event runtime.stopping

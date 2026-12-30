@@ -814,6 +814,30 @@
       "name": "game.georama.part_obtained",
       "payload": "{town: string, part: number, stock: number, frame: number}",
       "summary": "A Georama part's copies were gained: from an Atla, or a town's program."
+    },
+    {
+      "alias": "",
+      "name": "game.dungeon.floor_reached",
+      "payload": "{dungeon: string, floor: number, frame: number}",
+      "summary": "A dungeon floor deeper than any before was reached."
+    },
+    {
+      "alias": "",
+      "name": "game.player.knocked_out",
+      "payload": "{character: string, dungeon: string, floor: number, frame: number}",
+      "summary": "The character being played was knocked out in a dungeon."
+    },
+    {
+      "alias": "",
+      "name": "game.world.interior_entered",
+      "payload": "{town: string, interior: string, entrance: number, frame: number}",
+      "summary": "The player went into a building in a town."
+    },
+    {
+      "alias": "",
+      "name": "game.world.interior_left",
+      "payload": "{town: string, interior: string, reason: string, frame: number}",
+      "summary": "The player left a building: outside to the town, or on to another map."
     }
   ],
   "handlers": [

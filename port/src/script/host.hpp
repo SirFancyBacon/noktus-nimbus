@@ -56,6 +56,10 @@ enum class Event : std::uint8_t {
     SaveWritten,        /**< game.save.written: a save written, numbered or the autosave. */
     PartyJoined,        /**< game.party.joined: a character joined the party. */
     PartObtained,       /**< game.georama.part_obtained: a Georama part's copies gained (an Atla, a script). */
+    FloorReached,       /**< game.dungeon.floor_reached: a dungeon's deepest floor reached so far. */
+    KnockedOut,         /**< game.player.knocked_out: the character being played knocked out in a dungeon. */
+    InteriorEntered,    /**< game.world.interior_entered: the player going into a building in a town. */
+    InteriorLeft,       /**< game.world.interior_left: the player leaving a building. */
     Count,
 };
 

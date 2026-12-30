@@ -76,6 +76,10 @@ constexpr std::array<EventInfo, static_cast<std::size_t>(Event::Count)> kEvents 
      {.name = "game.save.written", .summary = "A save was written: a numbered one, or the autosave.", .payload = "{slot: number, autosave: boolean, character: number, frame: number}"},
      {.name = "game.party.joined", .summary = "A character joined the party.", .payload = "{character: string, party_size: number, frame: number}"},
      {.name = "game.georama.part_obtained", .summary = "A Georama part's copies were gained: from an Atla, or a town's program.", .payload = "{town: string, part: number, stock: number, frame: number}"},
+     {.name = "game.dungeon.floor_reached", .summary = "A dungeon floor deeper than any before was reached.", .payload = "{dungeon: string, floor: number, frame: number}"},
+     {.name = "game.player.knocked_out", .summary = "The character being played was knocked out in a dungeon.", .payload = "{character: string, dungeon: string, floor: number, frame: number}"},
+     {.name = "game.world.interior_entered", .summary = "The player went into a building in a town.", .payload = "{town: string, interior: string, entrance: number, frame: number}"},
+     {.name = "game.world.interior_left", .summary = "The player left a building: outside to the town, or on to another map.", .payload = "{town: string, interior: string, reason: string, frame: number}"},
      }
 };
 

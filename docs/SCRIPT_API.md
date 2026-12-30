@@ -115,6 +115,10 @@ An editor with luau-lsp checks scripts against the same declarations: tools/data
 | `game.save.written` |  | `{slot: number, autosave: boolean, character: number, frame: number}` | A save was written: a numbered one, or the autosave. |
 | `game.party.joined` |  | `{character: string, party_size: number, frame: number}` | A character joined the party. |
 | `game.georama.part_obtained` |  | `{town: string, part: number, stock: number, frame: number}` | A Georama part's copies were gained: from an Atla, or a town's program. |
+| `game.dungeon.floor_reached` |  | `{dungeon: string, floor: number, frame: number}` | A dungeon floor deeper than any before was reached. |
+| `game.player.knocked_out` |  | `{character: string, dungeon: string, floor: number, frame: number}` | The character being played was knocked out in a dungeon. |
+| `game.world.interior_entered` |  | `{town: string, interior: string, entrance: number, frame: number}` | The player went into a building in a town. |
+| `game.world.interior_left` |  | `{town: string, interior: string, reason: string, frame: number}` | The player left a building: outside to the town, or on to another map. |
 
 ## Attached scripts' handlers
 

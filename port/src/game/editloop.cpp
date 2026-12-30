@@ -1423,6 +1423,11 @@ int EditLoop() {
 
         int interior_result = EditInLoop();
 
+        // Port: scripts hear the player leave the building, whichever way (game.world.interior_left).
+        if (interior_result != 0 && script::Listens(script::Event::InteriorLeft)) {
+            script::PostInteriorLeft(MapNo, EdInteriorName, interior_result == 0x63);
+        }
+
         if (interior_result != 0) {
             if (interior_result == 0x63) {
                 EditExit();
@@ -4029,6 +4034,10 @@ int GotoInterior(char *name, int entrance, int direction, ED_EVENT_PARAM *param,
     sceVu0FVECTOR              rotation;
 
     int period = EdGetTime(NowTime);
+    // Port: scripts hear the player go in (game.world.interior_entered).
+    if (script::Listens(script::Event::InteriorEntered)) {
+        script::PostInteriorEntered(MapNo, name, entrance);
+    }
     CopyString(EdInteriorName, name);
     CopyString(interior_map_name, std::format("{}in/{}/{}{}", EditDataDir, name, name, suffix[period]));
     EdInteriorPartsNo = entrance;
