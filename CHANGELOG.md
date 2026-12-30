@@ -146,6 +146,11 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 - Mods: a pack's model now replaces only the parts of the game's model it names; the rest stay the game's own. A model that left a
   part out to hide it needs an empty object of that part's name instead. docs/MODEL_FRAMEWORK.md, "Only the frames it names".
 
+### Fixed
+
+- In the Wise Owl Forest, a thin dark line no longer runs across the ground where two parts of the floor meet, and the soil's soft edge
+  there is as wide all along it.
+
 ## 1.0.0-rc.6 (2026-12-24)
 
 ### Added

@@ -96,7 +96,15 @@ across such an edge (`AddGroundTransition`), and Noktus draws the band whole up 
   far across, so the line reaches as far from the edge all along it, as far as the band is wide.
 - **The cells' edges:** where two cells' soil pictures differ, a shared soil picture washes over the edge (`AddGroundBorderBand`), 4
   units wide at most 60% at the edge, on the dirt's and soil's faces only: the grass's picture tiles (`MakeGroundPeriodic`), and a band of
-  soil along every cell's edge drew the grid across the grass in dark lines.
+  soil along every cell's edge drew the grid across the grass in dark lines. Each face within 4 units of an edge, and no steeper than
+  about 53°, is cut there and takes its part, its alpha by how far in from the edge, so the wash is as wide everywhere, a face touching
+  the edge only at a corner included; a face reaching past the edge takes none. In the 4 units square at a cell's corner both edges'
+  washes lie over each other.
+- **Drawn in front, not raised:** the bands (transitions and borders) lie on their faces and are drawn 0.03 units nearer the eye along
+  each line of sight (`MeshDraw::lift`), so each covers exactly its own ground's pixels. Noktus lifts only in the lit scene's own view,
+  not in water's reflection or a frame without its lights (`DC_NOKTUS_LINEAR=0`); there a band lies on its ground. Raised instead, a band's edge crossed onto the
+  row of pixels along a cell's edge that the next cell's ground owns, and that ground, drawn after it, took the row back: a thin line of
+  the bare ground along the join.
 
 Wherever grass meets ground that isn't grass (a path's dirt, sand, bare earth), the verge thins: looking half a metre away from each texel,
 four ways (a texel away on the far level), up to 55% of the blades are left out and the rest are up to 35% shorter, the more of that ground there is, and thin blades lean out over it by

@@ -3,6 +3,7 @@
 #include <format>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <tuple>
 #include <print>
 #include <set>
@@ -317,6 +318,8 @@ void Draw3DCheckFrameLighting(const char *name, bool attr_use_color, bool attr_b
 namespace {
 // The matrix a stand-in draws with in place of its visual's (StandInMatrixScope); none, the visual's. Game thread.
 const float (*g_stand_in_matrix)[4] = nullptr;
+// How much nearer the eye a band laid over the ground is drawn, in the world's units: enough to stay in front of the ground it lies on.
+constexpr float kGroundBandLift = 0.03f;
 } // namespace
 
 StandInMatrixScope::StandInMatrixScope(const float model[4][4]) : previous(g_stand_in_matrix) {
@@ -513,6 +516,12 @@ void Draw3DDrawVisual(const Draw3DVisual &visual, const float model[4][4], const
         const surface_detail::Scope detail(lit && !projected);
         const foliage::Scope        leaves(lit && strip.look && strip.look->foliage);
         const GroundEdgeScope       edge(static_cast<float>(strip.ground_edge));
+        // A band laid over the ground (a transition, a cell's border) drawn nearer the eye along each line of sight, not raised: it covers exactly
+        // its own ground's pixels, so the next cell's ground, drawn after it, never takes the row along their edge from under it.
+        std::optional<foliage::Lift> band_lift;
+        if (strip.ground_transition) {
+            band_lift.emplace(kGroundBandLift);
+        }
         if (visual.immediate) {
             render::DrawMeshImmediate(visual.vertices,
                                    std::span<const uint32_t>(visual.indices).subspan(strip.first_index, index_count),

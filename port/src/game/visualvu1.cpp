@@ -9,6 +9,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -486,7 +487,6 @@ void AddGroundTransition(Draw3DVisual &visual, const GroundFace &target_face, co
     for (size_t i = 0; i < band.size(); i++) {
         render::Vertex3D &vertex = band[i];
         GroundUvAt(source, vertex.position, vertex.uv);
-        vertex.position[1] += 0.02f;
         vertex.color[0] = 0x80;
         vertex.color[1] = 0x80;
         vertex.color[2] = 0x80;
@@ -568,45 +568,87 @@ void AddForestGroundTransitions(Draw3DVisual &visual) {
     }
 }
 
-// How far the shared soil reaches over a cell's edge, in the world's units, and how much of it covers the edge itself: a soft wash over where two
+// How far the shared soil reaches in from a cell's edge, in the world's units, and how much of it covers the edge itself: a soft wash over where two
 // cells' soil pictures differ, not a line drawn along it.
 constexpr float   kGroundBorderBand = 4.0f;
 constexpr uint8_t kGroundBorderAlpha = 0x50;
+// A forest cell's edges, along x and z from its middle.
+constexpr float   kForestCellEdge = 80.0f;
 
-void AddGroundBorderBand(Draw3DVisual &visual, const std::array<render::Vertex3D, 3> &face,
-                         const Draw3DStrip &material, int edge_a, int edge_b, int soil_texture) {
-    int   third = 3 - edge_a - edge_b;
-    float altitude = GroundAltitude(face[edge_a], face[edge_b], face[third]);
-    if (altitude < 0.01f) {
+// Where a face's side crosses the band's inner line, at distances da and db in from the cell's edge at its ends: worked out from the same end
+// whichever face it's asked for, so two faces sharing the side meet at the same point.
+render::Vertex3D BandCrossing(const render::Vertex3D &a, const render::Vertex3D &b, float da, float db) {
+    const bool              swap = std::tie(b.position[0], b.position[1], b.position[2]) < std::tie(a.position[0], a.position[1], a.position[2]);
+    const render::Vertex3D &from = swap ? b : a;
+    const render::Vertex3D &to = swap ? a : b;
+    const float             d_from = swap ? db : da;
+    const float             d_to = swap ? da : db;
+    const float             t = (kGroundBorderBand - d_from) / (d_to - d_from);
+    render::Vertex3D        crossing = from;
+    for (int axis = 0; axis < 3; axis++) {
+        crossing.position[axis] = from.position[axis] + t * (to.position[axis] - from.position[axis]);
+        crossing.normal[axis] = from.normal[axis] + t * (to.normal[axis] - from.normal[axis]);
+    }
+    return crossing;
+}
+
+// The part of a soil face within the band of one of its cell's edges (axis 0 x, 2 z; side +1 or -1), laid over it with the shared soil: its alpha by
+// how far in from the edge, so the band is as wide everywhere and every face it reaches has its part, one that only touches the edge at a corner too.
+void AddGroundBorderBand(Draw3DVisual &visual, const std::array<render::Vertex3D, 3> &face, const Draw3DStrip &material, int axis, float side,
+                         int soil_texture) {
+    std::array<float, 3> in = {};
+    for (int i = 0; i < 3; i++) {
+        in[i] = kForestCellEdge - side * face[i].position[axis];
+    }
+    // None reaching past the edge (a piece that isn't a cell, or overlaps the next): its ground there isn't this cell's edge.
+    if (std::min({in[0], in[1], in[2]}) >= kGroundBorderBand || std::min({in[0], in[1], in[2]}) < -0.5f) {
         return;
     }
-    float                        fraction = std::min(kGroundBorderBand / altitude, 0.25f);
-    std::array<render::Vertex3D, 4> band = {face[edge_a], face[edge_b], face[edge_b], face[edge_a]};
-    for (int axis = 0; axis < 3; axis++) {
-        band[2].position[axis] += fraction * (face[third].position[axis] - band[2].position[axis]);
-        band[3].position[axis] += fraction * (face[third].position[axis] - band[3].position[axis]);
+    // The face cut at the band's inner line: a triangle or a quad.
+    std::array<render::Vertex3D, 4> part = {};
+    std::array<float, 4>            part_in = {};
+    size_t                          count = 0;
+    for (int i = 0; i < 3 && count < part.size(); i++) {
+        const int next = (i + 1) % 3;
+        if (in[i] <= kGroundBorderBand) {
+            part[count] = face[i];
+            part_in[count++] = in[i];
+        }
+        if ((in[i] <= kGroundBorderBand) != (in[next] <= kGroundBorderBand) && count < part.size()) {
+            part[count] = BandCrossing(face[i], face[next], in[i], in[next]);
+            part_in[count++] = kGroundBorderBand;
+        }
     }
-    for (size_t i = 0; i < band.size(); i++) {
-        band[i].position[1] += 0.03f;
-        band[i].color[0] = 0x80;
-        band[i].color[1] = 0x80;
-        band[i].color[2] = 0x80;
-        band[i].color[3] = i < 2 ? kGroundBorderAlpha : 0;
+    if (count < 3) {
+        return;
+    }
+    for (size_t i = 0; i < count; i++) {
+        if (std::fabs(part[i].position[1]) >= 2.0f) {
+            return;
+        }
+        const float across = std::clamp(part_in[i] / kGroundBorderBand, 0.0f, 1.0f);
+        part[i].color[0] = 0x80;
+        part[i].color[1] = 0x80;
+        part[i].color[2] = 0x80;
+        part[i].color[3] = static_cast<uint8_t>(static_cast<float>(kGroundBorderAlpha) * (1.0f - across) + 0.5f);
     }
 
     const auto first_vertex = static_cast<uint32_t>(visual.vertices.size());
-    visual.vertices.insert(visual.vertices.end(), band.begin(), band.end());
+    visual.vertices.insert(visual.vertices.end(), part.begin(), part.begin() + static_cast<std::ptrdiff_t>(count));
     Draw3DStrip     strip = material;
     const CTexture *soil = TexManager.GetTexture(soil_texture);
     strip.texture = soil_texture;
+    // By its own name too: the face's (a dirt face's d02b06) would be looked up again in its place as it's drawn.
+    strip.texture_name = soil->name;
     strip.tex0 = soil->tex0;
     strip.tex1 = soil->tex1;
     strip.first_index = static_cast<uint32_t>(visual.indices.size());
-    strip.index_count = 6;
+    strip.index_count = static_cast<uint32_t>(3 * (count - 2));
     strip.ground_transition = true;
     strip.ground_world_uv = true;
-    visual.indices.insert(visual.indices.end(), {first_vertex, first_vertex + 1, first_vertex + 2,
-                                                 first_vertex, first_vertex + 2, first_vertex + 3});
+    for (uint32_t i = 1; i + 1 < count; i++) {
+        visual.indices.insert(visual.indices.end(), {first_vertex, first_vertex + i, first_vertex + i + 1});
+    }
     visual.strips.push_back(strip);
     visual.vertex_colour = true;
 }
@@ -632,20 +674,16 @@ void AddForestGroundBorders(Draw3DVisual &visual) {
             continue;
         }
         for (uint32_t i = strip.first_index; i + 2 < strip.first_index + strip.index_count; i += 3) {
-            std::array<render::Vertex3D, 3> face = {visual.vertices[visual.indices[i]],
-                                                    visual.vertices[visual.indices[i + 1]],
-                                                    visual.vertices[visual.indices[i + 2]]};
-            for (int edge = 0; edge < 3; edge++) {
-                int                  next = (edge + 1) % 3;
-                const render::Vertex3D &a = face[edge];
-                const render::Vertex3D &b = face[next];
-                bool                 x_border = std::fabs(std::fabs(a.position[0]) - 80.0f) < 0.5f &&
-                                                std::fabs(a.position[0] - b.position[0]) < 0.5f;
-                bool                 z_border = std::fabs(std::fabs(a.position[2]) - 80.0f) < 0.5f &&
-                                                std::fabs(a.position[2] - b.position[2]) < 0.5f;
-                if ((x_border || z_border) && std::fabs(a.position[1]) < 2.0f &&
-                    std::fabs(b.position[1]) < 2.0f && a.normal[1] > 0.6f && b.normal[1] > 0.6f) {
-                    AddGroundBorderBand(visual, face, strip, edge, next, soil_texture);
+            const GroundFace face_at = {.vertices = {visual.indices[i], visual.indices[i + 1], visual.indices[i + 2]}, .strip = strip_no, .grassy = false};
+            // The floor alone, not a bank rising from it.
+            if (FaceUp(visual, face_at) <= 0.6f) {
+                continue;
+            }
+            const std::array<render::Vertex3D, 3> face = {visual.vertices[face_at.vertices[0]], visual.vertices[face_at.vertices[1]],
+                                                          visual.vertices[face_at.vertices[2]]};
+            for (const int axis : {0, 2}) {
+                for (const float side : {1.0f, -1.0f}) {
+                    AddGroundBorderBand(visual, face, strip, axis, side, soil_texture);
                 }
             }
         }
