@@ -1871,6 +1871,7 @@ add(document("modpack", "Noktus datapack manifest",
                 "additionalProperties": False,
             }},
             "load_after": {"description": "Packs it goes after when they're on, without needing them; one before it is said, with where to move it.", "type": "array", "items": PACK_ID},
+            "holds": {"description": "Settings the pack holds while it's on, by config key (game.element_quick_select, input.controls, input.camera, packs.<pack>.<setting>): only a character's settings, each at a value it can take; shown greyed with the pack's name, never kept as the character's (docs/DOCUMENTS.md, \"Pack settings\"). Two packs holding one at different values: the later one's.", "type": "object", "propertyNames": {"pattern": "^[a-z0-9_]+(\\.[a-z0-9_]+)+$"}, "additionalProperties": {"type": ["boolean", "number", "string"]}},
             "settings": {
                 "description": "What the pack lets the player choose, in the Options' Mods page (docs/DOCUMENTS.md, \"Pack settings\"; noktus::packs::ReadSetting). The player's choice, kept in config.json, is written at each of a setting's fields as its documents are read at the next start; a live setting's applies at once, read where the game asks it. A setting that can't be read is said and left out; its text is the pack's lang/ strings pack.<id>.setting.<setting>, .help and .choice.<choice>.",
                 "type": "array",

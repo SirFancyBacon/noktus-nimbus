@@ -46,6 +46,18 @@ std::vector<SettingField> SettingsFor(std::string_view file);
  */
 nlohmann::json SettingNow(std::string_view pack, std::string_view setting);
 
+/** A setting a loaded pack holds (its manifest's "holds"), as it gave it: checked against the character settings as they're begun. */
+struct Hold {
+    std::string    pack;  /**< The pack's ID. */
+    std::string    name;  /**< As its manifest names it. */
+    std::string    where; /**< Its folder as the log names it, for what's said. */
+    std::string    key;   /**< A config key: game.element_quick_select, packs.<pack>.<setting>. */
+    nlohmann::json value;
+};
+
+/** The settings the loaded packs hold, in their load order (the lowest priority first: a later one holding a key too wins). */
+const std::vector<Hold> &Holds();
+
 /** Whether a pack's character setting may set the document (a path from its folder): one the game reads again as a character loads. */
 bool CharacterDocument(std::string_view document);
 

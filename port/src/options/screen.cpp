@@ -915,9 +915,14 @@ namespace {
 std::unique_ptr<Texts> g_texts;
 int                    g_texts_language = -1;
 std::uint64_t          g_texts_packs = 0; // the packs' generation they were made for: the Mods page's rows are theirs
+// Whether they were made for the New Game window's one page (CharacterPagesShown), and with a character in play, whose held rows' help
+// names the pack holding them (RowHeld).
+bool g_texts_character_pages = false;
+bool g_texts_character = false;
 
 void RefreshTextsForLanguage() {
-    if (g_texts && (g_texts_language != LanguageCode || g_texts_packs != platform::datapacks::Generation())) {
+    if (g_texts && (g_texts_language != LanguageCode || g_texts_packs != platform::datapacks::Generation() ||
+                    g_texts_character_pages != CharacterPagesShown() || g_texts_character != platform::ConfigCharacterActive())) {
         g_texts.reset();
     }
 }
@@ -929,6 +934,8 @@ Texts &GetTexts() {
         g_texts = std::make_unique<Texts>();
         g_texts_language = LanguageCode;
         g_texts_packs = platform::datapacks::Generation();
+        g_texts_character_pages = CharacterPagesShown();
+        g_texts_character = platform::ConfigCharacterActive();
     }
     return *g_texts;
 }

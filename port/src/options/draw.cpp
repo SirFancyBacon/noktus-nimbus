@@ -223,7 +223,7 @@ void DrawRows(int alpha) {
         if (!val_str.empty()) {
             Text &val_lbl = texts.values[g_screen.page][r];
             val_lbl.SetText(val_str);
-            val_lbl.SetColor(selected ? ui::ColorYellow : ui::ColorWhite);
+            val_lbl.SetColor(RowHeld(row) ? ui::ColorGrey : selected ? ui::ColorYellow : ui::ColorWhite);
             int val_w = val_lbl.GetWidth();
             int       val_center = (kValueX + kValueRight) / 2;
             int       val_left = val_center - (val_w / 2);

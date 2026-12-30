@@ -176,6 +176,13 @@ Options, **Mods** (`noktus::packs::ReadSetting`, `options::Pages`):
   character loads: `gameplay/qol/features.json` and the item tables' patches (`gameplay/items/items.patch.json` and the like); one that
   sets another is said and stays the player's. The Quality of Life pack's water, Auto Repair and Repair Powder switches and the Improved
   Weapon UI's tablet are characters'.
+- **Holding a setting** (2026-12-30): a manifest's `"holds"` names character settings the pack needs at a value while it's on, by
+  config key: `{"holds": {"packs.improved_weapon_ui.enabled": true, "game.element_quick_select": true}}` (the game's own are
+  `game.element_quick_select`, `input.controls` and `input.camera`; a pack's, `packs.<pack>.<setting>`). While a character is played the
+  held value is in force, laid over the character's own (and the player's), never kept in its `character.json`: switched off, the pack
+  gives the character its own choice back; at the title nothing is held. The New Game window and Options show the row greyed at the held
+  value, its help naming the pack, and a change to it is undone. A key that isn't a character's setting, or a value it can't take, is
+  said and left out; two packs holding one key at different values are a conflict, the later pack's used.
 - **`live`:** `true` for a setting the game asks as it plays instead (2026-12-29), which then sets no documents: it counts the
   moment the player changes it, without the `*` (`datapacks::SettingNow`). A pack's scene standing in for one of the game's
   screens is switched by one (docs/UI_FRAMEWORK.md, "Packs standing in for the game's screens").

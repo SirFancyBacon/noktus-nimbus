@@ -96,6 +96,18 @@ TEST(PackManifest, WhatCantBeReadIsSaid) {
     EXPECT_TRUE(Has(self.problems, "dependencies names the pack itself"));
 }
 
+// The settings a pack holds: by dotted key, at a switch's, choice's or number's value; anything else left out, said.
+TEST(PackManifest, HoldsAreSettingsByKey) {
+    const Manifest held = Read("held", R"({"schema_version": 2, "kind": "datapack",
+        "holds": {"game.element_quick_select": true, "packs.qol.slot": "off", "packs.x.size": 3, "plain": true, ".a.b": 1, "a.b": [1], "c.d": null}})");
+    EXPECT_EQ(held.holds, nlohmann::json::parse(R"({"game.element_quick_select": true, "packs.qol.slot": "off", "packs.x.size": 3})"));
+    EXPECT_TRUE(Has(held.problems, "holds: plain is not a setting's key"));
+    EXPECT_TRUE(Has(held.problems, "holds: .a.b is not a setting's key"));
+    EXPECT_TRUE(Has(held.problems, "holds: a.b holds [1]"));
+    EXPECT_TRUE(Has(held.problems, "holds: c.d holds null"));
+    EXPECT_TRUE(Has(Read("odd", R"({"schema_version": 2, "kind": "datapack", "holds": [1]})").problems, "holds is not an object"));
+}
+
 TEST(PackManifest, VersionsCompareAsSemanticVersions) {
     EXPECT_LT(CompareVersions("0.9.0", "0.10.0"), 0);
     EXPECT_EQ(CompareVersions("1.2", "1.2.0"), 0);

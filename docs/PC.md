@@ -1294,7 +1294,11 @@ settings, a pack setting's default too; one without a value of its own
 Settings that set a pack's documents read them again as a character's game
 starts, as Options' changes to them are saved, and at the title (the
 Quality of Life features, and the item tables patched again, each item's
-definition put anew in place), so nothing waits for a restart.
+definition put anew in place), so nothing waits for a restart. A pack may
+hold one of these settings at a value while it's on (its manifest's
+`"holds"`, docs/DOCUMENTS.md): held over the character's own while a
+character is played (`platform::ConfigSetHolds`; never written into
+`character.json`), the row greyed with the pack's name.
 
 `save.dat` is retail's 0x136A7-byte image unchanged: `CSaveData` (0x131C0
 bytes), the version string (`darkcloudVer1.9`) in 0x20 bytes, and a checksum

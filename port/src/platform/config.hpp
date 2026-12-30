@@ -263,8 +263,24 @@ void ConfigClearCharacter();
 /** Whether a character's values are laid over the player's. */
 bool ConfigCharacterActive();
 
-/** The character keys' values as they stand now, JSON text of an object by key (only those config.json holds). */
+/**
+ * The character keys' values the character keeps, JSON text of an object by key (only those config.json holds): as they stand now, but a
+ * held key's (ConfigSetHolds) as the character's own would be.
+ */
 std::string ConfigCharacterValues();
+
+/** The character keys' values in play now, held ones as held: what the documents and the game read. */
+std::string ConfigCharacterValuesInPlay();
+
+/**
+ * Settings packs hold (a pack's manifest's "holds", docs/DOCUMENTS.md): while a character's values are laid over the player's, these
+ * character keys show the held value, laid over the character's own, never kept as the character's, and a change to one is undone. values
+ * is JSON text of an object by key, holders each one's pack's name. Set once, as the packs are read; nothing is held at the title.
+ */
+void ConfigSetHolds(std::string_view values, std::map<std::string, std::string> holders);
+
+/** The name of the pack holding a character key while a character is in play; empty for one not held, or at the title. */
+std::string ConfigHeldBy(std::string_view key);
 
 /** Told after a settings screen changes a character key while a character's values are laid over (not by ConfigApplyCharacter). */
 using ConfigCharacterHook = void (*)();

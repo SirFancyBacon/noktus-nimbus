@@ -1419,7 +1419,10 @@ std::string RowLabel(const Row &row) {
     return LocalizeText("options." + std::string(row.key) + ".label", row.label);
 }
 
-std::string RowHelp(const Row &row) {
+namespace {
+
+// What the row's own help says.
+std::string OwnHelp(const Row &row) {
     if (const noktus::packs::Setting *setting = SettingOf(row)) {
         return LocalizeText(StringsKey(row, *setting) + ".help", "\"" + std::string(row.label) + "\"");
     }
@@ -1430,6 +1433,24 @@ std::string RowHelp(const Row &row) {
         return LocalizeText("options.mods.action.help", row.help);
     }
     return row.help != nullptr ? LocalizeText("options." + std::string(row.key) + ".help", row.help) : std::string();
+}
+
+// A held row's help (RowHeld): the pack holding it, under what the row says.
+std::string WithHolder(const Row &row, std::string help) {
+    if (!RowHeld(row)) {
+        return help;
+    }
+    std::string line = LocalizeText("options.held", "Held by {pack}.");
+    if (const std::size_t at = line.find("{pack}"); at != std::string::npos) {
+        line.replace(at, 6, ConfigHeldBy(row.key));
+    }
+    return help.empty() ? line : help + "\n" + line;
+}
+
+} // namespace
+
+std::string RowHelp(const Row &row) {
+    return WithHolder(row, OwnHelp(row));
 }
 
 namespace {
@@ -1604,6 +1625,8 @@ std::vector<std::pair<std::string, std::string>> RowStrings() {
     // The New Game window's page (SetCharacterPages), not among the screen's own.
     add("options.page.character", "Character");
     add("options.page.character.help", "\"Character\"\nThis game's own options.\nChange them later in\nOptions.");
+    // A setting a pack holds while a character is in play (RowHeld), under the row's help.
+    add("options.held", "Held by {pack}.");
     add("options.mods.pack_page.help", "\"Mods\"\nThis pack's settings.\nThose marked * apply\nat the next start.");
     // A pack's action's row on its page, whose label is the pack's: its help and the mark of a key the game uses too.
     add("options.mods.action.help", "\"Mods\"\nPress confirm, then a\nkey or button, to\nrebind this action.");
@@ -1625,8 +1648,12 @@ std::vector<std::pair<std::string, std::string>> RowStrings() {
     return out;
 }
 
+bool RowHeld(const Row &row) {
+    return row.key != nullptr && !ConfigHeldBy(row.key).empty();
+}
+
 bool RowUnavailable(const Row &row) {
-    return row.unavailable != nullptr && row.unavailable();
+    return (row.unavailable != nullptr && row.unavailable()) || RowHeld(row);
 }
 
 std::string RowValue(const Row &row, const Config &config) {
@@ -1645,7 +1672,7 @@ std::string RowValue(const Row &row, const Config &config) {
         }
         return value;
     }
-    if (RowUnavailable(row)) {
+    if (row.unavailable != nullptr && row.unavailable()) {
         return LocalizeText("options." + std::string(row.key) + ".unavailable", row.unavailable_text);
     }
     std::string value = row.text != nullptr ? ValueText(row, row.text(config)) : ChoiceText(row, RowGet(row, config));

@@ -386,6 +386,7 @@
     "options.page.mods.help": "\"Mods\"\nEinstellungen der\neingeschalteten Pakete.",
     "options.page.character": "Figur",
     "options.page.character.help": "\"Figur\"\nDie Optionen dieses\nSpiels. Später in\nOptionen änderbar.",
+    "options.held": "Festgelegt von {pack}.",
     "options.video.anisotropy.choice.0": "Aus",
     "options.video.anisotropy.choice.1": "2x",
     "options.video.anisotropy.choice.2": "4x",

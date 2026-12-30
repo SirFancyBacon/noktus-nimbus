@@ -153,6 +153,65 @@ TEST_F(CharacterSettings, OptionsChangesWhileACharacterIsPlayedAreItsOwn) {
     EXPECT_EQ(ConfigGet().element_quick_select, !chosen);
 }
 
+// A pack holding settings (its manifest's "holds"): laid over the character's own while it's played, never kept as the character's, a
+// change undone, shown held; a key that isn't a character's or a value it can't take left out, said; two packs at odds, the later's.
+TEST_F(CharacterSettings, APackHoldsACharactersSettingsWhileItsOn) {
+    for (const auto &[folder, holds] : {std::pair{"other", R"({"input.controls": "type_a"})"},
+                                        std::pair{"holder", R"({"input.controls": "type_b", "packs.tester.pool": false, "packs.tester.food": false, "input.camera": "sideways"})"}}) {
+        fs::create_directories(directory / "datapacks" / folder);
+        std::ofstream(directory / "datapacks" / folder / "modpack.json")
+            << std::format(R"({{"schema_version": 2, "kind": "datapack", "id": "{}", "name": "{}", "holds": {}}})", folder,
+                           std::string(folder) == "holder" ? "Holder" : "Other", holds);
+    }
+    std::ofstream(directory / "datapacks/datapacks.json") << R"({"schema_version": 1, "load_order": ["tester", "other", "holder"]})";
+    save::ClearCharacterSettings();
+    datapacks::Clear();
+    mod_report::Clear();
+    datapacks::Load(directory / "data", {});
+    qol::Load();
+    item::Load();
+    save::CharacterSettingsStart();
+    const auto &entries = mod_report::Entries();
+    const auto said = [&entries](std::string_view text) {
+        return std::ranges::any_of(entries, [text](const mod_report::Entry &entry) { return entry.message.find(text) != std::string::npos; });
+    };
+    EXPECT_TRUE(said("holds packs.tester.food, which isn't one of a character's settings"));
+    EXPECT_TRUE(said("holds input.camera at \"sideways\", which it can't take"));
+    EXPECT_TRUE(std::ranges::any_of(entries, [](const mod_report::Entry &entry) { return entry.kind == mod_report::Kind::Conflict && entry.part == "input.controls"; }));
+
+    // Nothing held at the title.
+    EXPECT_TRUE(ConfigHeldBy("input.controls").empty());
+    EXPECT_FALSE(ConfigGet().control_type_b);
+    EXPECT_TRUE(qol::Get().party_pool_restoration);
+
+    save::ApplyCharacterSettings(R"({"input.controls": "type_a", "packs.tester.pool": true})");
+    EXPECT_TRUE(ConfigGet().control_type_b) << "the later pack's hold, over the character's own";
+    EXPECT_FALSE(qol::Get().party_pool_restoration) << "the documents read with the held value";
+    EXPECT_EQ(ConfigHeldBy("input.controls"), "Holder");
+    EXPECT_TRUE(ConfigHeldBy("input.camera").empty()) << "left out";
+    const Json own = Json::parse(save::CharacterSettingsNow());
+    EXPECT_EQ(own["input.controls"], "type_a") << "the character keeps its own";
+    EXPECT_EQ(own["packs.tester.pool"], true);
+
+    // A change to it is undone; to another, the character's.
+    Config changed = ConfigGet();
+    changed.control_type_b = false;
+    changed.camera_modern = !changed.camera_modern;
+    ConfigChange(changed);
+    EXPECT_TRUE(ConfigGet().control_type_b);
+    EXPECT_EQ(ConfigGet().camera_modern, changed.camera_modern);
+
+    options::Row row{.key = "input.controls", .label = "Controls"};
+    EXPECT_TRUE(options::RowHeld(row));
+    EXPECT_TRUE(options::RowUnavailable(row));
+    EXPECT_NE(options::RowHelp(row).find("Held by Holder."), std::string::npos);
+
+    save::ClearCharacterSettings();
+    EXPECT_FALSE(ConfigGet().control_type_b) << "the player's own back";
+    EXPECT_TRUE(qol::Get().party_pool_restoration);
+    EXPECT_FALSE(options::RowHeld(row));
+}
+
 // A new character keeps every value it was begun with, a pack setting's default too: the player choosing otherwise later, at the title,
 // doesn't reach it. Laying its values over, or clearing them, isn't a change of its own.
 int g_hook_calls = 0;

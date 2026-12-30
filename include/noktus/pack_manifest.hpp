@@ -127,6 +127,12 @@ struct Manifest {
     std::vector<Dependency>  dependencies;
     std::vector<std::string> load_after; /**< Packs it goes after when they're on, without needing them. */
     std::vector<Setting>     settings;   /**< What it lets the player choose; one that can't be read is left out, said. */
+    /**
+     * Settings it holds while it's on, by config key ("game.element_quick_select", "packs.<pack>.<setting>"): a switch's true or false, a
+     * choice's id or a number. Only a character's settings may be held, which the game checks as it reads the packs; an entry that isn't
+     * a dotted key with such a value is left out, said.
+     */
+    nlohmann::json holds = nlohmann::json::object();
     std::vector<std::string> problems;   /**< What in the manifest itself couldn't be read. */
 };
 
@@ -521,10 +527,26 @@ inline Manifest ReadManifest(const nlohmann::json &document, std::string_view fo
             }
         }
     }
+    if (const auto holds = document.find("holds"); holds != document.end()) {
+        if (!holds->is_object()) {
+            manifest.problems.emplace_back("holds is not an object of settings by key");
+        } else {
+            for (const auto &[key, value] : holds->items()) {
+                const bool dotted = key.find('.') != std::string::npos && !key.starts_with('.') && !key.ends_with('.') && key.find("..") == std::string::npos;
+                if (!dotted) {
+                    manifest.problems.push_back(std::format("holds: {} is not a setting's key (as game.element_quick_select); left out", key));
+                } else if (!value.is_boolean() && !value.is_number() && !value.is_string()) {
+                    manifest.problems.push_back(std::format("holds: {} holds {}, which is not true, false, a number or a text; left out", key, value.dump()));
+                } else {
+                    manifest.holds[key] = value;
+                }
+            }
+        }
+    }
     std::vector<std::string> unread;
     for (const auto &[key, value] : document.items()) {
         static constexpr std::string_view kKnown[] = {"schema_version", "kind", "id", "name", "version", "author", "description",
-                                                      "api", "game", "dependencies", "load_after", "settings"};
+                                                      "api", "game", "dependencies", "load_after", "settings", "holds"};
         if (std::ranges::find(kKnown, key) == std::end(kKnown)) {
             unread.push_back(key);
         }

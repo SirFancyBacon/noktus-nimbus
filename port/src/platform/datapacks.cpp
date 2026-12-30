@@ -57,6 +57,8 @@ std::set<std::string> loaded_ids;
 // The loaded packs that offer settings, in load order, and each one's folder as the log names its files.
 std::vector<PackSettings> settings;
 std::vector<std::string>  settings_roots;
+// The settings the loaded packs hold, in load order.
+std::vector<Hold> holds;
 // The player's choices as the packs loaded: what the documents read from here take, so a choice made in Options meanwhile waits for the
 // next start, and the readers never see the config change under them.
 std::map<std::string, std::map<std::string, std::string>> settings_chosen;
@@ -277,6 +279,9 @@ void Load(const std::filesystem::path &data_root, const std::filesystem::path &s
             settings.push_back({.id = manifest.id, .name = manifest.name, .settings = std::move(offered)});
             settings_roots.push_back(PathsDisplay(found->path));
         }
+        for (const auto &[key, value] : manifest.holds.items()) {
+            holds.push_back({.pack = manifest.id, .name = manifest.name, .where = PathsDisplay(found->path), .key = key, .value = value});
+        }
     }
     // Each file a pack holds that a higher-priority pack holds too, which the game reads from that one alone: a conflict,
     // the later pack winning. Listed by path, the winner's first.
@@ -354,11 +359,16 @@ std::size_t PriorityOf(std::string_view file) {
 void Clear() {
     packs.clear();
     loaded_ids.clear();
+    holds.clear();
     settings.clear();
     settings_roots.clear();
     settings_chosen.clear();
     settings_at_start.clear();
     generation++;
+}
+
+const std::vector<Hold> &Holds() {
+    return holds;
 }
 
 const std::vector<PackSettings> &Settings() {

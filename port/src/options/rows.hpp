@@ -96,9 +96,16 @@ std::string RowHelp(const Row &row);
 std::string RowValue(const Row &row, const platform::Config &config);
 
 /**
- * Whether a row can change nothing now (Row::unavailable): its value says why, and it has no choice to step to.
+ * Whether a row can change nothing now (Row::unavailable, or held): its value says why, or a held row its held value, and it has no choice
+ * to step to.
  */
 bool RowUnavailable(const Row &row);
+
+/**
+ * Whether a pack holds the row's setting while a character is in play (platform::ConfigHeldBy): shown greyed at the held value, its help
+ * saying which pack holds it.
+ */
+bool RowHeld(const Row &row);
 
 /**
  * Moves a setting one choice left or right, wrapping from end to end when asked. Returns whether it moved.

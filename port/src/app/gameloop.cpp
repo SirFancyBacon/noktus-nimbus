@@ -1119,6 +1119,9 @@ int RunGame([[maybe_unused]] int argc, [[maybe_unused]] char **argv) {
     // The packs' scripts, after the documents they read (docs/SCRIPTING.md); before the report, so what stopped one at start-up is in it.
     script::OpenProfiles(PathsSaveRoot() / "script_profile.json"); // the packs' stores for the player, across saves
     script::Load();
+    // The options each character keeps of its own (save/character_settings.hpp), the packs' among them, and the settings packs hold:
+    // after the documents, before the report, so a hold that couldn't be used is in it.
+    save::CharacterSettingsStart();
     // For the launcher's Mods page: what the packs held that couldn't be used, and where two set the same thing.
     if (!platform::mod_report::Write(PathsSaveRoot() / "mod_report.json")) {
         std::println(stderr, "the mod report can't be written to the save folder");
@@ -1133,8 +1136,6 @@ int RunGame([[maybe_unused]] int argc, [[maybe_unused]] char **argv) {
     }
     // Saves from before characters move into character 1 once; the last character's saves are the ones the title loads.
     save::CharactersStart();
-    // The options each character keeps of its own (save/character_settings.hpp), the packs' among them: after the documents.
-    save::CharacterSettingsStart();
     MGInit();
     InitMemoryFile();
     BufferAllClear();

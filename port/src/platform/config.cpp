@@ -40,6 +40,11 @@ std::string              g_player_values = "{}";
 ConfigCharacterHook      g_character_hook = nullptr;
 bool                     g_applying_character = false;
 bool                     g_character_waiting = false; // A screen's step changed a character key: told as the settings are saved.
+// The keys packs hold (ConfigSetHolds) and their holders' names, and while a character is in play its own values of them (by key; one
+// the character and the player don't give is absent).
+nlohmann::json                     g_holds = nlohmann::json::object();
+std::map<std::string, std::string> g_holders;
+nlohmann::json                     g_held_own = nlohmann::json::object();
 
 constexpr std::string_view kSpace = " \t\r\n";
 
@@ -1197,6 +1202,18 @@ void SetKeyValues(Json &document, const Json &values) {
     }
 }
 
+// A config document with the held keys (g_holds) at their held values.
+void SetHeld(Json &document) {
+    if (g_holds.empty()) {
+        return;
+    }
+    Json values = KeyValues(document);
+    for (const auto &[key, value] : g_holds.items()) {
+        values[key] = value;
+    }
+    SetKeyValues(document, values);
+}
+
 // What config.json holds: the settings in play, but the player's own values of a character's keys.
 std::string PlayersText() {
     std::string text = ConfigSerialize(g_config);
@@ -1277,6 +1294,12 @@ bool ConfigChange(const Config &config, Saving saving) {
     } guard;
 
     Config after = ConfigParse(ConfigSerialize(config));
+    // A held key stays at its held value while a character is in play, whatever a screen or a script changes.
+    if (g_character_active && !g_holds.empty()) {
+        Json document = Json::parse(ConfigSerialize(after));
+        SetHeld(document);
+        after = ConfigParse(document.dump());
+    }
     if (after == g_config) {
         return saving == Saving::Later || g_saved || ConfigSave();
     }
@@ -1342,6 +1365,13 @@ void ConfigApplyCharacter(std::string_view values_text) {
             shown[key] = value;
         }
     }
+    // The held keys show their held values over the character's own, which are kept to give back as the character's.
+    g_held_own = Json::object();
+    for (const auto &[key, value] : g_holds.items()) {
+        if (shown.contains(key)) {
+            g_held_own[key] = shown[key];
+        }
+    }
     SetKeyValues(document, shown);
     g_character_active = true;
     g_applying_character = true;
@@ -1356,10 +1386,12 @@ void ConfigClearCharacter() {
     }
     Json document = Json::parse(ConfigSerialize(g_config));
     SetKeyValues(document, Json::parse(g_player_values));
+    // No character in play: nothing held, the player's own values back.
+    g_character_active = false;
+    g_held_own = Json::object();
     g_applying_character = true;
     ConfigChange(ConfigParse(document.dump()), Saving::Later);
     g_applying_character = false;
-    g_character_active = false;
 }
 
 bool ConfigCharacterActive() {
@@ -1367,7 +1399,42 @@ bool ConfigCharacterActive() {
 }
 
 std::string ConfigCharacterValues() {
+    Json values = KeyValues(Json::parse(ConfigSerialize(g_config)));
+    if (g_character_active) {
+        for (const auto &[key, value] : g_holds.items()) {
+            if (g_held_own.contains(key)) {
+                values[key] = g_held_own[key];
+            } else {
+                values.erase(key);
+            }
+        }
+    }
+    return values.dump();
+}
+
+std::string ConfigCharacterValuesInPlay() {
     return KeyValues(Json::parse(ConfigSerialize(g_config))).dump();
+}
+
+void ConfigSetHolds(std::string_view values, std::map<std::string, std::string> holders) {
+    Json held = Json::parse(values, nullptr, false);
+    g_holds = Json::object();
+    if (held.is_object()) {
+        for (const auto &[key, value] : held.items()) {
+            if (std::ranges::contains(g_character_keys, key)) {
+                g_holds[key] = value;
+            }
+        }
+    }
+    g_holders = std::move(holders);
+}
+
+std::string ConfigHeldBy(std::string_view key) {
+    if (!g_character_active || !g_holds.contains(key)) {
+        return {};
+    }
+    const auto found = g_holders.find(std::string(key));
+    return found != g_holders.end() ? found->second : std::string();
 }
 
 void ConfigSetCharacterHook(ConfigCharacterHook hook) {

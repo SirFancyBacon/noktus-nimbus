@@ -386,6 +386,7 @@
     "options.page.mods.help": "\"Mods\"\nLes réglages des packs\nactivés.",
     "options.page.character": "Personnage",
     "options.page.character.help": "\"Personnage\"\nLes options de cette\npartie. À changer\nplus tard dans Options.",
+    "options.held": "Imposé par {pack}.",
     "options.video.anisotropy.choice.0": "Désactivé",
     "options.video.anisotropy.choice.1": "2x",
     "options.video.anisotropy.choice.2": "4x",
