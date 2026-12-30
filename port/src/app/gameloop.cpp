@@ -1020,6 +1020,8 @@ void WriteAutosave() {
 
 void GameAutosaveFloor() {
     const int floor = UserStatus->cur_georama * 100 + UserStatus->cur_floor;
+    // Every floor built is on its front side, the same floor rebuilt too (game.world.location_changed posts only a change).
+    script::LocationFloor(MapNo, selectMapNo, UserStatus->cur_floor + 1);
     if (floor == g_autosaved_floor) {
         return;
     }
@@ -1267,6 +1269,10 @@ int RunGame([[maybe_unused]] int argc, [[maybe_unused]] char **argv) {
         } else {
             g_resume_floor = -1;
         }
+        // The title leaves the place behind: whatever is loaded next is a new place (game.world.location_changed).
+        if (mode == GAME_MODE_TITLE) {
+            script::ForgetLocation();
+        }
         // Scripts hear the mode about to start (game.scene.will_enter), before it loads.
         if (script::Listens(script::Event::SceneWillEnter)) {
             script::PostSceneWillEnter(MapNo, mode);
@@ -1294,6 +1300,10 @@ int RunGame([[maybe_unused]] int argc, [[maybe_unused]] char **argv) {
             WriteAutosave();
         }
         // The floor isn't chosen yet in a dungeon (the entrance's menu or a resumed floor): game.dungeon.floor_entered says it.
+        // A town is a place as it begins; a dungeon is one once a floor is (LocationFloor).
+        if (mode == GAME_MODE_EDIT) {
+            script::LocationTown(MapNo);
+        }
         if ((mode == GAME_MODE_EDIT || mode == GAME_MODE_DUNGEON) && script::Listens(script::Event::SceneEntered)) {
             script::PostSceneEntered(MapNo, mode == GAME_MODE_DUNGEON ? selectMapNo : -1);
         }

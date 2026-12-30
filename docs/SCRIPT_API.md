@@ -141,6 +141,7 @@ An editor with luau-lsp checks scripts against the same declarations: tools/data
 | `game.weapon.abs_gained` |  | `{weapon: string, character: string, previous_abs: number, abs: number, abs_max: number, added: number, source: string, frame: number}` | A weapon gained ABS: from a kill by its owner, or filled by a dungeon circle. |
 | `game.shop.sold` |  | `{shop: string, keeper: string, item: string, price: number, how: string, frame: number}` | The player sold an item to a shop, alone or in a deal. |
 | `game.weapon.equipped` |  | `{character: string, weapon: string, previous: string, slot: number, source: string, frame: number}` | A character's equipped weapon changed: chosen on the weapon menu, put back to the starting weapon, or the starting weapon taking the place of one broken, synthesized or thrown away. |
+| `game.world.location_changed` |  | `{context: string, map: number, town: string, dungeon: string, interior: string, floor: number, side: string, previous_context: string, previous_map: number, previous_town: string, previous_dungeon: string, previous_interior: string, previous_floor: number, previous_side: string, frame: number}` | The party's place changed: a town, a building in it, a dungeon floor or its back side. Each field also as it was, as previous_*. |
 
 ## Attached scripts' handlers
 

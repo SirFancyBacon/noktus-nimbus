@@ -58,6 +58,7 @@ export type FishingExchangedEvent = {item: string, points: number, left: number,
 export type WeaponAbsGainedEvent = {weapon: string, character: string, previous_abs: number, abs: number, abs_max: number, added: number, source: string, frame: number}
 export type ShopSoldEvent = {shop: string, keeper: string, item: string, price: number, how: string, frame: number}
 export type WeaponEquippedEvent = {character: string, weapon: string, previous: string, slot: number, source: string, frame: number}
+export type WorldLocationChangedEvent = {context: string, map: number, town: string, dungeon: string, interior: string, floor: number, side: string, previous_context: string, previous_map: number, previous_town: string, previous_dungeon: string, previous_interior: string, previous_floor: number, previous_side: string, frame: number}
 
 -- What a script's handler on a hook sees (game.hooks.add); the outputs it may change are among them.
 export type CombatMonsterDamageFields = {character: string, weapon: string, element: string, species: string, hp: number, max_hp: number, damage: number}

@@ -970,6 +970,12 @@
       "name": "game.weapon.equipped",
       "payload": "{character: string, weapon: string, previous: string, slot: number, source: string, frame: number}",
       "summary": "A character's equipped weapon changed: chosen on the weapon menu, put back to the starting weapon, or the starting weapon taking the place of one broken, synthesized or thrown away."
+    },
+    {
+      "alias": "",
+      "name": "game.world.location_changed",
+      "payload": "{context: string, map: number, town: string, dungeon: string, interior: string, floor: number, side: string, previous_context: string, previous_map: number, previous_town: string, previous_dungeon: string, previous_interior: string, previous_floor: number, previous_side: string, frame: number}",
+      "summary": "The party's place changed: a town, a building in it, a dungeon floor or its back side. Each field also as it was, as previous_*."
     }
   ],
   "handlers": [

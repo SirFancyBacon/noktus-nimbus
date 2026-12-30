@@ -1423,7 +1423,11 @@ int EditLoop() {
 
         int interior_result = EditInLoop();
 
-        // Port: scripts hear the player leave the building, whichever way (game.world.interior_left).
+        // Port: scripts hear the player leave the building, whichever way (game.world.interior_left); out into the town is a new
+        // place, a map jump's next scene says its own.
+        if (interior_result != 0 && interior_result != 0x63) {
+            script::LocationInterior(MapNo, "");
+        }
         if (interior_result != 0 && script::Listens(script::Event::InteriorLeft)) {
             script::PostInteriorLeft(MapNo, EdInteriorName, interior_result == 0x63);
         }
@@ -4041,6 +4045,7 @@ int GotoInterior(char *name, int entrance, int direction, ED_EVENT_PARAM *param,
 
     int period = EdGetTime(NowTime);
     // Port: scripts hear the player go in (game.world.interior_entered).
+    script::LocationInterior(MapNo, name);
     if (script::Listens(script::Event::InteriorEntered)) {
         script::PostInteriorEntered(MapNo, name, entrance);
     }

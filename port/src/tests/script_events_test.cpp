@@ -192,8 +192,8 @@ TEST_F(ScriptEvents, EveryHookEventHasItsBridge) {
         {Event::SceneLeft,        [] { return world::MapJumpHook().Active(); }         },
         {Event::PiecePlaced,      [] { return georama::PlaceHook().Active(); }         },
     };
-    // Every event but the runtime's two and the forty the game posts where it does them.
-    ASSERT_EQ(bridged.size(), static_cast<std::size_t>(Event::Count) - 2 - 40);
+    // Every event but the runtime's two and the forty-one the game posts where it does them.
+    ASSERT_EQ(bridged.size(), static_cast<std::size_t>(Event::Count) - 2 - 41);
     for (const Bridged &each : bridged) {
         ASSERT_FALSE(each.active()) << script::Events()[static_cast<std::size_t>(each.event)].name;
         script::Bridge(host, each.event, true);
@@ -273,6 +273,7 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
         show("game.weapon.abs_gained", {"weapon", "character", "previous_abs", "abs", "abs_max", "added", "source"})
         show("game.shop.sold", {"shop", "keeper", "item", "price", "how"})
         show("game.weapon.equipped", {"character", "weapon", "previous", "slot", "source"})
+        show("game.world.location_changed", {"context", "map", "town", "dungeon", "interior", "floor", "side", "previous_context", "previous_interior", "previous_floor", "previous_side"})
         show("game.session.new_game", {"frame"})
         show("game.quest.stage_changed", {"id", "stage", "previous"})
         show("quests.started", {"id", "stage", "previous"})
@@ -317,6 +318,16 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
     script::PostAbsGained(game::ITEM_BREAD, 1, 40, 52, 60, false);
     script::PostShopSold("vanilla:gaffer", "", game::ITEM_BREAD, 15, true);
     script::PostWeaponEquipped(3, game::ITEM_BREAD, -1, 4, script::EquipSource::Lost);
+    // A place posts only when it differs from the last.
+    script::ForgetLocation();
+    script::LocationTown(1);
+    script::LocationTown(1);
+    script::LocationInterior(1, "i02h01");
+    script::LocationInterior(1, "");
+    script::LocationFloor(201, 2, 3);
+    script::LocationSide(true);
+    script::LocationSide(true);
+    script::LocationFloor(201, 2, 4);
     script::PostSaveLoaded(3, false, 2);
     script::PostNewGame();
     script::PostQuestStage("test:hunt", "hunting", "start", "start");
@@ -363,6 +374,12 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
                            "game.weapon.abs_gained none xiao 40 52 60 12 kill",
                            "game.shop.sold vanilla:gaffer none none 15 deal",
                            "game.weapon.equipped ruby none none 4 lost",
+                           "game.world.location_changed town 1 vanilla:matataki none none 0 none none none 0 none",
+                           "game.world.location_changed interior 1 vanilla:matataki none i02h01 0 none town none 0 none",
+                           "game.world.location_changed town 1 vanilla:matataki none none 0 none interior i02h01 0 none",
+                           "game.world.location_changed dungeon 201 none vanilla:shipwreck none 3 front town none 0 none",
+                           "game.world.location_changed dungeon 201 none vanilla:shipwreck none 3 back dungeon none 3 front",
+                           "game.world.location_changed dungeon 201 none vanilla:shipwreck none 4 front dungeon none 3 back",
                            "game.save.loaded 3 false 2",
                            "game.session.new_game 0",
                            "game.quest.stage_changed test:hunt hunting start",
@@ -490,6 +507,8 @@ TEST(ScriptGameEvents, EveryPayloadIsItsDeclaration) {
     script::PostAbsGained(game::ITEM_BREAD, 0, 1, 3, 10, true);
     script::PostShopSold("vanilla:gaffer", "vanilla:keeper/gaffer", game::ITEM_BREAD, 5, false);
     script::PostWeaponEquipped(0, game::ITEM_BREAD, game::ITEM_BREAD, 1, script::EquipSource::Menu);
+    script::ForgetLocation();
+    script::LocationTown(0);
     script::Deliver();
     script::Stop();
 

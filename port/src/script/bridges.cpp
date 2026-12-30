@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <exception>
 #include <format>
+#include <iterator>
 #include <optional>
 #include <print>
 #include <string>
@@ -357,6 +358,7 @@ void Bridge(Host &host, Event event, bool listened) {
         case Event::AbsGained:
         case Event::ShopSold:
         case Event::WeaponEquipped:
+        case Event::LocationChanged:
         case Event::Count:
             break;
     }
@@ -594,6 +596,82 @@ void PostWeaponEquipped(int character, int weapon, int previous, int slot, Equip
                                         {.name = "source",    .value = std::string(word())         },
         });
     });
+}
+
+namespace {
+
+// Where the party is, for game.world.location_changed. Kept whether or not a script listens, so the first post after a script
+// subscribes still says where the party came from.
+struct Location {
+    std::string context; // "town", "interior", "dungeon"; empty before the first place.
+    int         map = -1;
+    int         town = -1;
+    int         dungeon = -1;
+    std::string interior;
+    int         floor = 0;
+    bool        back = false;
+
+    bool operator==(const Location &) const = default;
+};
+
+Location g_location;
+
+void MoveTo(const Location &next) {
+    if (next == g_location) {
+        return;
+    }
+    const Location was = std::exchange(g_location, next);
+    if (!Listens(Event::LocationChanged)) {
+        return;
+    }
+    const auto fields = [](const Location &at, std::string_view prefix) {
+        const auto name = [prefix](std::string_view field) { return std::string(prefix) + std::string(field); };
+        return std::vector<Field>{
+            {.name = name("context"),  .value = at.context.empty() ? std::string("none") : at.context                      },
+            {.name = name("map"),      .value = std::int64_t{at.map}                                                       },
+            {.name = name("town"),     .value = TownId(at.town)                                                             },
+            {.name = name("dungeon"),  .value = DungeonId(at.dungeon)                                                       },
+            {.name = name("interior"), .value = at.interior.empty() ? std::string("none") : at.interior                     },
+            {.name = name("floor"),    .value = std::int64_t{at.floor}                                                     },
+            {.name = name("side"),     .value = std::string(at.context != "dungeon" ? "none" : at.back ? "back" : "front")},
+        };
+    };
+    Guarded(Event::LocationChanged, [&] {
+        std::vector<Field> payload = fields(next, "");
+        std::ranges::move(fields(was, "previous_"), std::back_inserter(payload));
+        Post(Event::LocationChanged, std::move(payload));
+    });
+}
+
+} // namespace
+
+void LocationTown(int map) {
+    MoveTo({.context = "town", .map = map, .town = map});
+}
+
+void LocationInterior(int map, std::string_view interior) {
+    if (interior.empty()) {
+        LocationTown(map);
+        return;
+    }
+    MoveTo({.context = "interior", .map = map, .town = map, .interior = std::string(interior)});
+}
+
+void LocationFloor(int map, int dungeon, int floor) {
+    MoveTo({.context = "dungeon", .map = map, .dungeon = dungeon, .floor = floor});
+}
+
+void LocationSide(bool back) {
+    if (g_location.context != "dungeon") {
+        return;
+    }
+    Location next = g_location;
+    next.back = back;
+    MoveTo(next);
+}
+
+void ForgetLocation() {
+    g_location = {};
 }
 
 void PostThirstChanged(int character, double water, double max_water, bool empty) {

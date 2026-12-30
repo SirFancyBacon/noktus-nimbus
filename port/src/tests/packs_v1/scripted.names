@@ -152,6 +152,7 @@ event game.weapon.synthesized
 event game.weapon.upgraded
 event game.world.interior_entered
 event game.world.interior_left
+event game.world.location_changed
 event quests.started
 event runtime.started
 event runtime.stopping

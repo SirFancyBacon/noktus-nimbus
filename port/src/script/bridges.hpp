@@ -94,6 +94,16 @@ void PostShopSold(std::string_view shop, std::string_view keeper, int item, int 
 enum class EquipSource { Menu, Default, Broken, Lost };
 /** game.weapon.equipped: the character, the weapon's item number, the one it replaced (-1 for none), its slot and what did it. */
 void PostWeaponEquipped(int character, int weapon, int previous, int slot, EquipSource source);
+/** game.world.location_changed: where the party is now; each posts when the place differs from the last (towns by MapNo, dungeons
+    by their number, floors from 1). A town's own place clears the interior; ForgetLocation (the title) makes the next place new. */
+void LocationTown(int map);
+/** The building the party is in (empty: back out in the town). */
+void LocationInterior(int map, std::string_view interior);
+/** A dungeon floor begun, on its front side. */
+void LocationFloor(int map, int dungeon, int floor);
+/** The party on the floor's back side, or its front (only in a dungeon). */
+void LocationSide(bool back);
+void ForgetLocation();
 /** game.player.thirst_changed: the character, their water now and most, and whether it ran out (else low, a tenth left). */
 void PostThirstChanged(int character, double water, double max_water, bool empty);
 /** game.dungeon.defeated: the dungeon and floor (from 1) the party fell on, its money before and after the game halved it. */
