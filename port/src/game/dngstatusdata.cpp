@@ -547,7 +547,12 @@ void CUserStatus::Init() {
 }
 
 void CDngStatusData::SetDead() {
+    const int money = this->money;
     this->money_signed = static_cast<s16>(static_cast<u32>(static_cast<u16>(this->money_signed)) >> 1);
+    // Port: scripts hear the party sent back, half its money lost (game.dungeon.defeated): the game over, a give-up, a script's.
+    if (this == UserStatus && script::Listens(script::Event::DungeonDefeated)) {
+        script::PostDungeonDefeated(this->cur_georama, this->cur_floor + 1, money, this->money);
+    }
 }
 
 void CDngStatusData::SetResLimmitZone() {

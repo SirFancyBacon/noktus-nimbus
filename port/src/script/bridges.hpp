@@ -66,6 +66,10 @@ public:
 bool InItemCall();
 /** game.shop.closed: the shop left (its ID) and its keeper's ID (empty for none). */
 void PostShopClosed(std::string_view shop, std::string_view keeper);
+/** game.player.thirst_changed: the character, their water now and most, and whether it ran out (else low, a tenth left). */
+void PostThirstChanged(int character, double water, double max_water, bool empty);
+/** game.dungeon.defeated: the dungeon and floor (from 1) the party fell on, its money before and after the game halved it. */
+void PostDungeonDefeated(int dungeon, int floor, int money, int money_left);
 /** game.time.period_changed: the map (MapNo: a town, or a sub-map whose clock runs) and its time of day before and now, as EdGetTime
     gives it. */
 void PostPeriodChanged(int map, int previous, int period);

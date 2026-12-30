@@ -1693,6 +1693,7 @@ void GameInit() {
     DngMessMan.message = -1;
     DngMessMan.timer = 0;
     DngMessMan.enabled = true;
+    DngMessForgetThirst();
     oldMsgNo = -1;
     oldMsgNo2 = -1;
 

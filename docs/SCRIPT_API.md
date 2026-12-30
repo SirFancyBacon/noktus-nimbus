@@ -127,6 +127,8 @@ An editor with luau-lsp checks scripts against the same declarations: tools/data
 | `game.item_given` |  | `{item: string, count: number, source: string, frame: number}` | Items were given: by a town's program, a quest's step or a script. |
 | `game.item_removed` |  | `{item: string, count: number, source: string, frame: number}` | Items were taken: by a town's program, a quest's step or a script. |
 | `game.shop.closed` |  | `{shop: string, keeper: string, frame: number}` | The player left a shop. |
+| `game.player.thirst_changed` |  | `{character: string, water: number, max_water: number, state: string, frame: number}` | The character's water ran low, or ran out. |
+| `game.dungeon.defeated` |  | `{dungeon: string, floor: number, money: number, money_left: number, frame: number}` | Every character was down: the party goes back to town, half its money lost. |
 
 ## Attached scripts' handlers
 

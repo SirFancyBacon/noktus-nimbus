@@ -52,4 +52,7 @@ extern "C" CDngMessageMan DngMessMan;
  */
 extern char *LanguageStr[7];
 
+/** Port: forgets the thirst warnings scripts were told of (game.player.thirst_changed), as a dungeon sets up its messages. */
+void DngMessForgetThirst();
+
 } // namespace dc::game

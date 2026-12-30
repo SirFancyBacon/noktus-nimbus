@@ -1,11 +1,19 @@
 #include "dngmessageman.hpp"
 
+#include <array>
+#include <cstddef>
+
 #include "dun/gameloop.hpp"
+#include "script/bridges.hpp"
 #include "userstatus.hpp"
 
 namespace dc::game {
 
 namespace {
+
+// Port: the thirst warning each character's scripts were last told of (game.player.thirst_changed).
+enum class ThirstTold { None, Low, Empty };
+std::array<ThirstTold, 6> g_thirst_told = {};
 
 constexpr s32 kMessageDisplayFrames = 0xF0;
 
@@ -32,7 +40,8 @@ void CDngMessageMan::LimmitZone() {
 }
 
 void CDngMessageMan::SetStatus_Dry(float water_max, float water_before, float water_now) {
-    float threshold = 0.1f * water_max;
+    float     threshold = 0.1f * water_max;
+    const int shown = message; // Port: the warning before, for game.player.thirst_changed's edges
 
     if (threshold < water_now && message == 0xAA) {
         message = -1;
@@ -53,6 +62,26 @@ void CDngMessageMan::SetStatus_Dry(float water_max, float water_before, float wa
         timer = 0x9FFF6;
         steev_window = 0;
     }
+
+    // Port: scripts hear the warnings as each first comes up for the character (game.player.thirst_changed): not again as the window
+    // comes back after a menu or another message, while the water stays as it was; cleared as the game clears them.
+    const int chara = UserStatus->cur_chara;
+    if (chara >= 0 && chara < static_cast<int>(g_thirst_told.size())) {
+        ThirstTold &told = g_thirst_told[static_cast<std::size_t>(chara)];
+        // Above the warning's own band (it comes up from a tenth and a half unit over), not inside it.
+        if (threshold <= water_now - 0.5f) {
+            told = ThirstTold::None;
+        } else if (water_now > 0.0f && told == ThirstTold::Empty) {
+            told = ThirstTold::Low;
+        }
+        const ThirstTold now = message == 0xAB ? ThirstTold::Empty : message == 0xAA ? ThirstTold::Low : told;
+        if (message != shown && now != told && static_cast<int>(now) > static_cast<int>(told)) {
+            told = now;
+            if (script::Listens(script::Event::ThirstChanged)) {
+                script::PostThirstChanged(chara, water_now, water_max, now == ThirstTold::Empty);
+            }
+        }
+    }
 }
 
 void CDngMessageMan::SetSteevMes(int first) {
@@ -66,6 +95,10 @@ void CDngMessageMan::SetSteevMes(int first) {
             steev_index = 0;
         }
     }
+}
+
+void DngMessForgetThirst() {
+    g_thirst_told.fill(ThirstTold::None);
 }
 
 } // namespace dc::game

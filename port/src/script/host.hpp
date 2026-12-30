@@ -68,6 +68,8 @@ enum class Event : std::uint8_t {
     ItemGiven,          /**< game.item_given: items given by a town's program, a quest's step or a script. */
     ItemRemoved,        /**< game.item_removed: items taken by a town's program, a quest's step or a script. */
     ShopClosed,         /**< game.shop.closed: the player left a shop. */
+    ThirstChanged,      /**< game.player.thirst_changed: the character's water running low, or out. */
+    DungeonDefeated,    /**< game.dungeon.defeated: the party gone back to town, every character down, half the money lost. */
     Count,
 };
 

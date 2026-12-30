@@ -99,6 +99,7 @@ call world.number_set
 call world.story_flag_get
 call world.story_flag_set
 event game.chest.opened
+event game.dungeon.defeated
 event game.dungeon.floor_entered
 event game.dungeon.floor_reached
 event game.dungeon.generated
@@ -119,6 +120,7 @@ event game.party.active_changed
 event game.party.joined
 event game.player.knocked_out
 event game.player.revived
+event game.player.thirst_changed
 event game.quest.stage_changed
 event game.quest.started
 event game.runtime.started

@@ -75,6 +75,8 @@ doesn't run.
 | `game.item_given` | `item`, `count`, `source` (`town_event`: a town's program; `quest`: a quest's step, the Mayor's supplies; `script`: `items.give`) | items given to the party, as many as found a place (not picked up from a box or the floor, which `game.item_picked_up` says, nor a fish kept or a bait given back) |
 | `game.item_removed` | `item`, `count`, `source` (as `item_given`'s) | items taken from the bag by a town's program, a quest's step or `items.remove` (not used, sold or thrown away) |
 | `game.shop.closed` | `shop` (its ID), `keeper` (`none` for none) | the player leaving an item shop: the game's, or a quest's with a stock (not between deals; not storage, nor a quest's shop of goods alone) |
+| `game.player.thirst_changed` | `character`, `water`, `max_water`, `state` (`low`: about a tenth left; `empty`) | the game's own thirst warnings in a dungeon, as each first comes up for the character (not again as the window comes back after a menu or another message; none where another message covered the moment) |
+| `game.dungeon.defeated` | `dungeon`, `floor`, `money` (before), `money_left` (the game halves it) | every character down (or the player giving up when one falls, or a dungeon's program declaring it): the party goes back to town |
 | `game.session.new_game` | (the frame) | a new game begun |
 | `game.quest.stage_changed` | `id` (the quest's), `stage`, `previous` | a quest document's stage set to another, by its steps or rules (docs/QUEST_FRAMEWORK.md) |
 | `game.quest.started` | as `game.quest.stage_changed` | a quest leaving its first stage; Jeffie's `quests.started` subscribes to it too |

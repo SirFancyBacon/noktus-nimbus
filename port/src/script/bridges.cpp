@@ -343,6 +343,8 @@ void Bridge(Host &host, Event event, bool listened) {
         case Event::ItemGiven:
         case Event::ItemRemoved:
         case Event::ShopClosed:
+        case Event::ThirstChanged:
+        case Event::DungeonDefeated:
         case Event::Count:
             break;
     }
@@ -545,6 +547,28 @@ void PostShopClosed(std::string_view shop, std::string_view keeper) {
         Post(Event::ShopClosed, {
                                     {.name = "shop",   .value = std::string(shop)                                    },
                                     {.name = "keeper", .value = keeper.empty() ? std::string("none") : std::string(keeper)},
+        });
+    });
+}
+
+void PostThirstChanged(int character, double water, double max_water, bool empty) {
+    Guarded(Event::ThirstChanged, [&] {
+        Post(Event::ThirstChanged, {
+                                       {.name = "character", .value = Word(kCharacters, character)      },
+                                       {.name = "water",     .value = water                             },
+                                       {.name = "max_water", .value = max_water                         },
+                                       {.name = "state",     .value = std::string(empty ? "empty" : "low")},
+        });
+    });
+}
+
+void PostDungeonDefeated(int dungeon, int floor, int money, int money_left) {
+    Guarded(Event::DungeonDefeated, [&] {
+        Post(Event::DungeonDefeated, {
+                                         {.name = "dungeon",    .value = DungeonId(dungeon)      },
+                                         {.name = "floor",      .value = std::int64_t{floor}     },
+                                         {.name = "money",      .value = std::int64_t{money}     },
+                                         {.name = "money_left", .value = std::int64_t{money_left}},
         });
     });
 }

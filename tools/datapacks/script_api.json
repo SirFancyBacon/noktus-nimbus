@@ -886,6 +886,18 @@
       "name": "game.shop.closed",
       "payload": "{shop: string, keeper: string, frame: number}",
       "summary": "The player left a shop."
+    },
+    {
+      "alias": "",
+      "name": "game.player.thirst_changed",
+      "payload": "{character: string, water: number, max_water: number, state: string, frame: number}",
+      "summary": "The character's water ran low, or ran out."
+    },
+    {
+      "alias": "",
+      "name": "game.dungeon.defeated",
+      "payload": "{dungeon: string, floor: number, money: number, money_left: number, frame: number}",
+      "summary": "Every character was down: the party goes back to town, half its money lost."
     }
   ],
   "handlers": [

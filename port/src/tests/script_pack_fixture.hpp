@@ -203,6 +203,8 @@ inline void FireEveryHookAndEvent(int species, const fishing::Species *fish) {
     script::PostItemGiven(game::ITEM_BREAD, 1, "quest");
     script::PostItemRemoved(game::ITEM_BREAD, 1, "quest");
     script::PostShopClosed("vanilla:gaffer", "");
+    script::PostThirstChanged(0, 5.0, 60.0, false);
+    script::PostDungeonDefeated(1, 3, 500, 250);
     script::PostSaveLoaded(1, false, 1);
     script::PostNewGame();
     script::PostQuestStage("v1_scripted:quest", "next", "start", "start");
