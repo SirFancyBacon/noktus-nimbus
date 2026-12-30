@@ -81,6 +81,11 @@ bool StatusReady();
 bool TitleReady();
 
 /**
+ * Whether the bosses' name font (Chronicle Boss) can draw.
+ */
+bool BossReady();
+
+/**
  * Painted caption bounds in logical pixels relative to its label sprite.
  */
 struct CaptionBounds {
@@ -222,6 +227,7 @@ struct LineStyle {
     bool  thin = false;
     bool  status_font = false;
     bool  title_font = false;
+    bool  boss_font = false; /**< The bosses' name font (Chronicle Boss). */
     float kern = 0.0f; /**< Strength of the font's kerning between letters (0 for none). */
     /**
      * Letters set by their outlines rather than their pictures. A picture's soft edge is a pixel of the window, so its

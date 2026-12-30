@@ -196,6 +196,19 @@ bool LoadDigitFontMemory(const unsigned char *data, std::size_t size);
  */
 bool DigitFontLoaded();
 
+/** The bosses' name font's slot (Chronicle Boss, Cinzel's weight 500, which the boss captions are lettered in). */
+constexpr int kBossSlot = 5;
+
+/**
+ * Loads the bosses' name font (ChronicleBoss-Regular.ttf) into kBossSlot from size bytes at data (copied).
+ */
+bool LoadBossFontMemory(const unsigned char *data, std::size_t size);
+
+/**
+ * Whether the bosses' name font (kBossSlot) is loaded.
+ */
+bool BossFontLoaded();
+
 /**
  * How far the active font kerns right after left at em_px pixels to the em, in screen pixels (negative closes them
  * up), from its kerning table or GPOS pair kerning.
@@ -204,7 +217,7 @@ float KernPixels(char32_t left, char32_t right, int em_px);
 
 /**
  * Selects the active font slot: 0 = Main, 1 = Thin, 2 = Status (SourceSansProSemibold), 3 = Title (Chronicle Title
- * Bold). A slot whose font is not loaded selects the main font.
+ * Bold), 4 = the digits, 5 = Boss (Chronicle Boss). A slot whose font is not loaded selects the main font.
  */
 void UseFontSlot(int slot);
 

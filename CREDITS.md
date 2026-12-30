@@ -474,6 +474,9 @@ SOFTWARE.
   `assets/fonts/ChronicleTitle-OFL.txt` and under Source Sans 3 above.
 - **Chronicle Digits**, built into the game for its numbers: its glyphs are Source Sans Pro Semibold's, copyright 2010, 2012 Adobe Systems
   Incorporated, with Reserved Font Name 'Source', under the SIL Open Font License 1.1, whose text is under Source Sans 3 above.
+- **Chronicle Boss**, built into the game for the bosses' names: Cinzel's weight 500, copyright 2020 The Cinzel Project Authors
+  (https://github.com/NDISCOVER/Cinzel), copyright (c) 2012 Natanael Gama (www.ndiscovered.com), with Reserved Font Name "Cinzel
+  Decorative", under the SIL Open Font License 1.1, whose text is under Source Sans 3 above.
 - **Source Sans Pro Semibold**, built into the game for its captions: copyright 2010, 2012 Adobe Systems Incorporated, with Reserved Font Name
   'Source', under the SIL Open Font License 1.1, whose text is under Source Sans 3 above.
 

@@ -60,7 +60,7 @@ struct Atlas {
     std::set<std::string>                     painted_missing; // ones that could not be made
 };
 
-constexpr int kSlotCount = 5;
+constexpr int kSlotCount = 6;
 
 std::array<Font, kSlotCount> g_fonts;
 int                          g_variant = 0;
@@ -590,6 +590,18 @@ bool DigitFontLoaded() {
     return g_fonts[kDigitSlot].loaded;
 }
 
+bool LoadBossFontMemory(const unsigned char *data, std::size_t size) {
+    if (data == nullptr || size == 0) {
+        return false;
+    }
+    const std::span<const unsigned char> source(data, size);
+    return InitFontSlotFromBytes(kBossSlot, std::vector<unsigned char>(source.begin(), source.end()));
+}
+
+bool BossFontLoaded() {
+    return g_fonts[kBossSlot].loaded;
+}
+
 float KernPixels(char32_t left, char32_t right, int em_px) {
     const Font &font = g_fonts[g_variant];
     if (!font.loaded) {
@@ -621,8 +633,10 @@ bool GetShapedGlyph(char32_t ch, int em_px, int outline_px, int stretch, bool sm
         stretch > 255) {
         return false;
     }
+    // The size in bits 0 to 9, the outline 10 to 15, the slot 16 to 19 (room for 16), the stretch 22 to 29, smooth 30.
+    static_assert(kSlotCount <= 16, "the glyph key holds four bits of slot");
     const auto key = std::make_pair(ch,
-                                    em_px + outline_px * 1024 + g_variant * (1 << 20) + (stretch == 64 ? 0 : stretch << 22) +
+                                    em_px + outline_px * 1024 + g_variant * (1 << 16) + (stretch == 64 ? 0 : stretch << 22) +
                                         (smooth ? 1 << 30 : 0));
     if (auto found = g_atlas.glyphs.find(key); found != g_atlas.glyphs.end()) {
         out = found->second;

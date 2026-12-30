@@ -29,6 +29,7 @@ enum class FontSlot : int {
     Thin = 1,
     Status = 2,
     Title = 3,
+    Boss = 5,
 };
 
 /**
@@ -136,6 +137,9 @@ bool UseScaledRenderer(std::string_view text, float scale, float xscale, float y
 FontSlot SelectFontSlot(FontWeight weight) {
     if (weight == FontWeight::Title && caption::TitleReady()) {
         return FontSlot::Title;
+    }
+    if (weight == FontWeight::Boss && caption::BossReady()) {
+        return FontSlot::Boss;
     }
     if (weight == FontWeight::Status && caption::StatusReady()) {
         return FontSlot::Status;
@@ -287,6 +291,7 @@ void DrawScaledText(std::string_view text, float center_x, float cap_top, float 
     style.thin = is_thin && caption::ThinReady();
     style.status_font = (is_status && caption::StatusReady());
     style.title_font = (params.weight == FontWeight::Title && caption::TitleReady());
+    style.boss_font = (params.weight == FontWeight::Boss && caption::BossReady());
     style.kern = params.kern;
     style.ink_spacing = params.ink_spacing;
     style.weight = (params.weight == FontWeight::Bold) ? 1.1f : 0.0f;

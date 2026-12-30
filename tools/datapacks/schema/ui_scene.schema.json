@@ -352,7 +352,8 @@
               "normal",
               "bold",
               "status",
-              "title"
+              "title",
+              "boss"
             ]
           }
         },

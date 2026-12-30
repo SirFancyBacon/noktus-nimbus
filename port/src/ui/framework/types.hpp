@@ -136,6 +136,7 @@ enum class FontWeight {
     Bold,
     Status,
     Title, /**< The title menu's lettering (Chronicle Title Bold), as the title's painted rows have it. */
+    Boss,  /**< The bosses' names (Chronicle Boss, Cinzel's weight 500), as the boss captions have them. */
 };
 
 /**

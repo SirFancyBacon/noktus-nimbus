@@ -163,7 +163,7 @@ Each move is its own pull request and follows the same steps.
 
 ### Fonts
 
-`port/src/text/captionfont.{hpp,cpp}` and `port/src/text/caption_text.{hpp,cpp}` keep five TrueType font
+`port/src/text/captionfont.{hpp,cpp}` and `port/src/text/caption_text.{hpp,cpp}` keep six TrueType font
 slots, switched with `capfont::UseFontSlot`:
 
 | Slot | Font | `ui::FontWeight` | Draws |
@@ -173,6 +173,7 @@ slots, switched with `capfont::UseFontSlot`:
 | 2 | `SourceSansProSemibold.ttf` (embedded, or `lang/`) | `Status` | the weapon status abbreviations and numbers the port draws |
 | 3 | `ChronicleTitle-Bold.ttf` (embedded) | `Title` | the title menu's rows, in Chronicle Title Bold (Regular, to come, is PUSH START BUTTON's): retail's painted capitals fitted into the font, the letters the painting lacks built by its rules, spaced by the usual method for capitals (`tools/font/README.md`) |
 | 4 | `ChronicleDigits-Regular.ttf` (embedded, `capfont::kDigitSlot`) | none | the game's digit sheets, painted from it as they load (`text/digit_sheets.cpp`) |
+| 5 | `ChronicleBoss-Regular.ttf` (embedded, `capfont::kBossSlot`) | `Boss` (a scene's `"boss"`) | what a scene letters in it: Cinzel's weight 500, the owner's choice for the bosses' names (2026-12-28) |
 
 `tools/font/README.md` has each font's origin and licence.
 
@@ -699,7 +700,7 @@ once as it's read, so one that can't be is reported in the mod report then, nami
   is and is as many logical pixels as it has pixels: draw one at more detail at a smaller size with a texture_rect's `expand` and
   `stretch`, and `"filter": "linear"`.
 - **Looks** (`looks` on a control, or a theme's `types`) are by theme type: `colors` (a text colour's name or
-  [r, g, b(, a)] from 0 to 255), `constants`, `font_sizes`, `fonts` (`thin`, `normal`, `bold`, `status`, `title`),
+  [r, g, b(, a)] from 0 to 255), `constants`, `font_sizes`, `fonts` (`thin`, `normal`, `bold`, `status`, `title`, `boss`),
   `sounds`, and `styles`: `flat` (a colour and a border), `shade` (colours shaded over it, as a color_rect's: a bar's fill), `retail_window` (`blue_stone`, `paper`, `dark`,
   `recessed`; a stone or paper one's `bevel`, its edge's width, 4 to 16, the game's 12, and `chiselled`, cut by hand in its own colours:
   its outline chipped, its bevel in two flat facets, cracks and pits in its stone), `carved` (carved in the stone: `dark` or `light` a groove cut into it, `groove` a gauge's (rounded ends, its fill two rows below its top), `shallow` a broad well or an icon's

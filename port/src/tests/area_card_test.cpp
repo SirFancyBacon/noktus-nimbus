@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <filesystem>
 #include <fstream>
@@ -154,6 +155,30 @@ TEST(CaptionLine, PaintedSlotsKeepTheirWidthsAndFractionalHeight) {
         EXPECT_NEAR(top, 100.25f, 1);
         EXPECT_NEAR(bottom + 1, 123.75f, 1);
     }
+}
+
+// The bosses' name font (Chronicle Boss, slot 5): it loads from the executable, letters in its own shapes (not the main font's), and a
+// line wider than its room is squeezed into it.
+TEST(CaptionLine, TheBossFontLettersAndFitsItsRoom) {
+    dc::test::GfxFixture fixture(640, 480, 1.0f, dc::test::GfxOptions{.offscreen = true});
+    ASSERT_TRUE(capfont::Load(CaptionFontPath()));
+    ASSERT_TRUE(caption::BossReady());
+    caption::LineStyle main_style;
+    main_style.edge_width = 0;
+    caption::LineStyle boss_style = main_style;
+    boss_style.boss_font = true;
+    caption::LineBounds main_bounds;
+    caption::LineBounds boss_bounds;
+    caption::LineBounds fitted;
+    fixture.Frame({0, 0, 0, 0x80}, [&] {
+        EXPECT_TRUE(caption::DrawLine("DRAN", 320, 60, 40, 1.0f, 600, main_style, 1, 1, &main_bounds));
+        EXPECT_TRUE(caption::DrawLine("DRAN", 320, 160, 40, 1.0f, 600, boss_style, 1, 1, &boss_bounds));
+        EXPECT_TRUE(caption::DrawLine("RAGING MOON WARRIOR", 320, 260, 40, 0.85f, 236, boss_style, 1, 1, &fitted));
+    });
+    EXPECT_GT(boss_bounds.right - boss_bounds.left, 0.0f);
+    EXPECT_GT(std::abs((boss_bounds.right - boss_bounds.left) - (main_bounds.right - main_bounds.left)), 2.0f) << "its own letters";
+    EXPECT_LE(fitted.right - fitted.left, 236.0f + 1.0f) << "squeezed into its room";
+    EXPECT_GT(fitted.right - fitted.left, 200.0f);
 }
 
 } // namespace dc::test

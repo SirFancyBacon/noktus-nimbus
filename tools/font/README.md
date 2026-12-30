@@ -30,6 +30,14 @@ over this one) or start the game with `--font <file>`.
 Cinzel (Copyright 2020 The Cinzel Project Authors, https://github.com/NDISCOVER/Cinzel), SIL Open Font License 1.1. It is
 used only by `tools/textpack/build.py`, to letter the bosses' names (a Trajan-style serif) on the pictures that tool draws.
 
+## ChronicleBoss-Regular.ttf
+
+Chronicle Boss Regular, embedded in the executable (`capfont::kBossSlot`, `ui::FontWeight::Boss`, a scene document's `"boss"`). It is
+Cinzel's weight 500, an instance of Cinzel's variable font made with fontTools' instancer and renamed, nothing else changed: the owner
+chose the weight between Regular and 600 for the bosses' names, against retail's painted captions (2026-12-28).
+Cinzel is copyright 2020 The Cinzel Project Authors (https://github.com/NDISCOVER/Cinzel), under the SIL Open Font License 1.1, whose
+text is in `ChronicleBoss-OFL.txt`; its Reserved Font Name is "Cinzel Decorative", which this font doesn't use.
+
 ## SourceSansProSemibold.ttf
 Copyright 2010, 2012 Adobe Systems Incorporated﻿
 ﻿license: SIL Open Font License (OFL)

@@ -82,6 +82,16 @@ alignas(16) constexpr unsigned char kEmbeddedTitleFont[] = {
 // The font is in the repository: missing, a path is wrong (as after this file's move into text/), and its text would fall back unseen.
 #error "tools/font/ChronicleTitle-Bold.ttf not found from port/src/text"
 #endif
+// The bosses' name font: Chronicle Boss, Cinzel's weight 500 (tools/font/README.md).
+#if __has_embed("../../../tools/font/ChronicleBoss-Regular.ttf")
+#define CHRONICLE_HAS_EMBEDDED_BOSS_FONT 1
+alignas(16) constexpr unsigned char kEmbeddedBossFont[] = {
+#embed "../../../tools/font/ChronicleBoss-Regular.ttf"
+};
+#else
+// The font is in the repository: missing, a path is wrong, and the bosses' names would fall back unseen.
+#error "tools/font/ChronicleBoss-Regular.ttf not found from port/src/text"
+#endif
 #pragma clang diagnostic pop
 #endif
 
@@ -1505,6 +1515,19 @@ bool TitleReady() {
     return FontReady() && capfont::TitleFontLoaded();
 }
 
+bool BossReady() {
+#ifdef CHRONICLE_HAS_EMBEDDED_BOSS_FONT
+    if (FontReady() && !capfont::BossFontLoaded()) {
+        static bool tried = false;
+        if (!tried) {
+            tried = true;
+            capfont::LoadBossFontMemory(kEmbeddedBossFont, sizeof(kEmbeddedBossFont));
+        }
+    }
+#endif
+    return FontReady() && capfont::BossFontLoaded();
+}
+
 void PreparePainted(const char *name, const PortDecodedTexture &texture) {
     if (name == nullptr || std::string_view(name) != "stayframe") {
         return;
@@ -1782,6 +1805,9 @@ bool DrawLine(std::string_view utf8, float center_x, float cap_top, float cap_he
     }
 
     const int font_slot = [&style] {
+        if (style.boss_font) {
+            return capfont::kBossSlot;
+        }
         if (style.title_font) {
             return 3;
         }

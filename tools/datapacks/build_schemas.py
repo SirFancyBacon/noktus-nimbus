@@ -1648,7 +1648,7 @@ UI_DEFS = {
                      "colors": {"type": "object", "additionalProperties": {"$ref": "#/$defs/ui_color"}},
                      "constants": {"type": "object", "additionalProperties": {"type": "number"}},
                      "font_sizes": {"type": "object", "additionalProperties": {"type": "number", "exclusiveMinimum": 0}},
-                     "fonts": {"type": "object", "additionalProperties": {"enum": ["thin", "normal", "bold", "status", "title"]}},
+                     "fonts": {"type": "object", "additionalProperties": {"enum": ["thin", "normal", "bold", "status", "title", "boss"]}},
                      "sounds": {"type": "object", "additionalProperties": {"type": "string"}},
                      "styles": {"type": "object", "additionalProperties": {"$ref": "#/$defs/ui_style"}}},
                  "additionalProperties": False},

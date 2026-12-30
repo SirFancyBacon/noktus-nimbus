@@ -257,7 +257,8 @@ std::shared_ptr<const Font> FontAt(const Json &value, const std::string &where) 
                                                  {"normal", FontWeight::Normal},
                                                  {"bold", FontWeight::Bold},
                                                  {"status", FontWeight::Status},
-                                                 {"title", FontWeight::Title}});
+                                                 {"title", FontWeight::Title},
+                                                 {"boss", FontWeight::Boss}});
     return std::make_shared<GameFont>(weight, true);
 }
 
