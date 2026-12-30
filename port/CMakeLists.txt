@@ -254,15 +254,15 @@ add_dependencies(darkcloud dc_glyphs)
 install(DIRECTORY glyphs/ DESTINATION ${CMAKE_INSTALL_BINDIR}/glyphs)
 
 # The packs the game ships (port/datapacks/README.md): assets/datapacks beside the executable, with the list of
-# those on until a player chooses in datapacks/datapacks.json (Quality of Life and High Detail Meshes; Enhanced
-# fishing is off). The packages carry assets/ already. Cleared first, as tools/release.sh packages the folder: a pack
-# since renamed or dropped isn't left in it.
+# those on until a player chooses in datapacks/datapacks.json (Quality of Life, Improved Weapon UI, whose tablet waits
+# for its own switch, and High Detail Meshes; Enhanced fishing is off). The packages carry assets/ already. Cleared
+# first, as tools/release.sh packages the folder: a pack since renamed or dropped isn't left in it.
 #
 # Each pack's model pictures are compressed for the GPU as it's built (noktus-convert compress-pack, docs/MODEL_FRAMEWORK.md "Pictures
 # compressed for the GPU"): a copy of the pack under the build folder, its KTX2s beside its PNGs, made again only when the pack's files or
 # the converter change, which is what's copied and installed. Cross-compiling, where the converter can't run here, the packs ship as they
 # are (drawn from their PNGs).
-set(DC_SHIPPED_PACKS enhanced_fishing qol high_detail_meshes)
+set(DC_SHIPPED_PACKS enhanced_fishing qol improved_weapon_ui high_detail_meshes)
 option(DC_COMPRESS_PACKS "Compress the shipped packs' model pictures for the GPU as they're built" ON)
 if(CMAKE_CROSSCOMPILING OR NOT DC_COMPRESS_PACKS)
     set(dc_pack_source_root ${CMAKE_CURRENT_SOURCE_DIR}/datapacks)

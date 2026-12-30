@@ -383,7 +383,7 @@
     "options.page.bindings": "Asignaciones",
     "options.page.bindings.help": "\"Asignaciones\"\nFunciones de teclas\ny botones del ratón.",
     "options.page.mods": "Mods",
-    "options.page.mods.help": "\"Mods\"\nLos ajustes de los\npaquetes activados, desde\nel próximo inicio.",
+    "options.page.mods.help": "\"Mods\"\nLos ajustes de los\npaquetes activados.",
     "options.video.anisotropy.choice.0": "No",
     "options.video.anisotropy.choice.1": "2x",
     "options.video.anisotropy.choice.2": "4x",
@@ -612,7 +612,7 @@
     "options.mods.none.help": "\"Mods\"\nLos paquetes se activan y\ndesactivan en el lanzador.",
     "options.shortcuts.pack": "{square} Predeterm.\n{triangle} Deshacer\n{circle} Atrás",
     "options.mods.pack.help": "\"Mods\"\nAbre los ajustes de\neste paquete.",
-    "options.mods.pack_page.help": "\"Mods\"\nLos ajustes de este\npaquete, desde el\npróximo inicio, y sus\nteclas, al momento.",
+    "options.mods.pack_page.help": "\"Mods\"\nLos ajustes de este\npaquete. Los marcados\ncon * se aplican desde\nel próximo inicio.",
     "options.mods.action.help": "\"Mods\"\nConfirma y pulsa una\ntecla o botón para\ncambiar esta acción.",
     "options.mods.action.shared": "(compartida)",
     "options.mods.back": "{circle} Atrás"

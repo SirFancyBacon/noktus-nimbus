@@ -208,12 +208,37 @@
           },
           "additionalProperties": false
         },
+        "shade": {
+          "description": "Colours shaded over its rectangle, as a color_rect's shade: [left, right], {top, bottom}, four corners or {corners, diagonal}. A bar's fill."
+        },
         "retail_window": {
           "enum": [
             "blue_stone",
             "paper",
             "dark",
             "recessed"
+          ]
+        },
+        "bevel": {
+          "description": "A blue_stone or paper retail_window's bevelled edge's width, in logical pixels (the game's: 12).",
+          "type": "integer",
+          "minimum": 4,
+          "maximum": 16
+        },
+        "chiselled": {
+          "description": "A blue_stone or paper retail_window cut by hand, in its own colours: its outline chipped, its bevel in two flat facets, cracks and pits in its stone.",
+          "type": "boolean"
+        },
+        "carved": {
+          "description": "Carved in the stone: dark or light, a groove cut into it (TrackerWindow::DrawIndentation, dark the deeper); groove, a gauge's groove with rounded ends, its fill set two rows below its top (TrackerWindow::DrawGroove); shallow, a broad well or an icon's socket (TrackerWindow::DrawShallowWell); round, a round socket filling its rectangle, its middle clear, drawn before an icon with clear edges or after one whose background would show (TrackerWindow::DrawRoundSocket); raised, a plate standing from it (TrackerWindow::DrawRaisedPlate); band, a carved band in place of a rule, up to 1024 by 128 (TrackerWindow::DrawCarvedBand).",
+          "enum": [
+            "dark",
+            "light",
+            "groove",
+            "shallow",
+            "round",
+            "raised",
+            "band"
           ]
         },
         "picture": {
@@ -250,7 +275,17 @@
         },
         {
           "required": [
+            "shade"
+          ]
+        },
+        {
+          "required": [
             "retail_window"
+          ]
+        },
+        {
+          "required": [
+            "carved"
           ]
         },
         {
@@ -264,6 +299,14 @@
           ]
         }
       ],
+      "dependentRequired": {
+        "bevel": [
+          "retail_window"
+        ],
+        "chiselled": [
+          "retail_window"
+        ]
+      },
       "additionalProperties": false
     }
   }

@@ -43,6 +43,14 @@ public:
     Margins border{};
 };
 
+/** Colours shaded over its rectangle (a color_rect's `shade`): a bar's fill, its gradient across what's filled. */
+class StyleBoxShaded final : public StyleBox {
+public:
+    void Draw(Canvas &canvas, const Rect2 &rect, const Color &modulate) const override { canvas.DrawRectShaded(rect, colours * modulate); }
+
+    Corners colours{};
+};
+
 /**
  * A region of a picture stretched over the control, as a nine-patch: its corners (`patch`, in texels from the region's edges, and drawn at
  * that many logical pixels) kept as painted, its edges stretched along, its middle both ways. A patch of 0 stretches the whole region.

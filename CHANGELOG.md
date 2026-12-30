@@ -17,6 +17,10 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
   can name a monster's legs where the game can't find them (gameplay/visuals/legs.json).
 - With Physics on Enhanced, your character takes a door's handle as the door opens, where a pack's remade house marks it (`door_handle`
   markers in its model): stood at the handle, the hand reaching onto it. Original keeps the PS2's motion.
+- Improved Weapon UI, a built-in pack: the Customize screen's weapon board as one chiselled stone tablet, the weapon's slots, WHp, Abs and
+  stats, elements and strength against each monster on it together, in sharp lettering in every language, the bars cut into the stone and
+  each row's attachment set in a socket. Off until you switch it on in Options, Mods, Improved Weapon UI, which takes effect at once. Packs
+  can stand in for the game's screens the same way, and put the same carved bars on any panel.
 - The game's own packs (High Detail Meshes) draw their pictures compressed for the GPU, in about a quarter of the memory, looking as before;
   packs' remade models can be compressed the same way (`noktus-convert compress-pack`).
 - With the Modern camera, lock-on keeps the camera smoothly behind you facing the target (the right stick leaves it be), and your

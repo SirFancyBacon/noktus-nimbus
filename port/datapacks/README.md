@@ -3,7 +3,7 @@
 Packs the game ships. The build copies each into `assets/datapacks/` beside the executable, and every
 package carries them there. Which are on is the player's `datapacks/datapacks.json`, beside the game's
 data folder (docs/ITEM_FRAMEWORK.md, "Datapacks"); until a player writes one, the game's own list,
-`datapacks.json` here, turns on Quality of Life and High Detail Meshes. A pack added to that list later is
+`datapacks.json` here, turns on Quality of Life, Improved Weapon UI and High Detail Meshes. A pack added to that list later is
 turned on once for players who have a list of their own (its `defaults_seen_by_older_lists` names the defaults
 lists saved before rc.6 have seen). Packs are read at start-up.
 
@@ -39,6 +39,13 @@ generated in place of the game's flat cutout cards
 turning it off.
 
 Its models and pictures are made by `tools/vegetation/generate.py`; run it again after changing the generators.
+
+## Improved Weapon UI
+
+`improved_weapon_ui/`: the Customize screen's weapon board redrawn as one stone tablet, the weapon's slots, stats,
+elements and strength against monsters on it together (docs/UI_FRAMEWORK.md, "Packs standing in for the game's screens").
+The pack is on, its tablet off: Options, Mods, Improved Weapon UI, Weapon Tablet switches it during play. Its scenes are written by
+`tools/datapacks/improved_weapon_ui_scenes.py`; run it again after changing the layout there.
 
 ## Quality of Life
 

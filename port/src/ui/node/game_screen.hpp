@@ -1,6 +1,7 @@
 #pragma once
 
 #include <functional>
+#include <cstdint>
 #include <memory>
 #include <set>
 #include <string>
@@ -60,6 +61,7 @@ private:
     SceneBinds                           m_binds;
     ScreenValues                         m_values;
     int                                  m_language = -1; /**< The language its texts were made in. */
+    std::uint64_t                        m_generation = 0; /**< The packs' stand-ins it was built with (ReplacementGeneration). */
     bool                                 m_reported = false;
     std::set<std::string, std::less<>>   m_missing; /**< Paths asked for that its document has none of. */
 };

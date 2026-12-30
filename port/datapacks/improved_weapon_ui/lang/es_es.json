@@ -1,0 +1,12 @@
+{
+    "pack.improved_weapon_ui.setting.enabled": "Tablilla del arma",
+    "pack.improved_weapon_ui.setting.enabled.help": "\"Tablilla del arma\"\nPersonalizar muestra\njuntos valores, elementos\ny monstruos del arma.",
+    "ui.improved_weapon_ui.weapon_board.elements": "ELEMENTOS",
+    "ui.improved_weapon_ui.weapon_board.monsters": "CONTRA MONSTRUOS",
+    "ui.improved_weapon_ui.weapon_board.whp": "PI.",
+    "ui.improved_weapon_ui.weapon_board.abs": "Abs.",
+    "ui.improved_weapon_ui.weapon_board.at": "At",
+    "ui.improved_weapon_ui.weapon_board.ed": "Re",
+    "ui.improved_weapon_ui.weapon_board.sp": "Ag",
+    "ui.improved_weapon_ui.weapon_board.mp": "Pm"
+}

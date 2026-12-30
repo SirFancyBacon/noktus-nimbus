@@ -20,6 +20,7 @@
 #include "localize/localize.hpp"
 #include "platform/datapacks.hpp"
 #include "platform/native_config.hpp"
+#include "platform/pack_settings.hpp"
 #include "platform/paths.hpp"
 #include "platform/vfs.hpp"
 #include "quest/framework.hpp"
@@ -46,6 +47,10 @@ struct SceneDocument {
     std::vector<std::string> when_stages;
     bool                     journal = false;
     std::pair<std::string, std::string> journal_label; /**< The journal category's text: its key and its English. */
+    std::string              replaces;       /**< The game screen (game:...) it stands in for; empty: none. */
+    std::string              replaces_pack;  /**< Its pack: the ID before its ':'. */
+    std::string              replaces_while; /**< The pack's live switch it stands in while on; empty: whenever its pack is on. */
+    std::size_t              priority = 0;   /**< Its pack's place in the load order (datapacks::PriorityOf): the later's stand-in wins. */
 };
 
 namespace {
@@ -61,6 +66,10 @@ std::map<std::string, std::shared_ptr<const SceneDocument>, std::less<>> g_scene
 std::map<std::string, std::shared_ptr<const Theme>, std::less<>>         g_themes;
 std::vector<std::shared_ptr<const SceneDocument>>                        g_huds;     /**< g_scenes' HUD scenes, kept as they're read. */
 std::vector<std::shared_ptr<const SceneDocument>>                        g_journals; /**< g_scenes' journal pages. */
+/** By the game screen they stand in for: the packs' scenes standing in for it, the highest priority's last. */
+std::map<std::string, std::vector<std::shared_ptr<const SceneDocument>>, std::less<>> g_replacements;
+std::vector<bool>                                                                    g_replacing; /**< Each standing in at the last look. */
+std::uint64_t                                                                        g_replacement_generation = 0;
 
 // A theme by its ID: "retail", the game's own menus' (the port's screens' is their letters over it), "retail_once", the same with each of its labels'
 // texts laid out once for the run, as retail laid out a text it kept, or a ui_theme's; null for none.
@@ -82,6 +91,17 @@ std::shared_ptr<const Theme> ThemeCalled(std::string_view id) {
 }
 
 void AddScene(std::shared_ptr<const SceneDocument> scene) {
+    // A scene read again stands in for nothing it no longer names.
+    for (std::vector<std::shared_ptr<const SceneDocument>> &standing : std::views::values(g_replacements)) {
+        std::erase_if(standing, [&](const std::shared_ptr<const SceneDocument> &each) { return each->id == scene->id; });
+    }
+    g_replacing.clear();
+    if (!scene->replaces.empty()) {
+        std::vector<std::shared_ptr<const SceneDocument>> &standing = g_replacements[scene->replaces];
+        // Kept by their packs' priority, the highest last: the one asked first.
+        const auto after = std::ranges::upper_bound(standing, scene->priority, {}, &SceneDocument::priority);
+        standing.insert(after, scene);
+    }
     g_scenes.insert_or_assign(scene->id, std::move(scene));
     g_huds.clear();
     g_journals.clear();
@@ -241,13 +261,46 @@ std::shared_ptr<const Font> FontAt(const Json &value, const std::string &where) 
     return std::make_shared<GameFont>(weight, true);
 }
 
+// The colours a piece shades between: [left, right], {"top": ..., "bottom": ...}, or its corners', [top left, top right, bottom left, bottom right].
+Corners ShadeOf(const Json &value, const std::string &where) {
+    if (value.is_object() && value.contains("corners")) {
+        native_config::NoteUnknown(value, {"corners", "diagonal"}, where + ".");
+        const Json &corners = value["corners"];
+        if (!corners.is_array() || corners.size() != 4) {
+            Fail(where + ".corners", "is not four corners' colours");
+        }
+        Corners shade = ShadeOf(corners, where + ".corners");
+        if (const Json *diagonal = Optional(value, "diagonal")) {
+            shade.diagonal = Named<Diagonal>(*diagonal, where + ".diagonal", {{"rising", Diagonal::Rising}, {"falling", Diagonal::Falling}});
+        }
+        return shade;
+    }
+    if (value.is_object()) {
+        native_config::NoteUnknown(value, {"top", "bottom"}, where + ".");
+        return Corners::Vertical(ColorAt(Member(value, "top", where), where + ".top"), ColorAt(Member(value, "bottom", where), where + ".bottom"));
+    }
+    if (value.is_array() && value.size() == 4) {
+        return {.top_left = ColorAt(value[0], where + "[0]"), .top_right = ColorAt(value[1], where + "[1]"), .bottom_left = ColorAt(value[2], where + "[2]"),
+                .bottom_right = ColorAt(value[3], where + "[3]")};
+    }
+    if (!value.is_array() || value.size() != 2) {
+        Fail(where, "is not two colours, [left, right] or a top and a bottom, nor four corners'");
+    }
+    return Corners::Horizontal(ColorAt(value[0], where + "[0]"), ColorAt(value[1], where + "[1]"));
+}
+
 std::shared_ptr<const StyleBox> StyleAt(const Json &value, const std::string &where) {
     if (!value.is_object() || value.size() < 1) {
-        Fail(where, "is not a style (flat, retail_window, picture or empty)");
+        Fail(where, "is not a style (flat, shade, carved, retail_window, picture or empty)");
     }
-    native_config::NoteUnknown(value, {"flat", "retail_window", "picture", "region", "patch", "tint", "empty", "margins"}, where + ".");
-    if (std::ranges::count_if(std::array{"flat", "retail_window", "picture", "empty"}, [&](const char *kind) { return value.contains(kind); }) > 1) {
-        Fail(where, "is more than one kind of style (flat, retail_window, picture or empty)");
+    native_config::NoteUnknown(value, {"flat", "shade", "carved", "retail_window", "bevel", "chiselled", "picture", "region", "patch", "tint", "empty", "margins"}, where + ".");
+    if (std::ranges::count_if(std::array{"flat", "shade", "carved", "retail_window", "picture", "empty"}, [&](const char *kind) { return value.contains(kind); }) > 1) {
+        Fail(where, "is more than one kind of style (flat, shade, carved, retail_window, picture or empty)");
+    }
+    for (const char *own : {"bevel", "chiselled"}) {
+        if (value.contains(own) && !value.contains("retail_window")) {
+            Fail(std::format("{}.{}", where, own), "is a retail_window's");
+        }
     }
     const Json *margins = Optional(value, "margins");
     const auto  with_margins = [&](auto box) {
@@ -270,13 +323,37 @@ std::shared_ptr<const StyleBox> StyleAt(const Json &value, const std::string &wh
         }
         return with_margins(box);
     }
+    if (const Json *shade = Optional(value, "shade")) {
+        // Colours shaded over its rectangle, as a color_rect's shade: a bar's fill.
+        auto box = std::make_shared<StyleBoxShaded>();
+        box->colours = ShadeOf(*shade, where + ".shade");
+        return with_margins(box);
+    }
+    if (const Json *carved = Optional(value, "carved")) {
+        // Carved in the stone: {"carved": "dark"}, "light" (grooves), "groove" (a gauge's), "shallow" (a broad well, a socket), "round" (a round socket), "raised" (a plate) or "band" (a carved band, in place of a rule).
+        using Depth = RetailCarvedBox::Depth;
+        const Depth depth = Named<Depth>(*carved, where + ".carved",
+                                         {{"dark", Depth::Dark}, {"light", Depth::Light}, {"groove", Depth::Groove}, {"shallow", Depth::Shallow}, {"round", Depth::Round}, {"raised", Depth::Raised}, {"band", Depth::Band}});
+        return with_margins(std::make_shared<RetailCarvedBox>(depth));
+    }
     if (const Json *window = Optional(value, "retail_window")) {
         const WindowPreset preset = Named<WindowPreset>(*window, where + ".retail_window",
                                                         {{"blue_stone", WindowPreset::BlueStone},
                                                          {"paper", WindowPreset::Paper},
                                                          {"dark", WindowPreset::DarkTranslucent},
                                                          {"recessed", WindowPreset::Recessed}});
-        return with_margins(std::make_shared<RetailWindowBox>(preset));
+        auto box = std::make_shared<RetailWindowBox>(preset);
+        if (const Json *bevel = Optional(value, "bevel")) {
+            // A stone or paper plate's bevelled edge, narrower or wider than the game's.
+            box->bevel = Whole(*bevel, where + ".bevel");
+            if (box->bevel < 4 || box->bevel > 16) {
+                Fail(where + ".bevel", "is not from 4 to 16");
+            }
+        }
+        if (const Json *chiselled = Optional(value, "chiselled")) {
+            box->chiselled = Bool(*chiselled, where + ".chiselled");
+        }
+        return with_margins(box);
     }
     if (const Json *picture = Optional(value, "picture")) {
         auto box = std::make_shared<StyleBoxTexture>();
@@ -295,7 +372,7 @@ std::shared_ptr<const StyleBox> StyleAt(const Json &value, const std::string &wh
     if (Optional(value, "empty") != nullptr) {
         return with_margins(std::make_shared<StyleBoxEmpty>());
     }
-    Fail(where, "is not a style (flat, retail_window, picture or empty)");
+    Fail(where, "is not a style (flat, shade, carved, retail_window, picture or empty)");
 }
 
 // Looks under one theme type: colours, constants, font sizes, fonts, sounds and styles by name.
@@ -634,33 +711,7 @@ struct Builder {
         return bind != nullptr && bind->is_object() && bind->contains(property) && Optional(node, property) == nullptr;
     }
 
-    // The colours a piece shades between: [left, right], {"top": ..., "bottom": ...}, or its corners', [top left, top right, bottom left, bottom right].
-    static Corners ShadeAt(const Json &value, const std::string &where) {
-        if (value.is_object() && value.contains("corners")) {
-            native_config::NoteUnknown(value, {"corners", "diagonal"}, where + ".");
-            const Json &corners = value["corners"];
-            if (!corners.is_array() || corners.size() != 4) {
-                Fail(where + ".corners", "is not four corners' colours");
-            }
-            Corners shade = ShadeAt(corners, where + ".corners");
-            if (const Json *diagonal = Optional(value, "diagonal")) {
-                shade.diagonal = Named<Diagonal>(*diagonal, where + ".diagonal", {{"rising", Diagonal::Rising}, {"falling", Diagonal::Falling}});
-            }
-            return shade;
-        }
-        if (value.is_object()) {
-            native_config::NoteUnknown(value, {"top", "bottom"}, where + ".");
-            return Corners::Vertical(ColorAt(Member(value, "top", where), where + ".top"), ColorAt(Member(value, "bottom", where), where + ".bottom"));
-        }
-        if (value.is_array() && value.size() == 4) {
-            return {.top_left = ColorAt(value[0], where + "[0]"), .top_right = ColorAt(value[1], where + "[1]"), .bottom_left = ColorAt(value[2], where + "[2]"),
-                    .bottom_right = ColorAt(value[3], where + "[3]")};
-        }
-        if (!value.is_array() || value.size() != 2) {
-            Fail(where, "is not two colours, [left, right] or a top and a bottom, nor four corners'");
-        }
-        return Corners::Horizontal(ColorAt(value[0], where + "[0]"), ColorAt(value[1], where + "[1]"));
-    }
+    static Corners ShadeAt(const Json &value, const std::string &where) { return ShadeOf(value, where); }
 
     // How bright retail's art is drawn, 1 as painted, as the GS takes it.
     static int BrightnessOf(double level) { return std::clamp(static_cast<int>(std::lround(level * 128.0)), 0, 255); }
@@ -808,7 +859,9 @@ struct Builder {
                 digits->number = Whole(*number, where + ".number");
             }
         } else if (auto *patch = dynamic_cast<NinePatchRect *>(&control)) {
-            patch->texture = PictureAt(Member(node, "picture", where), where + ".picture");
+            if (!Bound(node, "picture")) {
+                patch->texture = PictureAt(Member(node, "picture", where), where + ".picture");
+            }
             if (const Json *region = Optional(node, "region")) {
                 patch->region = RectAt(*region, where + ".region");
             }
@@ -1060,12 +1113,13 @@ struct Builder {
         if (!bind.is_object()) {
             Fail(where, "is not an object of properties and value names");
         }
-        for (const auto &[one, other] : {std::pair{"alpha", "modulate"}, std::pair{"position", "rect"}, std::pair{"width", "rect"}}) {
+        for (const auto &[one, other] : {std::pair{"alpha", "modulate"}, std::pair{"position", "rect"}, std::pair{"width", "rect"}, std::pair{"fill", "rect"},
+                                         std::pair{"fill", "width"}}) {
             if (bind.contains(one) && bind.contains(other)) {
                 Fail(where, std::format("binds both {} and {}, which set the same thing", one, other));
             }
         }
-        if ((bind.contains("position") || bind.contains("rect") || bind.contains("width")) && control.anchors != Anchors{}) {
+        if ((bind.contains("position") || bind.contains("rect") || bind.contains("width") || bind.contains("fill")) && control.anchors != Anchors{}) {
             Fail(where, "binds the place of a control a preset or anchors place: give it a position");
         }
         for (const auto &[property, value] : bind.items()) {
@@ -1099,6 +1153,10 @@ struct Builder {
         } else if (property == "width") {
             // The rest of its place stays as it is then, the document's or a bound position.
             Keep<double>(name, static_cast<double>(size_of().x), [c](double width) { c->offsets.right = c->offsets.left + static_cast<float>(width); });
+        } else if (property == "fill") {
+            // A share (0 to 1) of the width the document gives it: a bar filled as far as its value, whatever its length.
+            const float full = size_of().x;
+            Keep<double>(name, 1.0, [c, full](double share) { c->offsets.right = c->offsets.left + full * std::clamp(static_cast<float>(share), 0.0f, 1.0f); });
         } else if (property == "alpha") {
             Keep<double>(name, static_cast<double>(c->modulate.a), [c](double alpha) { c->modulate.a = static_cast<float>(alpha); });
         } else if (property == "modulate") {
@@ -1174,6 +1232,11 @@ struct Builder {
                 digits->clip_top = rows.x;
                 digits->clip_bottom = rows.y;
             });
+        } else if (auto *bar = dynamic_cast<ProgressBar *>(c); bar != nullptr && (property == "value" || property == "max")) {
+            float ProgressBar::*member = property == "value" ? &ProgressBar::value : &ProgressBar::max_value;
+            Keep<double>(name, static_cast<double>(bar->*member), [bar, member](double number) { bar->*member = static_cast<float>(number); });
+        } else if (auto *patch = dynamic_cast<NinePatchRect *>(c); patch != nullptr && property == "picture") {
+            Keep<TextureRef>(name, patch->texture, [patch](const TextureRef &texture) { patch->texture = texture; });
         } else if (digits != nullptr && property == "picture") {
             Keep<TextureRef>(name, digits->picture, [digits](const TextureRef &texture) { digits->picture = texture; });
         } else if (auto *plate = dynamic_cast<PlateButton *>(c); plate != nullptr && property == "text") {
@@ -1321,7 +1384,36 @@ std::string KeyId(std::string_view id) {
 std::shared_ptr<const SceneDocument> ParseScene(const Json &document) {
     auto scene = std::make_shared<SceneDocument>();
     scene->id = IdAt(document, "ui_scene");
-    native_config::NoteUnknown(document, {"schema_version", "kind", "id", "theme", "root", "text", "hud", "journal"});
+    native_config::NoteUnknown(document, {"schema_version", "kind", "id", "theme", "root", "text", "hud", "journal", "replaces"});
+    if (const Json *replaces = Optional(document, "replaces")) {
+        if (!replaces->is_object()) {
+            Fail("replaces", "is not an object (scene, setting)");
+        }
+        native_config::NoteUnknown(*replaces, {"scene", "setting"}, "replaces.");
+        scene->replaces = String(Member(*replaces, "scene", "replaces"), "replaces.scene");
+        if (!scene->replaces.starts_with("game:")) {
+            Fail("replaces.scene", std::format("{} isn't one of the game's own screens (game:...)", scene->replaces));
+        }
+        const std::size_t colon = scene->id.find(':');
+        scene->replaces_pack = colon == std::string::npos ? std::string() : scene->id.substr(0, colon);
+        if (scene->replaces_pack.empty() || scene->replaces_pack == "game") {
+            Fail("id", "a scene standing in for a game screen is its pack's: <pack>:<name>");
+        }
+        if (const Json *setting = Optional(*replaces, "setting")) {
+            scene->replaces_while = String(*setting, "replaces.setting");
+            const auto                   &packs = datapacks::Settings();
+            const auto                    pack = std::ranges::find(packs, scene->replaces_pack, &datapacks::PackSettings::id);
+            const noktus::packs::Setting *offered = nullptr;
+            if (pack != packs.end()) {
+                const auto found = std::ranges::find(pack->settings, scene->replaces_while, &noktus::packs::Setting::id);
+                offered = found == pack->settings.end() ? nullptr : &*found;
+            }
+            if (offered == nullptr || offered->type != noktus::packs::Setting::Type::Switch || !offered->live) {
+                Fail("replaces.setting",
+                     std::format("{} is no live switch of pack {}'s (modpack.json, \"live\": true)", scene->replaces_while, scene->replaces_pack));
+            }
+        }
+    }
     if (const Json *hud = Optional(document, "hud")) {
         if (!hud->is_object()) {
             Fail("hud", "is not an object (where, when)");
@@ -1466,11 +1558,13 @@ void LoadSceneFile(const std::string &name) {
         if (vfs::FoldKey(name) != vfs::FoldKey(KeyId(id) + ".json")) {
             Fail("id", std::format("{} belongs in {}.json", id, KeyId(id)));
         }
-        AddScene(ParseScene(document));
+        auto scene = std::const_pointer_cast<SceneDocument>(ParseScene(document));
+        scene->priority = datapacks::PriorityOf(native_config::Current());
+        AddScene(std::move(scene));
     };
     const std::string path = std::format("ui/scenes/{}", name);
     if (OwnScene(name)) {
-        native_config::ReadOwn(path, kSceneKind, use, "packs can't change the game's own screens (game:...) yet");
+        native_config::ReadOwn(path, kSceneKind, use, "packs can't change the game's own screens (game:...): a scene of the pack's own stands in for one (\"replaces\")");
     } else {
         native_config::Read(path, kSceneKind, use);
     }
@@ -1491,6 +1585,8 @@ std::shared_ptr<const SceneDocument> RequireScene(std::string_view id) {
 void LoadUiDocuments() {
     g_themes.clear();
     g_scenes.clear();
+    g_replacements.clear();
+    g_replacing.clear();
     g_huds.clear();
     g_journals.clear();
     // One ID a file, the file named for it (':' as '.'), so two can't hold one ID.
@@ -1514,9 +1610,55 @@ void LoadUiDocuments() {
     g_tried.clear();
 }
 
+namespace {
+
+// Whether a pack's scene stands in for its game screen now: while its pack's live switch is on, or always.
+bool Standing(const SceneDocument &scene) {
+    if (scene.replaces_while.empty()) {
+        return true;
+    }
+    const nlohmann::json value = datapacks::SettingNow(scene.replaces_pack, scene.replaces_while);
+    return value.is_boolean() && value.get<bool>();
+}
+
+// The pack's scene standing in for the game screen `id` now, the highest priority's; null for none.
+std::shared_ptr<const SceneDocument> StandingFor(std::string_view id) {
+    const auto found = g_replacements.find(id);
+    if (found == g_replacements.end()) {
+        return nullptr;
+    }
+    for (auto it = found->second.rbegin(); it != found->second.rend(); ++it) {
+        if (Standing(**it)) {
+            return *it;
+        }
+    }
+    return nullptr;
+}
+
+} // namespace
+
 std::shared_ptr<const SceneDocument> FindScene(std::string_view id) {
+    if (std::shared_ptr<const SceneDocument> standing = StandingFor(id)) {
+        return standing;
+    }
     const auto found = g_scenes.find(id);
     return found != g_scenes.end() ? found->second : nullptr;
+}
+
+bool SceneReplaced(std::string_view id) { return StandingFor(id) != nullptr; }
+
+std::uint64_t ReplacementGeneration() {
+    std::vector<bool> now;
+    for (const auto &[id, standing] : g_replacements) {
+        for (const std::shared_ptr<const SceneDocument> &scene : standing) {
+            now.push_back(Standing(*scene));
+        }
+    }
+    if (now != g_replacing) {
+        g_replacing = std::move(now);
+        g_replacement_generation++;
+    }
+    return g_replacement_generation;
 }
 
 const std::string &SceneId(const SceneDocument &scene) { return scene.id; }

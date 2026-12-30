@@ -170,6 +170,9 @@ Options, **Mods** (`noktus::packs::ReadSetting`, `options::Pages`):
   in `step`s, 1 if left out; a whole number written as one where they're all whole).
 - **`sets`:** where the value goes: the pack's own documents, by their path from its folder, and a field in each as a JSON
   pointer. One setting may set several fields.
+- **`live`:** `true` for a setting the game asks as it plays instead (2026-12-29), which then sets no documents: it counts the
+  moment the player changes it, without the `*` (`datapacks::SettingNow`). A pack's scene standing in for one of the game's
+  screens is switched by one (docs/UI_FRAMEWORK.md, "Packs standing in for the game's screens").
 - **Its text** is the pack's strings in its `lang/` files: `pack.<pack id>.setting.<id>` its label,
   `.help` its help and `.choice.<choice id>` a choice's name, the English in `lang/en_gb.json`. A setting without them
   shows its ID, words apart; a switch shows On and Off as the game's own switches do.

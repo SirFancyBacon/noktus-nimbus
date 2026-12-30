@@ -383,7 +383,7 @@
     "options.page.bindings": "Comandi",
     "options.page.bindings.help": "\"Comandi\"\nFunzione dei tasti e\ndei pulsanti del mouse.",
     "options.page.mods": "Mod",
-    "options.page.mods.help": "\"Mod\"\nLe impostazioni dei\npacchetti attivi, dal\nprossimo avvio.",
+    "options.page.mods.help": "\"Mod\"\nLe impostazioni dei\npacchetti attivi.",
     "options.video.anisotropy.choice.0": "No",
     "options.video.anisotropy.choice.1": "2x",
     "options.video.anisotropy.choice.2": "4x",
@@ -612,7 +612,7 @@
     "options.mods.none.help": "\"Mod\"\nI pacchetti si attivano e\ndisattivano nel launcher.",
     "options.shortcuts.pack": "{square} Predefiniti\n{triangle} Annulla\n{circle} Indietro",
     "options.mods.pack.help": "\"Mod\"\nApre le impostazioni di\nquesto pacchetto.",
-    "options.mods.pack_page.help": "\"Mod\"\nLe impostazioni di questo\npacchetto, dal prossimo\navvio, e i suoi tasti,\nsubito.",
+    "options.mods.pack_page.help": "\"Mod\"\nLe impostazioni di questo\npacchetto. Quelle con *\nvalgono dal prossimo\navvio.",
     "options.mods.action.help": "\"Mod\"\nConferma, poi premi\nun tasto o pulsante\nper cambiare questa\nazione.",
     "options.mods.action.shared": "(condivisa)",
     "options.mods.back": "{circle} Indietro"

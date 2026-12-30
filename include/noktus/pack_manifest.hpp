@@ -69,6 +69,11 @@ struct Setting {
     double              most = 0.0;
     double              step = 1.0;
     std::vector<Target> sets;
+    /**
+     * Applies at once (`"live": true`): written into no documents, its value read where the game asks it (a pack scene's `replaces.setting`,
+     * docs/UI_FRAMEWORK.md, "Packs standing in for the game's screens"), so it sets no fields.
+     */
+    bool live = false;
 };
 
 /** Whether value is one the setting can take, as the player's choice is kept (a switch's true or false, a choice's id, a number). */
@@ -299,11 +304,21 @@ inline std::optional<Setting> ReadSetting(const nlohmann::json &entry, std::stri
     if (!SettingAccepts(setting, setting.fallback)) {
         return fail(std::format("its default {} isn't one it can take", fallback->dump()));
     }
+    if (const auto live = entry.find("live"); live != entry.end()) {
+        if (!live->is_boolean()) {
+            return fail("live must be true or false");
+        }
+        setting.live = live->get<bool>();
+    }
     const auto sets = entry.find("sets");
-    if (sets == entry.end() || !sets->is_array() || sets->empty()) {
+    if (setting.live) {
+        if (sets != entry.end()) {
+            return fail("a live setting sets no fields: the game reads it where it's asked");
+        }
+    } else if (sets == entry.end() || !sets->is_array() || sets->empty()) {
         return fail("sets must list the fields it sets, each a document and a field");
     }
-    for (const nlohmann::json &target : *sets) {
+    for (const nlohmann::json &target : sets != entry.end() ? *sets : nlohmann::json::array()) {
         const bool ok = target.is_object() && target.contains("document") && target["document"].is_string() && target.contains("field") &&
                         target["field"].is_string();
         const std::string document = ok ? target["document"].get<std::string>() : std::string();
@@ -323,7 +338,7 @@ inline std::optional<Setting> ReadSetting(const nlohmann::json &entry, std::stri
     }
     // Kept, with its fields this version does not read said (why, beside a setting returned).
     for (const auto &[key, value] : entry.items()) {
-        static constexpr std::string_view kKnown[] = {"id", "type", "default", "choices", "least", "most", "step", "sets"};
+        static constexpr std::string_view kKnown[] = {"id", "type", "default", "choices", "least", "most", "step", "sets", "live"};
         if (std::ranges::find(kKnown, key) == std::end(kKnown)) {
             why += why.empty() ? std::format("{}: fields this version does not read: {}", setting.id, key) : ", " + key;
         }

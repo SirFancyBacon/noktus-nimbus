@@ -119,7 +119,8 @@ void SetWeaponGauges(ui::node::ScreenValues &values, const std::string &under, W
 bool SetWeaponValues(ui::node::ScreenValues &values, const std::string &under, WEAPON_HAVE *weapon, int alpha);
 void SetWeaponOptions(ui::node::ScreenValues &values, const std::string &under, const WEAPON_HAVE *weapon, int alpha);
 void SetWeaponStars(ui::node::ScreenValues &values, const std::string &under, const WEAPON_HAVE *weapon, int alpha);
-void SetWeaponBoard(ui::node::ScreenValues &values, const std::string &under, WEAPON_HAVE *weapon, int build, int weapon_no, int alpha);
+void SetWeaponBoard(ui::node::ScreenValues &values, const std::string &under, WEAPON_HAVE *weapon, int build, int weapon_no, int alpha,
+                    bool every_page = false);
 
 /**
  * The values of how many Repair and Powerup Powders there are (game:powder_counts) at `under` in a screen's, as far in as the language's names need,

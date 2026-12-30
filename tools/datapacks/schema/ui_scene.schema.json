@@ -56,6 +56,24 @@
     "root": {
       "$ref": "#/$defs/ui_node"
     },
+    "replaces": {
+      "description": "Stands in for one of the game's own screens (scene, game:...) while the pack's live switch (setting, modpack.json \"live\": true) is on, or always; the scene's ID is its pack's (<pack>:<name>), and a screen showing it is built again as it turns on or off. It keeps the names of the game's scene's root and of what the game asks it for (cursor anchors).",
+      "type": "object",
+      "properties": {
+        "scene": {
+          "type": "string",
+          "pattern": "^game:"
+        },
+        "setting": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]+$"
+        }
+      },
+      "required": [
+        "scene"
+      ],
+      "additionalProperties": false
+    },
     "journal": {
       "description": "Makes the scene a page of the journal (the battle menu's Journal), listed after the game's own pages under its label, at most four packs' pages, by ID. It runs with the pad and the mouse; Cancel that nothing on it takes, or a close action, goes back to the list. Not with hud.",
       "type": "object",
@@ -812,7 +830,7 @@
           "$ref": "#/$defs/ui_actions"
         },
         "bind": {
-          "description": "Properties kept to values the screen showing it publishes, by name (Builder::BindOne): visible, position, rect, width, alpha, modulate, draw (the game's own drawing at its place); region, picture, frame, rows, flip_h, flip_v, fade (how much shows along its top edge and its bottom one, 0 to 1), angle and pivot (of one with a turn) on a texture_rect; tiles on a tile_map (which tile stands in each cell, the screen's to say); number, picture, frame, rows on a sprite_number; color on a color_rect, left and right (its sides' colours) on one with a shade; text on a label or a caption title; text and brightness on a plate button or stone banner, lit on a plate button. One with no value keeps what the document gives it.",
+          "description": "Properties kept to values the screen showing it publishes, by name (Builder::BindOne): visible, position, rect, width, fill (a share, 0 to 1, of the width the document gives it), alpha, modulate, draw (the game's own drawing at its place); region, picture, frame, rows, flip_h, flip_v, fade (how much shows along its top edge and its bottom one, 0 to 1), angle and pivot (of one with a turn) on a texture_rect; tiles on a tile_map (which tile stands in each cell, the screen's to say); number, picture, frame, rows on a sprite_number; picture on a nine_patch; value and max on a progress_bar; color on a color_rect, left and right (its sides' colours) on one with a shade; text on a label or a caption title; text and brightness on a plate button or stone banner, lit on a plate button. One with no value keeps what the document gives it.",
           "type": "object",
           "propertyNames": {
             "enum": [
@@ -820,6 +838,7 @@
               "position",
               "rect",
               "width",
+              "fill",
               "alpha",
               "modulate",
               "draw",
@@ -834,6 +853,8 @@
               "pivot",
               "tiles",
               "number",
+              "value",
+              "max",
               "color",
               "left",
               "right",
@@ -1128,12 +1149,37 @@
           },
           "additionalProperties": false
         },
+        "shade": {
+          "description": "Colours shaded over its rectangle, as a color_rect's shade: [left, right], {top, bottom}, four corners or {corners, diagonal}. A bar's fill."
+        },
         "retail_window": {
           "enum": [
             "blue_stone",
             "paper",
             "dark",
             "recessed"
+          ]
+        },
+        "bevel": {
+          "description": "A blue_stone or paper retail_window's bevelled edge's width, in logical pixels (the game's: 12).",
+          "type": "integer",
+          "minimum": 4,
+          "maximum": 16
+        },
+        "chiselled": {
+          "description": "A blue_stone or paper retail_window cut by hand, in its own colours: its outline chipped, its bevel in two flat facets, cracks and pits in its stone.",
+          "type": "boolean"
+        },
+        "carved": {
+          "description": "Carved in the stone: dark or light, a groove cut into it (TrackerWindow::DrawIndentation, dark the deeper); groove, a gauge's groove with rounded ends, its fill set two rows below its top (TrackerWindow::DrawGroove); shallow, a broad well or an icon's socket (TrackerWindow::DrawShallowWell); round, a round socket filling its rectangle, its middle clear, drawn before an icon with clear edges or after one whose background would show (TrackerWindow::DrawRoundSocket); raised, a plate standing from it (TrackerWindow::DrawRaisedPlate); band, a carved band in place of a rule, up to 1024 by 128 (TrackerWindow::DrawCarvedBand).",
+          "enum": [
+            "dark",
+            "light",
+            "groove",
+            "shallow",
+            "round",
+            "raised",
+            "band"
           ]
         },
         "picture": {
@@ -1170,7 +1216,17 @@
         },
         {
           "required": [
+            "shade"
+          ]
+        },
+        {
+          "required": [
             "retail_window"
+          ]
+        },
+        {
+          "required": [
+            "carved"
           ]
         },
         {
@@ -1184,6 +1240,14 @@
           ]
         }
       ],
+      "dependentRequired": {
+        "bevel": [
+          "retail_window"
+        ],
+        "chiselled": [
+          "retail_window"
+        ]
+      },
       "additionalProperties": false
     }
   }

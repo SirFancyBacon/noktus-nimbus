@@ -47,8 +47,20 @@ struct SceneDocument;
 /** Reads every `ui_scene` and `ui_theme` document, reporting what can't be used; at start-up, after the quests. */
 void LoadUiDocuments();
 
-/** The scene with this ID; null for none. */
+/**
+ * The scene with this ID; null for none. For one of the game's own screens (game:...), a pack's scene standing in for it while it does (its
+ * `replaces`, docs/UI_FRAMEWORK.md "Packs standing in for the game's screens"), the highest-priority pack's.
+ */
 std::shared_ptr<const SceneDocument> FindScene(std::string_view id);
+
+/** Whether a pack's scene stands in for the game's screen `id` now. */
+bool SceneReplaced(std::string_view id);
+
+/**
+ * A count that goes up whenever a pack's scene starts or stops standing in for a game screen (its setting changed): a screen built from
+ * scenes is built again when it moves, its sub-scenes included. Looked at, it looks again at what stands in now.
+ */
+std::uint64_t ReplacementGeneration();
 
 /**
  * Builds a scene's control tree, its theme the document's (over the retail theme), its actions run against `actions` (which must

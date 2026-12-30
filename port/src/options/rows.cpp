@@ -1465,10 +1465,10 @@ std::span<const Page> Pages() {
     // The tabs, then each pack's page, entered from its row on the Mods page.
     const int  mods = static_cast<int>(pages.size());
     const auto &made = Mods(mods + 1);
-    pages.push_back({"Mods", "\"Mods\"\nSettings of the packs\nthat are on. They apply\nat the next start.", made.list});
+    pages.push_back({"Mods", "\"Mods\"\nSettings of the packs\nthat are on.", made.list});
     for (std::size_t pack = 0; pack < made.packs.size(); pack++) {
         pages.push_back({.name = Keep(made.names[pack]),
-                         .help = "\"Mods\"\nThis pack's settings,\nfrom the next start,\nand its keys, at once.",
+                         .help = "\"Mods\"\nThis pack's settings.\nThose marked * apply\nat the next start.",
                          .rows = made.packs[pack],
                          .parent = mods});
     }
@@ -1561,7 +1561,7 @@ std::vector<std::pair<std::string, std::string>> RowStrings() {
     }
     // A pack's row on the Mods page and its page, whose names are the pack's own: their help, whether or not a pack shows.
     add("options.mods.pack.help", "\"Mods\"\nOpens this pack's\nsettings.");
-    add("options.mods.pack_page.help", "\"Mods\"\nThis pack's settings,\nfrom the next start,\nand its keys, at once.");
+    add("options.mods.pack_page.help", "\"Mods\"\nThis pack's settings.\nThose marked * apply\nat the next start.");
     // A pack's action's row on its page, whose label is the pack's: its help and the mark of a key the game uses too.
     add("options.mods.action.help", "\"Mods\"\nPress confirm, then a\nkey or button, to\nrebind this action.");
     add("options.mods.action.shared", "(shared)");
@@ -1606,7 +1606,9 @@ std::string RowValue(const Row &row, const Config &config) {
         return LocalizeText("options." + std::string(row.key) + ".unavailable", row.unavailable_text);
     }
     std::string value = row.text != nullptr ? ValueText(row, row.text(config)) : ChoiceText(row, RowGet(row, config));
-    if (ConfigAppliesOnRestart(row.key)) {
+    // A pack's live setting applies at once (docs/DOCUMENTS.md, "Pack settings").
+    const noktus::packs::Setting *setting = std::string_view(row.key).starts_with("packs.") ? SettingOf(row) : nullptr;
+    if (ConfigAppliesOnRestart(row.key) && !(setting != nullptr && setting->live)) {
         value += " *";
     }
     return value;

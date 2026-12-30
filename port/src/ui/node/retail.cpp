@@ -80,7 +80,27 @@ void RetailWindowBox::Draw(Canvas &canvas, const Rect2 &rect, const Color &modul
         game::MenuTextureReload(detail::kMessageTextureBlock);
     }
     const Rect box = IntRect(rect);
-    TrackerWindow::Draw(canvas, box.x, box.y, box.w, box.h, alpha, preset);
+    TrackerWindow::Draw(canvas, box.x, box.y, box.w, box.h, alpha, preset, bevel, chiselled);
+}
+
+void RetailCarvedBox::Draw(Canvas &canvas, const Rect2 &rect, const Color &modulate) const {
+    const int alpha = GameAlpha(modulate);
+    if (alpha <= 0) {
+        return;
+    }
+    if (depth == Depth::Groove) {
+        TrackerWindow::DrawGroove(canvas, IntRect(rect), alpha);
+    } else if (depth == Depth::Shallow) {
+        TrackerWindow::DrawShallowWell(canvas, IntRect(rect), alpha);
+    } else if (depth == Depth::Round) {
+        TrackerWindow::DrawRoundSocket(canvas, IntRect(rect), alpha);
+    } else if (depth == Depth::Band) {
+        TrackerWindow::DrawCarvedBand(canvas, IntRect(rect), alpha);
+    } else if (depth == Depth::Raised) {
+        TrackerWindow::DrawRaisedPlate(canvas, IntRect(rect), alpha);
+    } else {
+        TrackerWindow::DrawIndentation(canvas, IntRect(rect), depth == Depth::Dark, alpha);
+    }
 }
 
 void StoneBanner::Draw(Canvas &canvas, const Color &modulate) const {

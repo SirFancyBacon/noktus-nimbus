@@ -109,7 +109,7 @@
       }
     },
     "settings": {
-      "description": "What the pack lets the player choose, in the Options' Mods page (docs/DOCUMENTS.md, \"Pack settings\"; noktus::packs::ReadSetting). The player's choice, kept in config.json, is written at each of a setting's fields as its documents are read at the next start. A setting that can't be read is said and left out; its text is the pack's lang/ strings pack.<id>.setting.<setting>, .help and .choice.<choice>.",
+      "description": "What the pack lets the player choose, in the Options' Mods page (docs/DOCUMENTS.md, \"Pack settings\"; noktus::packs::ReadSetting). The player's choice, kept in config.json, is written at each of a setting's fields as its documents are read at the next start; a live setting's applies at once, read where the game asks it. A setting that can't be read is said and left out; its text is the pack's lang/ strings pack.<id>.setting.<setting>, .help and .choice.<choice>.",
       "type": "array",
       "items": {
         "type": "object",
@@ -190,16 +190,43 @@
               ],
               "additionalProperties": false
             }
+          },
+          "live": {
+            "description": "true: applies at once, written into no documents, its value read where the game asks it (a pack scene's replaces.setting, docs/UI_FRAMEWORK.md); such a setting has no sets.",
+            "type": "boolean"
           }
         },
         "required": [
           "id",
           "type",
-          "default",
-          "sets"
+          "default"
         ],
         "additionalProperties": false,
         "allOf": [
+          {
+            "if": {
+              "properties": {
+                "live": {
+                  "const": true
+                }
+              },
+              "required": [
+                "live"
+              ]
+            },
+            "then": {
+              "not": {
+                "required": [
+                  "sets"
+                ]
+              }
+            },
+            "else": {
+              "required": [
+                "sets"
+              ]
+            }
+          },
           {
             "if": {
               "properties": {

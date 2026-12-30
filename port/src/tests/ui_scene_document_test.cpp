@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -136,7 +137,7 @@ TEST(UiSceneDocument, ADocumentThatCannotBeUsedSaysWhere) {
     EXPECT_EQ(refused(R"({"id": "t:f", "root": {"type": "control", "children": [{"type": "button", "on_pressed": {"set_flag": 9000}}]}})"),
               "root.children[0].on_pressed[0]: names no game flag (0 to 8191)");
     EXPECT_EQ(refused(R"({"id": "t:g", "root": {"type": "panel", "looks": {"styles": {"panel": {"flat": {}, "retail_window": "paper"}}}}})"),
-              "root.looks.styles.panel: is more than one kind of style (flat, retail_window, picture or empty)");
+              "root.looks.styles.panel: is more than one kind of style (flat, shade, carved, retail_window, picture or empty)");
     EXPECT_EQ(refused(R"({"id": "t:h", "root": {"type": "grid", "columns": 0}})"), "root.columns: is not from 1 to 64");
     EXPECT_EQ(refused(R"({"id": "T:Board", "root": {"type": "control"}})"), "id: T:Board is not lower-case letters, digits, _ and :");
 }
@@ -587,6 +588,74 @@ TEST(UiSceneDocument, ABoundWidthStretchesWhatIsAnchoredToIt) {
     binds.Apply(values);
     root.Layout();
     EXPECT_EQ(fill->GetRect(), (Rect2{30, 60, 5, 16})) << "as the document gives it";
+}
+
+// A bar filled as far as a share of the length its document gives it; a well cut into the stone, a plate raised from it, a window's narrower bevel; retail's groove stretched from a bound sheet.
+TEST(UiSceneDocument, AFillIsAShareOfItsLengthAndWellsAndBoundNinePatchesAreRead) {
+    const auto scene = ParseSceneDocument(R"({ "id": "test:tablet", "root": { "type": "control", "name": "tablet", "children": [
+        { "type": "panel", "name": "well", "position": [0, 0], "size": [60, 20], "looks": { "styles": { "panel": { "carved": "shallow" } } } },
+        { "type": "panel", "name": "plate", "position": [0, 0], "size": [60, 18], "looks": { "styles": { "panel": { "carved": "raised" } } } },
+        { "type": "panel", "name": "stone", "position": [0, 0], "size": [60, 60], "looks": { "styles": { "panel": { "retail_window": "blue_stone", "bevel": 10 } } } },
+        { "type": "nine_patch", "name": "groove", "region": [74, 46, 129, 11], "patch": [4, 0, 4, 0], "position": [9, 28], "size": [68, 11],
+          "bind": { "picture": "sheet" } },
+        { "type": "color_rect", "name": "fill", "color": [255, 0, 0], "position": [10, 30], "size": [66, 8], "bind": { "fill": "share" } } ] } })");
+    RecordingActions actions;
+    SceneBinds       binds;
+    Root             root;
+    Control         &top = root.Content().AddChild(BuildScene(*scene, actions, nullptr, &binds));
+    const auto       depth = [&](const char *path) {
+        const auto *box = dynamic_cast<const RetailCarvedBox *>(top.Find<Panel>(path)->ThemeStyleBox("panel").get());
+        return box != nullptr ? std::optional(box->depth) : std::nullopt;
+    };
+    EXPECT_EQ(depth("tablet/well"), RetailCarvedBox::Depth::Shallow);
+    EXPECT_EQ(depth("tablet/plate"), RetailCarvedBox::Depth::Raised);
+    const auto *stone = dynamic_cast<const RetailWindowBox *>(top.Find<Panel>("tablet/stone")->ThemeStyleBox("panel").get());
+    ASSERT_NE(stone, nullptr);
+    EXPECT_EQ(stone->bevel, 10) << "narrower than the game's 12";
+    auto *groove = top.Find<NinePatchRect>("tablet/groove");
+    auto *fill = top.Find<ColorRect>("tablet/fill");
+    ASSERT_NE(groove, nullptr);
+    ASSERT_NE(fill, nullptr);
+    EXPECT_FALSE(groove->texture) << "a bound picture needs none in the document";
+
+    ScreenValues     values;
+    const TextureRef sheet{7, {384.0f, 512.0f}};
+    values.Set("sheet", sheet);
+    values.Set("share", 0.5);
+    binds.Apply(values);
+    root.Layout();
+    EXPECT_EQ(groove->texture, sheet);
+    EXPECT_EQ(fill->GetRect(), (Rect2{10, 30, 33, 8}));
+    values.Set("share", 1.5);
+    binds.Apply(values);
+    root.Layout();
+    EXPECT_EQ(fill->GetRect(), (Rect2{10, 30, 66, 8})) << "no further than its length";
+    values.Set("share", -1.0);
+    binds.Apply(values);
+    root.Layout();
+    EXPECT_EQ(fill->GetRect().w, 0.0f);
+    values.Clear();
+    binds.Apply(values);
+    root.Layout();
+    EXPECT_EQ(fill->GetRect(), (Rect2{10, 30, 66, 8})) << "as the document gives it, full";
+    EXPECT_FALSE(groove->texture);
+
+    const auto refused = [](std::string_view json) -> std::string {
+        try {
+            ParseSceneDocument(json);
+        } catch (const std::runtime_error &error) {
+            return error.what();
+        }
+        return "accepted";
+    };
+    EXPECT_EQ(refused(R"({"id": "t:f1", "root": {"type": "control", "size": [4, 4], "bind": {"fill": "a", "width": "b"}}})"),
+              "root.bind: binds both fill and width, which set the same thing");
+    EXPECT_EQ(refused(R"({"id": "t:f2", "root": {"type": "panel", "looks": {"styles": {"panel": {"carved": "deep"}}}}})"),
+              "root.looks.styles.panel.carved: can't be deep");
+    EXPECT_EQ(refused(R"({"id": "t:f3", "root": {"type": "panel", "looks": {"styles": {"panel": {"carved": "groove", "bevel": 8}}}}})"),
+              "root.looks.styles.panel.bevel: is a retail_window's");
+    EXPECT_EQ(refused(R"({"id": "t:f4", "root": {"type": "panel", "looks": {"styles": {"panel": {"retail_window": "blue_stone", "bevel": 3}}}}})"),
+              "root.looks.styles.panel.bevel: is not from 4 to 16");
 }
 
 // A part repeated: each copy kept to its own values, and nothing kept to one that isn't in the tree.

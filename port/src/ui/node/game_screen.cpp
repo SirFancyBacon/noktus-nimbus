@@ -42,10 +42,13 @@ Control *GameScreen::Tree() {
         m_top = nullptr;
         return nullptr;
     }
-    // Made again in another language, as its texts are put in as it's built.
-    if (document != m_document || m_language != game::LanguageCode) {
+    // Made again in another language, as its texts are put in as it's built; and when a pack's scene starts or stops standing in for it or one
+    // of its sub-scenes (ReplacementGeneration).
+    const std::uint64_t generation = ReplacementGeneration();
+    if (document != m_document || m_language != game::LanguageCode || generation != m_generation) {
         m_document = std::move(document);
         m_language = game::LanguageCode;
+        m_generation = generation;
         m_top = nullptr;
         m_binds = {};
         m_root = std::make_unique<Root>();

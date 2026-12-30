@@ -1686,6 +1686,7 @@ void SetWeaponStat(ui::node::ScreenValues &values, const std::string &under, int
     values.Set(under + "open", !full);
     values.Set(under + "full", full);
     values.Set(under + "fill", static_cast<double>(std::max(fill, 0)));
+    values.Set(under + "share", width > 0 ? std::clamp(static_cast<double>(fill) / width, 0.0, 1.0) : 0.0); // Port: for a bar of any length
     values.Set(under + "value", static_cast<double>(shown));
     values.Set(under + "kept", !raised);
     values.Set(under + "raised", raised);
@@ -1726,13 +1727,16 @@ void SetWeaponPageStatus(ui::node::ScreenValues &values, const std::string &unde
     values.Set(under + "alpha", static_cast<double>(MenuAlpha(alpha)));
     values.Set(under + "durability.length", static_cast<double>(full));
     values.Set(under + "durability.fill", static_cast<double>(std::clamp(shown * full / durability, 0, 0x7E)));
+    values.Set(under + "durability.share", std::clamp(static_cast<double>(shown) / durability, 0.0, 1.0)); // Port: how much is left, for a bar of any length
     values.Set(under + "durability.numbers", ui::node::Vec2{static_cast<float>((GetNumberKeta(durability) - 1) * 0x1E), -8.0f});
     values.Set(under + "durability.most", static_cast<double>(weapon->durability));
     values.Set(under + "durability.left", static_cast<double>(shown));
+    values.Set(under + "durability.before", ui::node::Vec2{static_cast<float>(GetNumberKeta(weapon->durability) * -11), 0.0f}); // Port: as experience's
 
     const int max_exp = GetWeaponMaxExp(weapon);
     const int digits = GetNumberKeta(max_exp);
     values.Set(under + "experience.fill", static_cast<double>(std::clamp((weapon->experience << 7) / std::max(max_exp, 1), 0, 0x7E)));
+    values.Set(under + "experience.share", std::clamp(static_cast<double>(weapon->experience) / std::max(max_exp, 1), 0.0, 1.0)); // Port
     values.Set(under + "experience.numbers", ui::node::Vec2{static_cast<float>((digits - 1) * 0x18), -8.0f});
     values.Set(under + "experience.before", ui::node::Vec2{static_cast<float>(digits * -11), 0.0f});
     values.Set(under + "experience.most", static_cast<double>(max_exp));
@@ -1787,6 +1791,7 @@ void SetWeaponPageElement(ui::node::ScreenValues &values, const std::string &und
         const int shown = std::min(value, 99);
         SetWeaponStat(values, under + kElements[static_cast<std::size_t>(i)], shown, 0x80, static_cast<int>(static_cast<float>(shown << 7) / 100.0f), value >= 99,
                       build == 1 && target - weapon->elem[i] > 0);
+        values.Set(under + kElements[static_cast<std::size_t>(i)] + "active", best == i); // Port: its own row's mark, wherever its rows stand
     }
 }
 
@@ -1809,7 +1814,8 @@ void SetWeaponPageMonster(ui::node::ScreenValues &values, const std::string &und
 
 } // namespace
 
-void SetWeaponBoard(ui::node::ScreenValues &values, const std::string &under, WEAPON_HAVE *weapon, int build, int weapon_no, int alpha) {
+void SetWeaponBoard(ui::node::ScreenValues &values, const std::string &under, WEAPON_HAVE *weapon, int build, int weapon_no, int alpha,
+                    bool every_page) {
     static const std::array<std::string, 3> kPages = {"pages.0.", "pages.1.", "pages.2."};
     const int                               page = WepMenu.tag_page;
 
@@ -1833,11 +1839,36 @@ void SetWeaponBoard(ui::node::ScreenValues &values, const std::string &under, WE
     }
 
     const WEAPON_DATA *built = build == 1 ? GetWeaponData(weapon_no) : nullptr;
-    values.Set(under + "has_status", weapon != nullptr && page == WEP_TAG_STATUS);
-    values.Set(under + "has_element", weapon != nullptr && page == WEP_TAG_ELEMENT);
-    values.Set(under + "has_monster", weapon != nullptr && page == WEP_TAG_VS_MONSTER);
+    // Port: where a pack's scene shows the board as one tablet holding all three (the card's, docs/UI_FRAMEWORK.md "Packs standing in for the
+    // game's screens"), every page's values; `page` still says which the cursor walks (focus).
+    const bool all = every_page;
+    values.Set(under + "has_status", weapon != nullptr && (all || page == WEP_TAG_STATUS));
+    values.Set(under + "has_element", weapon != nullptr && (all || page == WEP_TAG_ELEMENT));
+    values.Set(under + "has_monster", weapon != nullptr && (all || page == WEP_TAG_VS_MONSTER));
+    values.Set(under + "focus", static_cast<double>(page));
 
     if (weapon == nullptr) {
+        return;
+    }
+
+    if (all) {
+        SetWeaponPageStatus(values, under + "status.", weapon, build, built, alpha);
+        SetWeaponPageElement(values, under + "element.", weapon, build, built, alpha);
+        SetWeaponPageMonster(values, under + "monster.", weapon, build, built, alpha);
+        // Each element's and monster's row shows the attachment that raises it (Fire on, Dinoslayer on), as the attachment board draws it.
+        static const std::array<std::string, 5>  kElementRows = {"fire.", "ice.", "thunder.", "wind.", "holy."};
+        static const std::array<std::string, 10> kMonsterRows = {"dinosaur.", "undead.", "marine.", "rock.", "plant.",
+                                                                 "beast.",    "sky.",    "metal.",  "mimic.", "mage."};
+        constexpr int                            kFire = ITEM_ATTACH_FIRE;
+        constexpr int                            kDinoslayer = ITEM_ATTACH_DINOSLAYER;
+        for (std::size_t i = 0; i < kElementRows.size(); i++) {
+            values.Set(under + "element." + kElementRows[i] + "has_icon",
+                       SetItemIcon(values, under + "element." + kElementRows[i] + "icon.", kFire + static_cast<int>(i), 0, 0, 480, alpha, 0));
+        }
+        for (std::size_t i = 0; i < kMonsterRows.size(); i++) {
+            values.Set(under + "monster." + kMonsterRows[i] + "has_icon",
+                       SetItemIcon(values, under + "monster." + kMonsterRows[i] + "icon.", kDinoslayer + static_cast<int>(i), 0, 0, 480, alpha, 0));
+        }
         return;
     }
 

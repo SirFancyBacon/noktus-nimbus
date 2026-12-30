@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -53,7 +54,27 @@ public:
     void Draw(Canvas &canvas, const Rect2 &rect, const Color &modulate) const override;
 
     WindowPreset preset;
-    bool         ready_text_first; /**< Readies the message texture before the plate, as the modals always have. */
+    bool         ready_text_first;              /**< Readies the message texture before the plate, as the modals always have. */
+    int          bevel = TrackerWindow::kBevel; /**< A stone or paper plate's bevelled edge's width. */
+    bool         chiselled = false;             /**< A stone or paper plate cut by hand: chipped, faceted, cracked. */
+};
+
+/**
+ * Its rectangle carved in the stone. Cut into it, its top-left in shadow and a rim of light along its bottom-right, behind what's etched or
+ * set into a tablet: a groove (TrackerWindow::DrawIndentation, Dark the deeper, Light; or a gauge's, Groove, TrackerWindow::DrawGroove),
+ * or a broad well, a socket (Shallow,
+ * TrackerWindow::DrawShallowWell), or a round socket filling it, its middle clear, so it can be drawn before or after what sits in it (Round,
+ * TrackerWindow::DrawRoundSocket). Or Raised from it, a plate lit along its top-left and casting a shadow down and right
+ * (TrackerWindow::DrawRaisedPlate): a heading's; or a carved Band across it (TrackerWindow::DrawCarvedBand), in place of a rule.
+ */
+class RetailCarvedBox final : public StyleBox {
+public:
+    enum class Depth : std::uint8_t { Dark, Light, Groove, Shallow, Round, Raised, Band };
+
+    explicit RetailCarvedBox(Depth depth = Depth::Dark) : depth(depth) {}
+    void Draw(Canvas &canvas, const Rect2 &rect, const Color &modulate) const override;
+
+    Depth depth;
 };
 
 /** The stone banner with its title (TrackerWindow::DrawStoneBanner, gold by default) over its rectangle, at a brightness (0x80 as painted). */

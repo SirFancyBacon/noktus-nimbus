@@ -39,4 +39,11 @@ struct SettingField {
  */
 std::vector<SettingField> SettingsFor(std::string_view file);
 
+/**
+ * A setting's value now, as its documents would be given it (a choice's value, a switch's true or false, a number): the player's choice from
+ * config.json where the setting takes it, else its default. For a live setting (`"live": true`), read where the game asks it; null where no
+ * loaded pack `pack` offers setting `setting`.
+ */
+nlohmann::json SettingNow(std::string_view pack, std::string_view setting);
+
 } // namespace dc::platform::datapacks

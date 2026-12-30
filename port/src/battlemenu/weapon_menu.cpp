@@ -10,6 +10,7 @@
 #include "ui/node/render_canvas.hpp"
 #include "ui/node/retail.hpp"
 #include "ui/node/root.hpp"
+#include "ui/node/scene_document.hpp"
 
 namespace dc::battlemenu {
 
@@ -508,7 +509,8 @@ void SetWeaponCard(ui::node::ScreenValues &values, const std::string &under, int
     if (fitting) {
         SetPageArrows(values, under + "arrows.", 0xE6, 0xD4);
         values.Set(under + "arrows.alpha", static_cast<double>(MenuAlpha(alpha)));
-        SetWeaponBoard(values, under + "board.", weapon, 0, 0, alpha);
+        // A pack's card standing in for the game's shows the board whole (docs/UI_FRAMEWORK.md, "Packs standing in for the game's screens").
+        SetWeaponBoard(values, under + "board.", weapon, 0, 0, alpha, ui::node::SceneReplaced("game:weapon_card"));
     }
     const bool options = fitting || WepMenu.mode == WEP_MENU_LIST;
     values.Set(under + "has_options", options);

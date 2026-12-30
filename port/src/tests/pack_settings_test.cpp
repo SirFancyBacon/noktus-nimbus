@@ -3,6 +3,7 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <cstdint>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -18,6 +19,7 @@
 #include "platform/native_config.hpp"
 #include "platform/pack_settings.hpp"
 #include "tests/platform_fixture.hpp"
+#include "ui/node/scene_document.hpp"
 
 // Pack settings (docs/DOCUMENTS.md, "Pack settings"): what a manifest offers, the player's choices in config.json, and their values written
 // into the pack's documents as they're read; the Options' Mods page made from them.
@@ -220,6 +222,58 @@ TEST_F(PackSettings, TheModsPageListsThePacksAndEachHasAPageOfItsSettings) {
     ASSERT_EQ(none->rows.size(), 1u);
     EXPECT_EQ(std::string_view(none->rows[0].key), "mods.none");
     EXPECT_EQ(options::TabCount(), static_cast<int>(options::Pages().size())) << "no packs, no pages of theirs";
+}
+
+TEST_F(PackSettings, ALiveSwitchCountsNowAndAPacksSceneStandsInForAGameScreenWhileItsOn) {
+    const Json     live = Json::parse(R"({"id": "tablet", "type": "switch", "default": false, "live": true})");
+    const fs::path scenes = directory / "datapacks/tester/gameplay/ui/scenes";
+    fs::create_directories(scenes);
+    const auto scene = [&](const char *name, std::string_view replaces) {
+        std::ofstream(scenes / std::format("tester.{}.json", name))
+            << std::format(R"({{"schema_version": 2, "kind": "ui_scene", "id": "tester:{}", "replaces": {}, "root": {{"type": "control", "name": "{}"}}}})", name,
+                           replaces, name);
+    };
+    scene("card", R"({"scene": "game:item_icon", "setting": "tablet"})");
+    scene("not_live", R"({"scene": "game:item_icon", "setting": "plain"})");
+    scene("not_game", R"({"scene": "tester:card", "setting": "tablet"})");
+    Pack(Json::array({Switch("plain"), live}), kThing);
+    struct Reload {
+        ~Reload() {
+            datapacks::Clear();
+            ui::node::LoadUiDocuments();
+        }
+    } reload;
+    ui::node::LoadUiDocuments();
+
+    EXPECT_EQ(datapacks::SettingNow("tester", "tablet"), Json(false)) << "its default";
+    EXPECT_TRUE(datapacks::SettingNow("tester", "none").is_null());
+    ASSERT_NE(ui::node::FindScene("game:item_icon"), nullptr);
+    EXPECT_EQ(ui::node::SceneId(*ui::node::FindScene("game:item_icon")), "game:item_icon") << "the game's own while the switch is off";
+    EXPECT_FALSE(ui::node::SceneReplaced("game:item_icon"));
+    EXPECT_EQ(ui::node::FindScene("tester:not_live"), nullptr) << "a setting read only at start can't switch a screen in play";
+    EXPECT_EQ(ui::node::FindScene("tester:not_game"), nullptr) << "only the game's own screens are stood in for";
+    const std::uint64_t off = ui::node::ReplacementGeneration();
+
+    // Turned on in Options during play, with no new start: the pack's scene from the next look.
+    Config config = ConfigGet();
+    config.pack_settings["tester"]["tablet"] = "true";
+    ConfigChange(config, Saving::Later);
+    EXPECT_EQ(datapacks::SettingNow("tester", "tablet"), Json(true));
+    EXPECT_TRUE(ui::node::SceneReplaced("game:item_icon"));
+    EXPECT_EQ(ui::node::SceneId(*ui::node::FindScene("game:item_icon")), "tester:card");
+    const std::uint64_t on = ui::node::ReplacementGeneration();
+    EXPECT_NE(on, off) << "screens showing it build again";
+    EXPECT_EQ(ui::node::ReplacementGeneration(), on) << "and only once";
+
+    // A live setting's row has no " *": it counts at once.
+    const auto pages = options::Pages();
+    const auto page = std::ranges::find_if(pages, [](const options::Page &each) { return std::string_view(each.name) == "Tester"; });
+    ASSERT_NE(page, pages.end());
+    ASSERT_EQ(page->rows.size(), 2u);
+    options::RowSet(page->rows[1], config, 0);
+    EXPECT_FALSE(options::RowValue(page->rows[1], config).ends_with(" *"));
+    options::RowSet(page->rows[0], config, 1);
+    EXPECT_TRUE(options::RowValue(page->rows[0], config).ends_with(" *"));
 }
 
 TEST_F(PackSettings, APacksActionsAreRowsOnItsPageThePlayerRebinds) {

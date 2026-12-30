@@ -350,6 +350,25 @@ const std::vector<PackSettings> &Settings() {
     return settings;
 }
 
+nlohmann::json SettingNow(std::string_view pack, std::string_view setting) {
+    const auto offered = std::ranges::find(settings, pack, &PackSettings::id);
+    if (offered == settings.end()) {
+        return nullptr;
+    }
+    const auto found = std::ranges::find(offered->settings, setting, &noktus::packs::Setting::id);
+    if (found == offered->settings.end()) {
+        return nullptr;
+    }
+    nlohmann::json choice;
+    const Config  &config = ConfigGet();
+    if (const auto mine = config.pack_settings.find(std::string(pack)); mine != config.pack_settings.end()) {
+        if (const auto chosen = mine->second.find(std::string(setting)); chosen != mine->second.end()) {
+            choice = nlohmann::json::parse(chosen->second, nullptr, false);
+        }
+    }
+    return noktus::packs::SettingValue(*found, choice);
+}
+
 std::vector<SettingField> SettingsFor(std::string_view file) {
     std::string normal(file);
     std::ranges::replace(normal, '\\', '/');

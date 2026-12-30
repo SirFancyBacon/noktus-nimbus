@@ -508,7 +508,7 @@ def check_document(path, kind, document):
     if not isinstance(document, dict):
         return errors
     if kind == "ui_scene" and str(document.get("id", "")).startswith("game:") and not is_shipped(path):
-        errors.append(("$.id", "is one of the game's own screens (game:...), which packs can't change yet (native_config::ReadOwn refuses it)"))
+        errors.append(("$.id", "is one of the game's own screens (game:...), which packs can't change (native_config::ReadOwn refuses it); a scene of the pack's own stands in for one (\"replaces\")"))
     if kind in TABLE_ROWS or kind.removesuffix("_patch") in TABLE_ROWS:
         table = kind.removesuffix("_patch")
         rows = document.get(TABLE_ROWS[table])

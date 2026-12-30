@@ -270,7 +270,10 @@ private:
     mutable TextBlock m_block;
 };
 
-/** A bar filled to a value between a least and a most: its theme's "background" style box, "fill" over it as far as the value goes. */
+/**
+ * A bar filled to a value between a least and a most: its theme's "background" style box, "fill" over it as far as the value goes, within
+ * the background's content margins (a fill set into its groove).
+ */
 class ProgressBar : public Control {
 public:
     ProgressBar() { mouse_filter = MouseFilter::Ignore; }

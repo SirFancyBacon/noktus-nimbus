@@ -474,7 +474,8 @@ Vec2 ProgressBar::MinimumSize() const {
 
 void ProgressBar::Draw(Canvas &canvas, const Color &modulate) const {
     const Rect2 &rect = GetRect();
-    if (const std::shared_ptr<const StyleBox> background = ThemeStyleBox("background")) {
+    const std::shared_ptr<const StyleBox> background = ThemeStyleBox("background");
+    if (background != nullptr) {
         background->Draw(canvas, rect, modulate);
     }
     const std::shared_ptr<const StyleBox> fill = ThemeStyleBox("fill");
@@ -482,12 +483,16 @@ void ProgressBar::Draw(Canvas &canvas, const Color &modulate) const {
     if (fill == nullptr || ratio <= 0.0f) {
         return;
     }
-    Rect2 filled = rect;
+    // Filled within the background's margins: a fill set into its groove.
+    const Margins inset = background != nullptr ? background->content_margins : Margins{};
+    const Rect2   inner{rect.x + inset.left, rect.y + inset.top, std::max(rect.w - inset.left - inset.right, 0.0f),
+                      std::max(rect.h - inset.top - inset.bottom, 0.0f)};
+    Rect2         filled = inner;
     if (vertical) {
-        filled.h = rect.h * ratio;
-        filled.y = rect.Bottom() - filled.h;
+        filled.h = inner.h * ratio;
+        filled.y = inner.Bottom() - filled.h;
     } else {
-        filled.w = rect.w * ratio;
+        filled.w = inner.w * ratio;
     }
     fill->Draw(canvas, filled, modulate);
 }

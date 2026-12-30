@@ -2,6 +2,7 @@
   "schema_version": 1,
   "load_order": [
     "qol",
+    "improved_weapon_ui",
     "high_detail_meshes"
   ],
   "defaults_seen_by_older_lists": [

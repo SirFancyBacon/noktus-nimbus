@@ -692,16 +692,32 @@ once as it's read, so one that can't be is reported in the mod report then, nami
   `{"game_number": slot}`, `{"script_value": "<pack>:<name>"}` (a value a pack's script sets, `game.ui.hud_set`, docs/SCRIPTING.md:
   a whole number without decimals, another with up to two, true or false, text as it is; empty where it isn't set). A progress bar's
   `value` and `max` are a number or one of these but a quest's stage, read again each tick the same way (a script's text that isn't
-  a number is 0).
+  a number is 0), or bound to the screen's values. Its `fill` style is drawn within its `background` style's margins: a gauge cut into a
+  tablet is `"background": {"carved": "groove", "margins": [1, 2, 1, 1]}` and `"fill": {"shade": [...]}`, at any length on any panel.
 - **Pictures** are retail's by their name in the texture manager, `"retail:gaiji"`, or a pack's PNG or KTX2 by its path in the
   packs, `"ui/board.png"` (the highest-priority pack's file), up to 4096 pixels a side. A pack's picture is read as the document
   is and is as many logical pixels as it has pixels: draw one at more detail at a smaller size with a texture_rect's `expand` and
   `stretch`, and `"filter": "linear"`.
 - **Looks** (`looks` on a control, or a theme's `types`) are by theme type: `colors` (a text colour's name or
   [r, g, b(, a)] from 0 to 255), `constants`, `font_sizes`, `fonts` (`thin`, `normal`, `bold`, `status`, `title`),
-  `sounds`, and `styles`: `flat` (a colour and a border), `retail_window` (`blue_stone`, `paper`, `dark`,
-  `recessed`), `picture` (a region as a nine-patch) or `empty`, each with `margins`. A theme falls back to the
+  `sounds`, and `styles`: `flat` (a colour and a border), `shade` (colours shaded over it, as a color_rect's: a bar's fill), `retail_window` (`blue_stone`, `paper`, `dark`,
+  `recessed`; a stone or paper one's `bevel`, its edge's width, 4 to 16, the game's 12, and `chiselled`, cut by hand in its own colours:
+  its outline chipped, its bevel in two flat facets, cracks and pits in its stone), `carved` (carved in the stone: `dark` or `light` a groove cut into it, `groove` a gauge's (rounded ends, its fill two rows below its top), `shallow` a broad well or an icon's
+  socket, `round` a round socket filling its rectangle, its middle clear (a panel before an icon with clear edges, or after one whose own
+  background would show), `raised` a plate standing from it, `band` a carved band in place of a rule (two strands weaving, a diamond at its middle);
+  `TrackerWindow::DrawIndentation`,
+  `DrawGroove`, `DrawShallowWell`, `DrawRoundSocket`, `DrawRaisedPlate` and `DrawCarvedBand`), `picture` (a region as a nine-patch) or `empty`, each with `margins`. A theme falls back to the
   port's screens' theme for anything it doesn't set.
+- **Packs standing in for the game's screens** (2026-12-29): the game's own scenes (`game:...`) aren't a pack's to change,
+  but a pack's scene may stand in for one, `"replaces": {"scene": "game:weapon_card", "setting": "enabled"}`, while the pack's live
+  switch (docs/DOCUMENTS.md, "Pack settings") is on, or whenever the pack is on without a `setting`; the highest-priority pack's
+  first. The game's code fills the screen's values and finds its parts by their paths as before, so a stand-in keeps the names the
+  code looks for (the hand's places, a part's root) and reads the values the game's scene does. It can't hold the screen it stands in
+  for as a part: while it stands, that ID is itself, and the screen fails as parts naming each other do. Screens build again as the switch
+  changes (`ReplacementGeneration`). Where a stand-in shows more than the game's scene at once, the code says so
+  (`SceneReplaced`): the weapon card's stand-in gets every page of the weapon's board together (`SetWeaponBoard`'s `every_page`),
+  with each row's share of its gauge (`share`), the elements' `active` and the WHp's `before`. The Improved Weapon UI pack
+  (`port/datapacks/improved_weapon_ui`) is one: the Customize screen's board as one stone tablet, retail's grooves and icons on it.
 - **Actions,** a button's `on_pressed` and a list row's `on_activated`, one or a list run in order: `"close"`,
   `{"open_scene": id}`, `{"quest_stage": {"quest", "stage"}}`, `{"set_flag": n}`, `{"clear_flag": n}`,
   `{"play_sound": name}`. They are fixed until Luau, which connects to the same signals (`pressed`,
@@ -872,17 +888,18 @@ hold places of their own on the screen. What's still drawn by the game at steps 
 member's model and name, the messages, the fade (a scene of its own, with the state its picture needs) and the debug
 build's item list.
 
-What their documents add to the format (a pack's scene may use it too, but nothing publishes values to packs' scenes yet: there
-a `bind` keeps what the document gives, and a `repeat` shows all its `max`):
+What their documents add to the format (a pack's scene may use it too; values reach it where it stands in for one of the game's
+screens, below, and elsewhere a `bind` keeps what the document gives and a `repeat` shows all its `max`):
 
-- **`bind`** keeps a control's properties to values by name: `visible`, `position`, `rect`, `width`, `alpha` (0 to 1),
+- **`bind`** keeps a control's properties to values by name: `visible`, `position`, `rect`, `width`, `fill` (a share, 0 to 1, of the width
+  the document gives it: a bar filled as far as its value, whatever its length), `alpha` (0 to 1),
   `modulate`, `draw` (the game's own drawing at the control's place: a 3D model, a message window not yet a document);
   `region`, `picture`, `frame`, `rows`, `flip_h`, `flip_v`, `fade` (how much shows along its top edge and its bottom one, 0 to 1; not with
-  a `shade`, a `turn` or a `call`), `angle` and `pivot` (of one with a `turn`) on a texture_rect; `tiles` on a tile_map; `number`, `picture`, `frame` and `rows` on a sprite_number; `color` on a color_rect, `left` and
+  a `shade`, a `turn` or a `call`), `angle` and `pivot` (of one with a `turn`) on a texture_rect; `tiles` on a tile_map; `number`, `picture`, `frame` and `rows` on a sprite_number; `picture` on a nine_patch; `value` and `max` on a progress_bar; `color` on a color_rect, `left` and
   `right` (its sides' colours) on one with a `shade`; `text` on a
   label without `args`, a plate_button, a stone_banner or a caption_title; `brightness` on a plate_button or a stone_banner, `lit` on a plate_button. A bound `picture` needs none in the document.
   A property with no value keeps what the document gives it. A control whose place is bound is placed by `position`, not
-  by a preset or anchors; `alpha` and `modulate`, `position` and `rect`, or `width` and `rect`, aren't bound together. A
+  by a preset or anchors; `alpha` and `modulate`, `position` and `rect`, or `width` or `fill` and `rect` (or each other), aren't bound together. A
   gauge binds its `width` and anchors its pieces to it (a bar by `full_rect`, its end by `"anchors": [1, 0, 1, 0]`).
 - **`repeat`**, `{"over": "slots", "max": 3, "step": [64, 0]}`, builds a control `max` times, each `step` from the one
   before, the i-th's values under `slots.<i>.` and as many shown as the value `slots` says. Found by the list, the index
