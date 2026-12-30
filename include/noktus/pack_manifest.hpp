@@ -133,6 +133,12 @@ struct Manifest {
      * a dotted key with such a value is left out, said.
      */
     nlohmann::json holds = nlohmann::json::object();
+    /**
+     * The mod API whose meanings its scripts' names have, where it isn't this game's: "moonfactory" for a pack written for MoonFactory,
+     * whose events of the same name mean something else in three cases (the game's script host routes them; docs/SCRIPTING.md,
+     * "Packs written for MoonFactory"). Empty for this game's own.
+     */
+    std::string compat;
     std::vector<std::string> problems;   /**< What in the manifest itself couldn't be read. */
 };
 
@@ -527,6 +533,13 @@ inline Manifest ReadManifest(const nlohmann::json &document, std::string_view fo
             }
         }
     }
+    if (const auto compat = document.find("compat"); compat != document.end()) {
+        if (compat->is_string() && compat->get_ref<const std::string &>() == "moonfactory") {
+            manifest.compat = compat->get<std::string>();
+        } else {
+            manifest.problems.push_back(std::format("compat {} is not an API this version knows (moonfactory); its names are read as this game's", compat->dump()));
+        }
+    }
     if (const auto holds = document.find("holds"); holds != document.end()) {
         if (!holds->is_object()) {
             manifest.problems.emplace_back("holds is not an object of settings by key");
@@ -546,7 +559,7 @@ inline Manifest ReadManifest(const nlohmann::json &document, std::string_view fo
     std::vector<std::string> unread;
     for (const auto &[key, value] : document.items()) {
         static constexpr std::string_view kKnown[] = {"schema_version", "kind", "id", "name", "version", "author", "description",
-                                                      "api", "game", "dependencies", "load_after", "settings", "holds"};
+                                                      "api", "game", "dependencies", "load_after", "settings", "holds", "compat"};
         if (std::ranges::find(kKnown, key) == std::end(kKnown)) {
             unread.push_back(key);
         }

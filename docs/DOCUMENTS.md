@@ -38,6 +38,8 @@ copies one into the folder. Its `modpack.json` says who it is and what it needs:
   same namespace (`bakery:rye_loaf`).
 - **`api`**: the mod API the pack was made for. This version serves 1 (`noktus::packs::kModApi`,
   `include/noktus/pack_manifest.hpp`); a pack made for a later one is said to be, and loads all the same.
+- **`compat`**: `"moonfactory"` for a pack whose scripts were written for MoonFactory, whose events of three names mean
+  something else (docs/SCRIPTING.md, "Packs written for MoonFactory"); left out for this game's own names.
 - **`game`**: the game versions it was made for, shown to the player and said when the game is outside them; it
   loads all the same, as `api` is what decides what a pack can rely on.
 - **`dependencies`**: packs it needs, each with a version range (`version`, left out for any). `optional` marks one it

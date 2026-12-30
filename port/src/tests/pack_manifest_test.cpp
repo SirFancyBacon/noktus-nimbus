@@ -108,6 +108,15 @@ TEST(PackManifest, HoldsAreSettingsByKey) {
     EXPECT_TRUE(Has(Read("odd", R"({"schema_version": 2, "kind": "datapack", "holds": [1]})").problems, "holds is not an object"));
 }
 
+// The API a pack's names mean: MoonFactory's, or this game's (left out); another word is said, and read as this game's.
+TEST(PackManifest, CompatNamesMoonFactoryOnly) {
+    EXPECT_EQ(Read("mf", R"({"schema_version": 2, "kind": "datapack", "compat": "moonfactory"})").compat, "moonfactory");
+    EXPECT_EQ(Read("own", R"({"schema_version": 2, "kind": "datapack"})").compat, "");
+    const Manifest other = Read("other", R"({"schema_version": 2, "kind": "datapack", "compat": "skse"})");
+    EXPECT_EQ(other.compat, "");
+    EXPECT_TRUE(Has(other.problems, "compat \"skse\" is not an API this version knows"));
+}
+
 TEST(PackManifest, VersionsCompareAsSemanticVersions) {
     EXPECT_LT(CompareVersions("0.9.0", "0.10.0"), 0);
     EXPECT_EQ(CompareVersions("1.2", "1.2.0"), 0);

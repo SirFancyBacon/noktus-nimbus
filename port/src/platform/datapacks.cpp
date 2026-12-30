@@ -52,8 +52,9 @@ struct Pack {
  * once, before anything reads the packs from another thread.
  */
 std::vector<Pack> packs;
-// The loaded packs' IDs (Loaded).
-std::set<std::string> loaded_ids;
+// The loaded packs' IDs (Loaded), and each one's compat where it states one (CompatOf).
+std::set<std::string>              loaded_ids;
+std::map<std::string, std::string> compats;
 // The loaded packs that offer settings, in load order, and each one's folder as the log names its files.
 std::vector<PackSettings> settings;
 std::vector<std::string>  settings_roots;
@@ -260,6 +261,9 @@ void Load(const std::filesystem::path &data_root, const std::filesystem::path &s
         }
         loaded_ids.insert(manifest.id);
         ids[manifest.folder] = manifest.id;
+        if (!manifest.compat.empty()) {
+            compats[manifest.id] = manifest.compat;
+        }
         if (!manifest.settings.empty() && settings.empty()) {
             settings_chosen = ConfigGet().pack_settings;
             settings_at_start = settings_chosen;
@@ -359,6 +363,7 @@ std::size_t PriorityOf(std::string_view file) {
 void Clear() {
     packs.clear();
     loaded_ids.clear();
+    compats.clear();
     holds.clear();
     settings.clear();
     settings_roots.clear();
@@ -465,6 +470,11 @@ std::vector<SettingField> SettingsFor(std::string_view file) {
 
 bool Loaded(std::string_view id) {
     return loaded_ids.contains(std::string(id));
+}
+
+std::string CompatOf(std::string_view id) {
+    const auto found = compats.find(std::string(id));
+    return found != compats.end() ? found->second : std::string();
 }
 
 bool HoldsAny(std::string_view extension) {

@@ -115,6 +115,22 @@ Jeffie's API (its `tools/modapi`) names the runtime's two `runtime.started` and 
 `quests.started`; those names subscribe to them too.
 As the game stops, handlers waiting don't resume, and events posted before aren't delivered.
 
+### Packs written for MoonFactory
+
+MoonFactory is the framework of Jeffie's MoonMod, whose API the paragraph above names. Most of its event names are this
+game's, or subscribe to this game's events as aliases (above), for every pack. Three names are this game's too but mean
+something else there, so a pack written for MoonFactory says so in its manifest (`"compat": "moonfactory"`,
+docs/DOCUMENTS.md) and its `game.events.subscribe` takes them by MoonFactory's meaning:
+
+| MoonFactory's name | Its meaning there | That pack subscribes to | This game's event of the name |
+|---|---|---|---|
+| `game.weapon.built_up` | a weapon turned into a Synthesis Sphere | `game.weapon.synthesized` | a weapon built up into its next form |
+| `game.shop.purchased` | a mod changed a shop's goods or prices | `game.shop.stock_changed` (not sent yet) | the player buying an item |
+| `game.floor.cleared` | a mod changed a floor's rules | `game.dungeon.floor_rules_changed` (not sent yet) | none (a cleared floor is `game.dungeon.floor_cleared`) |
+
+Until the game sends the last two, such a pack hears nothing by those names, never this game's meaning. Every other pack, and
+every other name, is read as this game's.
+
 ## Calls
 
 Calls are made as `game.<domain>.<name>(...)`, most with one table of named fields. A field the call doesn't take is refused

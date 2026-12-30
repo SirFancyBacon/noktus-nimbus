@@ -475,6 +475,64 @@ std::set<std::string> Declared(std::string_view payload) {
 
 } // namespace
 
+// A pack written for MoonFactory (its manifest's "compat") names three events by their meaning there: its game.weapon.built_up is a
+// synthesis, its game.shop.purchased and game.floor.cleared events the game doesn't send yet. Every other name, and every other pack's,
+// as the game's.
+TEST(ScriptGameEvents, APackWrittenForMoonFactoryHearsItsOwnMeanings) {
+    namespace fs = std::filesystem;
+    const fs::path           dir = datafix::TempDir("script_compat");
+    std::vector<std::string> printed;
+
+    struct Cleanup {
+        fs::path dir;
+
+        explicit Cleanup(fs::path made) : dir(std::move(made)) {}
+
+        ~Cleanup() {
+            script::Stop();
+            platform::datapacks::Clear();
+            platform::mod_report::Clear();
+            fs::remove_all(dir);
+        }
+
+        Cleanup(const Cleanup &) = delete;
+        Cleanup &operator=(const Cleanup &) = delete;
+    } const cleanup(dir);
+
+    fs::create_directories(dir / "data");
+    for (const char *pack : {"theirs", "ours"}) {
+        fs::create_directories(dir / "datapacks" / pack / "scripts");
+        std::ofstream(dir / "datapacks" / pack / "scripts/main.luau") << R"(
+            for _, name in ipairs({"game.weapon.built_up", "game.weapon.synthesized", "game.shop.purchased", "game.weapon.upgraded"}) do
+                game.events.subscribe(name, function(e) print(name .. " " .. tostring(e.level or e.previous_level or e.price)) end)
+            end
+        )";
+    }
+    std::ofstream(dir / "datapacks/theirs/modpack.json") << R"({"schema_version": 2, "kind": "datapack", "id": "theirs", "compat": "moonfactory"})";
+    std::ofstream(dir / "datapacks/ours/modpack.json") << R"({"schema_version": 2, "kind": "datapack", "id": "ours"})";
+    std::ofstream(dir / "datapacks/datapacks.json") << R"({"schema_version": 1, "load_order": ["theirs", "ours"]})";
+    platform::datapacks::Load(dir / "data", {});
+    EXPECT_EQ(platform::datapacks::CompatOf("theirs"), "moonfactory");
+    EXPECT_EQ(platform::datapacks::CompatOf("ours"), "");
+    script::Load([&printed](std::string_view pack, std::string_view text) { printed.push_back(std::format("{}: {}", pack, text)); }, RoomyLimits());
+
+    script::PostWeaponSynthesized(game::ITEM_BREAD, 0, 7);
+    script::PostWeaponBuiltUp(game::ITEM_BREAD, game::ITEM_BREAD, 4, 0, 1);
+    script::PostShopPurchased("vanilla:gaffer", "", game::ITEM_BREAD, 30, false);
+    script::PostWeaponUpgraded(game::ITEM_BREAD, 0, 2, 3, false);
+    script::Deliver();
+    std::ranges::sort(printed);
+    EXPECT_EQ(printed, (std::vector<std::string>{
+                           "ours: game.shop.purchased 30",
+                           "ours: game.weapon.built_up 4",
+                           "ours: game.weapon.synthesized 7",
+                           "ours: game.weapon.upgraded 3",
+                           "theirs: game.weapon.built_up 7",
+                           "theirs: game.weapon.synthesized 7",
+                           "theirs: game.weapon.upgraded 3",
+                       }));
+}
+
 // The one table (roadmap/MOD_API_LUAU.md, "The one table"): every event's payload, as a script sees it, has exactly the fields and the
 // Luau types its declaration says, which the declarations modders check against and the API's index are generated from. Every event is
 // sent once here, the hooks' through their bridges and the rest from their sites' Post functions.

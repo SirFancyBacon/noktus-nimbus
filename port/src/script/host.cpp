@@ -137,6 +137,28 @@ bool WellFormed(std::string_view name) {
            });
 }
 
+// A pack written for MoonFactory (its manifest's "compat"): the names whose MoonFactory event means something else here, and the name of
+// the event that means what MoonFactory's does (docs/SCRIPTING.md, "Packs written for MoonFactory"). Two of those the game doesn't send
+// yet: such a pack hears nothing by them, never ours.
+struct NameRoute {
+    std::string_view theirs;
+    std::string_view ours;
+};
+constexpr std::array<NameRoute, 3> kMoonFactoryNames = {
+    {{"game.shop.purchased", "game.shop.stock_changed"},
+     {"game.weapon.built_up", "game.weapon.synthesized"},
+     {"game.floor.cleared", "game.dungeon.floor_rules_changed"}}
+};
+
+std::string_view CompatName(bool moonfactory, std::string_view name) {
+    if (moonfactory) {
+        if (const auto found = std::ranges::find(kMoonFactoryNames, name, &NameRoute::theirs); found != kMoonFactoryNames.end()) {
+            return found->ours;
+        }
+    }
+    return name;
+}
+
 // The event a name subscribes to, by its name or its alias; Count for one the game doesn't send (a name nobody posts never fires).
 Event Catalogued(std::string_view name) {
     for (std::size_t i = 0; i < kEvents.size(); i++) {
@@ -345,6 +367,7 @@ struct Host::Impl {
         lua_State                                   *thread = nullptr; // its sandboxed thread, whose globals its scripts share
         int                                          thread_ref = LUA_NOREF;
         bool                                         on = false;
+        bool                                         moonfactory = false; // its names mean MoonFactory's (CompatName)
         int                                          next_token = 1;
         std::vector<Subscription>                    subscriptions;
         std::vector<Waiter>                          waiters;
@@ -698,10 +721,13 @@ struct Host::Impl {
         if (!lua_isfunction(thread, 2)) {
             return Fail(thread, "game.events.subscribe takes a function, which is called with the event's payload", "invalid_argument");
         }
+        // A pack written for MoonFactory names three events by their meaning there (a limit is said by the name it used).
+        const std::string_view used = name;
+        name = CompatName(pack->moonfactory, name);
         const Event       event = Catalogued(name);
         const std::string canonical(event != Event::Count ? kEvents[static_cast<std::size_t>(event)].name : name);
         if (std::ranges::count(pack->subscriptions, canonical, &Subscription::event) >= static_cast<std::ptrdiff_t>(kMostSubscriptions)) {
-            return Fail(thread, std::format("a pack may subscribe to {} at most {} times", canonical, kMostSubscriptions), "invalid_argument");
+            return Fail(thread, std::format("a pack may subscribe to {} at most {} times", used, kMostSubscriptions), "invalid_argument");
         }
         if (pack->subscriptions.size() >= kMostPackSubscriptions) {
             return Fail(thread, std::format("a pack may hold at most {} subscriptions", kMostPackSubscriptions), "invalid_argument");
@@ -1391,6 +1417,7 @@ struct Host::Impl {
     // A pack's place in the host: its thread, sandboxed, and its memory category. Null past the most packs (said).
     Pack *MakePack(std::string_view id, std::string_view chunk, std::string_view file) {
         auto &pack = *packs.emplace_back(std::make_unique<Pack>(Pack{.id = std::string(id), .chunk = std::string(chunk), .file = std::string(file)}));
+        pack.moonfactory = datapacks::CompatOf(id) == "moonfactory";
         if (packs.size() > kMostPacks) {
             Report(pack, std::format("{}: more than {} packs have scripts; this one's don't run", id, kMostPacks));
             return nullptr;

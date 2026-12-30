@@ -43,6 +43,12 @@
       "type": "integer",
       "minimum": 1
     },
+    "compat": {
+      "description": "The mod API whose meanings its scripts' names have, where it isn't this game's: moonfactory routes the three events whose MoonFactory meaning differs (docs/SCRIPTING.md, \"Packs written for MoonFactory\").",
+      "enum": [
+        "moonfactory"
+      ]
+    },
     "game": {
       "description": "The game versions it was made for, a range: shown, and said when the game is outside it; the pack loads.",
       "type": "string",

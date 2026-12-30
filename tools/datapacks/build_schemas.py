@@ -1856,6 +1856,7 @@ add(document("modpack", "Noktus datapack manifest",
             "version": VERSION,
             "author": {"type": "string"},
             "api": {"description": "The mod API it was made for; this version serves 1 (noktus::packs::kModApi). A later one is said, and the pack loads.", "type": "integer", "minimum": 1},
+            "compat": {"description": "The mod API whose meanings its scripts' names have, where it isn't this game's: moonfactory routes the three events whose MoonFactory meaning differs (docs/SCRIPTING.md, \"Packs written for MoonFactory\").", "enum": ["moonfactory"]},
             "game": {**RANGE, "description": "The game versions it was made for, a range: shown, and said when the game is outside it; the pack loads."},
             "dependencies": {"description": "Packs it needs, may use (optional) or can't run with (incompatible). A required one that isn't on, isn't loaded, or is outside its range keeps the pack from loading; an unreadable required one too.",
                              "type": "array", "items": {

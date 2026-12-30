@@ -92,6 +92,9 @@ std::vector<PackFile> FindInEach(std::string_view relative);
 /** Whether a pack is loaded (switched on, found, and not refused), by its manifest's ID or, where it states none, its folder's name. */
 bool Loaded(std::string_view id);
 
+/** A loaded pack's manifest's "compat" (noktus::packs::Manifest::compat): the mod API its names mean; empty for this game's, or no such pack. */
+std::string CompatOf(std::string_view id);
+
 /** How many times the packs have been loaded or forgotten: what a reader keeps from them is stale once this has moved. */
 std::uint64_t Generation();
 
