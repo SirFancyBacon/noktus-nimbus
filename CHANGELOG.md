@@ -92,6 +92,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 - Mods: scripts take part in the game's decisions: `game.hooks.add` gives a hook (a hit's damage, a death's drops, a box's item, a
   price...) a handler that sees its fields and changes what it decides, as a rule would, with code; on an event (a monster's death, a
   spawn, a pickup, a talk, a map change...) it can cancel it or change what it allows before it happens. docs/SCRIPTING.md, "Hooks".
+- Mods: scripts hear the time of day turn as the player walks a town (`game.time.period_changed`: morning, day, evening, night).
+  docs/SCRIPTING.md.
 - Mods: a script can stop the player setting a part down in the Georama, or hear it set down (`vanilla:georama.place`), and a
   pack's rule or script can keep a part off places the game would allow, the cursor showing it can't stand there
   (`vanilla:georama.part_allowed`). docs/HOOKS.md.

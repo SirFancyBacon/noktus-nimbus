@@ -25,6 +25,9 @@ void PostSceneEntered(int map, int dungeon);
 void PostFloorEntered(int dungeon, int floor);
 /** game.time.day_passed: the day it now is. */
 void PostDayPassed(int day);
+/** game.time.period_changed: the map (MapNo: a town, or a sub-map whose clock runs) and its time of day before and now, as EdGetTime
+    gives it. */
+void PostPeriodChanged(int map, int previous, int period);
 /** game.save.loaded: the save read as the player numbers it, 1 up; 0 for the autosave; and the character it's of, 1 up. */
 void PostSaveLoaded(int slot, bool autosave, int character);
 /** game.session.new_game. */

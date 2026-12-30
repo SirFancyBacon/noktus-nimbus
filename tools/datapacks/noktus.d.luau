@@ -20,6 +20,7 @@ export type SceneLeftEvent = {from: number, to: number, event: number, reason: s
 export type SceneEnteredEvent = {map: number, context: string, town: string, dungeon: string, frame: number}
 export type DungeonFloorEnteredEvent = {dungeon: string, floor: number, frame: number}
 export type TimeDayPassedEvent = {day: number, frame: number}
+export type TimePeriodChangedEvent = {map: number, town: string, previous: string, period: string, frame: number}
 export type SaveLoadedEvent = {slot: number, autosave: boolean, character: number, frame: number}
 export type SessionNewGameEvent = {frame: number}
 export type QuestStageChangedEvent = {id: string, stage: string, previous: string, frame: number}

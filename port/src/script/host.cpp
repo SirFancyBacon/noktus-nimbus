@@ -64,6 +64,7 @@ constexpr std::array<EventInfo, static_cast<std::size_t>(Event::Count)> kEvents 
      {.name = "game.scene.entered", .summary = "A town or a dungeon was loaded and handed to the player.", .payload = "{map: number, context: string, town: string, dungeon: string, frame: number}"},
      {.name = "game.dungeon.floor_entered", .summary = "A dungeon floor was begun.", .payload = "{dungeon: string, floor: number, frame: number}"},
      {.name = "game.time.day_passed", .summary = "The save's day counted on.", .payload = "{day: number, frame: number}"},
+     {.name = "game.time.period_changed", .summary = "A town's time of day turned: morning, day, evening or night.", .payload = "{map: number, town: string, previous: string, period: string, frame: number}"},
      {.name = "game.save.loaded", .summary = "A save was read.", .payload = "{slot: number, autosave: boolean, character: number, frame: number}"},
      {.name = "game.session.new_game", .summary = "A new game was begun.", .payload = "{frame: number}"},
      {.name = "game.quest.stage_changed", .summary = "A quest document's stage was set.", .payload = "{id: string, stage: string, previous: string, frame: number}"},

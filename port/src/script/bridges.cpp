@@ -303,6 +303,7 @@ void Bridge(Host &host, Event event, bool listened) {
         case Event::SceneEntered:
         case Event::FloorEntered:
         case Event::DayPassed:
+        case Event::PeriodChanged:
         case Event::SaveLoaded:
         case Event::NewGame:
         case Event::QuestStageChanged:
@@ -331,6 +332,20 @@ void PostFloorEntered(int dungeon, int floor) {
         Post(Event::FloorEntered, {
                                       {.name = "dungeon", .value = DungeonId(dungeon) },
                                       {.name = "floor",   .value = std::int64_t{floor}},
+        });
+    });
+}
+
+void PostPeriodChanged(int map, int previous, int period) {
+    // As the game numbers them (ED_TIME_*): day, evening, night, morning.
+    static constexpr std::array<std::string_view, 4> kPeriods = {"day", "evening", "night", "morning"};
+    const auto word = [](int period) { return std::string(period >= 0 && period < 4 ? kPeriods[static_cast<std::size_t>(period)] : "none"); };
+    Guarded(Event::PeriodChanged, [&] {
+        Post(Event::PeriodChanged, {
+                                       {.name = "map",      .value = std::int64_t{map}},
+                                       {.name = "town",     .value = TownId(map)      },
+                                       {.name = "previous", .value = word(previous)   },
+                                       {.name = "period",   .value = word(period)     },
         });
     });
 }

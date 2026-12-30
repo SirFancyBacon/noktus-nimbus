@@ -190,8 +190,8 @@ TEST_F(ScriptEvents, EveryHookEventHasItsBridge) {
         {Event::FishingLost,      [] { return fishing::LostHook().Active(); }          },
         {Event::SceneLeft,        [] { return world::MapJumpHook().Active(); }         },
     };
-    // Every event but the runtime's two and the ten the game posts where it does them.
-    ASSERT_EQ(bridged.size(), static_cast<std::size_t>(Event::Count) - 2 - 10);
+    // Every event but the runtime's two and the eleven the game posts where it does them.
+    ASSERT_EQ(bridged.size(), static_cast<std::size_t>(Event::Count) - 2 - 11);
     for (const Bridged &each : bridged) {
         ASSERT_FALSE(each.active()) << script::Events()[static_cast<std::size_t>(each.event)].name;
         script::Bridge(host, each.event, true);
@@ -241,6 +241,7 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
         show("game.dungeon.floor_entered", {"dungeon", "floor"})
         show("game.time.day_passed", {"day"})
         show("game.save.loaded", {"slot", "autosave", "character"})
+        show("game.time.period_changed", {"map", "town", "previous", "period"})
         show("game.session.new_game", {"frame"})
         show("game.quest.stage_changed", {"id", "stage", "previous"})
         show("quests.started", {"id", "stage", "previous"})
@@ -255,6 +256,7 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
     script::PostSceneEntered(200, 2);
     script::PostFloorEntered(1, 3);
     script::PostDayPassed(12);
+    script::PostPeriodChanged(1, 3, 0);
     script::PostSaveLoaded(3, false, 2);
     script::PostNewGame();
     script::PostQuestStage("test:hunt", "hunting", "start", "start");
@@ -271,6 +273,7 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
                            "game.scene.entered 200 dungeon none vanilla:shipwreck",
                            "game.dungeon.floor_entered vanilla:wise_owl_forest 3",
                            "game.time.day_passed 12",
+                           "game.time.period_changed 1 vanilla:matataki morning day",
                            "game.save.loaded 3 false 2",
                            "game.session.new_game 0",
                            "game.quest.stage_changed test:hunt hunting start",
@@ -361,6 +364,7 @@ TEST(ScriptGameEvents, EveryPayloadIsItsDeclaration) {
     script::PostSceneEntered(0, -1);
     script::PostFloorEntered(0, 1);
     script::PostDayPassed(2);
+    script::PostPeriodChanged(0, 0, 1);
     script::PostSaveLoaded(1, false, 1);
     script::PostNewGame();
     script::PostQuestStage("test:q", "next", "start", "start");

@@ -16,7 +16,7 @@ local events = {
     "game.runtime.started", "runtime.started", "game.runtime.stopping", "runtime.stopping", "game.enemy_defeated",
     "game.enemy_spawned", "game.item_picked_up", "game.chest.opened", "game.item_used", "game.npc.talk", "game.town.event_started",
     "game.dungeon.generated", "game.fishing.caught", "game.fishing.lost", "game.scene.left", "game.scene.entered",
-    "game.dungeon.floor_entered", "game.time.day_passed", "game.save.loaded", "game.session.new_game", "game.quest.stage_changed",
+    "game.dungeon.floor_entered", "game.time.day_passed", "game.time.period_changed", "game.save.loaded", "game.session.new_game", "game.quest.stage_changed",
     "game.quest.started", "quests.started", "game.enemy_hit", "game.party.active_changed", "game.ui.choice_made", "ui.choice_made",
 }
 for _, name in events do

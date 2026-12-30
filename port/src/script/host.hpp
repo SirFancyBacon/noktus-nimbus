@@ -44,6 +44,7 @@ enum class Event : std::uint8_t {
     SceneEntered,       /**< game.scene.entered: a town or a dungeon loaded and handed to the player. */
     FloorEntered,       /**< game.dungeon.floor_entered: a dungeon floor begun. */
     DayPassed,          /**< game.time.day_passed: the save's day counted on. */
+    PeriodChanged,      /**< game.time.period_changed: a town's time of day turned (morning, day, evening, night). */
     SaveLoaded,         /**< game.save.loaded: a save read. */
     NewGame,            /**< game.session.new_game: a new game begun. */
     QuestStageChanged,  /**< game.quest.stage_changed: a quest document's stage set. */

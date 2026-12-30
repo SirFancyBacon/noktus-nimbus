@@ -103,6 +103,7 @@ An editor with luau-lsp checks scripts against the same declarations: tools/data
 | `game.scene.entered` |  | `{map: number, context: string, town: string, dungeon: string, frame: number}` | A town or a dungeon was loaded and handed to the player. |
 | `game.dungeon.floor_entered` |  | `{dungeon: string, floor: number, frame: number}` | A dungeon floor was begun. |
 | `game.time.day_passed` |  | `{day: number, frame: number}` | The save's day counted on. |
+| `game.time.period_changed` |  | `{map: number, town: string, previous: string, period: string, frame: number}` | A town's time of day turned: morning, day, evening or night. |
 | `game.save.loaded` |  | `{slot: number, autosave: boolean, character: number, frame: number}` | A save was read. |
 | `game.session.new_game` |  | `{frame: number}` | A new game was begun. |
 | `game.quest.stage_changed` |  | `{id: string, stage: string, previous: string, frame: number}` | A quest document's stage was set. |

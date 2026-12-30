@@ -57,6 +57,7 @@ doesn't run.
 | `game.scene.entered` | `map`, `context` (`town` or `dungeon`), `town` (`none` for another map), `dungeon` (`none` in a town) | a town or a dungeon loaded and handed to the player (from a save, the title, another map, a language change); not an interior, a floor or a back floor, which are inside their area |
 | `game.dungeon.floor_entered` | `dungeon`, `floor` | a dungeon floor begun, once, as the game writes the floor's autosave |
 | `game.time.day_passed` | `day` (the day it now is) | the clock passing the morning, in a town or on a dungeon floor (at the day count's most, the same day again) |
+| `game.time.period_changed` | `map`, `town` (`none` in a sub-map: East Harbor, the Spirit Tree, Goro's house...), `previous`, `period` (`morning`, `day`, `evening`, `night`) | the clock turning to another time of day as the player walks a town or a sub-map whose clock runs (not one whose clock stands still, nor the clock set by an event, a sleep or the debug pad's Up; the debug pad's Right and Left do turn it) |
 | `game.save.loaded` | `slot` (as the player numbers saves, 1 up; 0 the autosave), `autosave`, `character` (the character it's of, 1 up: its folder, `saves/characters/N`) | a save read |
 | `game.session.new_game` | (the frame) | a new game begun |
 | `game.quest.stage_changed` | `id` (the quest's), `stage`, `previous` | a quest document's stage set to another, by its steps or rules (docs/QUEST_FRAMEWORK.md) |

@@ -745,6 +745,12 @@
     },
     {
       "alias": "",
+      "name": "game.time.period_changed",
+      "payload": "{map: number, town: string, previous: string, period: string, frame: number}",
+      "summary": "A town's time of day turned: morning, day, evening or night."
+    },
+    {
+      "alias": "",
       "name": "game.save.loaded",
       "payload": "{slot: number, autosave: boolean, character: number, frame: number}",
       "summary": "A save was read."

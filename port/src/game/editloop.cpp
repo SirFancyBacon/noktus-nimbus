@@ -98,6 +98,8 @@
 #include "runeffect.hpp"
 #include "runscript.hpp"
 #include "savedata.hpp"
+#include "script/bridges.hpp"
+#include "script/host.hpp"
 #include "snd.hpp"
 #include "sysmes.hpp"
 #include "texture.hpp"
@@ -3702,6 +3704,11 @@ void MainEditMode() {
     int new_hour = EdGetTime(NowTime);
 
     if (clock_kept != 0 && time_flag != 0 && old_hour != new_hour && hour_set == 0) {
+        // Port: scripts hear the time of day turn (game.time.period_changed), where the map's clock runs.
+        if (EditMapInfo->time_stop == 0 && script::Listens(script::Event::PeriodChanged)) {
+            script::PostPeriodChanged(MapNo, old_hour, new_hour);
+        }
+
         if (MapNo < 4) {
             change_time_event = 1;
         } else {
