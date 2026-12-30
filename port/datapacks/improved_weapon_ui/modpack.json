@@ -11,7 +11,8 @@
       "id": "enabled",
       "type": "switch",
       "default": false,
-      "live": true
+      "live": true,
+      "character": true
     }
   ]
 }

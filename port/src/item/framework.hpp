@@ -208,6 +208,12 @@ void Unregister(std::string_view id);
 void Clear();
 
 /**
+ * Puts a registered item's definition anew, where it is (pointers to it stay good): its traits made again from tables a character's
+ * settings re-patched (item::ReapplyVanillaTables). Its ID and number stay; one not registered is refused.
+ */
+void Refresh(Def item);
+
+/**
  * The item with an ID, or null.
  */
 const Def *Find(std::string_view id);

@@ -74,6 +74,12 @@ struct Setting {
      * docs/UI_FRAMEWORK.md, "Packs standing in for the game's screens"), so it sets no fields.
      */
     bool live = false;
+    /**
+     * Each character's own (`"character": true`): chosen in the New Game window, kept with the character's saves and laid over the player's
+     * choice while it's played (the game's save/character_settings.hpp). One that sets fields sets only documents the game reads again as a
+     * character is loaded (gameplay/qol/features.json and the item tables' patches); one that sets any other isn't a character's.
+     */
+    bool character = false;
 };
 
 /** Whether value is one the setting can take, as the player's choice is kept (a switch's true or false, a choice's id, a number). */
@@ -310,6 +316,12 @@ inline std::optional<Setting> ReadSetting(const nlohmann::json &entry, std::stri
         }
         setting.live = live->get<bool>();
     }
+    if (const auto character = entry.find("character"); character != entry.end()) {
+        if (!character->is_boolean()) {
+            return fail("character must be true or false");
+        }
+        setting.character = character->get<bool>();
+    }
     const auto sets = entry.find("sets");
     if (setting.live) {
         if (sets != entry.end()) {
@@ -338,7 +350,7 @@ inline std::optional<Setting> ReadSetting(const nlohmann::json &entry, std::stri
     }
     // Kept, with its fields this version does not read said (why, beside a setting returned).
     for (const auto &[key, value] : entry.items()) {
-        static constexpr std::string_view kKnown[] = {"id", "type", "default", "choices", "least", "most", "step", "sets", "live"};
+        static constexpr std::string_view kKnown[] = {"id", "type", "default", "choices", "least", "most", "step", "sets", "live", "character"};
         if (std::ranges::find(kKnown, key) == std::end(kKnown)) {
             why += why.empty() ? std::format("{}: fields this version does not read: {}", setting.id, key) : ", " + key;
         }

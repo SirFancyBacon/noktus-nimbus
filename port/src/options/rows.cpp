@@ -1435,6 +1435,12 @@ std::string RowHelp(const Row &row) {
 namespace {
 
 bool g_pages_held = false;
+// The New Game window (SetCharacterPages): the screen showing only a new character's options, on a page of their own.
+bool              g_character_pages = false;
+std::vector<Row>  g_character_rows;
+std::vector<Page> g_character_page;
+
+std::span<const Page> AllPages();
 
 } // namespace
 
@@ -1442,7 +1448,39 @@ void HoldPages(bool held) {
     g_pages_held = held;
 }
 
+void SetCharacterPages(bool shown) {
+    g_character_pages = false;
+    g_character_rows.clear();
+    g_character_page.clear();
+    if (!shown) {
+        return;
+    }
+    // A row for each option a character keeps, the game's then the packs', as Options shows it.
+    const std::span<const Page> pages = AllPages();
+    for (const std::string &key : ConfigCharacterKeys()) {
+        for (const Page &page : pages) {
+            const auto row = std::ranges::find_if(page.rows, [&key](const Row &each) { return each.key != nullptr && key == each.key; });
+            if (row != page.rows.end()) {
+                g_character_rows.push_back(*row);
+                break;
+            }
+        }
+    }
+    g_character_page.push_back({"Character", "\"Character\"\nThis game's own options.\nChange them later in\nOptions.", g_character_rows});
+    g_character_pages = true;
+}
+
+bool CharacterPagesShown() {
+    return g_character_pages;
+}
+
 std::span<const Page> Pages() {
+    return g_character_pages ? std::span<const Page>(g_character_page) : AllPages();
+}
+
+namespace {
+
+std::span<const Page> AllPages() {
     static std::vector<Page>  pages;
     static std::uint64_t      built = ~std::uint64_t{0};
     static std::uint64_t      built_actions = ~std::uint64_t{0};
@@ -1474,6 +1512,8 @@ std::span<const Page> Pages() {
     }
     return pages;
 }
+
+} // namespace
 
 int TabCount() {
     const auto pages = Pages();
@@ -1561,6 +1601,9 @@ std::vector<std::pair<std::string, std::string>> RowStrings() {
     }
     // A pack's row on the Mods page and its page, whose names are the pack's own: their help, whether or not a pack shows.
     add("options.mods.pack.help", "\"Mods\"\nOpens this pack's\nsettings.");
+    // The New Game window's page (SetCharacterPages), not among the screen's own.
+    add("options.page.character", "Character");
+    add("options.page.character.help", "\"Character\"\nThis game's own options.\nChange them later in\nOptions.");
     add("options.mods.pack_page.help", "\"Mods\"\nThis pack's settings.\nThose marked * apply\nat the next start.");
     // A pack's action's row on its page, whose label is the pack's: its help and the mark of a key the game uses too.
     add("options.mods.action.help", "\"Mods\"\nPress confirm, then a\nkey or button, to\nrebind this action.");
@@ -1606,9 +1649,9 @@ std::string RowValue(const Row &row, const Config &config) {
         return LocalizeText("options." + std::string(row.key) + ".unavailable", row.unavailable_text);
     }
     std::string value = row.text != nullptr ? ValueText(row, row.text(config)) : ChoiceText(row, RowGet(row, config));
-    // A pack's live setting applies at once (docs/DOCUMENTS.md, "Pack settings").
+    // A pack's live setting applies at once, and a character's as the character's game starts (docs/DOCUMENTS.md, "Pack settings").
     const noktus::packs::Setting *setting = std::string_view(row.key).starts_with("packs.") ? SettingOf(row) : nullptr;
-    if (ConfigAppliesOnRestart(row.key) && !(setting != nullptr && setting->live)) {
+    if (ConfigAppliesOnRestart(row.key) && !(setting != nullptr && (setting->live || setting->character))) {
         value += " *";
     }
     return value;

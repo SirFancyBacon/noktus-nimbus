@@ -46,4 +46,16 @@ std::vector<SettingField> SettingsFor(std::string_view file);
  */
 nlohmann::json SettingNow(std::string_view pack, std::string_view setting);
 
+/** Whether a pack's character setting may set the document (a path from its folder): one the game reads again as a character loads. */
+bool CharacterDocument(std::string_view document);
+
+/** The loaded packs' character settings (`"character": true`), as config.json keys: packs.<pack>.<setting>. */
+std::vector<std::string> CharacterSettingKeys();
+
+/**
+ * Takes the settings in play (config.json's, or a character's laid over them) as the ones documents read from now on are given: before
+ * documents are read again for a character (save/character_settings.hpp).
+ */
+void RefreshChosen();
+
 } // namespace dc::platform::datapacks

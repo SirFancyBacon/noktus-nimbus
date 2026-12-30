@@ -3,6 +3,7 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <format>
 #include <fstream>
@@ -59,6 +60,7 @@ std::vector<std::string>  settings_roots;
 // The player's choices as the packs loaded: what the documents read from here take, so a choice made in Options meanwhile waits for the
 // next start, and the readers never see the config change under them.
 std::map<std::string, std::map<std::string, std::string>> settings_chosen;
+std::map<std::string, std::map<std::string, std::string>> settings_at_start; // What the packs were loaded with, before any character's.
 std::atomic<std::uint64_t> generation = 0;
 
 void Diagnostic(const std::filesystem::path &path, std::string_view message, mod_report::Kind kind = mod_report::Kind::Problem) {
@@ -258,9 +260,21 @@ void Load(const std::filesystem::path &data_root, const std::filesystem::path &s
         ids[manifest.folder] = manifest.id;
         if (!manifest.settings.empty() && settings.empty()) {
             settings_chosen = ConfigGet().pack_settings;
+            settings_at_start = settings_chosen;
         }
         if (!manifest.settings.empty()) {
-            settings.push_back({.id = manifest.id, .name = manifest.name, .settings = manifest.settings});
+            std::vector<noktus::packs::Setting> offered = manifest.settings;
+            for (noktus::packs::Setting &setting : offered) {
+                // A character's setting sets only documents the game reads again as a character is loaded.
+                const auto rereadable = [](const noktus::packs::Setting::Target &target) { return CharacterDocument(target.document); };
+                if (setting.character && !std::ranges::all_of(setting.sets, rereadable)) {
+                    Diagnostic(found->path, std::format("setting {} sets a document the game reads only at start-up, so it can't be a character's "
+                                                        "(gameplay/qol/features.json and the item tables' patches can); it's the player's",
+                                                        setting.id));
+                    setting.character = false;
+                }
+            }
+            settings.push_back({.id = manifest.id, .name = manifest.name, .settings = std::move(offered)});
             settings_roots.push_back(PathsDisplay(found->path));
         }
     }
@@ -343,11 +357,51 @@ void Clear() {
     settings.clear();
     settings_roots.clear();
     settings_chosen.clear();
+    settings_at_start.clear();
     generation++;
 }
 
 const std::vector<PackSettings> &Settings() {
     return settings;
+}
+
+bool CharacterDocument(std::string_view document) {
+    static constexpr std::array<std::string_view, 7> kRereadable = {
+        "gameplay/qol/features.json",           "gameplay/items/items.patch.json",   "gameplay/items/item_common.patch.json",
+        "gameplay/items/attachments.patch.json", "gameplay/items/weapons.patch.json", "gameplay/items/bait.patch.json",
+        "gameplay/items/prices.patch.json"};
+    return std::ranges::any_of(kRereadable, [folded = vfs::FoldKey(document)](std::string_view each) { return vfs::FoldKey(each) == folded; });
+}
+
+std::vector<std::string> CharacterSettingKeys() {
+    std::vector<std::string> keys;
+    for (const PackSettings &pack : settings) {
+        for (const noktus::packs::Setting &setting : pack.settings) {
+            if (setting.character) {
+                keys.push_back(std::format("packs.{}.{}", pack.id, setting.id));
+            }
+        }
+    }
+    return keys;
+}
+
+void RefreshChosen() {
+    // As the packs were loaded, the player's next-start choices still waiting; only the character settings as they stand now.
+    settings_chosen = settings_at_start;
+    const auto &now = ConfigGet().pack_settings;
+    for (const PackSettings &pack : settings) {
+        for (const noktus::packs::Setting &setting : pack.settings) {
+            if (!setting.character) {
+                continue;
+            }
+            const auto mine = now.find(pack.id);
+            if (mine != now.end() && mine->second.contains(setting.id)) {
+                settings_chosen[pack.id][setting.id] = mine->second.at(setting.id);
+            } else if (const auto held = settings_chosen.find(pack.id); held != settings_chosen.end()) {
+                held->second.erase(setting.id);
+            }
+        }
+    }
 }
 
 nlohmann::json SettingNow(std::string_view pack, std::string_view setting) {

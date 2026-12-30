@@ -384,6 +384,8 @@
     "options.page.bindings.help": "\"Comandi\"\nFunzione dei tasti e\ndei pulsanti del mouse.",
     "options.page.mods": "Mod",
     "options.page.mods.help": "\"Mod\"\nLe impostazioni dei\npacchetti attivi.",
+    "options.page.character": "Personaggio",
+    "options.page.character.help": "\"Personaggio\"\nLe opzioni di questa\npartita. Si cambiano\npoi in Opzioni.",
     "options.video.anisotropy.choice.0": "No",
     "options.video.anisotropy.choice.1": "2x",
     "options.video.anisotropy.choice.2": "4x",

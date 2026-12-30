@@ -243,6 +243,33 @@ void ConfigDisplayChanged(const Config &before, const Config &after);
 enum class Saving : std::uint8_t { Now, Later };
 bool ConfigChange(const Config &config, Saving saving = Saving::Now);
 
+// A character's settings (save/character_settings.hpp, roadmap/NEW_GAME_SETTINGS.md): while one's are laid over the player's, the keys a
+// character keeps (dotted, as config.json nests them: "game.element_quick_select", "packs.qol.party_pool") show the character's values,
+// config.json keeps the player's own, and a change a settings screen makes to one of them is the character's, said to the hook.
+
+/** The keys a character keeps of its own. */
+void                            ConfigSetCharacterKeys(std::vector<std::string> keys);
+const std::vector<std::string> &ConfigCharacterKeys();
+
+/**
+ * Lays a character's values over the player's: values is JSON text of an object by key; a character key it doesn't give shows the player's
+ * own. Applied through ConfigChange (the change hooks run), saving nothing of the character's.
+ */
+void ConfigApplyCharacter(std::string_view values);
+
+/** Back to the player's own values for every character key. */
+void ConfigClearCharacter();
+
+/** Whether a character's values are laid over the player's. */
+bool ConfigCharacterActive();
+
+/** The character keys' values as they stand now, JSON text of an object by key (only those config.json holds). */
+std::string ConfigCharacterValues();
+
+/** Told after a settings screen changes a character key while a character's values are laid over (not by ConfigApplyCharacter). */
+using ConfigCharacterHook = void (*)();
+void ConfigSetCharacterHook(ConfigCharacterHook hook);
+
 /** Writes the settings if a change hasn't been written yet. Returns whether they're saved. */
 bool ConfigFlush();
 

@@ -1276,6 +1276,26 @@ or autosave. Saves from before characters (numbered folders, `autosave/` and
 start; a name character 1 already has stays where it was, said on stderr.
 Everything below about a save's files and `state.json` is a character's.
 
+### Character settings
+
+Some options belong to each character (`save/character_settings.hpp`): the
+game's Element Quick Select (`game.element_quick_select`), Button Layout
+(`input.controls`) and Camera (`input.camera`), and every pack setting
+marked `"character": true` (docs/DOCUMENTS.md, "Pack settings"). New Game
+asks for them right after the name, before the opening: the Options screen
+shows them on one page, Character, starting from the player's own values,
+and closing it begins the game. A character's values are kept in its
+`character.json` (`"settings"`, by config.json key) and laid over the
+player's while it's played: Options shows and changes the character's, and
+`config.json` keeps the player's own, which the title shows and a new
+character starts from. A new character keeps a value for each of its
+settings, a pack setting's default too; one without a value of its own
+(character 1, moved from saves before characters) plays with the player's.
+Settings that set a pack's documents read them again as a character's game
+starts, as Options' changes to them are saved, and at the title (the
+Quality of Life features, and the item tables patched again, each item's
+definition put anew in place), so nothing waits for a restart.
+
 `save.dat` is retail's 0x136A7-byte image unchanged: `CSaveData` (0x131C0
 bytes), the version string (`darkcloudVer1.9`) in 0x20 bytes, and a checksum
 byte for every 64 bytes of save data, the bytes the game wrote to the card

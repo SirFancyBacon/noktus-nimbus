@@ -16,6 +16,7 @@
 #include <sstream>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "platform/display.hpp"
 #include "platform/paths.hpp"
@@ -29,6 +30,16 @@ std::vector<ConfigChangeHook> g_change_hooks;
 // Whether config.json holds g_config, so a failed save is retried with the same settings.
 bool g_saved = false;
 bool g_changing = false;
+
+// A character's values laid over the player's (ConfigApplyCharacter): the keys, whether they're laid over, the player's own values of
+// them meanwhile (by key; one config.json doesn't hold is absent), the hook told of a screen's change, and whether the change being made is
+// ConfigApplyCharacter's own.
+std::vector<std::string> g_character_keys;
+bool                     g_character_active = false;
+std::string              g_player_values = "{}";
+ConfigCharacterHook      g_character_hook = nullptr;
+bool                     g_applying_character = false;
+bool                     g_character_waiting = false; // A screen's step changed a character key: told as the settings are saved.
 
 constexpr std::string_view kSpace = " \t\r\n";
 
@@ -1122,12 +1133,93 @@ std::string ConfigSerialize(const Config &config) {
     return root.dump(4) + "\n";
 }
 
+namespace {
+
+// A dotted character key's parts: "packs.qol.party_pool" nests as packs, qol, party_pool in config.json.
+std::vector<std::string> KeyParts(std::string_view key) {
+    std::vector<std::string> parts(1);
+    for (const char ch : key) {
+        if (ch == '.') {
+            parts.emplace_back();
+        } else {
+            parts.back() += ch;
+        }
+    }
+    return parts;
+}
+
+// The value at a dotted key in a config.json document, or null where it holds none.
+const Json *AtKey(const Json &document, std::string_view key) {
+    const Json *at = &document;
+    for (const std::string &part : KeyParts(key)) {
+        if (!at->is_object() || !at->contains(part)) {
+            return nullptr;
+        }
+        at = &(*at)[part];
+    }
+    return at;
+}
+
+// The character keys' values in a config.json document, by key.
+Json KeyValues(const Json &document) {
+    Json values = Json::object();
+    for (const std::string &key : g_character_keys) {
+        if (const Json *value = AtKey(document, key)) {
+            values[key] = *value;
+        }
+    }
+    return values;
+}
+
+// A config.json document with the character keys set from values (by key), those values doesn't hold taken away.
+void SetKeyValues(Json &document, const Json &values) {
+    for (const std::string &key : g_character_keys) {
+        const std::vector<std::string> parts = KeyParts(key);
+        Json                          *at = &document;
+        for (std::size_t i = 0; i + 1 < parts.size() && at != nullptr; ++i) {
+            if (!at->is_object() || (!at->contains(parts[i]) && !values.contains(key))) {
+                at = nullptr;
+                break;
+            }
+            if (!at->contains(parts[i])) {
+                (*at)[parts[i]] = Json::object(); // A section config.json doesn't have yet (no pack's setting chosen).
+            }
+            at = &(*at)[parts[i]];
+        }
+        if (at == nullptr || !at->is_object()) {
+            continue;
+        }
+        if (values.contains(key)) {
+            (*at)[parts.back()] = values.at(key);
+        } else {
+            at->erase(parts.back());
+        }
+    }
+}
+
+// What config.json holds: the settings in play, but the player's own values of a character's keys.
+std::string PlayersText() {
+    std::string text = ConfigSerialize(g_config);
+    if (!g_character_active) {
+        return text;
+    }
+    Json document = Json::parse(text);
+    SetKeyValues(document, Json::parse(g_player_values));
+    return ConfigSerialize(ConfigParse(document.dump()));
+}
+
+} // namespace
+
 bool ConfigSave() {
     const auto            started = std::chrono::steady_clock::now();
     std::filesystem::path path = PathsSaveRoot() / "config.json";
     std::error_code       error;
     std::filesystem::create_directories(path.parent_path(), error);
-    g_saved = WriteReplacing(path, ConfigSerialize(g_config));
+    g_saved = WriteReplacing(path, PlayersText());
+    if (g_character_waiting && g_character_hook != nullptr) {
+        g_character_waiting = false;
+        g_character_hook();
+    }
     // How long it took, since on some systems writing a file costs the game's thread a visible hitch.
     std::println(stderr, "config: {} {} ({:.1f} ms)", g_saved ? "saved" : "could not save", PathsDisplay(path),
                  std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count());
@@ -1189,6 +1281,9 @@ bool ConfigChange(const Config &config, Saving saving) {
         return saving == Saving::Later || g_saved || ConfigSave();
     }
     Config before = std::exchange(g_config, std::move(after));
+    // A screen's change to a character's key is the character's: the player's own value stays as it was.
+    const bool character_changed = g_character_active && !g_applying_character &&
+                                   KeyValues(Json::parse(ConfigSerialize(before))) != KeyValues(Json::parse(ConfigSerialize(g_config)));
     if (saving == Saving::Now) {
         ConfigSave();
     } else {
@@ -1198,7 +1293,85 @@ bool ConfigChange(const Config &config, Saving saving) {
     for (ConfigChangeHook hook : hooks) {
         hook(before, g_config);
     }
+    // Told once the settings are saved (a screen changing them step by step saves once, as it closes), not at each step.
+    if (character_changed) {
+        g_character_waiting = true;
+        if (saving == Saving::Now && g_character_hook != nullptr) {
+            g_character_waiting = false;
+            g_character_hook();
+        }
+    }
     return saving == Saving::Later || g_saved;
+}
+
+void ConfigSetCharacterKeys(std::vector<std::string> keys) {
+    g_character_keys = std::move(keys);
+}
+
+const std::vector<std::string> &ConfigCharacterKeys() {
+    return g_character_keys;
+}
+
+namespace {
+
+// A screen's change still waiting to be saved is told now, before another character's values (or the player's) take its place.
+void TellWaitingCharacter() {
+    if (g_character_waiting && g_character_hook != nullptr) {
+        g_character_waiting = false;
+        g_character_hook();
+    }
+    g_character_waiting = false;
+}
+
+} // namespace
+
+void ConfigApplyCharacter(std::string_view values_text) {
+    TellWaitingCharacter();
+    Json document = Json::parse(ConfigSerialize(g_config));
+    if (!g_character_active) {
+        g_player_values = KeyValues(document).dump();
+    }
+    Json values = Json::parse(values_text, nullptr, false);
+    if (!values.is_object()) {
+        values = Json::object();
+    }
+    // A key the character doesn't give shows the player's own.
+    Json shown = Json::parse(g_player_values);
+    for (const auto &[key, value] : values.items()) {
+        if (std::ranges::contains(g_character_keys, key)) {
+            shown[key] = value;
+        }
+    }
+    SetKeyValues(document, shown);
+    g_character_active = true;
+    g_applying_character = true;
+    ConfigChange(ConfigParse(document.dump()), Saving::Later);
+    g_applying_character = false;
+}
+
+void ConfigClearCharacter() {
+    TellWaitingCharacter();
+    if (!g_character_active) {
+        return;
+    }
+    Json document = Json::parse(ConfigSerialize(g_config));
+    SetKeyValues(document, Json::parse(g_player_values));
+    g_applying_character = true;
+    ConfigChange(ConfigParse(document.dump()), Saving::Later);
+    g_applying_character = false;
+    g_character_active = false;
+}
+
+bool ConfigCharacterActive() {
+    return g_character_active;
+}
+
+std::string ConfigCharacterValues() {
+    return KeyValues(Json::parse(ConfigSerialize(g_config))).dump();
+}
+
+void ConfigSetCharacterHook(ConfigCharacterHook hook) {
+    g_character_hook = hook;
 }
 
 bool ConfigFlush() {

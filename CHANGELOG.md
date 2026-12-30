@@ -17,6 +17,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
   can name a monster's legs where the game can't find them (gameplay/visuals/legs.json).
 - With Physics on Enhanced, your character takes a door's handle as the door opens, where a pack's remade house marks it (`door_handle`
   markers in its model): stood at the handle, the hand reaching onto it. Original keeps the PS2's motion.
+- New Game asks for the new game's own options right after you name the hero: Element Quick Select, the Button Layout, the Camera, the
+  Quality of Life switches and the Weapon Tablet. They belong to that game, and Options changes them for the game you're playing.
 - Character saves: each game you begin at New Game keeps its saves together. Load opens at your characters, each shown by its newest
   save, and choosing one opens its saves; each character has its own autosave. Your saves so far become your first character.
 - Improved Weapon UI, a built-in pack: the Customize screen's weapon board as one chiselled stone tablet, the weapon's slots, WHp, Abs and

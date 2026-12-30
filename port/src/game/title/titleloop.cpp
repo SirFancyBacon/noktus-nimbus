@@ -34,6 +34,8 @@
 #include "object.hpp"
 #include "rect.hpp"
 #include "render/passes.hpp"
+#include "options/rows.hpp"
+#include "save/character_settings.hpp"
 #include "save/characters.hpp"
 #include "savedata.hpp"
 #include "snd.hpp"
@@ -61,6 +63,13 @@
 #include "world/hooks.hpp"
 
 namespace dc::game {
+
+namespace {
+
+// Port: the Options screen shown is the New Game window, whose closing begins the new character's game.
+bool g_choosing_new_character = false;
+
+} // namespace
 
 using namespace dc::title;
 using namespace dc::ui;
@@ -519,7 +528,13 @@ int TitleLoop() {
 
         case TITLE_STEP_OPENING_BOOK:
             if (OpeningBookKey()) {
-                CProcess.no = TITLE_STEP_EXIT;
+                // Port: the New Game window (save/character_settings.hpp, roadmap/NEW_GAME_SETTINGS.md): the new character's own options
+                // on the Options screen, before its game starts and sets itself up with them.
+                save::BeginNewCharacter();
+                options::SetCharacterPages(true);
+                InitMenuOption(OPTION_OPEN_TITLE, 2, nullptr);
+                g_choosing_new_character = true;
+                CProcess.no = TITLE_STEP_OPTION;
             }
 
             break;
@@ -563,6 +578,13 @@ int TitleLoop() {
             CFade.In();
 
             if (MenuOptionKey()) {
+                if (g_choosing_new_character) {
+                    // The new character's options chosen: its game begins.
+                    options::SetCharacterPages(false);
+                    g_choosing_new_character = false;
+                    CProcess.no = TITLE_STEP_EXIT;
+                    break;
+                }
                 brink = 0;
                 CFade.value = 0;
                 CProcess.no = TITLE_STEP_RETURN_FADE_IN;

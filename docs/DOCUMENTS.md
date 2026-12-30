@@ -170,6 +170,12 @@ Options, **Mods** (`noktus::packs::ReadSetting`, `options::Pages`):
   in `step`s, 1 if left out; a whole number written as one where they're all whole).
 - **`sets`:** where the value goes: the pack's own documents, by their path from its folder, and a field in each as a JSON
   pointer. One setting may set several fields.
+- **`character`:** `true` for a setting each character keeps of its own (2026-12-29): offered in the New Game window, kept in the
+  character's `character.json`, laid over the player's choice while that character is played (docs/PC.md, "Character settings"), and
+  changed in Options for the character in play, without the `*`. One that sets fields may set only documents the game reads again as a
+  character loads: `gameplay/qol/features.json` and the item tables' patches (`gameplay/items/items.patch.json` and the like); one that
+  sets another is said and stays the player's. The Quality of Life pack's water, Auto Repair and Repair Powder switches and the Improved
+  Weapon UI's tablet are characters'.
 - **`live`:** `true` for a setting the game asks as it plays instead (2026-12-29), which then sets no documents: it counts the
   moment the player changes it, without the `*` (`datapacks::SettingNow`). A pack's scene standing in for one of the game's
   screens is switched by one (docs/UI_FRAMEWORK.md, "Packs standing in for the game's screens").

@@ -26,6 +26,12 @@ namespace dc::item {
 void Load();
 
 /**
+ * Fills the vanilla item tables from their documents and patches again, and puts each vanilla item's definition anew from them, in place:
+ * as a character's settings change what a patch sets (save/character_settings.hpp). The custom items, copies and saves are untouched.
+ */
+void ReapplyVanillaTables();
+
+/**
  * Registers the items' chunk of the save's chronicle.dat: the custom items and copies in the bag, its
  * quick slots and storage, taken out of save.dat as it is written and put back as it loads. Load does.
  */

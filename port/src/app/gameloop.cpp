@@ -74,6 +74,7 @@
 #include "render/passes.hpp"
 #include "render/renderer_calls.hpp"
 #include "render/texture_registry.hpp"
+#include "save/character_settings.hpp"
 #include "save/characters.hpp"
 #include "save/extension.hpp"
 #include "save/save_slots.hpp"
@@ -288,6 +289,8 @@ void ModeInit(int &title_ran, int &exist_data, bool &skip_title) {
             break;
         case GAME_MODE_TITLE:
             script::CloseStores();
+            // No character is played at the title: Options there is the player's own, what a new character begins with.
+            save::ClearCharacterSettings();
             LoadSystemMessage();
             GlobalNameInit();
             SndInitialize(4, 30, 4, 5);
@@ -354,9 +357,10 @@ void StartNewGame() {
     QuestHostNewGame();
     ExtensionNewGame();
     SetSlotInPlay(0);
-    // A new character, its folder made by its first save (save/characters.hpp); it hasn't cleared the game, whichever the last one played had.
+    // A new character, its folder made by its first save (save/characters.hpp), with the settings the New Game window chose
+    // (save/character_settings.hpp); it hasn't cleared the game, whichever the last one played had.
     save::SetCharacterInPlay(0);
-    save::NewCharacter() = save::Character{};
+    save::ApplyCharacterSettings(save::NewCharacter().settings);
     GameClearFlag = 0;
     if (script::Listens(script::Event::NewGame)) {
         script::PostNewGame();
@@ -1127,6 +1131,8 @@ int RunGame([[maybe_unused]] int argc, [[maybe_unused]] char **argv) {
     }
     // Saves from before characters move into character 1 once; the last character's saves are the ones the title loads.
     save::CharactersStart();
+    // The options each character keeps of its own (save/character_settings.hpp), the packs' among them: after the documents.
+    save::CharacterSettingsStart();
     MGInit();
     InitMemoryFile();
     BufferAllClear();

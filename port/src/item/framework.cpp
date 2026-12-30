@@ -85,6 +85,18 @@ void Register(Def item) {
     registry.by_number.emplace(number, std::move(owned));
 }
 
+void Refresh(Def item) {
+    Registry  &registry = Items();
+    const auto found = registry.by_number.find(item.number);
+    if (found == registry.by_number.end() || found->second->id != item.id) {
+        throw std::logic_error(std::format("item \"{}\" ({}) isn't registered to refresh", item.id, item.number));
+    }
+    // Its traits and state only: its ID's string (which others may hold views of) and number stay as they are.
+    found->second->traits = std::move(item.traits);
+    found->second->state = std::move(item.state);
+    found->second->state_version = item.state_version;
+}
+
 void Unregister(std::string_view id) {
     Registry  &registry = Items();
     const auto found = registry.by_id.find(id);

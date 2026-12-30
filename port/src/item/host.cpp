@@ -1520,6 +1520,24 @@ void Load() {
     RegisterAttachmentSaveChunk();
 }
 
+void ReapplyVanillaTables() {
+    for (const Table &table : Tables()) {
+        std::optional<Parsed> parsed;
+        native_config::Read(table.path, table.kind, [&](const Json &document) { parsed = Parse(table, document); });
+        Fill(table, parsed ? &*parsed : nullptr);
+        ApplyPatches(table);
+    }
+    CheckWeapons(); // As at start-up: a pack's holes moved under saved attachments set back.
+    auto [keys, keys_source] = LoadDungeonKeys();
+    for (const Row &row : EveryItem()) {
+        Def def = VanillaDef(row.item);
+        if (const auto found = keys.find(def.id); found != keys.end()) {
+            def.With(found->second);
+        }
+        Refresh(std::move(def));
+    }
+}
+
 int OrphanNumber(std::string_view id) {
     for (const Custom &custom : customs) {
         if (custom.orphan && custom.id == id) {

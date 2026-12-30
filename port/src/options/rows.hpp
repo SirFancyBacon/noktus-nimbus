@@ -60,6 +60,13 @@ std::span<const Page> Pages();
 void HoldPages(bool held);
 
 /**
+ * The New Game window (save/character_settings.hpp): while shown, Pages() is one page, "Character", of a row for each option a character
+ * keeps, as Options shows each. Made as it's shown; the title shows it as a new character is begun.
+ */
+void SetCharacterPages(bool shown);
+bool CharacterPagesShown();
+
+/**
  * How many of Pages() are tabs: the first ones.
  */
 int TabCount();

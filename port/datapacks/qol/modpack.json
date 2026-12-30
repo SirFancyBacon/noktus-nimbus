@@ -16,7 +16,8 @@
           "document": "gameplay/qol/features.json",
           "field": "/party_pool_restoration"
         }
-      ]
+      ],
+      "character": true
     },
     {
       "id": "bag_auto_repair",
@@ -27,7 +28,8 @@
           "document": "gameplay/qol/features.json",
           "field": "/inventory_auto_repair"
         }
-      ]
+      ],
+      "character": true
     },
     {
       "id": "favourite_food",
@@ -59,7 +61,8 @@
           "document": "gameplay/items/items.patch.json",
           "field": "/items/0/stack_kind"
         }
-      ]
+      ],
+      "character": true
     }
   ]
 }

@@ -19,6 +19,7 @@
 #include "options/menu_option.hpp"
 #include "platform/files.hpp"
 #include "quest/host.hpp"
+#include "save/character_settings.hpp"
 #include "save/characters.hpp"
 #include "save/extension.hpp"
 #include "save/save_slots.hpp"
@@ -498,6 +499,8 @@ int CMemoryCardAccess::LoadFromMc(int file_no) {
     QuestHostLoad(SaveSlotDirectory(file_no));
     SetSlotInPlay(file_no == kSaveSlotAutosave ? 0 : file_no + 1);
     SetLastCharacter(CharacterInPlay());
+    // The character's own settings, over the player's (save/character_settings.hpp).
+    ApplyCharacterSettings(CharacterSettingsOf(CharacterInPlay()));
     if (script::Listens(script::Event::SaveLoaded)) {
         // The save's number as the player sees it (its board, its folder): 1 up, and 0 for the autosave.
         script::PostSaveLoaded(file_no == kSaveSlotAutosave ? 0 : file_no + 1, file_no == kSaveSlotAutosave);
