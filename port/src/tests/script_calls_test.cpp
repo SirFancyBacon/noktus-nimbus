@@ -34,6 +34,9 @@
 #include "tests/stub_game.hpp"
 #include "dialog/script_choice.hpp"
 #include "input/pack_actions.hpp"
+#include "text/caption_text.hpp"
+#include "text/captionfont.hpp"
+#include "ui/boss_caption.hpp"
 #include "ui/notices.hpp"
 #include "ui/script_hud.hpp"
 #include "userstatus.hpp"
@@ -669,6 +672,56 @@ TEST_F(ScriptCalls, ASeedIsKeptForTheNextFloorBuiltOnce) {
     ASSERT_EQ(printed.size(), 1u);
     EXPECT_TRUE(printed[0].starts_with("nil\t")) << "only while a save is played";
     EXPECT_EQ(dungeon::KeptSeed(), std::nullopt);
+}
+
+TEST_F(ScriptCalls, ABossCardShowsInADungeonOneAtATime) {
+    // The bosses' name font letters it: with no font, the card is refused.
+    ASSERT_TRUE(text::capfont::Load(std::filesystem::path(__FILE__).parent_path().parent_path().parent_path().parent_path() / "tools/font/ChronicleSharp-Bold.ttf"));
+    ASSERT_TRUE(text::caption::BossReady());
+    ui::boss_caption::ClearScript();
+    game.dungeon = -1;
+    Run(R"(print(game.ui.boss_card({name = "DRAN"})))");
+    ASSERT_EQ(printed.size(), 1u);
+    EXPECT_EQ(printed[0], "nil\tgame.ui.boss_card: a boss's card shows in a dungeon only\tfailed");
+    game.dungeon = 0;
+    Run(R"(
+        local r = game.ui.boss_card({kicker = "DIVINE BEAST", name = "DRAN", epithet = "OF THE OLD CAVE"}) print(r.frames)
+        print(game.ui.boss_card({name = "AGAIN", frames = 60}))
+        print(game.ui.boss_card({name = ""}))
+        print(game.ui.boss_card({name = "DRAN", frames = 10}))
+        print(game.ui.boss_card({name = string.rep("X", 41)}))
+    )");
+    ASSERT_EQ(printed.size(), 5u);
+    EXPECT_EQ(printed[0], "180") << "the default";
+    EXPECT_EQ(printed[1], "nil\tgame.ui.boss_card: a card is waiting or showing already; try again once it has gone\tfailed");
+    EXPECT_TRUE(printed[2].ends_with("invalid_argument")) << "a name of nothing";
+    EXPECT_EQ(printed[3], "nil\tgame.ui.boss_card: frames is a whole number from 30 to 600\tinvalid_argument");
+    EXPECT_TRUE(printed[4].ends_with("invalid_argument")) << "a name past 40 bytes";
+    // Shown once the player walks freely, for its frames, play held.
+    EXPECT_TRUE(ui::boss_caption::Busy());
+    ASSERT_TRUE(ui::boss_caption::BeginDungeon());
+    EXPECT_FALSE(ui::boss_caption::BeginDungeon()) << "already showing";
+    int ticks = 1;
+    while (ui::boss_caption::StepDungeon()) {
+        ticks++;
+    }
+    EXPECT_EQ(ticks, 180);
+    EXPECT_FALSE(ui::boss_caption::Busy());
+    // A pack's scripts stopping take its card away.
+    Run(R"(game.ui.boss_card({name = "DRAN", frames = 30}))", "carder");
+    ui::boss_caption::RemovePack("another");
+    EXPECT_TRUE(ui::boss_caption::Busy()) << "another pack's going leaves it";
+    ui::boss_caption::RemovePack("carder");
+    EXPECT_FALSE(ui::boss_caption::Busy());
+    // Leaving the dungeon forgets one waiting; the dungeon starting again keeps it, to show once the player walks freely.
+    Run(R"(game.ui.boss_card({name = "DRAN"}))", "leaver");
+    ASSERT_TRUE(ui::boss_caption::BeginDungeon());
+    ui::boss_caption::ModeStarts(true);
+    EXPECT_TRUE(ui::boss_caption::Busy());
+    EXPECT_TRUE(ui::boss_caption::BeginDungeon()) << "shown again from its start";
+    ui::boss_caption::ModeStarts(false);
+    EXPECT_FALSE(ui::boss_caption::Busy());
+    ui::boss_caption::ClearScript();
 }
 
 TEST_F(ScriptCalls, TheNumberedSaveBeingPlayed) {

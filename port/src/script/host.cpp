@@ -36,6 +36,7 @@
 #include "script/host.hpp"
 #include "script/vm.hpp"
 #include "script/watchdog.hpp"
+#include "ui/boss_caption.hpp"
 #include "ui/script_hud.hpp"
 
 namespace dc::script {
@@ -1280,6 +1281,7 @@ struct Host::Impl {
         ui::script_hud::RemovePack(pack.id);
         input::pack_actions::RemovePack(pack.id);
         dialog::script_choice::RemovePack(pack.id);
+        ui::boss_caption::RemovePack(pack.id);
         for (const Subscription &subscription : pack.subscriptions) {
             Forget(subscription);
         }
@@ -1977,9 +1979,10 @@ std::unique_ptr<Host> &g_host = *new std::unique_ptr<Host>();
 
 void Load(PrintSink print, Limits limits) {
     g_host.reset();
-    // Nothing of the scripts before is left on the keys (their packs' actions and contexts), nor a question of theirs.
+    // Nothing of the scripts before is left on the keys (their packs' actions and contexts), nor a question or a boss card of theirs.
     input::pack_actions::Clear();
     dialog::script_choice::Clear();
+    ui::boss_caption::ClearScript();
     const Clock::time_point                start = Clock::now();
     const std::vector<datapacks::PackFile> mains = datapacks::FindInEach("scripts/main.luau");
     const std::vector<Attachment>          attachments = ReadAttachments();

@@ -97,6 +97,7 @@
 #include "sysmes.hpp"
 #include "texture.hpp"
 #include "textureanime.hpp"
+#include "ui/boss_caption.hpp"
 #include "userstatus.hpp"
 #include "vutext.hpp"
 #include "weaponeffect.hpp"
@@ -367,6 +368,16 @@ void DunMoveChara() {
                 CEffectHold = 1;
                 PlayTimeCountFlag(0);
                 gameTask = GAME_TASK_PACK_CHOICE;
+                break;
+            }
+            // A pack's script's boss card (game.ui.boss_card), shown once the player can act, play held as a question holds it.
+            if (BtActStatus.can_act != 0 && BtActStatus.movement_locked == 0 && BtActStatus.event_block_frames == 0 && quest::Game() != nullptr &&
+                quest::Game()->FreePlay() && ui::boss_caption::BeginDungeon()) {
+                driveStepHold = 1;
+                CMonUnitHold = 1;
+                CEffectHold = 1;
+                PlayTimeCountFlag(0);
+                gameTask = GAME_TASK_PACK_CARD;
                 break;
             }
             // Only once Cross there would be taken, so it opens as a press would.
@@ -2197,6 +2208,15 @@ void DunMoveChara() {
         }
         case GAME_TASK_PACK_CHOICE:
             if (!dialog::script_choice::StepDungeon()) {
+                driveStepHold = 0;
+                CMonUnitHold = 0;
+                CEffectHold = 0;
+                PlayTimeCountFlag(1);
+                gameTask = GAME_TASK_PLAY;
+            }
+            break;
+        case GAME_TASK_PACK_CARD:
+            if (!ui::boss_caption::StepDungeon()) {
                 driveStepHold = 0;
                 CMonUnitHold = 0;
                 CEffectHold = 0;

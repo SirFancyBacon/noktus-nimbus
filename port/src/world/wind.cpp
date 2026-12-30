@@ -292,8 +292,8 @@ bool Held() {
                town_mode == game::ED_MODE_GEORAMA_MENU_INIT || town_mode == game::ED_MODE_GEORAMA_MENU;
     }
     if (game::mode == game::GAME_MODE_DUNGEON) {
-        // A pack's script's question holds play as the pause does (dialog/script_choice.hpp).
-        return game::gameTask == game::GAME_TASK_PAUSE || game::gameTask == game::GAME_TASK_PACK_CHOICE ||
+        // A pack's script's question or boss card holds play as the pause does (dialog/script_choice.hpp, ui/boss_caption.hpp).
+        return game::gameTask == game::GAME_TASK_PAUSE || game::gameTask == game::GAME_TASK_PACK_CHOICE || game::gameTask == game::GAME_TASK_PACK_CARD ||
                game::BtGameModeFlag == game::BT_GAME_MODE_BATTLE_MENU;
     }
     return false;

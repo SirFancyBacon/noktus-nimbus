@@ -37,6 +37,8 @@
 #include "script/api.hpp"
 #include "script/bridges.hpp"
 #include "shop/stock.hpp"
+#include "text/caption_text.hpp"
+#include "ui/boss_caption.hpp"
 #include "ui/notices.hpp"
 #include "ui/script_hud.hpp"
 #include "world/ids.hpp"
@@ -2196,6 +2198,48 @@ int UiChoiceClose(lua_State *thread) {
     return 1;
 }
 
+int UiBossCard(lua_State *thread) {
+    constexpr const char *kCall = "game.ui.boss_card";
+    // A line of the card: plain text of at most most bytes; empty or absent where it may be.
+    const auto line = [thread](const char *field, std::size_t most, bool needed) -> std::optional<std::string> {
+        std::optional<std::string> text = StringField(thread, field);
+        if (!text && !needed && !HasField(thread, field)) {
+            return std::string();
+        }
+        if (!text || (needed && text->empty()) || text->size() > most || !PlainText(*text)) {
+            return std::nullopt;
+        }
+        return text;
+    };
+    const std::optional<std::string> name = line("name", ui::boss_caption::kMostName, true);
+    const std::optional<std::string> kicker = line("kicker", ui::boss_caption::kMostKicker, false);
+    const std::optional<std::string> epithet = line("epithet", ui::boss_caption::kMostEpithet, false);
+    if (!name || !kicker || !epithet) {
+        return Fail(thread,
+                    std::format("{}: name is 1 to {} bytes of text, kicker up to {} and epithet up to {}, without control characters or braces", kCall,
+                                ui::boss_caption::kMostName, ui::boss_caption::kMostKicker, ui::boss_caption::kMostEpithet),
+                    "invalid_argument");
+    }
+    std::string              message;
+    const std::optional<int> frames = WholeField(thread, kCall, "frames", ui::boss_caption::kLeastFrames, ui::boss_caption::kMostFrames,
+                                                 ui::boss_caption::kDefaultFrames, message);
+    if (!frames) {
+        return Fail(thread, message, "invalid_argument");
+    }
+    if (Game().Dungeon() < 0) {
+        return Fail(thread, std::format("{}: a boss's card shows in a dungeon only", kCall), "failed");
+    }
+    if (!text::caption::BossReady()) {
+        return Fail(thread, std::format("{}: the bosses' name font isn't there to letter it", kCall), "failed");
+    }
+    lua_createtable(thread, 0, 1); // before the card is queued: a script out of memory fails here, with nothing queued
+    if (!ui::boss_caption::Ask({.pack = std::string(CallingPack(thread)), .kicker = *kicker, .name = *name, .epithet = *epithet, .frames = *frames})) {
+        return Fail(thread, std::format("{}: a card is waiting or showing already; try again once it has gone", kCall), "failed");
+    }
+    SetNumber(thread, "frames", *frames);
+    return 1;
+}
+
 constexpr std::string_view kLife =
     "{character: string, character_id: number, hp: number, max_hp: number, water: number, max_water: number, ailments: {" DC_AILMENT "}}";
 constexpr std::string_view kStatusRemove = "{status: " DC_AILMENT ", character: string, character_id: number, removed: boolean, active: false, ailments: {" DC_AILMENT "}}";
@@ -2272,6 +2316,7 @@ const std::array kCalls = {
     Call{.domain = "ui", .name = "notify", .summary = "Shows the player a notice in the game's message window: a dungeon's at the bottom right, a town's at the bottom.", .takes = "(request: {message: string, duration_frames: number?})", .returns = "{queued: true, duration_frames: number}", .phase = Phase::Any, .permission = Permission::Write, .function = UiNotify, .args = Args::Table, .fields = "message duration_frames"},
     Call{.domain = "ui", .name = "choice_open", .summary = "Asks the player a question in the game's window, play held: the answer is game.ui.choice_made.", .takes = "(request: {id: string, title: string, subtitle: string?, options: {{title: string, subtitle: string?, lines: {string | {text: string, tone: (\"good\" | \"bad\" | \"dim\" | \"gold\")?}}?}}, cancel: boolean?, cursor: number?, town: boolean?})", .returns = "{id: string}", .phase = Phase::Any, .permission = Permission::Write, .function = UiChoiceOpen, .args = Args::Table, .fields = "id title subtitle options cancel cursor town"},
     Call{.domain = "ui", .name = "choice_close", .summary = "Takes back this pack's question, waiting or open, with no game.ui.choice_made.", .takes = "()", .returns = "{closed: true}", .phase = Phase::Any, .permission = Permission::Write, .function = UiChoiceClose, .args = Args::None},
+    Call{.domain = "ui", .name = "boss_card", .summary = "Shows a boss's card in a dungeon, as the game's boss captions are lettered: the kicker, the name and an epithet under it, play held while it shows.", .takes = "(request: {name: string, kicker: string?, epithet: string?, frames: number?})", .returns = "{frames: number}", .phase = Phase::Play, .permission = Permission::Write, .function = UiBossCard, .args = Args::Table, .fields = "name kicker epithet frames"},
     Call{.domain = "ui", .name = "hud_set", .summary = "Sets this pack's named values, which its HUD scenes show ({\"script_value\": \"pack:name\"}).", .takes = "(request: {values: {[string]: number | boolean | string}})", .returns = "{set: number}", .phase = Phase::Any, .permission = Permission::Write, .function = UiHudSet, .args = Args::Table, .fields = "values"},
     Call{.domain = "input", .name = "bind", .summary = "Binds one of this pack's actions to 1 to 8 keys, mouse buttons or gamepad buttons, which the player may rebind on the Mods page.", .takes = "(request: {id: string, keys: {string}, context: string?, label: string?})", .returns = "{id: string, keys: {string}, context: string, player_chosen: boolean}", .phase = Phase::Any, .permission = Permission::Write, .function = InputBind, .args = Args::Table, .fields = "id keys context label"},
     Call{.domain = "input", .name = "unbind", .summary = "Removes one of this pack's actions.", .takes = "(request: {id: string})", .returns = "{id: string, removed: true}", .phase = Phase::Any, .permission = Permission::Write, .function = InputUnbind, .args = Args::Table, .fields = "id"},

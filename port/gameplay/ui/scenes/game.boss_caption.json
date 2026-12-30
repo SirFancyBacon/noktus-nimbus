@@ -11,7 +11,9 @@
       { "type": "caption_line", "name": "name", "font": "boss", "cap": 38, "squeeze": 0.85, "position": [10, 59], "size": [236, 38],
         "bind": { "text": "name", "shadow": "shadow", "visible": "has_top" } },
       { "type": "caption_line", "name": "alone", "font": "boss", "cap": 41, "squeeze": 0.85, "position": [10, 47], "size": [236, 41],
-        "bind": { "text": "name", "shadow": "shadow", "visible": "alone" } }
+        "bind": { "text": "name", "shadow": "shadow", "visible": "alone" } },
+      { "type": "caption_line", "name": "epithet", "font": "boss", "cap": 12, "squeeze": 0.85, "position": [10, 104], "size": [236, 12],
+        "bind": { "text": "epithet", "shadow": "shadow", "visible": "has_epithet" } }
     ]
   }
 }

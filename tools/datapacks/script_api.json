@@ -313,6 +313,14 @@
       "takes": "()"
     },
     {
+      "name": "ui.boss_card",
+      "permission": "game.write",
+      "phase": "play",
+      "returns": "{frames: number}",
+      "summary": "Shows a boss's card in a dungeon, as the game's boss captions are lettered: the kicker, the name and an epithet under it, play held while it shows.",
+      "takes": "(request: {name: string, kicker: string?, epithet: string?, frames: number?})"
+    },
+    {
       "name": "ui.hud_set",
       "permission": "game.write",
       "phase": "any",

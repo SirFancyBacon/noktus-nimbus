@@ -92,6 +92,7 @@
 #include "title/opening.hpp"
 #include "title/rushmovi.hpp"
 #include "title/title.hpp"
+#include "ui/boss_caption.hpp"
 #include "ui/node/scene_document.hpp"
 #include "wind.hpp"
 #include "world/grass.hpp"
@@ -1276,6 +1277,8 @@ int RunGame([[maybe_unused]] int argc, [[maybe_unused]] char **argv) {
             script::ForgetLocation();
             dungeon::SetKeptSeed(std::nullopt); // a seed kept for a floor of the game left
         }
+        // A pack's boss card shows in the dungeon it was asked in: any other mode forgets it (ui/boss_caption.hpp).
+        ui::boss_caption::ModeStarts(mode == GAME_MODE_DUNGEON);
         // Scripts hear the mode about to start (game.scene.will_enter), before it loads.
         if (script::Listens(script::Event::SceneWillEnter)) {
             script::PostSceneWillEnter(MapNo, mode);

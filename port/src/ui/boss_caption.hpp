@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -23,5 +24,51 @@ int BossOfPicture(std::string_view name);
  * missing, where the caller draws the disc's picture.
  */
 bool Draw(int boss, float x, float y, int alpha);
+
+/** A pack's boss card (game.ui.boss_card): its lines as the caption's, and how many ticks it shows. */
+struct ScriptCard {
+    std::string pack;
+    std::string kicker;  /**< The smaller line above the name; empty for none. */
+    std::string name;    /**< The name: the large line. */
+    std::string epithet; /**< A smaller line under the name; empty for none. */
+    int         frames = 180;
+};
+
+inline constexpr std::size_t kMostName = 40;
+inline constexpr std::size_t kMostKicker = 48;
+inline constexpr std::size_t kMostEpithet = 64;
+inline constexpr int         kLeastFrames = 30;
+inline constexpr int         kMostFrames = 600;
+inline constexpr int         kDefaultFrames = 180;
+
+/**
+ * Queues a pack's card, to show once the player can act freely in a dungeon, play held while it shows; false where one is waiting or
+ * showing already.
+ */
+bool Ask(ScriptCard card);
+
+/** A dungeon's tick of free play: true where a card waiting starts now, the dungeon to hold play for it (movechara.cpp). */
+bool BeginDungeon();
+
+/** One tick of the card showing: false once it has ended, play to go on. */
+bool StepDungeon();
+
+/** Whether a card is waiting or showing. */
+bool Busy();
+
+/** Draws the card showing, easing in and out, where the dungeon's windows are drawn. */
+void DrawScript();
+
+/** Forgets a pack's card, as its scripts stop: one showing ends. */
+void RemovePack(std::string_view pack);
+
+/** Forgets the card (as the scripts start again, as a save loads, and between tests). */
+void ClearScript();
+
+/**
+ * A mode of the game starting (app/gameloop.cpp): any but a dungeon forgets the card, which shows in a dungeon only (the one it was asked
+ * in, left); a dungeon starting again keeps one waiting, to show once the player walks freely, and one showing waits again.
+ */
+void ModeStarts(bool dungeon);
 
 } // namespace dc::ui::boss_caption

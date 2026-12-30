@@ -27,6 +27,7 @@
 #include "save/save_state.hpp"
 #include "savedata.hpp"
 #include "script/bridges.hpp"
+#include "ui/boss_caption.hpp"
 
 namespace dc::game {
 
@@ -511,6 +512,7 @@ int CMemoryCardAccess::LoadFromMc(int file_no) {
     // kept for a floor of the game left is forgotten (game.dungeons.set_seed).
     script::ForgetLocation();
     dungeon::SetKeptSeed(std::nullopt);
+    ui::boss_caption::ClearScript();
     if (script::Listens(script::Event::SaveLoaded)) {
         // The save's number as the player sees it (its board, its folder): 1 up, and 0 for the autosave; and its character's, 1 up.
         script::PostSaveLoaded(file_no == kSaveSlotAutosave ? 0 : file_no + 1, file_no == kSaveSlotAutosave, CharacterInPlay());

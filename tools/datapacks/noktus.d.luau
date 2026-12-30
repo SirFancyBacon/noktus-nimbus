@@ -182,6 +182,7 @@ declare game: {
         notify: (request: {message: string, duration_frames: number?}) -> ({queued: true, duration_frames: number}?, string?, ErrorCode?),
         choice_open: (request: {id: string, title: string, subtitle: string?, options: {{title: string, subtitle: string?, lines: {string | {text: string, tone: ("good" | "bad" | "dim" | "gold")?}}?}}, cancel: boolean?, cursor: number?, town: boolean?}) -> ({id: string}?, string?, ErrorCode?),
         choice_close: () -> ({closed: true}?, string?, ErrorCode?),
+        boss_card: (request: {name: string, kicker: string?, epithet: string?, frames: number?}) -> ({frames: number}?, string?, ErrorCode?),
         hud_set: (request: {values: {[string]: number | boolean | string}}) -> ({set: number}?, string?, ErrorCode?),
     },
     input: {

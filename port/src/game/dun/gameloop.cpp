@@ -116,6 +116,7 @@
 #include "sysmes.hpp"
 #include "texture.hpp"
 #include "textureanime.hpp"
+#include "ui/boss_caption.hpp"
 #include "ui/node/hud_layer.hpp"
 #include "ui/notices.hpp"
 #include "ui/script_hud.hpp"
@@ -2694,8 +2695,9 @@ void DunMainDraw() {
         BtEventMes1.DrawMesWin();
     }
 
-    // A pack's script's question, while it holds play (dialog/script_choice.hpp).
+    // A pack's script's question, while it holds play (dialog/script_choice.hpp), and its boss card (ui/boss_caption.hpp).
     dialog::script_choice::Draw();
+    ui::boss_caption::DrawScript();
 
     if (EdEventInfo.item_frame[0] != nullptr) {
         TexManager.ReloadTexture(Vif1Packet, 0x28);
