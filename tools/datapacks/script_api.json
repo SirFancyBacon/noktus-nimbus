@@ -1000,6 +1000,12 @@
       "name": "game.georama.atla_collected",
       "payload": "{town: string, dungeon: string, floor: number, kind: string, part: number, element: number, frame: number}",
       "summary": "An Atla was collected in a dungeon: a part or an element for a town's Georama."
+    },
+    {
+      "alias": "",
+      "name": "game.player.hit",
+      "payload": "{character: string, slot: number, species: string, source: string, hit_kind: string, guard: string, damage: number, hp: number, frame: number}",
+      "summary": "A hit landed on the active character in a dungeon and its damage was taken (a guarded one's chip too)."
     }
   ],
   "handlers": [

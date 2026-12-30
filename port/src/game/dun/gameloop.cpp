@@ -3956,6 +3956,17 @@ void SpendQuickItem(int slot, int item_id) {
     }
 }
 
+// Port: scripts hear a hit on the active character once its damage is taken (game.player.hit): the monster from its record.
+void TellPlayerHit(int kind, int owner, int monster_no, bool guarded, int damage) {
+    if (!script::Listens(script::Event::PlayerHit)) {
+        return;
+    }
+    const int                   chara = UserStatus->cur_chara;
+    const combat::PlayerHitFrom from = combat::PlayerHitFromRecord(owner, monster_no);
+    const int                   hp = combat::SettledHp(UserStatus->hp[chara], UserStatus->next_hp[chara], UserStatus->life_step[chara]);
+    script::PostPlayerHit(chara, from.slot, MonsterCombatSpecies(from.slot), static_cast<int>(from.source), kind, guarded, damage, hp);
+}
+
 // Takes what vanilla:combat.player_damage's handlers left a guarded hit (none in retail) from the active character, and shows
 // it as an open hit's number is shown. No hurt sound or HUD shake (the shake draws random numbers): the guard's sound plays.
 void TakeChipDamage(int chip) {
@@ -4219,6 +4230,7 @@ int BtCheckDamageProc() {
                         // A blow's record is made afresh each frame of its attack, and a guard sets no recoil: chip is taken as
                         // seldom as the blocked sound plays.
                         TakeChipDamage(chip);
+                        TellPlayerHit(hit->kind, owner, hit->monster_no, true, std::max(chip, 0));
                     }
                 } else {
                     SndSePlay(SE_CHARA_HURT, -1, 0);
@@ -4226,6 +4238,7 @@ int BtCheckDamageProc() {
                     BtActStatus.hud_shake_frames = 15;
                     setUnitAmbientAnime(160.0f, 1.0f, 255.0f, 0.0f, 0.0f);
                     UserStatus->AddNowLife(UserStatus->cur_chara, -damage, 10.0f);
+                    TellPlayerHit(hit->kind, owner, hit->monster_no, false, damage);
 
                     float number_pos[4] = {0.0f, 0.0f, 0.0f, 1.0f};
 
@@ -4293,6 +4306,7 @@ int BtCheckDamageProc() {
                         // A blow's record is made afresh each frame of its attack, and a guard sets no recoil: chip is taken as
                         // seldom as the blocked sound plays.
                         TakeChipDamage(chip);
+                        TellPlayerHit(hit->kind, owner, hit->monster_no, true, std::max(chip, 0));
                     }
                 } else {
                     SndSePlay(SE_CHARA_HURT_HEAVY, -1, 0);
@@ -4300,6 +4314,7 @@ int BtCheckDamageProc() {
                     BtActStatus.hud_shake_frames = 25;
                     setUnitAmbientAnime(80.0f, 1.0f, 255.0f, 0.0f, 0.0f);
                     UserStatus->AddNowLife(UserStatus->cur_chara, -damage, 10.0f);
+                    TellPlayerHit(hit->kind, owner, hit->monster_no, false, damage);
 
                     if (hit->target_mask != 3) {
                         NowColData->active[hit_no] = 0;

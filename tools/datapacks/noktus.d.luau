@@ -63,6 +63,7 @@ export type MoneyChangedEvent = {previous: number, money: number, change: number
 export type GeoramaPieceRemovedEvent = {town: string, part: number, x: number, z: number, rotation: number, moved: boolean, frame: number}
 export type GeoramaElementChangedEvent = {town: string, part: number, slot: number, element: number, enabled: boolean, frame: number}
 export type GeoramaAtlaCollectedEvent = {town: string, dungeon: string, floor: number, kind: string, part: number, element: number, frame: number}
+export type PlayerHitEvent = {character: string, slot: number, species: string, source: string, hit_kind: string, guard: string, damage: number, hp: number, frame: number}
 
 -- What a script's handler on a hook sees (game.hooks.add); the outputs it may change are among them.
 export type CombatMonsterDamageFields = {character: string, weapon: string, element: string, species: string, hp: number, max_hp: number, damage: number}

@@ -127,6 +127,7 @@ event game.money.changed
 event game.npc.talk
 event game.party.active_changed
 event game.party.joined
+event game.player.hit
 event game.player.knocked_out
 event game.player.revived
 event game.player.thirst_changed

@@ -363,6 +363,7 @@ void Bridge(Host &host, Event event, bool listened) {
         case Event::PieceRemoved:
         case Event::ElementChanged:
         case Event::AtlaCollected:
+        case Event::PlayerHit:
         case Event::Count:
             break;
     }
@@ -735,6 +736,24 @@ void PostAtlaCollected(int georama, int floor, int atla) {
                                        {.name = "kind",    .value = std::string(element ? "element" : "part")              },
                                        {.name = "part",    .value = std::int64_t{element ? -1 : atla}                       },
                                        {.name = "element", .value = std::int64_t{element ? atla - kFirstElement : -1}       },
+        });
+    });
+}
+
+void PostPlayerHit(int character, int slot, int species, int source, int kind, bool guarded, int damage, int hp) {
+    constexpr std::array<std::string_view, 3> kSources = {"blow", "shot", "other"};
+    // The hit record's kinds 2 to 4, as vanilla:combat.player_damage names them.
+    constexpr std::array<std::string_view, 3> kKinds = {"knockdown", "flinch", "brief"};
+    Guarded(Event::PlayerHit, [&] {
+        Post(Event::PlayerHit, {
+                                   {.name = "character", .value = Word(kCharacters, character)                                       },
+                                   {.name = "slot",      .value = std::int64_t{slot}                                                 },
+                                   {.name = "species",   .value = SpeciesId(species)                                                 },
+                                   {.name = "source",    .value = std::string(source >= 0 && source < 3 ? kSources[static_cast<std::size_t>(source)] : "other")},
+                                   {.name = "hit_kind",  .value = std::string(kind >= 2 && kind <= 4 ? kKinds[static_cast<std::size_t>(kind - 2)] : "knockdown")},
+                                   {.name = "guard",     .value = std::string(guarded ? "guarded" : "open")                          },
+                                   {.name = "damage",    .value = std::int64_t{damage}                                               },
+                                   {.name = "hp",        .value = std::int64_t{hp}                                                   },
         });
     });
 }

@@ -107,6 +107,7 @@ constexpr std::array<EventInfo, static_cast<std::size_t>(Event::Count)> kEvents 
      {.name = "game.georama.piece_removed", .summary = "The player put a part away in the Georama, or picked it up to move (moved true).", .payload = "{town: string, part: number, x: number, z: number, rotation: number, moved: boolean, frame: number}"},
      {.name = "game.georama.element_changed", .summary = "An element was set on a part's Atla board (enabled true), or taken off it.", .payload = "{town: string, part: number, slot: number, element: number, enabled: boolean, frame: number}"},
      {.name = "game.georama.atla_collected", .summary = "An Atla was collected in a dungeon: a part or an element for a town's Georama.", .payload = "{town: string, dungeon: string, floor: number, kind: string, part: number, element: number, frame: number}"},
+     {.name = "game.player.hit", .summary = "A hit landed on the active character in a dungeon and its damage was taken (a guarded one's chip too).", .payload = "{character: string, slot: number, species: string, source: string, hit_kind: string, guard: string, damage: number, hp: number, frame: number}"},
      }
 };
 

@@ -87,6 +87,7 @@ enum class Event : std::uint8_t {
     PieceRemoved,       /**< game.georama.piece_removed: a part the player put away or picked up to move in the Georama. */
     ElementChanged,     /**< game.georama.element_changed: an element set on or taken off a part's Atla board. */
     AtlaCollected,      /**< game.georama.atla_collected: an Atla collected in a dungeon. */
+    PlayerHit,          /**< game.player.hit: a monster's hit on the active character, after its damage was taken. */
     Count,
 };
 
