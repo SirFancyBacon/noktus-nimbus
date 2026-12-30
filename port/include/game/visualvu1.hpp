@@ -20,6 +20,9 @@ struct ModelData;
 /** The look of a visual's first surface built from its glTF (docs/MODEL_FRAMEWORK.md, "Materials drive the drawing"), if any. */
 const data::model_meshes::Look *VisualLook(const void *visual);
 
+/** Whether a pack's model is drawn in place of the visual's own (pack_model_draw::Attach's replacement). */
+bool VisualReplaced(const void *visual);
+
 class CVisualVu1 {
 public:
     s32 flags; /**< Draw flags of the base visual, cleared when it is initialised. */

@@ -49,9 +49,10 @@ bool FrameNameIsFace(const char *name);
 
 /**
  * Whether a frame's name says it's painted shade, a shadow card (kage__a01, e02h10kage__a01z, rou1kage__a01z...): shadows the game laid on the ground by
- * hand, which real shadows stand in for (step 8's decision 8).
+ * hand, which real shadows stand in for (step 8's decision 8). Of the game's own models, also the shade it laid over its houses under other names
+ * (02__A01z, to__A01z...), found by their look in the data.
  */
-bool FrameNameIsShade(const char *name);
+bool FrameNameIsShade(const char *name, bool games_own = true); // games_own: the game's own model is drawn there (not a pack's), which alone the unnamed shade's names stand for
 
 /**
  * Receives the files that synchronous game-data reads load.

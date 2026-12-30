@@ -753,6 +753,12 @@ const data::model_meshes::Look *VisualLook(const void *visual) {
     return visual != nullptr ? render::Draw3DVisualLook(static_cast<const CVisualVu1 *>(visual)->vu_data) : nullptr;
 }
 
+bool VisualReplaced(const void *visual) {
+    const void                 *vu_data = visual != nullptr ? static_cast<const CVisualVu1 *>(visual)->vu_data : nullptr;
+    const render::Draw3DVisual *found = vu_data != nullptr ? render::Draw3DFindVisual(vu_data) : nullptr;
+    return found != nullptr && found->replacement != nullptr;
+}
+
 int CVisualVu1::DrawVu1(u_int * /*packet*/, float (*matrix)[4], RenderInfo *info, VU1_PROGRAM program,
                         u_long128 * /*draw_state*/, int /*unknown1*/, int /*unknown2*/) {
     if (vu_data == nullptr || vu_size == 0) {

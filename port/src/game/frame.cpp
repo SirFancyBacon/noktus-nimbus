@@ -978,7 +978,9 @@ int CFrameVu1::DrawVu1(unsigned int *packet, RenderInfo *info) {
     }
 
     // Shadow cards give way to real shadows where they stand in (decision 8).
-    const bool shade_given_way = !info->shadow_pass && FrameNameIsShade(name) && render::SunShadows();
+    // The unnamed shade's names stand only for the game's own models, so not where a pack's model replaces the frame's (asked only of a name that
+    // says shade, so other frames pay nothing).
+    const bool shade_given_way = !info->shadow_pass && FrameNameIsShade(name) && render::SunShadows() && FrameNameIsShade(name, !VisualReplaced(visual));
     if (visual && visible && attr.draw_on && !shade_given_way) {
         if (!info->shadow_pass) {
             if (attr.alpha_ref >= 0) {

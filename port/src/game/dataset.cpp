@@ -397,9 +397,25 @@ bool FrameNameIsFace(const char *name) {
     return stem == "face" || stem == "eye";
 }
 
-bool FrameNameIsShade(const char *name) {
+namespace {
+// The shade the towns' houses are darkened with that isn't named for it (decision 8's shade meshes): frames found by a scan of the disc's
+// models, each blended, writing no depth (an A code with z) and sampling nothing but near-black texels, laid over a house's walls and the
+// ground at its foot (Norune's, Matataki's and Muska's houses, their sub maps'). No frame of these names is drawn otherwise anywhere in the
+// game's data. Sorted, for a binary search.
+constexpr std::string_view kUnnamedShade[] = {
+    "01__A01z", "02__A01z", "03__A01z", "04__A01z", "06__A01z", "3__A01z", "7__A01z", "A__A01z", "B__A01z", "be__A01z", "be__A01zN", "bera__A01z",
+    "e__A01ZN", "h01__A01z", "h04__A01z", "h05__A01z", "h__A01z", "ho__A01z", "i__A01ZN", "ie__A01ZN", "k__A01z", "k__A01zS", "ka__A01ZN",
+    "ka__A01z", "ka__A01zN", "kai__A01z", "kaid__A01z", "kaid__A01zN", "kaida__A01z", "kaisa__A01zN", "ko__A01z", "ko__A01z_1", "ko__A01z_2",
+    "ko__A01z_3", "komo__A01z", "komono__A01z", "koy__A01z", "koya__A01z", "ni__A01z", "ni__A01zN", "obj3__a01z", "obj4__a10z", "obj58__a01z",
+    "obj6__a01z", "step__A01z", "suisya__a01z", "to__A01z", "to__A01z_1", "to__A01z_2", "to__A01z_3", "to__A01z_4", "to__A01z_5", "wara__A01z",
+    "wara__A01z_1", "wara__A01z_2", "y__A01ZN", "ya__A01ZN", "ya__A01z", "yane__a01z"
+};
+static_assert(std::ranges::is_sorted(kUnnamedShade));
+} // namespace
+
+bool FrameNameIsShade(const char *name, bool games_own) {
     // Asked of every frame drawn, so it reads the name in place: "kage" (shadow) anywhere before the codes, in any case, but not "tukikage"
-    // (moonlight), which is a light. Every other such name in the game's data is a shadow card.
+    // (moonlight), which is a light. Every other such name in the game's data is a shadow card; so are the unnamed ones (kUnnamedShade).
     const auto lower = [](char c) { return static_cast<char>(std::tolower(static_cast<unsigned char>(c))); };
     for (const char *at = name; at[0] != '\0' && !(at[0] == '_' && at[1] == '_'); at++) {
         if (lower(at[0]) == 'k' && lower(at[1]) == 'a' && lower(at[2]) == 'g' && lower(at[3]) == 'e') {
@@ -407,7 +423,8 @@ bool FrameNameIsShade(const char *name) {
             return !moonlight;
         }
     }
-    return false;
+    // Only the game's own models: a pack's model may name a frame anything.
+    return games_own && std::ranges::binary_search(kUnnamedShade, std::string_view(name));
 }
 
 bool FrameNameIsLight(const char *name) {

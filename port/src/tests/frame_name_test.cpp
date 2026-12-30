@@ -31,6 +31,15 @@ TEST(FrameName, Shade) {
     EXPECT_FALSE(FrameNameIsShade("face__c"));
     EXPECT_FALSE(FrameNameIsShade("ka__ge"));
     EXPECT_FALSE(FrameNameIsShade("tukikage__a7f")); // moonlight
+    // The shade not named for it: whole names only.
+    EXPECT_TRUE(FrameNameIsShade("02__A01z"));
+    EXPECT_TRUE(FrameNameIsShade("to__A01z_5"));
+    EXPECT_TRUE(FrameNameIsShade("yane__a01z"));
+    EXPECT_FALSE(FrameNameIsShade("02__A01zN"));
+    EXPECT_FALSE(FrameNameIsShade("kawa2__a01z")); // a river
+    EXPECT_FALSE(FrameNameIsShade("to"));
+    EXPECT_FALSE(FrameNameIsShade("02__A01z", false)); // a pack's model's frame
+    EXPECT_TRUE(FrameNameIsShade("kage__A01z", false));
     EXPECT_TRUE(FrameNameIsShade("2Fkage__a01zn"));
 }
 
