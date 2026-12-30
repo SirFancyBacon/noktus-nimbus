@@ -934,7 +934,7 @@ screens, below, and elsewhere a `bind` keeps what the document gives and a `repe
   `boss`), its capitals `cap` logical pixels tall from its top, centred across its width, `squeeze` times the font's own width and
   narrowed further into its width where it's wider still (as retail's painted captions fit a name to their card), in its `color` (white
   if left out; its alpha unused), over a
-  soft drop shadow of a strength, `shadow` (0 none to 1), both bindable as `text` and `shadow`. It fades by its alpha, as retail's sprites
+  soft drop shadow of a strength, `shadow` (0 none to 1: the letters' outlines in black, four layers each wider, down and to the right, so it fades out from them, the letters sharp over them), both bindable as `text` and `shadow`. It fades by its alpha, as retail's sprites
   do. The bosses' captions (`game:boss_caption`) are drawn with it.
 - **`box`** on a color_rect: filled through retail's fill box, at whole pixels, as its menus' fades are.
 - **`game_draw`**: a place for the game's own drawing, bound by `draw`.

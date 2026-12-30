@@ -181,7 +181,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 ### Changed
 
 - The bosses' names, as each fight begins, are lettered sharp at any screen size in the bosses' name font (Cinzel's weight 500), in
-  place of the disc's pictures, in every language, their shadow still Boss Name Shadow's.
+  place of the disc's pictures, in every language, over a soft shadow that fades out from the letters, its strength still Boss
+  Name Shadow's.
 - The weapon menu's build-up page no longer draws random numbers as it shows a weapon's build-ups; what it shows is unchanged.
 - The game reacts to the pad, the keyboard and the mouse a tick sooner (about 16 ms at the default 60 ticks a second): it reads
   them right after they are polled, where the PS2 read them a tick late.

@@ -320,17 +320,22 @@ void CaptionLine::Draw(Canvas &canvas, const Color &modulate) const {
     style.fill[2] = byte(color.b * modulate.b);
     const float center = rect.x + rect.w / 2.0f;
     detail::TextOn(canvas, [&] {
-        // The shadow: the letters in black, softened, a little down and to the right, under them.
+        // The shadow, soft: the letters' outlines in black a little down and to the right, under them, each layer a little wider than the
+        // last and none of them filled, so the letters' shape and the first ring are as dark as each other and it fades out from there; the
+        // letters drawn over it stay sharp.
         if (shadow > 0.0f) {
+            constexpr int      kLayers = 4;
             caption::LineStyle under = style;
             std::ranges::fill(under.fill, 0);
-            std::ranges::fill(under.glow, 0);
-            under.glow_width = cap * 0.08f;
-            under.glow_amount = 1.0f;
+            std::ranges::fill(under.edge, 0);
+            under.edges_only = true;
             under.dx = cap * 0.06f;
             under.dy = cap * 0.06f;
-            under.alpha = fade * std::clamp(shadow, 0.0f, 1.0f);
-            caption::DrawLine(text, center, rect.y, cap, squeeze, rect.w, under, 1.0f, 1.0f, nullptr);
+            under.alpha = fade * 0.75f * std::clamp(shadow, 0.0f, 1.0f) / static_cast<float>(kLayers);
+            for (int layer = kLayers; layer >= 1; --layer) {
+                under.edge_width = cap * 0.2f * static_cast<float>(layer) / static_cast<float>(kLayers);
+                caption::DrawLine(text, center, rect.y, cap, squeeze, rect.w, under, 1.0f, 1.0f, nullptr);
+            }
         }
         style.alpha = fade;
         caption::DrawLine(text, center, rect.y, cap, squeeze, rect.w, style, 1.0f, 1.0f, nullptr);

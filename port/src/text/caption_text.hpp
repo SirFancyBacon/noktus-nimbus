@@ -228,6 +228,7 @@ struct LineStyle {
     bool  status_font = false;
     bool  title_font = false;
     bool  boss_font = false; /**< The bosses' name font (Chronicle Boss). */
+    bool  edges_only = false; /**< Draws the outline (edge_width, and a glow if any), not the letters' fill: a layer of a soft shadow or halo. */
     float kern = 0.0f; /**< Strength of the font's kerning between letters (0 for none). */
     /**
      * Letters set by their outlines rather than their pictures. A picture's soft edge is a pixel of the window, so its

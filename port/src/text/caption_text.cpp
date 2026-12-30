@@ -2046,11 +2046,17 @@ bool DrawLine(std::string_view utf8, float center_x, float cap_top, float cap_he
         if (edge_px > 0 && capfont::GetOutlinedGlyph(letter.ch, em_px, edge_px, extra)) {
             quad(edges, extra, letter.fill, at, style.edge, 0x80);
         }
+        if (style.edges_only) {
+            letter_index++;
+            pen += (letter.width + gap) * squeeze;
+            continue;
+        }
         if (style.weight > 0.0f) {
+            // Thickened by copies of the fill to the left, the right and below, as the bold captions have always been drawn (a fourth,
+            // meant above, was drawn at no alpha and is left out).
             const float half = style.weight / 2;
             quad(fills, letter.fill, letter.fill, at, style.fill, 0x80, -half, 0.0f);
             quad(fills, letter.fill, letter.fill, at, style.fill, 0x80, half, 0.0f);
-            quad(fills, letter.fill, letter.fill, at, style.fill, 0.0f, -half);
             quad(fills, letter.fill, letter.fill, at, style.fill, 0x80, 0.0f, half);
         }
         {
