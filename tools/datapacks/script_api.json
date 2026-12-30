@@ -964,6 +964,12 @@
       "name": "game.shop.sold",
       "payload": "{shop: string, keeper: string, item: string, price: number, how: string, frame: number}",
       "summary": "The player sold an item to a shop, alone or in a deal."
+    },
+    {
+      "alias": "",
+      "name": "game.weapon.equipped",
+      "payload": "{character: string, weapon: string, previous: string, slot: number, source: string, frame: number}",
+      "summary": "A character's equipped weapon changed: chosen on the weapon menu, put back to the starting weapon, or the starting weapon taking the place of one broken, synthesized or thrown away."
     }
   ],
   "handlers": [

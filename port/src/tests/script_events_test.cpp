@@ -192,8 +192,8 @@ TEST_F(ScriptEvents, EveryHookEventHasItsBridge) {
         {Event::SceneLeft,        [] { return world::MapJumpHook().Active(); }         },
         {Event::PiecePlaced,      [] { return georama::PlaceHook().Active(); }         },
     };
-    // Every event but the runtime's two and the thirty-nine the game posts where it does them.
-    ASSERT_EQ(bridged.size(), static_cast<std::size_t>(Event::Count) - 2 - 39);
+    // Every event but the runtime's two and the forty the game posts where it does them.
+    ASSERT_EQ(bridged.size(), static_cast<std::size_t>(Event::Count) - 2 - 40);
     for (const Bridged &each : bridged) {
         ASSERT_FALSE(each.active()) << script::Events()[static_cast<std::size_t>(each.event)].name;
         script::Bridge(host, each.event, true);
@@ -272,6 +272,7 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
         show("game.fishing.exchanged", {"item", "points", "left"})
         show("game.weapon.abs_gained", {"weapon", "character", "previous_abs", "abs", "abs_max", "added", "source"})
         show("game.shop.sold", {"shop", "keeper", "item", "price", "how"})
+        show("game.weapon.equipped", {"character", "weapon", "previous", "slot", "source"})
         show("game.session.new_game", {"frame"})
         show("game.quest.stage_changed", {"id", "stage", "previous"})
         show("quests.started", {"id", "stage", "previous"})
@@ -315,6 +316,7 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
     script::PostFishExchanged(game::ITEM_BREAD, 120, 35);
     script::PostAbsGained(game::ITEM_BREAD, 1, 40, 52, 60, false);
     script::PostShopSold("vanilla:gaffer", "", game::ITEM_BREAD, 15, true);
+    script::PostWeaponEquipped(3, game::ITEM_BREAD, -1, 4, script::EquipSource::Lost);
     script::PostSaveLoaded(3, false, 2);
     script::PostNewGame();
     script::PostQuestStage("test:hunt", "hunting", "start", "start");
@@ -360,6 +362,7 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
                            "game.fishing.exchanged none 120 35",
                            "game.weapon.abs_gained none xiao 40 52 60 12 kill",
                            "game.shop.sold vanilla:gaffer none none 15 deal",
+                           "game.weapon.equipped ruby none none 4 lost",
                            "game.save.loaded 3 false 2",
                            "game.session.new_game 0",
                            "game.quest.stage_changed test:hunt hunting start",
@@ -486,6 +489,7 @@ TEST(ScriptGameEvents, EveryPayloadIsItsDeclaration) {
     script::PostFishExchanged(game::ITEM_BREAD, 10, 5);
     script::PostAbsGained(game::ITEM_BREAD, 0, 1, 3, 10, true);
     script::PostShopSold("vanilla:gaffer", "vanilla:keeper/gaffer", game::ITEM_BREAD, 5, false);
+    script::PostWeaponEquipped(0, game::ITEM_BREAD, game::ITEM_BREAD, 1, script::EquipSource::Menu);
     script::Deliver();
     script::Stop();
 

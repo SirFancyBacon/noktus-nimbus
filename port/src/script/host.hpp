@@ -81,6 +81,7 @@ enum class Event : std::uint8_t {
     FishExchanged,      /**< game.fishing.exchanged: a prize taken for fishing points. */
     AbsGained,          /**< game.weapon.abs_gained: a weapon gained ABS (a kill or a dungeon circle). */
     ShopSold,           /**< game.shop.sold: the player sold an item to a shop. */
+    WeaponEquipped,     /**< game.weapon.equipped: a character's equipped weapon changed. */
     Count,
 };
 

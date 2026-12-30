@@ -147,6 +147,7 @@ event game.town.event_started
 event game.ui.choice_made
 event game.weapon.abs_gained
 event game.weapon.broken
+event game.weapon.equipped
 event game.weapon.synthesized
 event game.weapon.upgraded
 event game.world.interior_entered

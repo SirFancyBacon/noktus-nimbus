@@ -2250,7 +2250,10 @@ void WeaponMenuSelect() {
                         }
                         int equipped = BtlMenuStatusPt->GetEquipWeaponSlot(WepMenu.chara);
 
-                        if (WepMenu.weapon_slot == equipped || DngWepHavePt[equipped].item_no < ITEM_WEAPON_START) {
+                        if (WepMenu.weapon_slot == equipped) {
+                            // Port: the sphere took the equipped weapon (game.weapon.equipped names it, source lost).
+                            EquipDefaultWeaponAfterLoss(WepMenu.chara, MenuWepLevelUp.status_weapon_no);
+                        } else if (DngWepHavePt[equipped].item_no < ITEM_WEAPON_START) {
                             EquipDefaultWeapon(WepMenu.chara);
                         }
 
@@ -2327,12 +2330,14 @@ void WeaponMenuSelect() {
                     if (0 <= IsDefaultWeapon(weapon->item_no)) {
                         ComMenuSePlay(MENU_SOUND_REFUSE);
                     } else {
+                        const int thrown = weapon->item_no;
                         InitHaveWep(weapon);
                         ComMenuSePlay(MENU_SOUND_CONFIRM);
                         WepMenu.state = WEP_STATE_IDLE;
 
                         if (WepMenu.weapon_slot == BtlMenuStatusPt->GetEquipWeaponSlot(WepMenu.chara)) {
-                            EquipDefaultWeapon(WepMenu.chara);
+                            // Port: the equipped weapon thrown away (game.weapon.equipped names it, source lost).
+                            EquipDefaultWeaponAfterLoss(WepMenu.chara, thrown);
                         }
 
                         ComMenuSePlay(MENU_SOUND_CONFIRM);
@@ -2940,7 +2945,14 @@ int WeaponSelectKey() {
                             WepMenu.warning_no = 2;
                             ComMenuSePlay(MENU_SOUND_REFUSE);
                         } else {
+                            const int was = BtlMenuStatusPt->equipped_weapon_slot[WepMenu.chara];
                             BtlMenuStatusPt->equipped_weapon_slot[WepMenu.chara] = slot;
+
+                            // Port: scripts hear the weapon equipped (game.weapon.equipped); choosing the one held isn't a change.
+                            if (was != slot && script::Listens(script::Event::WeaponEquipped)) {
+                                const WEAPON_HAVE *row = BtlMenuStatusPt->chara_weapons[WepMenu.chara];
+                                script::PostWeaponEquipped(WepMenu.chara, row[slot].item_no, was >= 0 && was < 10 ? row[was].item_no : -1, slot, script::EquipSource::Menu);
+                            }
                             WepFrameRate = 0.0f;
                             WepMenu.state = WEP_STATE_EQUIP;
                             int chara = static_cast<CUserStatus *>(BtlMenuStatusPt)->cur_chara;

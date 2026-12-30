@@ -101,6 +101,7 @@ constexpr std::array<EventInfo, static_cast<std::size_t>(Event::Count)> kEvents 
      {.name = "game.fishing.exchanged", .summary = "A prize was taken for fishing points at the exchange.", .payload = "{item: string, points: number, left: number, frame: number}"},
      {.name = "game.weapon.abs_gained", .summary = "A weapon gained ABS: from a kill by its owner, or filled by a dungeon circle.", .payload = "{weapon: string, character: string, previous_abs: number, abs: number, abs_max: number, added: number, source: string, frame: number}"},
      {.name = "game.shop.sold", .summary = "The player sold an item to a shop, alone or in a deal.", .payload = "{shop: string, keeper: string, item: string, price: number, how: string, frame: number}"},
+     {.name = "game.weapon.equipped", .summary = "A character's equipped weapon changed: chosen on the weapon menu, put back to the starting weapon, or the starting weapon taking the place of one broken, synthesized or thrown away.", .payload = "{character: string, weapon: string, previous: string, slot: number, source: string, frame: number}"},
      }
 };
 

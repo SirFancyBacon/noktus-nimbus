@@ -142,17 +142,38 @@ bool WeaponSealed(int item_no) {
     return flag >= 0 && SaveData != nullptr && SaveData->GetGameFlag(flag) == 0;
 }
 
-void EquipDefaultWeapon(int chara_no) {
+namespace {
+
+// lost_item >= 0: the weapon menu already cleared the equipped weapon's slot, so the caller names it. A synthesized starting weapon
+// comes back in its own slot: no change, so nothing is posted.
+void EquipDefault(int chara_no, int lost_item) {
     CDngStatusData *status = SaveData->GetDngStatus();
     WEAPON_HAVE    *weapons = status->chara_weapons[chara_no];
     int             default_weapon_no = GetDefaultWeaponNo(chara_no);
 
     for (int slot = 0; slot < 10; slot++) {
         if (weapons[slot].item_no == default_weapon_no || weapons[slot].item_no == default_weapon_no + 1) {
+            const int was = status->equipped_weapon_slot[chara_no];
             status->equipped_weapon_slot[chara_no] = slot;
+
+            // Port: scripts hear the starting weapon equipped (game.weapon.equipped), when it wasn't already.
+            if (was != slot && script::Listens(script::Event::WeaponEquipped)) {
+                const int previous = lost_item >= 0 ? lost_item : (was >= 0 && was < 10 ? weapons[was].item_no : -1);
+                script::PostWeaponEquipped(chara_no, weapons[slot].item_no, previous, slot, lost_item >= 0 ? script::EquipSource::Lost : script::EquipSource::Default);
+            }
             break;
         }
     }
+}
+
+} // namespace
+
+void EquipDefaultWeapon(int chara_no) {
+    EquipDefault(chara_no, -1);
+}
+
+void EquipDefaultWeaponAfterLoss(int chara_no, int lost_item) {
+    EquipDefault(chara_no, lost_item);
 }
 
 int GetMenuItemUseVolume() {

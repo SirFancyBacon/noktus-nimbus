@@ -72,6 +72,9 @@ bool WeaponSealed(int item_no);
  * Equips a character's default weapon from among the weapons in its dungeon status slots.
  */
 void EquipDefaultWeapon(int chara_no);
+/** Port: EquipDefaultWeapon after the weapon menu took the equipped weapon away (synthesis, thrown away): scripts hear lost_item
+    replaced (game.weapon.equipped, source lost). */
+void EquipDefaultWeaponAfterLoss(int chara_no, int lost_item);
 
 /**
  * Returns the item use volume the menu holds.

@@ -20,6 +20,7 @@
 #include "qol/features.hpp"
 #include "rect.hpp"
 #include "savedata.hpp"
+#include "script/bridges.hpp"
 #include "snd.hpp"
 #include "texture.hpp"
 #include "userstatus.hpp"
@@ -114,6 +115,11 @@ int BattleSubWeaponDmg(float amount, int kind) {
 
                 if (replacement.item_no == default_weapon) {
                     UserStatus->equipped_weapon_slot[chara_no] = static_cast<s8>(slot);
+
+                    // Port: scripts hear the starting weapon take the broken one's place (game.weapon.equipped).
+                    if (script::Listens(script::Event::WeaponEquipped)) {
+                        script::PostWeaponEquipped(chara_no, replacement.item_no, now_item, slot, script::EquipSource::Broken);
+                    }
                     SetWeaponAttachStatus(NowWeaponHave);
                     DngMessMan.insert_mes_1 = GetCommonItemDataSystemMsg(weapon->item_no);
                     DngMessMan.insert_value_1 = weapon->level;
@@ -128,6 +134,11 @@ int BattleSubWeaponDmg(float amount, int kind) {
 
                 if (replacement.item_no == default_weapon + 1) {
                     UserStatus->equipped_weapon_slot[chara_no] = static_cast<s8>(slot);
+
+                    // Port: scripts hear the starting weapon take the broken one's place (game.weapon.equipped).
+                    if (script::Listens(script::Event::WeaponEquipped)) {
+                        script::PostWeaponEquipped(chara_no, replacement.item_no, now_item, slot, script::EquipSource::Broken);
+                    }
                     SetWeaponAttachStatus(NowWeaponHave);
                     DngMessMan.insert_mes_1 = GetCommonItemDataSystemMsg(weapon->item_no);
                     DngMessMan.insert_value_1 = weapon->level;

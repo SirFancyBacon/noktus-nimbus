@@ -356,6 +356,7 @@ void Bridge(Host &host, Event event, bool listened) {
         case Event::FishExchanged:
         case Event::AbsGained:
         case Event::ShopSold:
+        case Event::WeaponEquipped:
         case Event::Count:
             break;
     }
@@ -570,6 +571,27 @@ void PostShopSold(std::string_view shop, std::string_view keeper, int item, int 
                                   {.name = "item",   .value = ItemId(item)                                              },
                                   {.name = "price",  .value = std::int64_t{price}                                       },
                                   {.name = "how",    .value = std::string(deal ? "deal" : "single")                     },
+        });
+    });
+}
+
+void PostWeaponEquipped(int character, int weapon, int previous, int slot, EquipSource source) {
+    const auto word = [source] {
+        switch (source) {
+            case EquipSource::Menu: return "menu";
+            case EquipSource::Default: return "default";
+            case EquipSource::Broken: return "broken";
+            case EquipSource::Lost: return "lost";
+        }
+        return "menu";
+    };
+    Guarded(Event::WeaponEquipped, [&] {
+        Post(Event::WeaponEquipped, {
+                                        {.name = "character", .value = Word(kCharacters, character)},
+                                        {.name = "weapon",    .value = ItemId(weapon)              },
+                                        {.name = "previous",  .value = ItemId(previous)            },
+                                        {.name = "slot",      .value = std::int64_t{slot}          },
+                                        {.name = "source",    .value = std::string(word())         },
         });
     });
 }
