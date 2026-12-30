@@ -25,8 +25,8 @@ void PostSceneEntered(int map, int dungeon);
 void PostFloorEntered(int dungeon, int floor);
 /** game.time.day_passed: the day it now is. */
 void PostDayPassed(int day);
-/** game.save.loaded: the save read as the player numbers it, 1 up; 0 for the autosave. */
-void PostSaveLoaded(int slot, bool autosave);
+/** game.save.loaded: the save read as the player numbers it, 1 up; 0 for the autosave; and the character it's of, 1 up. */
+void PostSaveLoaded(int slot, bool autosave, int character);
 /** game.session.new_game. */
 void PostNewGame();
 /** game.quest.stage_changed, and game.quest.started where the quest leaves its first stage. */

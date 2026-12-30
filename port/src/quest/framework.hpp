@@ -335,6 +335,11 @@ public:
     virtual int SaveSlot() const { return 0; }
 
     /**
+     * The character being played (save/characters.hpp: its folder's number, 1 up); 0 for none, or one begun at New Game and not saved yet.
+     */
+    virtual int SaveCharacter() const { return 0; }
+
+    /**
      * The weapon in a character's slot (0 Toan to 5 Osmond; slots 0 to kWeaponSlots - 1), or none where it's empty or no save is played.
      */
     virtual std::optional<WeaponCopy> Weapon(int character, int slot) const {

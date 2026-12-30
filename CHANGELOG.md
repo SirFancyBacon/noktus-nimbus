@@ -60,7 +60,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
   a script changes the character being played.
   docs/SCRIPTING.md, "Calls".
 - Mods: scripts read a shop's goods and prices (`game.shops.get`), a dungeon's floors and the deepest reached
-  (`game.dungeons.get`) and the numbered save being played (`game.save.slot_id`); start and advance their pack's quest documents
+  (`game.dungeons.get`) and the numbered save and character being played (`game.save.slot_id`, and `game.save.loaded`'s
+  `character`); start and advance their pack's quest documents
   (`game.quests.start`, `advance`) and read any quest (`get`); and play one of the game's sound effects (`game.audio.se_play`).
   docs/SCRIPTING.md, "Calls".
 - Mods: scripts show the player a notice in the game's own message window (`game.ui.notify`): a dungeon's at the bottom right, where

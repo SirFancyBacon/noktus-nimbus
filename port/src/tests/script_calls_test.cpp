@@ -652,6 +652,21 @@ TEST_F(ScriptCalls, TheNumberedSaveBeingPlayed) {
     EXPECT_EQ(printed, std::vector<std::string>{"nil"}) << "the title";
 }
 
+TEST_F(ScriptCalls, TheCharacterBeingPlayed) {
+    game.slot = 2;
+    game.character = 4;
+    Run("local s = game.save.slot_id() print(s.slot_id, s.character)");
+    EXPECT_EQ(printed, std::vector<std::string>{"2\t4"});
+    game.slot = 0;
+    game.character = 0;
+    Run("print(game.save.slot_id().character)");
+    EXPECT_EQ(printed, std::vector<std::string>{"nil"}) << "a new game not saved yet";
+    game.character = 4;
+    game.in_play = false;
+    Run("print(game.save.slot_id().character)");
+    EXPECT_EQ(printed, std::vector<std::string>{"nil"}) << "the title";
+}
+
 TEST_F(ScriptCalls, APacksQuestsAreReadStartedAndAdvancedOnTheirStagesAndNumbers) {
     quest::Clear();
 

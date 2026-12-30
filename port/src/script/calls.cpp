@@ -1147,10 +1147,15 @@ int DungeonsGet(lua_State *thread) {
 
 int SaveSlotId(lua_State *thread) {
     const quest::IGame *game = quest::Game();
-    const int           slot = game != nullptr && game->InPlay() ? game->SaveSlot() : 0;
-    lua_createtable(thread, 0, 1);
+    const bool          playing = game != nullptr && game->InPlay();
+    const int           slot = playing ? game->SaveSlot() : 0;
+    const int           character = playing ? game->SaveCharacter() : 0;
+    lua_createtable(thread, 0, 2);
     if (slot > 0) {
         SetNumber(thread, "slot_id", slot);
+    }
+    if (character > 0) {
+        SetNumber(thread, "character", character);
     }
     return 1;
 }
@@ -2208,7 +2213,7 @@ const std::array kCalls = {
     Call{.domain = "world", .name = "number_set", .summary = "Sets one of the save's game numbers.", .takes = "(request: {slot: number, value: number})", .returns = "{slot: number, previous: number, value: number, changed: boolean}", .phase = Phase::Free, .permission = Permission::Write, .function = NumberSet, .args = Args::Table, .fields = "slot value"},
     Call{.domain = "shops", .name = "get", .summary = "A shop's goods as its documents leave them now, by ID or number, with what each costs and fetches.", .takes = "(query: {id: string?, shop_no: number?})", .returns = kShop, .function = ShopsGet, .args = Args::Table, .fields = "id shop_no"},
     Call{.domain = "dungeons", .name = "get", .summary = "A dungeon by ID: its number and floors, and with a save being played the deepest floor reached.", .takes = "(query: {id: string})", .returns = "{id: string, native_id: number, floor_count: number, deepest_floor_reached: number?, started: boolean?}", .phase = Phase::Any, .function = DungeonsGet, .args = Args::Table, .fields = "id"},
-    Call{.domain = "save", .name = "slot_id", .summary = "The numbered save being played, 1 up; nil for a new game, or the autosave until saved to a numbered save.", .takes = "()", .returns = "{slot_id: number?}", .phase = Phase::Any, .function = SaveSlotId},
+    Call{.domain = "save", .name = "slot_id", .summary = "The numbered save being played, 1 up (nil for a new game, or the autosave until saved to a numbered save), and the character it's of, 1 up (nil until a new game's first save).", .takes = "()", .returns = "{slot_id: number?, character: number?}", .phase = Phase::Any, .function = SaveSlotId},
     Call{.domain = "quests", .name = "get", .summary = "A quest by ID, or this pack's own: its stage, stages, status and numbers.", .takes = "(query: {id: string}?)", .returns = kQuestsGet, .phase = Phase::Play, .function = QuestsGet, .args = Args::OptionalTable, .fields = "id"},
     Call{.domain = "quests", .name = "start", .summary = "Moves this pack's quest on from its first stage, to its second or the stage given.", .takes = "(request: {id: string, stage: string?})", .returns = "{id: string, stage: string, status: \"registered\" | \"active\" | \"completed\", idempotent: boolean}", .phase = Phase::Free, .permission = Permission::Write, .function = QuestsStart, .args = Args::Table, .fields = "id stage"},
     Call{.domain = "quests", .name = "advance", .summary = "Adds 1 to 1,000,000,000 (1 if left out) to one of this pack's quest's numbers, then its rules apply.", .takes = "(request: {id: string, objective: string, amount: number?})", .returns = "{id: string, objective: string, progress: number, advanced: number, stage: string, status: \"registered\" | \"active\" | \"completed\"}", .phase = Phase::Free, .permission = Permission::Write, .function = QuestsAdvance, .args = Args::Table, .fields = "id objective amount"},

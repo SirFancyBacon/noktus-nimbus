@@ -343,11 +343,12 @@ void PostDayPassed(int day) {
     });
 }
 
-void PostSaveLoaded(int slot, bool autosave) {
+void PostSaveLoaded(int slot, bool autosave, int character) {
     Guarded(Event::SaveLoaded, [&] {
         Post(Event::SaveLoaded, {
-                                    {.name = "slot",     .value = std::int64_t{slot}},
-                                    {.name = "autosave", .value = autosave          },
+                                    {.name = "slot",      .value = std::int64_t{slot}     },
+                                    {.name = "autosave",  .value = autosave               },
+                                    {.name = "character", .value = std::int64_t{character}},
         });
     });
 }

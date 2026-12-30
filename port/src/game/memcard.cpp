@@ -2508,6 +2508,7 @@ int InitMenuSave(int mode, int block_no, u_long128 *buffer) {
     data = MenuCalcBufAlignment(data);
     // Port: only the load screen lists characters, and every screen starts without them (a load that worked left the last one's set).
     g_lists_characters = false;
+    ClearPlayedAside();
     g_characters_shown = false;
     SaveSlotsAreCharacters = false;
     SaveMenu.mode = mode;
@@ -2533,6 +2534,7 @@ int InitMenuSave(int mode, int block_no, u_long128 *buffer) {
             // Port: it begins at the characters.
             g_lists_characters = true;
             g_playing_character = CharacterInPlay();
+            SetPlayedAside(g_playing_character);
             g_playing_last_file = static_cast<s32 *>(SaveData->GetConfigData())[17];
             g_playing_game_clear = GameClearFlag;
             break;
@@ -2683,6 +2685,7 @@ void LeaveSaveMenu() {
         GameClearFlag = g_playing_game_clear;
         SaveSlotsAreCharacters = false;
         g_lists_characters = false;
+        ClearPlayedAside();
     }
     switch (SaveMenu.mode) {
         case SAVE_MENU_MODE_LOAD:
@@ -2997,6 +3000,7 @@ int MenuSaveKey() {
                         // Port: the loaded save's character is now the one in play (save/characters.hpp), with its own clear flag: the
                         // save's, or its state.json's, where the ending's save writes it.
                         g_lists_characters = false;
+                        ClearPlayedAside();
                         SaveSlotsAreCharacters = false;
                         {
                             SaveState state;

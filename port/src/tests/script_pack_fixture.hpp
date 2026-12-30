@@ -180,7 +180,7 @@ inline void FireEveryHookAndEvent(int species, const fishing::Species *fish) {
     script::PostSceneEntered(200, 1);
     script::PostFloorEntered(1, 2);
     script::PostDayPassed(2);
-    script::PostSaveLoaded(1, false);
+    script::PostSaveLoaded(1, false, 1);
     script::PostNewGame();
     script::PostQuestStage("v1_scripted:quest", "next", "start", "start");
     script::PostEnemyHit(1, species, 0, -1, 0, 5, 10, 20, false);

@@ -20,7 +20,7 @@ export type SceneLeftEvent = {from: number, to: number, event: number, reason: s
 export type SceneEnteredEvent = {map: number, context: string, town: string, dungeon: string, frame: number}
 export type DungeonFloorEnteredEvent = {dungeon: string, floor: number, frame: number}
 export type TimeDayPassedEvent = {day: number, frame: number}
-export type SaveLoadedEvent = {slot: number, autosave: boolean, frame: number}
+export type SaveLoadedEvent = {slot: number, autosave: boolean, character: number, frame: number}
 export type SessionNewGameEvent = {frame: number}
 export type QuestStageChangedEvent = {id: string, stage: string, previous: string, frame: number}
 export type QuestStartedEvent = {id: string, stage: string, previous: string, frame: number}
@@ -114,7 +114,7 @@ declare game: {
         get: (query: {id: string}) -> ({id: string, native_id: number, floor_count: number, deepest_floor_reached: number?, started: boolean?}?, string?, ErrorCode?),
     },
     save: {
-        slot_id: () -> ({slot_id: number?}?, string?, ErrorCode?),
+        slot_id: () -> ({slot_id: number?, character: number?}?, string?, ErrorCode?),
         get: (key: string) -> (any, string?, ErrorCode?),
         set: (key: string, value: any) -> (true?, string?, ErrorCode?),
         version: () -> (number?, string?, ErrorCode?),

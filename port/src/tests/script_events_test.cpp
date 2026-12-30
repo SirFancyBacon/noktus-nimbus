@@ -240,7 +240,7 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
         show("game.scene.entered", {"map", "context", "town", "dungeon"})
         show("game.dungeon.floor_entered", {"dungeon", "floor"})
         show("game.time.day_passed", {"day"})
-        show("game.save.loaded", {"slot", "autosave"})
+        show("game.save.loaded", {"slot", "autosave", "character"})
         show("game.session.new_game", {"frame"})
         show("game.quest.stage_changed", {"id", "stage", "previous"})
         show("quests.started", {"id", "stage", "previous"})
@@ -255,7 +255,7 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
     script::PostSceneEntered(200, 2);
     script::PostFloorEntered(1, 3);
     script::PostDayPassed(12);
-    script::PostSaveLoaded(3, false);
+    script::PostSaveLoaded(3, false, 2);
     script::PostNewGame();
     script::PostQuestStage("test:hunt", "hunting", "start", "start");
     script::PostQuestStage("test:hunt", "done", "hunting", "start");
@@ -271,7 +271,7 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
                            "game.scene.entered 200 dungeon none vanilla:shipwreck",
                            "game.dungeon.floor_entered vanilla:wise_owl_forest 3",
                            "game.time.day_passed 12",
-                           "game.save.loaded 3 false",
+                           "game.save.loaded 3 false 2",
                            "game.session.new_game 0",
                            "game.quest.stage_changed test:hunt hunting start",
                            "quests.started test:hunt hunting start",
@@ -361,7 +361,7 @@ TEST(ScriptGameEvents, EveryPayloadIsItsDeclaration) {
     script::PostSceneEntered(0, -1);
     script::PostFloorEntered(0, 1);
     script::PostDayPassed(2);
-    script::PostSaveLoaded(1, false);
+    script::PostSaveLoaded(1, false, 1);
     script::PostNewGame();
     script::PostQuestStage("test:q", "next", "start", "start");
     script::PostEnemyHit(1, -1, 0, -1, 0, 5, 10, 20, false);

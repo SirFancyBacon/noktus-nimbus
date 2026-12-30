@@ -41,6 +41,7 @@ public:
     std::vector<std::pair<int, int>>         sounds;   // PlaySound's effect and volume, in order
     std::set<int>                            silent;   // effects PlaySound finds no sound for
     int                                      slot = 0; // SaveSlot's
+    int                                      character = 0; // SaveCharacter's
     std::map<int, int>                       deepest;  // DeepestFloor's by dungeon, 0 where not given
 
     [[nodiscard]] bool InPlay() const override { return in_play; }
@@ -58,6 +59,8 @@ public:
     }
 
     [[nodiscard]] int SaveSlot() const override { return slot; }
+
+    [[nodiscard]] int SaveCharacter() const override { return character; }
 
     [[nodiscard]] int Ailments(int character) const override { return ailments.at(static_cast<std::size_t>(character)); }
 

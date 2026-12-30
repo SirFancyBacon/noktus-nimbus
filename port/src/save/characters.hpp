@@ -34,6 +34,16 @@ int  CharacterInPlay();
 void SetCharacterInPlay(int character);
 
 /**
+ * The character whose game is being played: CharacterInPlay, except while the load screen shows another character's saves, when the
+ * one played was kept aside (SetPlayedAside). Scripts ask this, so browsing the list never changes the character they're told of.
+ */
+int  CharacterPlayed();
+/** Keeps character aside as the one played while the load screen browses others (0 too: a new game not saved yet). */
+void SetPlayedAside(int character);
+/** Ends that: the load screen closed, or a load made another character the one played. */
+void ClearPlayedAside();
+
+/**
  * What character.json holds: the character's name as it was begun, and its settings (roadmap/NEW_GAME_SETTINGS.md), as JSON text of an
  * object (kept as text so this header needs no JSON library: retail's headers define macros it can't stand).
  */

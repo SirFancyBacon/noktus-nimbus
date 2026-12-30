@@ -502,8 +502,8 @@ int CMemoryCardAccess::LoadFromMc(int file_no) {
     // The character's own settings, over the player's (save/character_settings.hpp).
     ApplyCharacterSettings(CharacterSettingsOf(CharacterInPlay()));
     if (script::Listens(script::Event::SaveLoaded)) {
-        // The save's number as the player sees it (its board, its folder): 1 up, and 0 for the autosave.
-        script::PostSaveLoaded(file_no == kSaveSlotAutosave ? 0 : file_no + 1, file_no == kSaveSlotAutosave);
+        // The save's number as the player sees it (its board, its folder): 1 up, and 0 for the autosave; and its character's, 1 up.
+        script::PostSaveLoaded(file_no == kSaveSlotAutosave ? 0 : file_no + 1, file_no == kSaveSlotAutosave, CharacterInPlay());
     }
 
     // The save screen keeps starting at the last numbered save.

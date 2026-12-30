@@ -23,6 +23,7 @@ namespace {
 using Json = nlohmann::ordered_json;
 
 int       g_character_in_play = 0;
+int       g_played_aside = -1; // CharacterPlayed's while the load screen browses; -1 none kept aside
 Character g_new_character;
 
 // Far more than the files ever hold; larger ones are refused.
@@ -99,6 +100,18 @@ std::vector<int> CharacterNumbers() {
 
 int CharacterInPlay() {
     return g_character_in_play;
+}
+
+int CharacterPlayed() {
+    return g_played_aside >= 0 ? g_played_aside : g_character_in_play;
+}
+
+void SetPlayedAside(int character) {
+    g_played_aside = std::clamp(character, 0, kMaxCharacter);
+}
+
+void ClearPlayedAside() {
+    g_played_aside = -1;
 }
 
 void SetCharacterInPlay(int character) {

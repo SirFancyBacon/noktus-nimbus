@@ -244,8 +244,8 @@
       "name": "save.slot_id",
       "permission": "game.read",
       "phase": "any",
-      "returns": "{slot_id: number?}",
-      "summary": "The numbered save being played, 1 up; nil for a new game, or the autosave until saved to a numbered save.",
+      "returns": "{slot_id: number?, character: number?}",
+      "summary": "The numbered save being played, 1 up (nil for a new game, or the autosave until saved to a numbered save), and the character it's of, 1 up (nil until a new game's first save).",
       "takes": "()"
     },
     {
@@ -725,7 +725,7 @@
     {
       "alias": "",
       "name": "game.save.loaded",
-      "payload": "{slot: number, autosave: boolean, frame: number}",
+      "payload": "{slot: number, autosave: boolean, character: number, frame: number}",
       "summary": "A save was read."
     },
     {

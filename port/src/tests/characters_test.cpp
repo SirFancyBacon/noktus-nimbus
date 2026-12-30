@@ -49,6 +49,23 @@ TEST(Characters, AFoldersNameIsItsNumberFromOne) {
     EXPECT_EQ(CharacterNumber("1234567890"), 0) << "past nine digits";
 }
 
+TEST(Characters, BrowsingTheLoadScreenKeepsTheCharacterPlayed) {
+    SetCharacterInPlay(1);
+    EXPECT_EQ(CharacterPlayed(), 1);
+    SetPlayedAside(1);
+    SetCharacterInPlay(3); // the load screen showing character 3's saves
+    EXPECT_EQ(CharacterPlayed(), 1);
+    ClearPlayedAside();
+    EXPECT_EQ(CharacterPlayed(), 3);
+
+    SetCharacterInPlay(0); // a new game not saved yet
+    SetPlayedAside(0);
+    SetCharacterInPlay(2);
+    EXPECT_EQ(CharacterPlayed(), 0) << "a new game's 0 is kept aside too";
+    ClearPlayedAside();
+    SetCharacterInPlay(0);
+}
+
 TEST(Characters, SavesFromBeforeMoveOnceIntoCharacterOne) {
     const fs::path root = UseTempRoot();
     Touch(root / "saves" / "1" / "save.dat", "one");

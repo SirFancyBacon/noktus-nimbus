@@ -42,6 +42,7 @@
 #include "quest/framework.hpp"
 #include "quest/quests.hpp"
 #include "runscript.hpp"
+#include "save/characters.hpp"
 #include "save/save_slots.hpp"
 #include "savedata.hpp"
 #include "snd.hpp"
@@ -416,6 +417,8 @@ public:
     }
 
     [[nodiscard]] int SaveSlot() const override { return save::SlotInPlay(); }
+
+    [[nodiscard]] int SaveCharacter() const override { return save::CharacterPlayed(); }
 
     [[nodiscard]] Switch SwitchRefusal(int character) const override {
         return SaveData != nullptr ? dungeon::SwitchRefusal(character) : Switch::NotInDungeon;

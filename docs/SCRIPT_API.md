@@ -48,7 +48,7 @@ An editor with luau-lsp checks scripts against the same declarations: tools/data
 | `world.number_set` | `(request: {slot: number, value: number})` | `{slot: number, previous: number, value: number, changed: boolean}` | `free` | Sets one of the save's game numbers. |
 | `shops.get` | `(query: {id: string?, shop_no: number?})` | `{id: string, shop_no: number, keeper: string, currency: "gilda", item_count: number, items: {{slot: number, id: string, buy_price: number, sell_price: number}}}` | `play` | A shop's goods as its documents leave them now, by ID or number, with what each costs and fetches. |
 | `dungeons.get` | `(query: {id: string})` | `{id: string, native_id: number, floor_count: number, deepest_floor_reached: number?, started: boolean?}` | `any` | A dungeon by ID: its number and floors, and with a save being played the deepest floor reached. |
-| `save.slot_id` | `()` | `{slot_id: number?}` | `any` | The numbered save being played, 1 up; nil for a new game, or the autosave until saved to a numbered save. |
+| `save.slot_id` | `()` | `{slot_id: number?, character: number?}` | `any` | The numbered save being played, 1 up (nil for a new game, or the autosave until saved to a numbered save), and the character it's of, 1 up (nil until a new game's first save). |
 | `quests.get` | `(query: {id: string}?)` | `{id: string, stage: string, status: "registered" \| "active" \| "completed", stages: {string}, vars: {[string]: number}} \| {quests: {{id: string, stage: string, status: "registered" \| "active" \| "completed", stages: {string}, vars: {[string]: number}}}}` | `play` | A quest by ID, or this pack's own: its stage, stages, status and numbers. |
 | `quests.start` | `(request: {id: string, stage: string?})` | `{id: string, stage: string, status: "registered" \| "active" \| "completed", idempotent: boolean}` | `free` | Moves this pack's quest on from its first stage, to its second or the stage given. |
 | `quests.advance` | `(request: {id: string, objective: string, amount: number?})` | `{id: string, objective: string, progress: number, advanced: number, stage: string, status: "registered" \| "active" \| "completed"}` | `free` | Adds 1 to 1,000,000,000 (1 if left out) to one of this pack's quest's numbers, then its rules apply. |
@@ -103,7 +103,7 @@ An editor with luau-lsp checks scripts against the same declarations: tools/data
 | `game.scene.entered` |  | `{map: number, context: string, town: string, dungeon: string, frame: number}` | A town or a dungeon was loaded and handed to the player. |
 | `game.dungeon.floor_entered` |  | `{dungeon: string, floor: number, frame: number}` | A dungeon floor was begun. |
 | `game.time.day_passed` |  | `{day: number, frame: number}` | The save's day counted on. |
-| `game.save.loaded` |  | `{slot: number, autosave: boolean, frame: number}` | A save was read. |
+| `game.save.loaded` |  | `{slot: number, autosave: boolean, character: number, frame: number}` | A save was read. |
 | `game.session.new_game` |  | `{frame: number}` | A new game was begun. |
 | `game.quest.stage_changed` |  | `{id: string, stage: string, previous: string, frame: number}` | A quest document's stage was set. |
 | `game.quest.started` | `quests.started` | `{id: string, stage: string, previous: string, frame: number}` | A quest left its first stage. |
