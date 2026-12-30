@@ -7633,7 +7633,10 @@ int _SITEM_GET(RS_STACKDATA *stack, int argument_count) {
         attachment = 3;
     }
 
-    EdGetItem(item, 1, attachment);
+    // Port: scripts hear a town's program give it (game.item_given), where it found a place.
+    if (EdGetItem(item, 1, attachment) > 0 && script::Listens(script::Event::ItemGiven)) {
+        script::PostItemGiven(TransWepNo(item), 1, "town_event"); // as EdGetItem converts it
+    }
     return 1;
 }
 
@@ -7780,7 +7783,11 @@ int _SADD_MAXITEM(RS_STACKDATA *stack, int argument_count) {
 
 int _SITEM_LOST(RS_STACKDATA *stack, int argument_count) {
     CDngStatusData *status = SaveData->GetDngStatus();
-    status->LostItem(GetStackInt(stack));
+    const int       item = GetStackInt(stack);
+    // Port: scripts hear a town's program take it (game.item_removed), where there was one to take.
+    if (status->LostItem(item) >= 0 && script::Listens(script::Event::ItemRemoved)) {
+        script::PostItemRemoved(item, 1, "town_event");
+    }
     return 1;
 }
 

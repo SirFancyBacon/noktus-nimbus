@@ -868,6 +868,24 @@
       "name": "game.map_flag_changed",
       "payload": "{map_id: number, flag_id: number, previous: boolean, value: boolean, frame: number}",
       "summary": "A map's flag was set or cleared."
+    },
+    {
+      "alias": "",
+      "name": "game.item_given",
+      "payload": "{item: string, count: number, source: string, frame: number}",
+      "summary": "Items were given: by a town's program, a quest's step or a script."
+    },
+    {
+      "alias": "",
+      "name": "game.item_removed",
+      "payload": "{item: string, count: number, source: string, frame: number}",
+      "summary": "Items were taken: by a town's program, a quest's step or a script."
+    },
+    {
+      "alias": "",
+      "name": "game.shop.closed",
+      "payload": "{shop: string, keeper: string, frame: number}",
+      "summary": "The player left a shop."
     }
   ],
   "handlers": [

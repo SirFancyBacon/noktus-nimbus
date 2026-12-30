@@ -119,6 +119,11 @@ bool IsKeeper(std::string_view keeper);
 void EndVisit();
 
 /**
+ * The player leaving the shop: tells scripts (game.shop.closed) and ends the visit.
+ */
+void CloseVisit();
+
+/**
  * Writes gameplay/shops/stock.json as compiled under directory. False when it cannot be written.
  */
 bool ExportStock(const std::filesystem::path &directory);

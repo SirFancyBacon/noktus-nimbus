@@ -2146,7 +2146,7 @@ int EdMenuMode() {
 }
 
 /* A count below zero means one, so a caller that has nothing to say about how many gets one. */
-void EdGetItem(int item, int count, int attachment) {
+int EdGetItem(int item, int count, int attachment) {
     if (count < 0) {
         count = 1;
     }
@@ -2155,16 +2155,21 @@ void EdGetItem(int item, int count, int attachment) {
     int             item_no = ConvertItemNo(item);
 
     if (item_no < 0) {
-        return;
+        return 0;
     }
+
+    // Port: how many found a place, for game.item_given (_SITEM_GET).
+    int placed = 0;
 
     for (int i = 0; i < count; i++) {
         if (attachment > 0) {
-            status->GetItem(item_no, attachment);
+            placed += status->GetItem(item_no, attachment) >= 0 ? 1 : 0;
         } else {
-            status->GetItem(item_no, 0);
+            placed += status->GetItem(item_no, 0) >= 0 ? 1 : 0;
         }
     }
+
+    return placed;
 }
 
 /* Growing the pack clears the slots it opens rather than leaving what was in them, because a slot

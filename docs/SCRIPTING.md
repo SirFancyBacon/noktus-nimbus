@@ -72,6 +72,9 @@ doesn't run.
 | `game.story_flag_changed` | `id` (the flag's number, as `world.story_flag_set` takes it), `previous`, `value` | a story flag of the save being played set or cleared, by the game's programs, a quest's steps or a script (not as a save loads or a new game begins, which `game.save.loaded` and `game.session.new_game` say: read again then) |
 | `game.story_value_changed` | `slot` (0 to 31, as `world.number_set` takes it), `previous`, `value` | one of the save's 32 numbers changed |
 | `game.map_flag_changed` | `map_id` (0 to 79), `flag_id`, `previous`, `value` (as `world.map_flag_get` gives them) | a map's flag of the save being played set or cleared; also as a town or an interior is first visited, setting up its chests' and event points' flags. The Treant's chests' flags are kept on two maps (13 and 33): one set while on either posts for both |
+| `game.item_given` | `item`, `count`, `source` (`town_event`: a town's program; `quest`: a quest's step, the Mayor's supplies; `script`: `items.give`) | items given to the party, as many as found a place (not picked up from a box or the floor, which `game.item_picked_up` says, nor a fish kept or a bait given back) |
+| `game.item_removed` | `item`, `count`, `source` (as `item_given`'s) | items taken from the bag by a town's program, a quest's step or `items.remove` (not used, sold or thrown away) |
+| `game.shop.closed` | `shop` (its ID), `keeper` (`none` for none) | the player leaving an item shop: the game's, or a quest's with a stock (not between deals; not storage, nor a quest's shop of goods alone) |
 | `game.session.new_game` | (the frame) | a new game begun |
 | `game.quest.stage_changed` | `id` (the quest's), `stage`, `previous` | a quest document's stage set to another, by its steps or rules (docs/QUEST_FRAMEWORK.md) |
 | `game.quest.started` | as `game.quest.stage_changed` | a quest leaving its first stage; Jeffie's `quests.started` subscribes to it too |

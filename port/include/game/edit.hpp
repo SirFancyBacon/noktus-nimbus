@@ -501,9 +501,9 @@ void EdCloseMenuForCancelledJump();
 int EdMenuMode();
 
 /**
- * Adds an item awarded by an editor event.
+ * Adds count of an item (its script number) awarded by an editor event; how many found a place (port).
  */
-void EdGetItem(int item, int count, int attachment);
+int EdGetItem(int item, int count, int attachment);
 
 /**
  * Expands the inventory limit used by editor rewards.

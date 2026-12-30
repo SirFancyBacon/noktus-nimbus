@@ -124,6 +124,9 @@ An editor with luau-lsp checks scripts against the same declarations: tools/data
 | `game.story_flag_changed` |  | `{id: number, previous: boolean, value: boolean, frame: number}` | A story flag (the game's) was set or cleared. |
 | `game.story_value_changed` |  | `{slot: number, previous: number, value: number, frame: number}` | One of the game's 32 numbers changed. |
 | `game.map_flag_changed` |  | `{map_id: number, flag_id: number, previous: boolean, value: boolean, frame: number}` | A map's flag was set or cleared. |
+| `game.item_given` |  | `{item: string, count: number, source: string, frame: number}` | Items were given: by a town's program, a quest's step or a script. |
+| `game.item_removed` |  | `{item: string, count: number, source: string, frame: number}` | Items were taken: by a town's program, a quest's step or a script. |
+| `game.shop.closed` |  | `{shop: string, keeper: string, frame: number}` | The player left a shop. |
 
 ## Attached scripts' handlers
 

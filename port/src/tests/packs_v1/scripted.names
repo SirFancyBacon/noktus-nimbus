@@ -109,7 +109,9 @@ event game.fishing.caught
 event game.fishing.lost
 event game.georama.part_obtained
 event game.georama.piece_placed
+event game.item_given
 event game.item_picked_up
+event game.item_removed
 event game.item_used
 event game.map_flag_changed
 event game.npc.talk
@@ -126,6 +128,7 @@ event game.save.written
 event game.scene.entered
 event game.scene.left
 event game.session.new_game
+event game.shop.closed
 event game.story_flag_changed
 event game.story_value_changed
 event game.time.day_passed

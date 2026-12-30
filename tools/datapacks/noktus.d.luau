@@ -41,6 +41,9 @@ export type WeaponBrokenEvent = {weapon: string, character: string, cause: strin
 export type StoryFlagChangedEvent = {id: number, previous: boolean, value: boolean, frame: number}
 export type StoryValueChangedEvent = {slot: number, previous: number, value: number, frame: number}
 export type MapFlagChangedEvent = {map_id: number, flag_id: number, previous: boolean, value: boolean, frame: number}
+export type ItemGivenEvent = {item: string, count: number, source: string, frame: number}
+export type ItemRemovedEvent = {item: string, count: number, source: string, frame: number}
+export type ShopClosedEvent = {shop: string, keeper: string, frame: number}
 
 -- What a script's handler on a hook sees (game.hooks.add); the outputs it may change are among them.
 export type CombatMonsterDamageFields = {character: string, weapon: string, element: string, species: string, hp: number, max_hp: number, damage: number}

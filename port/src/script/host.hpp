@@ -65,6 +65,9 @@ enum class Event : std::uint8_t {
     StoryFlagChanged,   /**< game.story_flag_changed: a story (game) flag set or cleared. */
     StoryValueChanged,  /**< game.story_value_changed: one of the game's 32 numbers changed. */
     MapFlagChanged,     /**< game.map_flag_changed: a map's flag set or cleared. */
+    ItemGiven,          /**< game.item_given: items given by a town's program, a quest's step or a script. */
+    ItemRemoved,        /**< game.item_removed: items taken by a town's program, a quest's step or a script. */
+    ShopClosed,         /**< game.shop.closed: the player left a shop. */
     Count,
 };
 

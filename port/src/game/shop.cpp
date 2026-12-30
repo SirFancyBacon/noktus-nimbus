@@ -767,7 +767,7 @@ int CommonShopLoop() {
     // A custom shop's prices were laid over retail's for this visit, and a shop's own came from its stock.
     if (done != 0) {
         CustomShopEnd();
-        dc::shop::EndVisit();
+        dc::shop::CloseVisit();
     }
 
     return done;

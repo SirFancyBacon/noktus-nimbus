@@ -52,6 +52,20 @@ void PostStoryFlagChanged(int id, bool previous, bool value);
 void PostStoryValueChanged(int id, int previous, int value);
 /** game.map_flag_changed: the map (0 to 79), the flag's number, before and now, as world.map_flag_get sees them. */
 void PostMapFlagChanged(int map, int id, bool previous, bool value);
+/** game.item_given / game.item_removed: the item (its number), how many, and who: town_event, quest or script. */
+void PostItemGiven(int item, int count, std::string_view source);
+void PostItemRemoved(int item, int count, std::string_view source);
+/** While one is alive, a script's items.give or items.remove runs: the game's own give and take post nothing, the call posts once. */
+class ItemCallScope {
+public:
+    ItemCallScope();
+    ~ItemCallScope();
+    ItemCallScope(const ItemCallScope &) = delete;
+    ItemCallScope &operator=(const ItemCallScope &) = delete;
+};
+bool InItemCall();
+/** game.shop.closed: the shop left (its ID) and its keeper's ID (empty for none). */
+void PostShopClosed(std::string_view shop, std::string_view keeper);
 /** game.time.period_changed: the map (MapNo: a town, or a sub-map whose clock runs) and its time of day before and now, as EdGetTime
     gives it. */
 void PostPeriodChanged(int map, int previous, int period);

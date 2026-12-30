@@ -23,6 +23,7 @@
 #include "platform/native_config.hpp"
 #include "platform/paths.hpp"
 #include "quest/documents.hpp"
+#include "script/bridges.hpp"
 #include "shop.hpp"
 #include "shop/hooks.hpp"
 #include "tags/tags.hpp"
@@ -500,6 +501,14 @@ int VisitItemPrice(int item, bool sell, int game_price) {
 
 void EndVisit() {
     g_visit.reset();
+}
+
+void CloseVisit() {
+    // Scripts hear the player leave (game.shop.closed); a visit begun again after a deal isn't a close.
+    if (g_visit && script::Listens(script::Event::ShopClosed)) {
+        script::PostShopClosed(g_visit->shop, g_visit->keeper);
+    }
+    EndVisit();
 }
 
 bool ExportStock(const std::filesystem::path &directory) {

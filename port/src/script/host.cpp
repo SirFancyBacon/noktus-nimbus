@@ -85,6 +85,9 @@ constexpr std::array<EventInfo, static_cast<std::size_t>(Event::Count)> kEvents 
      {.name = "game.story_flag_changed", .summary = "A story flag (the game's) was set or cleared.", .payload = "{id: number, previous: boolean, value: boolean, frame: number}"},
      {.name = "game.story_value_changed", .summary = "One of the game's 32 numbers changed.", .payload = "{slot: number, previous: number, value: number, frame: number}"},
      {.name = "game.map_flag_changed", .summary = "A map's flag was set or cleared.", .payload = "{map_id: number, flag_id: number, previous: boolean, value: boolean, frame: number}"},
+     {.name = "game.item_given", .summary = "Items were given: by a town's program, a quest's step or a script.", .payload = "{item: string, count: number, source: string, frame: number}"},
+     {.name = "game.item_removed", .summary = "Items were taken: by a town's program, a quest's step or a script.", .payload = "{item: string, count: number, source: string, frame: number}"},
+     {.name = "game.shop.closed", .summary = "The player left a shop.", .payload = "{shop: string, keeper: string, frame: number}"},
      }
 };
 

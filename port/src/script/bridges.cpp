@@ -340,6 +340,9 @@ void Bridge(Host &host, Event event, bool listened) {
         case Event::StoryFlagChanged:
         case Event::StoryValueChanged:
         case Event::MapFlagChanged:
+        case Event::ItemGiven:
+        case Event::ItemRemoved:
+        case Event::ShopClosed:
         case Event::Count:
             break;
     }
@@ -496,6 +499,52 @@ void PostMapFlagChanged(int map, int id, bool previous, bool value) {
                                         {.name = "flag_id",  .value = std::int64_t{id} },
                                         {.name = "previous", .value = previous         },
                                         {.name = "value",    .value = value            },
+        });
+    });
+}
+
+namespace {
+// Inside a script's items.give or items.remove (ItemCallScope): the game's give and take it calls don't post, the call does, once.
+int g_item_call = 0;
+} // namespace
+
+ItemCallScope::ItemCallScope() {
+    g_item_call++;
+}
+
+ItemCallScope::~ItemCallScope() {
+    g_item_call--;
+}
+
+bool InItemCall() {
+    return g_item_call > 0;
+}
+
+void PostItemGiven(int item, int count, std::string_view source) {
+    Guarded(Event::ItemGiven, [&] {
+        Post(Event::ItemGiven, {
+                                   {.name = "item",   .value = ItemId(item)       },
+                                   {.name = "count",  .value = std::int64_t{count}},
+                                   {.name = "source", .value = std::string(source)},
+        });
+    });
+}
+
+void PostItemRemoved(int item, int count, std::string_view source) {
+    Guarded(Event::ItemRemoved, [&] {
+        Post(Event::ItemRemoved, {
+                                     {.name = "item",   .value = ItemId(item)       },
+                                     {.name = "count",  .value = std::int64_t{count}},
+                                     {.name = "source", .value = std::string(source)},
+        });
+    });
+}
+
+void PostShopClosed(std::string_view shop, std::string_view keeper) {
+    Guarded(Event::ShopClosed, [&] {
+        Post(Event::ShopClosed, {
+                                    {.name = "shop",   .value = std::string(shop)                                    },
+                                    {.name = "keeper", .value = keeper.empty() ? std::string("none") : std::string(keeper)},
         });
     });
 }

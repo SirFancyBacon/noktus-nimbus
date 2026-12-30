@@ -33,6 +33,7 @@
 #include "platform/input.hpp"
 #include "quest/framework.hpp"
 #include "script/api.hpp"
+#include "script/bridges.hpp"
 #include "shop/stock.hpp"
 #include "ui/notices.hpp"
 #include "ui/script_hud.hpp"
@@ -238,8 +239,14 @@ int ItemsGive(lua_State *thread) {
     lua_createtable(thread, 0, 3);
     // One at a time, as a pickup gives them, until the bag has no room.
     int added = 0;
-    while (added < *count && Game().GiveItem(item->number)) {
-        added++;
+    {
+        const script::ItemCallScope scope;
+        while (added < *count && Game().GiveItem(item->number)) {
+            added++;
+        }
+    }
+    if (added > 0 && script::Listens(script::Event::ItemGiven)) {
+        script::PostItemGiven(item->number, added, "script");
     }
     SetString(thread, "id", item->id);
     SetNumber(thread, "requested", *count);
@@ -256,8 +263,14 @@ int ItemsRemove(lua_State *thread) {
     }
     lua_createtable(thread, 0, 4);
     int removed = 0;
-    while (removed < *count && Game().TakeItem(item->number)) {
-        removed++;
+    {
+        const script::ItemCallScope scope;
+        while (removed < *count && Game().TakeItem(item->number)) {
+            removed++;
+        }
+    }
+    if (removed > 0 && script::Listens(script::Event::ItemRemoved)) {
+        script::PostItemRemoved(item->number, removed, "script");
     }
     SetString(thread, "id", item->id);
     SetNumber(thread, "requested", *count);

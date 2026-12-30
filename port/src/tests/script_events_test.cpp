@@ -192,8 +192,8 @@ TEST_F(ScriptEvents, EveryHookEventHasItsBridge) {
         {Event::SceneLeft,        [] { return world::MapJumpHook().Active(); }         },
         {Event::PiecePlaced,      [] { return georama::PlaceHook().Active(); }         },
     };
-    // Every event but the runtime's two and the twenty-three the game posts where it does them.
-    ASSERT_EQ(bridged.size(), static_cast<std::size_t>(Event::Count) - 2 - 23);
+    // Every event but the runtime's two and the twenty-six the game posts where it does them.
+    ASSERT_EQ(bridged.size(), static_cast<std::size_t>(Event::Count) - 2 - 26);
     for (const Bridged &each : bridged) {
         ASSERT_FALSE(each.active()) << script::Events()[static_cast<std::size_t>(each.event)].name;
         script::Bridge(host, each.event, true);
@@ -256,6 +256,9 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
         show("game.story_flag_changed", {"id", "previous", "value"})
         show("game.story_value_changed", {"slot", "previous", "value"})
         show("game.map_flag_changed", {"map_id", "flag_id", "previous", "value"})
+        show("game.item_given", {"item", "count", "source"})
+        show("game.item_removed", {"item", "count", "source"})
+        show("game.shop.closed", {"shop", "keeper"})
         show("game.session.new_game", {"frame"})
         show("game.quest.stage_changed", {"id", "stage", "previous"})
         show("quests.started", {"id", "stage", "previous"})
@@ -283,6 +286,9 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
     script::PostStoryFlagChanged(120, false, true);
     script::PostStoryValueChanged(3, 0, 7);
     script::PostMapFlagChanged(1, 4, true, false);
+    script::PostItemGiven(game::ITEM_BREAD, 3, "script");
+    script::PostItemRemoved(game::ITEM_BREAD, 1, "quest");
+    script::PostShopClosed("vanilla:gaffer", "vanilla:keeper/gaffer");
     script::PostSaveLoaded(3, false, 2);
     script::PostNewGame();
     script::PostQuestStage("test:hunt", "hunting", "start", "start");
@@ -312,6 +318,9 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
                            "game.story_flag_changed 120 false true",
                            "game.story_value_changed 3 0 7",
                            "game.map_flag_changed 1 4 true false",
+                           "game.item_given none 3 script",
+                           "game.item_removed none 1 quest",
+                           "game.shop.closed vanilla:gaffer vanilla:keeper/gaffer",
                            "game.save.loaded 3 false 2",
                            "game.session.new_game 0",
                            "game.quest.stage_changed test:hunt hunting start",
@@ -422,6 +431,9 @@ TEST(ScriptGameEvents, EveryPayloadIsItsDeclaration) {
     script::PostStoryFlagChanged(120, false, true);
     script::PostStoryValueChanged(3, 0, 7);
     script::PostMapFlagChanged(1, 4, true, false);
+    script::PostItemGiven(game::ITEM_BREAD, 2, "quest");
+    script::PostItemRemoved(game::ITEM_BREAD, 1, "town_event");
+    script::PostShopClosed("vanilla:gaffer", "");
     script::Deliver();
     script::Stop();
 

@@ -45,6 +45,7 @@
 #include "save/characters.hpp"
 #include "save/save_slots.hpp"
 #include "savedata.hpp"
+#include "script/bridges.hpp"
 #include "snd.hpp"
 #include "stockitem.hpp"
 #include "text/gametext.hpp"
@@ -181,6 +182,15 @@ public:
     }
 
     bool GiveItem(int item) override {
+        const bool given = Give(item);
+        // A quest's step or the Mayor's supplies; a script's call posts its own.
+        if (given && !script::InItemCall() && script::Listens(script::Event::ItemGiven)) {
+            script::PostItemGiven(item, 1, "quest");
+        }
+        return given;
+    }
+
+    bool Give(int item) {
         CDngStatusData *status = Status();
         if (status == nullptr) {
             return false;
@@ -208,7 +218,11 @@ public:
 
     bool TakeItem(int item) override {
         CDngStatusData *status = Status();
-        return status != nullptr && InPack(item) && status->LostItem(item) >= 0;
+        const bool      taken = status != nullptr && InPack(item) && status->LostItem(item) >= 0;
+        if (taken && !script::InItemCall() && script::Listens(script::Event::ItemRemoved)) {
+            script::PostItemRemoved(item, 1, "quest");
+        }
+        return taken;
     }
 
     [[nodiscard]] int Money() const override {

@@ -98,7 +98,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
   (`game.dungeon.floor_reached`), a knock-out (`game.player.knocked_out`) and a building gone into and left
   (`game.world.interior_entered`, `interior_left`), a Revival Powder bringing a character back (`game.player.revived`) and a
   weapon breaking (`game.weapon.broken`), and the story's flags and numbers and a map's flags changing
-  (`game.story_flag_changed`, `story_value_changed`, `map_flag_changed`). docs/SCRIPTING.md.
+  (`game.story_flag_changed`, `story_value_changed`, `map_flag_changed`), items given and taken by a town, a quest or a script
+  (`game.item_given`, `item_removed`) and a shop left (`game.shop.closed`). docs/SCRIPTING.md.
 - Mods: a script can stop the player setting a part down in the Georama, or hear it set down (`vanilla:georama.place`), and a
   pack's rule or script can keep a part off places the game would allow, the cursor showing it can't stand there
   (`vanilla:georama.part_allowed`). docs/HOOKS.md.
