@@ -335,6 +335,15 @@ and 100 percent.
 | 7 dungeon floor label sheets (+ `floorNN_text.png`) | `floor00`..`floor06` | `strings/floors.json` |
 | 5 boss names | `boss_1`, `boss_3`, `boss_4`, `boss_6`, `boss_7` | `strings/bosses.json` |
 
+**The bosses' names** are no longer drawn from these pictures, the disc's or the tool's: as a boss's event shows its caption, the port letters
+it on the UI framework (`ui/boss_caption.cpp`, the scene `game:boss_caption`) in the bosses' name font (Chronicle Boss, Cinzel's weight 500),
+the smaller line above the name in the disc's card's place, each line narrowed to fit, over a soft shadow at Boss Name Shadow's strength.
+The seven captions are `boss.caption.<1-7>.top` (none for King's Curse and the Dark Genie, a name alone) and `.name` in the language's JSON,
+shipped for every language as the disc's pictures letter them (Master Utan's and Minotaur Joe's are in their models' files,
+`gedit/s96/chara/e111*.chr` and `gedit/s90/chara/e405*.chr`, one a language, not in `boss*.pak`, so the tool's strings have no row for
+them). Their shadow follows Boss Name Shadow at once. The disc's picture is drawn only where the font can't be, or where a script draws the
+card scaled, cut, tinted or turned.
+
 ## Limits, and what happens when they are passed
 
 A text that does not fit is left as the disc has it, and the port says so once on stderr (`localize: ...`):

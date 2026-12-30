@@ -1656,7 +1656,7 @@ UI_DEFS = {
                 "type": "object",
                 "properties": {
                     "type": {"enum": ["control", "panel", "color_rect", "label", "texture_rect", "tile_map", "nine_patch", "button", "plate_button", "progress_bar", "item_list",
-                                      "vbox", "hbox", "margin", "center", "panel_container", "grid", "scroll", "stone_banner", "caption_title", "divider", "menu_hand",
+                                      "vbox", "hbox", "margin", "center", "panel_container", "grid", "scroll", "stone_banner", "caption_title", "caption_line", "divider", "menu_hand",
                                       "sprite_number", "game_draw", "scene"]},
                     "name": {"description": "Its name, for a path to it (\"board/choices/take\").", "type": "string"},
                     "children": {"type": "array", "items": {"$ref": "#/$defs/ui_node"}},
@@ -1719,14 +1719,18 @@ UI_DEFS = {
                     "title_scale": {"description": "A stone banner's title's size.", "type": "number", "exclusiveMinimum": 0},
                     "letters": _numbers(4, "A caption title's letters' span of its painted picture, left, top, right, bottom, which its text is stretched over."),
                     "space": {"description": "A caption title's space between letters.", "type": "number"},
+                    "font": {"description": "A caption line's font.", "enum": ["thin", "normal", "bold", "status", "title", "boss"]},
+                    "cap": {"description": "A caption line's capitals' height, in logical pixels, from its top.", "type": "number", "exclusiveMinimum": 0},
+                    "squeeze": {"description": "A caption line's width as a share of its font's own, narrowed further into its width where wider still.", "type": "number", "exclusiveMinimum": 0},
+                    "shadow": {"description": "A caption line's soft drop shadow's strength, 0 (none) to 1.", "type": "number", "minimum": 0, "maximum": 1},
                     "hand_offset": _numbers(2, "Where the hand stands from the focused control's top left."),
                     "disabled": {"type": "boolean"},
                     "on_pressed": {"$ref": "#/$defs/ui_actions"},
                     "bind": {"description": "Properties kept to values the screen showing it publishes, by name (Builder::BindOne): visible, position, rect, width, fill (a share, 0 to 1, of the width the document gives it), alpha, "
                                             "modulate, draw (the game's own drawing at its place); region, picture, frame, rows, flip_h, flip_v, fade (how much shows along its top edge and its bottom one, 0 to 1), angle and pivot (of one with a turn) on a texture_rect; tiles on a tile_map (which tile stands in each cell, the screen's to say); number, picture, frame, rows "
-                                            "on a sprite_number; picture on a nine_patch; value and max on a progress_bar; color on a color_rect, left and right (its sides' colours) on one with a shade; text on a label or a caption title; text and brightness on a plate button or stone banner, lit on a plate button. One with no value keeps what the document gives it.",
+                                            "on a sprite_number; picture on a nine_patch; value and max on a progress_bar; color on a color_rect, left and right (its sides' colours) on one with a shade; text on a label or a caption title; text and shadow on a caption line; text and brightness on a plate button or stone banner, lit on a plate button. One with no value keeps what the document gives it.",
                              "type": "object",
-                             "propertyNames": {"enum": ["visible", "position", "rect", "width", "fill", "alpha", "modulate", "draw", "region", "picture", "frame", "rows", "flip_h", "flip_v", "fade", "angle", "pivot", "tiles", "number", "value", "max", "color", "left", "right", "text", "brightness", "lit"]},
+                             "propertyNames": {"enum": ["visible", "position", "rect", "width", "fill", "alpha", "modulate", "draw", "region", "picture", "frame", "rows", "flip_h", "flip_v", "fade", "angle", "pivot", "tiles", "number", "value", "max", "color", "left", "right", "text", "brightness", "lit", "shadow"]},
                              "additionalProperties": {"type": "string", "minLength": 1}},
                     "repeat": {"description": "Built max times, the i-th step times i from the first, its values under <over>.<i>.; as many shown as the value over says "
                                               "(Builder::Repeat).",

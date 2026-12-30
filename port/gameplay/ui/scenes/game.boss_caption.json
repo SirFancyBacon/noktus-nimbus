@@ -1,0 +1,17 @@
+{
+  "schema_version": 2,
+  "kind": "ui_scene",
+  "id": "game:boss_caption",
+  "root": {
+    "type": "control", "name": "boss_caption", "position": [192, 320], "size": [256, 128],
+    "bind": { "position": "place", "alpha": "alpha" },
+    "children": [
+      { "type": "caption_line", "name": "top", "font": "boss", "cap": 19, "squeeze": 0.85, "position": [10, 31], "size": [236, 19],
+        "bind": { "text": "top", "shadow": "shadow", "visible": "has_top" } },
+      { "type": "caption_line", "name": "name", "font": "boss", "cap": 38, "squeeze": 0.85, "position": [10, 59], "size": [236, 38],
+        "bind": { "text": "name", "shadow": "shadow", "visible": "has_top" } },
+      { "type": "caption_line", "name": "alone", "font": "boss", "cap": 41, "squeeze": 0.85, "position": [10, 47], "size": [236, 41],
+        "bind": { "text": "name", "shadow": "shadow", "visible": "alone" } }
+    ]
+  }
+}

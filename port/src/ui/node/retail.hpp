@@ -337,4 +337,26 @@ protected:
     void Draw(Canvas &canvas, const Color &modulate) const override;
 };
 
+/**
+ * One line of the caption lettering (caption::DrawLine): its text in a font (FontWeight's slots), its capitals cap logical pixels tall
+ * from its top, centred across its width, narrowed to squeeze of the font's own width and further into its width where it's wider
+ * still, as retail's painted captions fit a name to their card; in its colour, over a soft drop shadow of a strength (0 none to 1).
+ * It fades by its alpha, as retail's sprites do.
+ */
+class CaptionLine final : public Control {
+public:
+    CaptionLine() { mouse_filter = MouseFilter::Ignore; }
+    std::string_view ThemeType() const override { return "CaptionLine"; }
+
+    std::string text;
+    FontWeight  weight = FontWeight::Normal;
+    float       cap = 20.0f;
+    float       squeeze = 1.0f;
+    Color       color{};
+    float       shadow = 0.0f;
+
+protected:
+    void Draw(Canvas &canvas, const Color &modulate) const override;
+};
+
 } // namespace dc::ui::node

@@ -36,6 +36,7 @@
 #include "texture.hpp"
 #include "title/title_menu.hpp"
 #include "ui/area_card.hpp"
+#include "ui/boss_caption.hpp"
 #include "ui/framework.hpp"
 #include "ui/georama_requests.hpp"
 #include "ui/node/render_canvas.hpp"
@@ -1145,6 +1146,9 @@ std::vector<std::pair<std::string, std::string>> OptionStrings() {
         out.push_back(std::move(entry));
     }
     for (auto &entry : ui::area_card::Strings()) {
+        out.push_back(std::move(entry));
+    }
+    for (auto &entry : ui::boss_caption::Strings()) {
         out.push_back(std::move(entry));
     }
     for (auto &entry : BattleMenuStrings()) {

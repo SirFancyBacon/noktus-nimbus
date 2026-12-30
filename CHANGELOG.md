@@ -122,6 +122,7 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
   given by the money circle or a quest (`vanilla:economy.gain`), and money it takes: a purchase or deal, the escape fee, a thief's
   hit, the money circle, defeat, a quest (`vanilla:economy.spend`). docs/HOOKS.md.
 - Mods: a pack's rule or script can allow or refuse each of a weapon's build-ups (`vanilla:weapon.can_build_up`). docs/HOOKS.md.
+- Mods: a scene document can letter one line fitted to its room (`caption_line`, docs/UI_FRAMEWORK.md).
 - Mods: a scene document can letter its text in the bosses' name font, Cinzel's weight 500 (`"boss"` among its fonts).
   docs/UI_FRAMEWORK.md.
 - Mods: a script can keep a seed for the next random floor built, which builds it once (`game.dungeons.set_seed`). docs/SCRIPTING.md.
@@ -177,6 +178,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Changed
 
+- The bosses' names, as each fight begins, are lettered sharp at any screen size in the bosses' name font (Cinzel's weight 500), in
+  place of the disc's pictures, in every language, their shadow still Boss Name Shadow's.
 - The weapon menu's build-up page no longer draws random numbers as it shows a weapon's build-ups; what it shows is unchanged.
 - The game reacts to the pad, the keyboard and the mouse a tick sooner (about 16 ms at the default 60 ticks a second): it reads
   them right after they are polled, where the PS2 read them a tick late.

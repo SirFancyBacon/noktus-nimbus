@@ -81,8 +81,10 @@
 #include "snd.hpp"
 #include "spritetable.hpp"
 #include "sysmes.hpp"
+#include "text/caption_text.hpp"
 #include "textureanime.hpp"
 #include "town/hooks.hpp"
+#include "ui/boss_caption.hpp"
 #include "ui/framework/widgets.hpp"
 #include "visualvu1.hpp"
 #include "world/hooks.hpp"
@@ -6803,9 +6805,23 @@ int _CHECK_FADE(RS_STACKDATA *stack, int argument_count) {
     return 1;
 }
 
+namespace {
+
+// Port: a boss's name caption a script drew with _DRAW_SPRITE (boss_1 to boss_7), lettered on the UI framework in its place
+// (ui/boss_caption.hpp) for as long as the sprite table holds what's drawn: until the next _INIT_SPRITE.
+struct BossCard {
+    int boss = 0;
+    int x = 0;
+    int y = 0;
+};
+std::optional<BossCard> g_boss_card;
+
+} // namespace
+
 int _INIT_SPRITE(RS_STACKDATA *stack, int argument_count) {
     SpriteTable.ClearPointer();
     SpriteTableBack.ClearPointer();
+    g_boss_card.reset();
     return 1;
 }
 
@@ -6822,6 +6838,12 @@ int _DRAW_SPRITE(RS_STACKDATA *stack, int argument_count) {
 
     if (texture == nullptr) {
         return 0;
+    }
+
+    // Port: a boss's caption is lettered in its place (ui/boss_caption.hpp), where the font is there to letter it.
+    if (const int boss = ui::boss_caption::BossOfPicture(name); boss > 0 && text::caption::BossReady()) {
+        g_boss_card = BossCard{.boss = boss, .x = x, .y = y};
+        return 1;
     }
 
     SpriteTable.AddTable(x, y, reinterpret_cast<sceGsTex0 *>(&texture->tex0), &source, 0, 0);
@@ -8749,6 +8771,7 @@ int EdInitEventParamSimple() {
 
     SpriteTable.Initialize(sprite_table.data(), sprite_table.size(), 4);
     SpriteTable.ClearPointer();
+    g_boss_card.reset();
     SpriteTableBack.Initialize(sprite_table.data(), sprite_table.size(), 4);
     SpriteTableBack.ClearPointer();
 
@@ -9545,6 +9568,17 @@ int EdEventSpriteDraw() {
             sprite->x += sprite->move_x;
             sprite->y += sprite->move_y;
 
+            // Port: a boss's caption (the Gallery of Time's Dark Genie places its own with _SP_SET_TEX, fading it in) is lettered in its
+            // place, at the sprite's own alpha (ui/boss_caption.hpp); one scaled, cut, tinted or turned stays the disc's picture.
+            const bool plain_card = screen.width == 256 && screen.height == 128 && texel.x == 0 && texel.y == 0 && texel.width == 256 &&
+                                    texel.height == 128 && sprite->rotated == 0 && static_cast<u_char>(sprite->red) == 0x80 &&
+                                    static_cast<u_char>(sprite->green) == 0x80 && static_cast<u_char>(sprite->blue) == 0x80;
+            if (const int boss = ui::boss_caption::BossOfPicture(sprite->texture.name);
+                boss > 0 && plain_card &&
+                ui::boss_caption::Draw(boss, static_cast<float>(screen.x), static_cast<float>(screen.y), static_cast<u_char>(sprite->alpha))) {
+                continue;
+            }
+
             static ui::node::GameScreen event_picture("game:event_picture");
             SetEventPicture(event_picture.Values(), *sprite, screen, texel, holds_frame_picture);
             DrawGameScreen(event_picture);
@@ -9553,6 +9587,9 @@ int EdEventSpriteDraw() {
 
     TexManager.ReloadTexture(GetVif1Packet(), 45);
     SpriteTable.DrawTable(true);
+    if (g_boss_card) {
+        ui::boss_caption::Draw(g_boss_card->boss, static_cast<float>(g_boss_card->x), static_cast<float>(g_boss_card->y), 0x80);
+    }
     return 1;
 }
 

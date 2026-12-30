@@ -300,6 +300,43 @@ void MenuHand::Draw(Canvas &canvas, const Color &modulate) const {
     cursor.Draw(canvas, alpha);
 }
 
+void CaptionLine::Draw(Canvas &canvas, const Color &modulate) const {
+    const float fade = static_cast<float>(GameAlpha(modulate)) / 128.0f;
+    if (text.empty() || fade <= 0.0f || cap <= 0.0f) {
+        return;
+    }
+    const Rect2 &rect = GetRect();
+    namespace caption = ::dc::text::caption;
+    caption::LineStyle style;
+    style.edge_width = 0.0f;
+    style.thin = weight == FontWeight::Thin && caption::ThinReady();
+    style.status_font = weight == FontWeight::Status && caption::StatusReady();
+    style.title_font = weight == FontWeight::Title && caption::TitleReady();
+    style.boss_font = weight == FontWeight::Boss && caption::BossReady();
+    style.weight = weight == FontWeight::Bold ? 1.1f : 0.0f;
+    const auto byte = [](float channel) { return static_cast<unsigned char>(std::clamp(std::lround(channel * 255.0f), 0L, 255L)); };
+    style.fill[0] = byte(color.r * modulate.r);
+    style.fill[1] = byte(color.g * modulate.g);
+    style.fill[2] = byte(color.b * modulate.b);
+    const float center = rect.x + rect.w / 2.0f;
+    detail::TextOn(canvas, [&] {
+        // The shadow: the letters in black, softened, a little down and to the right, under them.
+        if (shadow > 0.0f) {
+            caption::LineStyle under = style;
+            std::ranges::fill(under.fill, 0);
+            std::ranges::fill(under.glow, 0);
+            under.glow_width = cap * 0.08f;
+            under.glow_amount = 1.0f;
+            under.dx = cap * 0.06f;
+            under.dy = cap * 0.06f;
+            under.alpha = fade * std::clamp(shadow, 0.0f, 1.0f);
+            caption::DrawLine(text, center, rect.y, cap, squeeze, rect.w, under, 1.0f, 1.0f, nullptr);
+        }
+        style.alpha = fade;
+        caption::DrawLine(text, center, rect.y, cap, squeeze, rect.w, style, 1.0f, 1.0f, nullptr);
+    });
+}
+
 void CaptionTitle::Draw(Canvas &canvas, const Color &modulate) const {
     const Rect2 &rect = GetRect();
     bool drawn = false;

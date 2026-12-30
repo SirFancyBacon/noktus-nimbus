@@ -605,6 +605,7 @@ struct Builder {
             {"scroll", [] { return std::make_unique<ScrollContainer>(); }},
             {"stone_banner", [] { return std::make_unique<StoneBanner>(); }},
             {"caption_title", [] { return std::make_unique<CaptionTitle>(); }},
+            {"caption_line", [] { return std::make_unique<CaptionLine>(); }},
             {"divider", [] { return std::make_unique<RetailDivider>(); }},
             {"menu_hand", [] { return std::make_unique<MenuHand>(); }},
             {"sprite_number", [] { return std::make_unique<SpriteNumber>(); }},
@@ -889,6 +890,33 @@ struct Builder {
                     Fail(where + ".shade.diagonal", "is a picture's shade's: a fill has no triangles to choose");
                 }
                 fill->shade = ShadeAt(*shade, where + ".shade");
+            }
+        } else if (auto *line = dynamic_cast<CaptionLine *>(&control)) {
+            BindText(control, node, where, [line](std::string text) { line->text = std::move(text); });
+            line->cap = Number(Member(node, "cap", where), where + ".cap");
+            if (line->cap <= 0.0f) {
+                Fail(where + ".cap", "is the capitals' height, more than 0");
+            }
+            if (const Json *squeeze = Optional(node, "squeeze")) {
+                line->squeeze = Number(*squeeze, where + ".squeeze");
+                if (line->squeeze <= 0.0f) {
+                    Fail(where + ".squeeze", "is a share of the font's width, more than 0");
+                }
+            }
+            if (const Json *color = Optional(node, "color")) {
+                line->color = ColorAt(*color, where + ".color");
+            }
+            if (const Json *shadow = Optional(node, "shadow")) {
+                line->shadow = Number(*shadow, where + ".shadow");
+            }
+            if (const Json *font = Optional(node, "font")) {
+                line->weight = Named<FontWeight>(*font, where + ".font",
+                                                 {{"thin", FontWeight::Thin},
+                                                  {"normal", FontWeight::Normal},
+                                                  {"bold", FontWeight::Bold},
+                                                  {"status", FontWeight::Status},
+                                                  {"title", FontWeight::Title},
+                                                  {"boss", FontWeight::Boss}});
             }
         } else if (auto *title = dynamic_cast<CaptionTitle *>(&control)) {
             BindText(control, node, where, [title](std::string text) { title->text = std::move(text); });
@@ -1250,6 +1278,10 @@ struct Builder {
             Keep<std::string>(name, banner->title, [banner](const std::string &text) { banner->title = text; });
         } else if (banner != nullptr && property == "brightness") {
             Keep<double>(name, static_cast<double>(banner->brightness) / 128.0, [banner](double level) { banner->brightness = BrightnessOf(level); });
+        } else if (auto *line = dynamic_cast<CaptionLine *>(c); line != nullptr && property == "text") {
+            Keep<std::string>(name, line->text, [line](const std::string &text) { line->text = text; });
+        } else if (line != nullptr && property == "shadow") {
+            Keep<double>(name, static_cast<double>(line->shadow), [line](double strength) { line->shadow = static_cast<float>(strength); });
         } else if (auto *title = dynamic_cast<CaptionTitle *>(c); title != nullptr && property == "text") {
             Keep<std::string>(name, title->text, [title](const std::string &text) { title->text = text; });
         } else if (auto *fill = dynamic_cast<ColorRect *>(c); fill != nullptr && property == "color") {
@@ -1299,7 +1331,7 @@ struct Builder {
              "disabled",      "on_pressed",  "args",     "bind",     "repeat",       "scene",    "values",   "digits",
              "overlap",       "rows",        "call",      "flip",         "number",   "frame",
              "frame_step",    "shade",       "box",      "thin",     "brightness",   "lit",      "title_color", "title_scale",
-             "letters",       "space",       "turn",     "sheet_columns", "cell"},
+             "letters",       "space",       "turn",     "sheet_columns", "cell",     "font",         "cap",      "squeeze",  "shadow"},
             where + ".");
         std::unique_ptr<Control> control = type == "scene" ? Part(node, where) : Make(type, where);
         if (const Json *name = Optional(node, "name")) {
