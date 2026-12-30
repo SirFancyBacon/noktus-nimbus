@@ -4089,9 +4089,11 @@ int BtCheckDamageProc() {
             if ((hit->flags & 0x40000) && roll < 20 && monster != -1) {
                 u16 had = UserStatus->money;
 
-                if (had > 10) {
-                    int drained = had / 5;
+                // Port: vanilla:economy.spend may change what the hit takes; the monster holds what was taken, and a hit left taking
+                // nothing (only a handler can) is no theft.
+                const int drained = had > 10 ? economy::AskSpend(had / 5, economy::MoneySource::Stolen, had) : 0;
 
+                if (had > 10 && drained > 0) {
                     economy::SetMoney(UserStatus, UserStatus->money - drained, economy::MoneySource::Stolen);
                     SndSePlay(SE_ITEM_GET, -1, 0);
                     NowMonstorUnit->monster[monster].stolen_money += drained;
@@ -5539,6 +5541,8 @@ int Run_TrapCircle(MAP_TRAP_CIRCLE *trap) {
             had_copy = static_cast<int>(had_copy - 0.2f * had_copy);
 
             had_copy = std::max(had_copy, 0);
+            // Port: vanilla:economy.spend may change what the circle takes.
+            had_copy = had - economy::AskSpend(had - had_copy, economy::MoneySource::TrapCircle, had);
 
             economy::SetMoney(status, had_copy, economy::MoneySource::TrapCircle);
             se = 0xE2;

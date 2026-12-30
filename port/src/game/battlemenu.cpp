@@ -22,6 +22,7 @@
 #include "dataalloc.hpp"
 #include "dataread.hpp"
 #include "dngstatusdata.hpp"
+#include "economy/hooks.hpp"
 #include "economy/wallet.hpp"
 #include "dun/gameloop.hpp"
 #include "eastking.hpp"
@@ -7031,6 +7032,8 @@ int MenuMoveKey() {
                                             auto *status = static_cast<CUserStatus *>(BtlMenuStatusPt);
                                             money = status->money;
                                             half = money >> 1;
+                                            // Port: vanilla:economy.spend may change the fee.
+                                            half = economy::AskSpend(half, economy::MoneySource::EscapeFee, money);
 
                                             if (money - half >= 0xFFFF) {
                                                 economy::SetMoney(status, 0xFFFF, economy::MoneySource::EscapeFee);

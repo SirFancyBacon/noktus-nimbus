@@ -71,6 +71,7 @@ export type DungeonChestFillFields = {dungeon: string, floor: number, side: stri
 export type DungeonFloorGeneratingFields = {dungeon: string, floor: number, seed: number}
 export type DungeonFloorLimitFields = {dungeon: string, floor: number, source: string, limit: string}
 export type EconomyGainFields = {amount: number, source: string}
+export type EconomySpendFields = {amount: number, source: string, held: number}
 export type EnemyDropsFields = {slot: number, species: string, character: string, weapon: string, drop: string, rare_roll: number, attachment_roll: number, attachment_pick_roll: number, money_roll: number, item: string, money: number}
 export type EnemySpawnFields = {dungeon: string, floor: number, side: string, source: string, slot: number, species: string, drawn_species: string, event_flag: number, has_position: boolean, x: number, y: number, z: number, max_hp: number, defense: number, reward_exp: number, reward_money: number, can_cancel: boolean, can_change: boolean, can_move: boolean, remaining: number, cancelled: boolean}
 export type FishingCatchFields = {species: string, size: number, points: number, place: string, bait: string, rod: string, time: string, kept: boolean, cancelled: boolean}

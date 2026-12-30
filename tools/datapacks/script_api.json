@@ -897,7 +897,7 @@
       "alias": "",
       "name": "game.dungeon.defeated",
       "payload": "{dungeon: string, floor: number, money: number, money_left: number, frame: number}",
-      "summary": "Every character was down: the party goes back to town, half its money lost."
+      "summary": "Every character was down: the party goes back to town, half its money lost (less any change by vanilla:economy.spend)."
     },
     {
       "alias": "",

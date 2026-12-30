@@ -167,6 +167,7 @@ hook vanilla:dungeon.chest_fill
 hook vanilla:dungeon.floor_generating
 hook vanilla:dungeon.floor_limit
 hook vanilla:economy.gain
+hook vanilla:economy.spend
 hook vanilla:enemy.drops
 hook vanilla:enemy.spawn
 hook vanilla:fishing.catch

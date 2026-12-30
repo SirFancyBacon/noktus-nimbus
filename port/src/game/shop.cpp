@@ -2270,8 +2270,13 @@ int SellMoneyCheck2() {
 void IncludeBuyItem2() {
     int          buy = BuyMoneyCheck2();
     int          balance = SellMoneyCheck2() - buy;
-    // Port: a deal that comes out ahead gives money, which vanilla:economy.gain may change.
-    balance = economy::AskGain(balance, economy::MoneySource::ShopDeal);
+    // Port: a deal that comes out ahead gives money, which vanilla:economy.gain may change; one that costs takes it, which
+    // vanilla:economy.spend may.
+    if (balance > 0) {
+        balance = economy::AskGain(balance, economy::MoneySource::ShopDeal);
+    } else if (balance < 0) {
+        balance = -economy::AskSpend(-balance, economy::MoneySource::ShopDeal, ShopUserStatusPt->money);
+    }
     CUserStatus *status;
     int          money;
     int          i;
@@ -3720,6 +3725,8 @@ int ItemShopKey2() {
                     ShopSpecialFunc();
                     CUserStatus *status = ShopUserStatusPt;
                     int          money = status->money;
+                    // Port: vanilla:economy.spend may change what the purchase takes (never more than held).
+                    price = economy::AskSpend(price, economy::MoneySource::ShopBuy, money);
 
                     if (money - price >= 0xFFFF) {
                         economy::SetMoney(status, 0xFFFF, economy::MoneySource::ShopBuy);

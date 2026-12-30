@@ -89,7 +89,7 @@ constexpr std::array<EventInfo, static_cast<std::size_t>(Event::Count)> kEvents 
      {.name = "game.item_removed", .summary = "Items were taken: by a town's program, a quest's step or a script.", .payload = "{item: string, count: number, source: string, frame: number}"},
      {.name = "game.shop.closed", .summary = "The player left a shop.", .payload = "{shop: string, keeper: string, frame: number}"},
      {.name = "game.player.thirst_changed", .summary = "The character's water ran low, or ran out.", .payload = "{character: string, water: number, max_water: number, state: string, frame: number}"},
-     {.name = "game.dungeon.defeated", .summary = "Every character was down: the party goes back to town, half its money lost.", .payload = "{dungeon: string, floor: number, money: number, money_left: number, frame: number}"},
+     {.name = "game.dungeon.defeated", .summary = "Every character was down: the party goes back to town, half its money lost (less any change by vanilla:economy.spend).", .payload = "{dungeon: string, floor: number, money: number, money_left: number, frame: number}"},
      {.name = "game.dungeon.event_ended", .summary = "A dungeon's program ended: a floor's start, a clear, a boss's scene.", .payload = "{program: number, dungeon: string, floor: number, frame: number}"},
      {.name = "game.weapon.upgraded", .summary = "A weapon levelled up: in the weapon menu, or by Powerup Powder from the item menu.", .payload = "{weapon: string, character: string, previous_level: number, level: number, how: string, frame: number}"},
      {.name = "game.weapon.synthesized", .summary = "A weapon was turned into a Synthesis Sphere.", .payload = "{weapon: string, character: string, level: number, frame: number}"},

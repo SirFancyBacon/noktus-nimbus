@@ -128,7 +128,7 @@ An editor with luau-lsp checks scripts against the same declarations: tools/data
 | `game.item_removed` |  | `{item: string, count: number, source: string, frame: number}` | Items were taken: by a town's program, a quest's step or a script. |
 | `game.shop.closed` |  | `{shop: string, keeper: string, frame: number}` | The player left a shop. |
 | `game.player.thirst_changed` |  | `{character: string, water: number, max_water: number, state: string, frame: number}` | The character's water ran low, or ran out. |
-| `game.dungeon.defeated` |  | `{dungeon: string, floor: number, money: number, money_left: number, frame: number}` | Every character was down: the party goes back to town, half its money lost. |
+| `game.dungeon.defeated` |  | `{dungeon: string, floor: number, money: number, money_left: number, frame: number}` | Every character was down: the party goes back to town, half its money lost (less any change by vanilla:economy.spend). |
 | `game.dungeon.event_ended` |  | `{program: number, dungeon: string, floor: number, frame: number}` | A dungeon's program ended: a floor's start, a clear, a boss's scene. |
 | `game.weapon.upgraded` |  | `{weapon: string, character: string, previous_level: number, level: number, how: string, frame: number}` | A weapon levelled up: in the weapon menu, or by Powerup Powder from the item menu. |
 | `game.weapon.synthesized` |  | `{weapon: string, character: string, level: number, frame: number}` | A weapon was turned into a Synthesis Sphere. |
@@ -211,6 +211,7 @@ Its decide_ handlers take part in the game's decisions about that thing as a `ga
 | `vanilla:dungeon.floor_generating` | value | yes | `{dungeon: string, floor: number, seed: number}` | `seed` |
 | `vanilla:dungeon.floor_limit` | value | yes | `{dungeon: string, floor: number, source: string, limit: string}` | `limit` |
 | `vanilla:economy.gain` | value | yes | `{amount: number, source: string}` | `amount` |
+| `vanilla:economy.spend` | value | yes | `{amount: number, source: string, held: number}` | `amount` |
 | `vanilla:enemy.drops` | value | yes | `{slot: number, species: string, character: string, weapon: string, drop: string, rare_roll: number, attachment_roll: number, attachment_pick_roll: number, money_roll: number, item: string, money: number}` | `item`, `money` |
 | `vanilla:enemy.spawn` | event | yes | `{dungeon: string, floor: number, side: string, source: string, slot: number, species: string, drawn_species: string, event_flag: number, has_position: boolean, x: number, y: number, z: number, max_hp: number, defense: number, reward_exp: number, reward_money: number, can_cancel: boolean, can_change: boolean, can_move: boolean, remaining: number, cancelled: boolean}` | `defense`, `max_hp`, `reward_exp`, `reward_money`, `species`, `x`, `y`, `z`, `cancelled` |
 | `vanilla:fishing.catch` | event | yes | `{species: string, size: number, points: number, place: string, bait: string, rod: string, time: string, kept: boolean, cancelled: boolean}` | `points`, `size`, `cancelled` |

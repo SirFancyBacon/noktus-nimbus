@@ -7,6 +7,7 @@
 
 #include "btitem.hpp"
 #include "dun/gameloop.hpp"
+#include "economy/hooks.hpp"
 #include "economy/wallet.hpp"
 #include "item/host.hpp"
 #include "itemdata.hpp"
@@ -549,8 +550,10 @@ void CUserStatus::Init() {
 
 void CDngStatusData::SetDead() {
     const int money = this->money;
-    // Through the wallet (game.money.changed): the same bits the game's halving of money_signed stores.
-    economy::SetMoney(this, static_cast<int>(static_cast<u32>(static_cast<u16>(this->money_signed)) >> 1), economy::MoneySource::Defeat);
+    // Through the wallet (game.money.changed): the same bits the game's halving of money_signed stores, less what
+    // vanilla:economy.spend leaves of the loss.
+    const int kept = static_cast<int>(static_cast<u32>(static_cast<u16>(this->money_signed)) >> 1);
+    economy::SetMoney(this, money - economy::AskSpend(money - kept, economy::MoneySource::Defeat, money), economy::MoneySource::Defeat);
     // Port: scripts hear the party sent back, half its money lost (game.dungeon.defeated): the game over, a give-up, a script's.
     if (this == UserStatus && script::Listens(script::Event::DungeonDefeated)) {
         script::PostDungeonDefeated(this->cur_georama, this->cur_floor + 1, money, this->money);

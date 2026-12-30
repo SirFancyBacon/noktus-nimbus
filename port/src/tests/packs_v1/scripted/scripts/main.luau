@@ -45,6 +45,7 @@ local hooks: {[string]: {string}} = {
     ["vanilla:dungeon.floor_generating"] = {"seed"},
     ["vanilla:dungeon.floor_limit"] = {"limit"},
     ["vanilla:economy.gain"] = {"amount"},
+    ["vanilla:economy.spend"] = {"amount"},
     ["vanilla:enemy.drops"] = {"item", "money"},
     ["vanilla:enemy.spawn"] = {"max_hp", "defense", "reward_exp", "reward_money"},
     ["vanilla:fishing.catch"] = {"size", "points"},

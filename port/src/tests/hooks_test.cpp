@@ -92,6 +92,7 @@ protected:
         dungeon::ChestFillHook().Clear();
         dungeon::FloorLimitHook().Clear();
         economy::GainHook().Clear();
+        economy::SpendHook().Clear();
         item::ItemPickupHook().Clear();
         quest::Clear();
         quest::SetGame(nullptr);
@@ -1129,6 +1130,36 @@ TEST_F(HookRules, ARuleChangesMoneyGiven) {
     {
         const economy::ScriptCallScope scope;
         EXPECT_EQ(economy::AskGain(100, economy::MoneySource::Quest), 100) << "a script's own economy.add";
+    }
+}
+
+TEST_F(HookRules, ARuleChangesMoneyTaken) {
+    Write("a", "hooks/a.kind_thieves.json", Rule("a:kind_thieves", {
+                                                                       {"hook",     "vanilla:economy.spend"   },
+                                                                       {"if",       {{"source", "stolen"}}    },
+                                                                       {"multiply", {{"amount", 0}}           }
+    }));
+    Write("a", "hooks/a.dear_fees.json", Rule("a:dear_fees", {
+                                                                 {"hook", "vanilla:economy.spend"      },
+                                                                 {"if",   {{"source", "escape_fee"}}   },
+                                                                 {"add",  {{"amount", 1000}}           }
+    }));
+    Write("a", "hooks/a.refund.json", Rule("a:refund", {
+                                                           {"hook", "vanilla:economy.spend"},
+                                                           {"if",   {{"source", "pickup"}}},
+                                                           {"set",  {{"amount", 1}}       }
+    }));
+    Load({"a"});
+    ASSERT_TRUE(economy::SpendHook().Active());
+    ASSERT_EQ(Problems().size(), 1u) << "a source the hook isn't asked for";
+    EXPECT_EQ(economy::AskSpend(40, economy::MoneySource::Stolen, 200), 0);
+    EXPECT_EQ(economy::AskSpend(100, economy::MoneySource::EscapeFee, 200), 200) << "never more than held";
+    EXPECT_EQ(economy::AskSpend(100, economy::MoneySource::EscapeFee, 5000), 1100);
+    EXPECT_EQ(economy::AskSpend(30, economy::MoneySource::ShopBuy, 200), 30) << "another source";
+    EXPECT_EQ(economy::AskSpend(0, economy::MoneySource::Stolen, 200), 0) << "nothing taken, nothing asked";
+    {
+        const economy::ScriptCallScope scope;
+        EXPECT_EQ(economy::AskSpend(100, economy::MoneySource::Quest, 5000), 100) << "a script's own economy.spend";
     }
 }
 

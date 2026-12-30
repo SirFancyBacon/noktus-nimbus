@@ -489,6 +489,37 @@
     },
     {
       "cancellable": false,
+      "id": "vanilla:economy.spend",
+      "input": {
+        "amount": "number",
+        "held": "number",
+        "source": "money_spent"
+      },
+      "kind": "value",
+      "output": {
+        "amount": "number"
+      },
+      "phase": "simulation",
+      "rules": true,
+      "script": [
+        {
+          "name": "amount",
+          "type": "number"
+        },
+        {
+          "name": "source",
+          "type": "string"
+        },
+        {
+          "name": "held",
+          "type": "number"
+        }
+      ],
+      "since": "1.0.0",
+      "summary": "Money the game is about to take from the party, worked out and not yet taken: the amount (more than 0), what takes it (shop_buy, shop_deal: a deal that costs, escape_fee, stolen: a thief's hit, trap_circle: the circle that takes, defeat: the half lost when sent back, quest) and the money held. Handlers may change the amount, 0 to the money held; it's never cancelled. A script's own game.economy.spend isn't asked."
+    },
+    {
+      "cancellable": false,
       "id": "vanilla:enemy.drops",
       "input": {
         "attachment_pick_roll": "number",

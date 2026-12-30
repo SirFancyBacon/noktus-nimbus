@@ -114,7 +114,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 - Mods: a pack's rule or script can lift a dungeon floor's limit on the party, or give it one of no weapon change or thirst, as the
   floor starts (`vanilla:dungeon.floor_limit`); the floor select warns of it. docs/HOOKS.md.
 - Mods: a pack's rule or script can change money the game gives the party: picked up in a dungeon, paid for a sale or a deal,
-  given by the money circle or a quest (`vanilla:economy.gain`). docs/HOOKS.md.
+  given by the money circle or a quest (`vanilla:economy.gain`), and money it takes: a purchase or deal, the escape fee, a thief's
+  hit, the money circle, defeat, a quest (`vanilla:economy.spend`). docs/HOOKS.md.
 - Mods: scripts keep state in the save: each pack a store of its own (`game.save.get`, `set`, `migrate`), written as the game saves and
   read back as a save loads. docs/SCRIPTING.md, "State in saves".
 - Mods: `DC_PERF_SCRIPTS=1` puts the scripts' time a tick in the log every 300 ticks, its mean and worst, and of it the packs' own

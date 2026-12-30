@@ -237,6 +237,8 @@ public:
         if (status == nullptr || amount < 0 || std::cmp_less(status->money, amount)) {
             return false;
         }
+        // A quest's spend may be changed by vanilla:economy.spend; a script's economy.spend isn't asked.
+        amount = economy::AskSpend(amount, economy::MoneySource::Quest, status->money);
         economy::SetMoney(status, status->money - amount, economy::MoneySource::Quest);
         return true;
     }
