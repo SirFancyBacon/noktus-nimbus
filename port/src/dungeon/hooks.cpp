@@ -4,8 +4,10 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <format>
 #include <limits>
+#include <optional>
 #include <print>
 #include <string>
 #include <string_view>
@@ -238,6 +240,97 @@ std::vector<hooks::FieldAccess<FloorLimitAsk>> FloorLimitFields() {
 
 hooks::Point<FloorLimitAsk> g_floor_limit(FloorLimitDeclared(), FloorLimitFields());
 
+// The most water a tick's drain may take: a full gauge.
+constexpr double kMostDrain = 100.0;
+// The most floors any dungeon has: the Demon Shaft's 100.
+constexpr int kMostAnyFloor = 100;
+
+constexpr std::array<std::string_view, 6> kCharacters = {"toan", "xiao", "goro", "ruby", "ungaga", "osmond"};
+
+hooks::Declaration ThirstDrainDeclared() {
+    return {
+        .id = "vanilla:player.thirst_drain",
+        .kind = hooks::Kind::Value,
+        .input = {{.name = "character", .type = "party_character"},
+                  {.name = "dungeon", .type = "dungeon"},
+                  {.name = "floor", .type = "any_floor"},
+                  {.name = "limit", .type = "floor_limit"},
+                  {.name = "weapon", .type = "item"},
+                  {.name = "drain", .type = "number"}},
+        .output = {{.name = "drain", .type = "number"}},
+        .summary = "The water the active character loses each tick in a dungeon while the gauge isn't empty, after the game's rule (the "
+                   "dungeon's, five times on a thirst floor, less with Quench, more with Thirst): the character, the dungeon, the floor, "
+                   "its limit, the weapon, and the drain, 0 to 100 (the game's least is 0.0024). A per-tick rule kept as a value: asked "
+                   "again only once one of these, the weapon's Quench or Thirst, or the handlers change, so a handler reading other "
+                   "state, or a rule's condition, sees it as it was then.",
+    };
+}
+
+std::vector<hooks::FieldAccess<ThirstDrain>> ThirstDrainFields() {
+    hooks::FieldAccess<ThirstDrain> character{
+        .field = {.name = "character", .type = "party_character"}
+    };
+    character.text = [](const ThirstDrain &ask) {
+        return ask.character >= 0 && ask.character < static_cast<int>(kCharacters.size()) ? std::string(kCharacters[static_cast<std::size_t>(ask.character)]) : std::string();
+    };
+    character.fits = hooks::OneOf(std::vector<std::string_view>(kCharacters.begin(), kCharacters.end()));
+    hooks::FieldAccess<ThirstDrain> dungeon{
+        .field = {.name = "dungeon", .type = "dungeon"}
+    };
+    dungeon.text = [](const ThirstDrain &ask) { return std::string(world::DungeonId(ask.dungeon)); };
+    dungeon.fits = hooks::OneOf(DungeonIds());
+    std::vector<std::string_view> words;
+    for (const LimitWord &each : kLimitWords) {
+        words.push_back(each.word);
+    }
+    hooks::FieldAccess<ThirstDrain> limit{
+        .field = {.name = "limit", .type = "floor_limit"}
+    };
+    limit.text = [](const ThirstDrain &ask) { return LimitText(ask.limit); };
+    limit.fits = hooks::OneOf(words);
+    hooks::FieldAccess<ThirstDrain> weapon{
+        .field = {.name = "weapon", .type = "item"},
+        .tags = tags::Of::Item
+    };
+    weapon.text = [](const ThirstDrain &ask) {
+        const item::Def *def = ask.weapon >= 0 ? item::Find(ask.weapon) : nullptr;
+        return def != nullptr ? def->id : std::string();
+    };
+    weapon.fits = [](const std::string &value) {
+        if (!item::ValidId(value)) {
+            return hooks::Fit::Wrong;
+        }
+        const item::Def *def = item::Find(value);
+        if (def == nullptr) {
+            return hooks::Fit::Unknown;
+        }
+        return def->Has<item::Weapon>() ? hooks::Fit::Fits : hooks::Fit::Wrong;
+    };
+    hooks::FieldAccess<ThirstDrain> drain = hooks::NumberField("drain", &ThirstDrain::drain);
+    drain.set = [](ThirstDrain &ask, double value) {
+        if (std::isfinite(value)) {
+            ask.drain = static_cast<float>(std::clamp(value, 0.0, kMostDrain));
+        }
+    };
+    return {std::move(character), std::move(dungeon), hooks::WholeNumberField("floor", "any_floor", &ThirstDrain::floor, 1, kMostAnyFloor),
+            std::move(limit), std::move(weapon), std::move(drain)};
+}
+
+hooks::Point<ThirstDrain> g_thirst_drain(ThirstDrainDeclared(), ThirstDrainFields());
+
+// The handlers' answer, with what it was asked and the handlers it was asked of.
+struct DrainAsked {
+    ThirstDrain   ask;
+    std::uint64_t signature = 0;
+    float         answer = 0.0f;
+};
+std::optional<DrainAsked> g_drain_asked;
+
+bool SameDrainAsk(const ThirstDrain &a, const ThirstDrain &b) {
+    return a.character == b.character && a.dungeon == b.dungeon && a.floor == b.floor && a.limit == b.limit && a.weapon == b.weapon &&
+           a.drain == b.drain;
+}
+
 } // namespace
 
 hooks::Point<FloorGenerating> &FloorGeneratingHook() {
@@ -289,6 +382,26 @@ int RunFloorLimit(const FloorLimitAsk &ask) {
         return ask.limit;
     }
     return told.limit;
+}
+
+hooks::Point<ThirstDrain> &ThirstDrainHook() {
+    return g_thirst_drain;
+}
+
+float ThirstDrainAnswer(const ThirstDrain &ask) {
+    if (!g_thirst_drain.Active()) {
+        return ask.drain;
+    }
+    const std::uint64_t signature = g_thirst_drain.Signature();
+    if (g_drain_asked && g_drain_asked->signature == signature && SameDrainAsk(g_drain_asked->ask, ask)) {
+        return g_drain_asked->answer;
+    }
+    ThirstDrain told = ask;
+    g_thirst_drain.Run(told);
+    // Only the drain comes back, in range (a handler that wrote nothing leaves the game's).
+    const float answer = std::isfinite(told.drain) ? std::clamp(told.drain, 0.0f, static_cast<float>(kMostDrain)) : ask.drain;
+    g_drain_asked = DrainAsked{.ask = ask, .signature = signature, .answer = answer};
+    return answer;
 }
 
 void RunChestFill(ChestFill &chest) {

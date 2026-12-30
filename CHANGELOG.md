@@ -120,6 +120,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
   given by the money circle or a quest (`vanilla:economy.gain`), and money it takes: a purchase or deal, the escape fee, a thief's
   hit, the money circle, defeat, a quest (`vanilla:economy.spend`). docs/HOOKS.md.
 - Mods: a pack's rule or script can allow or refuse each of a weapon's build-ups (`vanilla:weapon.can_build_up`). docs/HOOKS.md.
+- Mods: a pack's rule or script can change how fast thirst drains in a dungeon (`vanilla:player.thirst_drain`), asked only as the
+  character, the floor or the weapon changes. docs/HOOKS.md.
 - Mods: scripts keep state in the save: each pack a store of its own (`game.save.get`, `set`, `migrate`), written as the game saves and
   read back as a save loads. docs/SCRIPTING.md, "State in saves".
 - Mods: `DC_PERF_SCRIPTS=1` puts the scripts' time a tick in the log every 300 ticks, its mean and worst, and of it the packs' own

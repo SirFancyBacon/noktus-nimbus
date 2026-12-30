@@ -146,6 +146,8 @@ inline void FireEveryHookAndEvent(int species, const fishing::Species *fish) {
     dungeon::FloorGenerating generating{.dungeon = 1, .floor = 2, .seed = 99};
     dungeon::FloorGeneratingHook().Run(generating);
     dungeon::RunFloorLimit({.dungeon = 1, .floor = 2, .limit = -1, .fixed = false});
+    dungeon::ThirstDrain thirst{.character = 0, .dungeon = 1, .floor = 2, .weapon = game::ITEM_WEAPON_DAGGER, .drain = 0.0036f};
+    dungeon::ThirstDrainHook().Run(thirst);
     economy::MoneyGain gain{.amount = 40, .source = economy::MoneySource::Pickup};
     economy::GainHook().Run(gain);
     economy::MoneySpend spend{.amount = 40, .source = economy::MoneySource::Stolen, .held = 200};

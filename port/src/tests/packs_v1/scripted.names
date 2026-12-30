@@ -183,6 +183,7 @@ hook vanilla:georama.place
 hook vanilla:item.pickup
 hook vanilla:item.use
 hook vanilla:item.use_amount
+hook vanilla:player.thirst_drain
 hook vanilla:shop.price
 hook vanilla:shop.stock
 hook vanilla:town.event_start

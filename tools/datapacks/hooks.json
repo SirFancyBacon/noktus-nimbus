@@ -1086,6 +1086,52 @@
     },
     {
       "cancellable": false,
+      "id": "vanilla:player.thirst_drain",
+      "input": {
+        "character": "party_character",
+        "drain": "number",
+        "dungeon": "dungeon",
+        "floor": "any_floor",
+        "limit": "floor_limit",
+        "weapon": "item"
+      },
+      "kind": "value",
+      "output": {
+        "drain": "number"
+      },
+      "phase": "simulation",
+      "rules": true,
+      "script": [
+        {
+          "name": "character",
+          "type": "string"
+        },
+        {
+          "name": "dungeon",
+          "type": "string"
+        },
+        {
+          "name": "floor",
+          "type": "number"
+        },
+        {
+          "name": "limit",
+          "type": "string"
+        },
+        {
+          "name": "weapon",
+          "type": "string"
+        },
+        {
+          "name": "drain",
+          "type": "number"
+        }
+      ],
+      "since": "1.0.0",
+      "summary": "The water the active character loses each tick in a dungeon while the gauge isn't empty, after the game's rule (the dungeon's, five times on a thirst floor, less with Quench, more with Thirst): the character, the dungeon, the floor, its limit, the weapon, and the drain, 0 to 100 (the game's least is 0.0024). A per-tick rule kept as a value: asked again only once one of these, the weapon's Quench or Thirst, or the handlers change, so a handler reading other state, or a rule's condition, sees it as it was then."
+    },
+    {
+      "cancellable": false,
       "id": "vanilla:shop.price",
       "input": {
         "item": "item",

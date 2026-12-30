@@ -2209,6 +2209,8 @@ HOOK_MATCH = {
     "floor_limit": {"enum": ["none", "toan", "xiao", "goro", "ruby", "ungaga", "osmond", "no_weapon_change", "thirst"]},
     "limit_source": {"enum": ["fixed", "rolled"]},
     "dungeon_floor": {"type": "integer", "minimum": 1, "maximum": 25},
+    # Any dungeon floor the party can stand on, the Demon Shaft's 100 among them (dungeon/hooks.cpp, thirst_drain).
+    "any_floor": {"type": "integer", "minimum": 1, "maximum": 100},
     # A Georama part by its number in its town, 0 to 23 (georama/hooks.cpp).
     "georama_part": {"type": "integer", "minimum": 0, "maximum": 23},
     "part_kind": {"enum": ["building", "road", "river", "lake"]},

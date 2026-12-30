@@ -106,4 +106,28 @@ hooks::Point<FloorLimitAsk> &FloorLimitHook();
  */
 int RunFloorLimit(const FloorLimitAsk &ask);
 
+/**
+ * vanilla:player.thirst_drain: the water the active character loses each tick in a dungeon while the gauge isn't empty, after the
+ * game's rule (CUserStatus::Step: 0.003 × (1 + 0.2 × the dungeon's number), five times on a thirst floor, × 0.8 with Quench, × 2 with
+ * Thirst). A per-tick rule kept as a value: asked only once something it's asked with changes, its answer used every tick until then.
+ */
+struct ThirstDrain {
+    int character = 0; /**< 0 Toan to 5 Osmond. */
+    /** The dungeon, numbered as cur_georama numbers them (selectMapNo's). */
+    int dungeon = -1;
+    int floor = 1;     /**< The floor, counted from 1 (up to the Demon Shaft's 100). */
+    int limit = -1;    /**< The floor's limit (ResLimitZone): thirst makes the game's drain five times as fast. */
+    int weapon = -1;   /**< The character's weapon's item number; -1 none. */
+    float drain = 0.0f; /**< Water lost a tick (the gauge holds max_water): what handlers change, 0 to 100. */
+};
+
+hooks::Point<ThirstDrain> &ThirstDrainHook();
+
+/**
+ * The game's side of the hook: with no handler, the game's drain at once. Otherwise the handlers' answer, 0 to 100, kept while the
+ * character, the dungeon, the floor, the limit, the weapon (its item and its flags, through the game's drain) and the handlers stay as
+ * they are.
+ */
+float ThirstDrainAnswer(const ThirstDrain &ask);
+
 } // namespace dc::dungeon

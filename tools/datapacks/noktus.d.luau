@@ -87,6 +87,7 @@ export type GeoramaPlaceFields = {town: string, part: number, x: number, z: numb
 export type ItemPickupFields = {source: string, item: string, count: number, dungeon: string, floor: number, side: string, size: string, character: string, roll: number, volume: number, cancelled: boolean}
 export type ItemUseFields = {item: string, source: string, action: string, character: string, target: string, weapon: string, place: string, cancelled: boolean}
 export type ItemUseAmountFields = {item: string, source: string, effect: string, character: string, now: number, most: number, roll: number, amount: number}
+export type PlayerThirstDrainFields = {character: string, dungeon: string, floor: number, limit: string, weapon: string, drain: number}
 export type ShopPriceFields = {shop: string, shop_no: number, keeper: string, item: string, side: string, price: number}
 export type ShopStockFields = {shop: string, shop_no: number, keeper: string, goods: {{item: string, price: number}}}
 export type TownEventStartFields = {map: number, town: string, interior: string, script: string, reason: string, program: number, villager: number, item: string, can_cancel: boolean, can_change: boolean, outcome: string, cancelled: boolean}

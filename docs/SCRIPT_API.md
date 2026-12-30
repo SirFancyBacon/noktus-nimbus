@@ -228,6 +228,7 @@ Its decide_ handlers take part in the game's decisions about that thing as a `ga
 | `vanilla:item.pickup` | event | yes | `{source: string, item: string, count: number, dungeon: string, floor: number, side: string, size: string, character: string, roll: number, volume: number, cancelled: boolean}` | `item`, `cancelled` |
 | `vanilla:item.use` | event | yes | `{item: string, source: string, action: string, character: string, target: string, weapon: string, place: string, cancelled: boolean}` | `cancelled` |
 | `vanilla:item.use_amount` | value | yes | `{item: string, source: string, effect: string, character: string, now: number, most: number, roll: number, amount: number}` | `amount` |
+| `vanilla:player.thirst_drain` | value | yes | `{character: string, dungeon: string, floor: number, limit: string, weapon: string, drain: number}` | `drain` |
 | `vanilla:shop.price` | value | yes | `{shop: string, shop_no: number, keeper: string, item: string, side: string, price: number}` | `price` |
 | `vanilla:shop.stock` | value | yes | `{shop: string, shop_no: number, keeper: string, goods: {{item: string, price: number}}}` | `goods` |
 | `vanilla:town.event_start` | event | yes | `{map: number, town: string, interior: string, script: string, reason: string, program: number, villager: number, item: string, can_cancel: boolean, can_change: boolean, outcome: string, cancelled: boolean}` | `program`, `cancelled` |

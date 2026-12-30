@@ -7,6 +7,7 @@
 
 #include "btitem.hpp"
 #include "dun/gameloop.hpp"
+#include "dungeon/hooks.hpp"
 #include "economy/hooks.hpp"
 #include "economy/wallet.hpp"
 #include "item/host.hpp"
@@ -480,6 +481,16 @@ void CUserStatus::Step(int mode) {
 
             if ((NowWeaponHave->flags & WEAPONFLAG_THIRST) != 0) {
                 drain *= 2.0f;
+            }
+
+            // Port: packs may change it (vanilla:player.thirst_drain), asked only as what it's asked with changes.
+            if (dungeon::ThirstDrainHook().Active()) {
+                drain = dungeon::ThirstDrainAnswer({.character = this->cur_chara,
+                                                    .dungeon = this->cur_georama,
+                                                    .floor = this->cur_floor + 1,
+                                                    .limit = this->res_limit_zone_current,
+                                                    .weapon = NowWeaponHave->item_no,
+                                                    .drain = drain});
             }
 
             water -= drain;

@@ -91,6 +91,7 @@ protected:
         dungeon::FloorGeneratedHook().Clear();
         dungeon::ChestFillHook().Clear();
         dungeon::FloorLimitHook().Clear();
+        dungeon::ThirstDrainHook().Clear();
         economy::GainHook().Clear();
         economy::SpendHook().Clear();
         item::ItemPickupHook().Clear();
@@ -1101,6 +1102,45 @@ TEST_F(HookRules, ARuleSetsAFloorsLimit) {
     EXPECT_EQ(dungeon::RunFloorLimit({.dungeon = 0, .floor = 2, .limit = -1, .fixed = false}), -1) << "another dungeon";
     EXPECT_EQ(dungeon::RunFloorLimit({.dungeon = 1, .floor = 4, .limit = -1, .fixed = false}), -1) << "another floor";
     EXPECT_EQ(dungeon::RunFloorLimit({.dungeon = 1, .floor = 4, .limit = 1, .fixed = true}), -1);
+}
+
+TEST_F(HookRules, ARuleChangesTheThirstDrainAndItsAnswerIsKept) {
+    Write("a", "hooks/a.oasis.json", Rule("a:oasis", {
+                                                         {"hook",     "vanilla:player.thirst_drain"},
+                                                         {"if",       {{"limit", "thirst"}}         },
+                                                         {"multiply", {{"drain", 0.2}}              }
+    }));
+    Write("a", "hooks/a.wet_forest.json", Rule("a:wet_forest", {
+                                                                   {"hook", "vanilla:player.thirst_drain"     },
+                                                                   {"if",   {{"dungeon", "vanilla:wise_owl_forest"}, {"floor", 3}}},
+                                                                   {"set",  {{"drain", 0}}                    }
+    }));
+    Write("a", "hooks/a.deep_shaft.json", Rule("a:deep_shaft", {
+                                                                   {"hook",     "vanilla:player.thirst_drain"},
+                                                                   {"if",       {{"dungeon", "vanilla:demon_shaft"}, {"floor", {88, 99, 100}}}},
+                                                                   {"multiply", {{"drain", 2}}               }
+    }));
+    Load({"a"});
+    ASSERT_TRUE(dungeon::ThirstDrainHook().Active());
+    EXPECT_TRUE(Problems().empty());
+    const dungeon::ThirstDrain thirsty{.character = 1, .dungeon = 2, .floor = 4, .limit = 11, .weapon = -1, .drain = 0.025f};
+    EXPECT_FLOAT_EQ(dungeon::ThirstDrainAnswer(thirsty), 0.005f);
+    EXPECT_FLOAT_EQ(dungeon::ThirstDrainAnswer({.character = 0, .dungeon = 1, .floor = 3, .limit = -1, .drain = 0.0036f}), 0.0f);
+    EXPECT_FLOAT_EQ(dungeon::ThirstDrainAnswer({.character = 0, .dungeon = 1, .floor = 2, .limit = -1, .drain = 0.0036f}), 0.0036f) << "another floor";
+    EXPECT_FLOAT_EQ(dungeon::ThirstDrainAnswer({.character = 0, .dungeon = 6, .floor = 88, .limit = -1, .drain = 0.0066f}), 0.0132f) << "the Demon Shaft's deep floors";
+    // Kept as a value: asked again only once what it's asked with changes.
+    int asked = 0;
+    dungeon::ThirstDrainHook().Add([&asked](dungeon::ThirstDrain &ask) {
+        asked++;
+        ask.drain = -5.0f;
+    }, -10, "test");
+    EXPECT_FLOAT_EQ(dungeon::ThirstDrainAnswer(thirsty), 0.0f) << "never below 0";
+    EXPECT_FLOAT_EQ(dungeon::ThirstDrainAnswer(thirsty), 0.0f);
+    EXPECT_EQ(asked, 1);
+    dungeon::ThirstDrain other = thirsty;
+    other.weapon = 300;
+    dungeon::ThirstDrainAnswer(other);
+    EXPECT_EQ(asked, 2);
 }
 
 TEST_F(HookRules, ARuleChangesMoneyGiven) {

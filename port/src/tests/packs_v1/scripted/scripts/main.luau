@@ -55,6 +55,7 @@ local hooks: {[string]: {string}} = {
     ["vanilla:item.pickup"] = {"item"},
     ["vanilla:item.use"] = {},
     ["vanilla:item.use_amount"] = {"amount"},
+    ["vanilla:player.thirst_drain"] = {"drain"},
     ["vanilla:shop.price"] = {"price"},
     ["vanilla:shop.stock"] = {"goods"},
     ["vanilla:town.event_start"] = {"program"},

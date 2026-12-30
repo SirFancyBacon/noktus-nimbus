@@ -33,6 +33,7 @@
         "vanilla:enemy.drops",
         "vanilla:georama.part_allowed",
         "vanilla:item.use_amount",
+        "vanilla:player.thirst_drain",
         "vanilla:shop.price",
         "vanilla:weapon.can_build_up"
       ]
@@ -1660,6 +1661,190 @@
             "propertyNames": {
               "enum": [
                 "amount"
+              ]
+            },
+            "additionalProperties": {
+              "type": "number"
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "hook": {
+            "const": "vanilla:player.thirst_drain"
+          }
+        },
+        "required": [
+          "hook"
+        ]
+      },
+      "then": {
+        "properties": {
+          "if": {
+            "type": "object",
+            "properties": {
+              "character": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "toan",
+                      "xiao",
+                      "goro",
+                      "ruby",
+                      "ungaga",
+                      "osmond"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "enum": [
+                        "toan",
+                        "xiao",
+                        "goro",
+                        "ruby",
+                        "ungaga",
+                        "osmond"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "dungeon": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "vanilla:divine_beast_cave",
+                      "vanilla:wise_owl_forest",
+                      "vanilla:shipwreck",
+                      "vanilla:sun_and_moon_temple",
+                      "vanilla:moon_sea",
+                      "vanilla:gallery_of_time",
+                      "vanilla:demon_shaft"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "enum": [
+                        "vanilla:divine_beast_cave",
+                        "vanilla:wise_owl_forest",
+                        "vanilla:shipwreck",
+                        "vanilla:sun_and_moon_temple",
+                        "vanilla:moon_sea",
+                        "vanilla:gallery_of_time",
+                        "vanilla:demon_shaft"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "floor": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 100
+                    }
+                  }
+                ]
+              },
+              "limit": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "none",
+                      "toan",
+                      "xiao",
+                      "goro",
+                      "ruby",
+                      "ungaga",
+                      "osmond",
+                      "no_weapon_change",
+                      "thirst"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "enum": [
+                        "none",
+                        "toan",
+                        "xiao",
+                        "goro",
+                        "ruby",
+                        "ungaga",
+                        "osmond",
+                        "no_weapon_change",
+                        "thirst"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "weapon": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/item_or_tag"
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "$ref": "#/$defs/item_or_tag"
+                    }
+                  }
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "set": {
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": {
+              "enum": [
+                "drain"
+              ]
+            },
+            "properties": {
+              "drain": {
+                "type": "number"
+              }
+            }
+          },
+          "multiply": {
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": {
+              "enum": [
+                "drain"
+              ]
+            },
+            "additionalProperties": {
+              "type": "number"
+            }
+          },
+          "add": {
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": {
+              "enum": [
+                "drain"
               ]
             },
             "additionalProperties": {
