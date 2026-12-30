@@ -40,6 +40,10 @@ void SetMoney(game::CUserStatus *status, int money, MoneySource source) {
     }
 }
 
+bool InScriptCall() {
+    return g_script_calls > 0;
+}
+
 ScriptCallScope::ScriptCallScope() {
     g_script_calls++;
 }

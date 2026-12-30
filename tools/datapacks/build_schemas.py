@@ -2216,6 +2216,8 @@ HOOK_MATCH = {
     "shop": {"anyOf": [{"enum": SHOP_IDS}, {"$ref": "#/$defs/custom_id"}]},
     "keeper": {"enum": SHOP_KEEPERS},
     "price_side": {"enum": ["buy", "sell"]},
+    # What gives the party money (economy/hooks.cpp).
+    "money_source": {"enum": ["pickup", "shop_sale", "shop_deal", "trap_circle", "quest"]},
     # Where an item is used from, and which of its amounts (item/hooks.cpp).
     "use_source": {"enum": ["menu", "quick_slot"]},
     "use_effect": {"enum": ["heal", "water", "max_hp", "max_water", "defense", "bag"]},

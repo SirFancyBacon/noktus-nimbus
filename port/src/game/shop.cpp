@@ -19,6 +19,7 @@
 #include "clsmes.hpp"
 #include "dataalloc.hpp"
 #include "dataread.hpp"
+#include "economy/hooks.hpp"
 #include "economy/wallet.hpp"
 #include "editloop.hpp"
 #include "gamepad.hpp"
@@ -2269,6 +2270,8 @@ int SellMoneyCheck2() {
 void IncludeBuyItem2() {
     int          buy = BuyMoneyCheck2();
     int          balance = SellMoneyCheck2() - buy;
+    // Port: a deal that comes out ahead gives money, which vanilla:economy.gain may change.
+    balance = economy::AskGain(balance, economy::MoneySource::ShopDeal);
     CUserStatus *status;
     int          money;
     int          i;
@@ -3647,6 +3650,9 @@ int ItemShopKey2() {
                         memset(weapon, 0, sizeof(WEAPON_HAVE));
                     }
 
+                    // Port: vanilla:economy.gain may change what the sale pays; game.shop.sold tells the game's price.
+                    const int price = money;
+                    money = economy::AskGain(money, economy::MoneySource::ShopSale);
                     CUserStatus *status = ShopUserStatusPt;
                     int          total = status->money + money;
 
@@ -3657,7 +3663,7 @@ int ItemShopKey2() {
                     }
 
                     // Port: scripts hear the sale (game.shop.sold).
-                    shop::Sold(item_no, money, false);
+                    shop::Sold(item_no, price, false);
 
                     info[cursor] = SHOP_SLOT_EMPTY;
                     ShopMenu.talk_mode = SHOP_TALK_NONE;

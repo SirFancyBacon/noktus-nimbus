@@ -45,6 +45,7 @@
 #include "dispctrl.hpp"
 #include "dngmessageman.hpp"
 #include "dngstatusdata.hpp"
+#include "economy/hooks.hpp"
 #include "economy/wallet.hpp"
 #include "dranmapfield.hpp"
 #include "dungeon/hooks.hpp"
@@ -3353,7 +3354,8 @@ void motionDrive() {
         BtActStatus.fast_camera_frames--;
     }
 
-    int          picked_up = RandomItem->CheckPosition();
+    // Port: money picked up may be changed by vanilla:economy.gain (economy/hooks.hpp); 0 on most frames, never asked.
+    int          picked_up = economy::AskGain(RandomItem->CheckPosition(), economy::MoneySource::Pickup);
     CUserStatus *collector = UserStatus;
     int          total = collector->money + picked_up;
 
@@ -5505,7 +5507,8 @@ int Run_TrapCircle(MAP_TRAP_CIRCLE *trap) {
             break;
         case TRAP_CIRCLE_MONEY_UP: {
             had_copy *= 1.2f;
-            int added = had_copy + 10;
+            // Port: vanilla:economy.gain may change what the circle gives. had stays the money: handlers can't write the save.
+            int added = economy::AskGain(had_copy + 10, economy::MoneySource::TrapCircle);
 
             if (had + added >= 0xFFFF) {
                 economy::SetMoney(status, 0xFFFF, economy::MoneySource::TrapCircle);

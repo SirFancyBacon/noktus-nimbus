@@ -12,6 +12,7 @@
 #include "combat/hooks.hpp"
 #include "dialog/hooks.hpp"
 #include "dungeon/hooks.hpp"
+#include "economy/hooks.hpp"
 #include "enemies/hooks.hpp"
 #include "enemies/species.hpp"
 #include "fishing/framework.hpp"
@@ -145,6 +146,8 @@ inline void FireEveryHookAndEvent(int species, const fishing::Species *fish) {
     dungeon::FloorGenerating generating{.dungeon = 1, .floor = 2, .seed = 99};
     dungeon::FloorGeneratingHook().Run(generating);
     dungeon::RunFloorLimit({.dungeon = 1, .floor = 2, .limit = -1, .fixed = false});
+    economy::MoneyGain gain{.amount = 40, .source = economy::MoneySource::Pickup};
+    economy::GainHook().Run(gain);
     item::ItemUseAmount amount{.item = game::ITEM_BREAD, .now = 10, .most = 80, .amount = 30};
     item::ItemUseAmountHook().Run(amount);
     shop::ShopPrice price{.item = game::ITEM_BREAD, .price = 30};

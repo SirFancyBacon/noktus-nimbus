@@ -35,6 +35,9 @@ std::string_view MoneySourceWord(MoneySource source);
  */
 void SetMoney(game::CUserStatus *status, int money, MoneySource source);
 
+/** Whether a script's economy call is running (a ScriptCallScope lives). */
+bool InScriptCall();
+
 /** While one lives, a script's economy call is running: the quest host's spend and earn it calls are told as source script. */
 class ScriptCallScope {
 public:

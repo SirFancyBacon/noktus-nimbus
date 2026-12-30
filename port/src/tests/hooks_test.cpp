@@ -21,6 +21,7 @@
 #include "dungeon/hooks.hpp"
 #include "dungeonmap.hpp"
 #include "dungeonparts.hpp"
+#include "economy/hooks.hpp"
 #include "enemies/hooks.hpp"
 #include "enemies/species.hpp"
 #include "fishing/framework.hpp"
@@ -90,6 +91,7 @@ protected:
         dungeon::FloorGeneratedHook().Clear();
         dungeon::ChestFillHook().Clear();
         dungeon::FloorLimitHook().Clear();
+        economy::GainHook().Clear();
         item::ItemPickupHook().Clear();
         quest::Clear();
         quest::SetGame(nullptr);
@@ -1097,6 +1099,37 @@ TEST_F(HookRules, ARuleSetsAFloorsLimit) {
     EXPECT_EQ(dungeon::RunFloorLimit({.dungeon = 0, .floor = 2, .limit = -1, .fixed = false}), -1) << "another dungeon";
     EXPECT_EQ(dungeon::RunFloorLimit({.dungeon = 1, .floor = 4, .limit = -1, .fixed = false}), -1) << "another floor";
     EXPECT_EQ(dungeon::RunFloorLimit({.dungeon = 1, .floor = 4, .limit = 1, .fixed = true}), -1);
+}
+
+TEST_F(HookRules, ARuleChangesMoneyGiven) {
+    Write("a", "hooks/a.rich_floors.json", Rule("a:rich_floors", {
+                                                                     {"hook",     "vanilla:economy.gain"            },
+                                                                     {"if",       {{"source", {"pickup", "trap_circle"}}}},
+                                                                     {"multiply", {{"amount", 3}}                   }
+    }));
+    Write("a", "hooks/a.wages.json", Rule("a:wages", {
+                                                         {"hook", "vanilla:economy.gain"   },
+                                                         {"if",   {{"source", "quest"}}    },
+                                                         {"add",  {{"amount", 70000}}      }
+    }));
+    Write("a", "hooks/a.payday.json", Rule("a:payday", {
+                                                           {"hook", "vanilla:economy.gain"},
+                                                           {"if",   {{"source", "debug"}} },
+                                                           {"set",  {{"amount", 1}}       }
+    }));
+    Load({"a"});
+    ASSERT_TRUE(economy::GainHook().Active());
+    ASSERT_EQ(Problems().size(), 1u) << "a source the hook isn't asked for";
+    EXPECT_EQ(economy::AskGain(40, economy::MoneySource::Pickup), 120);
+    EXPECT_EQ(economy::AskGain(5, economy::MoneySource::TrapCircle), 15);
+    EXPECT_EQ(economy::AskGain(40, economy::MoneySource::ShopSale), 40) << "another source";
+    EXPECT_EQ(economy::AskGain(100, economy::MoneySource::Quest), 65535) << "the wallet's most";
+    EXPECT_EQ(economy::AskGain(0, economy::MoneySource::Pickup), 0) << "nothing given, nothing asked";
+    EXPECT_EQ(economy::AskGain(-30, economy::MoneySource::ShopDeal), -30) << "a deal that costs isn't a gain";
+    {
+        const economy::ScriptCallScope scope;
+        EXPECT_EQ(economy::AskGain(100, economy::MoneySource::Quest), 100) << "a script's own economy.add";
+    }
 }
 
 TEST_F(HookRules, ChestFillKeepsARealItemAndTheBoxFollowsIt) {

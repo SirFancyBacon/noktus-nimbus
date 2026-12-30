@@ -463,6 +463,32 @@
     },
     {
       "cancellable": false,
+      "id": "vanilla:economy.gain",
+      "input": {
+        "amount": "number",
+        "source": "money_source"
+      },
+      "kind": "value",
+      "output": {
+        "amount": "number"
+      },
+      "phase": "simulation",
+      "rules": true,
+      "script": [
+        {
+          "name": "amount",
+          "type": "number"
+        },
+        {
+          "name": "source",
+          "type": "string"
+        }
+      ],
+      "since": "1.0.0",
+      "summary": "Money the game is about to give the party, worked out and not yet added: the amount (more than 0) and what gives it (pickup, shop_sale, shop_deal: a deal that comes out ahead, trap_circle: the money circle, quest). Handlers may change the amount, 0 to 65,535; the wallet still stops at its most. A script's own game.economy.add isn't asked."
+    },
+    {
+      "cancellable": false,
       "id": "vanilla:enemy.drops",
       "input": {
         "attachment_pick_roll": "number",

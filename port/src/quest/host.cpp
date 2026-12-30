@@ -16,6 +16,7 @@
 #include "dialog/framework.hpp"
 #include "dialog/npc.hpp"
 #include "dngstatusdata.hpp"
+#include "economy/hooks.hpp"
 #include "economy/wallet.hpp"
 #include "dun/gameloop.hpp"
 #include "dungeon/party.hpp"
@@ -243,6 +244,8 @@ public:
     void EarnMoney(int amount) override {
         CDngStatusData *status = Status();
         if (status != nullptr && amount > 0) {
+            // A quest's reward may be changed by vanilla:economy.gain; a script's economy.add isn't asked.
+            amount = economy::AskGain(amount, economy::MoneySource::Quest);
             economy::SetMoney(status, std::min(kMostMoney, status->money + amount), economy::MoneySource::Quest);
         }
     }

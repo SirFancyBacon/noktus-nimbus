@@ -28,6 +28,7 @@
         "vanilla:dungeon.chest_fill",
         "vanilla:dungeon.floor_generating",
         "vanilla:dungeon.floor_limit",
+        "vanilla:economy.gain",
         "vanilla:enemy.drops",
         "vanilla:georama.part_allowed",
         "vanilla:item.use_amount",
@@ -1006,6 +1007,92 @@
             "minProperties": 1,
             "propertyNames": {
               "enum": []
+            },
+            "additionalProperties": {
+              "type": "number"
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "hook": {
+            "const": "vanilla:economy.gain"
+          }
+        },
+        "required": [
+          "hook"
+        ]
+      },
+      "then": {
+        "properties": {
+          "if": {
+            "type": "object",
+            "properties": {
+              "source": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "pickup",
+                      "shop_sale",
+                      "shop_deal",
+                      "trap_circle",
+                      "quest"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "enum": [
+                        "pickup",
+                        "shop_sale",
+                        "shop_deal",
+                        "trap_circle",
+                        "quest"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "set": {
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": {
+              "enum": [
+                "amount"
+              ]
+            },
+            "properties": {
+              "amount": {
+                "type": "number"
+              }
+            }
+          },
+          "multiply": {
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": {
+              "enum": [
+                "amount"
+              ]
+            },
+            "additionalProperties": {
+              "type": "number"
+            }
+          },
+          "add": {
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": {
+              "enum": [
+                "amount"
+              ]
             },
             "additionalProperties": {
               "type": "number"
