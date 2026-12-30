@@ -74,6 +74,7 @@
 #include "render/passes.hpp"
 #include "render/renderer_calls.hpp"
 #include "render/texture_registry.hpp"
+#include "save/characters.hpp"
 #include "save/extension.hpp"
 #include "save/save_slots.hpp"
 #include "savedata.hpp"
@@ -353,6 +354,10 @@ void StartNewGame() {
     QuestHostNewGame();
     ExtensionNewGame();
     SetSlotInPlay(0);
+    // A new character, its folder made by its first save (save/characters.hpp); it hasn't cleared the game, whichever the last one played had.
+    save::SetCharacterInPlay(0);
+    save::NewCharacter() = save::Character{};
+    GameClearFlag = 0;
     if (script::Listens(script::Event::NewGame)) {
         script::PostNewGame();
     }
@@ -1120,6 +1125,8 @@ int RunGame([[maybe_unused]] int argc, [[maybe_unused]] char **argv) {
     } else if (languages.empty()) {
         std::println(stderr, "the data has no languages.json; set it up again with the launcher");
     }
+    // Saves from before characters move into character 1 once; the last character's saves are the ones the title loads.
+    save::CharactersStart();
     MGInit();
     InitMemoryFile();
     BufferAllClear();

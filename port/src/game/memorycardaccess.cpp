@@ -19,6 +19,7 @@
 #include "options/menu_option.hpp"
 #include "platform/files.hpp"
 #include "quest/host.hpp"
+#include "save/characters.hpp"
 #include "save/extension.hpp"
 #include "save/save_slots.hpp"
 #include "save/save_state.hpp"
@@ -345,6 +346,9 @@ int CMemoryCardAccess::LoadSysConfig() {
 }
 
 int CMemoryCardAccess::SaveSysConfig() {
+    if (CharacterInPlay() == 0) {
+        return 1; // A character not yet saved keeps no state.
+    }
     return SaveStateWrite(SaveStatePath(), CurrentState()) ? 1 : -1;
 }
 
@@ -432,6 +436,11 @@ int CMemoryCardAccess::SaveToMc(int file_no) {
     }
     FilesResult result = FilesResult::kWritten;
 
+    // A character's first save gives it its folder.
+    if (!CharacterEnsure()) {
+        return -1;
+    }
+
     if (SaveSlotNew) {
         if (FilesCreateDirectory(SaveSlotsRoot()) == FilesResult::kFailed) {
             return -1;
@@ -471,6 +480,7 @@ int CMemoryCardAccess::SaveToMc(int file_no) {
     this->card[this->port].dir_exists = 1;
     // The quests' progress goes beside the save; a failure is reported, and the save stands.
     QuestHostSave(SaveSlotDirectory(file_no));
+    SetLastCharacter(CharacterInPlay());
     return SaveStateWrite(SaveStatePath(), CurrentState()) ? 1 : -1;
 }
 
@@ -479,14 +489,15 @@ int CMemoryCardAccess::LoadFromMc(int file_no) {
         return -1;
     }
 
-    // Remember only the cursor, retaining title state before the older payload replaces it.
-    // Missing or malformed state falls back to the current session's values.
+    // Remember only the cursor. Missing or malformed state falls back to the loaded save's own
+    // values, not the session's: those may be another character's (save/characters.hpp).
+    std::memcpy(SaveData, g_image, sizeof(CSaveData));
     SaveState state = CurrentState();
     SaveStateRead(SaveStatePath(), state);
-    std::memcpy(SaveData, g_image, sizeof(CSaveData));
     ExtensionLoad(file_no, std::span(g_image, kImageSize));
     QuestHostLoad(SaveSlotDirectory(file_no));
     SetSlotInPlay(file_no == kSaveSlotAutosave ? 0 : file_no + 1);
+    SetLastCharacter(CharacterInPlay());
     if (script::Listens(script::Event::SaveLoaded)) {
         // The save's number as the player sees it (its board, its folder): 1 up, and 0 for the autosave.
         script::PostSaveLoaded(file_no == kSaveSlotAutosave ? 0 : file_no + 1, file_no == kSaveSlotAutosave);
@@ -579,7 +590,7 @@ int CMemoryCardAccess::McUnFormatForDebug() {
 char AtoraVibeTextureName[] __attribute__((section(".rodata"))) = "stayframe";
 
 bool SaveSlotWriteAutosave() {
-    if (FilesCreateDirectory(SaveSlotsRoot()) == FilesResult::kFailed ||
+    if (!CharacterEnsure() || FilesCreateDirectory(SaveSlotsRoot()) == FilesResult::kFailed ||
         FilesCreateDirectory(SaveSlotDirectory(kSaveSlotAutosave)) == FilesResult::kFailed) {
         return false;
     }
@@ -590,6 +601,7 @@ bool SaveSlotWriteAutosave() {
         return false;
     }
     QuestHostSave(SaveSlotDirectory(kSaveSlotAutosave));
+    SetLastCharacter(CharacterInPlay());
     return true;
 }
 

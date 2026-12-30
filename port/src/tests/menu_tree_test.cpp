@@ -8806,6 +8806,35 @@ TEST(MenuTree, TheShippedSaveBoardsDrawWhatRetailDrew) {
     EXPECT_GT(drawn, 7000);
 }
 
+// A character's board on the load screen's character list (save/characters.hpp): its newest save's, the autosave's plate under its tab and its
+// character's number on it in the sharp lettering, neither the painted FILE nor AUTO.
+TEST(MenuTree, ACharactersBoardShowsItsNumberOnItsTab) {
+    ReadShipped("game.save_board.json");
+    GameScreen          board("game:save_board");
+    game::SAVEDATA_INFO info{};
+    info.file_no = 3;
+    board.Values().Set("position", Vec2{0.0f, 160.0f});
+    struct Characters {
+        Characters() { save::SaveSlotsAreCharacters = true; }
+        ~Characters() { save::SaveSlotsAreCharacters = false; }
+    } listing;
+    game::SetSaveBoard(board.Values(), "", info, 160, 0x80);
+    const auto value = [&](const char *name) { return board.Values().Get(name); };
+    EXPECT_TRUE(std::get<bool>(*value("is_character")));
+    EXPECT_TRUE(std::get<bool>(*value("is_auto"))) << "the plate without its painted word";
+    EXPECT_FALSE(std::get<bool>(*value("is_autosave")));
+    EXPECT_FALSE(std::get<bool>(*value("is_numbered")));
+    EXPECT_EQ(std::get<std::string>(*value("character")), "3");
+    EXPECT_EQ(std::get<std::string>(*value("auto")), "");
+    EXPECT_EQ(std::get<double>(*value("digits")), 0.0) << "no FILE number";
+
+    save::SaveSlotsAreCharacters = false;
+    info.file_no = -1;
+    game::SetSaveBoard(board.Values(), "", info, 160, 0x80);
+    EXPECT_FALSE(std::get<bool>(*value("is_character"))) << "the autosave's own board, as before";
+    EXPECT_TRUE(std::get<bool>(*value("is_autosave")));
+}
+
 // The autosave's plate, in pieces: they cover it once over with none of the painted FILE, PARTIE, DATEI or ARCHIVO, and the word stands on the tab.
 TEST(MenuTree, TheAutosavesBoardHasNoPaintedWordUnderItsOwn) {
     ReadShipped("game.save_board.json");

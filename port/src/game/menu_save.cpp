@@ -32,6 +32,7 @@
 #include "platform/input.hpp"
 #include "quest/host.hpp"
 #include "rect.hpp"
+#include "save/characters.hpp"
 #include "save/save_slots.hpp"
 #include "savedata.hpp"
 #include "snd.hpp"
@@ -607,7 +608,8 @@ void SetSaveDigits(ui::node::ScreenValues &values, const std::string &over, int 
 } // namespace
 
 // The autosave's board is labelled in place of a number, and a save naming items no loaded pack
-// provides has a "!" after its number.
+// provides has a "!" after its number. A character's board on the load screen's character list (its
+// newest save's) has its character's number there instead, in the sharp status lettering (owner, 2026-12-29).
 void SetSaveBoard(ui::node::ScreenValues &values, const std::string &under, const SAVEDATA_INFO &info, int y, int alpha) {
     const auto fade = [y, alpha](int row, int height) { return SaveBoardFade(y + row, height, alpha); };
     const ui::node::Vec2 plate = fade(0, 0x88);
@@ -619,7 +621,7 @@ void SetSaveBoard(ui::node::ScreenValues &values, const std::string &under, cons
     file_x += number_shift[GetMenuLangFlag()];
 #endif
     const ui::node::Vec2 file = fade(0, 0x10);
-    const bool           is_auto = info.file_no <= 0;
+    const bool           is_auto = info.file_no <= 0 || SaveSlotsAreCharacters;
     if (!is_auto) {
         // A single digit centred where two fill the tab (the owner's, 2026-12-12): retail's right edge left a gap after "FILE" for files 1 to
         // 9. Wider numbers (the port's further files reach three digits) keep retail's right edge, inside the tab.
@@ -629,7 +631,8 @@ void SetSaveBoard(ui::node::ScreenValues &values, const std::string &under, cons
     } else {
         values.Set(under + "digits", 0.0);
         // In place of the painted FILE, which leaves no room beside it: the plate in pieces, its tab of the plain stone under the word.
-        values.Set(under + "auto", LocalizeText("save.autosave", "AUTO"));
+        values.Set(under + "auto", SaveSlotsAreCharacters ? std::string() : LocalizeText("save.autosave", "AUTO"));
+        values.Set(under + "character", SaveSlotsAreCharacters ? std::to_string(info.file_no) : std::string());
         // Each piece shows the stretch of the whole plate's fade its rows have of the plate's 135.
         for (const auto &[piece, top, bottom] : {std::tuple{"auto_top", 0, 4}, std::tuple{"auto_sides", 4, 32}, std::tuple{"auto_edge", 4, 7},
                                                  std::tuple{"auto_tab", 7, 32}, std::tuple{"auto_rest", 32, 135}}) {
@@ -638,6 +641,8 @@ void SetSaveBoard(ui::node::ScreenValues &values, const std::string &under, cons
         }
     }
     values.Set(under + "is_auto", is_auto);
+    values.Set(under + "is_autosave", is_auto && !SaveSlotsAreCharacters);
+    values.Set(under + "is_character", SaveSlotsAreCharacters);
     values.Set(under + "is_numbered", !is_auto);
     // Its text given only where it shows: laying one out draws on the game's random numbers.
     const bool is_missing = std::ranges::contains(SaveSlots.missing, info.file_no);
@@ -786,7 +791,8 @@ int InitExistData() {
     McAccess.port = 0;
     McAccess.LoadSysConfig();
     std::error_code error;
-    return static_cast<int>(std::filesystem::exists(SaveStatePath(), error) || !SaveSlotFiles().empty());
+    // Any character's: the load screen lists them all (save/characters.hpp).
+    return static_cast<int>(std::filesystem::exists(SaveStatePath(), error) || !SaveSlotFiles().empty() || !CharacterNumbers().empty());
 }
 
 int SaveEnableCheck() {

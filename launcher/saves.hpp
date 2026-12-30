@@ -17,7 +17,7 @@ struct ChronicleSaves {
     int                   count = 0;
 };
 
-/** How many saves a save folder holds: the folders in its saves/ with a save.dat. */
+/** How many saves a save folder holds: the folders with a save.dat in its saves/, and in each character's folder there (saves/characters/C). */
 int CountSaves(const std::filesystem::path &save);
 
 /** Chronicle's save folders on this computer where it keeps them by itself (its Flatpak's, the player's data folder), with saves in them,

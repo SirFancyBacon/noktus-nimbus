@@ -17,6 +17,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
   can name a monster's legs where the game can't find them (gameplay/visuals/legs.json).
 - With Physics on Enhanced, your character takes a door's handle as the door opens, where a pack's remade house marks it (`door_handle`
   markers in its model): stood at the handle, the hand reaching onto it. Original keeps the PS2's motion.
+- Character saves: each game you begin at New Game keeps its saves together. Load opens at your characters, each shown by its newest
+  save, and choosing one opens its saves; each character has its own autosave. Your saves so far become your first character.
 - Improved Weapon UI, a built-in pack: the Customize screen's weapon board as one chiselled stone tablet, the weapon's slots, WHp, Abs and
   stats, elements and strength against each monster on it together, in sharp lettering in every language, the bars cut into the stone and
   each row's attachment set in a socket. Off until you switch it on in Options, Mods, Improved Weapon UI, which takes effect at once. Packs

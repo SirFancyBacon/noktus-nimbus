@@ -34,6 +34,7 @@
 #include "object.hpp"
 #include "rect.hpp"
 #include "render/passes.hpp"
+#include "save/characters.hpp"
 #include "savedata.hpp"
 #include "snd.hpp"
 #include "sound.hpp"
@@ -524,6 +525,10 @@ int TitleLoop() {
             break;
 
         case TITLE_STEP_SAVE_INIT:
+            // Port: a new character begun and left unsaved has nothing to load; the last one played's saves instead.
+            if (save::CharacterInPlay() == 0) {
+                save::SetCharacterInPlay(save::LastCharacter());
+            }
             InitMenuSave(SAVE_MENU_MODE_LOAD, 2, nullptr);
             CProcess.no = TITLE_STEP_SAVE;
             break;

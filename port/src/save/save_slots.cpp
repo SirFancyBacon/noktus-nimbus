@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "platform/paths.hpp"
+#include "save/characters.hpp"
 
 namespace dc::save {
 
@@ -24,8 +25,10 @@ SaveSlotList SaveSlots;
 
 bool SaveSlotNew;
 
+bool SaveSlotsAreCharacters;
+
 fs::path SaveSlotsRoot() {
-    return PathsSaveRoot() / "saves";
+    return CharacterDirectory(CharacterInPlay());
 }
 
 fs::path SaveSlotDirectory(int file_no) {

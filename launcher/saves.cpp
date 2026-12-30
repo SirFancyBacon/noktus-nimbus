@@ -42,14 +42,33 @@ bool Same(const fs::path &a, const fs::path &b) {
 
 } // namespace
 
-int CountSaves(const fs::path &save) {
+namespace {
+
+// The saves straight in a folder: its save folders holding a save.dat.
+int CountSavesIn(const fs::path &folder) {
     int             count = 0;
     std::error_code error;
-    for (fs::directory_iterator it(save / "saves", error), end; !error && it != end; it.increment(error)) {
+    for (fs::directory_iterator it(folder, error), end; !error && it != end; it.increment(error)) {
         std::error_code each;
         if (it->is_directory(each) && !it->is_symlink(each) && SaveName(ToUtf8(it->path().filename())) &&
             fs::is_regular_file(fs::symlink_status(it->path() / "save.dat", each))) {
             count++;
+        }
+    }
+    return count;
+}
+
+} // namespace
+
+// The game's saves as they were (straight under saves/), and each character's since (saves/characters/C/: the game's
+// save/characters.hpp); Chronicle's are all of the first kind.
+int CountSaves(const fs::path &save) {
+    int             count = CountSavesIn(save / "saves");
+    std::error_code error;
+    for (fs::directory_iterator it(save / "saves" / "characters", error), end; !error && it != end; it.increment(error)) {
+        std::error_code each;
+        if (it->is_directory(each) && !it->is_symlink(each)) {
+            count += CountSavesIn(it->path());
         }
     }
     return count;

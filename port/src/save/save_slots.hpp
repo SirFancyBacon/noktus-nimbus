@@ -8,12 +8,14 @@
 
 namespace dc::save {
 
-// The port keeps no memory card. Its saves are in <save root>/saves: a folder for each save, named
-// after the number its board shows, N + 1 for the game's file N, holding save.dat, the image retail
-// wrote to the card as darkcloudN. Shared state.json sits beside the numbered folders.
+// The port keeps no memory card. Its saves are the character in play's (save/characters.hpp), in its folder
+// <save root>/saves/characters/C: a folder for each save, named after the number its board shows, N + 1 for
+// the game's file N, holding save.dat, the image retail wrote to the card as darkcloudN; its autosave; and
+// its state.json beside them.
 
 /**
- * Returns the folder holding every save folder and state.json.
+ * Returns the folder holding the character in play's save folders and state.json; for a character not yet
+ * saved, one no character has (saves/characters/0), which a save makes real first (CharacterEnsure).
  */
 std::filesystem::path SaveSlotsRoot();
 
@@ -75,6 +77,12 @@ extern SaveSlotList SaveSlots;
  * Set while the save screen saves to a new file, which then never replaces one.
  */
 extern bool SaveSlotNew;
+
+/**
+ * Set while the load screen lists characters rather than saves (save/characters.hpp): SaveSlots then holds a board for each character,
+ * its newest save's, with its character's number as its file_no.
+ */
+extern bool SaveSlotsAreCharacters;
 
 /**
  * Returns the screens' board count: one per readable save and, on the save screen, a last one for a

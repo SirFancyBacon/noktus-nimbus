@@ -10,6 +10,7 @@
 #include <climits>
 #include <cstring>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <iterator>
 #include <memory>
@@ -31,6 +32,7 @@
 #include "platform/input.hpp"
 #include "platform/paths.hpp"
 #include "platform_fixture.hpp"
+#include "save/characters.hpp"
 #include "save/extension.hpp"
 #include "save/save_slots.hpp"
 #include "save/save_state.hpp"
@@ -75,7 +77,13 @@ fs::path UseTempSaveRoot() {
         root = fs::temp_directory_path() / ("dc_save_test_" + std::to_string(dc::test::ProcessId()) + "_" + std::to_string(sequence++));
     } while (!fs::create_directory(root));
     PathsSetSaveRoot(root);
+    SetCharacterInPlay(1); // Saves are a character's (save/characters.hpp).
     return root;
+}
+
+// The folder of character 1's saves, the one in play.
+fs::path Saves(const fs::path &root) {
+    return root / "saves" / "characters" / "1";
 }
 
 int RunOperation(CMemoryCardAccess &mc, int operation) {
@@ -111,7 +119,7 @@ s32 &ConfigWord(int word) {
 }
 
 fs::path SlotOf(const fs::path &root, int file_no) {
-    return root / "saves" / std::to_string(file_no + 1);
+    return Saves(root) / std::to_string(file_no + 1);
 }
 
 void WriteSave(const fs::path &root, int file_no, const std::vector<char> &data) {
@@ -243,7 +251,7 @@ TEST(SaveSlots, SaveListAndLoad) {
     SetSlotInPlay(0);
     ASSERT_TRUE(SaveNew(13) == 1);
     EXPECT_EQ(SlotInPlay(), 14) << "the save written is the one being played";
-    std::vector<char> image = ReadFile(root / "saves" / "14" / "save.dat");
+    std::vector<char> image = ReadFile(Saves(root) / "14" / "save.dat");
     ASSERT_TRUE(image.size() == static_cast<std::size_t>(kImageSize));
     ASSERT_TRUE(std::memcmp(image.data(), g_mc.save_buffer, kImageSize) == 0);
     ASSERT_TRUE(std::string_view(image.data() + kSaveDataSize) == "darkcloudVer1.9");
@@ -256,7 +264,7 @@ TEST(SaveSlots, SaveListAndLoad) {
         }
     }
     SaveState state;
-    ASSERT_TRUE(SaveStateRead(root / "saves" / "state.json", state) && state.last_save == 14);
+    ASSERT_TRUE(SaveStateRead(Saves(root) / "state.json", state) && state.last_save == 14);
     ASSERT_TRUE(ConfigWord(kLastFile) == 13 && g_mc.CheckFileNo(13));
     ASSERT_TRUE(RunOperation(g_mc, MC_OPERATION_SAVE) == 1);
 
@@ -281,7 +289,7 @@ TEST(SaveSlots, SaveListAndLoad) {
     const s32            loaded_file = 2;
     std::memcpy(expected.data() + config_offset + kLastFile * sizeof(s32), &loaded_file, sizeof(loaded_file));
     ASSERT_TRUE(std::memcmp(&g_save, expected.data(), kSaveDataSize) == 0);
-    ASSERT_TRUE(SaveStateRead(root / "saves" / "state.json", state) && state.last_save == 3);
+    ASSERT_TRUE(SaveStateRead(Saves(root) / "state.json", state) && state.last_save == 3);
     EXPECT_EQ(SlotInPlay(), 3) << "the save loaded";
 
     // A flipped byte fails the checksum and leaves the save in memory alone.
@@ -300,15 +308,51 @@ TEST(SaveSlots, SaveListAndLoad) {
 
     g_mc.file_no = 2;
     ASSERT_TRUE(RunOperation(g_mc, MC_OPERATION_DELETE) == 1);
-    ASSERT_FALSE(fs::exists(root / "saves" / "3"));
+    ASSERT_FALSE(fs::exists(Saves(root) / "3"));
 
+    fs::remove_all(root);
+}
+
+// A character begun at New Game has no folder until its first save or autosave, which claims the first free one and remembers it as
+// the last played; another character's are left alone (save/characters.hpp).
+TEST(SaveSlots, ANewCharactersFirstSavesClaimItsFolder) {
+    fs::path root = UseTempSaveRoot();
+    PrepareSave();
+    const fs::path characters = root / "saves" / "characters";
+    fs::create_directories(characters / "1" / "3");
+    WriteFile(characters / "1" / "3" / "save.dat", {'k', 'e', 'p', 't'});
+    SetLastCharacter(1);
+
+    SetCharacterInPlay(0);
+    SetSlotInPlay(0);
+    ASSERT_TRUE(SaveSlotWriteAutosave());
+    EXPECT_EQ(CharacterInPlay(), 2) << "the autosave made its folder";
+    EXPECT_TRUE(fs::exists(characters / "2" / "autosave" / "save.dat"));
+    EXPECT_TRUE(fs::exists(characters / "2" / "character.json"));
+    EXPECT_EQ(LastCharacter(), 2);
+
+    SetCharacterInPlay(0);
+    ASSERT_TRUE(SaveNew(0) == 1);
+    EXPECT_EQ(CharacterInPlay(), 3) << "another new character, the next folder";
+    EXPECT_TRUE(fs::exists(characters / "3" / "1" / "save.dat"));
+    EXPECT_EQ(LastCharacter(), 3);
+    EXPECT_EQ(ReadFile(characters / "1" / "3" / "save.dat"), (std::vector<char>{'k', 'e', 'p', 't'})) << "character 1's untouched";
+
+    // Loading a character's save makes it the last played.
+    SetCharacterInPlay(2);
+    SaveMenu.mode = SAVE_MENU_MODE_LOAD;
+    ASSERT_TRUE(RunOperation(g_mc, MC_OPERATION_GET_ALL_SAVE_FILE_INFO) == 1);
+    g_mc.file_no = kSaveSlotAutosave;
+    ASSERT_TRUE(RunOperation(g_mc, MC_OPERATION_LOAD) == 1);
+    EXPECT_EQ(LastCharacter(), 2);
+    SaveMenu.mode = SAVE_MENU_MODE_SAVE;
     fs::remove_all(root);
 }
 
 TEST(SaveSlots, AutosaveIsOneFileTheLoadScreenListsFirst) {
     fs::path root = UseTempSaveRoot();
     PrepareSave();
-    fs::path autosave = root / "saves" / "autosave" / "save.dat";
+    fs::path autosave = Saves(root) / "autosave" / "save.dat";
 
     SetSlotInPlay(0);
     ASSERT_TRUE(SaveSlotWriteAutosave());
@@ -336,7 +380,7 @@ TEST(SaveSlots, AutosaveIsOneFileTheLoadScreenListsFirst) {
     ASSERT_TRUE(ConfigWord(kLastFile) == 0);
     EXPECT_EQ(SlotInPlay(), 0) << "loaded from the autosave: no numbered save until one is written";
     SaveState state;
-    ASSERT_TRUE(SaveStateRead(root / "saves" / "state.json", state) && state.last_save == 1);
+    ASSERT_TRUE(SaveStateRead(Saves(root) / "state.json", state) && state.last_save == 1);
 
     fs::remove_all(root);
 }
@@ -344,7 +388,7 @@ TEST(SaveSlots, AutosaveIsOneFileTheLoadScreenListsFirst) {
 TEST(SaveSlots, StateKeepsTheLastSaveAndTheClearFlag) {
     fs::path root = UseTempSaveRoot();
     PrepareSave();
-    fs::path path = root / "saves" / "state.json";
+    fs::path path = Saves(root) / "state.json";
 
     ASSERT_TRUE(SaveNew(200) == 1);
     ConfigWord(kGameClear) = 1;
@@ -465,30 +509,41 @@ TEST(SaveSlots, LoadingAnOlderSaveKeepsEndingState) {
     fs::remove_all(root);
 }
 
-TEST(SaveSlots, LoadCursorFallsBackToPreLoadSessionState) {
+// Without a state.json that can say it, a load takes the loaded save's own clear flag (none: the port's images don't carry it, the
+// character's state.json does), never the session's, which may be another character's (save/characters.hpp).
+TEST(SaveSlots, LoadStateFallsBackToTheSavesOwn) {
     fs::path root = UseTempSaveRoot();
     PrepareSave();
-    ConfigWord(kGameClear) = 0;
     g_mc.SetBuff(g_menu_buffer->bytes.data());
+    ConfigWord(kGameClear) = 0;
     ASSERT_EQ(SaveNew(0), 1);
-    g_mc.file_no = 0;
 
     for (std::string_view text : {"", "malformed", "[]", "{}", R"({"game_clear":1})"}) {
-        for (int clear : {0, 1}) {
+        for (int session_clear : {0, 1}) {
+            SCOPED_TRACE(std::format("session {} state {}", session_clear, text));
             fs::remove(SaveStatePath());
             if (!text.empty()) {
                 WriteFile(SaveStatePath(), {text.begin(), text.end()});
             }
-            ConfigWord(kGameClear) = clear;
+            ConfigWord(kGameClear) = session_clear;
             ConfigWord(kLastFile) = 8;
-            ASSERT_EQ(RunOperation(g_mc, MC_OPERATION_LOAD), 1) << text;
-            ASSERT_EQ(ConfigWord(kGameClear), 0);
+            g_mc.file_no = 0;
+            ASSERT_EQ(RunOperation(g_mc, MC_OPERATION_LOAD), 1);
+            EXPECT_EQ(ConfigWord(kGameClear), 0);
             SaveState state;
             ASSERT_TRUE(SaveStateRead(SaveStatePath(), state));
-            ASSERT_EQ(state.game_clear, clear != 0) << text;
-            ASSERT_EQ(state.last_save, 1);
+            EXPECT_FALSE(state.game_clear) << "the save's own, not the session's";
+            EXPECT_EQ(state.last_save, 1);
         }
     }
+
+    // A character's state.json that says it has cleared the game is kept.
+    WriteFile(SaveStatePath(), {'{', '"', 'g', 'a', 'm', 'e', '_', 'c', 'l', 'e', 'a', 'r', '"', ':', 't', 'r', 'u', 'e', '}'});
+    ConfigWord(kGameClear) = 0;
+    ASSERT_EQ(RunOperation(g_mc, MC_OPERATION_LOAD), 1);
+    SaveState state;
+    ASSERT_TRUE(SaveStateRead(SaveStatePath(), state));
+    EXPECT_TRUE(state.game_clear);
 
     fs::remove_all(root);
 }
@@ -562,10 +617,10 @@ TEST(SaveSlots, FailedPublicationKeepsOccupiedFolders) {
     ASSERT_TRUE(SaveNew(0) == 1);
     std::vector<char> image = ReadSave(root, 0);
     fs::create_directory(SlotOf(root, 0) / "extra");
-    fs::create_directories(root / "saves" / "state.json.blocked");
+    fs::create_directories(Saves(root) / "state.json.blocked");
     // Move only this test's state out of the way and replace it with a directory.
-    fs::rename(root / "saves" / "state.json", root / "saves" / "state.json.blocked" / "original");
-    fs::create_directory(root / "saves" / "state.json");
+    fs::rename(Saves(root) / "state.json", Saves(root) / "state.json.blocked" / "original");
+    fs::create_directory(Saves(root) / "state.json");
     ASSERT_TRUE(SaveNew(0) == -1);
     ASSERT_TRUE(ReadSave(root, 0) == image && fs::is_directory(SlotOf(root, 0) / "extra"));
     ASSERT_TRUE(fs::is_regular_file(SlotOf(root, 1) / "save.dat"));
@@ -574,14 +629,14 @@ TEST(SaveSlots, FailedPublicationKeepsOccupiedFolders) {
     ASSERT_TRUE(RunOperation(g_mc, MC_OPERATION_LOAD) == 1);
     ASSERT_EQ(MapNoOf(g_save), 42);
     ASSERT_EQ(ConfigWord(kLastFile), 0);
-    ASSERT_TRUE(fs::is_directory(root / "saves" / "state.json"));
+    ASSERT_TRUE(fs::is_directory(Saves(root) / "state.json"));
     fs::remove_all(root);
 }
 
 TEST(SaveSlots, EndingSaveFailureCanBeLeft) {
     fs::path root = UseTempSaveRoot();
     PrepareSave();
-    fs::create_directories(root / "saves" / "state.json" / "taken");
+    fs::create_directories(Saves(root) / "state.json" / "taken");
     OpenPads();
 
     McAccess.SetFuncNo(MC_OPERATION_IDLE);
@@ -780,7 +835,7 @@ TEST(SaveSlots, ASaveWithoutCustomItemsWritesNoChronicleDat) {
     ASSERT_EQ(RunOperation(g_mc, MC_OPERATION_SAVE), 1);
     ASSERT_FALSE(fs::exists(SlotOf(root, 0) / "chronicle.dat"));
     ASSERT_TRUE(SaveSlotWriteAutosave());
-    ASSERT_FALSE(fs::exists(root / "saves" / "autosave" / "chronicle.dat"));
+    ASSERT_FALSE(fs::exists(Saves(root) / "autosave" / "chronicle.dat"));
     fs::remove_all(root);
 }
 

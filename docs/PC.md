@@ -1247,16 +1247,34 @@ would have played. `DC_AUDIO=off` plays nothing. What still differs from the PS2
 
 ## Saves and host files
 
-The port has no memory card. Its saves are in `<save>/saves/`, a folder for
-each save named after the number its board shows, from 1, with no 12-save
-cap (up to nine digits):
+The port has no memory card. Each game begun at New Game is a character with
+a folder of its own, `<save>/saves/characters/C/` (C from 1), and its saves
+are in it: a folder for each save named after the number its board shows,
+from 1, with no 12-save cap (up to nine digits), its autosave and its
+`state.json`, with `character.json` (the name it was begun under and its
+settings) beside them (`save/characters.hpp`):
 
 ```
-<save>/saves/
-    1/save.dat
-    2/save.dat
+<save>/saves/characters/
+    1/character.json
+    1/1/save.dat
+    1/2/save.dat
+    1/autosave/save.dat
+    1/state.json
+    2/...
     state.json
 ```
+
+`saves/characters/state.json` holds `last_character`, the character last
+loaded or saved. The load screen begins at the characters, a board for each,
+its newest save's (by when it was written), its tab showing the character's
+number; Cross opens that character's saves, and Circle there goes back to
+the characters. The save screen saves the character in play's. A character
+begun at New Game gets its folder, the first free number, at its first save
+or autosave. Saves from before characters (numbered folders, `autosave/` and
+`state.json` straight under `saves/`) move into character 1 at the next
+start; a name character 1 already has stays where it was, said on stderr.
+Everything below about a save's files and `state.json` is a character's.
 
 `save.dat` is retail's 0x136A7-byte image unchanged: `CSaveData` (0x131C0
 bytes), the version string (`darkcloudVer1.9`) in 0x20 bytes, and a checksum
@@ -1278,8 +1296,9 @@ when there is no remembered slot. `state.json` contains no options, and
 that is not a JSON object, the game keeps its own values. Unknown keys,
 invalid types and slot numbers outside 0..999999999 are ignored. Files
 larger than 64 KiB are rejected. A successful load remembers its slot without
-changing the persisted clear flag, falling back to the session's pre-load
-flag when state cannot supply one. If that state write fails, it reports the
+changing the persisted clear flag, falling back to the loaded save's own
+when state cannot supply one (not the session's, which may be another
+character's); the game then has the clear flag of the save or its state. If that state write fails, it reports the
 failure to stderr and still loads the valid save. Saving and the ending's
 state write explicitly record the current game's clear flag.
 

@@ -24,7 +24,11 @@
           { "type": "texture_rect", "name": "rest", "picture": "retail:save", "region": [0, 32.237037, 384, 103.762963], "expand": true, "position": [0, 32], "size": [384, 103],
             "bind": { "fade": "auto_rest" } },
           { "type": "caption_title", "name": "auto", "picture": "retail:save", "region": [4, 4, 80, 24], "letters": [12, 4, 62, 20], "space": 0.1, "position": [4, 4], "size": [80, 24],
-            "bind": { "text": "auto", "alpha": "words" } }
+            "bind": { "text": "auto", "alpha": "words", "visible": "is_autosave" } },
+          { "type": "label", "name": "character", "align": "center", "grow": { "h": "both" }, "position": [44, 6],
+            "looks": { "fonts": { "font": "status" }, "font_sizes": { "font_size": 1.05 },
+                       "colors": { "font_color": [150, 180, 255], "font_outline_color": [16, 28, 68] }, "constants": { "outline_size": 1.4 } },
+            "bind": { "text": "character", "alpha": "words", "visible": "is_character" } }
         ] },
       { "type": "control", "name": "file", "position": [84, 8],
         "bind": { "position": "file" }, "children": [

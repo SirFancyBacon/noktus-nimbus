@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <format>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -31,7 +32,9 @@
 #include "mglib.hpp"
 #include "options/screen.hpp"
 #include "rect.hpp"
+#include "save/characters.hpp"
 #include "save/save_slots.hpp"
+#include "save/save_state.hpp"
 #include "savedata.hpp"
 #include "snd.hpp"
 #include "sound.hpp"
@@ -67,6 +70,20 @@ CTexture *SaveBoard;
 CEditPartsInfo *CommonMenuAtoraInfo;
 short          *GetAtraMsgReadBuf;
 s32             CursorVibeCnt;
+
+namespace {
+
+// Port: the load screen begins at the characters (save/characters.hpp): whether this one does, whether they've been listed yet, and the
+// character being played when it opened (put back unless another's save is loaded).
+bool g_lists_characters = false;
+bool g_characters_shown = false;
+int  g_playing_character = 0;
+// What the playing game's config held as the load screen opened (its last save, its clear flag), put back if it's left: listing or failing
+// to load another character's saves reads that one's state.json into them.
+s32 g_playing_last_file = 0;
+s32 g_playing_game_clear = 0;
+
+} // namespace
 
 namespace {
 
@@ -2489,6 +2506,10 @@ int InitMenuSave(int mode, int block_no, u_long128 *buffer) {
     }
 
     data = MenuCalcBufAlignment(data);
+    // Port: only the load screen lists characters, and every screen starts without them (a load that worked left the last one's set).
+    g_lists_characters = false;
+    g_characters_shown = false;
+    SaveSlotsAreCharacters = false;
     SaveMenu.mode = mode;
     SaveMenu.block_no = block_no;
     SaveMenu.result = MENU_SAVE_RUNNING;
@@ -2509,6 +2530,11 @@ int InitMenuSave(int mode, int block_no, u_long128 *buffer) {
             GamePad.MenuModeOn(120);
             SaveMenu.key_no = SAVE_KEY_MC_SELECT;
             SaveMenu.access_kind = SAVE_ACCESS_LOAD;
+            // Port: it begins at the characters.
+            g_lists_characters = true;
+            g_playing_character = CharacterInPlay();
+            g_playing_last_file = static_cast<s32 *>(SaveData->GetConfigData())[17];
+            g_playing_game_clear = GameClearFlag;
             break;
         case SAVE_MENU_MODE_SAVE:
             SaveMenu.key_no = SAVE_KEY_MC_SELECT;
@@ -2587,7 +2613,77 @@ namespace {
 // Vertical distance between two boards, and the screen y of the chosen one.
 constexpr float kBoardStep = 150.0f;
 
+// Port: the load screen begins at the characters (save/characters.hpp, roadmap/NEW_GAME_SETTINGS.md): while one is being chosen,
+// SaveSlots holds a board for each, its newest save's; Cross opens its saves, and Circle there comes back. The character being played
+// stays in play unless another's save is loaded.
+// When a listed save was written: its save.dat's time (the autosave's board has no number of its own).
+std::filesystem::file_time_type WrittenAt(const SAVEDATA_INFO &info) {
+    std::error_code error;
+    const auto      written = std::filesystem::last_write_time(SaveSlotPath(info.file_no > 0 ? info.file_no - 1 : kSaveSlotAutosave), error);
+    return error ? std::filesystem::file_time_type::min() : written;
+}
+
+// The character in play's newest save that can be read: its save.dat written last; past one that can't be read, all its saves read to
+// find the newest that can.
+std::optional<SAVEDATA_INFO> NewestSave() {
+    std::optional<int>                 newest;
+    std::filesystem::file_time_type    newest_at = std::filesystem::file_time_type::min();
+    std::vector<int>                   files = SaveSlotFiles();
+    files.push_back(kSaveSlotAutosave);
+    for (const int file_no : files) {
+        std::error_code error;
+        const auto      written = std::filesystem::last_write_time(SaveSlotPath(file_no), error);
+        if (!error && (!newest || written > newest_at)) {
+            newest = file_no;
+            newest_at = written;
+        }
+    }
+    SaveSlots.saves.clear();
+    SaveSlots.missing.clear();
+    if (newest && McAccess.GetSaveFileInfoFromMc(*newest) && !SaveSlots.saves.empty()) {
+        return SaveSlots.saves.front();
+    }
+    McAccess.GetAllSaveFileInfo();
+    const auto readable = std::ranges::max_element(SaveSlots.saves, {}, WrittenAt);
+    return readable != SaveSlots.saves.end() ? std::optional(*readable) : std::nullopt;
+}
+
+void ListCharacters() {
+    SaveSlotList boards;
+    for (const int character : CharacterNumbers()) {
+        SetCharacterInPlay(character);
+        const std::optional<SAVEDATA_INFO> newest = NewestSave();
+        if (!newest) {
+            continue; // A character with no save it can be loaded from isn't listed.
+        }
+        SAVEDATA_INFO board = *newest;
+        board.file_no = character;
+        boards.saves.push_back(board);
+        boards.files.push_back(character - 1);
+    }
+    SetCharacterInPlay(g_playing_character);
+    SaveSlots = std::move(boards);
+    SaveSlotsAreCharacters = true;
+}
+
+// A character's saves, the cursor on the one it last loaded or wrote.
+void OpenCharacter(int character) {
+    SetCharacterInPlay(character);
+    SaveSlotsAreCharacters = false;
+    McAccess.GetAllSaveFileInfo();
+    SaveState state;
+    SaveStateRead(SaveStatePath(), state);
+    SaveMenu.file_no = state.last_save > 0 ? state.last_save - 1 : SaveSlotFileAt(SaveSlots, 0);
+}
+
 void LeaveSaveMenu() {
+    if (g_lists_characters) {
+        SetCharacterInPlay(g_playing_character);
+        static_cast<s32 *>(SaveData->GetConfigData())[17] = g_playing_last_file;
+        GameClearFlag = g_playing_game_clear;
+        SaveSlotsAreCharacters = false;
+        g_lists_characters = false;
+    }
     switch (SaveMenu.mode) {
         case SAVE_MENU_MODE_LOAD:
         case SAVE_MENU_MODE_ENDING:
@@ -2633,6 +2729,13 @@ int SaveMenuKeyOpen() {
 }
 
 int SaveMenuKeyFileSelect() {
+    if (g_lists_characters && !g_characters_shown) {
+        // First here since the screen opened: its characters, the cursor on the one being played (or last played).
+        const int at = g_playing_character > 0 ? g_playing_character : LastCharacter();
+        ListCharacters();
+        SaveMenu.file_no = at - 1;
+        g_characters_shown = true;
+    }
     bool new_save = NewSaveBoard();
     int  rows = SaveSlotRows(SaveSlots, new_save);
     int  row = SaveSlotRow(SaveSlots, SaveMenu.file_no, new_save);
@@ -2664,7 +2767,25 @@ int SaveMenuKeyFileSelect() {
     }
 
     if (GamePad.Down(PAD_CIRCLE)) {
+        if (g_lists_characters && !SaveSlotsAreCharacters) {
+            // From a character's saves back to the characters, the cursor on it.
+            const int character = CharacterInPlay();
+            ListCharacters();
+            SaveMenu.file_no = character - 1;
+            ComMenuSePlay(MENU_SOUND_REFUSE);
+            return 1;
+        }
         LeaveSaveMenu();
+        return 1;
+    }
+
+    if (GamePad.Down(PAD_CROSS) && SaveSlotsAreCharacters) {
+        if (rows > 0) {
+            OpenCharacter(SaveMenu.file_no + 1);
+            ComMenuSePlay(MENU_SOUND_CONFIRM);
+        } else {
+            ComMenuSePlay(MENU_SOUND_REFUSE);
+        }
         return 1;
     }
 
@@ -2873,6 +2994,15 @@ int MenuSaveKey() {
                         SaveMenu.key_no = SAVE_KEY_FADE_OUT;
                         SaveMenu.loaded = true;
                         McAccess.DmySync();
+                        // Port: the loaded save's character is now the one in play (save/characters.hpp), with its own clear flag: the
+                        // save's, or its state.json's, where the ending's save writes it.
+                        g_lists_characters = false;
+                        SaveSlotsAreCharacters = false;
+                        {
+                            SaveState state;
+                            SaveStateRead(SaveStatePath(), state);
+                            GameClearFlag = GameClearWord() != 0 || state.game_clear;
+                        }
                         break;
                     case SAVE_MENU_MODE_SAVE:
                         EditLoad();
