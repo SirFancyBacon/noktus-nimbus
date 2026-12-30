@@ -52,6 +52,9 @@ protected:
         limits.pack_ms = 60000.0;
         limits.total_ms = 60000.0;
         limits.start_ms = 60000.0;
+        // A hook handler's too, so a test under a loaded machine isn't switched off for time (the tight host below checks that).
+        limits.hook_ms = 60000.0;
+        limits.hook_tick_ms = 60000.0;
         return limits;
     }
 
