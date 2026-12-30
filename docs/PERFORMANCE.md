@@ -125,3 +125,19 @@ Forest's sun shadows from 0.59 to 0.43 ms; the towns, where most casters reach e
 The work timed as the sun's shadows before the scene (`GpuTimes::mean_shadows`) holds more than the shadows: the wind's shelter map, the
 ground map, the trail and the ground grass's blades, made anew each frame. In the towns the grass is about half of it (0.3 ms of 0.4 to 0.6
 on the 3070, the same day, `DC_GRASS=0` against the Grass row on).
+
+## Solid surfaces in the depth pre-pass
+
+Solid surfaces join foliage's depth pre-pass (2026-12-30, the owner's): a run of solid surfaces and foliage's cut-outs one after another in a
+pass lays all their depth first, then lights each against it (EQUAL), so a pixel behind nearer walls is lit once. The game's big meshes (a
+room's walls, Queens' streets) hold the eye inside their boxes and so go in the game's order, often far before near: measured by fragment
+shader invocations, the house i01h01's solid surfaces were lit 2.25 times a pixel, Queens' twice. A solid surface the game blends
+(`ClassRule::SolidBlended`) keeps every fragment at full alpha, which `draw2d.frag` writes as 1, so it joins too; a surface whose alpha test
+throws nothing away lays its depth without a fragment shader (`Prepass::DepthSolid`). Left out, as for foliage: immediates, grass, water,
+paths, shadow volumes, the interface, surfaces without depth writes, and solid surfaces tested other than nearer or nearer-or-equal.
+
+What it changes: of two solid surfaces at one depth whose material tests only nearer, the later now shows where the earlier did (the owner
+allowed it where the game doesn't rely on it), and the lit colour can differ by a level where the early-tested shader rounds otherwise. On the
+RTX 3070 at 1080p, High, alternating runs, the Ground pass: the house 0.80 to 0.39 ms (the frame 3.38 to 2.61), the shipwreck 1.25 to 0.73,
+Queens at night 1.29 to 0.94, Muska 1.05 to 0.83; Norune, Matataki and Wise Owl Forest within noise. `DC_NOKTUS_SOLID_PREPASS=0` leaves solid
+surfaces out, to compare.

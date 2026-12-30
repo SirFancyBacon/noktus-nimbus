@@ -82,6 +82,16 @@ bool CascadeCullOn() {
     return on;
 }
 
+// Whether solid surfaces join the depth pre-pass, so each pixel of them is lit once (the owner's, 2026-12-30); DC_NOKTUS_SOLID_PREPASS=0 leaves
+// them out, for comparing.
+bool SolidPrepassOn() {
+    static const bool on = [] {
+        const char *value = std::getenv("DC_NOKTUS_SOLID_PREPASS");
+        return value == nullptr || std::string_view(value) != "0";
+    }();
+    return on;
+}
+
 bool MipsOn() {
     static const bool on = [] {
         const char *value = std::getenv("DC_NOKTUS_MIPS");
@@ -3395,8 +3405,8 @@ private:
                     continue; // played already, before the sun's shadows; or not in a lean frame
                 }
                 const auto *mesh = std::get_if<Tick::Mesh>(&tick.commands[index]);
-                // Foliage's cut-outs one after another in a pass: their depth first, all of them (Run), then each lit against it (EQUAL), so a pixel
-                // under many leaves is lit once, not once a leaf.
+                // Solid surfaces and foliage's cut-outs one after another in a pass (Prepasses): their depth first, all of them (Run), then each lit
+                // against it (EQUAL), so a pixel under many leaves, or behind nearer walls, is lit once.
                 if (mesh != nullptr && prepassed_[mesh->index] == 0 && prepass_run_.empty() && Prepasses(tick, mesh->index)) {
                     for (std::size_t next = at; next < plan.size(); next++) {
                         const std::uint32_t later = plan[next];
@@ -6354,20 +6364,29 @@ private:
         vkCmdClearAttachments(frames_[frame_index_].commands, 1, &attachment, 1, &rect);
     }
 
-    // Whether a mesh is foliage drawn depth first (the play loop's pre-pass): a lit plant's solid cut-out (not soft-edged, whose edges blend; not
-    // blended; no shadow volume's stencil, which would count twice), on the scene's screen against its depth, testing it nearer or equal (a strict
-    // test would let the later of two cards at one depth win, where the first did) and writing it, of the tick's own vertices.
+    // Whether a mesh is drawn depth first (the play loop's pre-pass): a lit plant's solid cut-out (not soft-edged, whose edges blend; not blended),
+    // testing nearer or equal (a strict test would let the later of two cards at one depth win, where the first did), or a solid surface, testing
+    // nearer or nearer or equal; with no shadow volume's stencil, which would count twice, on the scene's screen against its depth and writing it,
+    // of the tick's own vertices.
     bool Prepasses(const Tick &tick, std::uint32_t index) const {
         if (!PrepassOn() || index >= tick.meshes.size() || index >= kMostObjects) {
             return false;
         }
         const Tick::MeshRecord &record = tick.meshes[index];
         const Material         &material = record.draw.material;
-        return record.draw.foliage && !record.immediate && !record.grass && !record.draw.shadow_only && !record.interface_target && !record.interface_depth &&
-               record.classed.draw_class == DrawClass::Cutout && record.classed.rule != ClassRule::SoftEdges && !record.draw.refracts && !Pathed(record.draw) &&
-               material.blend == Blend::Opaque && material.shadow_volume == ShadowVolume::None && material.writes_color && material.depth_write &&
-               material.depth_test == DepthTest::NearerOrEqual &&
-               drawing_to_ == TextureId::None && !split_ && meshes_.contains(record.draw.mesh);
+        // Foliage's cut-outs, tested nearer or equal, so of two at one depth the later still shows, as it did. Solid surfaces too (the owner's,
+        // 2026-12-30), whichever test: of two solid surfaces at one depth tested only nearer, the later now shows where the earlier did, which the
+        // owner allowed where the game doesn't rely on it.
+        // A solid surface the game blends (ClassRule::SolidBlended) has every fragment it keeps at full alpha, which draw2d.frag writes as 1: its
+        // blend gives its own colour whatever's under it, so it can be lit against the pre-pass's depth as one that isn't blended.
+        const bool foliage = record.draw.foliage && record.classed.draw_class == DrawClass::Cutout && record.classed.rule != ClassRule::SoftEdges &&
+                             material.blend == Blend::Opaque && material.depth_test == DepthTest::NearerOrEqual;
+        const bool solid = SolidPrepassOn() && record.classed.draw_class == DrawClass::Opaque &&
+                           (material.blend == Blend::Opaque || (material.blend == Blend::Alpha && record.classed.rule == ClassRule::SolidBlended)) &&
+                           (material.depth_test == DepthTest::NearerOrEqual || material.depth_test == DepthTest::Nearer);
+        return (foliage || solid) && !record.immediate && !record.grass && !record.draw.shadow_only && !record.interface_target && !record.interface_depth &&
+               !record.draw.refracts && !Pathed(record.draw) && material.shadow_volume == ShadowVolume::None &&
+               material.writes_color && material.depth_write && drawing_to_ == TextureId::None && !split_ && meshes_.contains(record.draw.mesh);
     }
 
     void Run(const Tick &tick, const Tick::Mesh &step) {
@@ -9496,6 +9515,7 @@ private:
         const Material as_given = refracted;
         if (prepass == Prepass::Depth) {
             refracted.writes_color = false;
+            refracted.blend = Blend::Opaque; // nothing written but depth, however its colour will blend
         } else if (prepass == Prepass::Colour) {
             refracted.depth_write = false;
         }
@@ -9536,9 +9556,11 @@ private:
 
         // Ground grass's thin blades are built from their records: no streams, the records bound instead (BindSurface).
         const bool pulled = grass_blades_mesh_ != MeshId::None && draw.mesh == grass_blades_mesh_;
+        // A surface whose alpha test throws nothing away lays its depth without a fragment shader: the same depth, at the GPU's full rate.
+        const Prepass laid = prepass == Prepass::Depth && material.alpha_test == AlphaTest::Always ? Prepass::DepthSolid : prepass;
         vkCmdBindPipeline(frame.commands, VK_PIPELINE_BIND_POINT_GRAPHICS,
                           pipelines_.For(material, false, true, drawing_interface_ && drawing_to_ == TextureId::None, motion.role, refract,
-                                         pulled, project, prepass));
+                                         pulled, project, laid));
         Pipelines::SetDrawState(frame.commands, material);
         if (prepass == Prepass::Colour) {
             vkCmdSetDepthCompareOp(frame.commands, VK_COMPARE_OP_EQUAL);

@@ -1290,7 +1290,7 @@ VkPipeline Pipelines::MakeMaterial(const PipelineKey &key) const {
     rendering.stencilAttachmentFormat = kDepthFormat;
     VkGraphicsPipelineCreateInfo info = {VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO};
     info.pNext = &rendering;
-    info.stageCount = static_cast<std::uint32_t>(stages.size());
+    info.stageCount = prepass == Prepass::DepthSolid ? 1u : static_cast<std::uint32_t>(stages.size()); // a solid surface's depth alone: no fragment shader
     info.pStages = stages.data();
     info.pVertexInputState = &input;
     info.pInputAssemblyState = &assembly;
@@ -1341,11 +1341,14 @@ void Pipelines::MakeAhead() {
             keys.emplace_back(Blend::Opaque, true, false, true, false, role, false, true, false, Prepass::None);
         }
     }
-    // Foliage's depth pre-pass and its colour after it (cut-outs: opaque, tested), with and without motion.
+    // The depth pre-pass and the colour after it (foliage's cut-outs and solid surfaces: opaque, tested), with and without motion; a solid
+    // surface's depth without a fragment shader.
     for (const MotionRole role : {MotionRole::None, MotionRole::Writes}) {
         if (role == MotionRole::None || motion_) {
             keys.emplace_back(Blend::Opaque, false, false, true, false, role, false, false, false, Prepass::Depth);
+            keys.emplace_back(Blend::Opaque, false, false, true, false, role, false, false, false, Prepass::DepthSolid);
             keys.emplace_back(Blend::Opaque, true, false, true, false, role, false, false, false, Prepass::Colour);
+            keys.emplace_back(Blend::Alpha, true, false, true, false, role, false, false, false, Prepass::Colour); // a solid surface the game blends
         }
     }
     std::vector<VkPipeline>  made(keys.size(), VK_NULL_HANDLE);

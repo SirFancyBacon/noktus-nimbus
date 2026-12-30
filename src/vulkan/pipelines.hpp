@@ -28,7 +28,8 @@ constexpr VkFormat kReactiveFormat = VK_FORMAT_R8_UNORM;
 enum class Prepass : std::uint8_t {
     None,
     Depth,  /**< draw2d.frag's DEPTH_ONLY: the alpha test alone. */
-    Colour, /**< draw2d.frag's EARLY: tested against the depth before it's lit. */
+    Colour,     /**< draw2d.frag's EARLY: tested against the depth before it's lit. */
+    DepthSolid, /**< Depth alone of a surface whose alpha test throws nothing away: no fragment shader at all. */
 };
 
 enum class MotionRole : std::uint8_t {
