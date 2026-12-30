@@ -11,6 +11,7 @@
 #include <print>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "item/framework.hpp"
@@ -40,8 +41,8 @@ hooks::Declaration FloorGeneratingDeclared() {
         .kind = hooks::Kind::Value,
         .input = {{.name = "dungeon", .type = "dungeon"}, {.name = "floor", .type = "number"}, {.name = "seed", .type = "number"}},
         .output = {{.name = "seed", .type = "number"}},
-        .summary = "A random floor about to be built, after the game has drawn its seed (0 to 21,474) and before it seeds the random numbers "
-                   "with it: the seed, 0 to 2,147,483,647. Its rooms and stairs are the seed's; the rest is only while the party, "
+        .summary = "A random floor about to be built, after the game has drawn its seed (0 to 21,474, or one a script kept with "
+                   "game.dungeons.set_seed) and before it seeds the random numbers with it: the seed, 0 to 2,147,483,647. Its rooms and stairs are the seed's; the rest is only while the party, "
                    "floor limit, box lists, weapons held and Atla collected are the same.",
     };
 }
@@ -326,6 +327,9 @@ struct DrainAsked {
 };
 std::optional<DrainAsked> g_drain_asked;
 
+// The seed a script kept for the next floor built (SetKeptSeed).
+std::optional<int> g_kept_seed;
+
 bool SameDrainAsk(const ThirstDrain &a, const ThirstDrain &b) {
     return a.character == b.character && a.dungeon == b.dungeon && a.floor == b.floor && a.limit == b.limit && a.weapon == b.weapon &&
            a.drain == b.drain;
@@ -382,6 +386,18 @@ int RunFloorLimit(const FloorLimitAsk &ask) {
         return ask.limit;
     }
     return told.limit;
+}
+
+void SetKeptSeed(std::optional<int> seed) {
+    g_kept_seed = seed;
+}
+
+std::optional<int> KeptSeed() {
+    return g_kept_seed;
+}
+
+std::optional<int> TakeKeptSeed() {
+    return std::exchange(g_kept_seed, std::nullopt);
 }
 
 hooks::Point<ThirstDrain> &ThirstDrainHook() {

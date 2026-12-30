@@ -159,6 +159,7 @@ declare game: {
     },
     dungeons: {
         get: (query: {id: string}) -> ({id: string, native_id: number, floor_count: number, deepest_floor_reached: number?, started: boolean?}?, string?, ErrorCode?),
+        set_seed: (request: {seed: number?}) -> ({seed: number | "random", previous: number | "random"}?, string?, ErrorCode?),
     },
     save: {
         slot_id: () -> ({slot_id: number?, character: number?}?, string?, ErrorCode?),

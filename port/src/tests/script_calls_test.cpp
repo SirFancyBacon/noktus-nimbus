@@ -15,6 +15,7 @@
 #include "dialog/framework.hpp"
 #include "dngstatusdata.hpp"
 #include "dun/gameloop.hpp"
+#include "dungeon/hooks.hpp"
 #include "dungeon/party.hpp"
 #include "enemies/floors.hpp"
 #include "item/framework.hpp"
@@ -637,6 +638,37 @@ TEST_F(ScriptCalls, ADungeonIsReadByID) {
     Run(R"(local d = game.dungeons.get({id = "vanilla:wise_owl_forest"}) print(d.native_id, d.deepest_floor_reached, d.started))");
     ASSERT_EQ(printed.size(), 1u);
     EXPECT_EQ(printed[0], "1\tnil\tnil");
+}
+
+TEST_F(ScriptCalls, ASeedIsKeptForTheNextFloorBuiltOnce) {
+    dungeon::SetKeptSeed(std::nullopt);
+    Run(R"(
+        local a = game.dungeons.set_seed({seed = 4242}) print(a.seed, a.previous)
+        local b = game.dungeons.set_seed({seed = 7}) print(b.seed, b.previous)
+        print(game.dungeons.set_seed({seed = -1}))
+        print(game.dungeons.set_seed({seed = 1.5}))
+        print(game.dungeons.set_seed({size = 3}))
+    )");
+    ASSERT_EQ(printed.size(), 5u);
+    EXPECT_EQ(printed[0], "4242\trandom");
+    EXPECT_EQ(printed[1], "7\t4242");
+    EXPECT_EQ(printed[2], "nil\tgame.dungeons.set_seed: seed is a whole number from 0 to 2147483647\tinvalid_argument");
+    EXPECT_EQ(printed[3], "nil\tgame.dungeons.set_seed: seed is a whole number from 0 to 2147483647\tinvalid_argument");
+    EXPECT_TRUE(printed[4].starts_with("nil\t")) << "a field it doesn't take";
+    EXPECT_EQ(dungeon::KeptSeed(), 7) << "a refused call changes nothing";
+    // The floor built takes it, once.
+    EXPECT_EQ(dungeon::TakeKeptSeed(), 7);
+    EXPECT_EQ(dungeon::TakeKeptSeed(), std::nullopt);
+    Run(R"(game.dungeons.set_seed({seed = 9}) local c = game.dungeons.set_seed({}) print(c.seed, c.previous))");
+    ASSERT_EQ(printed.size(), 1u);
+    EXPECT_EQ(printed[0], "random\t9") << "{} drops a seed not yet used";
+    EXPECT_EQ(dungeon::KeptSeed(), std::nullopt);
+
+    game.in_play = false;
+    Run(R"(print(game.dungeons.set_seed({seed = 1})))");
+    ASSERT_EQ(printed.size(), 1u);
+    EXPECT_TRUE(printed[0].starts_with("nil\t")) << "only while a save is played";
+    EXPECT_EQ(dungeon::KeptSeed(), std::nullopt);
 }
 
 TEST_F(ScriptCalls, TheNumberedSaveBeingPlayed) {

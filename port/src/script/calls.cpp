@@ -24,6 +24,7 @@
 #include "dialog/framework.hpp"
 #include "dialog/script_choice.hpp"
 #include "dun/gameloop.hpp"
+#include "dungeon/hooks.hpp"
 #include "economy/wallet.hpp"
 #include "enemies/floors.hpp"
 #include "gamepad.hpp"
@@ -1167,6 +1168,33 @@ int DungeonsGet(lua_State *thread) {
     return 1;
 }
 
+// A seed kept, as a script sees it: the number, or "random" for none.
+void SetSeed(lua_State *thread, const char *field, std::optional<int> seed) {
+    if (seed) {
+        SetNumber(thread, field, *seed);
+    } else {
+        SetString(thread, field, "random");
+    }
+}
+
+int DungeonsSetSeed(lua_State *thread) {
+    std::optional<int> seed;
+    if (HasField(thread, "seed")) {
+        std::string message;
+        seed = WholeField(thread, "game.dungeons.set_seed", "seed", 0, std::numeric_limits<int>::max(), std::nullopt, message);
+        if (!seed) {
+            return Fail(thread, message, "invalid_argument");
+        }
+    }
+    const std::optional<int> previous = dungeon::KeptSeed();
+    lua_createtable(thread, 0, 2); // before the seed changes: a script out of memory fails here, with nothing changed (the table's two
+                                   // small fields after it are all but sure to fit)
+    dungeon::SetKeptSeed(seed);
+    SetSeed(thread, "seed", seed);
+    SetSeed(thread, "previous", previous);
+    return 1;
+}
+
 int SaveSlotId(lua_State *thread) {
     const quest::IGame *game = quest::Game();
     const bool          playing = game != nullptr && game->InPlay();
@@ -2235,6 +2263,7 @@ const std::array kCalls = {
     Call{.domain = "world", .name = "number_set", .summary = "Sets one of the save's game numbers.", .takes = "(request: {slot: number, value: number})", .returns = "{slot: number, previous: number, value: number, changed: boolean}", .phase = Phase::Free, .permission = Permission::Write, .function = NumberSet, .args = Args::Table, .fields = "slot value"},
     Call{.domain = "shops", .name = "get", .summary = "A shop's goods as its documents leave them now, by ID or number, with what each costs and fetches.", .takes = "(query: {id: string?, shop_no: number?})", .returns = kShop, .function = ShopsGet, .args = Args::Table, .fields = "id shop_no"},
     Call{.domain = "dungeons", .name = "get", .summary = "A dungeon by ID: its number and floors, and with a save being played the deepest floor reached.", .takes = "(query: {id: string})", .returns = "{id: string, native_id: number, floor_count: number, deepest_floor_reached: number?, started: boolean?}", .phase = Phase::Any, .function = DungeonsGet, .args = Args::Table, .fields = "id"},
+    Call{.domain = "dungeons", .name = "set_seed", .summary = "Builds the next random floor built from a seed you kept, once; {} drops a seed not yet used.", .takes = "(request: {seed: number?})", .returns = "{seed: number | \"random\", previous: number | \"random\"}", .phase = Phase::Play, .permission = Permission::Write, .function = DungeonsSetSeed, .args = Args::Table, .fields = "seed"},
     Call{.domain = "save", .name = "slot_id", .summary = "The numbered save being played, 1 up (nil for a new game, or the autosave until saved to a numbered save), and the character it's of, 1 up (nil until a new game's first save).", .takes = "()", .returns = "{slot_id: number?, character: number?}", .phase = Phase::Any, .function = SaveSlotId},
     Call{.domain = "quests", .name = "get", .summary = "A quest by ID, or this pack's own: its stage, stages, status and numbers.", .takes = "(query: {id: string}?)", .returns = kQuestsGet, .phase = Phase::Play, .function = QuestsGet, .args = Args::OptionalTable, .fields = "id"},
     Call{.domain = "quests", .name = "start", .summary = "Moves this pack's quest on from its first stage, to its second or the stage given.", .takes = "(request: {id: string, stage: string?})", .returns = "{id: string, stage: string, status: \"registered\" | \"active\" | \"completed\", idempotent: boolean}", .phase = Phase::Free, .permission = Permission::Write, .function = QuestsStart, .args = Args::Table, .fields = "id stage"},

@@ -241,6 +241,14 @@
       "takes": "(query: {id: string})"
     },
     {
+      "name": "dungeons.set_seed",
+      "permission": "game.write",
+      "phase": "play",
+      "returns": "{seed: number | \"random\", previous: number | \"random\"}",
+      "summary": "Builds the next random floor built from a seed you kept, once; {} drops a seed not yet used.",
+      "takes": "(request: {seed: number?})"
+    },
+    {
       "name": "save.slot_id",
       "permission": "game.read",
       "phase": "any",

@@ -165,6 +165,7 @@ try again. Calls change the save as a quest's steps do, through the same code (d
 | `player.status_remove({status, character})` | cures one of a character's ailments, `freeze`, `stamina`, `poison`, `curse` or `goo`, as a cure item does: `{status, character, character_id, removed, active = false, ailments}`, `removed` false where they didn't have it, `ailments` those left |
 | `world.get()` | `{context = "town" or "dungeon", dungeon, floor}` (the last two in a dungeon) |
 | `dungeons.get({id})` | a dungeon by ID: `{id, native_id, floor_count}` (its number, 0 to 6, and its floors), and with a save being played `started` and `deepest_floor_reached` (counted from 1, as the floor select counts them; nil where never entered) |
+| `dungeons.set_seed({seed})` | the next random floor built is built from `seed` (0 to 2,147,483,647), once, before `vanilla:dungeon.floor_generating` is asked (which is given it as its `seed`); `{}` drops a seed not yet used. Every visit to a floor builds it anew, a revisit and a resumed floor too; a story or boss floor isn't random, so the seed waits for the next random one. Returns `{seed, previous}`, each a number or `random` for none. Not saved, and forgotten at the title and as a save loads. The same seed builds the same floor (docs/HOOKS.md, `floor_generating`'s notes); a back floor follows its floor. A hook's handler can't make the call: it gives the floor being built its seed through the hook |
 | `shops.get({id or shop_no})` | a shop by ID (`vanilla:gaffer`, or a pack's, whose `shop_no` is -1) or by the game's number (0 to 17): `{id, shop_no, keeper, currency = "gilda", item_count, items}`, `items` its goods as its documents and their conditions leave them now, `{slot, id, buy_price, sell_price}` (`slot` from 0), the price the first of its entries giving the item one gives (as the board prices every cell of that item), else the item's own; a handler of `vanilla:shop.stock` or `vanilla:shop.price` changes them as the shop opens, not here |
 | `save.slot_id()` | `{slot_id, character}`: the numbered save being played, as the save screen numbers them (nil for a new game, on the title, and after loading the autosave until it's saved to a numbered save), and the character being played, 1 up (nil on the title and for a new game until its first save) |
 | `quests.get({id})` | a quest's `{id, stage, stages, status, vars}`, any quest by ID; without `id`, `{quests = {...}}` this pack's own (below) |
@@ -293,7 +294,11 @@ The names and shapes are Jeffie's API's (its `tools/modapi`), with these differe
 - **Shops, dungeons, the save:** `shops.get` takes `{id}` or `{shop_no}` only (his also a bare number or string), shop IDs
   as documents name them (his `chronicle:shop:<n>`), items by ID (no `item_no`), adds `keeper`, and needs a save being played
   (the goods' conditions read it); `dungeons.get` takes `{id}` only and answers the game's seven, `native_id`, `floor_count`,
-  `deepest_floor_reached` and `started` (no `name`, added floors or floor list); `save.slot_id` has no `slot_generation` (a
+  `deepest_floor_reached` and `started` (no `name`, added floors or floor list); `dungeons.set_seed` as his (the same floor only as
+  `floor_generating`'s notes say, and no floor rebuilt for being uncrossable), but for the next random floor built (his:
+  built for the first time; here every visit builds a floor anew), forgotten at the title and as a save loads, and given
+  before the hook (his `game.dungeon.generating` is `vanilla:dungeon.floor_generating` here, whose handlers set the seed of the
+  floor being built themselves, as no call is made from a hook's handler); `save.slot_id` has no `slot_generation` (a
   pack's `game.save` store goes with its save), and loading the autosave leaves the slot nil where his keeps the last.
 - **Quests:** on quest documents' stages and numbers, not registered objectives: `quests.get` reads any quest (his only the
   pack's own) and returns `stage`, `stages` and `vars` (no `title`, `description`, `objectives` or `rewards`) and needs a save

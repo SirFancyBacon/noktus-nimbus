@@ -39,6 +39,7 @@ attached villager on_talk
 call audio.se_play
 call characters.get
 call dungeons.get
+call dungeons.set_seed
 call economy.add
 call economy.get
 call economy.spend

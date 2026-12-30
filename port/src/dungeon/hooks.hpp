@@ -1,5 +1,7 @@
 #pragma once
 
+#include <optional>
+
 #include "hooks/hooks.hpp"
 
 /**
@@ -16,7 +18,8 @@ struct FloorGenerating {
     int dungeon = -1;
     /** The floor, counted from 1. */
     int floor = 0;
-    /** The seed the floor is built from: what handlers change, 0 to 2,147,483,647. The game's is 0 to 21,474. */
+    /** The seed the floor is built from: what handlers change, 0 to 2,147,483,647. The game's is 0 to 21,474, or a seed a script
+        kept (KeptSeed), up to 2,147,483,647. */
     int seed = 0;
 };
 
@@ -105,6 +108,19 @@ hooks::Point<FloorLimitAsk> &FloorLimitHook();
  * Runs the handlers on a floor's limit and gives what they leave, one of the game's limits (anything else leaves the game's).
  */
 int RunFloorLimit(const FloorLimitAsk &ask);
+
+/**
+ * A seed a script kept (game.dungeons.set_seed): the next random floor built (each visit builds one anew; a story or boss floor isn't
+ * random) is built from it, once, before vanilla:dungeon.floor_generating is asked (which may change it still). Not saved; forgotten
+ * at the title and as a save loads.
+ */
+void SetKeptSeed(std::optional<int> seed);
+
+/** The seed waiting, if any. */
+std::optional<int> KeptSeed();
+
+/** The seed waiting, taken: the floor being built uses it, and none waits after. */
+std::optional<int> TakeKeptSeed();
 
 /**
  * vanilla:player.thirst_drain: the water the active character loses each tick in a dungeon while the gauge isn't empty, after the

@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "dngstatusdata.hpp"
+#include "dungeon/hooks.hpp"
 #include "menu_draw.hpp"
 #include "menu_save.hpp"
 #include "options/menu_option.hpp"
@@ -506,8 +507,10 @@ int CMemoryCardAccess::LoadFromMc(int file_no) {
     SetLastCharacter(CharacterInPlay());
     // The character's own settings, over the player's (save/character_settings.hpp).
     ApplyCharacterSettings(CharacterSettingsOf(CharacterInPlay()));
-    // Wherever a load comes from (the title, the pause menu), the place it opens on is new (game.world.location_changed).
+    // Wherever a load comes from (the title, the pause menu), the place it opens on is new (game.world.location_changed), and a seed
+    // kept for a floor of the game left is forgotten (game.dungeons.set_seed).
     script::ForgetLocation();
+    dungeon::SetKeptSeed(std::nullopt);
     if (script::Listens(script::Event::SaveLoaded)) {
         // The save's number as the player sees it (its board, its folder): 1 up, and 0 for the autosave; and its character's, 1 up.
         script::PostSaveLoaded(file_no == kSaveSlotAutosave ? 0 : file_no + 1, file_no == kSaveSlotAutosave, CharacterInPlay());

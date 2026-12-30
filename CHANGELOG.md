@@ -122,6 +122,7 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
   given by the money circle or a quest (`vanilla:economy.gain`), and money it takes: a purchase or deal, the escape fee, a thief's
   hit, the money circle, defeat, a quest (`vanilla:economy.spend`). docs/HOOKS.md.
 - Mods: a pack's rule or script can allow or refuse each of a weapon's build-ups (`vanilla:weapon.can_build_up`). docs/HOOKS.md.
+- Mods: a script can keep a seed for the next random floor built, which builds it once (`game.dungeons.set_seed`). docs/SCRIPTING.md.
 - Mods: a pack written for MoonFactory says so in its manifest (`"compat": "moonfactory"`), and its scripts hear the three events whose
   MoonFactory meaning differs from ours by that meaning. docs/SCRIPTING.md.
 - Mods: a pack's rule or script can change how fast thirst drains in a dungeon (`vanilla:player.thirst_drain`), asked only as the

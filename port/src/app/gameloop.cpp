@@ -32,6 +32,7 @@
 #include "dataset.hpp"
 #include "dngstatusdata.hpp"
 #include "dun/gameloop.hpp"
+#include "dungeon/hooks.hpp"
 #include "dungeon/loot.hpp"
 #include "dungeon/rules.hpp"
 #include "ebattle.hpp"
@@ -1273,6 +1274,7 @@ int RunGame([[maybe_unused]] int argc, [[maybe_unused]] char **argv) {
         // The title leaves the place behind: whatever is loaded next is a new place (game.world.location_changed).
         if (mode == GAME_MODE_TITLE) {
             script::ForgetLocation();
+            dungeon::SetKeptSeed(std::nullopt); // a seed kept for a floor of the game left
         }
         // Scripts hear the mode about to start (game.scene.will_enter), before it loads.
         if (script::Listens(script::Event::SceneWillEnter)) {
