@@ -106,6 +106,15 @@ void LocationSide(bool back);
 void ForgetLocation();
 /** game.money.changed: the money before and now, and what changed it (economy::MoneySourceWord). */
 void PostMoneyChanged(int previous, int money, std::string_view source);
+/** game.georama.piece_removed: the town (MapNo), the part (0 to 23), where (x, z), its turn as the game gives it, and whether it was
+    picked up to move (else put away). */
+void PostPieceRemoved(int town, int part, double x, double z, int rotation, bool moved);
+/** game.georama.element_changed: the town (the Atla menu's map), the part, the element's slot on its board, its Atla number, and
+    whether it's set on now (else taken off). */
+void PostElementChanged(int town, int part, int slot, int element, bool enabled);
+/** game.georama.atla_collected: the Georama (as the dungeon numbers it), the floor from 1, and the Atla's number (below 0x28 a part,
+    else an element 0x28 on). */
+void PostAtlaCollected(int georama, int floor, int atla);
 /** game.player.thirst_changed: the character, their water now and most, and whether it ran out (else low, a tenth left). */
 void PostThirstChanged(int character, double water, double max_water, bool empty);
 /** game.dungeon.defeated: the dungeon and floor (from 1) the party fell on, its money before and after the game halved it. */

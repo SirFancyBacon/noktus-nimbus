@@ -60,6 +60,9 @@ export type ShopSoldEvent = {shop: string, keeper: string, item: string, price: 
 export type WeaponEquippedEvent = {character: string, weapon: string, previous: string, slot: number, source: string, frame: number}
 export type WorldLocationChangedEvent = {context: string, map: number, town: string, dungeon: string, interior: string, floor: number, side: string, previous_context: string, previous_map: number, previous_town: string, previous_dungeon: string, previous_interior: string, previous_floor: number, previous_side: string, frame: number}
 export type MoneyChangedEvent = {previous: number, money: number, change: number, source: string, frame: number}
+export type GeoramaPieceRemovedEvent = {town: string, part: number, x: number, z: number, rotation: number, moved: boolean, frame: number}
+export type GeoramaElementChangedEvent = {town: string, part: number, slot: number, element: number, enabled: boolean, frame: number}
+export type GeoramaAtlaCollectedEvent = {town: string, dungeon: string, floor: number, kind: string, part: number, element: number, frame: number}
 
 -- What a script's handler on a hook sees (game.hooks.add); the outputs it may change are among them.
 export type CombatMonsterDamageFields = {character: string, weapon: string, element: string, species: string, hp: number, max_hp: number, damage: number}

@@ -982,6 +982,24 @@
       "name": "game.money.changed",
       "payload": "{previous: number, money: number, change: number, source: string, frame: number}",
       "summary": "The party's money changed, by any of the game's ways: shops, pick-ups, a thief's hit, the dungeon circles, the escape fee, quests."
+    },
+    {
+      "alias": "",
+      "name": "game.georama.piece_removed",
+      "payload": "{town: string, part: number, x: number, z: number, rotation: number, moved: boolean, frame: number}",
+      "summary": "The player put a part away in the Georama, or picked it up to move (moved true)."
+    },
+    {
+      "alias": "",
+      "name": "game.georama.element_changed",
+      "payload": "{town: string, part: number, slot: number, element: number, enabled: boolean, frame: number}",
+      "summary": "An element was set on a part's Atla board (enabled true), or taken off it."
+    },
+    {
+      "alias": "",
+      "name": "game.georama.atla_collected",
+      "payload": "{town: string, dungeon: string, floor: number, kind: string, part: number, element: number, frame: number}",
+      "summary": "An Atla was collected in a dungeon: a part or an element for a town's Georama."
     }
   ],
   "handlers": [

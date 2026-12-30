@@ -360,6 +360,9 @@ void Bridge(Host &host, Event event, bool listened) {
         case Event::WeaponEquipped:
         case Event::LocationChanged:
         case Event::MoneyChanged:
+        case Event::PieceRemoved:
+        case Event::ElementChanged:
+        case Event::AtlaCollected:
         case Event::Count:
             break;
     }
@@ -682,6 +685,56 @@ void PostMoneyChanged(int previous, int money, std::string_view source) {
                                       {.name = "money",    .value = std::int64_t{money}           },
                                       {.name = "change",   .value = std::int64_t{money - previous}},
                                       {.name = "source",   .value = std::string(source)           },
+        });
+    });
+}
+
+namespace {
+
+// A Georama's town as world::TownId names them (Dark Heaven Castle's too), "none" past them.
+std::string GeoramaTown(int town) {
+    const std::string_view id = world::TownId(town);
+    return id.empty() ? std::string("none") : std::string(id);
+}
+
+} // namespace
+
+void PostPieceRemoved(int town, int part, double x, double z, int rotation, bool moved) {
+    Guarded(Event::PieceRemoved, [&] {
+        Post(Event::PieceRemoved, {
+                                      {.name = "town",     .value = GeoramaTown(town)     },
+                                      {.name = "part",     .value = std::int64_t{part}    },
+                                      {.name = "x",        .value = x                     },
+                                      {.name = "z",        .value = z                     },
+                                      {.name = "rotation", .value = std::int64_t{rotation}},
+                                      {.name = "moved",    .value = moved                 },
+        });
+    });
+}
+
+void PostElementChanged(int town, int part, int slot, int element, bool enabled) {
+    Guarded(Event::ElementChanged, [&] {
+        Post(Event::ElementChanged, {
+                                        {.name = "town",    .value = GeoramaTown(town)    },
+                                        {.name = "part",    .value = std::int64_t{part}   },
+                                        {.name = "slot",    .value = std::int64_t{slot}   },
+                                        {.name = "element", .value = std::int64_t{element}},
+                                        {.name = "enabled", .value = enabled              },
+        });
+    });
+}
+
+void PostAtlaCollected(int georama, int floor, int atla) {
+    constexpr int kFirstElement = 0x28;
+    const bool    element = atla >= kFirstElement;
+    Guarded(Event::AtlaCollected, [&] {
+        Post(Event::AtlaCollected, {
+                                       {.name = "town",    .value = GeoramaTown(georama)                                    },
+                                       {.name = "dungeon", .value = DungeonId(georama)                                      },
+                                       {.name = "floor",   .value = std::int64_t{floor}                                     },
+                                       {.name = "kind",    .value = std::string(element ? "element" : "part")              },
+                                       {.name = "part",    .value = std::int64_t{element ? -1 : atla}                       },
+                                       {.name = "element", .value = std::int64_t{element ? atla - kFirstElement : -1}       },
         });
     });
 }

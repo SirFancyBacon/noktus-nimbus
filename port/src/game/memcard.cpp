@@ -2058,6 +2058,10 @@ int AtoraBoardKey() {
                             if (free != 0) {
                                 NowTipHavePt->tip_no = info->elements[slot].id;
                                 info->elements[slot].enabled = false;
+                                // Port: scripts hear the element taken off the board (game.georama.element_changed).
+                                if (script::Listens(script::Event::ElementChanged)) {
+                                    script::PostElementChanged(MenuAtoraSel.map_no, info->parts_no, slot, info->elements[slot].id, false);
+                                }
                                 NowTipHavePt->slot = slot;
                                 NowTipHavePt->mode = ATORA_SIDE_BOARD;
                                 NowTipHavePt->parts_no = MenuAtoraSel.board_pos;
@@ -2094,6 +2098,11 @@ int AtoraBoardKey() {
 
                             if (info == nullptr) {
                                 return ATORA_SELECT_NONE;
+                            }
+
+                            // Port: scripts hear the element set on the board (game.georama.element_changed).
+                            if (script::Listens(script::Event::ElementChanged)) {
+                                script::PostElementChanged(MenuAtoraSel.map_no, info->parts_no, static_cast<int>(element - info->elements), element->id, true);
                             }
 
                             if (AtoraAllTipGet(info->parts_no) != 0) {
@@ -2386,6 +2395,10 @@ void AtoraMenuTipCancel() {
 
             if (element.id == NowTipHavePt->tip_no && element.enabled == 0) {
                 element.enabled = true;
+                // Port: the chip held goes back on its board: scripts hear it set on again (game.georama.element_changed).
+                if (script::Listens(script::Event::ElementChanged)) {
+                    script::PostElementChanged(MenuAtoraSel.map_no, info->parts_no, NowTipHavePt->slot, element.id, true);
+                }
             }
 
             MenuAtoraSel.board_pos = NowTipHavePt->parts_no;

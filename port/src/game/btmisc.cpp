@@ -26,6 +26,7 @@
 #include "mds.hpp"
 #include "menu_save.hpp"
 #include "savedata.hpp"
+#include "script/bridges.hpp"
 #include "snd.hpp"
 
 namespace dc::game {
@@ -167,6 +168,10 @@ void getAtraToSaveData(int atra, int atra_no, CSaveData *save, int dungeon, int 
     }
 
     static_cast<CDngStatusData *>(UserStatus)->GetAtraData(dungeon, floor, atra_no);
+    // Port: scripts hear the Atla collected (game.georama.atla_collected), with its floor counted from 1.
+    if (script::Listens(script::Event::AtlaCollected)) {
+        script::PostAtlaCollected(dungeon, floor + 1, atra);
+    }
 }
 
 int createAttachVolume(int item_no, [[maybe_unused]] int dungeon) {

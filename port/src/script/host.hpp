@@ -84,6 +84,9 @@ enum class Event : std::uint8_t {
     WeaponEquipped,     /**< game.weapon.equipped: a character's equipped weapon changed. */
     LocationChanged,    /**< game.world.location_changed: the party's place changed (a town, an interior, a dungeon floor or side). */
     MoneyChanged,       /**< game.money.changed: the party's money changed. */
+    PieceRemoved,       /**< game.georama.piece_removed: a part the player put away or picked up to move in the Georama. */
+    ElementChanged,     /**< game.georama.element_changed: an element set on or taken off a part's Atla board. */
+    AtlaCollected,      /**< game.georama.atla_collected: an Atla collected in a dungeon. */
     Count,
 };
 

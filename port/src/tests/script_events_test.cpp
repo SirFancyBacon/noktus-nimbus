@@ -193,8 +193,8 @@ TEST_F(ScriptEvents, EveryHookEventHasItsBridge) {
         {Event::SceneLeft,        [] { return world::MapJumpHook().Active(); }         },
         {Event::PiecePlaced,      [] { return georama::PlaceHook().Active(); }         },
     };
-    // Every event but the runtime's two and the forty-two the game posts where it does them.
-    ASSERT_EQ(bridged.size(), static_cast<std::size_t>(Event::Count) - 2 - 42);
+    // Every event but the runtime's two and the forty-five the game posts where it does them.
+    ASSERT_EQ(bridged.size(), static_cast<std::size_t>(Event::Count) - 2 - 45);
     for (const Bridged &each : bridged) {
         ASSERT_FALSE(each.active()) << script::Events()[static_cast<std::size_t>(each.event)].name;
         script::Bridge(host, each.event, true);
@@ -276,6 +276,9 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
         show("game.weapon.equipped", {"character", "weapon", "previous", "slot", "source"})
         show("game.world.location_changed", {"context", "map", "town", "dungeon", "interior", "floor", "side", "previous_context", "previous_interior", "previous_floor", "previous_side"})
         show("game.money.changed", {"previous", "money", "change", "source"})
+        show("game.georama.piece_removed", {"town", "part", "x", "z", "rotation", "moved"})
+        show("game.georama.element_changed", {"town", "part", "slot", "element", "enabled"})
+        show("game.georama.atla_collected", {"town", "dungeon", "floor", "kind", "part", "element"})
         show("game.session.new_game", {"frame"})
         show("game.quest.stage_changed", {"id", "stage", "previous"})
         show("quests.started", {"id", "stage", "previous"})
@@ -343,6 +346,10 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
         economy::SetMoney(&purse, 300, economy::MoneySource::Quest);
     }
     economy::SetMoney(&purse, 150, economy::MoneySource::Defeat);
+    script::PostPieceRemoved(1, 7, 120.5, -40.0, 2, true);
+    script::PostElementChanged(5, 3, 2, 44, false);
+    script::PostAtlaCollected(1, 4, 0x2A);
+    script::PostAtlaCollected(0, 2, 9);
     script::PostSaveLoaded(3, false, 2);
     script::PostNewGame();
     script::PostQuestStage("test:hunt", "hunting", "start", "start");
@@ -399,6 +406,10 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
                            "game.money.changed 250 64786 64536 debug",
                            "game.money.changed 64786 300 -64486 script",
                            "game.money.changed 300 150 -150 defeat",
+                           "game.georama.piece_removed vanilla:matataki 7 120.5 -40 2 true",
+                           "game.georama.element_changed vanilla:dark_heaven_castle 3 2 44 false",
+                           "game.georama.atla_collected vanilla:matataki vanilla:wise_owl_forest 4 element -1 2",
+                           "game.georama.atla_collected vanilla:norune vanilla:divine_beast_cave 2 part 9 -1",
                            "game.save.loaded 3 false 2",
                            "game.session.new_game 0",
                            "game.quest.stage_changed test:hunt hunting start",
@@ -529,6 +540,9 @@ TEST(ScriptGameEvents, EveryPayloadIsItsDeclaration) {
     script::ForgetLocation();
     script::LocationTown(0);
     script::PostMoneyChanged(10, 25, "pickup");
+    script::PostPieceRemoved(0, 3, 10.0, 20.0, 0, false);
+    script::PostElementChanged(0, 3, 0, 41, true);
+    script::PostAtlaCollected(0, 1, 3);
     script::Deliver();
     script::Stop();
 

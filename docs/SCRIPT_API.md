@@ -143,6 +143,9 @@ An editor with luau-lsp checks scripts against the same declarations: tools/data
 | `game.weapon.equipped` |  | `{character: string, weapon: string, previous: string, slot: number, source: string, frame: number}` | A character's equipped weapon changed: chosen on the weapon menu, put back to the starting weapon, or the starting weapon taking the place of one broken, synthesized or thrown away. |
 | `game.world.location_changed` |  | `{context: string, map: number, town: string, dungeon: string, interior: string, floor: number, side: string, previous_context: string, previous_map: number, previous_town: string, previous_dungeon: string, previous_interior: string, previous_floor: number, previous_side: string, frame: number}` | The party's place changed: a town, a building in it, a dungeon floor or its back side. Each field also as it was, as previous_*. |
 | `game.money.changed` |  | `{previous: number, money: number, change: number, source: string, frame: number}` | The party's money changed, by any of the game's ways: shops, pick-ups, a thief's hit, the dungeon circles, the escape fee, quests. |
+| `game.georama.piece_removed` |  | `{town: string, part: number, x: number, z: number, rotation: number, moved: boolean, frame: number}` | The player put a part away in the Georama, or picked it up to move (moved true). |
+| `game.georama.element_changed` |  | `{town: string, part: number, slot: number, element: number, enabled: boolean, frame: number}` | An element was set on a part's Atla board (enabled true), or taken off it. |
+| `game.georama.atla_collected` |  | `{town: string, dungeon: string, floor: number, kind: string, part: number, element: number, frame: number}` | An Atla was collected in a dungeon: a part or an element for a town's Georama. |
 
 ## Attached scripts' handlers
 

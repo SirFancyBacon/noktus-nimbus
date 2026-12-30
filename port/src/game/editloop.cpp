@@ -4631,6 +4631,10 @@ void MoveEditCursor() {
         int deleted_angle = 0;
 
         if (EdPadDown(0x80, 2) != 0 && pEditGround->DeleteMapParts(&deleted_parts, &deleted_angle, parts_pos[0], parts_pos[1], parts_pos[2]) >= 0) {
+            // Port: scripts hear the part put away (game.georama.piece_removed).
+            if (script::Listens(script::Event::PieceRemoved)) {
+                script::PostPieceRemoved(MapNo, deleted_parts, parts_pos[0], parts_pos[2], deleted_angle, false);
+            }
             EdSePlay(static_cast<ED_SOUND_ID>(0xE), -1);
         }
 
@@ -4657,6 +4661,10 @@ void MoveEditCursor() {
             }
 
             if (pEditGround->DeleteMapParts(&taken_parts, &taken_angle, parts_pos[0], parts_pos[1], parts_pos[2]) >= 0) {
+                // Port: scripts hear the part picked up to move (game.georama.piece_removed, moved).
+                if (script::Listens(script::Event::PieceRemoved)) {
+                    script::PostPieceRemoved(MapNo, taken_parts, parts_pos[0], parts_pos[2], taken_angle, true);
+                }
                 menu_mode = EDIT_MENU_MODE_REPLACE;
                 NowSelectParts = taken_parts;
                 NowSelectAngle = taken_angle;
