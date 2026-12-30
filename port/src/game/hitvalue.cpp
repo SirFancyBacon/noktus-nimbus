@@ -95,8 +95,16 @@ int BattleSubWeaponDmg(float amount, int kind) {
         SndSePlay(SE_WEAPON_BREAK, -1, 0);
 
         int now_item = weapon->item_no;
+        // Port: scripts hear the weapon break (game.weapon.broken) as it's lost, before the starting weapon takes its place
+        // (game.weapon.equipped): in each branch below that loses it.
+        const auto told_broken = [&] {
+            if (script::Listens(script::Event::WeaponBroken)) {
+                script::PostWeaponBroken(now_item, chara_no, "wear");
+            }
+        };
 
         if (default_weapon + 1 == now_item) {
+            told_broken();
             DngMessMan.insert_mes_1 = GetCommonItemDataSystemMsg(weapon->item_no);
             DngMessMan.insert_value_1 = weapon->level;
             DngMessMan.message = 0xA1;
@@ -114,6 +122,7 @@ int BattleSubWeaponDmg(float amount, int kind) {
                 WEAPON_HAVE &replacement = UserStatus->chara_weapons[chara_no][slot];
 
                 if (replacement.item_no == default_weapon) {
+                    told_broken();
                     UserStatus->equipped_weapon_slot[chara_no] = static_cast<s8>(slot);
 
                     // Port: scripts hear the starting weapon take the broken one's place (game.weapon.equipped).
@@ -133,6 +142,7 @@ int BattleSubWeaponDmg(float amount, int kind) {
                 }
 
                 if (replacement.item_no == default_weapon + 1) {
+                    told_broken();
                     UserStatus->equipped_weapon_slot[chara_no] = static_cast<s8>(slot);
 
                     // Port: scripts hear the starting weapon take the broken one's place (game.weapon.equipped).

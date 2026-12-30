@@ -3603,7 +3603,6 @@ void SwordDmgCheck1(float amount, int kind) {
     }
     float     was = weapon->durability_f;
     auto      warn = static_cast<float>(weapon->durability * 0.2);
-    const int worn = weapon->item_no; // as it was, before breaking makes it the broken one
 
     int broke = BattleSubWeaponDmg(amount, kind);
 
@@ -3621,10 +3620,7 @@ void SwordDmgCheck1(float amount, int kind) {
         return;
     }
 
-    // Port: scripts hear the weapon break (game.weapon.broken).
-    if (script::Listens(script::Event::WeaponBroken)) {
-        script::PostWeaponBroken(worn, chara, "wear");
-    }
+    // (Scripts heard the weapon break as BattleSubWeaponDmg lost it, game.weapon.broken.)
 
     float         spread[4] = {0.0f, 1.0f, 0.0f, 1.0f};
     float         offset[4] = {0.0f, 0.0f, 0.0f, 1.0f};

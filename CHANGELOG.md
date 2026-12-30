@@ -193,6 +193,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Fixed
 
+- Mods: when a weapon wears out and the starting weapon takes its place, `game.weapon.broken` is now heard before
+  `game.weapon.equipped`, not after.
 - Houses in Norune, Matataki and Muska (and their sub maps) no longer keep the game's painted shade over their walls and at their foot,
   in town and in Georama, where the real sun shadows fall instead.
 - In the Wise Owl Forest, a thin dark line no longer runs across the ground where two parts of the floor meet, and the soil's soft edge
