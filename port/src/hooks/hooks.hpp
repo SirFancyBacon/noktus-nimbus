@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <charconv>
+#include <cstdint>
 #include <cmath>
 #include <cstddef>
 #include <exception>
@@ -468,6 +469,12 @@ public:
     [[nodiscard]] bool Active() const { return !entries_.empty(); }
 
     /**
+     * Changes whenever the handlers do (one added, or any taken away), for what's worked out from their answers and kept: every add
+     * counts up, and a removal shortens the list.
+     */
+    [[nodiscard]] std::uint64_t Signature() const { return (static_cast<std::uint64_t>(next_) << 32) | entries_.size(); }
+
+    /**
      * Adds a handler. Added from inside a run, it takes effect once the run ends. rule: given by a hook_rule document.
      */
     void Add(Handler handler, int priority, std::string owner, bool rule = false) {
@@ -600,6 +607,9 @@ public:
      * Whether any handler would run: the one branch retail's code pays when none does.
      */
     [[nodiscard]] bool Active() const { return handlers_.Active(); }
+
+    /** Changes whenever the handlers do (Handlers::Signature). */
+    [[nodiscard]] std::uint64_t Signature() const { return handlers_.Signature(); }
 
     /**
      * Adds a handler; they run by priority (higher first), then in the order added. Added from inside a handler, it takes effect

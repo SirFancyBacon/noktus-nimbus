@@ -60,6 +60,7 @@ constexpr std::array kDecisions = {
     AttachDecision{.of = Of::Species, .name = "decide_drops", .hook = "vanilla:enemy.drops", .routed_by = "species"},
     AttachDecision{.of = Of::Dungeon, .name = "decide_floor_generating", .hook = "vanilla:dungeon.floor_generating", .routed_by = "dungeon"},
     AttachDecision{.of = Of::Dungeon, .name = "decide_chest_fill", .hook = "vanilla:dungeon.chest_fill", .routed_by = "dungeon"},
+    AttachDecision{.of = Of::Dungeon, .name = "decide_floor_limit", .hook = "vanilla:dungeon.floor_limit", .routed_by = "dungeon"},
     AttachDecision{.of = Of::Town, .name = "decide_talk", .hook = "vanilla:dialog.talk", .routed_by = "town"},
     AttachDecision{.of = Of::Town, .name = "decide_talk_line", .hook = "vanilla:dialog.talk_line", .routed_by = "town"},
     AttachDecision{.of = Of::Town, .name = "decide_event_start", .hook = "vanilla:town.event_start", .routed_by = "town"},

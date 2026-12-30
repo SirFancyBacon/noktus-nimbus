@@ -2,6 +2,7 @@
 # Frozen at 1.0 with the pack (README.md); a name added later is used by a pack of its own, not added here.
 attached dungeon decide_chest_fill
 attached dungeon decide_floor_generating
+attached dungeon decide_floor_limit
 attached dungeon on_entered
 attached dungeon on_floor_entered
 attached dungeon on_generated
@@ -129,6 +130,7 @@ hook vanilla:dialog.talk
 hook vanilla:dialog.talk_line
 hook vanilla:dungeon.chest_fill
 hook vanilla:dungeon.floor_generating
+hook vanilla:dungeon.floor_limit
 hook vanilla:enemy.drops
 hook vanilla:enemy.spawn
 hook vanilla:fishing.catch

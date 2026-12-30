@@ -92,6 +92,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 - Mods: scripts take part in the game's decisions: `game.hooks.add` gives a hook (a hit's damage, a death's drops, a box's item, a
   price...) a handler that sees its fields and changes what it decides, as a rule would, with code; on an event (a monster's death, a
   spawn, a pickup, a talk, a map change...) it can cancel it or change what it allows before it happens. docs/SCRIPTING.md, "Hooks".
+- Mods: a pack's rule or script can lift a dungeon floor's limit on the party, or give it one of no weapon change or thirst, as the
+  floor starts (`vanilla:dungeon.floor_limit`); the floor select warns of it. docs/HOOKS.md.
 - Mods: scripts keep state in the save: each pack a store of its own (`game.save.get`, `set`, `migrate`), written as the game saves and
   read back as a save loads. docs/SCRIPTING.md, "State in saves".
 - Mods: `DC_PERF_SCRIPTS=1` puts the scripts' time a tick in the log every 300 ticks, its mean and worst, and of it the packs' own

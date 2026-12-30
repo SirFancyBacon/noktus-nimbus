@@ -427,6 +427,42 @@
     },
     {
       "cancellable": false,
+      "id": "vanilla:dungeon.floor_limit",
+      "input": {
+        "dungeon": "dungeon",
+        "floor": "dungeon_floor",
+        "limit": "floor_limit",
+        "source": "limit_source"
+      },
+      "kind": "value",
+      "output": {
+        "limit": "floor_limit"
+      },
+      "phase": "simulation",
+      "rules": true,
+      "script": [
+        {
+          "name": "dungeon",
+          "type": "string"
+        },
+        {
+          "name": "floor",
+          "type": "number"
+        },
+        {
+          "name": "source",
+          "type": "string"
+        },
+        {
+          "name": "limit",
+          "type": "string"
+        }
+      ],
+      "since": "1.0.0",
+      "summary": "A dungeon floor's limit on the party, asked once as the floor starts and before it's built: the script's fixed limit (source fixed) or the game's roll (rolled; none on most floors), none, a character's (toan to osmond: only they may fight), no_weapon_change or thirst. Handlers may lift it, or give no_weapon_change or thirst; a character's limit only as the game gives it."
+    },
+    {
+      "cancellable": false,
       "id": "vanilla:enemy.drops",
       "input": {
         "attachment_pick_roll": "number",

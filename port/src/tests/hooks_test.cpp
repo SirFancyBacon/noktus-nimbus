@@ -89,6 +89,7 @@ protected:
         dungeon::FloorGeneratingHook().Clear();
         dungeon::FloorGeneratedHook().Clear();
         dungeon::ChestFillHook().Clear();
+        dungeon::FloorLimitHook().Clear();
         item::ItemPickupHook().Clear();
         quest::Clear();
         quest::SetGame(nullptr);
@@ -1070,6 +1071,32 @@ TEST_F(HookRules, ARulePinsAFloorsSeed) {
     floor = {.dungeon = 4, .floor = 3, .seed = 100};
     dungeon::RunFloorGenerating(floor);
     EXPECT_EQ(floor.seed, 4243);
+}
+
+TEST_F(HookRules, ARuleSetsAFloorsLimit) {
+    auto limit_rule = [](const std::string &id, nlohmann::json body) {
+        body["hook"] = "vanilla:dungeon.floor_limit";
+        return Rule(id, std::move(body));
+    };
+    Write("a", "hooks/a.dry_forest.json", limit_rule("a:dry_forest", {
+                                                                          {"if",  {{"dungeon", "vanilla:wise_owl_forest"}, {"floor", {2, 3}}, {"source", "rolled"}, {"limit", "none"}}},
+                                                                          {"set", {{"limit", "thirst"}}}
+    }));
+    Write("a", "hooks/a.free_xiao.json", limit_rule("a:free_xiao", {
+                                                                        {"if",  {{"source", "fixed"}, {"limit", "xiao"}}},
+                                                                        {"set", {{"limit", "none"}}}
+    }));
+    Write("a", "hooks/a.nobody.json", limit_rule("a:nobody", {
+                                                                  {"set", {{"limit", "nobody"}}}
+    }));
+    Load({"a"});
+    ASSERT_TRUE(dungeon::FloorLimitHook().Active());
+    ASSERT_EQ(Problems().size(), 1u) << "a limit that isn't one";
+    EXPECT_EQ(dungeon::RunFloorLimit({.dungeon = 1, .floor = 2, .limit = -1, .fixed = false}), 11);
+    EXPECT_EQ(dungeon::RunFloorLimit({.dungeon = 1, .floor = 2, .limit = 10, .fixed = false}), 10) << "a rolled limit of its own";
+    EXPECT_EQ(dungeon::RunFloorLimit({.dungeon = 0, .floor = 2, .limit = -1, .fixed = false}), -1) << "another dungeon";
+    EXPECT_EQ(dungeon::RunFloorLimit({.dungeon = 1, .floor = 4, .limit = -1, .fixed = false}), -1) << "another floor";
+    EXPECT_EQ(dungeon::RunFloorLimit({.dungeon = 1, .floor = 4, .limit = 1, .fixed = true}), -1);
 }
 
 TEST_F(HookRules, ChestFillKeepsARealItemAndTheBoxFollowsIt) {

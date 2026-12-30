@@ -1,6 +1,10 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <vector>
+
+// The hooks (nlohmann/json) before the game headers, whose one-letter macros it cannot stand.
+#include "dungeon/hooks.hpp"
 
 #include "dngstatusdata.hpp"
 #include "dungeon/limits.hpp"
@@ -81,6 +85,106 @@ TEST(DungeonLimits, EachLimitIsToldByTheMessageRetailShowsOnArrival) {
     EXPECT_EQ(insert, -1);
     EXPECT_EQ(dungeon::FloorLimitMessage(RES_LIMIT_ZONE_THIRST, insert), 0xE);
     EXPECT_EQ(dungeon::FloorLimitMessage(RES_LIMIT_ZONE_NONE, insert), -1);
+}
+
+TEST(DungeonLimits, AHandlersLimitIsSetAsTheFloorStartsAndStandsInForTheScriptsFixedOne) {
+    CDngStatusData &status = StatusWithoutRolls();
+    struct Cleared {
+        ~Cleared() { dungeon::FloorLimitHook().Clear(); }
+    } const cleared;
+
+    // No handler: nothing changes.
+    status.cur_georama = 1;
+    status.cur_floor = 3;
+    status.res_limit_zone_current = RES_LIMIT_ZONE_NONE;
+    dungeon::AskFloorLimit(status);
+    EXPECT_EQ(status.res_limit_zone_current, RES_LIMIT_ZONE_NONE);
+    EXPECT_EQ(dungeon::ScriptedFloorLimit(status, RES_LIMIT_ZONE_XIAO), RES_LIMIT_ZONE_XIAO);
+
+    std::vector<dungeon::FloorLimitAsk> asked;
+    dungeon::FloorLimitHook().Add(
+        [&asked](dungeon::FloorLimitAsk &ask) {
+            asked.push_back(ask);
+            if (ask.dungeon == 1 && ask.floor == 4) {
+                ask.limit = RES_LIMIT_ZONE_NONE; // the forest's fourth floor, Xiao's, free
+            } else if (ask.dungeon == 1 && ask.floor == 2) {
+                ask.limit = RES_LIMIT_ZONE_THIRST;
+            } else if (ask.dungeon == 1 && ask.floor == 5) {
+                ask.limit = 7; // not a limit
+            } else if (ask.dungeon == 1 && ask.floor == 6) {
+                ask.limit = RES_LIMIT_ZONE_GORO; // a character's limit the game doesn't give
+            }
+        },
+        0, "test");
+
+    // The fixed floor: asked with the script's limit, set as it starts, and given in place of the script's own after.
+    dungeon::AskFloorLimit(status);
+    ASSERT_EQ(asked.size(), 1u);
+    EXPECT_EQ(asked[0].limit, RES_LIMIT_ZONE_XIAO);
+    EXPECT_TRUE(asked[0].fixed);
+    EXPECT_EQ(status.res_limit_zone_current, RES_LIMIT_ZONE_NONE);
+    EXPECT_EQ(dungeon::ScriptedFloorLimit(status, RES_LIMIT_ZONE_XIAO), RES_LIMIT_ZONE_NONE);
+    EXPECT_EQ(dungeon::ScriptedFloorLimit(status, RES_LIMIT_ZONE_GORO), RES_LIMIT_ZONE_GORO) << "another limit than the fixed one is the script's";
+
+    // A rolled floor: set as it starts; the script sets no fixed limit there, so one it set would be its own.
+    status.cur_floor = 1;
+    status.res_limit_zone_current = RES_LIMIT_ZONE_NONE;
+    dungeon::AskFloorLimit(status);
+    EXPECT_FALSE(asked.back().fixed);
+    EXPECT_EQ(status.res_limit_zone_current, RES_LIMIT_ZONE_THIRST);
+    EXPECT_EQ(dungeon::ScriptedFloorLimit(status, RES_LIMIT_ZONE_NONE), RES_LIMIT_ZONE_NONE);
+
+    // A value that isn't a limit leaves the game's.
+    status.cur_floor = 4;
+    status.res_limit_zone_current = RES_LIMIT_ZONE_NONE;
+    dungeon::AskFloorLimit(status);
+    EXPECT_EQ(status.res_limit_zone_current, RES_LIMIT_ZONE_NONE);
+
+    // A character's limit only as the game gives it.
+    status.cur_floor = 5;
+    dungeon::AskFloorLimit(status);
+    EXPECT_EQ(status.res_limit_zone_current, RES_LIMIT_ZONE_NONE);
+
+    // The Demon Shaft is never asked.
+    const std::size_t before = asked.size();
+    status.cur_georama = 6;
+    status.cur_floor = 0;
+    dungeon::AskFloorLimit(status);
+    EXPECT_EQ(asked.size(), before);
+}
+
+TEST(DungeonLimits, TheFloorSelectAsksEachFloorOnceAnOpening) {
+    CDngStatusData &status = StatusWithoutRolls();
+    struct Cleared {
+        ~Cleared() { dungeon::FloorLimitHook().Clear(); }
+    } const cleared;
+    EXPECT_EQ(dungeon::ShownFloorLimit(status, 1, 3), RES_LIMIT_ZONE_XIAO) << "no handler: the game's";
+
+    int calls = 0;
+    dungeon::FloorLimitHook().Add(
+        [&calls](dungeon::FloorLimitAsk &ask) {
+            calls++;
+            ask.limit = RES_LIMIT_ZONE_THIRST;
+        },
+        0, "test");
+    dungeon::ForgetShownLimits();
+    for (int frame = 0; frame < 3; frame++) {
+        EXPECT_EQ(dungeon::ShownFloorLimit(status, 1, 3), RES_LIMIT_ZONE_THIRST);
+        EXPECT_EQ(dungeon::ShownFloorLimit(status, 1, 4), RES_LIMIT_ZONE_THIRST);
+    }
+    EXPECT_EQ(calls, 2);
+    dungeon::ForgetShownLimits();
+    dungeon::ShownFloorLimit(status, 1, 3);
+    EXPECT_EQ(calls, 3);
+
+    // A boss's floor, built from a fixed map, is never limited nor asked.
+    EXPECT_EQ(dungeon::ShownFloorLimit(status, 1, 8), RES_LIMIT_ZONE_NONE);
+    EXPECT_EQ(calls, 3);
+
+    // A handler added while the select is open: each floor is asked again.
+    dungeon::FloorLimitHook().Add([](dungeon::FloorLimitAsk &ask) { ask.limit = RES_LIMIT_ZONE_NO_WEAPON_CHANGE; }, -1, "later");
+    EXPECT_EQ(dungeon::ShownFloorLimit(status, 1, 3), RES_LIMIT_ZONE_NO_WEAPON_CHANGE);
+    EXPECT_EQ(calls, 4);
 }
 
 } // namespace dc::test

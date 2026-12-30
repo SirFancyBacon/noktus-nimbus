@@ -384,6 +384,7 @@ int GetAttachVolumeForMsg(ATTACH_LIST *attach) {
 int InitDunEnterMenu(int texture_block, int dungeon, int requested_floor) {
     SaveData->QuestDungeon(dungeon, 1);
     DEnterStatusPt = reinterpret_cast<CDngStatusData *>(UserStatus);
+    dungeon::ForgetShownLimits();
     StartReadBG();
     u_long128 *buffer = MenuCalcBufAlignment(reinterpret_cast<u_long128 *>(read_buffer));
     DEnterMenu.dungeon = dungeon;
@@ -740,7 +741,7 @@ int FloorLimitAt(int floor) {
     if (DEnterMenu.dungeon >= 6 || floor < 0 || floor >= DEnterMenu.floor_count) {
         return RES_LIMIT_ZONE_NONE;
     }
-    return dungeon::FloorLimit(*DEnterStatusPt, DEnterMenu.dungeon, floor);
+    return dungeon::ShownFloorLimit(*DEnterStatusPt, DEnterMenu.dungeon, floor);
 }
 
 // The floor select's board (game:floor_select): where its list is cut, and what of it the code works out.

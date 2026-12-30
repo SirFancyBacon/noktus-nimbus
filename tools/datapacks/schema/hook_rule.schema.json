@@ -27,6 +27,7 @@
         "vanilla:dialog.talk_line",
         "vanilla:dungeon.chest_fill",
         "vanilla:dungeon.floor_generating",
+        "vanilla:dungeon.floor_limit",
         "vanilla:enemy.drops",
         "vanilla:item.use_amount",
         "vanilla:shop.price"
@@ -841,6 +842,169 @@
               "enum": [
                 "seed"
               ]
+            },
+            "additionalProperties": {
+              "type": "number"
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "hook": {
+            "const": "vanilla:dungeon.floor_limit"
+          }
+        },
+        "required": [
+          "hook"
+        ]
+      },
+      "then": {
+        "properties": {
+          "if": {
+            "type": "object",
+            "properties": {
+              "dungeon": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "vanilla:divine_beast_cave",
+                      "vanilla:wise_owl_forest",
+                      "vanilla:shipwreck",
+                      "vanilla:sun_and_moon_temple",
+                      "vanilla:moon_sea",
+                      "vanilla:gallery_of_time",
+                      "vanilla:demon_shaft"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "enum": [
+                        "vanilla:divine_beast_cave",
+                        "vanilla:wise_owl_forest",
+                        "vanilla:shipwreck",
+                        "vanilla:sun_and_moon_temple",
+                        "vanilla:moon_sea",
+                        "vanilla:gallery_of_time",
+                        "vanilla:demon_shaft"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "floor": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 25
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 25
+                    }
+                  }
+                ]
+              },
+              "limit": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "none",
+                      "toan",
+                      "xiao",
+                      "goro",
+                      "ruby",
+                      "ungaga",
+                      "osmond",
+                      "no_weapon_change",
+                      "thirst"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "enum": [
+                        "none",
+                        "toan",
+                        "xiao",
+                        "goro",
+                        "ruby",
+                        "ungaga",
+                        "osmond",
+                        "no_weapon_change",
+                        "thirst"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "source": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "fixed",
+                      "rolled"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "enum": [
+                        "fixed",
+                        "rolled"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "set": {
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": {
+              "enum": [
+                "limit"
+              ]
+            },
+            "properties": {
+              "limit": {
+                "description": "A floor's limit a rule may give: none, no_weapon_change or thirst (a character's only as the game gives it).",
+                "enum": [
+                  "none",
+                  "no_weapon_change",
+                  "thirst"
+                ]
+              }
+            }
+          },
+          "multiply": {
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": {
+              "enum": []
+            },
+            "additionalProperties": {
+              "type": "number"
+            }
+          },
+          "add": {
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": {
+              "enum": []
             },
             "additionalProperties": {
               "type": "number"

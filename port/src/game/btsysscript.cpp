@@ -22,6 +22,7 @@
 #include "dataread.hpp"
 #include "dngstatusdata.hpp"
 #include "dun/gameloop.hpp"
+#include "dungeon/limits.hpp"
 #include "dungeoneventman.hpp"
 #include "dungeonmap.hpp"
 #include "dungeonparts.hpp"
@@ -839,7 +840,8 @@ int _RESET_MAIN_CHR(RS_STACKDATA * /*stack*/, int /*argument_count*/) {
 }
 
 int _SET_LIMMIT_ZONE(RS_STACKDATA *stack, int /*argument_count*/) {
-    UserStatus->res_limit_zone_current = GetStackInt(stack);
+    // Port: the script's fixed limit, or one vanilla:dungeon.floor_limit gave in its place as the floor started.
+    UserStatus->res_limit_zone_current = dungeon::ScriptedFloorLimit(*static_cast<CDngStatusData *>(UserStatus), GetStackInt(stack));
     SndSPSeLoad(0x1B);
     return 1;
 }
@@ -879,6 +881,8 @@ int _SET_FLOOR_TITLE_OFF(RS_STACKDATA * /*stack*/, int /*argument_count*/) {
 
 int _SET_RES_LIMMIT_ZONE(RS_STACKDATA * /*stack*/, int /*argument_count*/) {
     static_cast<CDngStatusData *>(UserStatus)->SetResLimmitZone();
+    // Port: vanilla:dungeon.floor_limit, before the floor is built (_SET_RANDOM_MAP follows).
+    dungeon::AskFloorLimit(*static_cast<CDngStatusData *>(UserStatus));
 
     if (UserStatus->res_limit_zone_current != RES_LIMIT_ZONE_NONE) {
         SndSPSeLoad(0x1B);

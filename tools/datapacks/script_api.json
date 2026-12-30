@@ -577,6 +577,13 @@
     },
     {
       "also_by": "",
+      "hook": "vanilla:dungeon.floor_limit",
+      "name": "decide_floor_limit",
+      "of": "dungeon",
+      "routed_by": "dungeon"
+    },
+    {
+      "also_by": "",
       "hook": "vanilla:dialog.talk",
       "name": "decide_talk",
       "of": "town",

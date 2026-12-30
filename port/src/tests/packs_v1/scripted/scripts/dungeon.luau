@@ -15,4 +15,7 @@ end
 function Dungeon.decide_chest_fill(self: AttachedSelf, fields: DungeonChestFillFields)
     print(`reached attached dungeon decide_chest_fill {self.id}`)
 end
+function Dungeon.decide_floor_limit(self: AttachedSelf, fields: DungeonFloorLimitFields)
+    print(`reached attached dungeon decide_floor_limit {self.id}`)
+end
 return Dungeon

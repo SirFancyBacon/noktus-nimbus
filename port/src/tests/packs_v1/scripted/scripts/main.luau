@@ -37,6 +37,7 @@ local hooks: {[string]: {string}} = {
     ["vanilla:dialog.talk_line"] = {"message"},
     ["vanilla:dungeon.chest_fill"] = {"item", "trap"},
     ["vanilla:dungeon.floor_generating"] = {"seed"},
+    ["vanilla:dungeon.floor_limit"] = {"limit"},
     ["vanilla:enemy.drops"] = {"item", "money"},
     ["vanilla:enemy.spawn"] = {"max_hp", "defense", "reward_exp", "reward_money"},
     ["vanilla:fishing.catch"] = {"size", "points"},

@@ -2,14 +2,18 @@
 #include "dungeon/hooks.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <format>
 #include <limits>
+#include <print>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "item/framework.hpp"
 #include "item/host.hpp"
+#include "platform/mod_report.hpp"
 #include "tags/tags.hpp"
 #include "world/ids.hpp"
 
@@ -158,6 +162,82 @@ std::vector<hooks::FieldAccess<ChestFill>> ChestFillFields() {
 
 hooks::Point<ChestFill> g_chest_fill(ChestFillDeclared(), ChestFillFields());
 
+// The most floors a dungeon has (the Gallery of Time's 25), as res_limit_zone_id keeps them.
+constexpr int kMostFloor = 25;
+
+// The limits by the words a rule and a script name them with, as ResLimitZone numbers them (userstatus.hpp).
+struct LimitWord {
+    std::string_view word;
+    int              limit;
+};
+constexpr std::array<LimitWord, 9> kLimitWords = {
+    {{"none", -1},
+     {"toan", 0},
+     {"xiao", 1},
+     {"goro", 2},
+     {"ruby", 3},
+     {"ungaga", 4},
+     {"osmond", 5},
+     {"no_weapon_change", 10},
+     {"thirst", 11}}
+};
+
+std::string LimitText(int limit) {
+    const auto found = std::ranges::find(kLimitWords, limit, &LimitWord::limit);
+    return std::string(found != kLimitWords.end() ? found->word : "none");
+}
+
+hooks::Declaration FloorLimitDeclared() {
+    return {
+        .id = "vanilla:dungeon.floor_limit",
+        .kind = hooks::Kind::Value,
+        .input = {{.name = "dungeon", .type = "dungeon"},
+                  {.name = "floor", .type = "dungeon_floor"},
+                  {.name = "source", .type = "limit_source"},
+                  {.name = "limit", .type = "floor_limit"}},
+        .output = {{.name = "limit", .type = "floor_limit"}},
+        .summary = "A dungeon floor's limit on the party, asked once as the floor starts and before it's built: the script's fixed limit "
+                   "(source fixed) or the game's roll (rolled; none on most floors), none, a character's (toan to osmond: only they may "
+                   "fight), no_weapon_change or thirst. Handlers may lift it, or give no_weapon_change or thirst; a character's limit "
+                   "only as the game gives it.",
+    };
+}
+
+std::vector<hooks::FieldAccess<FloorLimitAsk>> FloorLimitFields() {
+    hooks::FieldAccess<FloorLimitAsk> dungeon{
+        .field = {.name = "dungeon", .type = "dungeon"}
+    };
+    dungeon.text = [](const FloorLimitAsk &ask) { return std::string(world::DungeonId(ask.dungeon)); };
+    dungeon.fits = hooks::OneOf(DungeonIds());
+
+    hooks::FieldAccess<FloorLimitAsk> source{
+        .field = {.name = "source", .type = "limit_source"}
+    };
+    source.text = [](const FloorLimitAsk &ask) { return std::string(ask.fixed ? "fixed" : "rolled"); };
+    source.fits = hooks::OneOf({"fixed", "rolled"});
+
+    std::vector<std::string_view> words;
+    for (const LimitWord &each : kLimitWords) {
+        words.push_back(each.word);
+    }
+    hooks::FieldAccess<FloorLimitAsk> limit{
+        .field = {.name = "limit", .type = "floor_limit"}
+    };
+    limit.text = [](const FloorLimitAsk &ask) { return LimitText(ask.limit); };
+    limit.fits = hooks::OneOf(words);
+    limit.set_id = [](FloorLimitAsk &ask, const std::string &value) {
+        if (const auto found = std::ranges::find(kLimitWords, value, &LimitWord::word); found != kLimitWords.end()) {
+            ask.limit = found->limit;
+        }
+    };
+
+    // The floor as a whole number a rule may name (the floor select asks each row, where a condition would read the party's floor).
+    return {std::move(dungeon), hooks::WholeNumberField("floor", "dungeon_floor", &FloorLimitAsk::floor, 1, kMostFloor), std::move(source),
+            std::move(limit)};
+}
+
+hooks::Point<FloorLimitAsk> g_floor_limit(FloorLimitDeclared(), FloorLimitFields());
+
 } // namespace
 
 hooks::Point<FloorGenerating> &FloorGeneratingHook() {
@@ -181,6 +261,34 @@ void FloorWasGenerated(const FloorGenerated &floor) {
 
 hooks::Point<ChestFill> &ChestFillHook() {
     return g_chest_fill;
+}
+
+hooks::Point<FloorLimitAsk> &FloorLimitHook() {
+    return g_floor_limit;
+}
+
+int RunFloorLimit(const FloorLimitAsk &ask) {
+    FloorLimitAsk told = ask;
+    g_floor_limit.Run(told);
+    // Only one of the game's limits comes back.
+    if (!std::ranges::contains(kLimitWords, told.limit, &LimitWord::limit)) {
+        return ask.limit;
+    }
+    // A character's limit only as the game gives it: the floor's script makes that character the one fighting before it sets its
+    // fixed limit, which a handler's can't; and Xiao's puts Toan's door.
+    const bool character = told.limit >= 0 && told.limit <= 5;
+    if (character && told.limit != ask.limit) {
+        // Said once, as long as the mod report holds it.
+        const std::string text = std::format("{}: a character's limit other than the game's is refused; the floor keeps the game's",
+                                             g_floor_limit.Declared().id);
+        const auto       &entries = platform::mod_report::Entries();
+        if (std::ranges::none_of(entries, [&text](const platform::mod_report::Entry &entry) { return entry.message == text; })) {
+            std::println(stderr, "hooks: {}", text);
+            platform::mod_report::Add(platform::mod_report::Kind::Problem, g_floor_limit.Declared().id, text);
+        }
+        return ask.limit;
+    }
+    return told.limit;
 }
 
 void RunChestFill(ChestFill &chest) {

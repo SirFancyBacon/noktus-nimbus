@@ -83,4 +83,27 @@ hooks::Point<ChestFill> &ChestFillHook();
  */
 void RunChestFill(ChestFill &chest);
 
+/**
+ * vanilla:dungeon.floor_limit: the limit a dungeon floor puts on the party, asked once as the floor starts (the floor's script, at
+ * _SET_RES_LIMMIT_ZONE), before the floor is built: the limit the game would leave it with, the script's fixed one for a floor it always
+ * limits, else the one the game rolled when the game began (none on most floors). Handlers may give another, or none.
+ */
+struct FloorLimitAsk {
+    /** The dungeon, numbered as selectMapNo numbers them (0 to 5: the Demon Shaft's floors are never limited, nor asked). */
+    int dungeon = -1;
+    /** The floor, counted from 1. */
+    int floor = 0;
+    /** The limit, a ResLimitZone (userstatus.hpp): -1 none, 0 to 5 that character alone, 10 no weapon change, 11 thirst. */
+    int limit = -1;
+    /** The script always limits this floor (its fixed limit); otherwise the game's roll. The declaration's source: fixed or rolled. */
+    bool fixed = false;
+};
+
+hooks::Point<FloorLimitAsk> &FloorLimitHook();
+
+/**
+ * Runs the handlers on a floor's limit and gives what they leave, one of the game's limits (anything else leaves the game's).
+ */
+int RunFloorLimit(const FloorLimitAsk &ask);
+
 } // namespace dc::dungeon

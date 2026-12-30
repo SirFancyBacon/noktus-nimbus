@@ -2205,6 +2205,10 @@ HOOK_MATCH = {
     "floor_side": {"enum": ["front", "back"]},
     "box_size": {"enum": ["small", "large"]},
     "box_source": {"enum": ["drawn", "given"]},
+    # A floor's limit on the party, and whether it's the script's fixed one or the game's roll (dungeon/hooks.cpp).
+    "floor_limit": {"enum": ["none", "toan", "xiao", "goro", "ruby", "ungaga", "osmond", "no_weapon_change", "thirst"]},
+    "limit_source": {"enum": ["fixed", "rolled"]},
+    "dungeon_floor": {"type": "integer", "minimum": 1, "maximum": 25},
     # A shop by its ID (the game's or a pack's), its keeper among the game's, and a price's side (shop/hooks.cpp).
     "shop": {"anyOf": [{"enum": SHOP_IDS}, {"$ref": "#/$defs/custom_id"}]},
     "keeper": {"enum": SHOP_KEEPERS},
@@ -2229,6 +2233,8 @@ HOOK_SET = {
     "number": {"type": "number"},
     "item_or_none": {"description": "An item's ID, or none.", "anyOf": [{"$ref": "#/$defs/item_id"}, {"const": "none"}]},
     "item": {"description": "An item's ID.", "$ref": "#/$defs/item_id"},
+    "floor_limit": {"description": "A floor's limit a rule may give: none, no_weapon_change or thirst (a character's only as the game gives it).",
+                    "enum": ["none", "no_weapon_change", "thirst"]},
     "talk_message": {"description": "A message of the conversation's message file, by its id: the disc's, or one a pack's lang files add.",
                      "type": "integer", "minimum": 0, "maximum": 32767},
 }
