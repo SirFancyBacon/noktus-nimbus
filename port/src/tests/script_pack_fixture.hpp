@@ -196,7 +196,7 @@ inline void FireEveryHookAndEvent(int species, const fishing::Species *fish) {
     script::PostInteriorEntered(0, "nhouse1", 0);
     script::PostInteriorLeft(0, "nhouse1", false);
     script::PostPlayerRevived(0, game::ITEM_REVIVAL_POWDER, true);
-    script::PostWeaponBroken(game::ITEM_BREAD, 0);
+    script::PostWeaponBroken(game::ITEM_BREAD, 0, "wear");
     script::PostStoryFlagChanged(1, false, true);
     script::PostStoryValueChanged(1, 0, 1);
     script::PostMapFlagChanged(0, 1, false, true);
@@ -206,6 +206,8 @@ inline void FireEveryHookAndEvent(int species, const fishing::Species *fish) {
     script::PostThirstChanged(0, 5.0, 60.0, false);
     script::PostDungeonDefeated(1, 3, 500, 250);
     script::PostDungeonEventEnded(100, 1, 3);
+    script::PostWeaponUpgraded(game::ITEM_BREAD, 0, 1, 2, false);
+    script::PostWeaponSynthesized(game::ITEM_BREAD, 0, 5);
     script::PostSaveLoaded(1, false, 1);
     script::PostNewGame();
     script::PostQuestStage("v1_scripted:quest", "next", "start", "start");

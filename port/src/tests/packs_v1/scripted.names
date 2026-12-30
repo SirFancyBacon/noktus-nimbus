@@ -139,6 +139,8 @@ event game.time.period_changed
 event game.town.event_started
 event game.ui.choice_made
 event game.weapon.broken
+event game.weapon.synthesized
+event game.weapon.upgraded
 event game.world.interior_entered
 event game.world.interior_left
 event quests.started

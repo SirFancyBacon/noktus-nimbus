@@ -192,8 +192,8 @@ TEST_F(ScriptEvents, EveryHookEventHasItsBridge) {
         {Event::SceneLeft,        [] { return world::MapJumpHook().Active(); }         },
         {Event::PiecePlaced,      [] { return georama::PlaceHook().Active(); }         },
     };
-    // Every event but the runtime's two and the twenty-nine the game posts where it does them.
-    ASSERT_EQ(bridged.size(), static_cast<std::size_t>(Event::Count) - 2 - 29);
+    // Every event but the runtime's two and the thirty-one the game posts where it does them.
+    ASSERT_EQ(bridged.size(), static_cast<std::size_t>(Event::Count) - 2 - 31);
     for (const Bridged &each : bridged) {
         ASSERT_FALSE(each.active()) << script::Events()[static_cast<std::size_t>(each.event)].name;
         script::Bridge(host, each.event, true);
@@ -262,6 +262,8 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
         show("game.player.thirst_changed", {"character", "water", "max_water", "state"})
         show("game.dungeon.defeated", {"dungeon", "floor", "money", "money_left"})
         show("game.dungeon.event_ended", {"program", "dungeon", "floor"})
+        show("game.weapon.upgraded", {"weapon", "character", "previous_level", "level", "how"})
+        show("game.weapon.synthesized", {"weapon", "character", "level"})
         show("game.session.new_game", {"frame"})
         show("game.quest.stage_changed", {"id", "stage", "previous"})
         show("quests.started", {"id", "stage", "previous"})
@@ -285,7 +287,7 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
     script::PostInteriorEntered(1, "mhouse2", 0);
     script::PostInteriorLeft(1, "mhouse2", true);
     script::PostPlayerRevived(3, game::ITEM_REVIVAL_POWDER, false);
-    script::PostWeaponBroken(game::ITEM_BREAD, 4);
+    script::PostWeaponBroken(game::ITEM_BREAD, 4, "synthesis");
     script::PostStoryFlagChanged(120, false, true);
     script::PostStoryValueChanged(3, 0, 7);
     script::PostMapFlagChanged(1, 4, true, false);
@@ -295,6 +297,8 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
     script::PostThirstChanged(1, 0.0, 50.0, true);
     script::PostDungeonDefeated(2, 4, 101, 50);
     script::PostDungeonEventEnded(100, 0, 2);
+    script::PostWeaponUpgraded(game::ITEM_BREAD, 5, 3, 4, true);
+    script::PostWeaponSynthesized(game::ITEM_BREAD, 5, 7);
     script::PostSaveLoaded(3, false, 2);
     script::PostNewGame();
     script::PostQuestStage("test:hunt", "hunting", "start", "start");
@@ -320,7 +324,7 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
                            "game.world.interior_entered vanilla:matataki mhouse2 0",
                            "game.world.interior_left vanilla:matataki mhouse2 map_jump",
                            "game.player.revived ruby none menu", // no item tables in this test: an item reads none
-                           "game.weapon.broken none ungaga wear",
+                           "game.weapon.broken none ungaga synthesis",
                            "game.story_flag_changed 120 false true",
                            "game.story_value_changed 3 0 7",
                            "game.map_flag_changed 1 4 true false",
@@ -330,6 +334,8 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
                            "game.player.thirst_changed xiao 0 50 empty",
                            "game.dungeon.defeated vanilla:shipwreck 4 101 50",
                            "game.dungeon.event_ended 100 vanilla:divine_beast_cave 2",
+                           "game.weapon.upgraded none osmond 3 4 powder",
+                           "game.weapon.synthesized none osmond 7",
                            "game.save.loaded 3 false 2",
                            "game.session.new_game 0",
                            "game.quest.stage_changed test:hunt hunting start",
@@ -436,7 +442,7 @@ TEST(ScriptGameEvents, EveryPayloadIsItsDeclaration) {
     script::PostInteriorEntered(0, "nhouse1", 1);
     script::PostInteriorLeft(0, "nhouse1", false);
     script::PostPlayerRevived(0, game::ITEM_REVIVAL_POWDER, true);
-    script::PostWeaponBroken(game::ITEM_BREAD, 0);
+    script::PostWeaponBroken(game::ITEM_BREAD, 0, "wear");
     script::PostStoryFlagChanged(120, false, true);
     script::PostStoryValueChanged(3, 0, 7);
     script::PostMapFlagChanged(1, 4, true, false);
@@ -446,6 +452,8 @@ TEST(ScriptGameEvents, EveryPayloadIsItsDeclaration) {
     script::PostThirstChanged(0, 5.5, 60.0, false);
     script::PostDungeonDefeated(1, 3, 500, 250);
     script::PostDungeonEventEnded(100, 1, 3);
+    script::PostWeaponUpgraded(game::ITEM_BREAD, 0, 1, 2, false);
+    script::PostWeaponSynthesized(game::ITEM_BREAD, 0, 5);
     script::Deliver();
     script::Stop();
 

@@ -849,7 +849,7 @@
       "alias": "",
       "name": "game.weapon.broken",
       "payload": "{weapon: string, character: string, cause: string, frame: number}",
-      "summary": "A weapon's durability ran out."
+      "summary": "A weapon was lost: its durability run out, or turned into a Synthesis Sphere."
     },
     {
       "alias": "",
@@ -904,6 +904,18 @@
       "name": "game.dungeon.event_ended",
       "payload": "{program: number, dungeon: string, floor: number, frame: number}",
       "summary": "A dungeon's program ended: a floor's start, a clear, a boss's scene."
+    },
+    {
+      "alias": "",
+      "name": "game.weapon.upgraded",
+      "payload": "{weapon: string, character: string, previous_level: number, level: number, how: string, frame: number}",
+      "summary": "A weapon levelled up: in the weapon menu, or by Powerup Powder from the item menu."
+    },
+    {
+      "alias": "",
+      "name": "game.weapon.synthesized",
+      "payload": "{weapon: string, character: string, level: number, frame: number}",
+      "summary": "A weapon was turned into a Synthesis Sphere."
     }
   ],
   "handlers": [

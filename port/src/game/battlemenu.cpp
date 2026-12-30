@@ -44,6 +44,7 @@
 #include "monstorunit.hpp"
 #include "rect.hpp"
 #include "savedata.hpp"
+#include "script/bridges.hpp"
 #include "shop.hpp"
 #include "shot_effect.hpp"
 #include "snd.hpp"
@@ -58,6 +59,9 @@ namespace dc::game {
 using namespace dc::battlemenu;
 
 namespace {
+
+// Port: whether the weapon menu's level-up confirm took a Powerup Powder (its experience short), for game.weapon.upgraded's how.
+bool g_levelup_by_powder = false;
 
 int  GetVisitInfo(int place, int menu_mode);
 void UpdateMemberMotion(int chara);
@@ -2224,6 +2228,10 @@ void WeaponMenuSelect() {
                     case WEP_STATE_LEVELUP_EFFECT:
                         MenuWepLevelUp.SetLevelUpWeaponData();
                         weapon->level++;
+                        // Port: scripts hear it (game.weapon.upgraded): by Powerup Powder where the confirm took one.
+                        if (script::Listens(script::Event::WeaponUpgraded)) {
+                            script::PostWeaponUpgraded(weapon->item_no, WepMenu.chara, weapon->level - 1, weapon->level, g_levelup_by_powder);
+                        }
                         weapon->synthesis_count += MenuWepLevelUp.synthesis_count;
 
                         for (auto &attachment : weapon->attach) {
@@ -2232,6 +2240,14 @@ void WeaponMenuSelect() {
 
                         break;
                     case WEP_STATE_STATUS_BREAK_EFFECT: {
+                        // Port: scripts hear the weapon become a sphere (game.weapon.synthesized), and lost (game.weapon.broken).
+                        if (script::Listens(script::Event::WeaponSynthesized)) {
+                            script::PostWeaponSynthesized(MenuWepLevelUp.status_weapon_no, WepMenu.chara, MenuWepLevelUp.status_weapon_level);
+                        }
+                        // A starting weapon isn't lost: the game gives it back, a fresh copy at level 0.
+                        if (IsDefaultWeapon(MenuWepLevelUp.status_weapon_no) < 0 && script::Listens(script::Event::WeaponBroken)) {
+                            script::PostWeaponBroken(MenuWepLevelUp.status_weapon_no, WepMenu.chara, "synthesis");
+                        }
                         int equipped = BtlMenuStatusPt->GetEquipWeaponSlot(WepMenu.chara);
 
                         if (WepMenu.weapon_slot == equipped || DngWepHavePt[equipped].item_no < ITEM_WEAPON_START) {
@@ -3157,7 +3173,8 @@ int WeaponSelectKey() {
             if (WepMenu.board.cursor == 0 && GamePad.Down(PAD_CROSS) && LevelUpGoesAhead()) {
                 s8 slot = WepMenu.weapon_slot;
 
-                if (DngWepHavePt[slot].experience < GetWeaponMaxExp(&DngWepHavePt[slot])) {
+                g_levelup_by_powder = DngWepHavePt[slot].experience < GetWeaponMaxExp(&DngWepHavePt[slot]);
+                if (g_levelup_by_powder) {
                     DeleteItemAfterUseItem(ITEM_POWERUP_POWDER, MenuItemPackPt);
                     item::MenuItemUsed();
                 }
@@ -4682,7 +4699,14 @@ int ItemMenuMainKey() {
                 if (ItemMenuMode.confirm == 0 && PowerupGoesAhead()) {
                     WEAPON_HAVE *weapon = ItemMenuMode.target_weapon;
                     s16          item_no = BtlHaveItemPt->item_no;
+                    const int    level_before = weapon->level;
                     int          result = ItemUseFunc(BtlMenuStatusPt, item_no, ItemMenuMode.chara, ITEM_USE_ON_EQUIP_WEAPON, weapon);
+
+                    // Port: scripts hear it (game.weapon.upgraded): the weapon's owner, a board weapon's by its row, as PowerupGoesAhead.
+                    if (weapon->level > level_before && script::Listens(script::Event::WeaponUpgraded)) {
+                        const int owner = ItemMenuMode.use_target == ITEM_USE_ON_BOARD_WEAPON ? ItemMenuMode.board.cursor / 10 : ItemMenuMode.chara;
+                        script::PostWeaponUpgraded(weapon->item_no, owner, level_before, weapon->level, true);
+                    }
 
                     if (static_cast<u32>(result - 1) < 2) {
                         int sounds[2] = {1, 0x18};

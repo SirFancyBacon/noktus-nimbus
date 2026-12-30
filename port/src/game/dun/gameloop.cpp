@@ -3617,7 +3617,7 @@ void SwordDmgCheck1(float amount, int kind) {
 
     // Port: scripts hear the weapon break (game.weapon.broken).
     if (script::Listens(script::Event::WeaponBroken)) {
-        script::PostWeaponBroken(worn, chara);
+        script::PostWeaponBroken(worn, chara, "wear");
     }
 
     float         spread[4] = {0.0f, 1.0f, 0.0f, 1.0f};

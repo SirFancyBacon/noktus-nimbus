@@ -81,7 +81,7 @@ constexpr std::array<EventInfo, static_cast<std::size_t>(Event::Count)> kEvents 
      {.name = "game.world.interior_entered", .summary = "The player went into a building in a town.", .payload = "{town: string, interior: string, entrance: number, frame: number}"},
      {.name = "game.world.interior_left", .summary = "The player left a building: outside to the town, or on to another map.", .payload = "{town: string, interior: string, reason: string, frame: number}"},
      {.name = "game.player.revived", .summary = "A knocked-out character was brought back by a Revival Powder: from a quick slot as they fell, or the item menu.", .payload = "{character: string, item: string, source: string, frame: number}"},
-     {.name = "game.weapon.broken", .summary = "A weapon's durability ran out.", .payload = "{weapon: string, character: string, cause: string, frame: number}"},
+     {.name = "game.weapon.broken", .summary = "A weapon was lost: its durability run out, or turned into a Synthesis Sphere.", .payload = "{weapon: string, character: string, cause: string, frame: number}"},
      {.name = "game.story_flag_changed", .summary = "A story flag (the game's) was set or cleared.", .payload = "{id: number, previous: boolean, value: boolean, frame: number}"},
      {.name = "game.story_value_changed", .summary = "One of the game's 32 numbers changed.", .payload = "{slot: number, previous: number, value: number, frame: number}"},
      {.name = "game.map_flag_changed", .summary = "A map's flag was set or cleared.", .payload = "{map_id: number, flag_id: number, previous: boolean, value: boolean, frame: number}"},
@@ -91,6 +91,8 @@ constexpr std::array<EventInfo, static_cast<std::size_t>(Event::Count)> kEvents 
      {.name = "game.player.thirst_changed", .summary = "The character's water ran low, or ran out.", .payload = "{character: string, water: number, max_water: number, state: string, frame: number}"},
      {.name = "game.dungeon.defeated", .summary = "Every character was down: the party goes back to town, half its money lost.", .payload = "{dungeon: string, floor: number, money: number, money_left: number, frame: number}"},
      {.name = "game.dungeon.event_ended", .summary = "A dungeon's program ended: a floor's start, a clear, a boss's scene.", .payload = "{program: number, dungeon: string, floor: number, frame: number}"},
+     {.name = "game.weapon.upgraded", .summary = "A weapon levelled up: in the weapon menu, or by Powerup Powder from the item menu.", .payload = "{weapon: string, character: string, previous_level: number, level: number, how: string, frame: number}"},
+     {.name = "game.weapon.synthesized", .summary = "A weapon was turned into a Synthesis Sphere.", .payload = "{weapon: string, character: string, level: number, frame: number}"},
      }
 };
 

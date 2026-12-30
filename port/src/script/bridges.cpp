@@ -346,6 +346,8 @@ void Bridge(Host &host, Event event, bool listened) {
         case Event::ThirstChanged:
         case Event::DungeonDefeated:
         case Event::DungeonEventEnded:
+        case Event::WeaponUpgraded:
+        case Event::WeaponSynthesized:
         case Event::Count:
             break;
     }
@@ -465,12 +467,12 @@ void PostPlayerRevived(int character, int item, bool quick_slot) {
     });
 }
 
-void PostWeaponBroken(int weapon, int character) {
+void PostWeaponBroken(int weapon, int character, std::string_view cause) {
     Guarded(Event::WeaponBroken, [&] {
         Post(Event::WeaponBroken, {
                                       {.name = "weapon",    .value = ItemId(weapon)               },
                                       {.name = "character", .value = Word(kCharacters, character) },
-                                      {.name = "cause",     .value = std::string("wear")          },
+                                      {.name = "cause",     .value = std::string(cause)           },
         });
     });
 }
@@ -580,6 +582,28 @@ void PostDungeonEventEnded(int program, int dungeon, int floor) {
                                            {.name = "program", .value = std::int64_t{program}},
                                            {.name = "dungeon", .value = DungeonId(dungeon)   },
                                            {.name = "floor",   .value = std::int64_t{floor}  },
+        });
+    });
+}
+
+void PostWeaponUpgraded(int weapon, int character, int previous_level, int level, bool powder) {
+    Guarded(Event::WeaponUpgraded, [&] {
+        Post(Event::WeaponUpgraded, {
+                                        {.name = "weapon",         .value = ItemId(weapon)                         },
+                                        {.name = "character",      .value = Word(kCharacters, character)           },
+                                        {.name = "previous_level", .value = std::int64_t{previous_level}           },
+                                        {.name = "level",          .value = std::int64_t{level}                    },
+                                        {.name = "how",            .value = std::string(powder ? "powder" : "menu")},
+        });
+    });
+}
+
+void PostWeaponSynthesized(int weapon, int character, int level) {
+    Guarded(Event::WeaponSynthesized, [&] {
+        Post(Event::WeaponSynthesized, {
+                                           {.name = "weapon",    .value = ItemId(weapon)              },
+                                           {.name = "character", .value = Word(kCharacters, character)},
+                                           {.name = "level",     .value = std::int64_t{level}         },
         });
     });
 }

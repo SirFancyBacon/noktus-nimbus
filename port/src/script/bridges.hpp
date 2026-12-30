@@ -44,8 +44,13 @@ void PostInteriorLeft(int town, std::string_view interior, bool map_jump);
 /** game.player.revived: the character brought back (0 Toan to 5 Osmond), the item that did it, and where from: the quick slot as they
     fell, or the item menu on a party member down. */
 void PostPlayerRevived(int character, int item, bool quick_slot);
-/** game.weapon.broken: the weapon (its item number before it broke) and its owner, worn out by its attacks and hits in a dungeon. */
-void PostWeaponBroken(int weapon, int character);
+/** game.weapon.broken: the weapon (its item number before it was lost), its owner and the cause: wear (its attacks and hits in a
+    dungeon) or synthesis. */
+void PostWeaponBroken(int weapon, int character, std::string_view cause);
+/** game.weapon.upgraded: the weapon, its owner, its level before and now, and whether Powerup Powder did it (else its experience). */
+void PostWeaponUpgraded(int weapon, int character, int previous_level, int level, bool powder);
+/** game.weapon.synthesized: the weapon turned into a Synthesis Sphere, its owner and its level. */
+void PostWeaponSynthesized(int weapon, int character, int level);
 /** game.story_flag_changed: a story flag's number, and whether it was set before and is now. */
 void PostStoryFlagChanged(int id, bool previous, bool value);
 /** game.story_value_changed: one of the game's numbers (0 to 31), before and now. */

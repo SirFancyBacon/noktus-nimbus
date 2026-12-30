@@ -120,7 +120,7 @@ An editor with luau-lsp checks scripts against the same declarations: tools/data
 | `game.world.interior_entered` |  | `{town: string, interior: string, entrance: number, frame: number}` | The player went into a building in a town. |
 | `game.world.interior_left` |  | `{town: string, interior: string, reason: string, frame: number}` | The player left a building: outside to the town, or on to another map. |
 | `game.player.revived` |  | `{character: string, item: string, source: string, frame: number}` | A knocked-out character was brought back by a Revival Powder: from a quick slot as they fell, or the item menu. |
-| `game.weapon.broken` |  | `{weapon: string, character: string, cause: string, frame: number}` | A weapon's durability ran out. |
+| `game.weapon.broken` |  | `{weapon: string, character: string, cause: string, frame: number}` | A weapon was lost: its durability run out, or turned into a Synthesis Sphere. |
 | `game.story_flag_changed` |  | `{id: number, previous: boolean, value: boolean, frame: number}` | A story flag (the game's) was set or cleared. |
 | `game.story_value_changed` |  | `{slot: number, previous: number, value: number, frame: number}` | One of the game's 32 numbers changed. |
 | `game.map_flag_changed` |  | `{map_id: number, flag_id: number, previous: boolean, value: boolean, frame: number}` | A map's flag was set or cleared. |
@@ -130,6 +130,8 @@ An editor with luau-lsp checks scripts against the same declarations: tools/data
 | `game.player.thirst_changed` |  | `{character: string, water: number, max_water: number, state: string, frame: number}` | The character's water ran low, or ran out. |
 | `game.dungeon.defeated` |  | `{dungeon: string, floor: number, money: number, money_left: number, frame: number}` | Every character was down: the party goes back to town, half its money lost. |
 | `game.dungeon.event_ended` |  | `{program: number, dungeon: string, floor: number, frame: number}` | A dungeon's program ended: a floor's start, a clear, a boss's scene. |
+| `game.weapon.upgraded` |  | `{weapon: string, character: string, previous_level: number, level: number, how: string, frame: number}` | A weapon levelled up: in the weapon menu, or by Powerup Powder from the item menu. |
+| `game.weapon.synthesized` |  | `{weapon: string, character: string, level: number, frame: number}` | A weapon was turned into a Synthesis Sphere. |
 
 ## Attached scripts' handlers
 
