@@ -72,6 +72,16 @@ bool PrepassOn() {
     return on;
 }
 
+// Whether a sun's cascade leaves out the casters wholly outside its square (RenderShadows); DC_NOKTUS_CASCADE_CULL=0 draws every caster into
+// every cascade, for comparing.
+bool CascadeCullOn() {
+    static const bool on = [] {
+        const char *value = std::getenv("DC_NOKTUS_CASCADE_CULL");
+        return value == nullptr || std::string_view(value) != "0";
+    }();
+    return on;
+}
+
 bool MipsOn() {
     static const bool on = [] {
         const char *value = std::getenv("DC_NOKTUS_MIPS");
@@ -897,6 +907,7 @@ public:
             return;
         }
         const std::scoped_lock gpu(gpu_lock_);
+        changed_between_ticks_.insert(static_cast<std::uint64_t>(id));
         const VkDeviceSize     bytes = vertices.size() * sizeof(GpuVertex3D);
         const VkBufferCopy     copy = {0, first * sizeof(GpuVertex3D), bytes};
         Buffer                 staging = gpu_.MakeBuffer(bytes, VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
@@ -927,7 +938,14 @@ public:
             }
         }
         std::vector<GpuInfluence> influences(weights.size());
+        bool                      boxed = true; // skin.comp's pose a blend within the joints' boxes (MeshFacts::boxed)
         for (std::size_t i = 0; i < weights.size(); i++) {
+            float sum = 0.0f;
+            for (std::size_t k = 0; k < 8; k++) {
+                boxed = boxed && weights[i].weights[k] >= 0.0f;
+                sum += weights[i].weights[k];
+            }
+            boxed = boxed && sum <= 1.0f + 1e-6f;
             for (std::size_t k = 0; k < 8; k++) {
                 if (weights[i].weights[k] != 0.0f && weights[i].joints[k] >= inverse_binds.size()) {
                     return MeshId::None;
@@ -957,6 +975,7 @@ public:
         meshes_[id] = std::move(mesh);
         const Bounds rest = BoundsOf(vertices);
         known_meshes_[id] = {vertices.size(), LeastAlpha(vertices), rest, {inverse_binds.begin(), inverse_binds.end()}, rest};
+        known_meshes_[id].boxed = boxed;
         return id;
     }
 
@@ -1009,6 +1028,7 @@ public:
         }
         // Between ticks, posed at once.
         const std::scoped_lock gpu(gpu_lock_);
+        changed_between_ticks_.insert(static_cast<std::uint64_t>(id));
         Mesh                  &mesh = meshes_.at(id);
         const VkDeviceSize     bytes = joints.size() * sizeof(GpuJoint);
         Buffer                 staging = gpu_.MakeBuffer(bytes, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
@@ -1660,12 +1680,17 @@ public:
         record.draw = draw;
         record.classed = ClassOf(draw.material, false, Layer2D::World, false, MeshAlpha(draw.opacity * (draw.vertex_colors ? LeastAlpha(vertices) : 1.0f)));
         record.scene_light = scene_light_;
-        record.nearness = record.classed.draw_class == DrawClass::Opaque ? Nearness(EyeFrom(draw), BoundsOf(vertices)) : 0.0f;
-        record.depth_key = Blended(record.classed) ? CentreDepth(Multiply(camera_.projection, EyeFrom(draw)), BoundsOf(vertices)) : 0.0f;
+        const Bounds box = BoundsOf(vertices);
+        record.nearness = record.classed.draw_class == DrawClass::Opaque ? Nearness(EyeFrom(draw), box) : 0.0f;
+        record.depth_key = Blended(record.classed) ? CentreDepth(Multiply(camera_.projection, EyeFrom(draw)), box) : 0.0f;
         record.immediate = true;
+        if (!box.Empty()) {
+            record.box_low = box.low;
+            record.box_high = box.high;
+        }
         if (draw.refracts) {
             WaterBox(vertices, &record);
-            record.water_near = CentreDepth(Multiply(camera_.projection, EyeFrom(draw)), BoundsOf(vertices));
+            record.water_near = CentreDepth(Multiply(camera_.projection, EyeFrom(draw)), box);
         }
         record.first_vertex = static_cast<std::uint32_t>(tick_->vertices.size());
         record.vertex_count = static_cast<std::uint32_t>(vertices.size());
@@ -1727,6 +1752,16 @@ public:
         }
         EndStep();
         in_tick_ = false;
+        // Each mesh's box as the tick leaves it, every pose the tick gave it included, for the sun's cascades (RenderShadows).
+        for (Tick::MeshRecord &record : tick_->meshes) {
+            if (record.immediate) {
+                continue;
+            }
+            if (const MeshFacts *mesh = LiveMesh(record.draw.mesh); mesh != nullptr && mesh->boxed && !mesh->bounds.Empty()) {
+                record.box_low = mesh->bounds.low;
+                record.box_high = mesh->bounds.high;
+            }
+        }
         PassStretches(*tick_, last_passes_);
         ReportSteps(*tick_, last_steps_);
         CountDownDoomed();
@@ -1744,6 +1779,7 @@ public:
         forget_places_ = false;
         if (!host_.paced) {
             const std::scoped_lock gpu(gpu_lock_);
+            changed_between_ticks_.clear(); // this tick's boxes hold what was written before it
             tick_ = Advance(tick_);
             return;
         }
@@ -2243,6 +2279,7 @@ private:
         std::uint32_t targets = 0;    // with morph targets: how many
         Vec3        morph_low{};      // and the least and most of their offsets, each way, for the box a weighed pose can reach
         Vec3        morph_high{};
+        bool        boxed = true;     // skinned with a weight below 0, or a point's weights summing past 1: a pose can carry it outside the box
     };
 
     const TextureFacts *LiveTexture(TextureId id) const {
@@ -4106,6 +4143,33 @@ private:
         }
     }
 
+    // How far the shadow pass's sway (shadow.vert, sway.glsl) can move a point of a caster at most, in its object's units: its bend, reached where
+    // up is 1, and its flutter's most, the leaf's motion (kLeafBend + kLeafTwist + kLeafRipple) where its leaves or strands move of themselves, the
+    // wave's length (sqrt(1 + 0.6 * 0.6 + 1)) otherwise. A little more, for rounding. 0 where it isn't swayed.
+    static constexpr float kLeafMotionMost = 3.0f + 1.0f + 0.35f;
+    static constexpr float kWaveMost = 1.54f;
+    float SwayMost(const Tick &tick, const MeshDraw &draw) const {
+        const std::optional<SwayNow> sway = SwayFor(tick, draw, draw.transform); // as DrawDepth sways it
+        if (!sway) {
+            return 0.0f;
+        }
+        const Vec3 &bend = sway->bend_now;
+        const float flutter = std::abs(sway->flutter_now) * (draw.sway.leaves || draw.sway.strand_cells > 0 ? kLeafMotionMost : kWaveMost);
+        return 1.01f * (std::sqrt(bend.x * bend.x + bend.y * bend.y + bend.z * bend.z) + flutter);
+    }
+
+    // Whether a caster lies wholly outside a cascade's square, placed by clip (the cascade's clip from its object), so it writes none of its texels:
+    // its box, every point its mesh has held, grown by how far its sway can move a point (SwayMost). A margin below 0, or no box, and it's drawn.
+    static bool OutsideCascade(const Tick::MeshRecord &record, const Mat4 &clip, float margin) {
+        Bounds box;
+        box.low = record.box_low;
+        box.high = record.box_high;
+        if (box.Empty() || !(margin >= 0.0f) || !CascadeCullOn()) {
+            return false;
+        }
+        return OutsideView(clip, box, margin);
+    }
+
     // A mesh drawn as depth alone (the sun's casters, ambient occlusion's depth first): where its vertices and indices are.
     struct DepthDraw {
         std::size_t  index = 0;
@@ -4343,6 +4407,22 @@ private:
                 casters.push_back(caster);
             }
         }
+        // Each caster's margin against the cascades' squares (OutsideCascade). Between ticks an immediate's vertices, and a mesh the tick posed or
+        // wrote, may be drawn blended with the tick before's, outside its box: those go into every cascade there (-1). A tick's first playing
+        // draws what the box holds. Unpaced, a mesh written or posed at once since the tick (changed_between_ticks_) holds what its box doesn't.
+        std::unordered_set<std::uint64_t> updated;
+        if (moment_ != nullptr) {
+            for (const Tick::MeshUpdateRecord &update : tick.mesh_updates) {
+                updated.insert(static_cast<std::uint64_t>(update.mesh));
+            }
+        }
+        std::vector<float> margins(casters.size(), 0.0f);
+        for (std::size_t i = 0; i < casters.size(); i++) {
+            const Tick::MeshRecord &record = tick.meshes[casters[i].index];
+            const auto mesh = static_cast<std::uint64_t>(record.draw.mesh);
+            const bool blended = moment_ != nullptr && (record.immediate || updated.contains(mesh));
+            margins[i] = blended || (!record.immediate && changed_between_ticks_.contains(mesh)) ? -1.0f : SwayMost(tick, record.draw);
+        }
 
         // Whatever sampled it last frame is done with it before it's drawn again; what it held is kept only where far cascades are.
         const bool keep = keep_far_cascades_;
@@ -4370,8 +4450,12 @@ private:
             vkCmdSetScissor(commands, 0, 1, &scissor);
             // Pushed back by a texel's worth, and more where the surface turns from the sun, so a surface doesn't shadow itself.
             vkCmdSetDepthBias(commands, 1.0f, 0.0f, 1.5f);
-            for (const DepthDraw &caster : casters) {
-                DrawDepth(commands, tick, caster, Multiply(cascade_clips_[cascade], object_worlds_[caster.index]), &object_worlds_[caster.index]);
+            for (std::size_t i = 0; i < casters.size(); i++) {
+                const DepthDraw &caster = casters[i];
+                const Mat4       clip = Multiply(cascade_clips_[cascade], object_worlds_[caster.index]);
+                if (!OutsideCascade(tick.meshes[caster.index], clip, margins[i])) {
+                    DrawDepth(commands, tick, caster, clip, &object_worlds_[caster.index]);
+                }
             }
             vkCmdEndRendering(commands);
         }
@@ -10465,6 +10549,7 @@ private:
     bool                                  frame_open_ = false;     // the lean playing's frame, not yet sent: the next playing goes on in it
     std::vector<TextureId>                skipped_;                // what the newest tick, played lean, left to the frames shown: its copies of the screen, the surfaces drawn from them, its picture; sorted
     bool                                  keep_far_cascades_ = false; // this frame draws only the near cascade
+    std::unordered_set<std::uint64_t>     changed_between_ticks_;     // with gpu_lock_: unpaced, meshes written or posed at once since the last tick (RenderShadows)
     struct PlacedImmediate {
         bool         placed = false;
         VkDeviceSize vertex_offset = 0;

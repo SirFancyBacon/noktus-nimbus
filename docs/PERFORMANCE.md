@@ -109,3 +109,19 @@ behind the eye). Its draw and its share of the foliage's depth pre-pass are skip
 screen still casts onto it. What's on the screen is unchanged, pixel for pixel. The GPU already clipped what was off the screen, so what's
 saved is vertex work and draws: Wise Owl Forest's floor 1, its walk, from about 3.7 ms to 3.3 at 1080p on the RTX 3070; Matataki from 5.29
 to 5.27.
+
+## Casters by cascade
+
+Each of the sun's three cascades leaves out the casters wholly outside its square (2026-12-30): a mesh draw carries its mesh's box
+(`Tick::MeshRecord::box_low`, `box_high`), every point the mesh has held (its poses' boxes included, as the joints carry its rest box), or an
+immediate's own points, taken as the tick ends; placed by the cascade's clip, a box every corner of which is past one side of the square
+(`OutsideView`) writes none of the cascade's texels, and isn't drawn there. A swaying caster's box is grown by the most its sway can move a
+point (its bend, and its flutter times the most the leaf's motion or the wave reaches, as `sway.glsl` moves it). A draw without a box is drawn
+into every cascade: so is a skinned mesh with a weight below 0 or weights summing past 1, and, on a frame between ticks, an immediate or a mesh
+the tick posed or wrote, which may be drawn blended with the tick before's, or one written or posed between ticks without pacing (offscreen). What the shadow maps hold is unchanged, so the picture is the same pixel for pixel
+(`DC_NOKTUS_CASCADE_CULL=0` draws every caster into every cascade, to compare). On the RTX 3070 at 1080p, High, alternating runs: Wise Owl
+Forest's sun shadows from 0.59 to 0.43 ms; the towns, where most casters reach every cascade, unchanged.
+
+The work timed as the sun's shadows before the scene (`GpuTimes::mean_shadows`) holds more than the shadows: the wind's shelter map, the
+ground map, the trail and the ground grass's blades, made anew each frame. In the towns the grass is about half of it (0.3 ms of 0.4 to 0.6
+on the 3070, the same day, `DC_GRASS=0` against the Grass row on).
