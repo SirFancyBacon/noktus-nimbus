@@ -278,13 +278,17 @@ void Between(vec2 at, out vec4 color, out float height) {
     height = level.heights.x - mix(mix(four.w, four.z, part.x), mix(four.x, four.y, part.x), part.y) * level.heights.y;
 }
 
-shared uint group_count;
-shared uint group_first;
+shared uint group_count[2]; // the blades the group's texels keep this time through (two, taken in turn, so one is cleared as the other fills)
+shared uint group_first;    // and where in the mesh they go
+shared uint group_growing;  // whether any of its texels grows anything
 
 void main() {
     if (gl_LocalInvocationIndex == 0u) {
-        group_count = 0u;
+        group_count[0] = 0u;
+        group_count[1] = 0u;
+        group_growing = 0u;
     }
+    barrier(); // cleared before any thread marks the group growing
     const ivec2 size = textureSize(ground_color, 0);
     const ivec2 texel = ivec2(gl_GlobalInvocationID.xy);
     const float texel_width = level.map.w;
@@ -294,7 +298,8 @@ void main() {
     const bool  thin = level.counts.z != 0u;
     const float whole = level.heights.w;
     const float flat_distance = length(middle - level.eye.xz);
-    // Whether the texel grows anything at all, worked out once; a thread that grows nothing still meets the group's barriers.
+    // Whether the texel grows anything at all, worked out once; a thread that grows nothing still meets the group's barriers. A texel with no
+    // grass's height or no ground goes no further: most of a map is that.
     bool  growing = all(lessThan(texel, size)) && flat_distance <= level.range.y + texel_width;
     float centre_height = 0.0;
     float grassy = 0.0;
@@ -303,20 +308,26 @@ void main() {
     uint  seed = 0u;
     vec2  clump = vec2(0.0);
     ivec2 cell = ivec2(0);
+    vec4  ground = vec4(0.0);
+    float depth = 1.0;
     if (growing) {
-        const vec4 ground = texelFetch(ground_color, texel, 0);
-        const float depth = texelFetch(ground_depth, texel, 0).r;
+        ground = texelFetch(ground_color, texel, 0);
+        depth = texelFetch(ground_depth, texel, 0).r;
         growing = ground.a > 0.0 && depth < 1.0;
+    }
+    if (growing) {
         // A texel of no grass may still have grass between it and a grassy neighbour: only one with none round it is left.
         grassy = Grassy(ground.rgb);
         for (int i = 0; i < 4 && grassy <= 0.0; i++) {
             const ivec2 beside = clamp(texel + ivec2(i == 0 ? 1 : i == 1 ? -1 : 0, i == 2 ? 1 : i == 3 ? -1 : 0), ivec2(0), size - 1);
             grassy = max(grassy, Grassy(texelFetch(ground_color, beside, 0).rgb));
         }
-        growing = growing && grassy > 0.0;
+        growing = grassy > 0.0;
+    }
+    if (growing) {
         // The verge: how much of the ground half a metre away, each of four ways, isn't grass (a path, dirt), and which way it lies.
         const int verge_texels = max(1, int(round(kVergeReach * metre / texel_width)));
-        for (int i = 0; growing && i < 4; i++) {
+        for (int i = 0; i < 4; i++) {
             const ivec2 way = ivec2(i == 0 ? 1 : i == 1 ? -1 : 0, i == 2 ? 1 : i == 3 ? -1 : 0);
             const ivec2 out_there = clamp(texel + way * verge_texels, ivec2(0), size - 1);
             const float bare = 1.0 - Grassy(texelFetch(ground_color, out_there, 0).rgb);
@@ -326,7 +337,7 @@ void main() {
         centre_height = level.heights.x - depth * level.heights.y;
         // The hand-over at the texel's middle: thin blades only short of its far side, cards only past its near.
         const float handed = HandedOver(middle, centre_height);
-        growing = growing && !((thin && handed >= 1.0) || (!thin && handed <= 0.0));
+        growing = !((thin && handed >= 1.0) || (!thin && handed <= 0.0));
         // In view with all that can stand on the texel: its grass's height, bent, and its width, which grows with distance.
         const float widest = (thin ? kClumpRadius * 2.0 : kCardWidth * 1.3 * min(max(flat_distance / whole, 1.0), kWideAtMost)) * metre;
         growing = growing && InView(vec3(middle.x, centre_height, middle.y), texel_width + 2.0 * ground.a * metre + widest);
@@ -335,79 +346,105 @@ void main() {
         seed = Hash(uint(cell.x) * 73856093u ^ uint(cell.y) * 19349663u ^ uint(texel_width * 1024.0));
         clump = (vec2(cell) + vec2(0.25 + 0.5 * Unit(seed + 21u), 0.25 + 0.5 * Unit(seed + 22u))) * texel_width;
     }
+    if (growing) {
+        atomicOr(group_growing, 1u);
+    }
     barrier();
-    // Twice through the texel's grass: once to count it, then, the group's room taken with one atomic, to write it.
-    uint mine = 0u;
-    uint count = 0u;
+    // A group none of whose texels grows anything is done: the same answer for each of its threads.
+    if (group_growing == 0u) {
+        return;
+    }
+    // Once through the texel's grass, each blade (or clump) worked out once: each time through, the group's blades take their room in the mesh
+    // together, with one atomic.
     const uint indices = thin ? kThinIndices : kCardIndices;
-    for (uint pass = 0u; pass < 2u; pass++) {
-        uint written = 0u;
-        for (uint k = 0u; growing && k < level.counts.y; k++) {
-            const uint  blade_seed = Hash(seed + k * 0x9e3779b9u);
-            // A thin blade stands round its clump's middle; a card clump anywhere in its texel.
-            const float angle = 6.2831853 * Unit(blade_seed + 1u);
-            const vec2  at = thin ? clump + vec2(cos(angle), sin(angle)) * (kClumpRadius * metre * sqrt(Unit(blade_seed + 2u)))
-                                  : (vec2(cell) + vec2(Unit(blade_seed + 1u), Unit(blade_seed + 2u))) * texel_width;
-            const float distance = length(vec3(at.x, centre_height, at.y) - level.eye.xyz);
-            if (distance >= level.range.y) {
-                continue;
-            }
-            const float handed_here = HandedOver(at, centre_height);
-            // Fewer further from the camera, as the square of the distance past its whole, each wider by the root.
-            // The thin blades from nearer: each costs its pixels' shading.
-            const float from = thin ? kThinWhole * metre : whole;
-            const float thinning = distance <= from ? 1.0 : (from * from) / (distance * distance);
-            float       width;
-            float       shown = 1.0;
-            if (thin) {
-                // Thin blades: fewer with the camera's distance, the rest wider, and across the hand-over fewer still; each leaves whole, too thin
-                // for one to be seen going, so the grass round the player is always there, never growing or shrinking.
-                if (Unit(blade_seed + 3u) >= thinning * (1.0 - handed_here)) {
-                    continue;
+    for (uint k = 0u; k < level.counts.y; k++) {
+        bool  keep = false;
+        uint  blade_seed = 0u;
+        vec2  at = vec2(0.0);
+        float under = 0.0;
+        float height = 0.0;
+        float width = 0.0;
+        float shown = 1.0;
+        vec4  here = vec4(0.0);
+        if (growing) {
+            do {
+                blade_seed = Hash(seed + k * 0x9e3779b9u);
+                // A thin blade stands round its clump's middle; a card clump anywhere in its texel.
+                const float angle = 6.2831853 * Unit(blade_seed + 1u);
+                at = thin ? clump + vec2(cos(angle), sin(angle)) * (kClumpRadius * metre * sqrt(Unit(blade_seed + 2u)))
+                          : (vec2(cell) + vec2(Unit(blade_seed + 1u), Unit(blade_seed + 2u))) * texel_width;
+                const float distance = length(vec3(at.x, centre_height, at.y) - level.eye.xyz);
+                if (distance >= level.range.y) {
+                    break;
                 }
-                width = kThinWidth * metre * (0.7 + 0.6 * Unit(blade_seed + 6u)) * min(sqrt(1.0 / max(thinning, 1e-4)), kThinWideAtMost);
-                // Never narrower than two pixels: thinner, no edge smoothing (SMAA least of all) keeps it from flickering, and a sliver of a pixel costs
-                // the GPU a whole 2x2 block of its shading for little of it drawn.
-                width = max(width, 2.0 * level.zones.z * distance);
-            } else {
-                // Cards: come in across the hand-over, their blades one by one; fewer and wider with the camera's distance.
-                const float share = level.range.w * thinning - float(k);
-                const float point = Unit(blade_seed + 3u) * (1.0 - kGrow);
-                shown = smoothstep(point, point + kGrow, share) * smoothstep(0.0, 1.0, handed_here);
-                if (shown <= 0.0) {
-                    continue;
+                const float handed_here = HandedOver(at, centre_height);
+                // Fewer further from the camera, as the square of the distance past its whole, each wider by the root.
+                // The thin blades from nearer: each costs its pixels' shading.
+                const float from = thin ? kThinWhole * metre : whole;
+                const float thinning = distance <= from ? 1.0 : (from * from) / (distance * distance);
+                if (thin) {
+                    // Thin blades: fewer with the camera's distance, the rest wider, and across the hand-over fewer still; each leaves whole, too
+                    // thin for one to be seen going, so the grass round the player is always there, never growing or shrinking.
+                    if (Unit(blade_seed + 3u) >= thinning * (1.0 - handed_here)) {
+                        break;
+                    }
+                    width = kThinWidth * metre * (0.7 + 0.6 * Unit(blade_seed + 6u)) * min(sqrt(1.0 / max(thinning, 1e-4)), kThinWideAtMost);
+                    // Never narrower than two pixels: thinner, no edge smoothing (SMAA least of all) keeps it from flickering, and a sliver of a pixel
+                    // costs the GPU a whole 2x2 block of its shading for little of it drawn.
+                    width = max(width, 2.0 * level.zones.z * distance);
+                } else {
+                    // Cards: come in across the hand-over, their blades one by one; fewer and wider with the camera's distance.
+                    const float share = level.range.w * thinning - float(k);
+                    const float point = Unit(blade_seed + 3u) * (1.0 - kGrow);
+                    shown = smoothstep(point, point + kGrow, share) * smoothstep(0.0, 1.0, handed_here);
+                    if (shown <= 0.0) {
+                        break;
+                    }
+                    width = kCardWidth * metre * (0.7 + 0.6 * Unit(blade_seed + 6u)) * min(sqrt(1.0 / thinning), kWideAtMost);
                 }
-                width = kCardWidth * metre * (0.7 + 0.6 * Unit(blade_seed + 6u)) * min(sqrt(1.0 / thinning), kWideAtMost);
+                // Whether it's grass, its colour and its ground where it stands, between the texels: a path's edge is a line, not the texels' steps.
+                Between(at, here, under);
+                const float grassy_here = Grassy(here.rgb);
+                if (here.a <= 0.0 || under < -1e20 || Unit(blade_seed + 11u) >= grassy_here) {
+                    break;
+                }
+                const float sinking = level.range.z < level.range.y ? 1.0 - smoothstep(level.range.z, level.range.y, distance) : 1.0;
+                // A far card clump stands for many blades: a little taller as it's wider, so they still overlap where they stand apart.
+                const float tufted = thin ? 1.0 : min(1.0 + 0.35 * log2(max(sqrt(1.0 / thinning), 1.0)), 2.0);
+                // At a verge, sparser and shorter towards what isn't grass.
+                if (Unit(blade_seed + 12u) < kVergeThinning * verge_bare) {
+                    break;
+                }
+                height = here.a * metre * (0.55 + 0.6 * Unit(blade_seed + 4u)) * (0.6 + 0.4 * grassy_here) * sinking * tufted *
+                         (1.0 - kVergeShortening * verge_bare);
+                keep = height > 0.02 * metre;
+            } while (false);
+        }
+        const uint turn = k & 1u;
+        const uint mine = keep ? atomicAdd(group_count[turn], 1u) : 0u;
+        barrier();
+        // The group's room: past the mesh's end, the excess given back, so the draw ends at its last whole one. The other turn's count, read
+        // by now, is cleared for the next time through.
+        if (gl_LocalInvocationIndex == 0u) {
+            const uint count = group_count[turn];
+            uint       first = 0u;
+            if (count > 0u) {
+                first = (thin ? atomicAdd(thin_draw.index_count, count * indices) : atomicAdd(card_draw.index_count, count * indices)) / indices;
+                const uint over = first + count > level.counts.x ? first + count - max(first, level.counts.x) : 0u;
+                if (over > 0u) {
+                    if (thin) {
+                        atomicAdd(thin_draw.index_count, uint(-int(over * indices)));
+                    } else {
+                        atomicAdd(card_draw.index_count, uint(-int(over * indices)));
+                    }
+                }
             }
-            // Whether it's grass, its colour and its ground where it stands, between the texels: a path's edge is a line, not the texels' steps.
-            vec4  here;
-            float under;
-            Between(at, here, under);
-            const float grassy_here = Grassy(here.rgb);
-            if (here.a <= 0.0 || under < -1e20 || Unit(blade_seed + 11u) >= grassy_here) {
-                continue;
-            }
-            const float sinking = level.range.z < level.range.y ? 1.0 - smoothstep(level.range.z, level.range.y, distance) : 1.0;
-            // A far card clump stands for many blades: a little taller as it's wider, so they still overlap where they stand apart.
-            const float tufted = thin ? 1.0 : min(1.0 + 0.35 * log2(max(sqrt(1.0 / thinning), 1.0)), 2.0);
-            // At a verge, sparser and shorter towards what isn't grass.
-            if (Unit(blade_seed + 12u) < kVergeThinning * verge_bare) {
-                continue;
-            }
-            const float height = here.a * metre * (0.55 + 0.6 * Unit(blade_seed + 4u)) * (0.6 + 0.4 * grassy_here) * sinking * tufted *
-                                 (1.0 - kVergeShortening * verge_bare);
-            if (height <= 0.02 * metre) {
-                continue;
-            }
-            if (pass == 0u) {
-                count++;
-                continue;
-            }
-            const uint slot = group_first + mine + written;
-            written++;
-            if (slot >= level.counts.x) {
-                break;
-            }
+            group_first = first;
+            group_count[turn ^ 1u] = 0u;
+        }
+        barrier();
+        const uint slot = group_first + mine;
+        if (keep && slot < level.counts.x) {
             const vec3 foot = vec3(at.x, under, at.y);
             const vec3 shade = here.rgb * (0.88 + 0.24 * Unit(blade_seed + 8u));
             if (thin) {
@@ -417,27 +454,6 @@ void main() {
             } else {
                 CardClump(slot, foot, height, width, shade, shown, blade_seed);
             }
-        }
-        if (pass == 0u) {
-            mine = count > 0u ? atomicAdd(group_count, count) : 0u;
-            barrier();
-            // The group's room: past the mesh's end, the excess given back, so the draw ends at its last whole one.
-            if (gl_LocalInvocationIndex == 0u) {
-                uint first = 0u;
-                if (group_count > 0u) {
-                    first = (thin ? atomicAdd(thin_draw.index_count, group_count * indices) : atomicAdd(card_draw.index_count, group_count * indices)) / indices;
-                    const uint over = first + group_count > level.counts.x ? first + group_count - max(first, level.counts.x) : 0u;
-                    if (over > 0u) {
-                        if (thin) {
-                            atomicAdd(thin_draw.index_count, uint(-int(over * indices)));
-                        } else {
-                            atomicAdd(card_draw.index_count, uint(-int(over * indices)));
-                        }
-                    }
-                }
-                group_first = first;
-            }
-            barrier();
         }
     }
 }

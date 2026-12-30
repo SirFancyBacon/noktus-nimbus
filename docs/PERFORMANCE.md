@@ -141,3 +141,21 @@ allowed it where the game doesn't rely on it), and the lit colour can differ by 
 RTX 3070 at 1080p, High, alternating runs, the Ground pass: the house 0.80 to 0.39 ms (the frame 3.38 to 2.61), the shipwreck 1.25 to 0.73,
 Queens at night 1.29 to 0.94, Muska 1.05 to 0.83; Norune, Matataki and Wise Owl Forest within noise. `DC_NOKTUS_SOLID_PREPASS=0` leaves solid
 surfaces out, to compare.
+
+## Ground grass
+
+Measured on the RTX 3070 (2026-12-30), the ground grass's work before the scene: its blades made each frame (`grass.comp`) 0.10 to 0.30 ms
+in the towns, the ground map it grows from 0.03 to 0.21 ms. The wind is nearly free there (taking it out changed nothing measurable): finding
+the blades is the cost, so it stays where it is, worked out once a blade; a vertex shader would work it out at each of a blade's corners.
+
+- `grass.comp` makes each blade once: a pass that counted the group's blades and a second that wrote them made each twice. Each time through
+  a texel's blades, the group's take their room in the mesh together (one atomic a group). A texel with no grass's height or no ground goes no
+  further than its first two reads, and a group none of whose texels grows anything stops there (Muska's sand).
+- The ground map is made again only when what it's made from changes (`RenderGroundLevel`): its draws, as they'd be made, are hashed with its
+  place, and a tick with the same hash, nothing those draws read written since (textures, meshes, gathered across ticks until a map is made)
+  and no immediate among them keeps the map it has. Its heights are kept from the camera's to the metre, so a camera bobbing or walking a slope
+  doesn't move it.
+
+Together, alternating with the build before, the work before the scene: Matataki 0.49 to 0.39 ms, Muska 0.36 to 0.25, Queens at night 0.30
+to 0.22, a walk in Norune 0.28 to 0.20, Norune from the hill 0.72 to 0.64. The picture is the same but for a blade's edge moving a pixel here
+and there.

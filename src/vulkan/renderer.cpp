@@ -476,6 +476,8 @@ struct GroundLevel {
     std::uint32_t most_here = 1;
     bool          blades = false; // its texels grow thin blades (a clump of them each), else cards
     int           beneath = -1;   // a layer peeled under the level of this index, on its texels: the ground under an arch or a bridge
+    std::uint64_t drawn_hash = 0;          // what it was last made from (RenderGroundLevel), hashed
+    VkImage       drawn_image = VK_NULL_HANDLE; // and into which image
 };
 constexpr float kLayerGap = 2.0f; // metres a layer beneath lies under the one above, at least
 constexpr std::chrono::milliseconds kNothingToShowOn{5};
@@ -861,6 +863,7 @@ public:
             return;
         }
         const std::scoped_lock gpu(gpu_lock_);
+        ground_written_.outside = true;
         Buffer                 staging = gpu_.MakeBuffer(bytes, VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
         std::memcpy(staging.mapped, pixels.data(), bytes);
         const Image &target = textures_.at(texture);
@@ -918,6 +921,7 @@ public:
         }
         const std::scoped_lock gpu(gpu_lock_);
         changed_between_ticks_.insert(static_cast<std::uint64_t>(id));
+        ground_written_.outside = true;
         const VkDeviceSize     bytes = vertices.size() * sizeof(GpuVertex3D);
         const VkBufferCopy     copy = {0, first * sizeof(GpuVertex3D), bytes};
         Buffer                 staging = gpu_.MakeBuffer(bytes, VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
@@ -1039,6 +1043,7 @@ public:
         // Between ticks, posed at once.
         const std::scoped_lock gpu(gpu_lock_);
         changed_between_ticks_.insert(static_cast<std::uint64_t>(id));
+        ground_written_.outside = true;
         Mesh                  &mesh = meshes_.at(id);
         const VkDeviceSize     bytes = joints.size() * sizeof(GpuJoint);
         Buffer                 staging = gpu_.MakeBuffer(bytes, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
@@ -1162,6 +1167,7 @@ public:
             return;
         }
         const std::scoped_lock gpu(gpu_lock_);
+        ground_written_.outside = true;
         Copy(textures_.at(from), from_rect, textures_.at(to), to_rect, ToFilter(filter));
     }
 
@@ -4597,16 +4603,52 @@ private:
 
     // The ground grass grows from (ground_map.vert, ground_map.frag), each level of it: the map's surfaces round the world's camera from straight
     // above, as the shelter is drawn, the highest near-level one at each texel with its colour and the grass's height there, so the dirt laid over
-    // grass, a roof's floor or a deck keeps grass off. Drawn again every tick: the game draws only the map's pieces in view.
+    // grass, a roof's floor or a deck keeps grass off. Made again each tick it changes (RenderGroundLevel): the game draws only the map's pieces in
+    // view. What the ticks wrote (textures, meshes) is gathered until a map is made, so a write in a tick without grass isn't missed.
     void RenderGroundMap(const Tick &tick) {
+        // Once a tick: all it goes by is the tick's.
+        GroundWritten &written = ground_written_;
+        if (written.serial == tick.serial) {
+            return;
+        }
+        written.serial = tick.serial;
+        for (const Tick::Command &command : tick.commands) {
+            if (const auto *update = std::get_if<Tick::UpdateTexture>(&command)) {
+                written.now_textures.insert(static_cast<std::uint64_t>(update->texture));
+            } else if (const auto *blit = std::get_if<Tick::Blit>(&command)) {
+                written.now_textures.insert(static_cast<std::uint64_t>(blit->to));
+                // A surface copied from may be turned into the display's encoding in place (a plain picture never holds linear light).
+                if (const auto from = textures_.find(blit->from); from != textures_.end() && from->second.surface) {
+                    written.now_textures.insert(static_cast<std::uint64_t>(blit->from));
+                }
+            } else if (const auto *grab = std::get_if<Tick::GrabScreen>(&command)) {
+                written.now_textures.insert(static_cast<std::uint64_t>(grab->surface));
+            } else if (const auto *drawn_into = std::get_if<Tick::DrawTo>(&command)) {
+                written.now_textures.insert(static_cast<std::uint64_t>(drawn_into->target));
+            }
+        }
+        for (const Tick::MeshUpdateRecord &update : tick.mesh_updates) {
+            written.now_meshes.insert(static_cast<std::uint64_t>(update.mesh));
+        }
         const bool grows = std::ranges::any_of(tick.meshes, [](const Tick::MeshRecord &record) { return record.draw.grass_height > 0.0f; });
         Mat4       world_from_eye{};
         if (!grows || !tick.sun || tick.sun->view >= tick.views.size() || !Invert(tick.views[tick.sun->view], &world_from_eye)) {
+            // No map this tick: what it wrote waits for the next one made.
+            written.textures.merge(written.now_textures);
+            written.meshes.merge(written.now_meshes);
+            written.now_textures.clear();
+            written.now_meshes.clear();
             return;
         }
         for (GroundLevel &level : ground_) {
             RenderGroundLevel(tick, world_from_eye, level);
         }
+        // This tick's writes are played after its map, so the next map must look again: they're the next one's "before".
+        written.textures = std::move(written.now_textures);
+        written.meshes = std::move(written.now_meshes);
+        written.now_textures.clear();
+        written.now_meshes.clear();
+        written.outside = false;
     }
 
     void RenderGroundLevel(const Tick &tick, const Mat4 &world_from_eye, GroundLevel &level) {
@@ -4618,10 +4660,8 @@ private:
         const float eye_x = world_from_eye[12];
         const float eye_y = world_from_eye[13];
         const float eye_z = world_from_eye[14];
-        const float moved = std::max({std::abs(eye_x - level.place.x), std::abs(eye_z - level.place.z), std::abs(eye_y - level.place.eye_y)});
-        // The game draws only the map's pieces in view, and the map is drawn from them: drawn again each tick, so ground just turned into view has
-        // its grass at once, rather than popping in when the map next follows the camera.
-        (void)moved;
+        // The game draws only the map's pieces in view, and the map is drawn from them: made again each tick it changes, so ground just turned into
+        // view has its grass at once, rather than popping in when the map next follows the camera.
         level.serial = tick.serial;
         const float        texel = 2.0f * reach / static_cast<float>(level.size);
         const GroundLevel *over = level.beneath >= 0 ? &ground_[static_cast<std::size_t>(level.beneath)] : nullptr;
@@ -4631,8 +4671,9 @@ private:
         ShelterPlace place;
         place.x = std::floor(eye_x / texel) * texel;
         place.z = std::floor(eye_z / texel) * texel;
-        place.eye_y = eye_y;
-        place.top = eye_y + level.above * metre;
+        // Its heights from the eye's to the metre, so a camera bobbing or walking a slope leaves the map as it was.
+        place.eye_y = std::floor(eye_y / metre) * metre;
+        place.top = place.eye_y + level.above * metre;
         place.span = (level.above + level.below) * metre;
         if (tick.grass_ceiling && *tick.grass_ceiling < place.top) {
             // Under a dungeon's canopy: the map's depth starts at the ceiling, so what's over it (the canopy) is outside and the floor shows.
@@ -4657,6 +4698,93 @@ private:
             level.color = gpu_.MakeImage(level.size, level.size, 1, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, kGroundFormat);
             level.depth = gpu_.MakeShadowMap(level.size, 1);
         }
+        // Each draw as it would be made, then all of them hashed with what else the map is made from: the same as the tick before's, with nothing
+        // they read written since, and the map already holds it (a still camera, or one that hasn't moved a texel, the same pieces drawn).
+        struct GroundDraw {
+            GroundMapConstants    constants{};
+            VkDescriptorImageInfo albedo{};
+            VkDescriptorImageInfo layer_above{};
+            VkDescriptorImageInfo path_ground{};
+            DepthDraw             ground;
+            std::uint32_t         index_count = 0;
+            std::uint32_t         first_index = 0;
+            std::array<std::uint64_t, 3> ids{}; // its mesh, picture and path map: ids are never used again, where Vulkan's handles may be
+        };
+        std::vector<GroundDraw> draws;
+        bool                    changed = !level.valid || level.drawn_image != level.color.image || ground_written_.outside || tick.cut || tick.camera_cut;
+        for (std::size_t index = 0; index < tick.meshes.size(); index++) {
+            const Tick::MeshRecord &record = tick.meshes[index];
+            const DrawClass         draw_class = record.classed.draw_class;
+            DepthDraw               ground;
+            const bool              path = Pathed(record.draw);
+            if (!record.draw.shelters || index >= kMostObjects || record.draw.index_count == 0 ||
+                (draw_class != DrawClass::Opaque && draw_class != DrawClass::Cutout && !path && !(draw_class == DrawClass::Transparent && record.draw.grass_when_blended && record.draw.edge_noise == 0.0f)) || !PlaceForDepth(tick, index, &ground)) {
+                continue;
+            }
+            const Material &material = record.draw.material;
+            const bool      textured = material.albedo != TextureId::None;
+            const Image    &image = Current(textured ? material.albedo : white_);
+            GroundMapConstants constants = {};
+            const Mat4         to_map = Multiply(clip, object_worlds_[index]);
+            std::memcpy(constants.clip, to_map.data(), sizeof(constants.clip));
+            // The tint is the light's (the grass's draw keeps the ground's): left out here. Its fourth, peeled, the gap to the layer above.
+            constants.tint[0] = constants.tint[1] = constants.tint[2] = 1.0f;
+            constants.tint[3] = kLayerGap * metre / place.span;
+            constants.scale[0] = reach;
+            constants.scale[1] = place.span;
+            constants.scale[2] = record.draw.grass_height;
+            constants.scale[3] = record.classed.rule == ClassRule::SoftEdges || material.alpha_test == AlphaTest::Always ? 0.5f : material.alpha_reference;
+            constants.flags[0] = (draw_class == DrawClass::Cutout && textured ? kGroundCutout : 0u) | (record.draw.vertex_colors ? kGroundVertexColors : 0u) |
+                                 (image.has_alpha && !material.ignore_texture_alpha ? 0u : kGroundNoTextureAlpha) | (material.black_is_clear ? kGroundBlackIsClear : 0u) |
+                                 (over != nullptr ? kGroundPeel : 0u) | (path ? kGroundPath : 0u);
+            GroundDraw &draw = draws.emplace_back();
+            draw.constants = constants;
+            draw.ground = ground;
+            draw.index_count = record.draw.index_count;
+            draw.first_index = record.draw.first_index;
+            const GroundWritten &written = ground_written_;
+            draw.ids = {static_cast<std::uint64_t>(record.draw.mesh), static_cast<std::uint64_t>(textured ? material.albedo : white_),
+                        static_cast<std::uint64_t>(path ? record.draw.path_map : TextureId::None)};
+            // The last frame's picture changes every frame without a command.
+            changed = changed || record.immediate || draw.ids[1] == static_cast<std::uint64_t>(last_frame_) || written.Wrote(written.meshes, written.now_meshes, draw.ids[0]) ||
+                      written.Wrote(written.textures, written.now_textures, draw.ids[1]) || (path && written.Wrote(written.textures, written.now_textures, draw.ids[2]));
+            const VkDescriptorImageInfo albedo = {pipelines_.SamplerFor(material), image.view, image.surface ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+            const VkDescriptorImageInfo layer_above = {pipelines_.SamplerFor(Material{}), over != nullptr ? over->depth.layers[0] : shadow_stand_in_.layers[0],
+                                                       VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+            Material                    clamped;
+            const VkDescriptorImageInfo path_ground = {pipelines_.SamplerFor(clamped), path ? Current(record.draw.path_map).view : Current(white_).view,
+                                                       VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+            draw.albedo = albedo;
+            draw.layer_above = layer_above;
+            draw.path_ground = path_ground;
+        }
+        std::uint64_t hash = 14695981039346656037ull; // FNV-1a over the bytes
+        const auto    mix = [&hash](const void *data, std::size_t bytes) {
+            const auto *at = static_cast<const std::uint8_t *>(data);
+            for (std::size_t i = 0; i < bytes; i++) {
+                hash = (hash ^ at[i]) * 1099511628211ull;
+            }
+        };
+        const float placed[6] = {place.x, place.z, place.top, place.span, place.reach, place.metre};
+        mix(placed, sizeof(placed));
+        if (over != nullptr) {
+            mix(&over->drawn_hash, sizeof(over->drawn_hash));
+        }
+        for (const GroundDraw &draw : draws) {
+            mix(&draw.constants, sizeof(draw.constants));
+            const std::array<std::uint64_t, 11> handles = {reinterpret_cast<std::uint64_t>(draw.albedo.imageView), reinterpret_cast<std::uint64_t>(draw.albedo.sampler),
+                                                           reinterpret_cast<std::uint64_t>(draw.layer_above.imageView), reinterpret_cast<std::uint64_t>(draw.path_ground.imageView),
+                                                           reinterpret_cast<std::uint64_t>(draw.ground.vertices), draw.ground.vertex_offset,
+                                                           reinterpret_cast<std::uint64_t>(draw.ground.indices), draw.ground.index_offset, draw.index_count, draw.first_index,
+                                                           static_cast<std::uint64_t>(draw.albedo.imageLayout)};
+            mix(handles.data(), sizeof(handles));
+            mix(draw.ids.data(), sizeof(draw.ids));
+        }
+        if (!changed && hash == level.drawn_hash) {
+            return; // the map as it stands is this tick's
+        }
+        level.drawn_hash = hash;
+        level.drawn_image = level.color.image;
         PauseRendering();
         const VkCommandBuffer commands = frames_[frame_index_].commands;
         Barrier(commands, level.color.image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, 0,
@@ -4690,38 +4818,8 @@ private:
         vkCmdSetViewport(commands, 0, 1, &viewport);
         vkCmdSetScissor(commands, 0, 1, &scissor);
         vkCmdSetDepthBias(commands, 0.0f, 0.0f, 0.0f);
-        for (std::size_t index = 0; index < tick.meshes.size(); index++) {
-            const Tick::MeshRecord &record = tick.meshes[index];
-            const DrawClass         draw_class = record.classed.draw_class;
-            DepthDraw               ground;
-            const bool              path = Pathed(record.draw);
-            if (!record.draw.shelters || index >= kMostObjects || record.draw.index_count == 0 ||
-                (draw_class != DrawClass::Opaque && draw_class != DrawClass::Cutout && !path && !(draw_class == DrawClass::Transparent && record.draw.grass_when_blended && record.draw.edge_noise == 0.0f)) || !PlaceForDepth(tick, index, &ground)) {
-                continue;
-            }
-            const Material &material = record.draw.material;
-            const bool      textured = material.albedo != TextureId::None;
-            const Image    &image = Current(textured ? material.albedo : white_);
-            GroundMapConstants constants = {};
-            const Mat4         to_map = Multiply(clip, object_worlds_[index]);
-            std::memcpy(constants.clip, to_map.data(), sizeof(constants.clip));
-            // The tint is the light's (the grass's draw keeps the ground's): left out here. Its fourth, peeled, the gap to the layer above.
-            constants.tint[0] = constants.tint[1] = constants.tint[2] = 1.0f;
-            constants.tint[3] = kLayerGap * metre / place.span;
-            constants.scale[0] = reach;
-            constants.scale[1] = place.span;
-            constants.scale[2] = record.draw.grass_height;
-            constants.scale[3] = record.classed.rule == ClassRule::SoftEdges || material.alpha_test == AlphaTest::Always ? 0.5f : material.alpha_reference;
-            constants.flags[0] = (draw_class == DrawClass::Cutout && textured ? kGroundCutout : 0u) | (record.draw.vertex_colors ? kGroundVertexColors : 0u) |
-                                 (image.has_alpha && !material.ignore_texture_alpha ? 0u : kGroundNoTextureAlpha) | (material.black_is_clear ? kGroundBlackIsClear : 0u) |
-                                 (over != nullptr ? kGroundPeel : 0u) | (path ? kGroundPath : 0u);
-            const VkDescriptorImageInfo albedo = {pipelines_.SamplerFor(material), image.view, image.surface ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
-            const VkDescriptorImageInfo layer_above = {pipelines_.SamplerFor(Material{}), over != nullptr ? over->depth.layers[0] : shadow_stand_in_.layers[0],
-                                                       VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
-            Material                    clamped;
-            const VkDescriptorImageInfo path_ground = {pipelines_.SamplerFor(clamped), path ? Current(record.draw.path_map).view : Current(white_).view,
-                                                       VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
-            const std::array<const VkDescriptorImageInfo *, 3> images = {&albedo, &layer_above, &path_ground};
+        for (const GroundDraw &draw : draws) {
+            const std::array<const VkDescriptorImageInfo *, 3> images = {&draw.albedo, &draw.layer_above, &draw.path_ground};
             std::array<VkWriteDescriptorSet, 3>                 writes = {};
             for (std::uint32_t i = 0; i < writes.size(); i++) {
                 writes[i] = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
@@ -4731,10 +4829,10 @@ private:
                 writes[i].pImageInfo = images[i];
             }
             pipelines_.PushDescriptors()(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelines_.GroundMapLayout(), 0, 3, writes.data());
-            vkCmdPushConstants(commands, pipelines_.GroundMapLayout(), VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(constants), &constants);
-            vkCmdBindVertexBuffers(commands, 0, 1, &ground.vertices, &ground.vertex_offset);
-            vkCmdBindIndexBuffer(commands, ground.indices, ground.index_offset, VK_INDEX_TYPE_UINT32);
-            vkCmdDrawIndexed(commands, record.draw.index_count, 1, record.draw.first_index, 0, 0);
+            vkCmdPushConstants(commands, pipelines_.GroundMapLayout(), VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(draw.constants), &draw.constants);
+            vkCmdBindVertexBuffers(commands, 0, 1, &draw.ground.vertices, &draw.ground.vertex_offset);
+            vkCmdBindIndexBuffer(commands, draw.ground.indices, draw.ground.index_offset, VK_INDEX_TYPE_UINT32);
+            vkCmdDrawIndexed(commands, draw.index_count, 1, draw.first_index, 0, 0);
         }
         vkCmdEndRendering(commands);
         Barrier(commands, level.color.image, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
@@ -10571,6 +10669,18 @@ private:
     bool                                  frame_open_ = false;     // the lean playing's frame, not yet sent: the next playing goes on in it
     std::vector<TextureId>                skipped_;                // what the newest tick, played lean, left to the frames shown: its copies of the screen, the surfaces drawn from them, its picture; sorted
     bool                                  keep_far_cascades_ = false; // this frame draws only the near cascade
+    struct GroundWritten {
+        std::unordered_set<std::uint64_t> textures;     // written since the ground map was last made, by ticks before this one (RenderGroundMap)
+        std::unordered_set<std::uint64_t> meshes;
+        std::unordered_set<std::uint64_t> now_textures; // and by this tick, whose writes are played after its map is made
+        std::unordered_set<std::uint64_t> now_meshes;
+        bool                              outside = false; // with gpu_lock_: unpaced, anything written at once between ticks
+        std::uint64_t                     serial = 0;      // the tick last gathered
+        bool Wrote(const std::unordered_set<std::uint64_t> &before, const std::unordered_set<std::uint64_t> &now, std::uint64_t id) const {
+            return before.contains(id) || now.contains(id);
+        }
+    };
+    GroundWritten                         ground_written_;
     std::unordered_set<std::uint64_t>     changed_between_ticks_;     // with gpu_lock_: unpaced, meshes written or posed at once since the last tick (RenderShadows)
     struct PlacedImmediate {
         bool         placed = false;
