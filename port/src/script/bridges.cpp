@@ -349,6 +349,8 @@ void Bridge(Host &host, Event event, bool listened) {
         case Event::WeaponUpgraded:
         case Event::WeaponSynthesized:
         case Event::TownEventEnded:
+        case Event::BackFloor:
+        case Event::SceneWillEnter:
         case Event::Count:
             break;
     }
@@ -631,6 +633,42 @@ void PostTownEventEnded(int map, std::string_view interior, int program, int res
                                         {.name = "interior", .value = interior.empty() ? std::string("none") : std::string(interior)},
                                         {.name = "program",  .value = std::int64_t{program}                                    },
                                         {.name = "result",   .value = word(result)                                             },
+        });
+    });
+}
+
+void PostBackFloor(int dungeon, int floor, bool entered) {
+    Guarded(Event::BackFloor, [&] {
+        Post(Event::BackFloor, {
+                                   {.name = "dungeon", .value = DungeonId(dungeon) },
+                                   {.name = "floor",   .value = std::int64_t{floor}},
+                                   {.name = "entered", .value = entered            },
+        });
+    });
+}
+
+void PostSceneWillEnter(int map, int mode) {
+    // GameMode's numbers (main.hpp): the ones the game enters.
+    const auto word = [](int value) -> std::string {
+        switch (value) {
+            case 0: return "title";
+            case 1: return "movie";
+            case 2: return "town";
+            case 3: return "dungeon";
+            case 5: return "opening";
+            case 7: return "developer_menu";
+            case 9: return "loader";
+            case 10: return "memory_check";
+            case 11: return "trial_end";
+            case 13: return "save";
+            case 14: return "language";
+            default: return "other";
+        }
+    };
+    Guarded(Event::SceneWillEnter, [&] {
+        Post(Event::SceneWillEnter, {
+                                        {.name = "map",  .value = std::int64_t{map}},
+                                        {.name = "mode", .value = word(mode)        },
         });
     });
 }

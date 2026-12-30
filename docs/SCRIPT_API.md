@@ -133,6 +133,8 @@ An editor with luau-lsp checks scripts against the same declarations: tools/data
 | `game.weapon.upgraded` |  | `{weapon: string, character: string, previous_level: number, level: number, how: string, frame: number}` | A weapon levelled up: in the weapon menu, or by Powerup Powder from the item menu. |
 | `game.weapon.synthesized` |  | `{weapon: string, character: string, level: number, frame: number}` | A weapon was turned into a Synthesis Sphere. |
 | `game.town.event_ended` |  | `{map: number, town: string, interior: string, program: number, result: string, frame: number}` | A town's or an interior's event program ended, and what it led to. |
+| `game.dungeon.back_floor` |  | `{dungeon: string, floor: number, entered: boolean, frame: number}` | The party went through a floor's gate down to its back side, or back up. |
+| `game.scene.will_enter` |  | `{map: number, mode: string, frame: number}` | The game started a mode (a town, a dungeon, the title, a movie), posted before it loaded; heard before its game.scene.entered. |
 
 ## Attached scripts' handlers
 

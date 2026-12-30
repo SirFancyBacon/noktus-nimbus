@@ -1962,6 +1962,10 @@ void DunMoveChara() {
 
             break;
         case GAME_TASK_URA_SWAP: {
+            // Port: scripts hear the party go down to the back side, or back up (game.dungeon.back_floor).
+            if (script::Listens(script::Event::BackFloor)) {
+                script::PostBackFloor(UserStatus->cur_georama, UserStatus->cur_floor + 1, BtUraDongeon == 0);
+            }
             int           ura = BtUraDongeon;
             CMonstorUnit *unit = NowMonstorUnit;
 

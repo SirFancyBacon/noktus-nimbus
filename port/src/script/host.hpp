@@ -74,6 +74,8 @@ enum class Event : std::uint8_t {
     WeaponUpgraded,     /**< game.weapon.upgraded: a weapon levelled up. */
     WeaponSynthesized,  /**< game.weapon.synthesized: a weapon turned into a Synthesis Sphere. */
     TownEventEnded,     /**< game.town.event_ended: a town's or an interior's event program ended. */
+    BackFloor,          /**< game.dungeon.back_floor: the party gone down to a floor's back side, or back up. */
+    SceneWillEnter,     /**< game.scene.will_enter: the game about to start a mode (a town, a dungeon, the title...). */
     Count,
 };
 

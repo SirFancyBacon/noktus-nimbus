@@ -922,6 +922,18 @@
       "name": "game.town.event_ended",
       "payload": "{map: number, town: string, interior: string, program: number, result: string, frame: number}",
       "summary": "A town's or an interior's event program ended, and what it led to."
+    },
+    {
+      "alias": "",
+      "name": "game.dungeon.back_floor",
+      "payload": "{dungeon: string, floor: number, entered: boolean, frame: number}",
+      "summary": "The party went through a floor's gate down to its back side, or back up."
+    },
+    {
+      "alias": "",
+      "name": "game.scene.will_enter",
+      "payload": "{map: number, mode: string, frame: number}",
+      "summary": "The game started a mode (a town, a dungeon, the title, a movie), posted before it loaded; heard before its game.scene.entered."
     }
   ],
   "handlers": [

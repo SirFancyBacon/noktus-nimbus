@@ -1267,6 +1267,10 @@ int RunGame([[maybe_unused]] int argc, [[maybe_unused]] char **argv) {
         } else {
             g_resume_floor = -1;
         }
+        // Scripts hear the mode about to start (game.scene.will_enter), before it loads.
+        if (script::Listens(script::Event::SceneWillEnter)) {
+            script::PostSceneWillEnter(MapNo, mode);
+        }
         ModeInit(title_ran, exist_data, skip_title);
         if (resume) {
             std::ranges::copy(g_resume_event_flags, std::begin(UserStatus->event_flags));

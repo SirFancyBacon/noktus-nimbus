@@ -99,6 +99,7 @@ call world.number_set
 call world.story_flag_get
 call world.story_flag_set
 event game.chest.opened
+event game.dungeon.back_floor
 event game.dungeon.defeated
 event game.dungeon.event_ended
 event game.dungeon.floor_entered
@@ -130,6 +131,7 @@ event game.save.loaded
 event game.save.written
 event game.scene.entered
 event game.scene.left
+event game.scene.will_enter
 event game.session.new_game
 event game.shop.closed
 event game.story_flag_changed

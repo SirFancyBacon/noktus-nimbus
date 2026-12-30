@@ -192,8 +192,8 @@ TEST_F(ScriptEvents, EveryHookEventHasItsBridge) {
         {Event::SceneLeft,        [] { return world::MapJumpHook().Active(); }         },
         {Event::PiecePlaced,      [] { return georama::PlaceHook().Active(); }         },
     };
-    // Every event but the runtime's two and the thirty-two the game posts where it does them.
-    ASSERT_EQ(bridged.size(), static_cast<std::size_t>(Event::Count) - 2 - 32);
+    // Every event but the runtime's two and the thirty-four the game posts where it does them.
+    ASSERT_EQ(bridged.size(), static_cast<std::size_t>(Event::Count) - 2 - 34);
     for (const Bridged &each : bridged) {
         ASSERT_FALSE(each.active()) << script::Events()[static_cast<std::size_t>(each.event)].name;
         script::Bridge(host, each.event, true);
@@ -265,6 +265,8 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
         show("game.weapon.upgraded", {"weapon", "character", "previous_level", "level", "how"})
         show("game.weapon.synthesized", {"weapon", "character", "level"})
         show("game.town.event_ended", {"map", "town", "interior", "program", "result"})
+        show("game.dungeon.back_floor", {"dungeon", "floor", "entered"})
+        show("game.scene.will_enter", {"map", "mode"})
         show("game.session.new_game", {"frame"})
         show("game.quest.stage_changed", {"id", "stage", "previous"})
         show("quests.started", {"id", "stage", "previous"})
@@ -301,6 +303,8 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
     script::PostWeaponUpgraded(game::ITEM_BREAD, 5, 3, 4, true);
     script::PostWeaponSynthesized(game::ITEM_BREAD, 5, 7);
     script::PostTownEventEnded(1, "i02h01", 128, 7);
+    script::PostBackFloor(2, 6, false);
+    script::PostSceneWillEnter(202, 3);
     script::PostSaveLoaded(3, false, 2);
     script::PostNewGame();
     script::PostQuestStage("test:hunt", "hunting", "start", "start");
@@ -339,6 +343,8 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
                            "game.weapon.upgraded none osmond 3 4 powder",
                            "game.weapon.synthesized none osmond 7",
                            "game.town.event_ended 1 vanilla:matataki i02h01 128 outside",
+                           "game.dungeon.back_floor vanilla:shipwreck 6 false",
+                           "game.scene.will_enter 202 dungeon",
                            "game.save.loaded 3 false 2",
                            "game.session.new_game 0",
                            "game.quest.stage_changed test:hunt hunting start",
@@ -458,6 +464,8 @@ TEST(ScriptGameEvents, EveryPayloadIsItsDeclaration) {
     script::PostWeaponUpgraded(game::ITEM_BREAD, 0, 1, 2, false);
     script::PostWeaponSynthesized(game::ITEM_BREAD, 0, 5);
     script::PostTownEventEnded(0, "", 3, 1);
+    script::PostBackFloor(1, 3, true);
+    script::PostSceneWillEnter(1, 2);
     script::Deliver();
     script::Stop();
 
