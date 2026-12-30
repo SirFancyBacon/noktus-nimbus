@@ -1,5 +1,7 @@
 #include "editground.hpp"
 
+#include "georama/hooks.hpp"
+
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -111,8 +113,10 @@ int CEditGround::SetMapParts(int parts_no, float x, float y, float z, int rot_y)
             break;
     }
 
+    EDITPARTS_INFO *info = nullptr;
+
     if (parts_info != nullptr) {
-        EDITPARTS_INFO *info = parts_info->GetPartsInfo(parts_no);
+        info = parts_info->GetPartsInfo(parts_no);
 
         if (info != nullptr) {
             if (info->placed == info->stock) {
@@ -135,6 +139,15 @@ int CEditGround::SetMapParts(int parts_no, float x, float y, float z, int rot_y)
         }
 
         target = &parts[parts_id];
+    }
+
+    // Port: vanilla:georama.place, in the player's own placement (georama::PlayerPlacing), now that it goes ahead; cancelled, the
+    // part keeps its copy.
+    if (!georama::PlaceGoesAhead(x, z, rot_y, info != nullptr ? info->placed - 1 : 0, info != nullptr ? info->stock : 0)) {
+        if (info != nullptr) {
+            info->placed--;
+        }
+        return -1;
     }
 
     if (placeable != 0 && source->subtype != MAP_PARTS_SUBTYPE_ROAD) {

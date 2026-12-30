@@ -2209,6 +2209,8 @@ HOOK_MATCH = {
     "floor_limit": {"enum": ["none", "toan", "xiao", "goro", "ruby", "ungaga", "osmond", "no_weapon_change", "thirst"]},
     "limit_source": {"enum": ["fixed", "rolled"]},
     "dungeon_floor": {"type": "integer", "minimum": 1, "maximum": 25},
+    # A Georama part by its number in its town, 0 to 23 (georama/hooks.cpp).
+    "georama_part": {"type": "integer", "minimum": 0, "maximum": 23},
     # A shop by its ID (the game's or a pack's), its keeper among the game's, and a price's side (shop/hooks.cpp).
     "shop": {"anyOf": [{"enum": SHOP_IDS}, {"$ref": "#/$defs/custom_id"}]},
     "keeper": {"enum": SHOP_KEEPERS},

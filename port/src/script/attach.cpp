@@ -64,6 +64,7 @@ constexpr std::array kDecisions = {
     AttachDecision{.of = Of::Town, .name = "decide_talk", .hook = "vanilla:dialog.talk", .routed_by = "town"},
     AttachDecision{.of = Of::Town, .name = "decide_talk_line", .hook = "vanilla:dialog.talk_line", .routed_by = "town"},
     AttachDecision{.of = Of::Town, .name = "decide_event_start", .hook = "vanilla:town.event_start", .routed_by = "town"},
+    AttachDecision{.of = Of::Town, .name = "decide_place", .hook = "vanilla:georama.place", .routed_by = "town"},
     AttachDecision{.of = Of::Fish, .name = "decide_catch", .hook = "vanilla:fishing.catch", .routed_by = "species"},
     AttachDecision{.of = Of::Villager, .name = "decide_talk", .hook = "vanilla:dialog.talk", .routed_by = "town", .also_by = "villager"},
     AttachDecision{.of = Of::Villager, .name = "decide_talk_line", .hook = "vanilla:dialog.talk_line", .routed_by = "town", .also_by = "villager"},

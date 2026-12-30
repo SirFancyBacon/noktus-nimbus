@@ -605,6 +605,13 @@
     },
     {
       "also_by": "",
+      "hook": "vanilla:georama.place",
+      "name": "decide_place",
+      "of": "town",
+      "routed_by": "town"
+    },
+    {
+      "also_by": "",
       "hook": "vanilla:fishing.catch",
       "name": "decide_catch",
       "of": "fish",

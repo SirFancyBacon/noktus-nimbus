@@ -638,7 +638,7 @@ TEST(ScriptHooksGame, ScriptsTakePartInEveryValueHookAndTheCancellableEvents) {
     // The events a script's before handler takes part in; the notices only tell, so scripts hear them as events.
     const std::set<std::string, std::less<>> events = {"vanilla:item.pickup", "vanilla:item.use", "vanilla:dialog.talk",
                                                        "vanilla:world.map_jump", "vanilla:town.event_start", "vanilla:fishing.catch",
-                                                       "vanilla:combat.monster_killed", "vanilla:enemy.spawn"};
+                                                       "vanilla:combat.monster_killed", "vanilla:enemy.spawn", "vanilla:georama.place"};
     for (const hooks::Hook *each : hooks::All()) {
         const hooks::Declaration &declared = each->Declared();
         if (!declared.id.starts_with("vanilla:")) {

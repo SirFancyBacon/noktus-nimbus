@@ -18,4 +18,7 @@ end
 function Town.decide_event_start(self: AttachedSelf, fields: TownEventStartFields)
     print(`reached attached town decide_event_start {self.id}`)
 end
+function Town.decide_place(self: AttachedSelf, fields: GeoramaPlaceFields)
+    print(`reached attached town decide_place {self.id}`)
+end
 return Town

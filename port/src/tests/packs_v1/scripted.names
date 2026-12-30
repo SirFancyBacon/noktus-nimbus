@@ -24,6 +24,7 @@ attached species on_defeated
 attached species on_hit
 attached species on_spawned
 attached town decide_event_start
+attached town decide_place
 attached town decide_talk
 attached town decide_talk_line
 attached town on_entered
@@ -134,6 +135,7 @@ hook vanilla:dungeon.floor_limit
 hook vanilla:enemy.drops
 hook vanilla:enemy.spawn
 hook vanilla:fishing.catch
+hook vanilla:georama.place
 hook vanilla:item.pickup
 hook vanilla:item.use
 hook vanilla:item.use_amount

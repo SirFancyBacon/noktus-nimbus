@@ -741,6 +741,64 @@
     },
     {
       "cancellable": true,
+      "id": "vanilla:georama.place",
+      "input": {
+        "moved": "flag",
+        "part": "georama_part",
+        "placed": "number",
+        "rotation": "number",
+        "stock": "number",
+        "town": "town",
+        "x": "number",
+        "z": "number"
+      },
+      "kind": "event",
+      "output": {},
+      "phase": "simulation",
+      "rules": false,
+      "script": [
+        {
+          "name": "town",
+          "type": "string"
+        },
+        {
+          "name": "part",
+          "type": "number"
+        },
+        {
+          "name": "x",
+          "type": "number"
+        },
+        {
+          "name": "z",
+          "type": "number"
+        },
+        {
+          "name": "rotation",
+          "type": "number"
+        },
+        {
+          "name": "placed",
+          "type": "number"
+        },
+        {
+          "name": "stock",
+          "type": "number"
+        },
+        {
+          "name": "moved",
+          "type": "boolean"
+        },
+        {
+          "name": "cancelled",
+          "type": "boolean"
+        }
+      ],
+      "since": "1.0.0",
+      "summary": "A part the player is about to set down in the Georama, once the game has found it fits and has a copy and a place for it: the town, the part (0 to 23), where (x, z), its turn (-1 to 2 quarter turns), the copies set down before and held, and whether it's a part picked up to move. Cancelled, it isn't set down and keeps its copy (a moved part's cancel is refused); after handlers hear it set down. A town rebuilt from its save places its parts without asking."
+    },
+    {
+      "cancellable": true,
       "id": "vanilla:item.pickup",
       "input": {
         "character": "party_character",

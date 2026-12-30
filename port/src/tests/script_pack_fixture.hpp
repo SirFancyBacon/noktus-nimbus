@@ -17,6 +17,7 @@
 #include "fishing/framework.hpp"
 #include "fishing/hooks.hpp"
 #include "fishing/host.hpp"
+#include "georama/hooks.hpp"
 #include "item/hooks.hpp"
 #include "item/host.hpp"
 #include "itemdata.hpp"
@@ -169,6 +170,9 @@ inline void FireEveryHookAndEvent(int species, const fishing::Species *fish) {
     town::EventStart start{.map = 0, .program = 3, .villager = 1, .item = -1};
     town::EventStartHook().RunBefore(start);
     town::EventStartHook().RunAfter(start);
+    georama::PartPlace place{.town = 0, .part = 3, .x = 40.0f, .z = 20.0f, .placed = 0, .stock = 1};
+    georama::PlaceHook().RunBefore(place);
+    georama::PlaceHook().RunAfter(place);
     world::MapJumpRequest jump{.from = 0, .to = 1};
     world::MapJumpHook().RunBefore(jump);
     world::MapJumpHook().RunAfter(jump);

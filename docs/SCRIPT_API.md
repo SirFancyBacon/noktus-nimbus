@@ -154,6 +154,7 @@ Its decide_ handlers take part in the game's decisions about that thing as a `ga
 | town | `decide_talk` | `vanilla:dialog.talk` | `town` |
 | town | `decide_talk_line` | `vanilla:dialog.talk_line` | `town` |
 | town | `decide_event_start` | `vanilla:town.event_start` | `town` |
+| town | `decide_place` | `vanilla:georama.place` | `town` |
 | fish | `decide_catch` | `vanilla:fishing.catch` | `species` |
 | villager | `decide_talk` | `vanilla:dialog.talk` | `town`, `villager` |
 | villager | `decide_talk_line` | `vanilla:dialog.talk_line` | `town`, `villager` |
@@ -179,6 +180,7 @@ Its decide_ handlers take part in the game's decisions about that thing as a `ga
 | `vanilla:enemy.spawn` | event | yes | `{dungeon: string, floor: number, side: string, source: string, slot: number, species: string, drawn_species: string, event_flag: number, has_position: boolean, x: number, y: number, z: number, max_hp: number, defense: number, reward_exp: number, reward_money: number, can_cancel: boolean, can_change: boolean, can_move: boolean, remaining: number, cancelled: boolean}` | `defense`, `max_hp`, `reward_exp`, `reward_money`, `species`, `x`, `y`, `z`, `cancelled` |
 | `vanilla:fishing.catch` | event | yes | `{species: string, size: number, points: number, place: string, bait: string, rod: string, time: string, kept: boolean, cancelled: boolean}` | `points`, `size`, `cancelled` |
 | `vanilla:fishing.lost` | event | no |  |  |
+| `vanilla:georama.place` | event | yes | `{town: string, part: number, x: number, z: number, rotation: number, placed: number, stock: number, moved: boolean, cancelled: boolean}` | `cancelled` |
 | `vanilla:item.pickup` | event | yes | `{source: string, item: string, count: number, dungeon: string, floor: number, side: string, size: string, character: string, roll: number, volume: number, cancelled: boolean}` | `item`, `cancelled` |
 | `vanilla:item.use` | event | yes | `{item: string, source: string, action: string, character: string, target: string, weapon: string, place: string, cancelled: boolean}` | `cancelled` |
 | `vanilla:item.use_amount` | value | yes | `{item: string, source: string, effect: string, character: string, now: number, most: number, roll: number, amount: number}` | `amount` |

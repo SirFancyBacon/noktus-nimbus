@@ -66,6 +66,7 @@
 #include "game/hand_ik.hpp"
 #include "game/model_markers.hpp"
 #include "gameutil.hpp"
+#include "georama/hooks.hpp"
 #include "input/camera_zoom.hpp"
 #include "input/mouse_look.hpp"
 #include "itemdata.hpp"
@@ -4578,9 +4579,12 @@ void MoveEditCursor() {
             sound_id = 333;
         }
 
-        int plot = pEditGround->SetMapParts(NowSelectParts, parts_pos[0], parts_pos[1], parts_pos[2], NowSelectAngle);
+        // Port: the player's own placement, which vanilla:georama.place hears (georama/hooks.hpp).
+        const georama::PlayerPlacing placing(MapNo, NowSelectParts, EditMenuStatus.mode == EDIT_MENU_MODE_REPLACE);
+        int                          plot = pEditGround->SetMapParts(NowSelectParts, parts_pos[0], parts_pos[1], parts_pos[2], NowSelectAngle);
 
         if (plot >= 0) {
+            georama::PartWasPlaced();
             pEditGround->SetBuildEffect(plot);
             SndSePlay(sound_id, -1, 0);
 
