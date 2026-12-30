@@ -120,6 +120,11 @@ void PostAtlaCollected(int georama, int floor, int atla);
 void PostPlayerHit(int character, int slot, int species, int source, int kind, bool guarded, int damage, int hp);
 /** game.georama.request_changed: the town (map_no), the part (0 to 23) whose villager's request it is, and whether it's met now. */
 void PostRequestChanged(int town, int part, bool met);
+/** game.shop.purchased: the shop's ID, its keeper's (empty for none), the item's number, the game's price for it, and whether a deal
+    bought it (else alone). */
+void PostShopPurchased(std::string_view shop, std::string_view keeper, int item, int price, bool deal);
+/** game.weapon.built_up: the weapon's new number, the one it was built from and its level then, the character and the slot (0 to 9). */
+void PostWeaponBuiltUp(int weapon, int previous, int previous_level, int character, int slot);
 /** game.player.thirst_changed: the character, their water now and most, and whether it ran out (else low, a tenth left). */
 void PostThirstChanged(int character, double water, double max_water, bool empty);
 /** game.dungeon.defeated: the dungeon and floor (from 1) the party fell on, its money before and after the game halved it. */

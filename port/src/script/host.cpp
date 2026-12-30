@@ -109,6 +109,8 @@ constexpr std::array<EventInfo, static_cast<std::size_t>(Event::Count)> kEvents 
      {.name = "game.georama.atla_collected", .summary = "An Atla was collected in a dungeon: a part or an element for a town's Georama.", .payload = "{town: string, dungeon: string, floor: number, kind: string, part: number, element: number, frame: number}"},
      {.name = "game.player.hit", .summary = "A hit landed on the active character in a dungeon and its damage was taken (a guarded one's chip too).", .payload = "{character: string, slot: number, species: string, source: string, hit_kind: string, guard: string, damage: number, hp: number, frame: number}"},
      {.name = "game.georama.request_changed", .summary = "A villager's request for a part of a town's Georama was met by what stands there, or no longer is.", .payload = "{town: string, part: number, met: boolean, frame: number}"},
+     {.name = "game.shop.purchased", .summary = "The player bought an item from a shop, alone or in a deal.", .payload = "{shop: string, keeper: string, item: string, price: number, how: string, frame: number}"},
+     {.name = "game.weapon.built_up", .summary = "A weapon was built up into its next form in the weapon menu.", .payload = "{weapon: string, previous: string, previous_level: number, character: string, slot: number, frame: number}"},
      }
 };
 

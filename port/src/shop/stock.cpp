@@ -517,6 +517,12 @@ void Sold(int item, int price, bool deal) {
     }
 }
 
+void Bought(int item, int price, bool deal) {
+    if (g_visit && script::Listens(script::Event::ShopPurchased)) {
+        script::PostShopPurchased(g_visit->shop, g_visit->keeper, item, price, deal);
+    }
+}
+
 bool ExportStock(const std::filesystem::path &directory) {
     const std::filesystem::path file = directory / "gameplay" / kPath;
     std::error_code             error;

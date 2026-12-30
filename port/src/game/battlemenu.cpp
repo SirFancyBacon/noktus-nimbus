@@ -2263,6 +2263,13 @@ void WeaponMenuSelect() {
                         break;
                     }
                     case WEP_STATE_BUILDUP_EFFECT:
+                        // Port: scripts hear it (game.weapon.built_up): the effect's end gave the weapon its new number; the
+                        // copy SetBuildUp kept still holds the one it was built from.
+                        if (script::Listens(script::Event::WeaponBuiltUp)) {
+                            script::PostWeaponBuiltUp(weapon->item_no, MenuWepLevelUp.preview.item_no, MenuWepLevelUp.preview.level, WepMenu.chara, WepMenu.weapon_slot);
+                        }
+
+                        break;
                     case WEP_STATE_REPAIR_EFFECT:
                     default:
                         break;

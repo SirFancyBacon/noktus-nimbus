@@ -24,7 +24,7 @@ local events = {
     "game.shop.closed", "game.player.thirst_changed", "game.dungeon.defeated", "game.dungeon.event_ended",
     "game.weapon.upgraded", "game.weapon.synthesized", "game.town.event_ended", "game.dungeon.back_floor", "game.scene.will_enter",
     "game.dungeon.floor_cleared", "game.georama.part_completed", "game.fishing.exchanged", "game.weapon.abs_gained", "game.shop.sold", "game.weapon.equipped", "game.world.location_changed", "game.money.changed",
-    "game.georama.piece_removed", "game.georama.element_changed", "game.georama.atla_collected", "game.player.hit", "game.georama.request_changed",
+    "game.georama.piece_removed", "game.georama.element_changed", "game.georama.atla_collected", "game.player.hit", "game.georama.request_changed", "game.shop.purchased", "game.weapon.built_up",
 }
 for _, name in events do
     local token, why = game.events.subscribe(name, function(payload: {[string]: any})

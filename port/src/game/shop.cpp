@@ -2300,8 +2300,10 @@ void IncludeBuyItem2() {
         }
     }
 
+    // Port: scripts hear each item the deal buys (game.shop.purchased), priced as BuyMoneyCheck2 adds it up.
     for (j = 0; j < 100; j++) {
         if (ItemBoardInfo[j] == SHOP_SLOT_SHOP_GOOD) {
+            shop::Bought(ShopUserStatusPt->item_pack.item[j], CalItemMoney(ShopUserStatusPt->item_pack.item[j], 0), true);
             ItemBoardInfo[j] = SHOP_SLOT_PLAYER_ITEM;
         }
     }
@@ -2309,12 +2311,15 @@ void IncludeBuyItem2() {
     // All six characters' weapon rows, walked as one run of sixty slots.
     for (i = 0; i < 60; i++) {
         if (WeaponBoardInfo[0][i] == SHOP_SLOT_SHOP_GOOD) {
+            WEAPON_HAVE *weapon = &ShopUserStatusPt->chara_weapons[i / 10][i % 10];
+            shop::Bought(weapon->item_no, CalItemMoney(weapon->item_no, 0) + WeaponCalMoney(weapon, 0), true);
             WeaponBoardInfo[0][i] = SHOP_SLOT_PLAYER_ITEM;
         }
     }
 
     for (i = 0; i < 40; i++) {
         if (AttachBoardInfo[i] == SHOP_SLOT_SHOP_GOOD) {
+            shop::Bought(ShopUserStatusPt->consumable_items[i].id, CalItemMoney(ShopUserStatusPt->consumable_items[i].id, 0), true);
             AttachBoardInfo[i] = SHOP_SLOT_PLAYER_ITEM;
         }
     }
@@ -3725,7 +3730,9 @@ int ItemShopKey2() {
                     ShopSpecialFunc();
                     CUserStatus *status = ShopUserStatusPt;
                     int          money = status->money;
-                    // Port: vanilla:economy.spend may change what the purchase takes (never more than held).
+                    // Port: vanilla:economy.spend may change what the purchase takes (never more than held); scripts hear the
+                    // purchase at the game's price (game.shop.purchased), after its money, as a sale.
+                    const int game_price = price;
                     price = economy::AskSpend(price, economy::MoneySource::ShopBuy, money);
 
                     if (money - price >= 0xFFFF) {
@@ -3733,6 +3740,8 @@ int ItemShopKey2() {
                     } else {
                         economy::SetMoney(status, status->money - price, economy::MoneySource::ShopBuy);
                     }
+
+                    shop::Bought(item_no, game_price, false);
 
                     SetItemShopTalkMode(SHOP_TALK_NONE, SHOP_MSG_IDLE);
                     ComMenuSePlay(SE_PURCHASE);

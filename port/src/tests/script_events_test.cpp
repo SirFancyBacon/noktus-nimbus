@@ -27,6 +27,7 @@
 #include "quest/framework.hpp"
 #include "script/bridges.hpp"
 #include "script/host.hpp"
+#include "shop/stock.hpp"
 #include "tests/data_fixture.hpp"
 #include "town/hooks.hpp"
 #include "world/hooks.hpp"
@@ -193,8 +194,8 @@ TEST_F(ScriptEvents, EveryHookEventHasItsBridge) {
         {Event::SceneLeft,        [] { return world::MapJumpHook().Active(); }         },
         {Event::PiecePlaced,      [] { return georama::PlaceHook().Active(); }         },
     };
-    // Every event but the runtime's two and the forty-seven the game posts where it does them.
-    ASSERT_EQ(bridged.size(), static_cast<std::size_t>(Event::Count) - 2 - 47);
+    // Every event but the runtime's two and the forty-nine the game posts where it does them.
+    ASSERT_EQ(bridged.size(), static_cast<std::size_t>(Event::Count) - 2 - 49);
     for (const Bridged &each : bridged) {
         ASSERT_FALSE(each.active()) << script::Events()[static_cast<std::size_t>(each.event)].name;
         script::Bridge(host, each.event, true);
@@ -281,6 +282,8 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
         show("game.georama.atla_collected", {"town", "dungeon", "floor", "kind", "part", "element"})
         show("game.player.hit", {"character", "slot", "species", "source", "hit_kind", "guard", "damage", "hp"})
         show("game.georama.request_changed", {"town", "part", "met"})
+        show("game.shop.purchased", {"shop", "keeper", "item", "price", "how"})
+        show("game.weapon.built_up", {"weapon", "previous", "previous_level", "character", "slot"})
         show("game.session.new_game", {"frame"})
         show("game.quest.stage_changed", {"id", "stage", "previous"})
         show("quests.started", {"id", "stage", "previous"})
@@ -370,6 +373,11 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
         requests[5] = 0;
         georama::RequestsChecked(0, requests);
     }
+    script::PostShopPurchased("vanilla:gaffer", "vanilla:keeper/gaffer", game::ITEM_BREAD, 30, false);
+    // Outside a shop's visit a purchase posts nothing (a quest's shop of goods alone).
+    shop::Bought(game::ITEM_BREAD, 45, false);
+    script::PostShopPurchased("vanilla:gaffer", "", game::ITEM_BREAD, 90, true);
+    script::PostWeaponBuiltUp(game::ITEM_BREAD, game::ITEM_BREAD, 3, 2, 2);
     script::PostSaveLoaded(3, false, 2);
     script::PostNewGame();
     script::PostQuestStage("test:hunt", "hunting", "start", "start");
@@ -433,6 +441,9 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
                            "game.player.hit xiao 3 none shot flinch guarded 2 45",
                            "game.georama.request_changed vanilla:matataki 3 true",
                            "game.georama.request_changed vanilla:norune 5 false",
+                           "game.shop.purchased vanilla:gaffer vanilla:keeper/gaffer none 30 single",
+                           "game.shop.purchased vanilla:gaffer none none 90 deal",
+                           "game.weapon.built_up none none 3 goro 2",
                            "game.save.loaded 3 false 2",
                            "game.session.new_game 0",
                            "game.quest.stage_changed test:hunt hunting start",
@@ -568,6 +579,8 @@ TEST(ScriptGameEvents, EveryPayloadIsItsDeclaration) {
     script::PostAtlaCollected(0, 1, 3);
     script::PostPlayerHit(0, 0, -1, 0, 2, false, 12, 30);
     script::PostRequestChanged(0, 4, true);
+    script::PostShopPurchased("vanilla:gaffer", "vanilla:keeper/gaffer", game::ITEM_BREAD, 5, false);
+    script::PostWeaponBuiltUp(game::ITEM_BREAD, game::ITEM_BREAD, 0, 0, 1);
     script::Deliver();
     script::Stop();
 

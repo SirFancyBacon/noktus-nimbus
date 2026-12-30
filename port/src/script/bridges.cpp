@@ -365,6 +365,8 @@ void Bridge(Host &host, Event event, bool listened) {
         case Event::AtlaCollected:
         case Event::PlayerHit:
         case Event::RequestChanged:
+        case Event::ShopPurchased:
+        case Event::WeaponBuiltUp:
         case Event::Count:
             break;
     }
@@ -755,6 +757,30 @@ void PostPlayerHit(int character, int slot, int species, int source, int kind, b
                                    {.name = "guard",     .value = std::string(guarded ? "guarded" : "open")                          },
                                    {.name = "damage",    .value = std::int64_t{damage}                                               },
                                    {.name = "hp",        .value = std::int64_t{hp}                                                   },
+        });
+    });
+}
+
+void PostShopPurchased(std::string_view shop, std::string_view keeper, int item, int price, bool deal) {
+    Guarded(Event::ShopPurchased, [&] {
+        Post(Event::ShopPurchased, {
+                                       {.name = "shop",   .value = std::string(shop)                                         },
+                                       {.name = "keeper", .value = keeper.empty() ? std::string("none") : std::string(keeper)},
+                                       {.name = "item",   .value = ItemId(item)                                              },
+                                       {.name = "price",  .value = std::int64_t{price}                                       },
+                                       {.name = "how",    .value = std::string(deal ? "deal" : "single")                     },
+        });
+    });
+}
+
+void PostWeaponBuiltUp(int weapon, int previous, int previous_level, int character, int slot) {
+    Guarded(Event::WeaponBuiltUp, [&] {
+        Post(Event::WeaponBuiltUp, {
+                                       {.name = "weapon",         .value = ItemId(weapon)              },
+                                       {.name = "previous",       .value = ItemId(previous)            },
+                                       {.name = "previous_level", .value = std::int64_t{previous_level}},
+                                       {.name = "character",      .value = Word(kCharacters, character)},
+                                       {.name = "slot",           .value = std::int64_t{slot}          },
         });
     });
 }
