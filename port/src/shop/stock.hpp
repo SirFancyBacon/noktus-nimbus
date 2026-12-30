@@ -124,6 +124,11 @@ void EndVisit();
 void CloseVisit();
 
 /**
+ * The player selling an item to the visit's shop for a price: tells scripts (game.shop.sold); nothing outside a visit.
+ */
+void Sold(int item, int price, bool deal);
+
+/**
  * Writes gameplay/shops/stock.json as compiled under directory. False when it cannot be written.
  */
 bool ExportStock(const std::filesystem::path &directory);

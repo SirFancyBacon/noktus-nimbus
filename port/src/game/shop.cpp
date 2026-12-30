@@ -2275,6 +2275,17 @@ void IncludeBuyItem2() {
 
     for (i = 0; i < g_board_cells; i++) {
         if (ShopBoardInfo[i] == SHOP_SLOT_PLAYER_ITEM) {
+            // Port: scripts hear each item the deal sells (game.shop.sold), priced as SellMoneyCheck2 adds it up.
+            if (const int item_no = ShopListPt[i].item_no; item_no >= ITEM_ATTACH_START) {
+                int price = CalItemMoney(item_no, 1);
+
+                if (item::KindOf(item_no) == item::Kind::Weapon) {
+                    price += WeaponCalMoney(&ShopListPt[i].data.weapon, 1);
+                }
+
+                shop::Sold(item_no, price, true);
+            }
+
             ShopBoardInfo[i] = SHOP_SLOT_EMPTY;
             memset(&ShopListPt[i], 0, sizeof(SHOP_ITEMLIST));
         }
@@ -3643,6 +3654,9 @@ int ItemShopKey2() {
                     } else {
                         status->money = total;
                     }
+
+                    // Port: scripts hear the sale (game.shop.sold).
+                    shop::Sold(item_no, money, false);
 
                     info[cursor] = SHOP_SLOT_EMPTY;
                     ShopMenu.talk_mode = SHOP_TALK_NONE;

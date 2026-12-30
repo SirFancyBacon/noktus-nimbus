@@ -355,6 +355,7 @@ void Bridge(Host &host, Event event, bool listened) {
         case Event::PartCompleted:
         case Event::FishExchanged:
         case Event::AbsGained:
+        case Event::ShopSold:
         case Event::Count:
             break;
     }
@@ -557,6 +558,18 @@ void PostShopClosed(std::string_view shop, std::string_view keeper) {
         Post(Event::ShopClosed, {
                                     {.name = "shop",   .value = std::string(shop)                                    },
                                     {.name = "keeper", .value = keeper.empty() ? std::string("none") : std::string(keeper)},
+        });
+    });
+}
+
+void PostShopSold(std::string_view shop, std::string_view keeper, int item, int price, bool deal) {
+    Guarded(Event::ShopSold, [&] {
+        Post(Event::ShopSold, {
+                                  {.name = "shop",   .value = std::string(shop)                                         },
+                                  {.name = "keeper", .value = keeper.empty() ? std::string("none") : std::string(keeper)},
+                                  {.name = "item",   .value = ItemId(item)                                              },
+                                  {.name = "price",  .value = std::int64_t{price}                                       },
+                                  {.name = "how",    .value = std::string(deal ? "deal" : "single")                     },
         });
     });
 }

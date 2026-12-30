@@ -511,6 +511,12 @@ void CloseVisit() {
     EndVisit();
 }
 
+void Sold(int item, int price, bool deal) {
+    if (g_visit && script::Listens(script::Event::ShopSold)) {
+        script::PostShopSold(g_visit->shop, g_visit->keeper, item, price, deal);
+    }
+}
+
 bool ExportStock(const std::filesystem::path &directory) {
     const std::filesystem::path file = directory / "gameplay" / kPath;
     std::error_code             error;

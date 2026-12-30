@@ -137,6 +137,7 @@ event game.scene.left
 event game.scene.will_enter
 event game.session.new_game
 event game.shop.closed
+event game.shop.sold
 event game.story_flag_changed
 event game.story_value_changed
 event game.time.day_passed

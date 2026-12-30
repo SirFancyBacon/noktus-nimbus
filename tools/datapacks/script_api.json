@@ -958,6 +958,12 @@
       "name": "game.weapon.abs_gained",
       "payload": "{weapon: string, character: string, previous_abs: number, abs: number, abs_max: number, added: number, source: string, frame: number}",
       "summary": "A weapon gained ABS: from a kill by its owner, or filled by a dungeon circle."
+    },
+    {
+      "alias": "",
+      "name": "game.shop.sold",
+      "payload": "{shop: string, keeper: string, item: string, price: number, how: string, frame: number}",
+      "summary": "The player sold an item to a shop, alone or in a deal."
     }
   ],
   "handlers": [

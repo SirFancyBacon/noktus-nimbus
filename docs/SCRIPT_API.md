@@ -139,6 +139,7 @@ An editor with luau-lsp checks scripts against the same declarations: tools/data
 | `game.georama.part_completed` |  | `{town: string, part: number, frame: number}` | An Atla part's last piece was set on its board: the part is complete. |
 | `game.fishing.exchanged` |  | `{item: string, points: number, left: number, frame: number}` | A prize was taken for fishing points at the exchange. |
 | `game.weapon.abs_gained` |  | `{weapon: string, character: string, previous_abs: number, abs: number, abs_max: number, added: number, source: string, frame: number}` | A weapon gained ABS: from a kill by its owner, or filled by a dungeon circle. |
+| `game.shop.sold` |  | `{shop: string, keeper: string, item: string, price: number, how: string, frame: number}` | The player sold an item to a shop, alone or in a deal. |
 
 ## Attached scripts' handlers
 

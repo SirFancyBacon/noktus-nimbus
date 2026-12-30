@@ -80,6 +80,7 @@ enum class Event : std::uint8_t {
     PartCompleted,      /**< game.georama.part_completed: an Atla part's last piece set on its board. */
     FishExchanged,      /**< game.fishing.exchanged: a prize taken for fishing points. */
     AbsGained,          /**< game.weapon.abs_gained: a weapon gained ABS (a kill or a dungeon circle). */
+    ShopSold,           /**< game.shop.sold: the player sold an item to a shop. */
     Count,
 };
 

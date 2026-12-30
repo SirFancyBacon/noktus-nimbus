@@ -87,6 +87,8 @@ public:
 bool InItemCall();
 /** game.shop.closed: the shop left (its ID) and its keeper's ID (empty for none). */
 void PostShopClosed(std::string_view shop, std::string_view keeper);
+/** game.shop.sold: the shop's ID, its keeper's (empty for none), the item's number, its price, and whether a deal sold it (else alone). */
+void PostShopSold(std::string_view shop, std::string_view keeper, int item, int price, bool deal);
 /** game.player.thirst_changed: the character, their water now and most, and whether it ran out (else low, a tenth left). */
 void PostThirstChanged(int character, double water, double max_water, bool empty);
 /** game.dungeon.defeated: the dungeon and floor (from 1) the party fell on, its money before and after the game halved it. */

@@ -104,8 +104,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
   levelled up or turned into a Synthesis Sphere (`game.weapon.upgraded`, `synthesized`), a town's program ending
   (`game.town.event_ended`), a floor's back side gone into or left (`game.dungeon.back_floor`), a mode about to start
   (`game.scene.will_enter`), a boss or story floor cleared (`game.dungeon.floor_cleared`), an Atla part's board filled
-  (`game.georama.part_completed`), a fishing prize taken (`game.fishing.exchanged`) and ABS a weapon gains from a
-  kill or a dungeon circle (`game.weapon.abs_gained`). docs/SCRIPTING.md.
+  (`game.georama.part_completed`), a fishing prize taken (`game.fishing.exchanged`), ABS a weapon gains from a
+  kill or a dungeon circle (`game.weapon.abs_gained`), and an item sold to a shop (`game.shop.sold`). docs/SCRIPTING.md.
 - Mods: a script can stop the player setting a part down in the Georama, or hear it set down (`vanilla:georama.place`), and a
   pack's rule or script can keep a part off places the game would allow, the cursor showing it can't stand there
   (`vanilla:georama.part_allowed`). docs/HOOKS.md.
