@@ -69,6 +69,9 @@ doesn't run.
 | `game.world.interior_left` | `town`, `interior`, `reason` (`outside`: to the town, by its door, the menu's Move or an event; `map_jump`: on to another map) | the player leaving a building, whichever way |
 | `game.player.revived` | `character`, `item` (the Revival Powder used), `source` (`quick_slot`: as they fell; `menu`: on a party member down, from the item menu) | a knocked-out character brought back by a Revival Powder |
 | `game.weapon.broken` | `weapon` (as it was before it broke), `character`, `cause` (`wear`) | a weapon's durability run out in a dungeon, worn by its attacks, shots and hits |
+| `game.story_flag_changed` | `id` (the flag's number, as `world.story_flag_set` takes it), `previous`, `value` | a story flag of the save being played set or cleared, by the game's programs, a quest's steps or a script (not as a save loads or a new game begins, which `game.save.loaded` and `game.session.new_game` say: read again then) |
+| `game.story_value_changed` | `slot` (0 to 31, as `world.number_set` takes it), `previous`, `value` | one of the save's 32 numbers changed |
+| `game.map_flag_changed` | `map_id` (0 to 79), `flag_id`, `previous`, `value` (as `world.map_flag_get` gives them) | a map's flag of the save being played set or cleared; also as a town or an interior is first visited, setting up its chests' and event points' flags. The Treant's chests' flags are kept on two maps (13 and 33): one set while on either posts for both |
 | `game.session.new_game` | (the frame) | a new game begun |
 | `game.quest.stage_changed` | `id` (the quest's), `stage`, `previous` | a quest document's stage set to another, by its steps or rules (docs/QUEST_FRAMEWORK.md) |
 | `game.quest.started` | as `game.quest.stage_changed` | a quest leaving its first stage; Jeffie's `quests.started` subscribes to it too |

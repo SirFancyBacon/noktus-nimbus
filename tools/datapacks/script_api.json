@@ -850,6 +850,24 @@
       "name": "game.weapon.broken",
       "payload": "{weapon: string, character: string, cause: string, frame: number}",
       "summary": "A weapon's durability ran out."
+    },
+    {
+      "alias": "",
+      "name": "game.story_flag_changed",
+      "payload": "{id: number, previous: boolean, value: boolean, frame: number}",
+      "summary": "A story flag (the game's) was set or cleared."
+    },
+    {
+      "alias": "",
+      "name": "game.story_value_changed",
+      "payload": "{slot: number, previous: number, value: number, frame: number}",
+      "summary": "One of the game's 32 numbers changed."
+    },
+    {
+      "alias": "",
+      "name": "game.map_flag_changed",
+      "payload": "{map_id: number, flag_id: number, previous: boolean, value: boolean, frame: number}",
+      "summary": "A map's flag was set or cleared."
     }
   ],
   "handlers": [

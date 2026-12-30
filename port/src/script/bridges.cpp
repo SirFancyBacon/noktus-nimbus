@@ -337,6 +337,9 @@ void Bridge(Host &host, Event event, bool listened) {
         case Event::InteriorLeft:
         case Event::PlayerRevived:
         case Event::WeaponBroken:
+        case Event::StoryFlagChanged:
+        case Event::StoryValueChanged:
+        case Event::MapFlagChanged:
         case Event::Count:
             break;
     }
@@ -462,6 +465,37 @@ void PostWeaponBroken(int weapon, int character) {
                                       {.name = "weapon",    .value = ItemId(weapon)               },
                                       {.name = "character", .value = Word(kCharacters, character) },
                                       {.name = "cause",     .value = std::string("wear")          },
+        });
+    });
+}
+
+void PostStoryFlagChanged(int id, bool previous, bool value) {
+    Guarded(Event::StoryFlagChanged, [&] {
+        Post(Event::StoryFlagChanged, {
+                                          {.name = "id",       .value = std::int64_t{id}},
+                                          {.name = "previous", .value = previous        },
+                                          {.name = "value",    .value = value           },
+        });
+    });
+}
+
+void PostStoryValueChanged(int id, int previous, int value) {
+    Guarded(Event::StoryValueChanged, [&] {
+        Post(Event::StoryValueChanged, {
+                                           {.name = "slot",     .value = std::int64_t{id}      },
+                                           {.name = "previous", .value = std::int64_t{previous}},
+                                           {.name = "value",    .value = std::int64_t{value}   },
+        });
+    });
+}
+
+void PostMapFlagChanged(int map, int id, bool previous, bool value) {
+    Guarded(Event::MapFlagChanged, [&] {
+        Post(Event::MapFlagChanged, {
+                                        {.name = "map_id",   .value = std::int64_t{map}},
+                                        {.name = "flag_id",  .value = std::int64_t{id} },
+                                        {.name = "previous", .value = previous         },
+                                        {.name = "value",    .value = value            },
         });
     });
 }

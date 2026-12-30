@@ -62,6 +62,9 @@ enum class Event : std::uint8_t {
     InteriorLeft,       /**< game.world.interior_left: the player leaving a building. */
     PlayerRevived,      /**< game.player.revived: a knocked-out character brought back by a Revival Powder (a quick slot's or the menu's). */
     WeaponBroken,       /**< game.weapon.broken: a weapon's durability run out. */
+    StoryFlagChanged,   /**< game.story_flag_changed: a story (game) flag set or cleared. */
+    StoryValueChanged,  /**< game.story_value_changed: one of the game's 32 numbers changed. */
+    MapFlagChanged,     /**< game.map_flag_changed: a map's flag set or cleared. */
     Count,
 };
 

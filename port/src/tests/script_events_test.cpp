@@ -192,8 +192,8 @@ TEST_F(ScriptEvents, EveryHookEventHasItsBridge) {
         {Event::SceneLeft,        [] { return world::MapJumpHook().Active(); }         },
         {Event::PiecePlaced,      [] { return georama::PlaceHook().Active(); }         },
     };
-    // Every event but the runtime's two and the twenty the game posts where it does them.
-    ASSERT_EQ(bridged.size(), static_cast<std::size_t>(Event::Count) - 2 - 20);
+    // Every event but the runtime's two and the twenty-three the game posts where it does them.
+    ASSERT_EQ(bridged.size(), static_cast<std::size_t>(Event::Count) - 2 - 23);
     for (const Bridged &each : bridged) {
         ASSERT_FALSE(each.active()) << script::Events()[static_cast<std::size_t>(each.event)].name;
         script::Bridge(host, each.event, true);
@@ -253,6 +253,9 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
         show("game.world.interior_left", {"town", "interior", "reason"})
         show("game.player.revived", {"character", "item", "source"})
         show("game.weapon.broken", {"weapon", "character", "cause"})
+        show("game.story_flag_changed", {"id", "previous", "value"})
+        show("game.story_value_changed", {"slot", "previous", "value"})
+        show("game.map_flag_changed", {"map_id", "flag_id", "previous", "value"})
         show("game.session.new_game", {"frame"})
         show("game.quest.stage_changed", {"id", "stage", "previous"})
         show("quests.started", {"id", "stage", "previous"})
@@ -277,6 +280,9 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
     script::PostInteriorLeft(1, "mhouse2", true);
     script::PostPlayerRevived(3, game::ITEM_REVIVAL_POWDER, false);
     script::PostWeaponBroken(game::ITEM_BREAD, 4);
+    script::PostStoryFlagChanged(120, false, true);
+    script::PostStoryValueChanged(3, 0, 7);
+    script::PostMapFlagChanged(1, 4, true, false);
     script::PostSaveLoaded(3, false, 2);
     script::PostNewGame();
     script::PostQuestStage("test:hunt", "hunting", "start", "start");
@@ -303,6 +309,9 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
                            "game.world.interior_left vanilla:matataki mhouse2 map_jump",
                            "game.player.revived ruby none menu", // no item tables in this test: an item reads none
                            "game.weapon.broken none ungaga wear",
+                           "game.story_flag_changed 120 false true",
+                           "game.story_value_changed 3 0 7",
+                           "game.map_flag_changed 1 4 true false",
                            "game.save.loaded 3 false 2",
                            "game.session.new_game 0",
                            "game.quest.stage_changed test:hunt hunting start",
@@ -410,6 +419,9 @@ TEST(ScriptGameEvents, EveryPayloadIsItsDeclaration) {
     script::PostInteriorLeft(0, "nhouse1", false);
     script::PostPlayerRevived(0, game::ITEM_REVIVAL_POWDER, true);
     script::PostWeaponBroken(game::ITEM_BREAD, 0);
+    script::PostStoryFlagChanged(120, false, true);
+    script::PostStoryValueChanged(3, 0, 7);
+    script::PostMapFlagChanged(1, 4, true, false);
     script::Deliver();
     script::Stop();
 

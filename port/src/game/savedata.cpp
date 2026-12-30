@@ -256,18 +256,24 @@ int CSaveData::SetGameFlag(int flag_no, int value) {
         return 0;
     }
 
-    const u32 mask = FlagMask(flag_no);
+    const u32  mask = FlagMask(flag_no);
+    const bool was = (this->game_flags[word_idx] & mask) != 0;
     this->game_flags[word_idx] &= ~mask;
 
     if (value != 0) {
         this->game_flags[word_idx] |= mask;
     }
 
+    // Port: scripts hear the live save's story flag change (game.story_flag_changed).
+    if (this == SaveData && was != (value != 0) && script::Listens(script::Event::StoryFlagChanged)) {
+        script::PostStoryFlagChanged(flag_no, was, value != 0);
+    }
     return value;
 }
 
 int CSaveData::GetGameIntFlag(int flag_no) {
-    if (flag_no >= 32) {
+    // Port: below 0 too, which retail read past the array's start.
+    if (flag_no < 0 || flag_no >= 32) {
         return 0;
     }
 
@@ -275,11 +281,17 @@ int CSaveData::GetGameIntFlag(int flag_no) {
 }
 
 int CSaveData::SetGameIntFlag(int flag_no, int value) {
-    if (flag_no >= 32) {
+    // Port: below 0 too, which retail wrote past the array's start.
+    if (flag_no < 0 || flag_no >= 32) {
         return 0;
     }
 
+    const int was = this->game_int_flag[flag_no];
     this->game_int_flag[flag_no] = value;
+    // Port: scripts hear the live save's number change (game.story_value_changed).
+    if (this == SaveData && was != this->game_int_flag[flag_no] && script::Listens(script::Event::StoryValueChanged)) {
+        script::PostStoryValueChanged(flag_no, was, this->game_int_flag[flag_no]);
+    }
     return value;
 }
 
@@ -316,13 +328,19 @@ int CSaveData::SetMapFlag(int map_no, int flag_no, int value) {
         return 0;
     }
 
-    const u32 mask = FlagMask(flag_no);
+    const u32  mask = FlagMask(flag_no);
+    const bool was = (this->map_flags[map_no][word_idx] & mask) != 0;
     this->map_flags[map_no][word_idx] &= ~mask;
 
     if (value != 0) {
         this->map_flags[map_no][word_idx] |= mask;
     }
 
+    // Port: scripts hear the live save's map flag change (game.map_flag_changed), as the towns' scripts, the quests and
+    // world.map_flag_get see it: the save's bit turned over.
+    if (this == SaveData && was != (value != 0) && script::Listens(script::Event::MapFlagChanged)) {
+        script::PostMapFlagChanged(map_no, flag_no, !was, value == 0);
+    }
     return value;
 }
 

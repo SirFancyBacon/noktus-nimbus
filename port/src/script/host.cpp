@@ -82,6 +82,9 @@ constexpr std::array<EventInfo, static_cast<std::size_t>(Event::Count)> kEvents 
      {.name = "game.world.interior_left", .summary = "The player left a building: outside to the town, or on to another map.", .payload = "{town: string, interior: string, reason: string, frame: number}"},
      {.name = "game.player.revived", .summary = "A knocked-out character was brought back by a Revival Powder: from a quick slot as they fell, or the item menu.", .payload = "{character: string, item: string, source: string, frame: number}"},
      {.name = "game.weapon.broken", .summary = "A weapon's durability ran out.", .payload = "{weapon: string, character: string, cause: string, frame: number}"},
+     {.name = "game.story_flag_changed", .summary = "A story flag (the game's) was set or cleared.", .payload = "{id: number, previous: boolean, value: boolean, frame: number}"},
+     {.name = "game.story_value_changed", .summary = "One of the game's 32 numbers changed.", .payload = "{slot: number, previous: number, value: number, frame: number}"},
+     {.name = "game.map_flag_changed", .summary = "A map's flag was set or cleared.", .payload = "{map_id: number, flag_id: number, previous: boolean, value: boolean, frame: number}"},
      }
 };
 

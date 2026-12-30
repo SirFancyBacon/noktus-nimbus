@@ -46,6 +46,12 @@ void PostInteriorLeft(int town, std::string_view interior, bool map_jump);
 void PostPlayerRevived(int character, int item, bool quick_slot);
 /** game.weapon.broken: the weapon (its item number before it broke) and its owner, worn out by its attacks and hits in a dungeon. */
 void PostWeaponBroken(int weapon, int character);
+/** game.story_flag_changed: a story flag's number, and whether it was set before and is now. */
+void PostStoryFlagChanged(int id, bool previous, bool value);
+/** game.story_value_changed: one of the game's numbers (0 to 31), before and now. */
+void PostStoryValueChanged(int id, int previous, int value);
+/** game.map_flag_changed: the map (0 to 79), the flag's number, before and now, as world.map_flag_get sees them. */
+void PostMapFlagChanged(int map, int id, bool previous, bool value);
 /** game.time.period_changed: the map (MapNo: a town, or a sub-map whose clock runs) and its time of day before and now, as EdGetTime
     gives it. */
 void PostPeriodChanged(int map, int previous, int period);
