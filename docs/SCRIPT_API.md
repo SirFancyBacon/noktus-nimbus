@@ -100,6 +100,7 @@ An editor with luau-lsp checks scripts against the same declarations: tools/data
 | `game.fishing.caught` |  | `{species: string, size: number, points: number, place: string, bait: string, rod: string, time: string, kept: boolean, frame: number}` | A fish was landed and given. |
 | `game.fishing.lost` |  | `{species: string, place: string, bait: string, cause: string, bait_lost: boolean, frame: number}` | A fish got away. |
 | `game.scene.left` |  | `{from: number, to: number, event: number, reason: string, frame: number}` | The game moved to another map: the old area is gone, the new one not yet loaded. |
+| `game.georama.piece_placed` |  | `{town: string, part: number, x: number, z: number, rotation: number, placed: number, stock: number, moved: boolean, frame: number}` | The player set a part down in the Georama. |
 | `game.scene.entered` |  | `{map: number, context: string, town: string, dungeon: string, frame: number}` | A town or a dungeon was loaded and handed to the player. |
 | `game.dungeon.floor_entered` |  | `{dungeon: string, floor: number, frame: number}` | A dungeon floor was begun. |
 | `game.time.day_passed` |  | `{day: number, frame: number}` | The save's day counted on. |
@@ -111,6 +112,9 @@ An editor with luau-lsp checks scripts against the same declarations: tools/data
 | `game.enemy_hit` |  | `{slot: number, species: string, character: string, weapon: string, element: string, damage: number, hp: number, max_hp: number, critical: boolean, frame: number}` | A monster was hit for damage. |
 | `game.party.active_changed` |  | `{previous: string, active: string, source: string, pack: string, frame: number}` | The character being played changed: the player's change, the one a knock-out makes, a script's. |
 | `game.ui.choice_made` | `ui.choice_made` | `{id: string, choice: number, cancelled: boolean, pack: string, frame: number}` | A pack's question (ui.choice_open) was answered, or backed out of. |
+| `game.save.written` |  | `{slot: number, autosave: boolean, character: number, frame: number}` | A save was written: a numbered one, or the autosave. |
+| `game.party.joined` |  | `{character: string, party_size: number, frame: number}` | A character joined the party. |
+| `game.georama.part_obtained` |  | `{town: string, part: number, stock: number, frame: number}` | A Georama part's copies were gained: from an Atla, or a town's program. |
 
 ## Attached scripts' handlers
 

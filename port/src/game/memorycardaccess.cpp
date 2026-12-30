@@ -482,7 +482,12 @@ int CMemoryCardAccess::SaveToMc(int file_no) {
     // The quests' progress goes beside the save; a failure is reported, and the save stands.
     QuestHostSave(SaveSlotDirectory(file_no));
     SetLastCharacter(CharacterInPlay());
-    return SaveStateWrite(SaveStatePath(), CurrentState()) ? 1 : -1;
+    const bool state_written = SaveStateWrite(SaveStatePath(), CurrentState());
+    // As the save screen tells it: written only where it says so.
+    if (state_written && script::Listens(script::Event::SaveWritten)) {
+        script::PostSaveWritten(file_no + 1, false, CharacterInPlay());
+    }
+    return state_written ? 1 : -1;
 }
 
 int CMemoryCardAccess::LoadFromMc(int file_no) {
@@ -605,6 +610,9 @@ bool SaveSlotWriteAutosave() {
     }
     QuestHostSave(SaveSlotDirectory(kSaveSlotAutosave));
     SetLastCharacter(CharacterInPlay());
+    if (script::Listens(script::Event::SaveWritten)) {
+        script::PostSaveWritten(0, true, CharacterInPlay());
+    }
     return true;
 }
 

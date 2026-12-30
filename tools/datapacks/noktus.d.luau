@@ -17,6 +17,7 @@ export type DungeonGeneratedEvent = {dungeon: string, floor: number, side: strin
 export type FishingCaughtEvent = {species: string, size: number, points: number, place: string, bait: string, rod: string, time: string, kept: boolean, frame: number}
 export type FishingLostEvent = {species: string, place: string, bait: string, cause: string, bait_lost: boolean, frame: number}
 export type SceneLeftEvent = {from: number, to: number, event: number, reason: string, frame: number}
+export type GeoramaPiecePlacedEvent = {town: string, part: number, x: number, z: number, rotation: number, placed: number, stock: number, moved: boolean, frame: number}
 export type SceneEnteredEvent = {map: number, context: string, town: string, dungeon: string, frame: number}
 export type DungeonFloorEnteredEvent = {dungeon: string, floor: number, frame: number}
 export type TimeDayPassedEvent = {day: number, frame: number}
@@ -28,6 +29,9 @@ export type QuestStartedEvent = {id: string, stage: string, previous: string, fr
 export type EnemyHitEvent = {slot: number, species: string, character: string, weapon: string, element: string, damage: number, hp: number, max_hp: number, critical: boolean, frame: number}
 export type PartyActiveChangedEvent = {previous: string, active: string, source: string, pack: string, frame: number}
 export type UiChoiceMadeEvent = {id: string, choice: number, cancelled: boolean, pack: string, frame: number}
+export type SaveWrittenEvent = {slot: number, autosave: boolean, character: number, frame: number}
+export type PartyJoinedEvent = {character: string, party_size: number, frame: number}
+export type GeoramaPartObtainedEvent = {town: string, part: number, stock: number, frame: number}
 
 -- What a script's handler on a hook sees (game.hooks.add); the outputs it may change are among them.
 export type CombatMonsterDamageFields = {character: string, weapon: string, element: string, species: string, hp: number, max_hp: number, damage: number}

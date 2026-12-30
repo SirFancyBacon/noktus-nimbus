@@ -20,6 +20,7 @@
 #include "enemies/species.hpp"
 #include "fishing/framework.hpp"
 #include "fishing/hooks.hpp"
+#include "georama/hooks.hpp"
 #include "item/framework.hpp"
 #include "item/hooks.hpp"
 #include "item/host.hpp"
@@ -249,6 +250,19 @@ Payload Left(const world::MapJumpRequest &jump) {
     };
 }
 
+Payload Placed(const georama::PartPlace &place) {
+    return std::vector<Field>{
+        {.name = "town",     .value = TownId(place.town)             },
+        {.name = "part",     .value = std::int64_t{place.part}       },
+        {.name = "x",        .value = static_cast<double>(place.x)   },
+        {.name = "z",        .value = static_cast<double>(place.z)   },
+        {.name = "rotation", .value = std::int64_t{place.rotation}   },
+        {.name = "placed",   .value = std::int64_t{place.placed}     },
+        {.name = "stock",    .value = std::int64_t{place.stock}      },
+        {.name = "moved",    .value = place.moved                    },
+    };
+}
+
 // From the game's own code (a hit, the clock, a quest's step), which mustn't unwind for a script's sake: an event whose payload can't be
 // built (out of memory) is lost, and said.
 template <class Build>
@@ -297,6 +311,9 @@ void Bridge(Host &host, Event event, bool listened) {
         case Event::SceneLeft:
             Toggle(world::MapJumpHook(), host, event, listened, Left);
             break;
+        case Event::PiecePlaced:
+            Toggle(georama::PlaceHook(), host, event, listened, Placed);
+            break;
         // The runtime's own, which the host posts itself, and those the game posts where it does them (the Post functions below).
         case Event::RuntimeStarted:
         case Event::RuntimeStopping:
@@ -311,6 +328,9 @@ void Bridge(Host &host, Event event, bool listened) {
         case Event::EnemyHit:
         case Event::PartyActiveChanged:
         case Event::UiChoiceMade:
+        case Event::SaveWritten:
+        case Event::PartyJoined:
+        case Event::PartObtained:
         case Event::Count:
             break;
     }
@@ -346,6 +366,37 @@ void PostPeriodChanged(int map, int previous, int period) {
                                        {.name = "town",     .value = TownId(map)      },
                                        {.name = "previous", .value = word(previous)   },
                                        {.name = "period",   .value = word(period)     },
+        });
+    });
+}
+
+void PostSaveWritten(int slot, bool autosave, int character) {
+    Guarded(Event::SaveWritten, [&] {
+        Post(Event::SaveWritten, {
+                                     {.name = "slot",      .value = std::int64_t{slot}     },
+                                     {.name = "autosave",  .value = autosave               },
+                                     {.name = "character", .value = std::int64_t{character}},
+        });
+    });
+}
+
+void PostPartyJoined(int character, int party_size) {
+    Guarded(Event::PartyJoined, [&] {
+        Post(Event::PartyJoined, {
+                                     {.name = "character",  .value = Word(kCharacters, character)},
+                                     {.name = "party_size", .value = std::int64_t{party_size}},
+        });
+    });
+}
+
+void PostPartObtained(int town, int part, int stock) {
+    const std::string_view town_id = world::TownId(town);
+    Guarded(Event::PartObtained, [&] {
+        Post(Event::PartObtained, {
+                                      // Any of the six Georamas, Dark Heaven Castle's too (the Gallery of Time's Atla).
+                                      {.name = "town",  .value = town_id.empty() ? std::string("none") : std::string(town_id)},
+                                      {.name = "part",  .value = std::int64_t{part}  },
+                                      {.name = "stock", .value = std::int64_t{stock} },
         });
     });
 }

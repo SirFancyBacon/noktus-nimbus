@@ -40,6 +40,7 @@ enum class Event : std::uint8_t {
     FishingCaught,    /**< game.fishing.caught: a fish landed and given (vanilla:fishing.catch's). */
     FishingLost,      /**< game.fishing.lost: a fish got away (vanilla:fishing.lost). */
     SceneLeft,        /**< game.scene.left: the game moving to another map, the old area gone (vanilla:world.map_jump's). */
+    PiecePlaced,      /**< game.georama.piece_placed: a part the player set down in the Georama (vanilla:georama.place's). */
     // Posted where the game does it (script/bridges.hpp's Post functions), not from a hook.
     SceneEntered,       /**< game.scene.entered: a town or a dungeon loaded and handed to the player. */
     FloorEntered,       /**< game.dungeon.floor_entered: a dungeon floor begun. */
@@ -52,6 +53,9 @@ enum class Event : std::uint8_t {
     EnemyHit,           /**< game.enemy_hit: a monster hit for damage. */
     PartyActiveChanged, /**< game.party.active_changed: the character being played changed. */
     UiChoiceMade,       /**< game.ui.choice_made: a pack's question answered or backed out of (dialog/script_choice.hpp). */
+    SaveWritten,        /**< game.save.written: a save written, numbered or the autosave. */
+    PartyJoined,        /**< game.party.joined: a character joined the party. */
+    PartObtained,       /**< game.georama.part_obtained: a Georama part's copies gained (an Atla, a script). */
     Count,
 };
 

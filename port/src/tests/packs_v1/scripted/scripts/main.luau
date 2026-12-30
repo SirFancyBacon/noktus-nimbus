@@ -18,6 +18,7 @@ local events = {
     "game.dungeon.generated", "game.fishing.caught", "game.fishing.lost", "game.scene.left", "game.scene.entered",
     "game.dungeon.floor_entered", "game.time.day_passed", "game.time.period_changed", "game.save.loaded", "game.session.new_game", "game.quest.stage_changed",
     "game.quest.started", "quests.started", "game.enemy_hit", "game.party.active_changed", "game.ui.choice_made", "ui.choice_made",
+    "game.georama.piece_placed", "game.save.written", "game.party.joined", "game.georama.part_obtained",
 }
 for _, name in events do
     local token, why = game.events.subscribe(name, function(payload: {[string]: any})

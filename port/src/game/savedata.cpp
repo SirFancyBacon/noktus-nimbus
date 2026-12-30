@@ -382,6 +382,9 @@ int CSaveData::AtraPartsGet(int georama_no, int plot_no) {
         return 0;
     }
 
+    const s16 stock_before = info->stock;
+    const s16 obtained_before = info->obtained;
+
     if (atra->stackable > 0) {
         if (info->obtained == 0) {
             info->stock = 5;
@@ -400,6 +403,11 @@ int CSaveData::AtraPartsGet(int georama_no, int plot_no) {
         info->obtained = 1;
     }
 
+    // Port: scripts hear the part's copies gained (game.georama.part_obtained): a part that doesn't stack has its most as the town's
+    // Georama loads it, whatever the save holds until then; one already at its most gains none.
+    if (script::Listens(script::Event::PartObtained) && (obtained_before == 0 || info->stock > stock_before)) {
+        script::PostPartObtained(georama_no, plot_no, atra->stackable > 0 ? info->stock : atra->max);
+    }
     return 1;
 }
 

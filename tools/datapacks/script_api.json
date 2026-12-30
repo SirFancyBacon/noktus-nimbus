@@ -727,6 +727,12 @@
     },
     {
       "alias": "",
+      "name": "game.georama.piece_placed",
+      "payload": "{town: string, part: number, x: number, z: number, rotation: number, placed: number, stock: number, moved: boolean, frame: number}",
+      "summary": "The player set a part down in the Georama."
+    },
+    {
+      "alias": "",
       "name": "game.scene.entered",
       "payload": "{map: number, context: string, town: string, dungeon: string, frame: number}",
       "summary": "A town or a dungeon was loaded and handed to the player."
@@ -790,6 +796,24 @@
       "name": "game.ui.choice_made",
       "payload": "{id: string, choice: number, cancelled: boolean, pack: string, frame: number}",
       "summary": "A pack's question (ui.choice_open) was answered, or backed out of."
+    },
+    {
+      "alias": "",
+      "name": "game.save.written",
+      "payload": "{slot: number, autosave: boolean, character: number, frame: number}",
+      "summary": "A save was written: a numbered one, or the autosave."
+    },
+    {
+      "alias": "",
+      "name": "game.party.joined",
+      "payload": "{character: string, party_size: number, frame: number}",
+      "summary": "A character joined the party."
+    },
+    {
+      "alias": "",
+      "name": "game.georama.part_obtained",
+      "payload": "{town: string, part: number, stock: number, frame: number}",
+      "summary": "A Georama part's copies were gained: from an Atla, or a town's program."
     }
   ],
   "handlers": [

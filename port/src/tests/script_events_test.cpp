@@ -17,6 +17,7 @@
 #include "dungeon/party.hpp"
 #include "enemies/hooks.hpp"
 #include "fishing/hooks.hpp"
+#include "georama/hooks.hpp"
 #include "item/hooks.hpp"
 #include "item/host.hpp"
 #include "itemdata.hpp"
@@ -189,9 +190,10 @@ TEST_F(ScriptEvents, EveryHookEventHasItsBridge) {
         {Event::FishingCaught,    [] { return fishing::CatchHook().Active(); }         },
         {Event::FishingLost,      [] { return fishing::LostHook().Active(); }          },
         {Event::SceneLeft,        [] { return world::MapJumpHook().Active(); }         },
+        {Event::PiecePlaced,      [] { return georama::PlaceHook().Active(); }         },
     };
-    // Every event but the runtime's two and the eleven the game posts where it does them.
-    ASSERT_EQ(bridged.size(), static_cast<std::size_t>(Event::Count) - 2 - 11);
+    // Every event but the runtime's two and the fourteen the game posts where it does them.
+    ASSERT_EQ(bridged.size(), static_cast<std::size_t>(Event::Count) - 2 - 14);
     for (const Bridged &each : bridged) {
         ASSERT_FALSE(each.active()) << script::Events()[static_cast<std::size_t>(each.event)].name;
         script::Bridge(host, each.event, true);
@@ -242,6 +244,9 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
         show("game.time.day_passed", {"day"})
         show("game.save.loaded", {"slot", "autosave", "character"})
         show("game.time.period_changed", {"map", "town", "previous", "period"})
+        show("game.save.written", {"slot", "autosave", "character"})
+        show("game.party.joined", {"character", "party_size"})
+        show("game.georama.part_obtained", {"town", "part", "stock"})
         show("game.session.new_game", {"frame"})
         show("game.quest.stage_changed", {"id", "stage", "previous"})
         show("quests.started", {"id", "stage", "previous"})
@@ -257,6 +262,9 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
     script::PostFloorEntered(1, 3);
     script::PostDayPassed(12);
     script::PostPeriodChanged(1, 3, 0);
+    script::PostSaveWritten(2, false, 1);
+    script::PostPartyJoined(1, 2);
+    script::PostPartObtained(1, 2, 1);
     script::PostSaveLoaded(3, false, 2);
     script::PostNewGame();
     script::PostQuestStage("test:hunt", "hunting", "start", "start");
@@ -274,6 +282,9 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
                            "game.dungeon.floor_entered vanilla:wise_owl_forest 3",
                            "game.time.day_passed 12",
                            "game.time.period_changed 1 vanilla:matataki morning day",
+                           "game.save.written 2 false 1",
+                           "game.party.joined xiao 2",
+                           "game.georama.part_obtained vanilla:matataki 2 1",
                            "game.save.loaded 3 false 2",
                            "game.session.new_game 0",
                            "game.quest.stage_changed test:hunt hunting start",
@@ -361,6 +372,7 @@ TEST(ScriptGameEvents, EveryPayloadIsItsDeclaration) {
     fishing::CatchHook().RunAfter({});
     fishing::LostHook().RunAfter({});
     world::MapJumpHook().RunAfter({.from = 0, .to = 1});
+    georama::PlaceHook().RunAfter({.town = 1, .part = 2});
     script::PostSceneEntered(0, -1);
     script::PostFloorEntered(0, 1);
     script::PostDayPassed(2);
@@ -371,6 +383,9 @@ TEST(ScriptGameEvents, EveryPayloadIsItsDeclaration) {
     script::PostEnemyHit(1, -1, 0, -1, 0, 5, 10, 20, false);
     script::PostActiveChanged(0, 1, "player", "");
     script::PostChoiceMade("road", 2, false, "pack");
+    script::PostSaveWritten(0, true, 1);
+    script::PostPartyJoined(2, 3);
+    script::PostPartObtained(0, 4, 5);
     script::Deliver();
     script::Stop();
 

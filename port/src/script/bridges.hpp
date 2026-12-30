@@ -25,6 +25,12 @@ void PostSceneEntered(int map, int dungeon);
 void PostFloorEntered(int dungeon, int floor);
 /** game.time.day_passed: the day it now is. */
 void PostDayPassed(int day);
+/** game.save.written: the save as the player numbers it (1 up; 0 the autosave), and its character's number. */
+void PostSaveWritten(int slot, bool autosave, int character);
+/** game.party.joined: the character who joined (0 Toan to 5 Osmond) and the party's size with them. */
+void PostPartyJoined(int character, int party_size);
+/** game.georama.part_obtained: the town (its Georama's number, 0 Norune to 5 Dark Heaven Castle), the part (0 to 23) and its copies now. */
+void PostPartObtained(int town, int part, int stock);
 /** game.time.period_changed: the map (MapNo: a town, or a sub-map whose clock runs) and its time of day before and now, as EdGetTime
     gives it. */
 void PostPeriodChanged(int map, int previous, int period);

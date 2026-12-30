@@ -76,6 +76,8 @@
 #include "render/renderer_calls.hpp"
 #include "runscript.hpp"
 #include "savedata.hpp"
+#include "script/bridges.hpp"
+#include "script/host.hpp"
 #include "snd.hpp"
 #include "spritetable.hpp"
 #include "sysmes.hpp"
@@ -7702,7 +7704,14 @@ int _SGET_PARTY_NUM(RS_STACKDATA *stack, int argument_count) {
 int _SSET_PARTY_NUM(RS_STACKDATA *stack, int argument_count) {
     CDngStatusData *status = SaveData->GetDngStatus();
     int             party_size = GetStackInt(stack);
+    const int       before = status->party_size;
     status->SetPartySize(party_size);
+    // Port: scripts hear each character who joins (game.party.joined).
+    if (script::Listens(script::Event::PartyJoined)) {
+        for (int member = std::max(before, 0); member < std::min(party_size, 6); member++) {
+            script::PostPartyJoined(member, member + 1);
+        }
+    }
     return 1;
 }
 

@@ -61,6 +61,7 @@ constexpr std::array<EventInfo, static_cast<std::size_t>(Event::Count)> kEvents 
      {.name = "game.fishing.caught", .summary = "A fish was landed and given.", .payload = "{species: string, size: number, points: number, place: string, bait: string, rod: string, time: string, kept: boolean, frame: number}"},
      {.name = "game.fishing.lost", .summary = "A fish got away.", .payload = "{species: string, place: string, bait: string, cause: string, bait_lost: boolean, frame: number}"},
      {.name = "game.scene.left", .summary = "The game moved to another map: the old area is gone, the new one not yet loaded.", .payload = "{from: number, to: number, event: number, reason: string, frame: number}"},
+     {.name = "game.georama.piece_placed", .summary = "The player set a part down in the Georama.", .payload = "{town: string, part: number, x: number, z: number, rotation: number, placed: number, stock: number, moved: boolean, frame: number}"},
      {.name = "game.scene.entered", .summary = "A town or a dungeon was loaded and handed to the player.", .payload = "{map: number, context: string, town: string, dungeon: string, frame: number}"},
      {.name = "game.dungeon.floor_entered", .summary = "A dungeon floor was begun.", .payload = "{dungeon: string, floor: number, frame: number}"},
      {.name = "game.time.day_passed", .summary = "The save's day counted on.", .payload = "{day: number, frame: number}"},
@@ -72,6 +73,9 @@ constexpr std::array<EventInfo, static_cast<std::size_t>(Event::Count)> kEvents 
      {.name = "game.enemy_hit", .summary = "A monster was hit for damage.", .payload = "{slot: number, species: string, character: string, weapon: string, element: string, damage: number, hp: number, max_hp: number, critical: boolean, frame: number}"},
      {.name = "game.party.active_changed", .summary = "The character being played changed: the player's change, the one a knock-out makes, a script's.", .payload = "{previous: string, active: string, source: string, pack: string, frame: number}"},
      {.name = "game.ui.choice_made", .alias = "ui.choice_made", .summary = "A pack's question (ui.choice_open) was answered, or backed out of.", .payload = "{id: string, choice: number, cancelled: boolean, pack: string, frame: number}"},
+     {.name = "game.save.written", .summary = "A save was written: a numbered one, or the autosave.", .payload = "{slot: number, autosave: boolean, character: number, frame: number}"},
+     {.name = "game.party.joined", .summary = "A character joined the party.", .payload = "{character: string, party_size: number, frame: number}"},
+     {.name = "game.georama.part_obtained", .summary = "A Georama part's copies were gained: from an Atla, or a town's program.", .payload = "{town: string, part: number, stock: number, frame: number}"},
      }
 };
 

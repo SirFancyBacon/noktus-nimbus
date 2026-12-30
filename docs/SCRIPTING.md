@@ -59,6 +59,10 @@ doesn't run.
 | `game.time.day_passed` | `day` (the day it now is) | the clock passing the morning, in a town or on a dungeon floor (at the day count's most, the same day again) |
 | `game.time.period_changed` | `map`, `town` (`none` in a sub-map: East Harbor, the Spirit Tree, Goro's house...), `previous`, `period` (`morning`, `day`, `evening`, `night`) | the clock turning to another time of day as the player walks a town or a sub-map whose clock runs (not one whose clock stands still, nor the clock set by an event, a sleep or the debug pad's Up; the debug pad's Right and Left do turn it) |
 | `game.save.loaded` | `slot` (as the player numbers saves, 1 up; 0 the autosave), `autosave`, `character` (the character it's of, 1 up: its folder, `saves/characters/N`) | a save read |
+| `game.save.written` | `slot` (1 up; 0 the autosave), `autosave`, `character` (1 up) | a save written: the save screen's, or the autosave a town or a dungeon floor writes |
+| `game.party.joined` | `character` (`toan` … `osmond`), `party_size` (the party's size with them) | a character joining the party, as the story's program adds them (one event each, in order) |
+| `game.georama.part_obtained` | `town` (any of the six, Dark Heaven Castle's too), `part` (0 to 23), `stock` (the copies now) | a Georama part's copies gained: from an Atla, or a town's program (not one already at its most) |
+| `game.georama.piece_placed` | `town`, `part`, `x`, `z`, `rotation`, `placed` (copies set down before it), `stock`, `moved` | the player setting a part down in the Georama (`vanilla:georama.place`'s after half; not a town rebuilt from its save) |
 | `game.session.new_game` | (the frame) | a new game begun |
 | `game.quest.stage_changed` | `id` (the quest's), `stage`, `previous` | a quest document's stage set to another, by its steps or rules (docs/QUEST_FRAMEWORK.md) |
 | `game.quest.started` | as `game.quest.stage_changed` | a quest leaving its first stage; Jeffie's `quests.started` subscribes to it too |
