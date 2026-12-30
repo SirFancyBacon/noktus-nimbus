@@ -916,6 +916,12 @@
       "name": "game.weapon.synthesized",
       "payload": "{weapon: string, character: string, level: number, frame: number}",
       "summary": "A weapon was turned into a Synthesis Sphere."
+    },
+    {
+      "alias": "",
+      "name": "game.town.event_ended",
+      "payload": "{map: number, town: string, interior: string, program: number, result: string, frame: number}",
+      "summary": "A town's or an interior's event program ended, and what it led to."
     }
   ],
   "handlers": [

@@ -136,6 +136,7 @@ event game.story_flag_changed
 event game.story_value_changed
 event game.time.day_passed
 event game.time.period_changed
+event game.town.event_ended
 event game.town.event_started
 event game.ui.choice_made
 event game.weapon.broken

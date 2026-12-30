@@ -101,7 +101,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
   (`game.story_flag_changed`, `story_value_changed`, `map_flag_changed`), items given and taken by a town, a quest or a script
   (`game.item_given`, `item_removed`), a shop left (`game.shop.closed`), the thirst warnings (`game.player.thirst_changed`) and
   a party sent back to town (`game.dungeon.defeated`), a dungeon's program ending (`game.dungeon.event_ended`) and a weapon
-  levelled up or turned into a Synthesis Sphere (`game.weapon.upgraded`, `synthesized`). docs/SCRIPTING.md.
+  levelled up or turned into a Synthesis Sphere (`game.weapon.upgraded`, `synthesized`), and a town's program ending
+  (`game.town.event_ended`). docs/SCRIPTING.md.
 - Mods: a script can stop the player setting a part down in the Georama, or hear it set down (`vanilla:georama.place`), and a
   pack's rule or script can keep a part off places the game would allow, the cursor showing it can't stand there
   (`vanilla:georama.part_allowed`). docs/HOOKS.md.

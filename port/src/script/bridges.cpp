@@ -348,6 +348,7 @@ void Bridge(Host &host, Event event, bool listened) {
         case Event::DungeonEventEnded:
         case Event::WeaponUpgraded:
         case Event::WeaponSynthesized:
+        case Event::TownEventEnded:
         case Event::Count:
             break;
     }
@@ -604,6 +605,32 @@ void PostWeaponSynthesized(int weapon, int character, int level) {
                                            {.name = "weapon",    .value = ItemId(weapon)              },
                                            {.name = "character", .value = Word(kCharacters, character)},
                                            {.name = "level",     .value = std::int64_t{level}         },
+        });
+    });
+}
+
+void PostTownEventEnded(int map, std::string_view interior, int program, int result) {
+    // ED_EVENT_RETURN_*: what the program led to; the rest (1 to 3) back to walking.
+    const auto word = [](int value) -> std::string {
+        switch (value) {
+            case 4: return "interior";
+            case 5: return "dungeon";
+            case 6: return "continue";
+            case 7: return "outside";
+            case 8: return "map_jump";
+            case 9: return "talk";
+            case 10: return "exit";
+            case 11: return "fishing";
+            default: return "walk";
+        }
+    };
+    Guarded(Event::TownEventEnded, [&] {
+        Post(Event::TownEventEnded, {
+                                        {.name = "map",      .value = std::int64_t{map}                                        },
+                                        {.name = "town",     .value = TownId(map)                                              },
+                                        {.name = "interior", .value = interior.empty() ? std::string("none") : std::string(interior)},
+                                        {.name = "program",  .value = std::int64_t{program}                                    },
+                                        {.name = "result",   .value = word(result)                                             },
         });
     });
 }

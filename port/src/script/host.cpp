@@ -93,6 +93,7 @@ constexpr std::array<EventInfo, static_cast<std::size_t>(Event::Count)> kEvents 
      {.name = "game.dungeon.event_ended", .summary = "A dungeon's program ended: a floor's start, a clear, a boss's scene.", .payload = "{program: number, dungeon: string, floor: number, frame: number}"},
      {.name = "game.weapon.upgraded", .summary = "A weapon levelled up: in the weapon menu, or by Powerup Powder from the item menu.", .payload = "{weapon: string, character: string, previous_level: number, level: number, how: string, frame: number}"},
      {.name = "game.weapon.synthesized", .summary = "A weapon was turned into a Synthesis Sphere.", .payload = "{weapon: string, character: string, level: number, frame: number}"},
+     {.name = "game.town.event_ended", .summary = "A town's or an interior's event program ended, and what it led to.", .payload = "{map: number, town: string, interior: string, program: number, result: string, frame: number}"},
      }
 };
 

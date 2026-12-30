@@ -132,6 +132,7 @@ An editor with luau-lsp checks scripts against the same declarations: tools/data
 | `game.dungeon.event_ended` |  | `{program: number, dungeon: string, floor: number, frame: number}` | A dungeon's program ended: a floor's start, a clear, a boss's scene. |
 | `game.weapon.upgraded` |  | `{weapon: string, character: string, previous_level: number, level: number, how: string, frame: number}` | A weapon levelled up: in the weapon menu, or by Powerup Powder from the item menu. |
 | `game.weapon.synthesized` |  | `{weapon: string, character: string, level: number, frame: number}` | A weapon was turned into a Synthesis Sphere. |
+| `game.town.event_ended` |  | `{map: number, town: string, interior: string, program: number, result: string, frame: number}` | A town's or an interior's event program ended, and what it led to. |
 
 ## Attached scripts' handlers
 

@@ -49,6 +49,7 @@ export type DungeonDefeatedEvent = {dungeon: string, floor: number, money: numbe
 export type DungeonEventEndedEvent = {program: number, dungeon: string, floor: number, frame: number}
 export type WeaponUpgradedEvent = {weapon: string, character: string, previous_level: number, level: number, how: string, frame: number}
 export type WeaponSynthesizedEvent = {weapon: string, character: string, level: number, frame: number}
+export type TownEventEndedEvent = {map: number, town: string, interior: string, program: number, result: string, frame: number}
 
 -- What a script's handler on a hook sees (game.hooks.add); the outputs it may change are among them.
 export type CombatMonsterDamageFields = {character: string, weapon: string, element: string, species: string, hp: number, max_hp: number, damage: number}

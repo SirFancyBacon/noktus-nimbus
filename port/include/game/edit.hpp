@@ -225,6 +225,8 @@ STATIC_ASSERT(sizeof(ED_EVENT_INFO) == 0x450);
  * What the Georama editor is doing now.
  */
 extern "C" ED_EVENT_INFO EdEventInfo;
+/** Port: whether scripts were told the program EdEventInit last started ended (game.town.event_ended), so it's told once. */
+extern bool EdEventEndTold;
 
 /**
  * Whether a map's start events run when the editor enters it.

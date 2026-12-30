@@ -51,6 +51,9 @@ void PostWeaponBroken(int weapon, int character, std::string_view cause);
 void PostWeaponUpgraded(int weapon, int character, int previous_level, int level, bool powder);
 /** game.weapon.synthesized: the weapon turned into a Synthesis Sphere, its owner and its level. */
 void PostWeaponSynthesized(int weapon, int character, int level);
+/** game.town.event_ended: the map (MapNo), the interior's name (empty in the town), the program's number and what it led to
+    (EdEventMode's ED_EVENT_RETURN_*). */
+void PostTownEventEnded(int map, std::string_view interior, int program, int result);
 /** game.story_flag_changed: a story flag's number, and whether it was set before and is now. */
 void PostStoryFlagChanged(int id, bool previous, bool value);
 /** game.story_value_changed: one of the game's numbers (0 to 31), before and now. */

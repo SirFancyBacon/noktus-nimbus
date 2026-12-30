@@ -208,6 +208,7 @@ inline void FireEveryHookAndEvent(int species, const fishing::Species *fish) {
     script::PostDungeonEventEnded(100, 1, 3);
     script::PostWeaponUpgraded(game::ITEM_BREAD, 0, 1, 2, false);
     script::PostWeaponSynthesized(game::ITEM_BREAD, 0, 5);
+    script::PostTownEventEnded(0, "", 3, 1);
     script::PostSaveLoaded(1, false, 1);
     script::PostNewGame();
     script::PostQuestStage("v1_scripted:quest", "next", "start", "start");

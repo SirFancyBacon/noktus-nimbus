@@ -2551,6 +2551,7 @@ float fade_step;
 } // namespace
 
 ED_EVENT_INFO EdEventInfo;
+bool          EdEventEndTold = false;
 
 OBJ_HANDLE ObjHandle[32];
 
@@ -8879,6 +8880,7 @@ int EdEventInit(int event_number, CDataAlloc2<1> *arena, char *program, const to
     }
 
     EdEventScript.reload(reinterpret_cast<RS_PROG_HEADER *>(program));
+    EdEventEndTold = false;
     EdEventInfo.return_code = ED_EVENT_RETURN_NONE;
     EdEventInfo.event_no = event_number;
     EdEventInfo.exit_code = 0;

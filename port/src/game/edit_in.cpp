@@ -62,6 +62,7 @@
 #include "render/renderer_calls.hpp"
 #include "runscript.hpp"
 #include "savedata.hpp"
+#include "script/bridges.hpp"
 #include "scriptinterpreter.hpp"
 #include "snd.hpp"
 #include "sysmes.hpp"
@@ -642,6 +643,11 @@ int EditInLoop() {
             int result = EdEventMode(&EventCamera, 0);
 
             if (result != 0) {
+                // Port: scripts hear the interior's program end (game.town.event_ended).
+                if (!EdEventEndTold && script::Listens(script::Event::TownEventEnded)) {
+                    script::PostTownEventEnded(MapNo, EdInteriorName, EdEventInfo.event_no, result);
+                }
+                EdEventEndTold = true;
                 GameMode = EdInMode::WALK;
                 EdIn_NowCamera = &EdIn_MainCamera;
 

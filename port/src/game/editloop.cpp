@@ -3880,6 +3880,12 @@ void EventMode() {
         return;
     }
 
+    // Port: scripts hear the town's program end (game.town.event_ended), once, though a code that keeps the event going comes back.
+    if (!EdEventEndTold && script::Listens(script::Event::TownEventEnded)) {
+        script::PostTownEventEnded(MapNo, "", EdEventInfo.event_no, result);
+    }
+    EdEventEndTold = true;
+
     switch (result) {
         case ED_EVENT_RETURN_INTERIOR:
             GotoInterior(EdEventInfo.interior_name, EdEventInfo.interior_entrance, 0, nullptr, EdEventInfo.interior_start_event);
