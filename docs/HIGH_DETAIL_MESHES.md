@@ -116,6 +116,10 @@ maps from height and bakes their occlusion on the result: for it, stages 1 to 4 
 
 ### Stage 1: High-Poly Source
 * Model, sculpt, or procedurally generate the high-detail source mesh with full surface geometry (bevels, wood grain, bark ridges, wear, organic curves).
+* The source has **no triangle budget**: it may be as detailed as the bake needs (fasteners, chamfers, tool marks, gaps between parts, all as
+  geometry). It is never shipped and never drawn by the game. The role budgets apply to the game-ready model alone, and the source's detail
+  reaches it only through the baked maps. The limit on a source is the machine it is baked on, not the standard.
+* Small parts that would cost triangles for little silhouette (a rivet, a bolt head, a nail, a shallow groove) belong in the source only.
 
 ### Stage 2: Retopology & Simplification
 Run headlessly via Blender (`blender --background --python`), Instant Meshes CLI, or PyMeshLab:
@@ -161,6 +165,10 @@ A model that stands in the place of one of the game's own (a town's part, by its
 is made by `tools/scenery` (its README): headless Blender, each asset a script of its own measurements, its materials photographed
 surfaces under CC0 recoloured to the game's, a detailed source baked onto a lean model. It replaces only the frames it names, so the
 ground a building stands on and the cards the pack's fences and shrubs stand in for stay as they are.
+
+Buildings take their repeating surfaces (a wall's stone, timber, thatch, iron) from a library of pictures shared by the town,
+with uvs counted in repeats, and keep a bake of their own only for what is theirs alone; a building's own weather on a shared
+surface lies in its vertices' colour. The tool's README, "Shared materials", says how.
 
 | Asset | The game's model | Triangles | Pictures |
 |---|---|---|---|
