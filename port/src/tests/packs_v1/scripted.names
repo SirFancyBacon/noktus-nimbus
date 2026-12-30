@@ -186,4 +186,5 @@ hook vanilla:item.use_amount
 hook vanilla:shop.price
 hook vanilla:shop.stock
 hook vanilla:town.event_start
+hook vanilla:weapon.can_build_up
 hook vanilla:world.map_jump

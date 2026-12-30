@@ -306,6 +306,15 @@ Fire and smoke textures get replaced with proper particles, where that can be do
   numbers. Decided 2026-11-03.
 - Particle count is a graphics setting. Low must still look the same as or better than Chronicle.
 
+## Gameplay and mods
+
+- **A menu's look-ups don't draw random numbers** (the owner, 2026-12-30: check "once on draw, once when attaching or removing" is
+  fine "as long as the visual output is the same or improved and the games core loops function"). The weapon menu's build-up page
+  asked for its links' answers several times a frame, and each answer made a fresh copy of the target weapon, drawing `rand()` for
+  a new weapon's Durable or Fragile, which no need reads. The answers now read the target's numbers directly (`game::BuildUpChoices`,
+  `TargetValues`): the same answers, and the menu no longer moves gameplay's random sequence while it's open.
+  `vanilla:weapon.can_build_up` keeps its handlers' answers while the weapon stays as it is.
+
 ## Open questions
 
 - **What a divorce can take from Chronicle.** Chronicle has no licence, so its code can't be copied into a distributed

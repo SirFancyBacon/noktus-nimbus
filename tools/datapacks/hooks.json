@@ -1242,6 +1242,47 @@
       "summary": "A town's or interior's event program about to start, with the reason it was asked for. Before handlers may cancel it or give another program of the same script, where the reason allows; after handlers hear it once its first tick has run."
     },
     {
+      "cancellable": false,
+      "id": "vanilla:weapon.can_build_up",
+      "input": {
+        "allowed": "number",
+        "character": "party_character",
+        "into": "item",
+        "level": "number",
+        "weapon": "item"
+      },
+      "kind": "value",
+      "output": {
+        "allowed": "number"
+      },
+      "phase": "simulation",
+      "rules": true,
+      "script": [
+        {
+          "name": "weapon",
+          "type": "string"
+        },
+        {
+          "name": "into",
+          "type": "string"
+        },
+        {
+          "name": "character",
+          "type": "string"
+        },
+        {
+          "name": "level",
+          "type": "number"
+        },
+        {
+          "name": "allowed",
+          "type": "number"
+        }
+      ],
+      "since": "1.0.0",
+      "summary": "Whether a held weapon may be built up into one of its links' weapons, after the game's needs gave their answer: the weapon, the one it builds into, its owner and its level. allowed 1 lets it build up whatever the needs say; 0 refuses it. Asked as the weapon menu shows the weapon's build-ups; the answers are kept while it goes on showing them for the same weapon (asked again once the weapon changes, as an attachment is fitted or taken off, the Mardan count, the game's answers or the handlers change, or a tick passes without the menu asking)."
+    },
+    {
       "cancellable": true,
       "id": "vanilla:world.map_jump",
       "input": {

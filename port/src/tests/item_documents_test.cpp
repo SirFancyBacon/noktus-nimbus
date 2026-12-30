@@ -3,6 +3,7 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <format>
@@ -27,6 +28,7 @@
 #include "fishing.hpp"
 #include "item/buildup.hpp"
 #include "item/framework.hpp"
+#include "item/hooks.hpp"
 #include "item/host.hpp"
 #include "itemdata.hpp"
 #include "mainselect.hpp"
@@ -597,6 +599,56 @@ TEST_F(ItemDocuments, AHeldWeaponMeetsALinksNeedsAsRetailComparesThem) {
     EXPECT_EQ(enabled(eins, ITEM_WEAPON_MARDAN_TWEI), 0);
     SetFishMardanGarayanNum(1);
     EXPECT_EQ(enabled(eins, ITEM_WEAPON_MARDAN_TWEI), 1);
+    SaveData = saved;
+}
+
+TEST_F(ItemDocuments, BuildUpsDrawNoRandomNumbersAndAskTheHookOncePerWeapon) {
+    alignas(64) static CSaveData save;
+    CSaveData *const             saved = SaveData;
+    save.Initialize();
+    SaveData = &save;
+    Pack("links", "buildup.patch.json",
+         Links({{{"from", "vanilla:weapon_dagger"}, {"into", "vanilla:weapon_crysknife"}, {"needs", {{"attack", 20}, {"unstated", "none"}}}},
+                {{"from", "vanilla:weapon_dagger"}, {"into", "vanilla:weapon_gladius"}}}));
+    Order(R"("links")");
+    WEAPON_HAVE dagger{};
+    WepDataListToHaveCopy(ITEM_WEAPON_DAGGER, &dagger);
+    // The Gladius's link takes its needs from the Gladius's own values: no copy of it is made, so no Durable or Fragile drawn.
+    std::srand(7);
+    const int next = std::rand();
+    std::srand(7);
+    const std::vector<WEP_BUILDUP_INFO> game_answers = BuildUpChoices(&dagger);
+    ASSERT_FALSE(game_answers.empty());
+    EXPECT_EQ(std::rand(), next) << "the build-up page drew a random number";
+
+    int asked = 0;
+    item::BuildUpAllowedHook().Add(
+        [&asked](item::BuildUpAllowed &ask) {
+            asked++;
+            ask.allowed = ask.into == ITEM_WEAPON_GLADIUS ? 1 : 0;
+        },
+        0, "test");
+    const auto gladius = [](const std::vector<WEP_BUILDUP_INFO> &choices) {
+        const auto found = std::ranges::find(choices, static_cast<s16>(ITEM_WEAPON_GLADIUS), &WEP_BUILDUP_INFO::weapon_no);
+        return found != choices.end() ? static_cast<int>(found->enabled) : -1;
+    };
+    const int links = static_cast<int>(game_answers.size());
+    EXPECT_EQ(gladius(BuildUpChoices(&dagger)), 1);
+    EXPECT_EQ(asked, links);
+    BuildUpChoices(&dagger);
+    BuildUpChoices(&dagger);
+    EXPECT_EQ(asked, links) << "asked again for the same weapon";
+    // An attachment, a level, anything of the weapon's changed: asked afresh.
+    dagger.attack++;
+    BuildUpChoices(&dagger);
+    EXPECT_EQ(asked, 2 * links);
+    // So are other handlers.
+    item::BuildUpAllowedHook().Add([](item::BuildUpAllowed &) {}, -1, "test");
+    BuildUpChoices(&dagger);
+    EXPECT_EQ(asked, 3 * links);
+    item::BuildUpAllowedHook().Clear();
+    EXPECT_EQ(BuildUpChoices(&dagger).size(), game_answers.size());
+    EXPECT_EQ(asked, 3 * links) << "no handler, nothing asked";
     SaveData = saved;
 }
 

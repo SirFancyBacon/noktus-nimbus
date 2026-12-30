@@ -90,6 +90,7 @@ export type ItemUseAmountFields = {item: string, source: string, effect: string,
 export type ShopPriceFields = {shop: string, shop_no: number, keeper: string, item: string, side: string, price: number}
 export type ShopStockFields = {shop: string, shop_no: number, keeper: string, goods: {{item: string, price: number}}}
 export type TownEventStartFields = {map: number, town: string, interior: string, script: string, reason: string, program: number, villager: number, item: string, can_cancel: boolean, can_change: boolean, outcome: string, cancelled: boolean}
+export type WeaponCanBuildUpFields = {weapon: string, into: string, character: string, level: number, allowed: number}
 export type WorldMapJumpFields = {from: number, to: number, event: number, reason: string, can_cancel: boolean, can_change: boolean, cancelled: boolean}
 
 export type HookOptions = {priority: number?}

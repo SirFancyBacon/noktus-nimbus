@@ -243,22 +243,27 @@ hooks::Declaration ItemUseAmountDeclared() {
     };
 }
 
-std::vector<hooks::FieldAccess<ItemUseAmount>> ItemUseAmountFields() {
-    hooks::FieldAccess<ItemUseAmount> item{
-        .field = {.name = "item", .type = "item"},
+// An item field: its definition's ID (a copy's handle as its item).
+template <class Context>
+hooks::FieldAccess<Context> ItemField(std::string name, int Context::*member) {
+    hooks::FieldAccess<Context> access{
+        .field = {.name = std::move(name), .type = "item"},
         .tags = tags::Of::Item
     };
-    // A copy with state of its own as its item.
-    item.text = [](const ItemUseAmount &use) {
-        const Def *def = Find(Definition(use.item));
+    access.text = [member](const Context &context) {
+        const Def *def = Find(Definition(context.*member));
         return def != nullptr ? def->id : std::string();
     };
-    item.fits = [](const std::string &value) {
+    access.fits = [](const std::string &value) {
         if (!ValidId(value)) {
             return hooks::Fit::Wrong;
         }
         return Find(value) != nullptr ? hooks::Fit::Fits : hooks::Fit::Unknown;
     };
+    return access;
+}
+
+std::vector<hooks::FieldAccess<ItemUseAmount>> ItemUseAmountFields() {
     hooks::FieldAccess<ItemUseAmount> source{
         .field = {.name = "source", .type = "use_source"}
     };
@@ -279,7 +284,7 @@ std::vector<hooks::FieldAccess<ItemUseAmount>> ItemUseAmountFields() {
     character.fits = hooks::OneOf(std::vector<std::string_view>(kCharacters.begin(), kCharacters.end()));
     hooks::FieldAccess<ItemUseAmount> amount = hooks::NumberField("amount", &ItemUseAmount::amount);
     amount.set = [](ItemUseAmount &use, double value) { use.amount = static_cast<int>(std::lround(std::clamp(value, -kMostSet, kMostSet))); };
-    return {std::move(item),
+    return {ItemField("item", &ItemUseAmount::item),
             std::move(source),
             std::move(effect),
             std::move(character),
@@ -290,6 +295,43 @@ std::vector<hooks::FieldAccess<ItemUseAmount>> ItemUseAmountFields() {
 }
 
 hooks::Point<ItemUseAmount> g_item_use_amount(ItemUseAmountDeclared(), ItemUseAmountFields());
+
+hooks::Declaration BuildUpAllowedDeclared() {
+    return {
+        .id = "vanilla:weapon.can_build_up",
+        .kind = hooks::Kind::Value,
+        .input = {{.name = "weapon", .type = "item"},
+                  {.name = "into", .type = "item"},
+                  {.name = "character", .type = "party_character"},
+                  {.name = "level", .type = "number"},
+                  {.name = "allowed", .type = "number"}},
+        .output = {{.name = "allowed", .type = "number"}},
+        .summary = "Whether a held weapon may be built up into one of its links' weapons, after the game's needs gave their answer: the "
+                   "weapon, the one it builds into, its owner and its level. allowed 1 lets it build up whatever the needs say; 0 "
+                   "refuses it. Asked as the weapon menu shows the weapon's build-ups; the answers are kept while it goes on showing "
+                   "them for the same weapon (asked again once the weapon changes, as an attachment is fitted or taken off, the Mardan "
+                   "count, the game's answers or the handlers change, or a tick passes without the menu asking).",
+    };
+}
+
+std::vector<hooks::FieldAccess<BuildUpAllowed>> BuildUpAllowedFields() {
+    hooks::FieldAccess<BuildUpAllowed> character{
+        .field = {.name = "character", .type = "party_character"}
+    };
+    character.text = [](const BuildUpAllowed &ask) {
+        return ask.character >= 0 && ask.character < static_cast<int>(kCharacters.size()) ? std::string(kCharacters[static_cast<std::size_t>(ask.character)]) : std::string();
+    };
+    character.fits = hooks::OneOf(std::vector<std::string_view>(kCharacters.begin(), kCharacters.end()));
+    hooks::FieldAccess<BuildUpAllowed> allowed = hooks::NumberField("allowed", &BuildUpAllowed::allowed);
+    allowed.set = [](BuildUpAllowed &ask, double value) { ask.allowed = value >= 0.5 ? 1 : 0; };
+    return {ItemField("weapon", &BuildUpAllowed::weapon),
+            ItemField("into", &BuildUpAllowed::into),
+            std::move(character),
+            hooks::NumberField("level", &BuildUpAllowed::level),
+            std::move(allowed)};
+}
+
+hooks::Point<BuildUpAllowed> g_build_up_allowed(BuildUpAllowedDeclared(), BuildUpAllowedFields());
 
 // The cap on a changed gain of an effect.
 int MostGain(const ItemUseAmount &use) {
@@ -560,6 +602,19 @@ int RunItemUseAmount(const ItemUseAmount &use) {
         gain = gain >= use.amount ? std::max(rows, use.amount) : rows;
     }
     return gain;
+}
+
+hooks::Point<BuildUpAllowed> &BuildUpAllowedHook() {
+    return g_build_up_allowed;
+}
+
+bool BuildUpAllowedAnswer(int weapon, int into, int character, int level, bool allowed) {
+    if (!g_build_up_allowed.Active()) {
+        return allowed;
+    }
+    BuildUpAllowed ask{.weapon = weapon, .into = into, .character = character, .level = level, .allowed = allowed ? 1 : 0};
+    g_build_up_allowed.Run(ask);
+    return ask.allowed != 0;
 }
 
 int UseAmount(int item, UseSource source, UseEffect effect, int character, int now, int most, int amount, int roll) {

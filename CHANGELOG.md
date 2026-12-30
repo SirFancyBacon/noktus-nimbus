@@ -119,6 +119,7 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 - Mods: a pack's rule or script can change money the game gives the party: picked up in a dungeon, paid for a sale or a deal,
   given by the money circle or a quest (`vanilla:economy.gain`), and money it takes: a purchase or deal, the escape fee, a thief's
   hit, the money circle, defeat, a quest (`vanilla:economy.spend`). docs/HOOKS.md.
+- Mods: a pack's rule or script can allow or refuse each of a weapon's build-ups (`vanilla:weapon.can_build_up`). docs/HOOKS.md.
 - Mods: scripts keep state in the save: each pack a store of its own (`game.save.get`, `set`, `migrate`), written as the game saves and
   read back as a save loads. docs/SCRIPTING.md, "State in saves".
 - Mods: `DC_PERF_SCRIPTS=1` puts the scripts' time a tick in the log every 300 ticks, its mean and worst, and of it the packs' own
@@ -167,6 +168,7 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Changed
 
+- The weapon menu's build-up page no longer draws random numbers as it shows a weapon's build-ups; what it shows is unchanged.
 - The game reacts to the pad, the keyboard and the mouse a tick sooner (about 16 ms at the default 60 ticks a second): it reads
   them right after they are polled, where the PS2 read them a tick late.
 - The launcher's Mods page also shows what went wrong with packs while the game ran (a script's errors, a hook's refusals), written as

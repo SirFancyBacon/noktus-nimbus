@@ -94,6 +94,7 @@ protected:
         economy::GainHook().Clear();
         economy::SpendHook().Clear();
         item::ItemPickupHook().Clear();
+        item::BuildUpAllowedHook().Clear();
         quest::Clear();
         quest::SetGame(nullptr);
         datapacks::Clear();
@@ -1161,6 +1162,26 @@ TEST_F(HookRules, ARuleChangesMoneyTaken) {
         const economy::ScriptCallScope scope;
         EXPECT_EQ(economy::AskSpend(100, economy::MoneySource::Quest, 5000), 100) << "a script's own economy.spend";
     }
+}
+
+TEST_F(HookRules, ARuleAllowsOrRefusesABuildUp) {
+    Write("a", "hooks/a.no_baselard.json", Rule("a:no_baselard", {
+                                                                     {"hook", "vanilla:weapon.can_build_up"     },
+                                                                     {"if",   {{"into", "vanilla:weapon_baselard"}}},
+                                                                     {"set",  {{"allowed", 0}}                  }
+    }));
+    Write("a", "hooks/a.easy_toan.json", Rule("a:easy_toan", {
+                                                                 {"hook", "vanilla:weapon.can_build_up"},
+                                                                 {"if",   {{"character", "toan"}, {"into", "vanilla:bread"}}},
+                                                                 {"set",  {{"allowed", 1}}             }
+    }));
+    Load({"a"});
+    ASSERT_TRUE(item::BuildUpAllowedHook().Active());
+    EXPECT_TRUE(Problems().empty());
+    EXPECT_FALSE(item::BuildUpAllowedAnswer(game::ITEM_WEAPON_DAGGER, game::ITEM_WEAPON_BASELARD, 0, 3, true));
+    EXPECT_TRUE(item::BuildUpAllowedAnswer(game::ITEM_WEAPON_DAGGER, game::ITEM_BREAD, 0, 0, false)) << "allowed whatever the needs";
+    EXPECT_FALSE(item::BuildUpAllowedAnswer(game::ITEM_WEAPON_DAGGER, game::ITEM_BREAD, 1, 0, false)) << "another character";
+    EXPECT_TRUE(item::BuildUpAllowedAnswer(game::ITEM_WEAPON_DAGGER, game::ITEM_BREAD, 1, 0, true)) << "the game's answer kept";
 }
 
 TEST_F(HookRules, ChestFillKeepsARealItemAndTheBoxFollowsIt) {

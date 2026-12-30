@@ -58,6 +58,7 @@ local hooks: {[string]: {string}} = {
     ["vanilla:shop.price"] = {"price"},
     ["vanilla:shop.stock"] = {"goods"},
     ["vanilla:town.event_start"] = {"program"},
+    ["vanilla:weapon.can_build_up"] = {"allowed"},
     ["vanilla:world.map_jump"] = {"to"},
 }
 for hook, outputs in hooks do

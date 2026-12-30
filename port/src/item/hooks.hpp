@@ -253,4 +253,30 @@ int RunItemUseAmount(const ItemUseAmount &use);
  */
 int UseAmount(int item, UseSource source, UseEffect effect, int character, int now, int most, int amount, int roll = -1);
 
+/**
+ * vanilla:weapon.can_build_up: whether a held weapon may be built up into one of its links' weapons, after the game's needs
+ * (MeetsNeeds) gave their answer. Handlers set allowed: 1 lets the player build it up whatever the needs say, 0 refuses it. The weapon
+ * menu's own rule (no attachments fitted) and the build-up chart stay the game's.
+ */
+struct BuildUpAllowed {
+    /** The held weapon's item number (a copy's handle as its item). */
+    int weapon = -1;
+    /** The weapon the link builds into. */
+    int into = -1;
+    /** Whose weapon: 0 Toan to 5 Osmond. */
+    int character = 0;
+    /** The held weapon's level. */
+    int level = 0;
+    /** The answer: 1 allowed, 0 refused; what handlers change. */
+    int allowed = 1;
+};
+
+hooks::Point<BuildUpAllowed> &BuildUpAllowedHook();
+
+/**
+ * The game's side of the hook: with no handler, allowed at once; otherwise what the handlers leave. The caller (game::BuildUpChoices,
+ * the weapon menu's) keeps the answers while the menu goes on showing the same weapon's build-ups, not asking each frame.
+ */
+bool BuildUpAllowedAnswer(int weapon, int into, int character, int level, bool allowed);
+
 } // namespace dc::item

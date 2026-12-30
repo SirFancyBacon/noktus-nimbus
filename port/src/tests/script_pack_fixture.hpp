@@ -152,6 +152,8 @@ inline void FireEveryHookAndEvent(int species, const fishing::Species *fish) {
     economy::SpendHook().Run(spend);
     item::ItemUseAmount amount{.item = game::ITEM_BREAD, .now = 10, .most = 80, .amount = 30};
     item::ItemUseAmountHook().Run(amount);
+    item::BuildUpAllowed build_up{.weapon = game::ITEM_WEAPON_DAGGER, .into = game::ITEM_WEAPON_BASELARD, .character = 0, .level = 3};
+    item::BuildUpAllowedHook().Run(build_up);
     shop::ShopPrice price{.item = game::ITEM_BREAD, .price = 30};
     shop::ShopPriceHook().Run(price);
     shop::ShopStock stock{.shop = "vanilla:norune_shop", .goods = {{.item = game::ITEM_BREAD, .price = 30}}};
