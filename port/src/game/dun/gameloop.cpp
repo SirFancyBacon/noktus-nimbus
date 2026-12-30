@@ -103,6 +103,7 @@
 #include "runeffect.hpp"
 #include "runscript_opcodes.hpp"
 #include "savedata.hpp"
+#include "script/bridges.hpp"
 #include "shot_effect.hpp"
 #include "shot_effect_pack.hpp"
 #include "shot_firebar.hpp"
@@ -3589,8 +3590,9 @@ void SwordDmgCheck1(float amount, int kind) {
     if (weapon == nullptr) {
         return; // a character called before they've joined: no weapon to wear (BattleSubWeaponDmg)
     }
-    float was = weapon->durability_f;
-    auto  warn = static_cast<float>(weapon->durability * 0.2);
+    float     was = weapon->durability_f;
+    auto      warn = static_cast<float>(weapon->durability * 0.2);
+    const int worn = weapon->item_no; // as it was, before breaking makes it the broken one
 
     int broke = BattleSubWeaponDmg(amount, kind);
 
@@ -3606,6 +3608,11 @@ void SwordDmgCheck1(float amount, int kind) {
 
     if (broke == 0) {
         return;
+    }
+
+    // Port: scripts hear the weapon break (game.weapon.broken).
+    if (script::Listens(script::Event::WeaponBroken)) {
+        script::PostWeaponBroken(worn, chara);
     }
 
     float         spread[4] = {0.0f, 1.0f, 0.0f, 1.0f};

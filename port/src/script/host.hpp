@@ -60,6 +60,8 @@ enum class Event : std::uint8_t {
     KnockedOut,         /**< game.player.knocked_out: the character being played knocked out in a dungeon. */
     InteriorEntered,    /**< game.world.interior_entered: the player going into a building in a town. */
     InteriorLeft,       /**< game.world.interior_left: the player leaving a building. */
+    PlayerRevived,      /**< game.player.revived: a knocked-out character brought back by a Revival Powder (a quick slot's or the menu's). */
+    WeaponBroken,       /**< game.weapon.broken: a weapon's durability run out. */
     Count,
 };
 

@@ -80,6 +80,8 @@ constexpr std::array<EventInfo, static_cast<std::size_t>(Event::Count)> kEvents 
      {.name = "game.player.knocked_out", .summary = "The character being played was knocked out in a dungeon.", .payload = "{character: string, dungeon: string, floor: number, frame: number}"},
      {.name = "game.world.interior_entered", .summary = "The player went into a building in a town.", .payload = "{town: string, interior: string, entrance: number, frame: number}"},
      {.name = "game.world.interior_left", .summary = "The player left a building: outside to the town, or on to another map.", .payload = "{town: string, interior: string, reason: string, frame: number}"},
+     {.name = "game.player.revived", .summary = "A knocked-out character was brought back by a Revival Powder: from a quick slot as they fell, or the item menu.", .payload = "{character: string, item: string, source: string, frame: number}"},
+     {.name = "game.weapon.broken", .summary = "A weapon's durability ran out.", .payload = "{weapon: string, character: string, cause: string, frame: number}"},
      }
 };
 

@@ -47,6 +47,7 @@
 #include "qol/features.hpp"
 #include "rect.hpp"
 #include "savedata.hpp"
+#include "script/bridges.hpp"
 #include "shot_effect.hpp"
 #include "snd.hpp"
 #include "texture.hpp"
@@ -320,6 +321,10 @@ int ItemUseFunc(CUserStatus *status, int item_no, int chara, int target, WEAPON_
                     status->ailments[chara] = 0;
                     status->hp[chara] = item::UseAmount(item_no, item::UseSource::Menu, item::UseEffect::Heal, chara, 0, max_hp, max_hp >> 1);
                     used = 1;
+                    // Port: scripts hear the character brought back (game.player.revived).
+                    if (script::Listens(script::Event::PlayerRevived)) {
+                        script::PostPlayerRevived(chara, item_no, false);
+                    }
                 }
             } else {
                 if ((flags & 0x4000) && (old_condition & AILMENT_FREEZE)) {

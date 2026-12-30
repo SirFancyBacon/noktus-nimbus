@@ -41,6 +41,11 @@ void PostInteriorEntered(int town, std::string_view interior, int entrance);
 /** game.world.interior_left: the town and the building left: outside to the town (its door, the menu's Move, an event), or on to another
     map (map_jump). */
 void PostInteriorLeft(int town, std::string_view interior, bool map_jump);
+/** game.player.revived: the character brought back (0 Toan to 5 Osmond), the item that did it, and where from: the quick slot as they
+    fell, or the item menu on a party member down. */
+void PostPlayerRevived(int character, int item, bool quick_slot);
+/** game.weapon.broken: the weapon (its item number before it broke) and its owner, worn out by its attacks and hits in a dungeon. */
+void PostWeaponBroken(int weapon, int character);
 /** game.time.period_changed: the map (MapNo: a town, or a sub-map whose clock runs) and its time of day before and now, as EdGetTime
     gives it. */
 void PostPeriodChanged(int map, int previous, int period);

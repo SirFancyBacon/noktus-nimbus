@@ -335,6 +335,8 @@ void Bridge(Host &host, Event event, bool listened) {
         case Event::KnockedOut:
         case Event::InteriorEntered:
         case Event::InteriorLeft:
+        case Event::PlayerRevived:
+        case Event::WeaponBroken:
         case Event::Count:
             break;
     }
@@ -440,6 +442,26 @@ void PostInteriorLeft(int town, std::string_view interior, bool map_jump) {
                                       {.name = "town",     .value = TownId(town)                                    },
                                       {.name = "interior", .value = std::string(interior)                           },
                                       {.name = "reason",   .value = std::string(map_jump ? "map_jump" : "outside")  },
+        });
+    });
+}
+
+void PostPlayerRevived(int character, int item, bool quick_slot) {
+    Guarded(Event::PlayerRevived, [&] {
+        Post(Event::PlayerRevived, {
+                                       {.name = "character", .value = Word(kCharacters, character)                     },
+                                       {.name = "item",      .value = ItemId(item)                                     },
+                                       {.name = "source",    .value = std::string(quick_slot ? "quick_slot" : "menu")  },
+        });
+    });
+}
+
+void PostWeaponBroken(int weapon, int character) {
+    Guarded(Event::WeaponBroken, [&] {
+        Post(Event::WeaponBroken, {
+                                      {.name = "weapon",    .value = ItemId(weapon)               },
+                                      {.name = "character", .value = Word(kCharacters, character) },
+                                      {.name = "cause",     .value = std::string("wear")          },
         });
     });
 }

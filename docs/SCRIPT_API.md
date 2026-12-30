@@ -119,6 +119,8 @@ An editor with luau-lsp checks scripts against the same declarations: tools/data
 | `game.player.knocked_out` |  | `{character: string, dungeon: string, floor: number, frame: number}` | The character being played was knocked out in a dungeon. |
 | `game.world.interior_entered` |  | `{town: string, interior: string, entrance: number, frame: number}` | The player went into a building in a town. |
 | `game.world.interior_left` |  | `{town: string, interior: string, reason: string, frame: number}` | The player left a building: outside to the town, or on to another map. |
+| `game.player.revived` |  | `{character: string, item: string, source: string, frame: number}` | A knocked-out character was brought back by a Revival Powder: from a quick slot as they fell, or the item menu. |
+| `game.weapon.broken` |  | `{weapon: string, character: string, cause: string, frame: number}` | A weapon's durability ran out. |
 
 ## Attached scripts' handlers
 

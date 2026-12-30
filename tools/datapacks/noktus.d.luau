@@ -36,6 +36,8 @@ export type DungeonFloorReachedEvent = {dungeon: string, floor: number, frame: n
 export type PlayerKnockedOutEvent = {character: string, dungeon: string, floor: number, frame: number}
 export type WorldInteriorEnteredEvent = {town: string, interior: string, entrance: number, frame: number}
 export type WorldInteriorLeftEvent = {town: string, interior: string, reason: string, frame: number}
+export type PlayerRevivedEvent = {character: string, item: string, source: string, frame: number}
+export type WeaponBrokenEvent = {weapon: string, character: string, cause: string, frame: number}
 
 -- What a script's handler on a hook sees (game.hooks.add); the outputs it may change are among them.
 export type CombatMonsterDamageFields = {character: string, weapon: string, element: string, species: string, hp: number, max_hp: number, damage: number}

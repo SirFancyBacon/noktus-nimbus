@@ -2882,6 +2882,10 @@ void DunMoveChara() {
                 CMonUnitHold = 1;
                 CEffectHold = 1;
                 printf("itemno = %d\n", slot);
+                // Port: scripts hear the character brought back (game.player.revived).
+                if (script::Listens(script::Event::PlayerRevived)) {
+                    script::PostPlayerRevived(UserStatus->cur_chara, ITEM_REVIVAL_POWDER, true);
+                }
                 gameTask = GAME_TASK_REVIVE_WAIT;
                 DelActiveItem(slot + 1);
                 autoCamTrial();

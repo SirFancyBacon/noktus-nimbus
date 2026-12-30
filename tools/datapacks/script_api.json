@@ -838,6 +838,18 @@
       "name": "game.world.interior_left",
       "payload": "{town: string, interior: string, reason: string, frame: number}",
       "summary": "The player left a building: outside to the town, or on to another map."
+    },
+    {
+      "alias": "",
+      "name": "game.player.revived",
+      "payload": "{character: string, item: string, source: string, frame: number}",
+      "summary": "A knocked-out character was brought back by a Revival Powder: from a quick slot as they fell, or the item menu."
+    },
+    {
+      "alias": "",
+      "name": "game.weapon.broken",
+      "payload": "{weapon: string, character: string, cause: string, frame: number}",
+      "summary": "A weapon's durability ran out."
     }
   ],
   "handlers": [

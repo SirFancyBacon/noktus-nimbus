@@ -115,6 +115,7 @@ event game.npc.talk
 event game.party.active_changed
 event game.party.joined
 event game.player.knocked_out
+event game.player.revived
 event game.quest.stage_changed
 event game.quest.started
 event game.runtime.started
@@ -128,6 +129,7 @@ event game.time.day_passed
 event game.time.period_changed
 event game.town.event_started
 event game.ui.choice_made
+event game.weapon.broken
 event game.world.interior_entered
 event game.world.interior_left
 event quests.started
