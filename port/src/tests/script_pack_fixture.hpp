@@ -173,6 +173,8 @@ inline void FireEveryHookAndEvent(int species, const fishing::Species *fish) {
     georama::PartPlace place{.town = 0, .part = 3, .x = 40.0f, .z = 20.0f, .placed = 0, .stock = 1};
     georama::PlaceHook().RunBefore(place);
     georama::PlaceHook().RunAfter(place);
+    georama::PartAllowedAsk allowed{.town = 0, .part = 3, .x = 40.0f, .z = 20.0f};
+    georama::PartAllowedHook().Run(allowed);
     world::MapJumpRequest jump{.from = 0, .to = 1};
     world::MapJumpHook().RunBefore(jump);
     world::MapJumpHook().RunAfter(jump);

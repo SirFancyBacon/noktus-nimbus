@@ -21,4 +21,7 @@ end
 function Town.decide_place(self: AttachedSelf, fields: GeoramaPlaceFields)
     print(`reached attached town decide_place {self.id}`)
 end
+function Town.decide_part_allowed(self: AttachedSelf, fields: GeoramaPartAllowedFields)
+    print(`reached attached town decide_part_allowed {self.id}`)
+end
 return Town

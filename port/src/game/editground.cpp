@@ -14,10 +14,12 @@
 #include <string_view>
 #include <vector>
 
+#include "app/gameloop.hpp"
 #include "camera.hpp"
 #include "camerafollow.hpp"
 #include "dataread.hpp"
 #include "editarea.hpp"
+#include "editmenu.hpp"
 #include "editpartsinfo.hpp"
 #include "frame.hpp"
 #include "framevu1.hpp"
@@ -1335,7 +1337,12 @@ void CEditGround::DrawPartsCursor(int plot, float *position, float *model_pos, i
 
     CVector3_i_ grid;
     area->GetPos(&grid, position[0], position[1], position[2]);
-    int fits = area->CheckParts(source, position[0], position[1], position[2], rot_y);
+    int fits = 0;
+    {
+        // Port: the preview asks vanilla:georama.part_allowed too (georama/hooks.hpp).
+        const georama::CursorPreview asking(app::GameFrameCount(), EditMenuStatus.mode == EDIT_MENU_MODE_REPLACE);
+        fits = area->CheckParts(source, position[0], position[1], position[2], rot_y);
+    }
     int occupant = area->SearchPartsID(position[0], position[1], position[2]);
 
     if (source->subtype == MAP_PARTS_SUBTYPE_ON_RIVER) {

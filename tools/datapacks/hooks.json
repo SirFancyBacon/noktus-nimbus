@@ -740,6 +740,57 @@
       "summary": "A fish that got away: Cross on a nibble (pressed_early), a fish that let go of the hook (let_go), a snapped line (snapped) or a catch the catch hook refused (refused), and whether the bait went with it. A notice: only after handlers hear it."
     },
     {
+      "cancellable": false,
+      "id": "vanilla:georama.part_allowed",
+      "input": {
+        "allowed": "number",
+        "kind": "part_kind",
+        "part": "georama_part",
+        "rotation": "number",
+        "town": "town",
+        "x": "number",
+        "z": "number"
+      },
+      "kind": "value",
+      "output": {
+        "allowed": "number"
+      },
+      "phase": "simulation",
+      "rules": true,
+      "script": [
+        {
+          "name": "town",
+          "type": "string"
+        },
+        {
+          "name": "part",
+          "type": "number"
+        },
+        {
+          "name": "kind",
+          "type": "string"
+        },
+        {
+          "name": "x",
+          "type": "number"
+        },
+        {
+          "name": "z",
+          "type": "number"
+        },
+        {
+          "name": "rotation",
+          "type": "number"
+        },
+        {
+          "name": "allowed",
+          "type": "number"
+        }
+      ],
+      "since": "1.0.0",
+      "summary": "Whether a part may stand at a place in the Georama where the game's checks of the place found it may (the edit cursor's preview, once a frame, and as the player sets it down): the town, the part (0 to 23) and its kind, where (x, z) and its turn. allowed 1; 0 refuses it, and nothing allows what the game refuses. Not asked for a bridge, a part on the river or a part picked up to move."
+    },
+    {
       "cancellable": true,
       "id": "vanilla:georama.place",
       "input": {

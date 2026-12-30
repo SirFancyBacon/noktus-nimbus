@@ -612,6 +612,13 @@
     },
     {
       "also_by": "",
+      "hook": "vanilla:georama.part_allowed",
+      "name": "decide_part_allowed",
+      "of": "town",
+      "routed_by": "town"
+    },
+    {
+      "also_by": "",
       "hook": "vanilla:fishing.catch",
       "name": "decide_catch",
       "of": "fish",

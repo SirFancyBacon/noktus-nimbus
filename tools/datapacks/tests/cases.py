@@ -140,6 +140,8 @@ CASES = [
     ("hook_rule-floor-dungeon", "hook_rule", f"{EX}/gameplay/hooks/chronicle.owl_third_floor.json", "chronicle.owl_third_floor.json", setin(["if", "dungeon"], "vanilla:atlantis"), "'vanilla:atlantis' is not one of"),
     ("hook_rule-floor-generated", "hook_rule", f"{EX}/gameplay/hooks/chronicle.owl_third_floor.json", "chronicle.owl_third_floor.json", setin(["hook"], "vanilla:dungeon.floor_generated"), "is not one of"),
     ("hook_rule-floor-rooms", "hook_rule", f"{EX}/gameplay/hooks/chronicle.owl_third_floor.json", "chronicle.owl_third_floor.json", setin(["set", "rooms"], 9), "'rooms' is not one of ['seed']"),
+    ("hook_rule-allowed-kind", "hook_rule", f"{EX}/gameplay/hooks/chronicle.matataki_houses_held.json", "chronicle.matataki_houses_held.json", setin(["if", "kind"], "tower"), "'tower' is not one of"),
+    ("hook_rule-allowed-part", "hook_rule", f"{EX}/gameplay/hooks/chronicle.matataki_houses_held.json", "chronicle.matataki_houses_held.json", setin(["if", "part", 0], 24), "24 is greater than the maximum of 23"),
     ("hook_rule-limit-word", "hook_rule", f"{EX}/gameplay/hooks/chronicle.thirsty_forest.json", "chronicle.thirsty_forest.json", setin(["set", "limit"], "nobody"), "'nobody' is not one of"),
     ("hook_rule-limit-source", "hook_rule", f"{EX}/gameplay/hooks/chronicle.thirsty_forest.json", "chronicle.thirsty_forest.json", setin(["if", "source"], "story"), "'story' is not one of"),
     ("hook_rule-limit-character", "hook_rule", f"{EX}/gameplay/hooks/chronicle.thirsty_forest.json", "chronicle.thirsty_forest.json", setin(["set", "limit"], "goro"), "'goro' is not one of"),

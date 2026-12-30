@@ -29,6 +29,7 @@
         "vanilla:dungeon.floor_generating",
         "vanilla:dungeon.floor_limit",
         "vanilla:enemy.drops",
+        "vanilla:georama.part_allowed",
         "vanilla:item.use_amount",
         "vanilla:shop.price"
       ]
@@ -1202,6 +1203,134 @@
             "propertyNames": {
               "enum": [
                 "money"
+              ]
+            },
+            "additionalProperties": {
+              "type": "number"
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "hook": {
+            "const": "vanilla:georama.part_allowed"
+          }
+        },
+        "required": [
+          "hook"
+        ]
+      },
+      "then": {
+        "properties": {
+          "if": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "building",
+                      "road",
+                      "river",
+                      "lake"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "enum": [
+                        "building",
+                        "road",
+                        "river",
+                        "lake"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "part": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 23
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 23
+                    }
+                  }
+                ]
+              },
+              "town": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "vanilla:norune",
+                      "vanilla:matataki",
+                      "vanilla:queens",
+                      "vanilla:muska_lacka",
+                      "vanilla:yellow_drops"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "enum": [
+                        "vanilla:norune",
+                        "vanilla:matataki",
+                        "vanilla:queens",
+                        "vanilla:muska_lacka",
+                        "vanilla:yellow_drops"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "set": {
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": {
+              "enum": [
+                "allowed"
+              ]
+            },
+            "properties": {
+              "allowed": {
+                "type": "number"
+              }
+            }
+          },
+          "multiply": {
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": {
+              "enum": [
+                "allowed"
+              ]
+            },
+            "additionalProperties": {
+              "type": "number"
+            }
+          },
+          "add": {
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": {
+              "enum": [
+                "allowed"
               ]
             },
             "additionalProperties": {

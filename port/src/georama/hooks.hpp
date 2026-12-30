@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+
 #include "hooks/hooks.hpp"
 
 /**
@@ -43,6 +45,9 @@ public:
     ~PlayerPlacing();
     PlayerPlacing(const PlayerPlacing &) = delete;
     PlayerPlacing &operator=(const PlayerPlacing &) = delete;
+
+private:
+    int previous_ = 0; // where part_allowed was asked before it, put back after
 };
 
 /**
@@ -56,5 +61,49 @@ bool PlaceGoesAhead(float x, float z, int rotation, int placed, int stock);
  * Tells the after handlers of the player's placement that PlaceGoesAhead let through and the game set down.
  */
 void PartWasPlaced();
+
+/**
+ * vanilla:georama.part_allowed: whether a part may stand at a place in the Georama where the game's checks of the place found it may
+ * (CEditArea::CheckParts), for the edit cursor's preview and as the player sets it down. Handlers may refuse it (allowed 0), never allow
+ * what the game refuses. Not asked for a bridge or a part standing on the river (the river piece decides those), nor for a part
+ * picked up to move.
+ */
+struct PartAllowedAsk {
+    /** The town, MapNo 0 Norune to 4 Yellow Drops. */
+    int town = -1;
+    /** The part, 0 to 23, and its kind, CMapParts::subtype: 0 a building or the ground, 1 a road, 2 a river, 4 a lake. */
+    int part = -1;
+    int kind = 0;
+    /** Where the cursor is, in the town's units (as vanilla:georama.place gives it), and the turn (-1 to 2 quarter turns). */
+    float x = 0.0f;
+    float z = 0.0f;
+    int   rotation = 0;
+    /** 1 allowed, 0 refused: what handlers change. */
+    int allowed = 1;
+};
+
+hooks::Point<PartAllowedAsk> &PartAllowedHook();
+
+/**
+ * While one is alive, the edit cursor's preview asks whether its part may stand where it is (CEditGround::DrawPartsCursor): frame
+ * the game's frame (the preview asks twice in one, which share an answer); moving, a part picked up to move, which isn't asked.
+ */
+class CursorPreview {
+public:
+    CursorPreview(std::int64_t frame, bool moving);
+    ~CursorPreview();
+    CursorPreview(const CursorPreview &) = delete;
+    CursorPreview &operator=(const CursorPreview &) = delete;
+
+private:
+    int previous_ = 0; // where part_allowed was asked before it, put back after
+};
+
+/**
+ * Whether handlers let a part stand where the game's checks found it may, in the player's placement (PlayerPlacing, asked afresh) or
+ * the cursor's preview (CursorPreview, one answer a frame) only: a town rebuilt from its save, a part picked up to move, a bridge and
+ * a part on the river are never asked. Otherwise, or with no handler, true.
+ */
+bool PartAllowed(int town, int part, int kind, float x, float z, int rotation);
 
 } // namespace dc::georama

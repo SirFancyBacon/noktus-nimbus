@@ -409,7 +409,7 @@ each of the hook's decisions that lookup.
 | `item` | `decide_pickup` (`item.pickup`), `decide_use` (`item.use`), `decide_use_amount` (`item.use_amount`), `decide_price` (`shop.price`) |
 | `species` | `decide_spawn` (`enemy.spawn`), `decide_monster_damage` (`combat.monster_damage`), `decide_player_damage` (`combat.player_damage`, a hit by one of the species), `decide_monster_killed` (`combat.monster_killed`), `decide_drops` (`enemy.drops`) |
 | `dungeon` | `decide_floor_generating` (`dungeon.floor_generating`), `decide_chest_fill` (`dungeon.chest_fill`), `decide_floor_limit` (`dungeon.floor_limit`) |
-| `town` | `decide_talk` (`dialog.talk`), `decide_talk_line` (`dialog.talk_line`), `decide_event_start` (`town.event_start`), `decide_place` (`georama.place`) |
+| `town` | `decide_talk` (`dialog.talk`), `decide_talk_line` (`dialog.talk_line`), `decide_event_start` (`town.event_start`), `decide_place` (`georama.place`), `decide_part_allowed` (`georama.part_allowed`) |
 | `villager` | `decide_talk`, `decide_talk_line`, `decide_event_start`, as a town's, for that villager |
 | `fish` | `decide_catch` (`fishing.catch`) |
 

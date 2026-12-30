@@ -41,6 +41,7 @@ local hooks: {[string]: {string}} = {
     ["vanilla:enemy.drops"] = {"item", "money"},
     ["vanilla:enemy.spawn"] = {"max_hp", "defense", "reward_exp", "reward_money"},
     ["vanilla:fishing.catch"] = {"size", "points"},
+    ["vanilla:georama.part_allowed"] = {"allowed"},
     ["vanilla:georama.place"] = {},
     ["vanilla:item.pickup"] = {"item"},
     ["vanilla:item.use"] = {},

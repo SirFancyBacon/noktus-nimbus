@@ -1,5 +1,7 @@
 #include "editarea.hpp"
 
+#include "georama/hooks.hpp"
+
 #include <algorithm>
 #include <array>
 #include <bit>
@@ -556,13 +558,15 @@ int CEditArea::CheckParts(CMapParts *parts, float x, float y, float z, int rotat
 
     CVector3_i_ position{};
     GetPos(&position, x, y, z);
+    // Port: where the game allows it, vanilla:georama.part_allowed may still refuse it (georama/hooks.hpp).
+    const auto allowed = [&] { return georama::PartAllowed(GetMapNo(), parts->parts_no, parts->subtype, x, z, rotation) ? 1 : 0; };
 
     if (parts->subtype == MAP_PARTS_SUBTYPE_ON_RIVER) {
         if (GetPartsExtra(position.x, position.z) != MAP_PARTS_SUBTYPE_RIVER) {
             return 0;
         }
 
-        return 1;
+        return allowed();
     }
 
     parts->SetRotY(rotation);
@@ -637,7 +641,7 @@ int CEditArea::CheckParts(CMapParts *parts, float x, float y, float z, int rotat
         }
     }
 
-    return 1;
+    return allowed();
 }
 
 int CEditArea::PickUpPoly(CCPoly *polygons, float x, float y, float z) {
