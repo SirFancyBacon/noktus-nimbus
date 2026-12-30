@@ -898,6 +898,12 @@
       "name": "game.dungeon.defeated",
       "payload": "{dungeon: string, floor: number, money: number, money_left: number, frame: number}",
       "summary": "Every character was down: the party goes back to town, half its money lost."
+    },
+    {
+      "alias": "",
+      "name": "game.dungeon.event_ended",
+      "payload": "{program: number, dungeon: string, floor: number, frame: number}",
+      "summary": "A dungeon's program ended: a floor's start, a clear, a boss's scene."
     }
   ],
   "handlers": [

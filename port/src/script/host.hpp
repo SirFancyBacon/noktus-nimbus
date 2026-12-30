@@ -70,6 +70,7 @@ enum class Event : std::uint8_t {
     ShopClosed,         /**< game.shop.closed: the player left a shop. */
     ThirstChanged,      /**< game.player.thirst_changed: the character's water running low, or out. */
     DungeonDefeated,    /**< game.dungeon.defeated: the party gone back to town, every character down, half the money lost. */
+    DungeonEventEnded,  /**< game.dungeon.event_ended: a dungeon's program (a floor's start, a clear, a boss scene) ended. */
     Count,
 };
 

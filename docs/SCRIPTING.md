@@ -77,6 +77,7 @@ doesn't run.
 | `game.shop.closed` | `shop` (its ID), `keeper` (`none` for none) | the player leaving an item shop: the game's, or a quest's with a stock (not between deals; not storage, nor a quest's shop of goods alone) |
 | `game.player.thirst_changed` | `character`, `water`, `max_water`, `state` (`low`: about a tenth left; `empty`) | the game's own thirst warnings in a dungeon, as each first comes up for the character (not again as the window comes back after a menu or another message; none where another message covered the moment) |
 | `game.dungeon.defeated` | `dungeon`, `floor`, `money` (before), `money_left` (the game halves it) | every character down (or the player giving up when one falls, or a dungeon's program declaring it): the party goes back to town |
+| `game.dungeon.event_ended` | `program` (its number in the dungeon's script: 100 a floor's start), `dungeon`, `floor` (as the program ends: a floor's exit names the floor it sends the party to) | a dungeon's program ended: a floor's start (or the floor select left), a clear, a boss's scene, any of the dungeon script's programs (one the script lacks too, as it ends at once) |
 | `game.session.new_game` | (the frame) | a new game begun |
 | `game.quest.stage_changed` | `id` (the quest's), `stage`, `previous` | a quest document's stage set to another, by its steps or rules (docs/QUEST_FRAMEWORK.md) |
 | `game.quest.started` | as `game.quest.stage_changed` | a quest leaving its first stage; Jeffie's `quests.started` subscribes to it too |

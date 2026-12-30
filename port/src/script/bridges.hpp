@@ -70,6 +70,8 @@ void PostShopClosed(std::string_view shop, std::string_view keeper);
 void PostThirstChanged(int character, double water, double max_water, bool empty);
 /** game.dungeon.defeated: the dungeon and floor (from 1) the party fell on, its money before and after the game halved it. */
 void PostDungeonDefeated(int dungeon, int floor, int money, int money_left);
+/** game.dungeon.event_ended: the program's number in the dungeon's script, the dungeon and the floor (from 1). */
+void PostDungeonEventEnded(int program, int dungeon, int floor);
 /** game.time.period_changed: the map (MapNo: a town, or a sub-map whose clock runs) and its time of day before and now, as EdGetTime
     gives it. */
 void PostPeriodChanged(int map, int previous, int period);

@@ -1880,6 +1880,10 @@ int GameLoop() {
             if (floor == kDunEnterLeave) {
                 // Left from the floor select (the port's): the party goes back to the town as leaving the
                 // dungeon takes it, the floor's script left waiting as the dungeon ends.
+                // Its program ends here, then (game.dungeon.event_ended), as BtSystemScriptAfter would say.
+                if (BtEventInfo.running_script_no >= 0 && script::Listens(script::Event::DungeonEventEnded)) {
+                    script::PostDungeonEventEnded(BtEventInfo.running_script_no, UserStatus->cur_georama, UserStatus->cur_floor + 1);
+                }
                 BtEventInfo.entrance_result = nullptr;
                 world::RequestMapJump(DungeonTownMap(selectMapNo), -1, world::JumpReason::LeaveDungeon);
                 existFlag = 2;

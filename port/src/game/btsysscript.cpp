@@ -43,6 +43,7 @@
 #include "npcharacter.hpp"
 #include "runscript.hpp"
 #include "savedata.hpp"
+#include "script/bridges.hpp"
 #include "shot_freefuncs.hpp"
 #include "snd.hpp"
 #include "userstatus.hpp"
@@ -200,6 +201,11 @@ void BtSystemScriptInit() {
 void BtSystemScriptAfter() {
     sceVu0FVECTOR pos;
     sceVu0FVECTOR ref;
+
+    // Port: scripts hear the dungeon's program end (game.dungeon.event_ended); a second call in one end finds none running.
+    if (BtEventInfo.running_script_no >= 0 && script::Listens(script::Event::DungeonEventEnded)) {
+        script::PostDungeonEventEnded(BtEventInfo.running_script_no, UserStatus->cur_georama, UserStatus->cur_floor + 1);
+    }
 
     BtEventMode = 0;
     BtAllClear = 0;

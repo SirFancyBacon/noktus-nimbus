@@ -100,6 +100,7 @@ call world.story_flag_get
 call world.story_flag_set
 event game.chest.opened
 event game.dungeon.defeated
+event game.dungeon.event_ended
 event game.dungeon.floor_entered
 event game.dungeon.floor_reached
 event game.dungeon.generated

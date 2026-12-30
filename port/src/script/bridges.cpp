@@ -345,6 +345,7 @@ void Bridge(Host &host, Event event, bool listened) {
         case Event::ShopClosed:
         case Event::ThirstChanged:
         case Event::DungeonDefeated:
+        case Event::DungeonEventEnded:
         case Event::Count:
             break;
     }
@@ -569,6 +570,16 @@ void PostDungeonDefeated(int dungeon, int floor, int money, int money_left) {
                                          {.name = "floor",      .value = std::int64_t{floor}     },
                                          {.name = "money",      .value = std::int64_t{money}     },
                                          {.name = "money_left", .value = std::int64_t{money_left}},
+        });
+    });
+}
+
+void PostDungeonEventEnded(int program, int dungeon, int floor) {
+    Guarded(Event::DungeonEventEnded, [&] {
+        Post(Event::DungeonEventEnded, {
+                                           {.name = "program", .value = std::int64_t{program}},
+                                           {.name = "dungeon", .value = DungeonId(dungeon)   },
+                                           {.name = "floor",   .value = std::int64_t{floor}  },
         });
     });
 }

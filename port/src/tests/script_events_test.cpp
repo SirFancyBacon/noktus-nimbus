@@ -192,8 +192,8 @@ TEST_F(ScriptEvents, EveryHookEventHasItsBridge) {
         {Event::SceneLeft,        [] { return world::MapJumpHook().Active(); }         },
         {Event::PiecePlaced,      [] { return georama::PlaceHook().Active(); }         },
     };
-    // Every event but the runtime's two and the twenty-eight the game posts where it does them.
-    ASSERT_EQ(bridged.size(), static_cast<std::size_t>(Event::Count) - 2 - 28);
+    // Every event but the runtime's two and the twenty-nine the game posts where it does them.
+    ASSERT_EQ(bridged.size(), static_cast<std::size_t>(Event::Count) - 2 - 29);
     for (const Bridged &each : bridged) {
         ASSERT_FALSE(each.active()) << script::Events()[static_cast<std::size_t>(each.event)].name;
         script::Bridge(host, each.event, true);
@@ -261,6 +261,7 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
         show("game.shop.closed", {"shop", "keeper"})
         show("game.player.thirst_changed", {"character", "water", "max_water", "state"})
         show("game.dungeon.defeated", {"dungeon", "floor", "money", "money_left"})
+        show("game.dungeon.event_ended", {"program", "dungeon", "floor"})
         show("game.session.new_game", {"frame"})
         show("game.quest.stage_changed", {"id", "stage", "previous"})
         show("quests.started", {"id", "stage", "previous"})
@@ -293,6 +294,7 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
     script::PostShopClosed("vanilla:gaffer", "vanilla:keeper/gaffer");
     script::PostThirstChanged(1, 0.0, 50.0, true);
     script::PostDungeonDefeated(2, 4, 101, 50);
+    script::PostDungeonEventEnded(100, 0, 2);
     script::PostSaveLoaded(3, false, 2);
     script::PostNewGame();
     script::PostQuestStage("test:hunt", "hunting", "start", "start");
@@ -327,6 +329,7 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
                            "game.shop.closed vanilla:gaffer vanilla:keeper/gaffer",
                            "game.player.thirst_changed xiao 0 50 empty",
                            "game.dungeon.defeated vanilla:shipwreck 4 101 50",
+                           "game.dungeon.event_ended 100 vanilla:divine_beast_cave 2",
                            "game.save.loaded 3 false 2",
                            "game.session.new_game 0",
                            "game.quest.stage_changed test:hunt hunting start",
@@ -442,6 +445,7 @@ TEST(ScriptGameEvents, EveryPayloadIsItsDeclaration) {
     script::PostShopClosed("vanilla:gaffer", "");
     script::PostThirstChanged(0, 5.5, 60.0, false);
     script::PostDungeonDefeated(1, 3, 500, 250);
+    script::PostDungeonEventEnded(100, 1, 3);
     script::Deliver();
     script::Stop();
 

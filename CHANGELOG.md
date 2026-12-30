@@ -100,7 +100,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
   weapon breaking (`game.weapon.broken`), and the story's flags and numbers and a map's flags changing
   (`game.story_flag_changed`, `story_value_changed`, `map_flag_changed`), items given and taken by a town, a quest or a script
   (`game.item_given`, `item_removed`), a shop left (`game.shop.closed`), the thirst warnings (`game.player.thirst_changed`) and
-  a party sent back to town (`game.dungeon.defeated`). docs/SCRIPTING.md.
+  a party sent back to town (`game.dungeon.defeated`) and a dungeon's program ending (`game.dungeon.event_ended`).
+  docs/SCRIPTING.md.
 - Mods: a script can stop the player setting a part down in the Georama, or hear it set down (`vanilla:georama.place`), and a
   pack's rule or script can keep a part off places the game would allow, the cursor showing it can't stand there
   (`vanilla:georama.part_allowed`). docs/HOOKS.md.
