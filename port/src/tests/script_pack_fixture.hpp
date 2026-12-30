@@ -229,6 +229,7 @@ inline void FireEveryHookAndEvent(int species, const fishing::Species *fish) {
     script::PostElementChanged(0, 3, 0, 41, true);
     script::PostAtlaCollected(0, 1, 3);
     script::PostPlayerHit(0, 0, -1, 0, 2, false, 12, 30);
+    script::PostRequestChanged(0, 4, true);
     script::PostSaveLoaded(1, false, 1);
     script::PostNewGame();
     script::PostQuestStage("v1_scripted:quest", "next", "start", "start");

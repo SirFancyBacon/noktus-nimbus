@@ -625,6 +625,8 @@ void EditSave() {
  * Restores the editor's part progress and clock from the save data.
  */
 void EditLoad() {
+    // Port: what a load brings isn't a request met (game.georama.request_changed).
+    georama::ForgetRequests();
     if (MapNo < TOWN_COUNT) {
         EditPartsInfo.Load(NowEditMap, SaveData, 0);
         pEditGround->Load(NowEditMap, SaveData);
@@ -1171,6 +1173,8 @@ int EditInit(void * /*param*/) {
             }
         }
 
+        // Port: the town as it's set up isn't a request met (game.georama.request_changed).
+        georama::ForgetRequests();
         EditPartsObjectOnOff();
     }
 

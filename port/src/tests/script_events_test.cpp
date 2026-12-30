@@ -193,8 +193,8 @@ TEST_F(ScriptEvents, EveryHookEventHasItsBridge) {
         {Event::SceneLeft,        [] { return world::MapJumpHook().Active(); }         },
         {Event::PiecePlaced,      [] { return georama::PlaceHook().Active(); }         },
     };
-    // Every event but the runtime's two and the forty-six the game posts where it does them.
-    ASSERT_EQ(bridged.size(), static_cast<std::size_t>(Event::Count) - 2 - 46);
+    // Every event but the runtime's two and the forty-seven the game posts where it does them.
+    ASSERT_EQ(bridged.size(), static_cast<std::size_t>(Event::Count) - 2 - 47);
     for (const Bridged &each : bridged) {
         ASSERT_FALSE(each.active()) << script::Events()[static_cast<std::size_t>(each.event)].name;
         script::Bridge(host, each.event, true);
@@ -280,6 +280,7 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
         show("game.georama.element_changed", {"town", "part", "slot", "element", "enabled"})
         show("game.georama.atla_collected", {"town", "dungeon", "floor", "kind", "part", "element"})
         show("game.player.hit", {"character", "slot", "species", "source", "hit_kind", "guard", "damage", "hp"})
+        show("game.georama.request_changed", {"town", "part", "met"})
         show("game.session.new_game", {"frame"})
         show("game.quest.stage_changed", {"id", "stage", "previous"})
         show("quests.started", {"id", "stage", "previous"})
@@ -352,6 +353,23 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
     script::PostAtlaCollected(1, 4, 0x2A);
     script::PostAtlaCollected(0, 2, 9);
     script::PostPlayerHit(1, 3, -1, 1, 3, true, 2, 45);
+    // A request is told as it turns, not as a load or another town brings it.
+    {
+        int requests[24] = {};
+        georama::ForgetRequests();
+        georama::RequestsChecked(1, requests);
+        requests[3] = 1;
+        georama::RequestsChecked(1, requests);
+        georama::RequestsChecked(1, requests);
+        georama::ForgetRequests();
+        requests[3] = 0;
+        georama::RequestsChecked(1, requests);
+        requests[5] = 1;
+        georama::RequestsChecked(0, requests);
+        georama::RequestsChecked(0, requests);
+        requests[5] = 0;
+        georama::RequestsChecked(0, requests);
+    }
     script::PostSaveLoaded(3, false, 2);
     script::PostNewGame();
     script::PostQuestStage("test:hunt", "hunting", "start", "start");
@@ -413,6 +431,8 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
                            "game.georama.atla_collected vanilla:matataki vanilla:wise_owl_forest 4 element -1 2",
                            "game.georama.atla_collected vanilla:norune vanilla:divine_beast_cave 2 part 9 -1",
                            "game.player.hit xiao 3 none shot flinch guarded 2 45",
+                           "game.georama.request_changed vanilla:matataki 3 true",
+                           "game.georama.request_changed vanilla:norune 5 false",
                            "game.save.loaded 3 false 2",
                            "game.session.new_game 0",
                            "game.quest.stage_changed test:hunt hunting start",
@@ -547,6 +567,7 @@ TEST(ScriptGameEvents, EveryPayloadIsItsDeclaration) {
     script::PostElementChanged(0, 3, 0, 41, true);
     script::PostAtlaCollected(0, 1, 3);
     script::PostPlayerHit(0, 0, -1, 0, 2, false, 12, 30);
+    script::PostRequestChanged(0, 4, true);
     script::Deliver();
     script::Stop();
 

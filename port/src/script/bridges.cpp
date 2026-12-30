@@ -364,6 +364,7 @@ void Bridge(Host &host, Event event, bool listened) {
         case Event::ElementChanged:
         case Event::AtlaCollected:
         case Event::PlayerHit:
+        case Event::RequestChanged:
         case Event::Count:
             break;
     }
@@ -754,6 +755,16 @@ void PostPlayerHit(int character, int slot, int species, int source, int kind, b
                                    {.name = "guard",     .value = std::string(guarded ? "guarded" : "open")                          },
                                    {.name = "damage",    .value = std::int64_t{damage}                                               },
                                    {.name = "hp",        .value = std::int64_t{hp}                                                   },
+        });
+    });
+}
+
+void PostRequestChanged(int town, int part, bool met) {
+    Guarded(Event::RequestChanged, [&] {
+        Post(Event::RequestChanged, {
+                                        {.name = "town", .value = GeoramaTown(town)},
+                                        {.name = "part", .value = std::int64_t{part}},
+                                        {.name = "met",  .value = met               },
         });
     });
 }

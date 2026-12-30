@@ -108,8 +108,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
   kill or a dungeon circle (`game.weapon.abs_gained`), an item sold to a shop (`game.shop.sold`),
   a weapon equipped (`game.weapon.equipped`), the party's place changing (`game.world.location_changed`) and the party's money changing, with what changed it
   (`game.money.changed`), a Georama part put away or picked up (`game.georama.piece_removed`), an Atla board's element set or
-  taken off (`game.georama.element_changed`), an Atla collected in a dungeon (`game.georama.atla_collected`) and a hit on the
-  player once its damage is taken (`game.player.hit`). docs/SCRIPTING.md.
+  taken off (`game.georama.element_changed`), an Atla collected in a dungeon (`game.georama.atla_collected`), a hit on the
+  player once its damage is taken (`game.player.hit`) and a villager's request met or no longer (`game.georama.request_changed`). docs/SCRIPTING.md.
 - Mods: a script can stop the player setting a part down in the Georama, or hear it set down (`vanilla:georama.place`), and a
   pack's rule or script can keep a part off places the game would allow, the cursor showing it can't stand there
   (`vanilla:georama.part_allowed`). docs/HOOKS.md.

@@ -118,6 +118,7 @@ event game.georama.part_completed
 event game.georama.part_obtained
 event game.georama.piece_placed
 event game.georama.piece_removed
+event game.georama.request_changed
 event game.item_given
 event game.item_picked_up
 event game.item_removed

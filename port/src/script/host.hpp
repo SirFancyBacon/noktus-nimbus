@@ -88,6 +88,7 @@ enum class Event : std::uint8_t {
     ElementChanged,     /**< game.georama.element_changed: an element set on or taken off a part's Atla board. */
     AtlaCollected,      /**< game.georama.atla_collected: an Atla collected in a dungeon. */
     PlayerHit,          /**< game.player.hit: a monster's hit on the active character, after its damage was taken. */
+    RequestChanged,     /**< game.georama.request_changed: a villager's request in a town met, or no longer. */
     Count,
 };
 

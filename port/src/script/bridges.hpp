@@ -118,6 +118,8 @@ void PostAtlaCollected(int georama, int floor, int atla);
 /** game.player.hit: the character, the monster's slot (-1 none) and species entry (-1 none), the source (combat::PlayerHitSource), the hit
     record's kind (2 to 4), whether the guard took it, the damage taken and the HP it leaves. */
 void PostPlayerHit(int character, int slot, int species, int source, int kind, bool guarded, int damage, int hp);
+/** game.georama.request_changed: the town (map_no), the part (0 to 23) whose villager's request it is, and whether it's met now. */
+void PostRequestChanged(int town, int part, bool met);
 /** game.player.thirst_changed: the character, their water now and most, and whether it ran out (else low, a tenth left). */
 void PostThirstChanged(int character, double water, double max_water, bool empty);
 /** game.dungeon.defeated: the dungeon and floor (from 1) the party fell on, its money before and after the game halved it. */

@@ -147,6 +147,7 @@ An editor with luau-lsp checks scripts against the same declarations: tools/data
 | `game.georama.element_changed` |  | `{town: string, part: number, slot: number, element: number, enabled: boolean, frame: number}` | An element was set on a part's Atla board (enabled true), or taken off it. |
 | `game.georama.atla_collected` |  | `{town: string, dungeon: string, floor: number, kind: string, part: number, element: number, frame: number}` | An Atla was collected in a dungeon: a part or an element for a town's Georama. |
 | `game.player.hit` |  | `{character: string, slot: number, species: string, source: string, hit_kind: string, guard: string, damage: number, hp: number, frame: number}` | A hit landed on the active character in a dungeon and its damage was taken (a guarded one's chip too). |
+| `game.georama.request_changed` |  | `{town: string, part: number, met: boolean, frame: number}` | A villager's request for a part of a town's Georama was met by what stands there, or no longer is. |
 
 ## Attached scripts' handlers
 

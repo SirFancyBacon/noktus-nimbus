@@ -106,4 +106,16 @@ private:
  */
 bool PartAllowed(int town, int part, int kind, float x, float z, int rotation);
 
+/**
+ * The town's requests as last checked are forgotten (a town loaded or set up again): the next CEditGround::RequestCheck only
+ * notes them, posting no game.georama.request_changed for what the load brought.
+ */
+void ForgetRequests();
+
+/**
+ * After CEditGround::RequestCheck worked out a town's requests (0 or 1 per part): posts game.georama.request_changed for each part
+ * whose request turned met or unmet since the last check, unless the requests were forgotten since or the town changed.
+ */
+void RequestsChecked(int town, const int (&requests)[24]);
+
 } // namespace dc::georama

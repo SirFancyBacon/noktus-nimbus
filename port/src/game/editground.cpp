@@ -2062,6 +2062,9 @@ void CEditGround::RequestCheck() {
             parts_info->request[i] = 0;
         }
     }
+
+    // Port: scripts hear a request turn met or unmet (game.georama.request_changed), not each frame it's checked.
+    georama::RequestsChecked(map_no, parts_info->request);
 }
 
 int CEditGround::CheckPartsRect(int parts_no, int area_no, CRect_i_ &rect) {

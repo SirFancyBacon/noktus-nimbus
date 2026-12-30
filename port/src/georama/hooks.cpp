@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "platform/mod_report.hpp"
+#include "script/bridges.hpp"
 #include "world/ids.hpp"
 
 namespace dc::georama {
@@ -234,6 +235,30 @@ void PartWasPlaced() {
     if (std::optional<PartPlace> placed = std::exchange(g_let_through, std::nullopt)) {
         g_place.RunAfter(*placed);
     }
+}
+
+namespace {
+
+// The requests as last checked, and their town; -1 when forgotten.
+int g_requests_town = -1;
+int g_requests[24] = {};
+
+} // namespace
+
+void ForgetRequests() {
+    g_requests_town = -1;
+}
+
+void RequestsChecked(int town, const int (&requests)[24]) {
+    if (g_requests_town == town && script::Listens(script::Event::RequestChanged)) {
+        for (int part = 0; part < 24; part++) {
+            if ((requests[part] != 0) != (g_requests[part] != 0)) {
+                script::PostRequestChanged(town, part, requests[part] != 0);
+            }
+        }
+    }
+    g_requests_town = town;
+    std::ranges::copy(requests, g_requests);
 }
 
 } // namespace dc::georama
