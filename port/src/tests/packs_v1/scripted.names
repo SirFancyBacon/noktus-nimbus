@@ -102,6 +102,7 @@ event game.chest.opened
 event game.dungeon.back_floor
 event game.dungeon.defeated
 event game.dungeon.event_ended
+event game.dungeon.floor_cleared
 event game.dungeon.floor_entered
 event game.dungeon.floor_reached
 event game.dungeon.generated
@@ -109,7 +110,9 @@ event game.enemy_defeated
 event game.enemy_hit
 event game.enemy_spawned
 event game.fishing.caught
+event game.fishing.exchanged
 event game.fishing.lost
+event game.georama.part_completed
 event game.georama.part_obtained
 event game.georama.piece_placed
 event game.item_given
@@ -141,6 +144,7 @@ event game.time.period_changed
 event game.town.event_ended
 event game.town.event_started
 event game.ui.choice_made
+event game.weapon.abs_gained
 event game.weapon.broken
 event game.weapon.synthesized
 event game.weapon.upgraded

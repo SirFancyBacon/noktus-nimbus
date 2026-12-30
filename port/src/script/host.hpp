@@ -76,6 +76,10 @@ enum class Event : std::uint8_t {
     TownEventEnded,     /**< game.town.event_ended: a town's or an interior's event program ended. */
     BackFloor,          /**< game.dungeon.back_floor: the party gone down to a floor's back side, or back up. */
     SceneWillEnter,     /**< game.scene.will_enter: the game about to start a mode (a town, a dungeon, the title...). */
+    FloorCleared,       /**< game.dungeon.floor_cleared: the last monster gone from a floor with a clear program. */
+    PartCompleted,      /**< game.georama.part_completed: an Atla part's last piece set on its board. */
+    FishExchanged,      /**< game.fishing.exchanged: a prize taken for fishing points. */
+    AbsGained,          /**< game.weapon.abs_gained: a weapon gained ABS (a kill or a dungeon circle). */
     Count,
 };
 

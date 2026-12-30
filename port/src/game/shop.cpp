@@ -38,6 +38,7 @@
 #include "quest/custom_shop.hpp"
 #include "rect.hpp"
 #include "savedata.hpp"
+#include "script/bridges.hpp"
 #include "shop/stock.hpp"
 #include "shop_menu.hpp"
 #include "snd.hpp"
@@ -5233,6 +5234,11 @@ int FishingExchangeKey() {
 
                         if (FishMenu.point < 0) {
                             FishMenu.point = 0;
+                        }
+
+                        // Port: scripts hear the exchange (game.fishing.exchanged).
+                        if (script::Listens(script::Event::FishExchanged)) {
+                            script::PostFishExchanged(prize->item_no, price, FishMenu.point);
                         }
                     } else {
                         ComMenuSePlay(MENU_SOUND_REFUSE);

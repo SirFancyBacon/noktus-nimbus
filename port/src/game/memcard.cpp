@@ -36,6 +36,7 @@
 #include "save/save_slots.hpp"
 #include "save/save_state.hpp"
 #include "savedata.hpp"
+#include "script/bridges.hpp"
 #include "snd.hpp"
 #include "sound.hpp"
 #include "text/caption_text.hpp"
@@ -2096,6 +2097,10 @@ int AtoraBoardKey() {
                             }
 
                             if (AtoraAllTipGet(info->parts_no) != 0) {
+                                // Port: scripts hear the part completed (game.georama.part_completed).
+                                if (script::Listens(script::Event::PartCompleted)) {
+                                    script::PostPartCompleted(MenuAtoraSel.map_no, info->parts_no);
+                                }
                                 ComMenuSePlay(SE_SPARKLE);
                                 MenuAtoraSel.step = ATORA_STEP_COMPLETE_FLASH;
                                 MenuAtoraSel.board.cursor = 0;

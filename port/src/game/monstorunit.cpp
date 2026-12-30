@@ -2493,7 +2493,8 @@ void CMonstorUnit::Step(int pause) {
                                     weapon->experience = 0;
                                 }
                             } else if (weapon->experience < max_exp) {
-                                int updated = weapon->experience + exp;
+                                const int before = weapon->experience;
+                                int       updated = weapon->experience + exp;
 
                                 if (updated >= max_exp) {
                                     weapon->experience = max_exp;
@@ -2505,6 +2506,11 @@ void CMonstorUnit::Step(int pause) {
                                     weapon->experience = max_exp;
                                 } else {
                                     weapon->experience = updated;
+                                }
+
+                                // Port: scripts hear the ABS the kill gave (game.weapon.abs_gained); the no-weapon-change zone's loss isn't one.
+                                if (weapon->experience > before && script::Listens(script::Event::AbsGained)) {
+                                    script::PostAbsGained(weapon->item_no, current_chara, before, weapon->experience, max_exp, false);
                                 }
                             }
                         }

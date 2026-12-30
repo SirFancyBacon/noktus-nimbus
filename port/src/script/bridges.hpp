@@ -58,6 +58,15 @@ void PostTownEventEnded(int map, std::string_view interior, int program, int res
 void PostBackFloor(int dungeon, int floor, bool entered);
 /** game.scene.will_enter: the map (MapNo) and the mode (GameMode) the game is about to start. */
 void PostSceneWillEnter(int map, int mode);
+/** game.dungeon.floor_cleared: the dungeon, the floor (from 1) and the clear program about to start. */
+void PostFloorCleared(int dungeon, int floor, int program);
+/** game.georama.part_completed: the Georama (as AtraPartsGet numbers it) and the part whose board is now full. */
+void PostPartCompleted(int town, int part);
+/** game.fishing.exchanged: the prize's item number, the points it cost and the points left. */
+void PostFishExchanged(int item, int points, int left);
+/** game.weapon.abs_gained: the weapon's item number, its owner, its ABS before and now, the most it holds at its level, and whether a
+    dungeon circle filled it (else a kill). */
+void PostAbsGained(int weapon, int character, int previous_abs, int abs, int abs_max, bool trap_circle);
 /** game.story_flag_changed: a story flag's number, and whether it was set before and is now. */
 void PostStoryFlagChanged(int id, bool previous, bool value);
 /** game.story_value_changed: one of the game's numbers (0 to 31), before and now. */

@@ -135,6 +135,10 @@ An editor with luau-lsp checks scripts against the same declarations: tools/data
 | `game.town.event_ended` |  | `{map: number, town: string, interior: string, program: number, result: string, frame: number}` | A town's or an interior's event program ended, and what it led to. |
 | `game.dungeon.back_floor` |  | `{dungeon: string, floor: number, entered: boolean, frame: number}` | The party went through a floor's gate down to its back side, or back up. |
 | `game.scene.will_enter` |  | `{map: number, mode: string, frame: number}` | The game started a mode (a town, a dungeon, the title, a movie), posted before it loaded; heard before its game.scene.entered. |
+| `game.dungeon.floor_cleared` |  | `{dungeon: string, floor: number, program: number, frame: number}` | The last monster left a floor whose clear program then starts (boss and story floors). |
+| `game.georama.part_completed` |  | `{town: string, part: number, frame: number}` | An Atla part's last piece was set on its board: the part is complete. |
+| `game.fishing.exchanged` |  | `{item: string, points: number, left: number, frame: number}` | A prize was taken for fishing points at the exchange. |
+| `game.weapon.abs_gained` |  | `{weapon: string, character: string, previous_abs: number, abs: number, abs_max: number, added: number, source: string, frame: number}` | A weapon gained ABS: from a kill by its owner, or filled by a dungeon circle. |
 
 ## Attached scripts' handlers
 

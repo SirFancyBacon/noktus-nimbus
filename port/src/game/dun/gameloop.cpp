@@ -81,6 +81,7 @@
 #include "mds.hpp"
 #include "menu_draw.hpp"
 #include "menu_dungeon.hpp"
+#include "menu_inventory.hpp"
 #include "menu_misc.hpp"
 #include "menu_save.hpp"
 #include "menu_tree.hpp"
@@ -5556,7 +5557,13 @@ int Run_TrapCircle(MAP_TRAP_CIRCLE *trap) {
     }
 
     if (element != -1 && weapon != nullptr) {
+        const int abs_before = weapon->experience;
         WeaponDataChangeByRGate(weapon, element);
+
+        // Port: scripts hear the circle fill the weapon's ABS (game.weapon.abs_gained); a starting weapon gains none.
+        if (element == RGATE_ABS_FULL && weapon->experience > abs_before && script::Listens(script::Event::AbsGained)) {
+            script::PostAbsGained(weapon->item_no, chara, abs_before, weapon->experience, GetWeaponMaxExp(weapon), true);
+        }
         SetWeaponAttachStatus(NowWeaponHave);
     }
 

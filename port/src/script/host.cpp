@@ -96,6 +96,10 @@ constexpr std::array<EventInfo, static_cast<std::size_t>(Event::Count)> kEvents 
      {.name = "game.town.event_ended", .summary = "A town's or an interior's event program ended, and what it led to.", .payload = "{map: number, town: string, interior: string, program: number, result: string, frame: number}"},
      {.name = "game.dungeon.back_floor", .summary = "The party went through a floor's gate down to its back side, or back up.", .payload = "{dungeon: string, floor: number, entered: boolean, frame: number}"},
      {.name = "game.scene.will_enter", .summary = "The game started a mode (a town, a dungeon, the title, a movie), posted before it loaded; heard before its game.scene.entered.", .payload = "{map: number, mode: string, frame: number}"},
+     {.name = "game.dungeon.floor_cleared", .summary = "The last monster left a floor whose clear program then starts (boss and story floors).", .payload = "{dungeon: string, floor: number, program: number, frame: number}"},
+     {.name = "game.georama.part_completed", .summary = "An Atla part's last piece was set on its board: the part is complete.", .payload = "{town: string, part: number, frame: number}"},
+     {.name = "game.fishing.exchanged", .summary = "A prize was taken for fishing points at the exchange.", .payload = "{item: string, points: number, left: number, frame: number}"},
+     {.name = "game.weapon.abs_gained", .summary = "A weapon gained ABS: from a kill by its owner, or filled by a dungeon circle.", .payload = "{weapon: string, character: string, previous_abs: number, abs: number, abs_max: number, added: number, source: string, frame: number}"},
      }
 };
 

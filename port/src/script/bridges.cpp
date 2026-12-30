@@ -351,6 +351,10 @@ void Bridge(Host &host, Event event, bool listened) {
         case Event::TownEventEnded:
         case Event::BackFloor:
         case Event::SceneWillEnter:
+        case Event::FloorCleared:
+        case Event::PartCompleted:
+        case Event::FishExchanged:
+        case Event::AbsGained:
         case Event::Count:
             break;
     }
@@ -669,6 +673,50 @@ void PostSceneWillEnter(int map, int mode) {
         Post(Event::SceneWillEnter, {
                                         {.name = "map",  .value = std::int64_t{map}},
                                         {.name = "mode", .value = word(mode)        },
+        });
+    });
+}
+
+void PostFloorCleared(int dungeon, int floor, int program) {
+    Guarded(Event::FloorCleared, [&] {
+        Post(Event::FloorCleared, {
+                                      {.name = "dungeon", .value = DungeonId(dungeon)   },
+                                      {.name = "floor",   .value = std::int64_t{floor}  },
+                                      {.name = "program", .value = std::int64_t{program}},
+        });
+    });
+}
+
+void PostPartCompleted(int town, int part) {
+    const std::string_view town_id = world::TownId(town);
+    Guarded(Event::PartCompleted, [&] {
+        Post(Event::PartCompleted, {
+                                       {.name = "town", .value = town_id.empty() ? std::string("none") : std::string(town_id)},
+                                       {.name = "part", .value = std::int64_t{part}                                        },
+        });
+    });
+}
+
+void PostFishExchanged(int item, int points, int left) {
+    Guarded(Event::FishExchanged, [&] {
+        Post(Event::FishExchanged, {
+                                       {.name = "item",   .value = ItemId(item)        },
+                                       {.name = "points", .value = std::int64_t{points}},
+                                       {.name = "left",   .value = std::int64_t{left}  },
+        });
+    });
+}
+
+void PostAbsGained(int weapon, int character, int previous_abs, int abs, int abs_max, bool trap_circle) {
+    Guarded(Event::AbsGained, [&] {
+        Post(Event::AbsGained, {
+                                   {.name = "weapon",       .value = ItemId(weapon)                  },
+                                   {.name = "character",    .value = Word(kCharacters, character)    },
+                                   {.name = "previous_abs", .value = std::int64_t{previous_abs}      },
+                                   {.name = "abs",          .value = std::int64_t{abs}               },
+                                   {.name = "abs_max",      .value = std::int64_t{abs_max}           },
+                                   {.name = "added",        .value = std::int64_t{abs - previous_abs}},
+                                   {.name = "source",       .value = std::string(trap_circle ? "trap_circle" : "kill")},
         });
     });
 }

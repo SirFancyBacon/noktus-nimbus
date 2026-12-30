@@ -750,6 +750,10 @@ void DunMoveChara() {
                                 BtEventInfo.ext_memory = false;
                                 gameTask = GAME_TASK_SCRIPT_START;
                             } else if (UserStatus->CheckLife() != 0 && BtActStatus.action_on == 0 && NowMonstorUnit->GetMonstorNum() <= 0 && (script = BtEventInfo.clear_script_no) != -1) {
+                                // Port: scripts hear the floor cleared (game.dungeon.floor_cleared); the clear program runs once.
+                                if (script::Listens(script::Event::FloorCleared)) {
+                                    script::PostFloorCleared(UserStatus->cur_georama, UserStatus->cur_floor + 1, script);
+                                }
                                 BtEventInfo.script_no = script;
                                 BtEventInfo.ext_memory = BtEventInfo.clear_script_ext_memory;
                                 BtEventInfo.clear_script_no = -1;
@@ -2520,6 +2524,10 @@ void DunMoveChara() {
                     }
 
                     if (UserStatus->CheckLife() != 0 && NowMonstorUnit->GetMonstorNum() <= 0 && BtEventInfo.clear_script_no != -1) {
+                        // Port: the aimed view's way to the clear program; scripts hear it as above.
+                        if (script::Listens(script::Event::FloorCleared)) {
+                            script::PostFloorCleared(UserStatus->cur_georama, UserStatus->cur_floor + 1, BtEventInfo.clear_script_no);
+                        }
                         BtEventInfo.script_no = BtEventInfo.clear_script_no;
                         BtEventInfo.ext_memory = BtEventInfo.clear_script_ext_memory;
                         BtEventInfo.clear_script_no = -1;

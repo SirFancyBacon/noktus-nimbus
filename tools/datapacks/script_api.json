@@ -934,6 +934,30 @@
       "name": "game.scene.will_enter",
       "payload": "{map: number, mode: string, frame: number}",
       "summary": "The game started a mode (a town, a dungeon, the title, a movie), posted before it loaded; heard before its game.scene.entered."
+    },
+    {
+      "alias": "",
+      "name": "game.dungeon.floor_cleared",
+      "payload": "{dungeon: string, floor: number, program: number, frame: number}",
+      "summary": "The last monster left a floor whose clear program then starts (boss and story floors)."
+    },
+    {
+      "alias": "",
+      "name": "game.georama.part_completed",
+      "payload": "{town: string, part: number, frame: number}",
+      "summary": "An Atla part's last piece was set on its board: the part is complete."
+    },
+    {
+      "alias": "",
+      "name": "game.fishing.exchanged",
+      "payload": "{item: string, points: number, left: number, frame: number}",
+      "summary": "A prize was taken for fishing points at the exchange."
+    },
+    {
+      "alias": "",
+      "name": "game.weapon.abs_gained",
+      "payload": "{weapon: string, character: string, previous_abs: number, abs: number, abs_max: number, added: number, source: string, frame: number}",
+      "summary": "A weapon gained ABS: from a kill by its owner, or filled by a dungeon circle."
     }
   ],
   "handlers": [
