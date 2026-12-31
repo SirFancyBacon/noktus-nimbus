@@ -56,8 +56,8 @@ The kinds:
 
 | `type` | Does | Fields |
 | --- | --- | --- |
-| `attack` | A sphere at each of the held weapon's `points` (its model's frames: `dcol0`, `dcol1`), in turn, then a capsule along each of its `capsules` (two of the frames, its ends: `["dcol0", "dcol1"]`), each a hit record for that tick (a hit on monsters, one tick long, a small hit) with the weapon's stats and the character as its owner. A pack's weapon model can move its points (docs/ITEM_FRAMEWORK.md, "Custom models"). | `points` or `capsules` or both, `radius`; `attack` (0 a swing, 1 a charge's run, 2 a charge, 3 a special); `damage`, which multiplies the attack's damage from that event on in the tick, as retail's code did (Goro's charge's 1.5 is his shockwave's too, on the frame both are live); `knockback` (`speed`, `decay`), from where the character stands |
-| `shot` | `pebble`: Xiao's, from the weapon's `point`, forward, at the locked target, or along the aimed view, at `speed`. `spell` (hers alone): Ruby's, from her own model's `weapon` frame, forward or at the target; `twin` fires its echo after it, along its path. `shockwave`: Goro's, from the weapon's `point`, up, its `knockback` on the last hit record. | `shot`, `point` (pebble, shockwave), `speed` (pebble), `damage` (its share of the weapon's: Ruby's is half her staff's attack and half its magic first), `twin` (spell), `knockback` (shockwave) |
+| `attack` | A sphere at each of the held weapon's `points` (its model's frames: `dcol0`, `dcol1`), in turn, then a capsule along each of its `capsules` (two of the frames, its ends: `["dcol0", "dcol1"]`), each a hit record for that tick (a hit on monsters, one tick long, a small hit) with the weapon's stats and the character as its owner. A pack's weapon model can move its points (docs/ITEM_FRAMEWORK.md, "Custom models"). | `points` or `capsules` or both, `radius`; `attack` (0 a swing, 1 a charge's run, 2 a charge, 3 a special); `damage`, which multiplies the attack's damage from that event on in the tick, as retail's code did (Goro's charge's 1.5 is his shockwave's too, on the frame both are live); `knockback` (`speed`, `decay`), from where the character stands; and what its hits are (below) |
+| `shot` | `pebble`: Xiao's, from the weapon's `point`, forward, at the locked target, or along the aimed view, at `speed`. `spell` (hers alone): Ruby's, from her own model's `weapon` frame, forward or at the target; `twin` fires its echo after it, along its path. `shockwave`: Goro's, from the weapon's `point`, up, its `knockback` on the last hit record. | `shot`, `point` (pebble, shockwave), `speed` (pebble), `damage` (its share of the weapon's: Ruby's is half her staff's attack and half its magic first), `twin` (spell), `knockback` (shockwave); and what its hits are (below) |
 | `sound` | Plays the game's sound effect of that number. | `sound` |
 | `trail` | The held weapon's trail, laid at full strength for `hold` ticks. | `hold`, `fade`, `fade_out` |
 | `move` | Sets the push the action carries the character forward with (0 stops it). | `power`, `decay` (a tick's loss) |
@@ -65,6 +65,10 @@ The kinds:
 | `shake` | Shakes the camera. | `height`, `decay` (a tick's loss), `frames` |
 | `wear` | Wears the held weapon, as a swing does. | `amount` |
 | `end_charge_glow` | Ruby's alone: puts out the glow her charge lit, if it's still lit. | |
+
+**What its hits are** (an `attack`'s or a `shot`'s; docs/COMBAT_FRAMEWORK.md, "Hits"): `move`, where it isn't retail's move for the
+action (`combo`, `finisher`, `charged`, `special`, `shot`), and its `step` (1 to 99); `poise` and `stamina`, the poise damage each hit
+deals and the stamina damage it deals to a guard, 0 to 1,000 each (0 if left out).
 
 **Limits.** A body's height is above 0 and at most 100, its radius 0 to 100; an action is 0 to 255; an attack's radius above 0 and at most 1,000, its damage scale (and a shot's) 0 to 100 (the damage
 held below an int's top however many scales a tick chains), its attack number 0 to 9 (a hit's id is its owner's number times 10 and its
@@ -182,7 +186,8 @@ carry them:
 - **Shapes**: each attack and body entry is a sphere at `point` or a capsule, `capsule`, its two ends ("Capsules"); one of them.
 - **attacks** (at most 16): live just after `after` and short of `until`, as the game tests them; `damage` (twice as much while the
   monster is angry), `flags` (the game's bits for what the hit does besides damage), `kind` (3 throws the player: `angle` degrees from the
-  monster's facing, 0 away from it).
+  monster's facing, 0 away from it); `poise` and `stamina`, what each hit deals to the player's poise and guard, 0 to 1,000 (0 if left
+  out; docs/COMBAT_FRAMEWORK.md, "Hits").
 - **body** (at most 16): always hit on, or with `action`, just after `after` to `to` (included); `damage_taken`, each character's damage
   it takes, in percent (100 if left out).
 - **guard** (at most 3): blocks from `from` to `to`, both included, whole frames, as the game keeps them.

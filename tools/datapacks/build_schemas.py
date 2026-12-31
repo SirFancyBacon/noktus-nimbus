@@ -680,12 +680,20 @@ KNOCKBACK = {"description": "How hard the hit throws what it hits back, from whe
              "required": ["speed", "decay"], "additionalProperties": False}
 SHOT_DAMAGE = {"description": "The shot's damage as a share of the weapon's (1 if left out).", "type": "number", "minimum": 0, "maximum": 100}
 SHOT_POINT = {"description": "The held weapon's frame it leaves from (\"eff30\", \"dcol0\").", "type": "string", "minLength": 1}
+# What an attack's or a shot's hits are (combat/hits.hpp, docs/COMBAT_FRAMEWORK.md "Hits").
+HIT_VALUES = {
+    "move": {"description": "What its hits are, where it isn't retail's for the action (Toan's 36 to 39 combo, 40 finisher, 3 and 24 charged; Goro's 36 combo, 14 charged; Ungaga's 37 and 38 combo, 39 finisher, 14 charged; Xiao's and Ruby's shots, Ruby's 16 charged).",
+             "enum": ["combo", "finisher", "charged", "special", "shot"]},
+    "step": {"description": "Its combo step or charge level, from 1 (retail's for its action, or none where move is given).", "type": "integer", "minimum": 1, "maximum": 99},
+    "poise": {"description": "Poise damage each of its hits deals (0 if left out).", "type": "number", "minimum": 0, "maximum": 1000},
+    "stamina": {"description": "Stamina damage each of its hits deals to a guard (0 if left out).", "type": "number", "minimum": 0, "maximum": 1000},
+}
 # Each shot: its fields and those it needs.
 SHOTS = {
     "pebble": ({"point": SHOT_POINT, "speed": {"description": "Its speed (retail's 5, or 3.5 aimed).", "type": "number", "minimum": 0, "maximum": 100},
-                "damage": SHOT_DAMAGE}, ["point", "speed"]),
-    "shockwave": ({"point": SHOT_POINT, "damage": SHOT_DAMAGE, "knockback": {**KNOCKBACK, "description": "Set on the last hit record, from where the character stands."}}, ["point"]),
-    "spell": ({"damage": SHOT_DAMAGE, "twin": {"description": "Its echo fired after it, along its path.", "type": "boolean"}}, []),
+                "damage": SHOT_DAMAGE, **HIT_VALUES}, ["point", "speed"]),
+    "shockwave": ({"point": SHOT_POINT, "damage": SHOT_DAMAGE, "knockback": {**KNOCKBACK, "description": "Set on the last hit record, from where the character stands."}, **HIT_VALUES}, ["point"]),
+    "spell": ({"damage": SHOT_DAMAGE, "twin": {"description": "Its echo fired after it, along its path.", "type": "boolean"}, **HIT_VALUES}, []),
 }
 COMBAT_KINDS = {
     "attack": ({
@@ -696,6 +704,7 @@ COMBAT_KINDS = {
         "damage": {"description": "What the attack's damage is multiplied by, from this event on in the tick (1 if left out).", "type": "number", "minimum": 0, "maximum": 100},
         "attack": {"description": "The hit's attack number: 0 a swing, 1 a charge's run, 2 a charge, 3 a special (0 if left out).", "type": "integer", "minimum": 0, "maximum": 9},
         "knockback": KNOCKBACK,
+        **HIT_VALUES,
     }, ["radius"]),
     "sound": ({"sound": {"description": "The game's sound effect of that number.", "type": "integer", "minimum": 0, "maximum": 65535}}, ["sound"]),
     "trail": ({
@@ -841,6 +850,8 @@ MONSTER_DEFS = {
                     "flags": {"description": "What its hit does besides damage, the game's bits (0 if left out).", "type": "integer", "minimum": 0, "maximum": 2147483647},
                     "kind": {"description": "The game's kind of hit (0 if left out); 3 throws the player.", "type": "integer", "minimum": 0, "maximum": 255},
                     "angle": {"description": "Kind 3's throw, in degrees from the monster's facing; 0 (if left out) away from it.", "type": "number", "minimum": -360, "maximum": 360},
+                    "poise": {"description": "Poise damage each of its hits deals (0 if left out; combat/hits.hpp).", "type": "number", "minimum": 0, "maximum": 1000},
+                    "stamina": {"description": "Stamina damage each of its hits deals to a guard (0 if left out).", "type": "number", "minimum": 0, "maximum": 1000},
                 },
                 "required": ["action", "after", "until", "radius", "damage"],
                 **MONSTER_SHAPE,
@@ -2260,6 +2271,11 @@ HOOK_MATCH = {
     # A Georama part by its number in its town, 0 to 23 (georama/hooks.cpp).
     "georama_part": {"type": "integer", "minimum": 0, "maximum": 23},
     "part_kind": {"enum": ["building", "road", "river", "lake"]},
+    # What made a hit, its step, a monster's attack by its action and point (combat/hits.hpp, combat/hooks.cpp).
+    "move": {"enum": ["none", "combo", "finisher", "charged", "special", "shot", "thrown", "blast", "trap", "attack"]},
+    "move_step": {"type": "integer", "minimum": 0, "maximum": 99},
+    "monster_action": {"type": "integer", "minimum": -1, "maximum": 255},
+    "point": {"type": "string", "minLength": 1},
     # A shop by its ID (the game's or a pack's), its keeper among the game's, and a price's side (shop/hooks.cpp).
     "shop": {"anyOf": [{"enum": SHOP_IDS}, {"$ref": "#/$defs/custom_id"}]},
     "keeper": {"enum": SHOP_KEEPERS},

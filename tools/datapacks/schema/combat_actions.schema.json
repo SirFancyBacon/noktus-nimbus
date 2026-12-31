@@ -794,6 +794,34 @@
                   "decay"
                 ],
                 "additionalProperties": false
+              },
+              "move": {
+                "description": "What its hits are, where it isn't retail's for the action (Toan's 36 to 39 combo, 40 finisher, 3 and 24 charged; Goro's 36 combo, 14 charged; Ungaga's 37 and 38 combo, 39 finisher, 14 charged; Xiao's and Ruby's shots, Ruby's 16 charged).",
+                "enum": [
+                  "combo",
+                  "finisher",
+                  "charged",
+                  "special",
+                  "shot"
+                ]
+              },
+              "step": {
+                "description": "Its combo step or charge level, from 1 (retail's for its action, or none where move is given).",
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 99
+              },
+              "poise": {
+                "description": "Poise damage each of its hits deals (0 if left out).",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "stamina": {
+                "description": "Stamina damage each of its hits deals to a guard (0 if left out).",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000
               }
             },
             "required": [
@@ -1115,6 +1143,34 @@
                 "type": "number",
                 "minimum": 0,
                 "maximum": 100
+              },
+              "move": {
+                "description": "What its hits are, where it isn't retail's for the action (Toan's 36 to 39 combo, 40 finisher, 3 and 24 charged; Goro's 36 combo, 14 charged; Ungaga's 37 and 38 combo, 39 finisher, 14 charged; Xiao's and Ruby's shots, Ruby's 16 charged).",
+                "enum": [
+                  "combo",
+                  "finisher",
+                  "charged",
+                  "special",
+                  "shot"
+                ]
+              },
+              "step": {
+                "description": "Its combo step or charge level, from 1 (retail's for its action, or none where move is given).",
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 99
+              },
+              "poise": {
+                "description": "Poise damage each of its hits deals (0 if left out).",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "stamina": {
+                "description": "Stamina damage each of its hits deals to a guard (0 if left out).",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000
               }
             },
             "required": [
@@ -1179,6 +1235,34 @@
                   "decay"
                 ],
                 "additionalProperties": false
+              },
+              "move": {
+                "description": "What its hits are, where it isn't retail's for the action (Toan's 36 to 39 combo, 40 finisher, 3 and 24 charged; Goro's 36 combo, 14 charged; Ungaga's 37 and 38 combo, 39 finisher, 14 charged; Xiao's and Ruby's shots, Ruby's 16 charged).",
+                "enum": [
+                  "combo",
+                  "finisher",
+                  "charged",
+                  "special",
+                  "shot"
+                ]
+              },
+              "step": {
+                "description": "Its combo step or charge level, from 1 (retail's for its action, or none where move is given).",
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 99
+              },
+              "poise": {
+                "description": "Poise damage each of its hits deals (0 if left out).",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "stamina": {
+                "description": "Stamina damage each of its hits deals to a guard (0 if left out).",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000
               }
             },
             "required": [
@@ -1354,6 +1438,34 @@
                   "decay"
                 ],
                 "additionalProperties": false
+              },
+              "move": {
+                "description": "What its hits are, where it isn't retail's for the action (Toan's 36 to 39 combo, 40 finisher, 3 and 24 charged; Goro's 36 combo, 14 charged; Ungaga's 37 and 38 combo, 39 finisher, 14 charged; Xiao's and Ruby's shots, Ruby's 16 charged).",
+                "enum": [
+                  "combo",
+                  "finisher",
+                  "charged",
+                  "special",
+                  "shot"
+                ]
+              },
+              "step": {
+                "description": "Its combo step or charge level, from 1 (retail's for its action, or none where move is given).",
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 99
+              },
+              "poise": {
+                "description": "Poise damage each of its hits deals (0 if left out).",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "stamina": {
+                "description": "Stamina damage each of its hits deals to a guard (0 if left out).",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000
               }
             },
             "required": [
@@ -1682,6 +1794,34 @@
                 "type": "number",
                 "minimum": 0,
                 "maximum": 100
+              },
+              "move": {
+                "description": "What its hits are, where it isn't retail's for the action (Toan's 36 to 39 combo, 40 finisher, 3 and 24 charged; Goro's 36 combo, 14 charged; Ungaga's 37 and 38 combo, 39 finisher, 14 charged; Xiao's and Ruby's shots, Ruby's 16 charged).",
+                "enum": [
+                  "combo",
+                  "finisher",
+                  "charged",
+                  "special",
+                  "shot"
+                ]
+              },
+              "step": {
+                "description": "Its combo step or charge level, from 1 (retail's for its action, or none where move is given).",
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 99
+              },
+              "poise": {
+                "description": "Poise damage each of its hits deals (0 if left out).",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "stamina": {
+                "description": "Stamina damage each of its hits deals to a guard (0 if left out).",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000
               }
             },
             "required": [
@@ -1747,6 +1887,34 @@
                   "decay"
                 ],
                 "additionalProperties": false
+              },
+              "move": {
+                "description": "What its hits are, where it isn't retail's for the action (Toan's 36 to 39 combo, 40 finisher, 3 and 24 charged; Goro's 36 combo, 14 charged; Ungaga's 37 and 38 combo, 39 finisher, 14 charged; Xiao's and Ruby's shots, Ruby's 16 charged).",
+                "enum": [
+                  "combo",
+                  "finisher",
+                  "charged",
+                  "special",
+                  "shot"
+                ]
+              },
+              "step": {
+                "description": "Its combo step or charge level, from 1 (retail's for its action, or none where move is given).",
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 99
+              },
+              "poise": {
+                "description": "Poise damage each of its hits deals (0 if left out).",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "stamina": {
+                "description": "Stamina damage each of its hits deals to a guard (0 if left out).",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000
               }
             },
             "required": [
@@ -1789,6 +1957,34 @@
               "twin": {
                 "description": "Its echo fired after it, along its path.",
                 "type": "boolean"
+              },
+              "move": {
+                "description": "What its hits are, where it isn't retail's for the action (Toan's 36 to 39 combo, 40 finisher, 3 and 24 charged; Goro's 36 combo, 14 charged; Ungaga's 37 and 38 combo, 39 finisher, 14 charged; Xiao's and Ruby's shots, Ruby's 16 charged).",
+                "enum": [
+                  "combo",
+                  "finisher",
+                  "charged",
+                  "special",
+                  "shot"
+                ]
+              },
+              "step": {
+                "description": "Its combo step or charge level, from 1 (retail's for its action, or none where move is given).",
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 99
+              },
+              "poise": {
+                "description": "Poise damage each of its hits deals (0 if left out).",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "stamina": {
+                "description": "Stamina damage each of its hits deals to a guard (0 if left out).",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000
               }
             },
             "required": [],

@@ -1,5 +1,8 @@
 #pragma once
 
+#include <string>
+
+#include "combat/hits.hpp"
 #include "hooks/hooks.hpp"
 
 /**
@@ -18,6 +21,8 @@ struct MonsterDamage {
     int   species = -1;   /**< The monster's species table entry; -1 where the floor's lists don't say. */
     int   hp = 0;         /**< The monster's HP before the hit. */
     int   max_hp = 0;
+    hits::Move move = hits::Move::Unknown; /**< The move that made the hit (combat/hits.hpp). */
+    int        step = 0;                   /**< Its combo step or charge level, or 0. */
     float damage = 0.0f; /**< The damage, at least 0: what the handlers change. */
 };
 
@@ -153,6 +158,9 @@ struct PlayerDamage {
     int             defense = 0;     /**< The character's defense, twice under Stamina. */
     int             incoming = 0;    /**< What an open hit takes: attack less defense, at least 0, or half the max HP. */
     int             roll = 0;        /**< The landing's roll, 0 to 99 (money drained under 20, ailments under 65). */
+    hits::Move      move = hits::Move::Unknown; /**< The move that made the hit: a monster's attack or shot, a trap, a blast. */
+    int             action = -1;     /**< The monster's action its attack sphere is live in (its key table's number); -1 none. */
+    std::string     point;           /**< The frame its attack sphere rides on; empty for none. */
     int             damage = 0;      /**< incoming, or 0 when guarded: what handlers change, rounded, 0 to 32,767. */
 };
 

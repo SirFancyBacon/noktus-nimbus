@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "app/gameloop.hpp"
+#include "combat/hits.hpp"
 #include "combat/hooks.hpp"
 #include "dialog/hooks.hpp"
 #include "dungeon/hooks.hpp"
@@ -745,12 +746,30 @@ void PostAtlaCollected(int georama, int floor, int atla) {
     });
 }
 
-void PostPlayerHit(int character, int slot, int species, int source, int kind, bool guarded, int damage, int hp) {
+namespace {
+
+// What a hit's description adds to its event (combat/hits.hpp): its move ("none" undescribed), step, action (-1 none), point ("none"),
+// poise and stamina damage.
+void AddHit(std::vector<Field> &fields, const combat::hits::Hit *hit) {
+    const combat::hits::Hit none;
+    const combat::hits::Hit &h = hit != nullptr ? *hit : none;
+    const std::string_view move = combat::hits::MoveName(h.move);
+    fields.push_back({.name = "move", .value = std::string(move.empty() ? "none" : move)});
+    fields.push_back({.name = "step", .value = std::int64_t{h.step}});
+    fields.push_back({.name = "action", .value = std::int64_t{h.action}});
+    fields.push_back({.name = "point", .value = h.point.empty() ? std::string("none") : h.point});
+    fields.push_back({.name = "poise", .value = static_cast<double>(h.poise)});
+    fields.push_back({.name = "stamina", .value = static_cast<double>(h.stamina)});
+}
+
+} // namespace
+
+void PostPlayerHit(int character, int slot, int species, int source, int kind, bool guarded, int damage, int hp, const combat::hits::Hit *hit) {
     constexpr std::array<std::string_view, 3> kSources = {"blow", "shot", "other"};
     // The hit record's kinds 2 to 4, as vanilla:combat.player_damage names them.
     constexpr std::array<std::string_view, 3> kKinds = {"knockdown", "flinch", "brief"};
     Guarded(Event::PlayerHit, [&] {
-        Post(Event::PlayerHit, {
+        std::vector<Field> fields = {
                                    {.name = "character", .value = Word(kCharacters, character)                                       },
                                    {.name = "slot",      .value = std::int64_t{slot}                                                 },
                                    {.name = "species",   .value = SpeciesId(species)                                                 },
@@ -759,7 +778,9 @@ void PostPlayerHit(int character, int slot, int species, int source, int kind, b
                                    {.name = "guard",     .value = std::string(guarded ? "guarded" : "open")                          },
                                    {.name = "damage",    .value = std::int64_t{damage}                                               },
                                    {.name = "hp",        .value = std::int64_t{hp}                                                   },
-        });
+        };
+        AddHit(fields, hit);
+        Post(Event::PlayerHit, fields);
     });
 }
 
@@ -1020,9 +1041,10 @@ void PostQuestStage(std::string_view quest, std::string_view stage, std::string_
     });
 }
 
-void PostEnemyHit(int slot, int species, int character, int weapon, int element, int damage, int hp, int max_hp, bool critical) {
+void PostEnemyHit(int slot, int species, int character, int weapon, int element, int damage, int hp, int max_hp, bool critical,
+                  const combat::hits::Hit *hit) {
     Guarded(Event::EnemyHit, [&] {
-        Post(Event::EnemyHit, {
+        std::vector<Field> fields = {
                                   {.name = "slot", .value = std::int64_t{slot}},
                                   {.name = "species", .value = SpeciesId(species)},
                                   {.name = "character", .value = Character(character)},
@@ -1032,7 +1054,9 @@ void PostEnemyHit(int slot, int species, int character, int weapon, int element,
                                   {.name = "hp", .value = std::int64_t{std::max(hp, 0)}},
                                   {.name = "max_hp", .value = std::int64_t{max_hp}},
                                   {.name = "critical", .value = critical},
-        });
+        };
+        AddHit(fields, hit);
+        Post(Event::EnemyHit, fields);
     });
 }
 

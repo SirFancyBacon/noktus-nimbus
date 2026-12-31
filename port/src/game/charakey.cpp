@@ -18,6 +18,7 @@
 #include "charakey.hpp"
 #include "character.hpp"
 #include "clothread.hpp"
+#include "combat/hits.hpp"
 #include "collisiondata.hpp"
 #include "action_events.hpp"
 #include "combat/actions.hpp"
@@ -347,7 +348,10 @@ void ToanKey_Play() {
                     sceVu0FVECTOR shot_vector = {0.0001f, 0.9998f, 0.0001f, 1.0f};
 
                     sceVu0CopyVector(shot_pos, CharaMain.pos);
+                    // Toan's full charge's wave: his level 2 charged attack's (combat/hits.hpp), as the blade's hits of action 24.
+                    combat::hits::BeginFiring({.attacker = combat::hits::Attacker::Character, .who = 0, .move = combat::hits::Move::Charged, .step = 2, .action = 24});
                     NowMainEffect->Set(shot_pos, shot_vector, 0, -1, 0, nullptr, -1);
+                    combat::hits::EndFiring();
                     NowMainEffect->SetVsMonster(NowWeaponHave->vs_monster);
                     NowMainEffect->SetWepStatus(NowWeaponHave->flags);
                     NowMainEffect->SetDmg(static_cast<int>(1.5f * static_cast<float>(damage)));
@@ -699,7 +703,10 @@ void UngagaKey_Play() {
             effect_vector[0] += effect_pos[0];
             effect_vector[1] += effect_pos[1];
             effect_vector[2] += effect_pos[2];
+            // Ungaga's charge's wave (combat/hits.hpp).
+            combat::hits::BeginFiring({.attacker = combat::hits::Attacker::Character, .who = 4, .move = combat::hits::Move::Charged, .step = 1, .action = 14});
             NowMainEffect->Set(effect_pos, effect_vector, 4, 2, 0, nullptr, -1);
+            combat::hits::EndFiring();
             NowMainEffect->SetVsMonster(NowWeaponHave->vs_monster);
             NowMainEffect->SetWepStatus(NowWeaponHave->flags);
             NowMainEffect->SetAttribute(GetWeaponElementAttr(NowWeaponHave->best_elem));

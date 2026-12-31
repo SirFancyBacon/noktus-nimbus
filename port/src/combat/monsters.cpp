@@ -125,7 +125,9 @@ Species ParseSpecies(const Json &entry, const std::string &where) {
             attack.flags = json.contains("flags") ? Whole(json, "flags", 0, 2147483647.0, at) : 0;
             attack.kind = json.contains("kind") ? Whole(json, "kind", 0, 255, at) : 0;
             attack.angle = json.contains("angle") ? static_cast<float>(Number(json, "angle", -360.0, 360.0, at)) : 0.0f;
-            native_config::NoteUnknown(json, {"action", "name", "after", "until", "point", "capsule", "radius", "damage", "flags", "kind", "angle"});
+            attack.poise = json.contains("poise") ? static_cast<float>(Number(json, "poise", 0.0, 1000.0, at)) : 0.0f;
+            attack.stamina = json.contains("stamina") ? static_cast<float>(Number(json, "stamina", 0.0, 1000.0, at)) : 0.0f;
+            native_config::NoteUnknown(json, {"action", "name", "after", "until", "point", "capsule", "radius", "damage", "flags", "kind", "angle", "poise", "stamina"});
             species.attacks->push_back(std::move(attack));
         }
     }
@@ -279,6 +281,12 @@ Json ToJson(const Species &species) {
             json.update({{"radius", Short(attack.radius)}, {"damage", attack.damage}, {"flags", attack.flags}, {"kind", attack.kind}});
             if (attack.angle != 0.0f) {
                 json["angle"] = Short(attack.angle);
+            }
+            if (attack.poise != 0.0f) {
+                json["poise"] = Short(attack.poise);
+            }
+            if (attack.stamina != 0.0f) {
+                json["stamina"] = Short(attack.stamina);
             }
             list.push_back(std::move(json));
         }

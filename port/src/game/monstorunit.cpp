@@ -20,6 +20,7 @@
 #include "character.hpp"
 #include "charaheight.hpp"
 #include "collisiondata.hpp"
+#include "combat/hits.hpp"
 #include "combat/hooks.hpp"
 #include "combat/trace.hpp"
 #include "dataalloc.hpp"
@@ -1263,6 +1264,7 @@ MonsterDamageResult CMonstorUnit::CheckDmg() {
                         NowColData->SetEnd(hit, end);
                     }
                     NowColData->SetUserID(current_monster * 5 + 200, i);
+                    MonsterCombatDescribeAttack(*this, current_monster, i, hit);
                     if (combat::trace::On()) {
                         combat::trace::Say(std::format("monster {} attack sphere {} at time {:.9g}", current_monster, i, time));
                     }
@@ -1790,6 +1792,8 @@ MonsterDamageResult CMonstorUnit::CheckDmg() {
                                                            .species = MonsterCombatSpecies(index),
                                                            .hp = monster[index].hp,
                                                            .max_hp = monster[index].max_hp,
+                                                           .move = combat::hits::Find(hit) != nullptr ? combat::hits::Find(hit)->move : combat::hits::Move::Unknown,
+                                                           .step = combat::hits::Find(hit) != nullptr ? combat::hits::Find(hit)->step : 0,
                                                            .damage = damage},
                                                           immune);
                     }
@@ -1820,6 +1824,10 @@ MonsterDamageResult CMonstorUnit::CheckDmg() {
                     }
 
                     BtActStatus.monstor_target = owner;
+                    if (combat::trace::On()) {
+                        const combat::hits::Hit *landed = combat::hits::Find(hit);
+                        combat::trace::Say(std::format("{} lands on monster {} for {}", landed != nullptr ? combat::hits::Name(*landed) : "a hit", current_monster, amount));
+                    }
                     const int hp_before = monster[current_monster].hp;
                     monster[current_monster].hp -= amount;
                     journal::bestiary::NoteSeen(monster[current_monster].base_model);
@@ -1828,7 +1836,7 @@ MonsterDamageResult CMonstorUnit::CheckDmg() {
                         const WEAPON_HAVE *held = owner >= 0 && owner < 6 ? EquippedWeapon(owner) : nullptr;
                         script::PostEnemyHit(current_monster, MonsterCombatSpecies(current_monster), owner < 6 ? owner : -1, held != nullptr ? held->item_no : -1,
                                              element_flags != 0 && element < WEAPON_ELEMENT_NONE ? element : -1, amount, monster[current_monster].hp,
-                                             monster[current_monster].max_hp, critical);
+                                             monster[current_monster].max_hp, critical, combat::hits::Find(hit));
                     }
 
                     if (monster[current_monster].hp <= 0) {

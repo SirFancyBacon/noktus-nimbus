@@ -111,7 +111,7 @@ An editor with luau-lsp checks scripts against the same declarations: tools/data
 | `game.session.new_game` |  | `{frame: number}` | A new game was begun. |
 | `game.quest.stage_changed` |  | `{id: string, stage: string, previous: string, frame: number}` | A quest document's stage was set. |
 | `game.quest.started` | `quests.started` | `{id: string, stage: string, previous: string, frame: number}` | A quest left its first stage. |
-| `game.enemy_hit` |  | `{slot: number, species: string, character: string, weapon: string, element: string, damage: number, hp: number, max_hp: number, critical: boolean, frame: number}` | A monster was hit for damage. |
+| `game.enemy_hit` |  | `{slot: number, species: string, character: string, weapon: string, element: string, damage: number, hp: number, max_hp: number, critical: boolean, move: string, step: number, action: number, point: string, poise: number, stamina: number, frame: number}` | A monster was hit for damage. |
 | `game.party.active_changed` |  | `{previous: string, active: string, source: string, pack: string, frame: number}` | The character being played changed: the player's change, the one a knock-out makes, a script's. |
 | `game.ui.choice_made` | `ui.choice_made` | `{id: string, choice: number, cancelled: boolean, pack: string, frame: number}` | A pack's question (ui.choice_open) was answered, or backed out of. |
 | `game.save.written` |  | `{slot: number, autosave: boolean, character: number, frame: number}` | A save was written: a numbered one, or the autosave. |
@@ -148,7 +148,7 @@ An editor with luau-lsp checks scripts against the same declarations: tools/data
 | `game.georama.piece_removed` |  | `{town: string, part: number, x: number, z: number, rotation: number, moved: boolean, frame: number}` | The player put a part away in the Georama, or picked it up to move (moved true). |
 | `game.georama.element_changed` |  | `{town: string, part: number, slot: number, element: number, enabled: boolean, frame: number}` | An element was set on a part's Atla board (enabled true), or taken off it. |
 | `game.georama.atla_collected` |  | `{town: string, dungeon: string, floor: number, kind: string, part: number, element: number, frame: number}` | An Atla was collected in a dungeon: a part or an element for a town's Georama. |
-| `game.player.hit` |  | `{character: string, slot: number, species: string, source: string, hit_kind: string, guard: string, damage: number, hp: number, frame: number}` | A hit landed on the active character in a dungeon and its damage was taken (a guarded one's chip too). |
+| `game.player.hit` |  | `{character: string, slot: number, species: string, source: string, hit_kind: string, guard: string, damage: number, hp: number, move: string, step: number, action: number, point: string, poise: number, stamina: number, frame: number}` | A hit landed on the active character in a dungeon and its damage was taken (a guarded one's chip too). |
 | `game.georama.request_changed` |  | `{town: string, part: number, met: boolean, frame: number}` | A villager's request for a part of a town's Georama was met by what stands there, or no longer is. |
 | `game.shop.purchased` |  | `{shop: string, keeper: string, item: string, price: number, how: string, frame: number}` | The player bought an item from a shop, alone or in a deal. |
 | `game.weapon.built_up` |  | `{weapon: string, previous: string, previous_level: number, character: string, slot: number, frame: number}` | A weapon was built up into its next form in the weapon menu. |
@@ -212,9 +212,9 @@ Its decide_ handlers take part in the game's decisions about that thing as a `ga
 
 | Hook | Kind | Scripts | Fields | Outputs |
 |---|---|---|---|---|
-| `vanilla:combat.monster_damage` | value | yes | `{character: string, weapon: string, element: string, species: string, hp: number, max_hp: number, damage: number}` | `damage` |
+| `vanilla:combat.monster_damage` | value | yes | `{character: string, weapon: string, element: string, species: string, hp: number, max_hp: number, move: string, step: number, damage: number}` | `damage` |
 | `vanilla:combat.monster_killed` | event | yes | `{slot: number, source: string, character: string, weapon: string, element: string, species: string, max_hp: number, overkill: number, hp: number, can_cancel: boolean, cancelled: boolean}` | `hp`, `cancelled` |
-| `vanilla:combat.player_damage` | value | yes | `{character: string, hp: number, max_hp: number, slot: number, species: string, source: string, hit_kind: string, guard: string, formula: string, attack: number, defense: number, incoming: number, roll: number, damage: number}` | `damage` |
+| `vanilla:combat.player_damage` | value | yes | `{character: string, hp: number, max_hp: number, slot: number, species: string, source: string, hit_kind: string, guard: string, formula: string, attack: number, defense: number, incoming: number, roll: number, move: string, action: number, point: string, damage: number}` | `damage` |
 | `vanilla:dialog.talk` | event | yes | `{town: string, interior: boolean, villager: number, message_file: string, reason: string, program: number, cancelled: boolean}` | `cancelled` |
 | `vanilla:dialog.talk_line` | value | yes | `{town: string, interior: boolean, villager: number, message_file: string, prompt: string, row: number, game_message: number, message: number}` | `message` |
 | `vanilla:dungeon.chest_fill` | value | yes | `{dungeon: string, floor: number, side: string, index: number, size_roll: number, size: string, source: string, item: string, trap: number}` | `item`, `trap` |

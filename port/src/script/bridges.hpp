@@ -11,6 +11,10 @@
 
 #include "script/host.hpp"
 
+namespace dc::combat::hits {
+struct Hit;
+} // namespace dc::combat::hits
+
 namespace dc::script {
 
 /** Adds (listened) or takes away the after handler that posts event to host: the host's ListenSink, for the game's host. */
@@ -119,7 +123,7 @@ void PostElementChanged(int town, int part, int slot, int element, bool enabled)
 void PostAtlaCollected(int georama, int floor, int atla);
 /** game.player.hit: the character, the monster's slot (-1 none) and species entry (-1 none), the source (combat::PlayerHitSource), the hit
     record's kind (2 to 4), whether the guard took it, the damage taken and the HP it leaves. */
-void PostPlayerHit(int character, int slot, int species, int source, int kind, bool guarded, int damage, int hp);
+void PostPlayerHit(int character, int slot, int species, int source, int kind, bool guarded, int damage, int hp, const combat::hits::Hit *hit);
 /** game.georama.request_changed: the town (map_no), the part (0 to 23) whose villager's request it is, and whether it's met now. */
 void PostRequestChanged(int town, int part, bool met);
 /** game.shop.purchased: the shop's ID, its keeper's (empty for none), the item's number, the game's price for it, and whether a deal
@@ -143,7 +147,8 @@ void PostNewGame();
 /** game.quest.stage_changed, and game.quest.started where the quest leaves its first stage. */
 void PostQuestStage(std::string_view quest, std::string_view stage, std::string_view previous, std::string_view first);
 /** game.enemy_hit: who hit as the kill hook gives them (character 0 to 5, -1 an item), the damage taken and the HP left. */
-void PostEnemyHit(int slot, int species, int character, int weapon, int element, int damage, int hp, int max_hp, bool critical);
+void PostEnemyHit(int slot, int species, int character, int weapon, int element, int damage, int hp, int max_hp, bool critical,
+                  const combat::hits::Hit *hit);
 /** game.party.active_changed: characters 0 to 5; source player, knocked_out or script; pack whose call made a script's (empty: none). */
 void PostActiveChanged(int previous, int active, std::string_view source, std::string_view pack);
 /** game.ui.choice_made: the question's id, the option picked from 1 (0 backed out of, cancelled), the pack that asked. */

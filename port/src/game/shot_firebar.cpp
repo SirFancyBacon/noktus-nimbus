@@ -4,6 +4,7 @@
 
 #include <cstdlib>
 
+#include "combat/hits.hpp"
 #include "collisiondata.hpp"
 #include "dun/gameloop.hpp"
 #include "itemdata.hpp"
@@ -100,7 +101,8 @@ void CSHOT_FIREBAR::Step() {
         size[particle] += 0.06f;
 
         if (hit_timer == 0) {
-            NowColData->Set(position[particle], damage[particle], 2, 4.0f, 1.0f, 2, 2, 0, 0);
+            // Osmond's flame.
+            combat::hits::Describe(NowColData->Set(position[particle], damage[particle], 2, 4.0f, 1.0f, 2, 2, 0, 0), combat::hits::Hit{.attacker = combat::hits::Attacker::Character, .who = 5, .move = combat::hits::Move::Shot});
             NowColData->SetUserID(5, 6);
             NowColData->hit[NowColData->now_hit].weapon_flags = NowWeaponHave->flags;
             NowColData->hit[NowColData->now_hit].vs_monster = NowWeaponHave->vs_monster;

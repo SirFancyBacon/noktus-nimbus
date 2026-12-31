@@ -7,6 +7,7 @@
 #include <string>
 
 #include "collisiondata.hpp"
+#include "combat/hits.hpp"
 #include "combat/trace.hpp"
 #include "dataread.hpp"
 #include "dun/gameloop.hpp"
@@ -17,6 +18,7 @@
 #include "mathutil.hpp"
 #include "mds.hpp"
 #include "mglib.hpp"
+#include "monster_combat.hpp"
 #include "motionmodel.hpp"
 #include "nowload.hpp"
 #include "shot_effect_pack.hpp"
@@ -26,6 +28,24 @@
 #include "texture.hpp"
 
 namespace dc::game {
+
+namespace {
+
+// A shot effect's record (combat/hits.hpp): as the event that fired it says; else a monster's projectile (its monster from SetUserID2), a
+// party member's weapon effect or spell (owners 0 to 5), or a gem's (no owner).
+void DescribeEffectHit(int record, const combat::hits::Hit *carried, int owner, int monster) {
+    if (carried != nullptr) {
+        combat::hits::Describe(record, *carried);
+    } else if (monster >= 0) {
+        MonsterCombatDescribeShot(monster, record);
+    } else if (owner >= 0 && owner <= 5) {
+        combat::hits::Describe(record, {.attacker = combat::hits::Attacker::Character, .who = owner, .move = combat::hits::Move::Shot});
+    } else {
+        combat::hits::Describe(record, {.attacker = combat::hits::Attacker::Item, .move = combat::hits::Move::Shot});
+    }
+}
+
+} // namespace
 
 void CSHOT::draw() {
     for (int shot = 0; shot < 12; shot++) {
@@ -59,8 +79,12 @@ void CSHOT::step() {
                 pos[shot][1] += vector[shot][1];
                 pos[shot][2] += vector[shot][2];
             } else {
-                NowColData->Set(pos[shot], damage[shot], 1, 3.0f, 0.0f, 2, 2, 0, 0);
+                const int record = NowColData->Set(pos[shot], damage[shot], 1, 3.0f, 0.0f, 2, 2, 0, 0);
                 NowColData->SetUserID(1, 0);
+                // Xiao's pebble: as the event that fired it says, or as hers.
+                const combat::hits::Hit *carried = combat::hits::Carried(this, shot);
+                combat::hits::Describe(record, carried != nullptr ? *carried
+                                                                  : combat::hits::Hit{.attacker = combat::hits::Attacker::Character, .who = 1, .move = combat::hits::Move::Shot});
                 s8              weapon_element = NowWeaponHave->best_elem;
                 CCollisionData *attr_col = NowColData;
                 attr_col->hit[attr_col->now_hit].flags = GetWeaponElementAttr(weapon_element);
@@ -172,6 +196,7 @@ void CSHOT_EFFECT::Step() {
 
                 if (hit != -1) {
                     NowColData->SetUserID(user_id[slot], user_sub_id[slot]);
+                    DescribeEffectHit(hit, combat::hits::Carried(this, slot), user_id[slot], user_id_2[slot]);
                     NowColData->hit[NowColData->now_hit].weapon_flags = weapon_status[slot];
                     NowColData->hit[NowColData->now_hit].vs_monster = vs_monster[slot];
                     NowColData->hit[NowColData->now_hit].monster_no = user_id_2[slot];
@@ -448,6 +473,7 @@ int CSHOT_EFFECT::Set(float *position, float *target, int owner, int sub_id, int
     damage[slot] = effect_data->damage;
     phase_delay[slot] = effect_data->life_time;
     active[slot] = 1;
+    combat::hits::Load(this, slot);
     user_id[slot] = owner;
     user_sub_id[slot] = sub_id;
     weapon_status[slot] = 1;
@@ -633,7 +659,8 @@ void CSHOT_MACHINGUN::Step() {
         }
 
         if (result == SHOT_COLLISION_MONSTER) {
-            NowColData->Set(pos, damage[slot], 2, 4.0f, 1.0f, 2, 2, 0, 0);
+            // Osmond's gun.
+            combat::hits::Describe(NowColData->Set(pos, damage[slot], 2, 4.0f, 1.0f, 2, 2, 0, 0), combat::hits::Hit{.attacker = combat::hits::Attacker::Character, .who = 5, .move = combat::hits::Move::Shot});
             int             weapon_element = NowWeaponHave->best_elem;
             CCollisionData *col = NowColData;
             col->hit[col->now_hit].flags = GetWeaponElementAttr(weapon_element);

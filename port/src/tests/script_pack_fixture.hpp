@@ -232,7 +232,7 @@ inline void FireEveryHookAndEvent(int species, const fishing::Species *fish) {
     script::PostPieceRemoved(0, 3, 10.0, 20.0, 0, false);
     script::PostElementChanged(0, 3, 0, 41, true);
     script::PostAtlaCollected(0, 1, 3);
-    script::PostPlayerHit(0, 0, -1, 0, 2, false, 12, 30);
+    script::PostPlayerHit(0, 0, -1, 0, 2, false, 12, 30, nullptr);
     script::PostRequestChanged(0, 4, true);
     script::PostShopPurchased("vanilla:gaffer", "vanilla:keeper/gaffer", game::ITEM_BREAD, 5, false);
     script::PostWeaponBuiltUp(game::ITEM_BREAD, game::ITEM_BREAD, 0, 0, 1);
@@ -241,7 +241,7 @@ inline void FireEveryHookAndEvent(int species, const fishing::Species *fish) {
     script::PostSaveLoaded(1, false, 1);
     script::PostNewGame();
     script::PostQuestStage("v1_scripted:quest", "next", "start", "start");
-    script::PostEnemyHit(1, species, 0, -1, 0, 5, 10, 20, false);
+    script::PostEnemyHit(1, species, 0, -1, 0, 5, 10, 20, false, nullptr);
     script::PostActiveChanged(0, 1, "player", "");
     script::PostChoiceMade("fixture", 1, false, "");
 }

@@ -328,6 +328,55 @@ TEST_F(HookRules, ARuleMatchesTheHitAndChangesTheDamage) {
     EXPECT_TRUE(Problems().empty());
 }
 
+// A rule by what made the hit (combat/hits.hpp): charged attacks harder; a move no hit is named is a rule that can't be used.
+TEST_F(HookRules, ARuleByMoveChangesThoseHitsAlone) {
+    Write("a", "hooks/a.charged.json", Rule("a:charged", {
+                                                             {"if",       {{"move", {"charged", "finisher"}}}},
+                                                             {"multiply", {{"damage", 1.5}}                }
+    }));
+    Write("a", "hooks/a.typo.json", Rule("a:typo", {
+                                                       {"if",  {{"move", "charge"}}},
+                                                       {"add", {{"damage", 100}}   }
+    }));
+    Load({"a"});
+    int        immune = 0;
+    const auto hit = [&](combat::hits::Move move) {
+        return combat::RunMonsterDamage({.character = 0, .weapon = -1, .element = -1, .species = 0, .hp = 100, .max_hp = 100, .move = move, .damage = 10.0f}, immune);
+    };
+    EXPECT_EQ(hit(combat::hits::Move::Charged), 15.0f);
+    EXPECT_EQ(hit(combat::hits::Move::Finisher), 15.0f);
+    EXPECT_EQ(hit(combat::hits::Move::Combo), 10.0f);
+    EXPECT_EQ(hit(combat::hits::Move::Unknown), 10.0f) << "an undescribed hit is none";
+    EXPECT_FALSE(Problems().empty()) << "the typo's rule is reported";
+}
+
+// A rule by a combo's step, and by a monster's attack: its action and point.
+TEST_F(HookRules, ARuleByStepOrByAMonstersAttack) {
+    Write("a", "hooks/a.third.json", Rule("a:third", {
+                                                         {"if",  {{"move", "combo"}, {"step", 3}}},
+                                                         {"add", {{"damage", 5}}                  }
+    }));
+    Write("a", "hooks/a.bite.json", Rule("a:bite", {
+                                                       {"hook", "vanilla:combat.player_damage"},
+                                                       {"if",   {{"action", 12}, {"point", "dcol0"}}},
+                                                       {"set",  {{"damage", 1}}                    }
+    }));
+    Load({"a"});
+    int        immune = 0;
+    const auto swing = [&](int step) {
+        return combat::RunMonsterDamage({.character = 0, .weapon = -1, .element = -1, .species = 0, .hp = 100, .max_hp = 100, .move = combat::hits::Move::Combo, .step = step, .damage = 10.0f}, immune);
+    };
+    EXPECT_EQ(swing(3), 15.0f);
+    EXPECT_EQ(swing(2), 10.0f);
+    const auto bitten = [](int action, const std::string &point) {
+        return combat::RunPlayerDamage({.character = 0, .hp = 50, .max_hp = 50, .move = combat::hits::Move::Attack, .action = action, .point = point, .damage = 9});
+    };
+    EXPECT_EQ(bitten(12, "dcol0"), 1);
+    EXPECT_EQ(bitten(12, "dcol1"), 9);
+    EXPECT_EQ(bitten(13, "dcol0"), 9);
+    EXPECT_TRUE(Problems().empty());
+}
+
 TEST_F(HookRules, SetThenMultiplyThenAddAndAConditionGates) {
     Write("a", "hooks/a.flat.json",
           Rule("a:flat", {

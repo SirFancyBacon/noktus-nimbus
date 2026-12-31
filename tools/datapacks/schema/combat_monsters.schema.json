@@ -110,6 +110,18 @@
                 "type": "number",
                 "minimum": -360,
                 "maximum": 360
+              },
+              "poise": {
+                "description": "Poise damage each of its hits deals (0 if left out; combat/hits.hpp).",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000
+              },
+              "stamina": {
+                "description": "Stamina damage each of its hits deals to a guard (0 if left out).",
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000
               }
             },
             "required": [

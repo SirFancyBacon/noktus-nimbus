@@ -34,6 +34,8 @@ struct Attack {
     int         flags = 0;
     int         kind = 0;
     float       angle = 0.0f; /**< Kind 3's throw, in degrees from its facing; 0 away from it. */
+    float       poise = 0.0f;   /**< Poise damage each hit deals (combat/hits.hpp). */
+    float       stamina = 0.0f; /**< Stamina damage each hit deals to a guard. */
 };
 
 /** A sphere it's hit on (or a capsule, `point` to `end`): always, or just after `after` to `to` (included) of its action. */

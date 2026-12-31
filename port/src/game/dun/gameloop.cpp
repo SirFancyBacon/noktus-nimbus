@@ -35,6 +35,7 @@
 #include "collisiondata.hpp"
 #include "combat/actions.hpp"
 #include "combat/hooks.hpp"
+#include "combat/hits.hpp"
 #include "combat/trace.hpp"
 #include "data/pack_models.hpp"
 #include "dataalloc.hpp"
@@ -3957,14 +3958,15 @@ void SpendQuickItem(int slot, int item_id) {
 }
 
 // Port: scripts hear a hit on the active character once its damage is taken (game.player.hit): the monster from its record.
-void TellPlayerHit(int kind, int owner, int monster_no, bool guarded, int damage) {
+void TellPlayerHit(int record, int kind, int owner, int monster_no, bool guarded, int damage) {
     if (!script::Listens(script::Event::PlayerHit)) {
         return;
     }
     const int                   chara = UserStatus->cur_chara;
     const combat::PlayerHitFrom from = combat::PlayerHitFromRecord(owner, monster_no);
     const int                   hp = combat::SettledHp(UserStatus->hp[chara], UserStatus->next_hp[chara], UserStatus->life_step[chara]);
-    script::PostPlayerHit(chara, from.slot, MonsterCombatSpecies(from.slot), static_cast<int>(from.source), kind, guarded, damage, hp);
+    script::PostPlayerHit(chara, from.slot, MonsterCombatSpecies(from.slot), static_cast<int>(from.source), kind, guarded, damage, hp,
+                          combat::hits::Find(record));
 }
 
 // Takes what vanilla:combat.player_damage's handlers left a guarded hit (none in retail) from the active character, and shows
@@ -4038,7 +4040,9 @@ int BtCheckDamageProc() {
 
         if (hit_no != -1) {
             if (combat::trace::On()) {
-                combat::trace::Say(std::format("player hit by record {} at ({:.9g} {:.9g} {:.9g})", hit_no, pos[0], pos[1], pos[2]));
+                const combat::hits::Hit *landed = combat::hits::Find(hit_no);
+                combat::trace::Say(std::format("player hit by record {} at ({:.9g} {:.9g} {:.9g}): {}", hit_no, pos[0], pos[1], pos[2],
+                                               landed != nullptr ? combat::hits::Name(*landed) : "a hit"));
             }
             taken = 1;
 
@@ -4184,6 +4188,8 @@ int BtCheckDamageProc() {
                 const int                   chara = UserStatus->cur_chara;
                 const bool                  guarded = combat::PlayerHitGuarded(hit->kind, BtActStatus.action_no, blown != 0);
                 const combat::PlayerHitFrom from = combat::PlayerHitFromRecord(owner, hit->monster_no);
+                const combat::hits::Hit     none;
+                const combat::hits::Hit    *described = combat::hits::Find(hit_no) != nullptr ? combat::hits::Find(hit_no) : &none;
                 const int                   left = combat::RunPlayerDamage({.character = chara,
                                                                             .hp = combat::SettledHp(UserStatus->hp[chara], UserStatus->next_hp[chara], UserStatus->life_step[chara]),
                                                                             .max_hp = UserStatus->max_hp[chara],
@@ -4197,6 +4203,9 @@ int BtCheckDamageProc() {
                                                                             .defense = guard,
                                                                             .incoming = damage,
                                                                             .roll = roll,
+                                                                            .move = described->move,
+                                                                            .action = described->action,
+                                                                            .point = described->point,
                                                                             .damage = guarded ? 0 : damage});
 
                 if (combat::trace::On()) {
@@ -4230,7 +4239,7 @@ int BtCheckDamageProc() {
                         // A blow's record is made afresh each frame of its attack, and a guard sets no recoil: chip is taken as
                         // seldom as the blocked sound plays.
                         TakeChipDamage(chip);
-                        TellPlayerHit(hit->kind, owner, hit->monster_no, true, std::max(chip, 0));
+                        TellPlayerHit(hit_no, hit->kind, owner, hit->monster_no, true, std::max(chip, 0));
                     }
                 } else {
                     SndSePlay(SE_CHARA_HURT, -1, 0);
@@ -4238,7 +4247,7 @@ int BtCheckDamageProc() {
                     BtActStatus.hud_shake_frames = 15;
                     setUnitAmbientAnime(160.0f, 1.0f, 255.0f, 0.0f, 0.0f);
                     UserStatus->AddNowLife(UserStatus->cur_chara, -damage, 10.0f);
-                    TellPlayerHit(hit->kind, owner, hit->monster_no, false, damage);
+                    TellPlayerHit(hit_no, hit->kind, owner, hit->monster_no, false, damage);
 
                     float number_pos[4] = {0.0f, 0.0f, 0.0f, 1.0f};
 
@@ -4306,7 +4315,7 @@ int BtCheckDamageProc() {
                         // A blow's record is made afresh each frame of its attack, and a guard sets no recoil: chip is taken as
                         // seldom as the blocked sound plays.
                         TakeChipDamage(chip);
-                        TellPlayerHit(hit->kind, owner, hit->monster_no, true, std::max(chip, 0));
+                        TellPlayerHit(hit_no, hit->kind, owner, hit->monster_no, true, std::max(chip, 0));
                     }
                 } else {
                     SndSePlay(SE_CHARA_HURT_HEAVY, -1, 0);
@@ -4314,7 +4323,7 @@ int BtCheckDamageProc() {
                     BtActStatus.hud_shake_frames = 25;
                     setUnitAmbientAnime(80.0f, 1.0f, 255.0f, 0.0f, 0.0f);
                     UserStatus->AddNowLife(UserStatus->cur_chara, -damage, 10.0f);
-                    TellPlayerHit(hit->kind, owner, hit->monster_no, false, damage);
+                    TellPlayerHit(hit_no, hit->kind, owner, hit->monster_no, false, damage);
 
                     if (hit->target_mask != 3) {
                         NowColData->active[hit_no] = 0;
@@ -4616,6 +4625,7 @@ void SpawnShot(sceVu0FVECTOR world, sceVu0FVECTOR vector, int damage) {
             shots->halted[i] = 0;
             shots->start_flag[i] = 0;
             shots->used[i] = 1;
+            combat::hits::Load(shots, i);
             break;
         }
     }

@@ -39,6 +39,8 @@ constexpr float       kMostDamageScale = 100.0f;
 constexpr std::size_t kMostEvents = 4096;
 constexpr int         kMostTicks = 3600;
 constexpr float       kMostPush = 100.0f;
+constexpr int         kMostStep = 99;
+constexpr double      kMostHitValue = 1000.0;
 
 std::array<std::vector<Event>, 6> g_events;
 std::array<std::vector<Event>, 6> g_aimed;
@@ -82,6 +84,27 @@ Knockback ParseKnockback(const Json &json, const std::string &where) {
         throw std::runtime_error(std::format("{}: knockback must be an object of speed and decay", where));
     }
     return Knockback{Within(json, "speed", 0.0, kMostPush, where), Within(json, "decay", 0.0, kMostPush, where)};
+}
+
+// What an attack's or a shot's hits are (combat/hits.hpp): its move where it isn't retail's, its step, its poise and stamina damage.
+void ParseHitValues(const Json &json, Event &event, const std::string &where, std::vector<std::string_view> &known) {
+    if (const auto move = json.find("move"); move != json.end()) {
+        static constexpr std::array<std::string_view, 5> kEventMoves = {"combo", "finisher", "charged", "special", "shot"};
+        if (!move->is_string() || !std::ranges::contains(kEventMoves, move->get<std::string>())) {
+            throw std::runtime_error(std::format("{}: move must be combo, finisher, charged, special or shot", where));
+        }
+        event.move = move->get<std::string>();
+    }
+    if (json.contains("step")) {
+        event.step = Whole(json, "step", 1, kMostStep, where);
+    }
+    if (json.contains("poise")) {
+        event.poise = Within(json, "poise", 0.0, kMostHitValue, where);
+    }
+    if (json.contains("stamina")) {
+        event.stamina = Within(json, "stamina", 0.0, kMostHitValue, where);
+    }
+    known.insert(known.end(), {"move", "step", "poise", "stamina"});
 }
 
 Event ParseEvent(const Json &json, std::size_t character, int action, const std::string &name, const std::string &where) {
@@ -166,6 +189,7 @@ Event ParseEvent(const Json &json, std::size_t character, int action, const std:
             event.knockback = ParseKnockback(*knockback, where);
         }
         known.insert(known.end(), {"points", "capsules", "radius", "damage", "attack", "knockback"});
+        ParseHitValues(json, event, where, known);
     } else if (type == "sound") {
         event.type = Event::Type::Sound;
         event.sound = Whole(json, "sound", 0, 65535, where);
@@ -203,6 +227,7 @@ Event ParseEvent(const Json &json, std::size_t character, int action, const std:
             event.damage = Within(json, "damage", 0.0, kMostDamageScale, where);
         }
         known.insert(known.end(), {"shot", "damage"});
+        ParseHitValues(json, event, where, known);
         if (shot == "pebble" || shot == "shockwave") {
             event.shot = shot == "pebble" ? Shot::Pebble : Shot::Shockwave;
             event.points.push_back(Point(json.contains("point") ? json.at("point") : Json(), where));

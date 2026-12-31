@@ -36,6 +36,8 @@ hooks::Declaration MonsterDamageDeclared() {
                   {.name = "species", .type = "species"},
                   {.name = "hp", .type = "number"},
                   {.name = "max_hp", .type = "number"},
+                  {.name = "move", .type = "move"},
+                  {.name = "step", .type = "move_step"},
                   {.name = "damage", .type = "number"}},
         .output = {{.name = "damage", .type = "number"}},
         .summary = "What a hit on a monster does, after the game's formula and before it's rounded up and taken from its HP.",
@@ -81,6 +83,20 @@ hooks::FieldAccess<Context> WeaponField(int Context::*member) {
     return access;
 }
 
+// The move that made a hit (combat/hits.hpp): its name, "none" where undescribed.
+template <class Context>
+hooks::FieldAccess<Context> MoveField(hits::Move Context::*member) {
+    hooks::FieldAccess<Context> access{
+        .field = {.name = "move", .type = "move"}
+    };
+    access.text = [member](const Context &context) {
+        const std::string_view name = hits::MoveName(context.*member);
+        return std::string(name.empty() ? "none" : name);
+    };
+    access.fits = [](const std::string &value) { return value == "none" || hits::MoveNamed(value) ? hooks::Fit::Fits : hooks::Fit::Wrong; };
+    return access;
+}
+
 template <class Context>
 hooks::FieldAccess<Context> SpeciesField(int Context::*member) {
     hooks::FieldAccess<Context> access{
@@ -110,6 +126,8 @@ std::vector<hooks::FieldAccess<MonsterDamage>> MonsterDamageFields() {
         SpeciesField(&MonsterDamage::species),
         hooks::NumberField("hp", &MonsterDamage::hp),
         hooks::NumberField("max_hp", &MonsterDamage::max_hp),
+        MoveField(&MonsterDamage::move),
+        hooks::WholeNumberField("step", "move_step", &MonsterDamage::step, 0, 99),
         {.field = {.name = "damage", .type = "number"},
                                   .number = [](const MonsterDamage &hit) { return static_cast<double>(hit.damage); },
                                   .set = [](MonsterDamage &hit, double value) {
@@ -292,6 +310,9 @@ hooks::Declaration PlayerDamageDeclared() {
                   {.name = "defense", .type = "number"},
                   {.name = "incoming", .type = "number"},
                   {.name = "roll", .type = "number"},
+                  {.name = "move", .type = "move"},
+                  {.name = "action", .type = "monster_action"},
+                  {.name = "point", .type = "point"},
                   {.name = "damage", .type = "number"}},
         .output = {{.name = "damage", .type = "number"}},
         .summary = "What a hit on the active character does, after the game's formula and the landing's roll, before it's taken from "
@@ -326,6 +347,12 @@ std::vector<hooks::FieldAccess<PlayerDamage>> PlayerDamageFields() {
         WordField<PlayerDamage>("guard", "guard", kGuards, [](const PlayerDamage &hit) { return static_cast<std::size_t>(hit.guarded ? 1 : 0); });
     hooks::FieldAccess<PlayerDamage> formula = WordField<PlayerDamage>("formula", "damage_formula", kDamageFormulas,
                                                                        [](const PlayerDamage &hit) { return static_cast<std::size_t>(hit.halves ? 1 : 0); });
+    // A frame's name, any: a model's points are its own.
+    hooks::FieldAccess<PlayerDamage> point{
+        .field = {.name = "point", .type = "point"}
+    };
+    point.text = [](const PlayerDamage &hit) { return hit.point.empty() ? std::string("none") : hit.point; };
+    point.fits = [](const std::string &) { return hooks::Fit::Fits; };
     hooks::FieldAccess<PlayerDamage> damage = hooks::NumberField("damage", &PlayerDamage::damage);
     damage.set = [](PlayerDamage &hit, double value) {
         hit.damage = static_cast<int>(std::lround(std::clamp(value, 0.0, static_cast<double>(kMostPlayerDamage))));
@@ -343,6 +370,9 @@ std::vector<hooks::FieldAccess<PlayerDamage>> PlayerDamageFields() {
             hooks::NumberField("defense", &PlayerDamage::defense),
             hooks::NumberField("incoming", &PlayerDamage::incoming),
             hooks::NumberField("roll", &PlayerDamage::roll),
+            MoveField(&PlayerDamage::move),
+            hooks::WholeNumberField("action", "monster_action", &PlayerDamage::action, -1, 255),
+            std::move(point),
             std::move(damage)};
 }
 

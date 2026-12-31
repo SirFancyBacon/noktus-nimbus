@@ -17,6 +17,7 @@
 #include "collisiondata.hpp"
 #include "combat/trace.hpp"
 #include "dun/gameloop.hpp"
+#include "combat/hits.hpp"
 #include "frame.hpp"
 #include "framevu1.hpp"
 #include "itemdata.hpp"
@@ -58,7 +59,7 @@ CFrame *Point(CFrame *frame, const std::string &name, combat::Character characte
     return found;
 }
 
-void Attack(const combat::Event &event, combat::Character character, int &damage) {
+void Attack(const combat::Event &event, combat::Character character, bool aimed, int &damage) {
     if (event.damage != 1.0f) {
         // As retail's float product; held below an int's top, however many scales a pack's events chain in a tick.
         damage = static_cast<int>(std::min(static_cast<float>(damage) * event.damage, 2147483520.0f));
@@ -73,8 +74,10 @@ void Attack(const combat::Event &event, combat::Character character, int &damage
         sceVu0FVECTOR hit_pos;
         sceVu0FVECTOR origin = {};
         frame->GetWorldPosition(hit_pos, origin);
-        NowColData->Set(hit_pos, damage, 1, event.radius, 0.0f, 2, 2, 0, 0);
+        // Described where made: a record the game couldn't make (-1) isn't, though retail's tagging carries on, as it did.
+        const int hit = NowColData->Set(hit_pos, damage, 1, event.radius, 0.0f, 2, 2, 0, 0);
         basic_damage(event.attack, static_cast<int>(character));
+        combat::hits::Describe(hit, combat::hits::FromEvent(character, aimed, event, point));
         if (event.knockback) {
             NowColData->SetKickBack(chara_pos, event.knockback->speed, event.knockback->decay, 2);
         }
@@ -103,6 +106,7 @@ void Attack(const combat::Event &event, combat::Character character, int &damage
             NowColData->SetEnd(hit, end_pos);
         }
         basic_damage(event.attack, static_cast<int>(character));
+        combat::hits::Describe(hit, combat::hits::FromEvent(character, aimed, event, first));
         if (event.knockback) {
             NowColData->SetKickBack(chara_pos, event.knockback->speed, event.knockback->decay, 2);
         }
@@ -224,7 +228,7 @@ void PlayActionEvents(combat::Character character, CCharacter &chara, bool aimed
         }
         switch (event->type) {
             case combat::Event::Type::Attack:
-                Attack(*event, character, damage);
+                Attack(*event, character, aimed, damage);
                 break;
             case combat::Event::Type::Sound:
                 SndSePlay(event->sound, -1, 0);
@@ -248,6 +252,8 @@ void PlayActionEvents(combat::Character character, CCharacter &chara, bool aimed
                 SwordDmgCheck1(event->wear, 0);
                 break;
             case combat::Event::Type::Shot:
+                // The shot carries the event's description to the records it makes as it flies.
+                combat::hits::BeginFiring(combat::hits::FromEvent(character, aimed, *event, event->points.empty() ? std::string_view() : event->points.front()));
                 switch (event->shot) {
                     case combat::Shot::Pebble:
                         Pebble(*event, character, aimed, damage);
@@ -259,6 +265,7 @@ void PlayActionEvents(combat::Character character, CCharacter &chara, bool aimed
                         Shockwave(*event, character, damage);
                         break;
                 }
+                combat::hits::EndFiring();
                 break;
             case combat::Event::Type::EndChargeGlow:
                 if (ruby_effect_id != -1) {

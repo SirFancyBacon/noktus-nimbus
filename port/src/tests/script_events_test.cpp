@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "combat/hits.hpp"
 #include "combat/hooks.hpp"
 #include "dialog/hooks.hpp"
 #include "dungeon/hooks.hpp"
@@ -280,7 +281,7 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
         show("game.georama.piece_removed", {"town", "part", "x", "z", "rotation", "moved"})
         show("game.georama.element_changed", {"town", "part", "slot", "element", "enabled"})
         show("game.georama.atla_collected", {"town", "dungeon", "floor", "kind", "part", "element"})
-        show("game.player.hit", {"character", "slot", "species", "source", "hit_kind", "guard", "damage", "hp"})
+        show("game.player.hit", {"character", "slot", "species", "source", "hit_kind", "guard", "damage", "hp", "move", "action", "point", "poise", "stamina"})
         show("game.georama.request_changed", {"town", "part", "met"})
         show("game.shop.purchased", {"shop", "keeper", "item", "price", "how"})
         show("game.weapon.built_up", {"weapon", "previous", "previous_level", "character", "slot"})
@@ -289,7 +290,7 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
         show("game.session.new_game", {"frame"})
         show("game.quest.stage_changed", {"id", "stage", "previous"})
         show("quests.started", {"id", "stage", "previous"})
-        show("game.enemy_hit", {"slot", "species", "character", "weapon", "element", "damage", "hp", "max_hp", "critical"})
+        show("game.enemy_hit", {"slot", "species", "character", "weapon", "element", "damage", "hp", "max_hp", "critical", "move", "step", "action", "point", "poise"})
         show("game.party.active_changed", {"previous", "active", "source", "pack"})
     )";
     platform::datapacks::Load(dir / "data", {});
@@ -357,7 +358,9 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
     script::PostElementChanged(5, 3, 2, 44, false);
     script::PostAtlaCollected(1, 4, 0x2A);
     script::PostAtlaCollected(0, 2, 9);
-    script::PostPlayerHit(1, 3, -1, 1, 3, true, 2, 45);
+    // A hit's description, a monster's attack keyed by its action and point; none, an undescribed hit.
+    const combat::hits::Hit bite{.attacker = combat::hits::Attacker::Monster, .who = 3, .move = combat::hits::Move::Attack, .action = 12, .point = "dcol0", .poise = 20.0f, .stamina = 25.5f};
+    script::PostPlayerHit(1, 3, -1, 1, 3, true, 2, 45, &bite);
     // A request is told as it turns, not as a load or another town brings it.
     {
         int requests[24] = {};
@@ -389,7 +392,8 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
     script::PostQuestStage("test:hunt", "hunting", "start", "start");
     script::PostQuestStage("test:hunt", "done", "hunting", "start");
     script::PostQuestStage("test:hunt", "done", "done", "start");
-    script::PostEnemyHit(3, -1, 4, -1, 2, 25, -5, 60, true);
+    const combat::hits::Hit finisher{.attacker = combat::hits::Attacker::Character, .who = 4, .move = combat::hits::Move::Finisher, .step = 3, .action = 39, .point = "dcol1", .poise = 40.0f};
+    script::PostEnemyHit(3, -1, 4, -1, 2, 25, -5, 60, true, &finisher);
     dungeon::SwitchMade(0, 2, false);
     dungeon::SwitchMade(2, 1, true);
     dungeon::SwitchMade(1, 1, false);
@@ -444,7 +448,7 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
                            "game.georama.element_changed vanilla:dark_heaven_castle 3 2 44 false",
                            "game.georama.atla_collected vanilla:matataki vanilla:wise_owl_forest 4 element -1 2",
                            "game.georama.atla_collected vanilla:norune vanilla:divine_beast_cave 2 part 9 -1",
-                           "game.player.hit xiao 3 none shot flinch guarded 2 45",
+                           "game.player.hit xiao 3 none shot flinch guarded 2 45 attack 12 dcol0 20 25.5",
                            "game.georama.request_changed vanilla:matataki 3 true",
                            "game.georama.request_changed vanilla:norune 5 false",
                            "game.shop.purchased vanilla:gaffer vanilla:keeper/gaffer none 30 single",
@@ -458,7 +462,7 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
                            "game.quest.stage_changed test:hunt hunting start",
                            "quests.started test:hunt hunting start",
                            "game.quest.stage_changed test:hunt done hunting",
-                           "game.enemy_hit 3 none ungaga none thunder 25 0 60 true",
+                           "game.enemy_hit 3 none ungaga none thunder 25 0 60 true finisher 3 39 dcol1 40",
                            "game.party.active_changed toan goro player none",
                            "game.party.active_changed goro xiao knocked_out none",
                            "game.party.active_changed xiao osmond script watch",
@@ -606,7 +610,7 @@ TEST(ScriptGameEvents, EveryPayloadIsItsDeclaration) {
     script::PostSaveLoaded(1, false, 1);
     script::PostNewGame();
     script::PostQuestStage("test:q", "next", "start", "start");
-    script::PostEnemyHit(1, -1, 0, -1, 0, 5, 10, 20, false);
+    script::PostEnemyHit(1, -1, 0, -1, 0, 5, 10, 20, false, nullptr);
     script::PostActiveChanged(0, 1, "player", "");
     script::PostChoiceMade("road", 2, false, "pack");
     script::PostSaveWritten(0, true, 1);
@@ -644,7 +648,7 @@ TEST(ScriptGameEvents, EveryPayloadIsItsDeclaration) {
     script::PostPieceRemoved(0, 3, 10.0, 20.0, 0, false);
     script::PostElementChanged(0, 3, 0, 41, true);
     script::PostAtlaCollected(0, 1, 3);
-    script::PostPlayerHit(0, 0, -1, 0, 2, false, 12, 30);
+    script::PostPlayerHit(0, 0, -1, 0, 2, false, 12, 30, nullptr);
     script::PostRequestChanged(0, 4, true);
     script::PostShopPurchased("vanilla:gaffer", "vanilla:keeper/gaffer", game::ITEM_BREAD, 5, false);
     script::PostWeaponBuiltUp(game::ITEM_BREAD, game::ITEM_BREAD, 0, 0, 1);

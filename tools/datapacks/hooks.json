@@ -9,7 +9,9 @@
         "element": "element",
         "hp": "number",
         "max_hp": "number",
+        "move": "move",
         "species": "species",
+        "step": "move_step",
         "weapon": "item"
       },
       "kind": "value",
@@ -41,6 +43,14 @@
         },
         {
           "name": "max_hp",
+          "type": "number"
+        },
+        {
+          "name": "move",
+          "type": "string"
+        },
+        {
+          "name": "step",
           "type": "number"
         },
         {
@@ -125,6 +135,7 @@
       "cancellable": false,
       "id": "vanilla:combat.player_damage",
       "input": {
+        "action": "monster_action",
         "attack": "number",
         "character": "party_character",
         "damage": "number",
@@ -135,6 +146,8 @@
         "hp": "number",
         "incoming": "number",
         "max_hp": "number",
+        "move": "move",
+        "point": "point",
         "roll": "number",
         "slot": "number",
         "source": "player_hit_source",
@@ -198,6 +211,18 @@
         {
           "name": "roll",
           "type": "number"
+        },
+        {
+          "name": "move",
+          "type": "string"
+        },
+        {
+          "name": "action",
+          "type": "number"
+        },
+        {
+          "name": "point",
+          "type": "string"
         },
         {
           "name": "damage",

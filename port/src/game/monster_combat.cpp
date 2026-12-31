@@ -24,6 +24,7 @@
 
 #include "action_events.hpp"
 #include "character.hpp"
+#include "combat/hits.hpp"
 #include "combat/monsters.hpp"
 #include "combat/trace.hpp"
 #include "enemies/species.hpp"
@@ -54,6 +55,15 @@ struct Ends {
 };
 std::array<Ends, 16> g_attack_ends, g_body_ends;
 
+// What a document's attack gives the slot it fills (combat/hits.hpp): its action, poise and stamina; dropped as each monster starts and
+// as it's released, as the ends are. A slot its script filled has none.
+struct AttackFrom {
+    int   action = -1;
+    float poise = 0.0f;
+    float stamina = 0.0f;
+};
+std::array<std::array<AttackFrom, 16>, 16> g_attack_from{};
+
 bool Checking() {
     static const bool on = [] {
         const char *value = std::getenv("DC_MONSTER_COMBAT_CHECK");
@@ -69,6 +79,8 @@ struct Placed {
         CFrame *capsule_end; // none for a sphere
         float   radius, start, end, angle;
         int     damage, flags, kind;
+        int     action;
+        float   poise, stamina;
     };
     struct Body {
         CFrame            *frame;
@@ -137,7 +149,7 @@ Placed Place(const monsters::Species &species, CCharacter &chara, int entry) {
             const auto start = Start(chara, attack.action, entry);
             if (found && start) {
                 out.attacks.push_back({frame, capsule_end, attack.radius, combat::Placed(*start, attack.after), combat::Placed(*start, attack.until),
-                                       attack.angle, attack.damage, attack.flags, attack.kind});
+                                       attack.angle, attack.damage, attack.flags, attack.kind, attack.action, attack.poise, attack.stamina});
             }
         }
     }
@@ -171,6 +183,28 @@ Placed Place(const monsters::Species &species, CCharacter &chara, int entry) {
         }
     }
     return out;
+}
+
+// The action of the model's key table a window lies in: the narrowest holding it, the first of those; else the last starting at or before
+// it (as the export places a script's windows); -1 for a model without a table.
+int WindowAction(const CCharacter &chara, float start, float end) {
+    const MOTION_INFO *keys = chara.motion_type.motion_info;
+    if (keys == nullptr) {
+        return -1;
+    }
+    int best = -1;
+    int width = 0;
+    int latest = -1;
+    for (int i = 0; i < 256 && !(keys[i].start == -1 && keys[i].end == -1); i++) {
+        if (static_cast<float>(keys[i].start) <= start && end <= static_cast<float>(keys[i].end) && (best < 0 || keys[i].end - keys[i].start < width)) {
+            best = i;
+            width = keys[i].end - keys[i].start;
+        }
+        if (static_cast<float>(keys[i].start) <= start && (latest < 0 || keys[i].start > keys[latest].start)) {
+            latest = i;
+        }
+    }
+    return best >= 0 ? best : latest;
 }
 
 // The slots in use of each list, as bits: to tell the slots a monster's start fills from those an earlier monster of its index left.
@@ -212,6 +246,7 @@ void Install(CMonstorUnit &unit, int m, const std::array<bool, 4> &replaced, con
             state.kind[i] = attack.kind;
             state.angle[i] = attack.angle;
             state.last_slot = static_cast<s32>(i);
+            g_attack_from[static_cast<std::size_t>(m)][i] = {attack.action, attack.poise, attack.stamina};
         }
     }
     if (replaced[1]) {
@@ -402,6 +437,7 @@ void MonsterCombatBeforeSetup(CMonstorUnit &unit, int monster, int slot) {
     g_replaced[index] = {};
     g_attack_ends[index] = {};
     g_body_ends[index] = {};
+    g_attack_from[index] = {};
     const monsters::Species *species = monsters::Find(entry);
     if (species == nullptr) {
         return;
@@ -486,7 +522,45 @@ void MonsterCombatReleased(int monster) {
     if (monster >= 0 && monster < 16) {
         g_attack_ends[static_cast<std::size_t>(monster)] = {};
         g_body_ends[static_cast<std::size_t>(monster)] = {};
+        g_attack_from[static_cast<std::size_t>(monster)] = {};
     }
+}
+
+void MonsterCombatDescribeAttack(CMonstorUnit &unit, int monster, int sphere, int record) {
+    if (monster < 0 || monster >= 16 || sphere < 0 || sphere >= 16 || record < 0) {
+        return;
+    }
+    const MONSTOR_EFFECT_STATE2 &state = unit.effect2[monster];
+    const AttackFrom            &from = g_attack_from[static_cast<std::size_t>(monster)][static_cast<std::size_t>(sphere)];
+    std::string                  point;
+    if (const CFrame *frame = state.frame[sphere]; frame != nullptr) {
+        // The frame's name without the flags after its "__".
+        const std::string_view name(frame->name, strnlen(frame->name, sizeof(frame->name)));
+        point = std::string(name.substr(0, name.find("__")));
+    }
+    int action = from.action;
+    if (action < 0) {
+        action = WindowAction(unit.chara[monster][0], state.motion_start[sphere], state.motion_end[sphere]);
+    }
+    combat::hits::Describe(record, {.attacker = combat::hits::Attacker::Monster,
+                                    .who = monster,
+                                    .move = combat::hits::Move::Attack,
+                                    .action = action,
+                                    .species = g_entry[static_cast<std::size_t>(monster)],
+                                    .sphere = sphere,
+                                    .point = std::move(point),
+                                    .poise = from.poise,
+                                    .stamina = from.stamina});
+}
+
+void MonsterCombatDescribeShot(int monster, int record) {
+    if (monster < 0 || monster >= 16) {
+        return;
+    }
+    combat::hits::Describe(record, {.attacker = combat::hits::Attacker::Monster,
+                                    .who = monster,
+                                    .move = combat::hits::Move::Shot,
+                                    .species = g_entry[static_cast<std::size_t>(monster)]});
 }
 
 bool MonsterCombatReplaced(int monster, MonsterList list) {

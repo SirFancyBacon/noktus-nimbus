@@ -55,6 +55,7 @@ from then on: it shows the last run's, so start the game again after changing a 
 | Animations: a model's actions edited in its export | docs/STANDARD_MOTIONS.md, section 6 |
 | Characters' attacks: the frames their hits are live, the spheres' size, their shots, sounds, trails, lunges, shakes and wear | docs/COMBAT_ACTIONS.md |
 | Monsters' spheres: what they hit with, are hit on, block with (an export of the game's own to start from) | docs/COMBAT_ACTIONS.md, "Monsters" |
+| What made each hit (its move and step, a monster's attack by its action and point), the poise and stamina damage attacks deal | docs/COMBAT_FRAMEWORK.md, "Hits" |
 | Sound and music: the game's sounds by path, recordings in place of its music | docs/AUDIO_FRAMEWORK.md; docs/SOUNDTRACK.md, "From packs" |
 | Text in every language, the game's messages | docs/LOCALIZATION.md |
 

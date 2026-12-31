@@ -10,6 +10,7 @@
 
 #include "camerafollow.hpp"
 #include "combat/shapes.hpp"
+#include "combat/hits.hpp"
 #include "combat/trace.hpp"
 #include "debugfont.hpp"
 #include "dngmessageman.hpp"
@@ -713,6 +714,8 @@ int CCollisionData::Set(float *position, int damage, int life, float radius, flo
         record.phase = record.ready_phase = 0;
         sceVu0CopyVector(record.end, position);
         record.capsule = 0;
+        // A reused slot's old description would name the wrong move.
+        combat::hits::Reset(i);
         now_hit = i;
         return i;
     }

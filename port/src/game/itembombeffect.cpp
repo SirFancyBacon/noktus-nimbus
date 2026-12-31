@@ -8,6 +8,7 @@
 #include "btitem.hpp"
 #include "camera.hpp"
 #include "collisiondata.hpp"
+#include "combat/hits.hpp"
 #include "dun/gameloop.hpp"
 #include "item/hooks.hpp"
 #include "item/host.hpp"
@@ -167,6 +168,7 @@ int SetBombEffect(float *position, int owner, int damage, float scale) {
             CCollisionData *collision = NowColData;
             collision->hit[collision->now_hit].phase = 10;
             collision->hit[collision->now_hit].ready_phase = 10;
+            combat::hits::Describe(collision_slot, {.attacker = combat::hits::Attacker::Bomb, .move = combat::hits::Move::Blast});
         }
 
         if (scale > 1.0f) {

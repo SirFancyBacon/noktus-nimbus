@@ -59,6 +59,12 @@ struct Event {
     float                    damage = 1.0f; /**< An attack's: what damage is multiplied by from then on in the tick; a shot's: its own. */
     int                      attack = 0;    /**< The hit's attack number (0 a swing, 1 a charge's run, 2 a charge, 3 a special). */
     std::optional<Knockback> knockback;
+    // What an attack's or a shot's hits are (combat/hits.hpp): its move's name, where it isn't retail's for the action ("combo",
+    // "finisher", "charged", "special", "shot"), and its step; the poise and stamina damage each hit deals.
+    std::string        move;
+    std::optional<int> step;
+    float              poise = 0.0f;
+    float              stamina = 0.0f;
 
     // A sound.
     int sound = 0;

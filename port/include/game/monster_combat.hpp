@@ -57,6 +57,16 @@ const float *MonsterCombatAttackEnd(int monster, int slot);
 bool MonsterCombatReplaced(int monster, MonsterList list);
 
 /**
+ * Describes hit record `record`, just made by monster `monster`'s attack sphere `sphere` (combat/hits.hpp): its species, the action the
+ * sphere is live in (the document's, or the narrowest of the model's key table holding its window), the point it rides on, and the poise
+ * and stamina a document's attack gives it.
+ */
+void MonsterCombatDescribeAttack(CMonstorUnit &unit, int monster, int sphere, int record);
+
+/** Describes hit record `record`, made by a shot monster `monster` fired. */
+void MonsterCombatDescribeShot(int monster, int record);
+
+/**
  * Writes every species' spheres as its script sets them as it starts, from the data's scripts and key tables, as a monsters' document
  * (darkcloud --export-monster-combat FILE): a pack's starting point. False where it can't be written.
  */

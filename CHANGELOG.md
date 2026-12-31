@@ -10,6 +10,9 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Added
 
+- Mods: every hit knows what made it: the move (combo, finisher, charged, shot, a monster's attack by its action and point...), its step,
+  and the poise and stamina damage an action's or a monster's attack gives it. Hit events and the damage hooks carry it, so a rule can make
+  charged attacks hit harder. docs/COMBAT_FRAMEWORK.md.
 - Mods: each monster's stats as a document packs can patch (gameplay/enemies/species.json): life, defence, hardness, experience,
   money, stolen and rare items, family, damage taken by element and by character, and knockback. docs/ENEMIES.md.
 - Mods: `game.dungeon.door_opened` and `game.dungeon.door_locked`, a locked room door opened with its key or tried and left shut.
