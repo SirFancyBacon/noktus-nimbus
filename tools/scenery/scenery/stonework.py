@@ -173,7 +173,7 @@ WORN_RINGS = ((0.0, -0.45), (0.012, 0.12), (0.05, 0.4), (0.12, 0.64), (0.25, 0.8
 
 
 def stones(a, cells, place, faces, proud=(0.45, 0.95), seed=0, grime=None, cuts=(0.1, 0.16), chips=(2, 5), tones=None, light=0.11, warm=0.025,
-           rings=STONE_RINGS, rough=1.0, weather=0.0, stains=1.0):
+           rings=STONE_RINGS, rough=1.0, weather=0.0, stains=1.0, uneven=0.0):
     """The stones (or bricks) of a sheet's cells, modelled into the detailed source: each with its corners broken (`cuts`), rising
     from under the mortar to a face `proud` of the wall (each its own height, tilt and chipped flats, `chips` of them), toned by
     itself (lighter or darker by `light`, warmer or greyer by `warm`; or one of `tones`, (share, colour factor) each, for a wall
@@ -182,7 +182,10 @@ def stones(a, cells, place, faces, proud=(0.45, 0.95), seed=0, grime=None, cuts=
     a stone's profile from its edge in ((share of the way in, share of its height) each), `rough` how strongly its face is pitted,
     and `weather` how much the wall has weathered: dirt lying in the pits and chips, and broad dark stains
     wandering over the wall whatever stone they cross (`stains` their share: less on a sheet that repeats, where a stain coming
-    round again would show it)."""
+    round again would show it). `uneven` (0 to 1) is how unlike each other the stones have worn, an old wall's: some sunk back
+    nearly to the mortar and some left standing proud, tilted more, a wider or narrower joint round each, corners broken off
+    further, shoulders worn rounder or left sharper."""
+    wear = np.random.default_rng(a.seed * 977 + seed * 13 + 5)                      # its own numbers, so a wall without it is as it was
     rng = np.random.default_rng(a.seed * 211 + seed)
     coarse, fine = kit.waves(a.seed * 31 + seed + 1), kit.waves(a.seed * 31 + seed + 2, count=7)
     stain, streak = kit.waves(a.seed * 31 + seed + 3), kit.waves(a.seed * 31 + seed + 4, count=7)
@@ -191,11 +194,20 @@ def stones(a, cells, place, faces, proud=(0.45, 0.95), seed=0, grime=None, cuts=
     for polygon in cells:
         which = int(rng.integers(len(faces)))
         shape, tile = shapes[which], faces[which].tile
-        outline = _finer(_rounded(polygon, cuts), 0.55)
+        own_cuts = tuple(c * wear.uniform(1.0, 1.0 + 1.6 * uneven) for c in cuts) if uneven else cuts
+        outline = _finer(_rounded(polygon, own_cuts), 0.55)
         middle = outline.mean(0)
+        if uneven:                      # a wider joint round some: the stone drawn in a little toward its middle
+            outline = middle + (outline - middle) * (1.0 - wear.uniform(0.0, 0.07 * uneven))
         size = np.sqrt(_area(outline))
         high = rng.uniform(*proud) * min(1.0, 0.55 + size / 6.0)                 # a small stone stands less proud
         tilt = rng.normal(0.0, 0.05, 2)
+        shoulder = 1.0
+        if uneven:
+            high *= float(np.clip(1.0 + 0.55 * uneven * wear.normal(), 0.4, 2.0)) * (0.4 if wear.random() < 0.14 * uneven else 1.0)
+            high = min(high, 1.3 * proud[1])           # within what a bake's rays reach: a face past them bakes black
+            tilt = tilt * (1.0 + 2.2 * uneven * wear.random())
+            shoulder = wear.uniform(1.0 - 0.3 * uneven, 1.0 + 0.9 * uneven)
         flats = [(rng.normal(size=2), rng.uniform(0.0, 0.45) * size, rng.uniform(0.12, 0.4)) for _ in range(rng.integers(*chips))]
         own = rng.normal(0.0, 1.0, 3)
         colour = float(np.clip(1.0 + light * own[0], 0.6, 1.35)) * np.array([1.0 + warm * own[1], 1.0, 1.0 - 1.8 * warm * own[1] - 0.8 * warm * abs(own[2])])
@@ -217,6 +229,7 @@ def stones(a, cells, place, faces, proud=(0.45, 0.95), seed=0, grime=None, cuts=
         index.append([len(vertices)] * count), vertices.append(middle), tone.append(1.0)
         flat = np.array(vertices)
         rise = np.array(tone)
+        rise = np.where(rise > 0, np.abs(rise) ** shoulder, rise)
         off = flat - middle
         lift = high * rise + (off @ tilt) * np.clip(rise, 0, 1)
         whole = lift.copy()                                                       # as it stands before anything is cut from it

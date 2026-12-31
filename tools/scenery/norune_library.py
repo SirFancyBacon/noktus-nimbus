@@ -58,19 +58,23 @@ def wall(name, seed, lay):
     return a, [mortar, *rocks]
 
 
+# An old wall's stones, by colour: a few gone dark and grey with damp and soot, a few bleached, the rest the stone's own.
+OLD_TONES = ((0.13, (0.72, 0.74, 0.78)), (0.09, (1.12, 1.1, 1.05)), (0.78, (1.0, 1.0, 1.0)))
+
+
 def rubble(seed):
     """The house walls: flat rubble in rough courses, weathered, as Toan's tower's. Each stone's own dirt is the sheet's; of the
     broad stains only a little, for one that came round with every repeat would show the repeat: a building lays its own over
     the sheet (its vertices' colour)."""
     cells = rubble_cells(SIDE, SIDE, 4.6, 1.8, 0.1, seed * 7 + 4, large=0.12, wrap_up=True)
-    return lambda a, place, rocks: stones(a, cells, place, rocks, proud=(0.5, 1.05), seed=1, light=0.15, rings=WORN_RINGS, rough=2.0, weather=0.55, stains=0.3,
-                                          chips=(3, 7))
+    return lambda a, place, rocks: stones(a, cells, place, rocks, proud=(0.5, 1.15), seed=1, light=0.2, rings=WORN_RINGS, rough=2.3, weather=0.7, stains=0.3,
+                                          chips=(3, 8), uneven=1.0, tones=OLD_TONES)
 
 
 def blocks(seed):
     """Courses of larger dressed blocks, four units high: a wall's plinth is one course of it."""
     cells = brick_cells(SIDE, SIDE, 6.5, 4.0, 0.25, seed * 7 + 5)
-    return lambda a, place, rocks: stones(a, cells, place, rocks, proud=(0.25, 0.5), seed=2, cuts=(0.05, 0.12), weather=0.4, stains=0.3)
+    return lambda a, place, rocks: stones(a, cells, place, rocks, proud=(0.25, 0.55), seed=2, cuts=(0.05, 0.12), weather=0.55, stains=0.3, uneven=0.6, tones=OLD_TONES)
 
 
 # The materials that are a surface as it repeats: the town's timber, thatch and forged iron. A building's darker or greyer kind of
@@ -100,7 +104,7 @@ def main():
         asset, surfaces = describe()
         high, low, _ = kit.build(asset)
         print(f'{name}: built by {time.time() - started:.0f} s', flush=True)
-        kit.bake(asset, high, low, surfaces, size, out, samples=6, occlusion_samples=64, cage=1.6, reach=3.2)
+        kit.bake(asset, high, low, surfaces, size, out, samples=6, occlusion_samples=64, cage=2.8, reach=5.6)       # past the proudest stone: a face the rays start under bakes black
         print(f'{name}: written to {out} by {time.time() - started:.0f} s', flush=True)
 
 

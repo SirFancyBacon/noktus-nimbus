@@ -87,14 +87,20 @@ sheet runs unbroken over their edge and their colour is even.
 | File | What |
 |---|---|
 | `scenery/kit.py` | The surfaces (`wood`, `iron`, `photo` for any photographed surface, `plain` for a flat colour), the parts' shapes, and the stages in Blender: `build`, `tidy`, `unwrap`, `bake`, `split_frames`, `check`, `write`. |
-| `scenery/groundworks.py` | What stands on the ground round a building: `stone_steps` (treads between two cheek blocks, a ramp at the furthest level), `pole_fence`, `board_leaf` (a gate's leaf, a fence's panel). |
+| `scenery/groundworks.py` | What stands on the ground round a building: `norune_plot` (the plot every Norune house stands on: mound, steps, fence, gate), `stone_steps` (treads between two cheek blocks, a ramp at the furthest level), `pole_fence`, `board_leaf` (a gate's leaf, a fence's panel). |
 | `scenery/stonework.py` | Masonry modelled stone by stone for the detailed source: a sheet parted into rubble stones (`rubble_cells`) or bricks in running bond (`brick_cells`), cut round openings (`stop_at`), laid round a wall and its corners (`wall_place`), each stone or brick a shape and a tone of its own on one of several rock faces (`stones`). |
 | `scenery/heal.py` | Marks taken out of a photographed grain (a nick, a scar, a knot), so a tile doesn't show by them. |
 | `scenery/lettering.py` | The painted signs' symbols (decoration, not an alphabet): Norune's entrance sign's twelve, each as hand-typed strokes drawn as with a flat brush and rasterised to fill, outline and worn-paint masks at any size. |
 | `scenery/signboard.py` | Norune's entrance sign painted whole: five boards, the paint a film over them (brush streaks, fine cracks, flakes), the yellow field and its toothed green border, the symbols, stains and wear. |
-| `scenery/joinery.py` | Joinery shared between buildings: a row of boards (`planks`), timbers round an opening (`framing`), and Norune's doors with their handles where the game has them (`house_door`, `double_door`). |
+| `scenery/joinery.py` | Joinery shared between buildings: a row of boards (`planks`), timbers round an opening (`framing`), and Norune's doors with their handles where the game has them (`house_door`, `double_door`), and its windows set back in the wall (`recessed_window`). |
+| `scenery/roundhouse.py` | Norune's round huts on the shared materials: a plan (`Hut`, twelve-sided; `Box`, a rectangle), `wall` (shared rubble on a course of blocks, openings for windows and a door, its weather in its vertices' colour), `thatch` (a cone on an eight-sided eave with gables), `chimney`, `ladder`. |
+| `scenery/cottage.py` | Norune's cottages: `hipped_thatch` (a hipped roof with gables and a ridge roll, over a `Box`), `shed` (a lean-to of planks). |
+| `scenery/norune.py` | What Norune's houses share when made: their materials (`surfaces`), the shared sheets they take (`take_library`) and the stages from a described house to its file (`make`). |
 | `scenery/fittings.py` | Fittings shared between buildings: Norune's wall lantern (`wall_lamp`), one model on each of its houses. |
 | `norune_gate.py` | Norune's entrance gate. |
 | `norune_library.py` | Norune's shared materials: its walls' rubble and plinth blocks, its timber, thatch and iron. |
+| `norune_macho_house.py` | Macho's house in Norune: two round huts, at the game's three levels. Needs `--library`. |
+| `norune_cottage.py` | Norune's cottages, two designs the game builds twice each: the plain one (`--house h03`, Laura's; `h10`, Paige's) and the one with a porch (`h04`, Claude's; `h11`, the Hag's). Needs `--library`. |
+| `norune_alnet_house.py` | Alnet's house in Norune: two storeys, an outside stair and balcony. Needs `--library`. |
 | `norune_toan_house.py` | Toan's house in Norune, at the game's three distance levels (`--level 0`, `1`, `2`; `--shape FILE` saves the models before the bake, to look at; `--markers FILE` gives a level 0 file baked earlier its markers, with no bake). |
 | `sources/` | The photographed surfaces, CC0. |

@@ -24,8 +24,8 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from scenery import kit  # noqa: E402
 from scenery.fittings import wall_lamp  # noqa: E402
-from scenery.groundworks import board_leaf, pole_fence, stone_steps  # noqa: E402
-from scenery.joinery import double_door, house_door, planks  # noqa: E402
+from scenery.groundworks import norune_plot  # noqa: E402
+from scenery.joinery import double_door, house_door, planks, recessed_window  # noqa: E402
 from scenery.stonework import WORN_RINGS, brick_cells, rubble_cells, stones, stop_at, wall_place  # noqa: E402
 
 # The house's three distance levels, nearest first: the game's model of each, the triangles each may have (the nearest the hero
@@ -282,45 +282,9 @@ def chimney(a, brick, joint, soot):
 
 
 def window(a, opening, x, y, wood, stone, glass, lit, width=5.9, height=8.2):
-    """A window set back in the wall, as the game's are: the opening's four sides of stone running in, narrowing a little, to a
-    frame of four timbers with glazing bars (one upright, three across) and dark glass. `opening` is the tower's for it."""
+    """A window of the tower's (`joinery.recessed_window`), in the face nearest (x, y). `opening` is the tower's for it."""
     out, along, _ = on_wall(x, y)
-    up = np.array([0.0, 0.0, 1.0])
-    face = sum(opening) / 4.0
-    flat_on_wall = a.level >= 2                   # the furthest level: no recess, the frame and bars baked onto a pane on the wall
-    middle = face + out * 0.75 if flat_on_wall else face - out * (RECESS - 0.5)
-    half, tall = width / 2 + 0.4, height / 2 + 0.4                # just inside the frame's outer edge, and just short of its back,
-    back = face - out * (RECESS - 0.15)                           # so the stone ends in the timber and shares no edge with it
-    inner = [back - along * half - up * tall, back + along * half - up * tall, back + along * half + up * tall, back - along * half + up * tall]
-    (h0, h1, h2, h3), (i0, i1, i2, i3) = opening, inner
-    if not flat_on_wall:
-        a.patch([(h0, h1, i1, i0), (i1, h1, h2, i2), (h2, h3, i3, i2), (h0, i0, i3, h3)], stone, 'h01', dark=0.8)   # sill, right, head, left
-    else:
-        a._seed()                                 # the reveal's number, so that every later part is the same at each level
-    # Past the nearest level the frame and bars are the bake's, on the pane, which reaches under the frame to carry them.
-    wide, high_ = (width + 1.0, height + 1.0) if a.level else (width, height)
-    bar = dict(low=a.level == 0, surface=wood, frame='h01', side=tuple(out), sway=0.0, relief=0.03, flat=True, corner_points=1, corner=0.1, dark=0.72)
-    for sign in (-1, 1):
-        a.beam(middle + along * sign * width / 2 - up * tall, middle + along * sign * width / 2 + up * tall, 1.0, 1.0, **bar)
-        a.beam(middle + up * sign * height / 2 - along * (width / 2 - 0.4), middle + up * sign * height / 2 + along * (width / 2 - 0.4), 1.0, 1.0,
-               caps=(False, False), **bar)
-    thin = dict(bar, corner=0.05)
-    a.beam(middle - up * (height / 2 - 0.4) + out * 0.1, middle + up * (height / 2 - 0.4) + out * 0.1, 0.7, 0.5, caps=(False, False), **thin)
-    for share in (-0.25, 0.0, 0.25):                     # three bars across, as the game's windows have: eight panes
-        level = middle + up * height * share + out * 0.1
-        a.beam(level - along * (width / 2 - 0.4), level + along * (width / 2 - 0.4), 0.55, 0.5, caps=(False, False), **thin)
-    # The pane, a little behind the bars: one flat face of glass, facing out.
-    def pane(depth, wide, high_):
-        at_ = middle - out * depth
-        return [at_ - along * wide / 2 - up * high_ / 2, at_ + along * wide / 2 - up * high_ / 2, at_ + along * wide / 2 + up * high_ / 2,
-                at_ - along * wide / 2 + up * high_ / 2]
-    a.patch([tuple(pane(0.3, wide, high_))], glass, 'win1__N')
-    # By night the glass alone, lit from inside: in front of the day's, on the frame the game shows then. At the nearest level
-    # the frame stands before its outer half unit; past it the frame is the day pane's picture, so the lit glass is only what
-    # shows within it, it stands well clear of the day's pane (which at a distance it would flicker against), and its picture
-    # has the bars painted on it, as broad as the modelled ones.
-    corners = pane(0.25, width, height) if a.level == 0 else pane(0.05, width - 1.0, height - 1.0)
-    a.painted_face('win2__CFN', corners, [(0, 1), (1, 1), (1, 0), (0, 0)], 'window_lit', lit, lit=True)
+    recessed_window(a, opening, out, along, wood, stone, glass, lit, 'h01', width=width, height=height, recess=RECESS)
 
 
 def ground_door(a, wood, trim, forged):
@@ -475,46 +439,9 @@ def house(level, wood, door_wood, trim, stone, rocks, thatch, dark_thatch, brick
     return a
 
 
-# The plot, as the game's stands. The mound's rim at the ground and at its top (10 up), anticlockwise from the steps' right.
-MOUND_FOOT = ((50, -93), (96, -80), (123.5, -50), (133.3, 0), (127, 47), (98, 80), (50, 92), (0, 92), (-50, 92), (-101, 80), (-127, 46), (-133.3, 0),
-              (-123.5, -46), (-99, -79), (-50, -93), (0, -93))
-MOUND_TOP = ((43.7, -76), (84, -66.4), (110, -39), (118.6, 0), (113, 36.5), (85.3, 66.3), (43.7, 76), (0, 76), (-43.7, 76), (-88.6, 66.3), (-113, 35.2),
-             (-118.6, 0), (-110, -35.6), (-86.7, -65), (-50, -76), (0, -76))
-# The fence's posts (foot, head) and rails (end, end), a run each side of the gate and two behind the house.
-FENCE_POSTS = (((-31.3, -60.0, 10), (-31.8, -59.8, 20)), ((-60.2, -55.1, 10), (-60.2, -55.1, 20)), ((-90.3, -45.9, 10), (-90.3, -45.9, 20)),
-               ((-103.6, -24.4, 10), (-102.9, -24.4, 20)), ((31.4, -60.1, 10), (31.4, -60.1, 20)), ((58.1, -51.0, 10), (57.2, -50.5, 20)),
-               ((86.8, -37.2, 10), (86.8, -37.2, 20)), ((31.3, 67.7, 10), (30.5, 67.6, 20)), ((-100.7, 32.2, 10), (-100.7, 30.2, 19.8)),
-               ((-74.9, 54.3, 10), (-74.9, 54.3, 20)), ((-38.7, 68.9, 10), (-38.7, 67.0, 19.8)), ((-6.6, 69.6, 10), (-6.6, 69.6, 20)))
-FENCE_RAILS = (((-62.9, -53.6, 13.0), (-28.6, -59.3, 12.0)), ((-61.9, -53.7, 18.2), (-30.4, -58.9, 18.0)), ((-93.2, -44.0, 14.5), (-58.3, -54.4, 16.1)),
-               ((-90.1, -48.5, 12.4), (-105.6, -22.6, 12.4)), ((-90.3, -48.0, 16.3), (-105.9, -21.5, 19.1)), ((30.5, -61.5, 15.3), (63.5, -49.4, 15.2)),
-               ((56.1, -52.8, 11.4), (91.4, -36.1, 15.3)), ((42.4, 68.2, 13.3), (-13.6, 71.1, 14.8)), ((38.4, 68.3, 18.3), (-11.8, 70.9, 17.7)),
-               ((-3.6, 70.9, 11.4), (-44.2, 69.0, 16.4)), ((-35.7, 67.4, 17.9), (-76.5, 52.5, 14.7)), ((-72.3, 55.0, 17.7), (-102.4, 27.6, 17.2)),
-               ((-71.4, 55.7, 11.8), (-103.7, 27.8, 13.1)))
-
-
 def plot(a, step_stone, tread_stone, pole_wood, panel_wood):
-    """The mound with the game's grass on it, the stone steps up its front, the pole fence, and the gate: a post each side of
-    the steps' head, a short panel from it to the fence, its leaf swung open inwards."""
-    # The mound: a flat top and a sloping rim, the game's grass picture laid over it from above, mirrored about the middle as the game lays it.
-    lay = lambda x, y: (1.0 - abs(x) / 133.3, (y + 93.0) / 185.0)
-    count = len(MOUND_TOP)
-    for k in range(count):
-        t0, t1, f0, f1 = MOUND_TOP[k], MOUND_TOP[(k + 1) % count], MOUND_FOOT[k], MOUND_FOOT[(k + 1) % count]
-        a.game_face('dodai', [(0.0, 0.0, GROUND), (*t0, GROUND), (*t1, GROUND)], [lay(0, 0), lay(*t0), lay(*t1)], 'e01t03')        # the top flat, the rim rounded
-        a.game_face('dodai', [(*f0, 0.0), (*f1, 0.0), (*t1, GROUND), (*t0, GROUND)], [lay(*f0), lay(*f1), lay(*t1), lay(*t0)], 'e01t03', smooth=True)
-    # The steps: four treads 50 across to 10.5 up, the first riser 95.5 before the middle.
-    stone_steps(a, (0.0, -95.5, 0.0), (0.0, 1.0, 0.0), 50.0, 4, 10.5 / 4, 4.5, tread_stone, 'dodai', landing=6.4, cheek_stone=step_stone)
-    with a.near(1):                  # the furthest level keeps the mound, the steps and the gate's boards
-        pole_fence(a, [((x0, y0, GROUND), head) for (x0, y0, _), head in FENCE_POSTS], FENCE_RAILS, 1.8, pole_wood, 'dodai', grime=GROUND + 5.0)
-    for sign, post, fence_post, leaf_end in ((-1, (-21.1, -61.4), (-31.4, -60.0), (-34.7, -47.3)), (1, (21.2, -61.2), (31.4, -60.1), (38.7, -52.5))):
-        foot = np.array([post[0], post[1], GROUND])
-        a.beam(foot - (0, 0, 0.5), foot + (0, 0, 12.0), 2.2, 2.2, panel_wood, 'dodai', side=(1, 0, 0), corner=0.2, corner_points=1, sway=0.006, relief=0.05,
-               flat=True, caps=(False, True), grime=GROUND + 5.0)
-        outwards = (0.0, -1.0, 0.0)
-        board_leaf(a, foot + (sign * 1.2, 0.2, 0), (fence_post[0] - sign * 1.0, fence_post[1], GROUND), 8.0, panel_wood, 'dodai', outwards, boards=4,
-                   tops=(8.0, 5.0), grime=GROUND + 5.0)
-        board_leaf(a, foot + (sign * 0.3, 1.3, 0), (leaf_end[0], leaf_end[1], GROUND), 10.0, panel_wood, 'dodai', outwards, boards=8, stile=1.0,
-                   grime=GROUND + 5.0)
+    """The house's plot (`groundworks.norune_plot`), all of it the frame `dodai`."""
+    norune_plot(a, step_stone, tread_stone, pole_wood, panel_wood)
 
 
 def lit_picture(folder, name, middle_srgb, rim_srgb, size=128, bars=None):
@@ -617,4 +544,5 @@ def main():
     kit.write(objects, os.path.join(out, PLACE, name + '.gltf'), asset, paths)
 
 
-main()
+if __name__ == '__main__':
+    main()

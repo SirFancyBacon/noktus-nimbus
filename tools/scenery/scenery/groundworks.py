@@ -99,3 +99,47 @@ def board_leaf(a, hinge, end, tall, wood, frame, face, boards=8, ledges=(0.3, 0.
     if stile:
         a.beam(end + along * stile * 0.3, end + along * stile * 0.3 + UP * tall, stile, stile, wood, frame, side=tuple(along), corner=0.1, corner_points=1,
                sway=0.004, relief=0.05, flat=True, grime=grime, low=a.level < 2)
+
+
+GROUND = 10.0                       # the mound's top
+# The plot, as the game's stands. The mound's rim at the ground and at its top (10 up), anticlockwise from the steps' right.
+MOUND_FOOT = ((50, -93), (96, -80), (123.5, -50), (133.3, 0), (127, 47), (98, 80), (50, 92), (0, 92), (-50, 92), (-101, 80), (-127, 46), (-133.3, 0),
+              (-123.5, -46), (-99, -79), (-50, -93), (0, -93))
+MOUND_TOP = ((43.7, -76), (84, -66.4), (110, -39), (118.6, 0), (113, 36.5), (85.3, 66.3), (43.7, 76), (0, 76), (-43.7, 76), (-88.6, 66.3), (-113, 35.2),
+             (-118.6, 0), (-110, -35.6), (-86.7, -65), (-50, -76), (0, -76))
+# The fence's posts (foot, head) and rails (end, end), a run each side of the gate and two behind the house.
+FENCE_POSTS = (((-31.3, -60.0, 10), (-31.8, -59.8, 20)), ((-60.2, -55.1, 10), (-60.2, -55.1, 20)), ((-90.3, -45.9, 10), (-90.3, -45.9, 20)),
+               ((-103.6, -24.4, 10), (-102.9, -24.4, 20)), ((31.4, -60.1, 10), (31.4, -60.1, 20)), ((58.1, -51.0, 10), (57.2, -50.5, 20)),
+               ((86.8, -37.2, 10), (86.8, -37.2, 20)), ((31.3, 67.7, 10), (30.5, 67.6, 20)), ((-100.7, 32.2, 10), (-100.7, 30.2, 19.8)),
+               ((-74.9, 54.3, 10), (-74.9, 54.3, 20)), ((-38.7, 68.9, 10), (-38.7, 67.0, 19.8)), ((-6.6, 69.6, 10), (-6.6, 69.6, 20)))
+FENCE_RAILS = (((-62.9, -53.6, 13.0), (-28.6, -59.3, 12.0)), ((-61.9, -53.7, 18.2), (-30.4, -58.9, 18.0)), ((-93.2, -44.0, 14.5), (-58.3, -54.4, 16.1)),
+               ((-90.1, -48.5, 12.4), (-105.6, -22.6, 12.4)), ((-90.3, -48.0, 16.3), (-105.9, -21.5, 19.1)), ((30.5, -61.5, 15.3), (63.5, -49.4, 15.2)),
+               ((56.1, -52.8, 11.4), (91.4, -36.1, 15.3)), ((42.4, 68.2, 13.3), (-13.6, 71.1, 14.8)), ((38.4, 68.3, 18.3), (-11.8, 70.9, 17.7)),
+               ((-3.6, 70.9, 11.4), (-44.2, 69.0, 16.4)), ((-35.7, 67.4, 17.9), (-76.5, 52.5, 14.7)), ((-72.3, 55.0, 17.7), (-102.4, 27.6, 17.2)),
+               ((-71.4, 55.7, 11.8), (-103.7, 27.8, 13.1)))
+
+
+def norune_plot(a, step_stone, tread_stone, pole_wood, panel_wood, frame='dodai', fence='dodai'):
+    """A Norune house's plot, the same under each of them: the mound with the game's grass on it, the stone steps up its front
+    (the frame `frame`), and the pole fence and the gate (the frame `fence`, which some houses name by itself): a post each
+    side of the steps' head, a short panel from it to the fence, its leaf swung open inwards."""
+    # The mound: a flat top and a sloping rim, the game's grass picture laid over it from above, mirrored about the middle as the game lays it.
+    lay = lambda x, y: (1.0 - abs(x) / 133.3, (y + 93.0) / 185.0)
+    count = len(MOUND_TOP)
+    for k in range(count):
+        t0, t1, f0, f1 = MOUND_TOP[k], MOUND_TOP[(k + 1) % count], MOUND_FOOT[k], MOUND_FOOT[(k + 1) % count]
+        a.game_face(frame, [(0.0, 0.0, GROUND), (*t0, GROUND), (*t1, GROUND)], [lay(0, 0), lay(*t0), lay(*t1)], 'e01t03')        # the top flat, the rim rounded
+        a.game_face(frame, [(*f0, 0.0), (*f1, 0.0), (*t1, GROUND), (*t0, GROUND)], [lay(*f0), lay(*f1), lay(*t1), lay(*t0)], 'e01t03', smooth=True)
+    # The steps: four treads 50 across to 10.5 up, the first riser 95.5 before the middle.
+    stone_steps(a, (0.0, -95.5, 0.0), (0.0, 1.0, 0.0), 50.0, 4, 10.5 / 4, 4.5, tread_stone, frame, landing=6.4, cheek_stone=step_stone)
+    with a.near(1):                  # the furthest level keeps the mound, the steps and the gate's boards
+        pole_fence(a, [((x0, y0, GROUND), head) for (x0, y0, _), head in FENCE_POSTS], FENCE_RAILS, 1.8, pole_wood, fence, grime=GROUND + 5.0)
+    for sign, post, fence_post, leaf_end in ((-1, (-21.1, -61.4), (-31.4, -60.0), (-34.7, -47.3)), (1, (21.2, -61.2), (31.4, -60.1), (38.7, -52.5))):
+        foot = np.array([post[0], post[1], GROUND])
+        a.beam(foot - (0, 0, 0.5), foot + (0, 0, 12.0), 2.2, 2.2, panel_wood, fence, side=(1, 0, 0), corner=0.2, corner_points=1, sway=0.006, relief=0.05,
+               flat=True, caps=(False, True), grime=GROUND + 5.0)
+        outwards = (0.0, -1.0, 0.0)
+        board_leaf(a, foot + (sign * 1.2, 0.2, 0), (fence_post[0] - sign * 1.0, fence_post[1], GROUND), 8.0, panel_wood, fence, outwards, boards=4,
+                   tops=(8.0, 5.0), grime=GROUND + 5.0)
+        board_leaf(a, foot + (sign * 0.3, 1.3, 0), (leaf_end[0], leaf_end[1], GROUND), 10.0, panel_wood, fence, outwards, boards=8, stile=1.0,
+                   grime=GROUND + 5.0)

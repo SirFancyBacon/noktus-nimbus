@@ -155,3 +155,49 @@ def double_door(a, sill, out, along, wood, trim, forged, frame, head, cut=None, 
             a.beam(spot(sign * PULL_AT, pull - 1.5, 0.9), spot(sign * PULL_AT, pull + 1.5, 0.9), 0.6, 0.7, side=tuple(out), **bar)
     for sign in (-1, 1):
         a.marker('door_handle', spot(sign * PULL_AT, pull, 0.9), frame)             # each pull's grip's middle, for the hand
+
+
+def recessed_window(a, opening, out, along, wood, stone, glass, lit, frame, day='win1__N', night='win2__CFN', width=5.9, height=8.2, recess=2.8):
+    """A window set back in a wall, as Norune's are: the opening's four sides of stone running in, narrowing a little, to a
+    frame of four timbers with glazing bars (one upright, three across) and dark glass `recess` in from the wall's face.
+    `opening` is the wall's opening for it (its corners on the wall's face, from the lower left as seen from outside,
+    anticlockwise), `out` the way the wall faces there and `along` to the right of someone facing it. The timbers and reveal
+    are of `frame`; the glass is the frame `day`'s, and by night the same pane lit, on `night`."""
+    out, along = np.asarray(out, dtype=float), np.asarray(along, dtype=float)
+
+    up = np.array([0.0, 0.0, 1.0])
+    face = sum(opening) / 4.0
+    flat_on_wall = a.level >= 2                   # the furthest level: no recess, the frame and bars baked onto a pane on the wall
+    middle = face + out * 0.75 if flat_on_wall else face - out * (recess - 0.5)
+    half, tall = width / 2 + 0.4, height / 2 + 0.4                # just inside the frame's outer edge, and just short of its back,
+    back = face - out * (recess - 0.15)                           # so the stone ends in the timber and shares no edge with it
+    inner = [back - along * half - up * tall, back + along * half - up * tall, back + along * half + up * tall, back - along * half + up * tall]
+    (h0, h1, h2, h3), (i0, i1, i2, i3) = opening, inner
+    if not flat_on_wall:
+        a.patch([(h0, h1, i1, i0), (i1, h1, h2, i2), (h2, h3, i3, i2), (h0, i0, i3, h3)], stone, frame, dark=0.8)   # sill, right, head, left
+    else:
+        a._seed()                                 # the reveal's number, so that every later part is the same at each level
+    # Past the nearest level the frame and bars are the bake's, on the pane, which reaches under the frame to carry them.
+    wide, high_ = (width + 1.0, height + 1.0) if a.level else (width, height)
+    bar = dict(low=a.level == 0, surface=wood, frame=frame, side=tuple(out), sway=0.0, relief=0.03, flat=True, corner_points=1, corner=0.1, dark=0.72)
+    for sign in (-1, 1):
+        a.beam(middle + along * sign * width / 2 - up * tall, middle + along * sign * width / 2 + up * tall, 1.0, 1.0, **bar)
+        a.beam(middle + up * sign * height / 2 - along * (width / 2 - 0.4), middle + up * sign * height / 2 + along * (width / 2 - 0.4), 1.0, 1.0,
+               caps=(False, False), **bar)
+    thin = dict(bar, corner=0.05)
+    a.beam(middle - up * (height / 2 - 0.4) + out * 0.1, middle + up * (height / 2 - 0.4) + out * 0.1, 0.7, 0.5, caps=(False, False), **thin)
+    for share in (-0.25, 0.0, 0.25):                     # three bars across, as the game's windows have: eight panes
+        level = middle + up * height * share + out * 0.1
+        a.beam(level - along * (width / 2 - 0.4), level + along * (width / 2 - 0.4), 0.55, 0.5, caps=(False, False), **thin)
+    # The pane, a little behind the bars: one flat face of glass, facing out.
+    def pane(depth, wide, high_):
+        at_ = middle - out * depth
+        return [at_ - along * wide / 2 - up * high_ / 2, at_ + along * wide / 2 - up * high_ / 2, at_ + along * wide / 2 + up * high_ / 2,
+                at_ - along * wide / 2 + up * high_ / 2]
+    a.patch([tuple(pane(0.3, wide, high_))], glass, day)
+    # By night the glass alone, lit from inside: in front of the day's, on the frame the game shows then. At the nearest level
+    # the frame stands before its outer half unit; past it the frame is the day pane's picture, so the lit glass is only what
+    # shows within it, it stands well clear of the day's pane (which at a distance it would flicker against), and its picture
+    # has the bars painted on it, as broad as the modelled ones.
+    corners = pane(0.25, width, height) if a.level == 0 else pane(0.05, width - 1.0, height - 1.0)
+    a.painted_face(night, corners, [(0, 1), (1, 1), (1, 0), (0, 0)], 'window_lit', lit, lit=True)
