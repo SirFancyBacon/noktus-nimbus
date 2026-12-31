@@ -2,7 +2,7 @@
 
 The combat framework (`port/src/combat/`, `dc::combat`) is what packs build combat changes from, beside the weapon and item frameworks:
 the actions' event tracks (docs/COMBAT_ACTIONS.md), the monsters' spheres, the damage hooks (docs/HOOKS.md), and what this page
-describes: what each hit is, holding a monster to play a reaction, enemies' poise, the player's stamina, and armour. With no pack, the game plays as retail.
+describes: what each hit is, holding a monster to play a reaction, enemies' poise, the player's stamina, armour, and the guard. With no pack, the game plays as retail.
 
 ## Hits
 
@@ -54,8 +54,8 @@ window (the export's way), and the frame the sphere rides on, without the flags 
 Ungaga's charge waves, which no event fires, deal none (the waves' hooks see their move, so a rule can still treat them as charged).
 
 **Who hears.** `game.enemy_hit` and `game.player.hit` (docs/SCRIPTING.md) carry the hit's `move`, `step`, `action`, `point`, `poise` and
-`stamina`. `vanilla:combat.monster_damage` takes its `move` and `step`, and `vanilla:combat.player_damage` its `move`, `action` and
-`point` (docs/HOOKS.md), each of which a rule can match: a move, a combo's step, one monster's attack. So a rule can make a move hit
+`stamina`. `vanilla:combat.monster_damage` takes its `move` and `step`, and `vanilla:combat.player_damage` its `move`, `action`,
+`point` and `poise` (docs/HOOKS.md), each of which a rule can match but `poise` (rules don't compare numbers): a move, a combo's step, one monster's attack. So a rule can make a move hit
 harder:
 
 ```json
@@ -179,6 +179,7 @@ over the defaults, the lowest priority's first, whole or not at all, two packs s
 | `stagger_damage` | 1.3 | while staggered |
 | `down_seconds` | 2 | a down's length, where the species' `down` frames let it be fitted |
 | `thrown_poise`, `blast_poise`, `trap_poise` | 0 | the poise damage a thrown item, a bomb's blast and a trap deal |
+| `perfect_guard` | 0 | seconds after the player's guard begins to rise that a guarded hit is a perfect guard ("Guard"); 0 none |
 
 Scripts read a monster's meter in `enemies.list` and `enemies.get` (`poise`, `max_poise`). With `DC_COMBAT_TRACE=1` each judged hit
 is said: `monster 3 (e03a) poise 8/20 after 12: unmoved` (or `flinch`, `broke`).
@@ -211,7 +212,7 @@ runs that often: keep it light.
 at least 1, then a quarter for Toan and Ungaga (none on a tick they swing), for Osmond half again with a charged gun and, with a held
 or alternate one, none until the gauge has run out, then half, and half again for Xiao and Ruby; `guard` says whether the character
 holds the guard (`guarded`, else `open`), so a rule can slow the refill while guarding. A hit, water, and a change of weapon or
-character still fill the gauge to 100, as in retail.
+character still fill the gauge to 100, as in retail, but a guarded hit with stamina damage ("Guard").
 
 Scripts read and set the gauge with `player.stamina_get` and `player.stamina_set` (docs/SCRIPTING.md), in a dungeon; set full, it
 flashes and Osmond's guns are ready again, as the refill leaves it, and set empty it has run out.
@@ -236,8 +237,53 @@ The player's actions can give armour and invincibility (`armor` and `invincible`
 ```
 
 The windows are the events of the actions whose tracks play: the characters' attacks (each character's attack code plays its own),
-read as the next hit check comes. A hit lands as retail's did when no handler of the hook is active: with one, the landing waits for
-its answer before breaking off what the character was doing, which changes nothing else of the hit (its damage, the money a drain
+read as the next hit check comes. A hit lands as retail's did when no handler of the hook is active (and it isn't a guarded hit with stamina damage: "Guard"): with
+one, the landing waits for its answer before breaking off what the character was doing, which changes nothing else of the hit (its damage, the money a drain
 takes, its ailments); a script reading the gauge in its handler sees it as it was before the hit, and one setting it is overruled by
 retail's refill unless `refill` is `keep`. With `DC_COMBAT_TRACE=1` an armoured hit says so: `player takes 30 of kind 2, open ..., armour 50: no reaction`.
 
+## Guard
+
+The player guards as in retail (locked on, the guard button held): a kind 2 or 4 hit is guarded in any phase of the guard, a kind 3
+hit once it's fully raised (docs/HOOKS.md, `player_damage` notes). `vanilla:combat.player_damage` decides, besides the chip a guarded
+hit does, what it costs and what it does back:
+
+- **`stamina_cost`** is taken from the action gauge after the refill decides it (so a guard that pays usually wants `refill` `keep`).
+  It comes in as a guarded hit's stamina damage, its description's `stamina` ("Hits": an `attack` of `combat/monsters.json`), else 0,
+  and a guarded hit that brings some leaves the gauge unrefilled unless a handler says `full`; with no handler, a hit's stamina damage
+  is still paid. An open hit's cost takes what it can, down to 0. **A guarded hit costing more than the gauge holds breaks the guard**:
+  the gauge empties (run out, as `player.stamina_set` leaves it at 0), and the hit lands as an open one, with the damage the handlers
+  left it as chip, and the flinch of the game's open kind 3 hit, pushed back with its recoil (a kind 2 or 4 hit away from the monster,
+  a kind 3 the way its blow throws) and the lock-on let go,
+  whatever its kind (a lethal one knocks the character down), and never taken without a reaction.
+- **`attacker_poise`** is poise damage dealt back to the monster that landed the hit (a blow's or a shot's, guarded or not), through
+  its meter ("Poise"): a species without poise, a monster already downed or staggered, or one a script's `enemies.*` request is
+  waiting for, takes none. A break downs or staggers the monster as its species' poise says, as its next tick starts, out of the
+  attack it was in.
+- **`guard_ticks`** says how long the guard has been up, in ticks from the moment it began to rise (0 with none up); a guarded hit
+  breaks the guard off and the character raises it again, which counts on as the same guard. **`guard_timing`** is `perfect` for a
+  guarded hit within the rules' `perfect_guard` of the guard rising, `held` for any other guarded hit, `none` for an open one: a word
+  rules match, as they don't compare numbers. A kind 3 hit needs the guard fully raised, so a perfect guard against one needs a window
+  longer than the raise.
+
+A monster's blow is made afresh each frame of its attack, so a blocked blow lands on several frames running and each asks the hook;
+its cost and poise back count once, as its chip does, as the blocked sound plays (at most once per 30 frames of blocking). A guard
+that pays stamina, and a perfect guard that staggers the attacker:
+
+```json
+{ "schema_version": 2, "kind": "combat_rules", "perfect_guard": 0.2 }
+```
+
+```json
+{ "schema_version": 2, "kind": "hook_rule", "id": "mypack:guard_cost", "hook": "vanilla:combat.player_damage",
+  "if": { "guard": "guarded" }, "set": { "refill": "keep", "stamina_cost": 30 } }
+```
+
+```json
+{ "schema_version": 2, "kind": "hook_rule", "id": "mypack:perfect_guard", "hook": "vanilla:combat.player_damage",
+  "if": { "guard_timing": "perfect" }, "set": { "stamina_cost": 0, "attacker_poise": 60 } }
+```
+
+`game.player.hit` (docs/SCRIPTING.md) tells a broken guard's hit with `guard` `broken`, and each hit's `guard_timing`. With
+`DC_COMBAT_TRACE=1` the landing says what it took and dealt back: `player takes 0 of kind 2, guarded ..., gauge 40, poise 60 back`
+(or `guard broken`), and the monster's meter `monster 3 (e03a) poise 40/40 after 60 back from a hit on the player: broke` (the meter refilled as it broke).

@@ -2,6 +2,7 @@
 
 #include <string>
 
+#include "combat/guard.hpp"
 #include "combat/hits.hpp"
 #include "hooks/hooks.hpp"
 
@@ -224,8 +225,11 @@ struct PlayerDamage {
     hits::Move      move = hits::Move::Unknown; /**< The move that made the hit: a monster's attack or shot, a trap, a blast. */
     int             action = -1;     /**< The monster's action its attack sphere is live in (its key table's number); -1 none. */
     std::string     point;           /**< The frame its attack sphere rides on; empty for none. */
+    float           poise = 0.0f;    /**< The hit's poise damage (its description's: docs/COMBAT_FRAMEWORK.md "Hits"). */
     float           armor = 0.0f;    /**< The armour the character's action gives now (an armor event's; docs/COMBAT_FRAMEWORK.md "Armour"). */
     float           stamina = 0.0f;  /**< The action gauge before the hit. */
+    int             guard_ticks = 0; /**< Ticks since the character's guard began to rise (GuardClock); 0 while none is up. */
+    GuardTiming     timing = GuardTiming::None; /**< Guarded, and within the rules' perfect_guard (docs/COMBAT_FRAMEWORK.md "Guard"). */
     int             damage = 0;      /**< incoming, or 0 when guarded: what handlers change, rounded, 0 to 32,767. */
     // What handlers decide besides: the character's reaction (retail's, or none: it takes the damage and carries on with its action,
     // a guarded or lethal hit aside), whether the gauge fills to 100 as retail's does (else it's kept), and, for a hit taken without a
@@ -233,17 +237,27 @@ struct PlayerDamage {
     bool            react = true;
     bool            refill = true;
     int             immunity = 20;
+    // And what the hit takes from the gauge after the refill (0 to 1000; a guarded hit's stamina damage, else 0; a guarded hit costing
+    // more than the gauge holds breaks the guard), and the poise damage it deals back to the monster that landed it, through that
+    // monster's meter (0 to 1000).
+    float           stamina_cost = 0.0f;
+    float           attacker_poise = 0.0f;
 };
 
 /** What a hit on the player comes to, after the handlers. */
 struct PlayerHitAnswer {
-    int  damage = 0;
-    bool react = true;
-    bool refill = true;
-    int  immunity = 20;
+    int   damage = 0;
+    bool  react = true;
+    bool  refill = true;
+    int   immunity = 20;
+    float stamina_cost = 0.0f;
+    float attacker_poise = 0.0f;
 };
 
-/** Runs the handlers on a hit on the player: its damage (0 to 32,767), reaction, refill and immunity (10 to 600 ticks). */
+/**
+ * Runs the handlers on a hit on the player: its damage (0 to 32,767), reaction, refill, immunity (10 to 600 ticks), stamina cost and
+ * poise damage back (each 0 to 1000).
+ */
 PlayerHitAnswer RunPlayerHit(PlayerDamage hit);
 
 hooks::Point<PlayerDamage> &PlayerDamageHook();

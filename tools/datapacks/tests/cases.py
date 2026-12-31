@@ -165,7 +165,7 @@ CASES = [
     ("hook_rule-player-guard", "hook_rule", f"{EX}/gameplay/hooks/chronicle.undead_chip.json", "chronicle.undead_chip.json", setin(["if", "guard"], True), "true is not valid here; it should be one of ['open', 'guarded']"),
     ("hook_rule-player-source", "hook_rule", f"{EX}/gameplay/hooks/chronicle.undead_chip.json", "chronicle.undead_chip.json", setin(["if", "source"], "bomb"), "'bomb' is not one of"),
     ("hook_rule-player-character", "hook_rule", f"{EX}/gameplay/hooks/chronicle.undead_chip.json", "chronicle.undead_chip.json", setin(["if", "character"], "item"), "'item' is not one of"),
-    ("hook_rule-player-output", "hook_rule", f"{EX}/gameplay/hooks/chronicle.undead_chip.json", "chronicle.undead_chip.json", lambda d: d.update(set={"hp": 1}), "'hp' is not one of ['damage', 'immunity', 'reaction', 'refill']"),
+    ("hook_rule-player-output", "hook_rule", f"{EX}/gameplay/hooks/chronicle.undead_chip.json", "chronicle.undead_chip.json", lambda d: d.update(set={"hp": 1}), "'hp' is not one of ['attacker_poise', 'damage', 'immunity', 'reaction', 'refill', 'stamina_cost']"),
     ("hook_rule-player-species", "hook_rule", f"{EX}/gameplay/hooks/chronicle.undead_chip.json", "chronicle.undead_chip.json", setin(["if", "species"], "#chronicle:ghosts"), "no tag of monsters is called #chronicle:ghosts", True),
     ("hook_rule-not-weapon", "hook_rule", f"{EX}/gameplay/hooks/chronicle.holy_vs_undead.json", "chronicle.holy_vs_undead.json", setin(["if", "weapon"], "vanilla:bread"), "vanilla:bread is not a weapon", True),
     ("hook_rule-talk-villager", "hook_rule", f"{EX}/gameplay/hooks/chronicle.norune_later_line.json", "chronicle.norune_later_line.json", setin(["if", "villager"], 16), "16 is greater than the maximum of 15"),

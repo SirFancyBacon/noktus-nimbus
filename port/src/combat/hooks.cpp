@@ -336,6 +336,8 @@ constexpr std::array<std::string_view, 3> kPlayerHitSources = {"blow", "shot", "
 constexpr std::array<std::string_view, 3> kPlayerHitKinds = {"knockdown", "flinch", "brief"};
 constexpr int                             kFirstHitKind = 2;
 constexpr std::array<std::string_view, 2> kGuards = {"open", "guarded"};
+constexpr std::array<std::string_view, 3> kGuardTimings = {"none", "held", "perfect"}; // by GuardTiming
+constexpr double                          kMostHitAmount = 1000.0; // a hit's stamina cost and poise damage back, at most
 // The ticks of immunity a hit taken without a reaction gives (vanilla:combat.player_damage): the only guard against the blow landing
 // again, as a monster's blow makes its record afresh each tick of its attack, so at least 10.
 constexpr int kLeastImmunity = 10;
@@ -366,20 +368,28 @@ hooks::Declaration PlayerDamageDeclared() {
                   {.name = "move", .type = "move"},
                   {.name = "action", .type = "monster_action"},
                   {.name = "point", .type = "point"},
+                  {.name = "poise", .type = "number"},
                   {.name = "armor", .type = "number"},
                   {.name = "stance", .type = "stance"},
                   {.name = "stamina", .type = "number"},
+                  {.name = "guard_ticks", .type = "number"},
+                  {.name = "guard_timing", .type = "guard_timing"},
                   {.name = "damage", .type = "number"},
                   {.name = "reaction", .type = "player_reaction"},
                   {.name = "refill", .type = "stamina_refill"},
-                  {.name = "immunity", .type = "number"}},
+                  {.name = "immunity", .type = "number"},
+                  {.name = "stamina_cost", .type = "number"},
+                  {.name = "attacker_poise", .type = "number"}},
         .output = {{.name = "damage", .type = "number"},
                    {.name = "reaction", .type = "player_reaction"},
                    {.name = "refill", .type = "stamina_refill"},
-                   {.name = "immunity", .type = "number"}},
+                   {.name = "immunity", .type = "number"},
+                   {.name = "stamina_cost", .type = "number"},
+                   {.name = "attacker_poise", .type = "number"}},
         .summary = "What a hit on the active character does, after the game's formula and the landing's roll, before it's taken from "
                    "HP: its damage (a guarded hit comes with 0; kept whole, 0 to 32,767), the character's reaction (retail, or none for an "
-                   "armoured hit), whether the gauge refills, and an armoured hit's immunity.",
+                   "armoured hit), whether the gauge refills, an armoured hit's immunity, what it takes from the gauge (a guarded hit "
+                   "taking more than is left breaks the guard), and the poise damage it deals back to the monster.",
     };
 }
 
@@ -436,6 +446,14 @@ std::vector<hooks::FieldAccess<PlayerDamage>> PlayerDamageFields() {
     stance.fits = hooks::OneOf({"armored", "open"});
     hooks::FieldAccess<PlayerDamage> immunity = hooks::NumberField("immunity", &PlayerDamage::immunity);
     immunity.set = [](PlayerDamage &hit, double value) { hit.immunity = static_cast<int>(std::lround(std::clamp(value, static_cast<double>(kLeastImmunity), static_cast<double>(kMostImmunity)))); };
+    hooks::FieldAccess<PlayerDamage> timing = WordField<PlayerDamage>("guard_timing", "guard_timing", kGuardTimings,
+                                                                      [](const PlayerDamage &hit) { return static_cast<std::size_t>(hit.timing); });
+    // A number output held to 0 to 1000, as set.
+    const auto amount = [](std::string name, float PlayerDamage::*member) {
+        hooks::FieldAccess<PlayerDamage> access = hooks::NumberField(std::move(name), member);
+        access.set = [member](PlayerDamage &hit, double value) { hit.*member = static_cast<float>(std::clamp(value, 0.0, kMostHitAmount)); };
+        return access;
+    };
     hooks::FieldAccess<PlayerDamage> damage = hooks::NumberField("damage", &PlayerDamage::damage);
     damage.set = [](PlayerDamage &hit, double value) {
         hit.damage = static_cast<int>(std::lround(std::clamp(value, 0.0, static_cast<double>(kMostPlayerDamage))));
@@ -456,13 +474,18 @@ std::vector<hooks::FieldAccess<PlayerDamage>> PlayerDamageFields() {
             MoveField(&PlayerDamage::move),
             hooks::WholeNumberField("action", "monster_action", &PlayerDamage::action, -1, 255),
             std::move(point),
+            hooks::NumberField("poise", &PlayerDamage::poise),
             hooks::NumberField("armor", &PlayerDamage::armor),
             std::move(stance),
             hooks::NumberField("stamina", &PlayerDamage::stamina),
+            hooks::NumberField("guard_ticks", &PlayerDamage::guard_ticks),
+            std::move(timing),
             std::move(damage),
             std::move(reaction),
             std::move(refill),
-            std::move(immunity)};
+            std::move(immunity),
+            amount("stamina_cost", &PlayerDamage::stamina_cost),
+            amount("attacker_poise", &PlayerDamage::attacker_poise)};
 }
 
 hooks::Point<PlayerDamage> g_player_damage(PlayerDamageDeclared(), PlayerDamageFields());
@@ -667,7 +690,13 @@ int RunPlayerDamage(PlayerDamage hit) {
 PlayerHitAnswer RunPlayerHit(PlayerDamage hit) {
     g_player_damage.Run(hit);
     // Checked again for a handler that set the numbers itself rather than through a rule.
-    return {.damage = std::clamp(hit.damage, 0, kMostPlayerDamage), .react = hit.react, .refill = hit.refill, .immunity = std::clamp(hit.immunity, kLeastImmunity, kMostImmunity)};
+    const auto amount = [](float value) { return std::isfinite(value) ? std::clamp(value, 0.0f, static_cast<float>(kMostHitAmount)) : 0.0f; };
+    return {.damage = std::clamp(hit.damage, 0, kMostPlayerDamage),
+            .react = hit.react,
+            .refill = hit.refill,
+            .immunity = std::clamp(hit.immunity, kLeastImmunity, kMostImmunity),
+            .stamina_cost = amount(hit.stamina_cost),
+            .attacker_poise = amount(hit.attacker_poise)};
 }
 
 PlayerHitFrom PlayerHitFromRecord(int owner, int monster_no) {

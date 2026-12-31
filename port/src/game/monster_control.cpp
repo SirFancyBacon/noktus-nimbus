@@ -303,6 +303,35 @@ bool MonsterControlHit(CMonstorUnit &unit, int monster) {
     return false;
 }
 
+bool MonsterControlPoiseDamage(CMonstorUnit &unit, int monster, float damage) {
+    // A monster held, or with a script's request waiting for its next tick, takes none: the request comes first, and a break it
+    // would override would be used up for nothing.
+    if (!InRange(monster) || damage <= 0.0f || combat::Held(monster) || combat::Asked(monster) || combat::EnemyAt(monster) == nullptr) {
+        return false;
+    }
+    const combat::PoiseSettings *settings = combat::SpeciesPoise(MonsterCombatSpecies(monster));
+    if (settings == nullptr) {
+        return false;
+    }
+    const bool broke = combat::LandPoise(monster, settings->meter, damage);
+    if (combat::trace::On()) {
+        const combat::Meter *after = combat::PoiseMeter(monster);
+        combat::trace::Say(std::format("monster {} ({}) poise {:g}/{:g} after {:g} back from a hit on the player{}", monster, ModelName(unit, monster),
+                                       after != nullptr ? after->poise : settings->meter, settings->meter, damage, broke ? ": broke" : ""));
+    }
+    if (!broke || settings->on_break == combat::Break::None) {
+        return broke;
+    }
+    // Asked, not begun: the monster is in the middle of its attack, which its own tick ends as it takes the request up.
+    const std::string               model = ModelName(unit, monster);
+    std::optional<combat::Reaction> reaction =
+        combat::KnockReaction(model, combat::MotionKeys(model), settings->on_break == combat::Break::Down, settings, combat::CurrentRules());
+    if (reaction) {
+        combat::Ask(monster, {.kind = combat::Request::Kind::Hold, .reaction = std::move(*reaction)});
+    }
+    return true;
+}
+
 void MonsterControlNoHandler(CMonstorUnit &unit, int monster) {
     if (InRange(monster) && std::exchange(g_outcome[static_cast<std::size_t>(monster)], combat::Outcome::Retail) == combat::Outcome::Break) {
         TakeBreak(unit, monster);

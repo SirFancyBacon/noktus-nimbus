@@ -576,6 +576,28 @@
                   }
                 ]
               },
+              "guard_timing": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "none",
+                      "held",
+                      "perfect"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "enum": [
+                        "none",
+                        "held",
+                        "perfect"
+                      ]
+                    }
+                  }
+                ]
+              },
               "hit_kind": {
                 "anyOf": [
                   {
@@ -768,13 +790,18 @@
             "minProperties": 1,
             "propertyNames": {
               "enum": [
+                "attacker_poise",
                 "damage",
                 "immunity",
                 "reaction",
-                "refill"
+                "refill",
+                "stamina_cost"
               ]
             },
             "properties": {
+              "attacker_poise": {
+                "type": "number"
+              },
               "damage": {
                 "type": "number"
               },
@@ -794,6 +821,9 @@
                   "full",
                   "keep"
                 ]
+              },
+              "stamina_cost": {
+                "type": "number"
               }
             }
           },
@@ -802,8 +832,10 @@
             "minProperties": 1,
             "propertyNames": {
               "enum": [
+                "attacker_poise",
                 "damage",
-                "immunity"
+                "immunity",
+                "stamina_cost"
               ]
             },
             "additionalProperties": {
@@ -815,8 +847,10 @@
             "minProperties": 1,
             "propertyNames": {
               "enum": [
+                "attacker_poise",
                 "damage",
-                "immunity"
+                "immunity",
+                "stamina_cost"
               ]
             },
             "additionalProperties": {

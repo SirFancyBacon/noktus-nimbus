@@ -199,11 +199,14 @@
         "action": "monster_action",
         "armor": "number",
         "attack": "number",
+        "attacker_poise": "number",
         "character": "party_character",
         "damage": "number",
         "defense": "number",
         "formula": "damage_formula",
         "guard": "guard",
+        "guard_ticks": "number",
+        "guard_timing": "guard_timing",
         "hit_kind": "hit_kind",
         "hp": "number",
         "immunity": "number",
@@ -211,6 +214,7 @@
         "max_hp": "number",
         "move": "move",
         "point": "point",
+        "poise": "number",
         "reaction": "player_reaction",
         "refill": "stamina_refill",
         "roll": "number",
@@ -218,14 +222,17 @@
         "source": "player_hit_source",
         "species": "species",
         "stamina": "number",
+        "stamina_cost": "number",
         "stance": "stance"
       },
       "kind": "value",
       "output": {
+        "attacker_poise": "number",
         "damage": "number",
         "immunity": "number",
         "reaction": "player_reaction",
-        "refill": "stamina_refill"
+        "refill": "stamina_refill",
+        "stamina_cost": "number"
       },
       "phase": "simulation",
       "rules": true,
@@ -295,6 +302,10 @@
           "type": "string"
         },
         {
+          "name": "poise",
+          "type": "number"
+        },
+        {
           "name": "armor",
           "type": "number"
         },
@@ -305,6 +316,14 @@
         {
           "name": "stamina",
           "type": "number"
+        },
+        {
+          "name": "guard_ticks",
+          "type": "number"
+        },
+        {
+          "name": "guard_timing",
+          "type": "string"
         },
         {
           "name": "damage",
@@ -321,10 +340,18 @@
         {
           "name": "immunity",
           "type": "number"
+        },
+        {
+          "name": "stamina_cost",
+          "type": "number"
+        },
+        {
+          "name": "attacker_poise",
+          "type": "number"
         }
       ],
       "since": "1.0.0",
-      "summary": "What a hit on the active character does, after the game's formula and the landing's roll, before it's taken from HP: its damage (a guarded hit comes with 0; kept whole, 0 to 32,767), the character's reaction (retail, or none for an armoured hit), whether the gauge refills, and an armoured hit's immunity."
+      "summary": "What a hit on the active character does, after the game's formula and the landing's roll, before it's taken from HP: its damage (a guarded hit comes with 0; kept whole, 0 to 32,767), the character's reaction (retail, or none for an armoured hit), whether the gauge refills, an armoured hit's immunity, what it takes from the gauge (a guarded hit taking more than is left breaks the guard), and the poise damage it deals back to the monster."
     },
     {
       "cancellable": true,

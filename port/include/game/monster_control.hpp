@@ -50,6 +50,13 @@ float MonsterControlDamageScale(int monster);
  */
 void MonsterControlJudge(CMonstorUnit &unit, int monster, int record);
 
+/**
+ * Poise damage dealt to monster `monster` outside a hit on it (a guard's, vanilla:combat.player_damage's attacker_poise): where its species
+ * has poise, it isn't held and no script's request waits for its next tick, it comes off its meter, and should that break, the monster is
+ * asked for its break reaction, which it takes up as its next tick starts. Whether it broke.
+ */
+bool MonsterControlPoiseDamage(CMonstorUnit &unit, int monster, float damage);
+
 /** CheckDmg's hits on monster `monster` ran no hit handler: one that broke its poise downs or staggers it all the same. */
 void MonsterControlNoHandler(CMonstorUnit &unit, int monster);
 

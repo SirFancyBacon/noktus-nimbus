@@ -1158,7 +1158,7 @@ add(gameplay("enemy_species_patch", "Noktus enemy_species_patch", "gameplay/enem
 # ---- combat rules (port/src/combat/poise.cpp, docs/COMBAT_FRAMEWORK.md "Poise") ----
 
 _rule = lambda description, least, most: {"description": description, "type": "number", "minimum": least, "maximum": most}
-add(gameplay("combat_rules", "Noktus combat_rules", "gameplay/combat/rules.json: what every enemy with poise shares (combat::LoadRules); each field left out takes its default. "
+add(gameplay("combat_rules", "Noktus combat_rules", "gameplay/combat/rules.json: what every enemy with poise shares, and the player's perfect guard (combat::LoadRules); each field left out takes its default. "
              "Every pack's applies over the defaults, the lowest priority's first, whole or not at all; two setting a field are a conflict. docs/COMBAT_FRAMEWORK.md.",
              {"heavy_poise": _rule("A heavy hit's poise damage, at least: what flinch heavy runs the hit handler for (15).", 0, 1000),
               "regen_pause": _rule("Seconds without regen after a hit, per point of the meter's size (1/13).", 0, 60),
@@ -1168,7 +1168,8 @@ add(gameplay("combat_rules", "Noktus combat_rules", "gameplay/combat/rules.json:
               "down_seconds": _rule("A down's length, where the species' down frames let it be fitted (2).", 0.1, 60),
               "thrown_poise": _rule("Poise damage a thrown item deals (0).", 0, 1000),
               "blast_poise": _rule("A bomb's blast's (0).", 0, 1000),
-              "trap_poise": _rule("A trap's (0).", 0, 1000)}, []))
+              "trap_poise": _rule("A trap's (0).", 0, 1000),
+              "perfect_guard": _rule("Seconds after the player's guard begins to rise that a guarded hit is a perfect guard: vanilla:combat.player_damage's guard_timing perfect (0: none).", 0, 5)}, []))
 
 # ---- fishing (port/src/fishing/host.cpp, stages.cpp) ----
 
@@ -2336,6 +2337,7 @@ HOOK_MATCH = {
     "player_hit_source": {"enum": ["blow", "shot", "other"]},
     "hit_kind": {"enum": ["knockdown", "flinch", "brief"]},
     "guard": {"enum": ["open", "guarded"]},
+    "guard_timing": {"enum": ["none", "held", "perfect"]},
     "damage_formula": {"enum": ["defense", "half"]},
     # A villager's talk: the town with villagers, the villager by number, the talk's choice prompt and a message by its id
     # (dialog/hooks.cpp).

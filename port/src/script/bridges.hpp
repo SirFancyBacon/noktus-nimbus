@@ -127,8 +127,9 @@ void PostElementChanged(int town, int part, int slot, int element, bool enabled)
     else an element 0x28 on). */
 void PostAtlaCollected(int georama, int floor, int atla);
 /** game.player.hit: the character, the monster's slot (-1 none) and species entry (-1 none), the source (combat::PlayerHitSource), the hit
-    record's kind (2 to 4), whether the guard took it, the damage taken and the HP it leaves. */
-void PostPlayerHit(int character, int slot, int species, int source, int kind, bool guarded, int damage, int hp, const combat::hits::Hit *hit);
+    record's kind (2 to 4), the guard (0 open, 1 guarded, 2 broken by the hit), the guard's timing (combat::GuardTiming: 0 none, 1 held,
+    2 perfect), the damage taken and the HP it leaves. */
+void PostPlayerHit(int character, int slot, int species, int source, int kind, int guard, int timing, int damage, int hp, const combat::hits::Hit *hit);
 /** game.georama.request_changed: the town (map_no), the part (0 to 23) whose villager's request it is, and whether it's met now. */
 void PostRequestChanged(int town, int part, bool met);
 /** game.shop.purchased: the shop's ID, its keeper's (empty for none), the item's number, the game's price for it, and whether a deal

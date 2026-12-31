@@ -117,6 +117,10 @@ TEST_F(CombatPoise, TheRulesDocument) {
     EXPECT_FLOAT_EQ(CurrentRules().down_seconds, 3.5f);
     EXPECT_FLOAT_EQ(CurrentRules().thrown_poise, 12.0f);
     EXPECT_FLOAT_EQ(CurrentRules().regen_rate, 13.0f) << "left out: its default";
+    EXPECT_FLOAT_EQ(CurrentRules().perfect_guard, 0.0f) << "no perfect guard unless the rules give one";
+    ASSERT_TRUE(LoadRulesText(R"({"schema_version": 2, "kind": "combat_rules", "perfect_guard": 0.25})", &why)) << why;
+    EXPECT_FLOAT_EQ(CurrentRules().perfect_guard, 0.25f);
+    EXPECT_FALSE(LoadRulesText(R"({"schema_version": 2, "kind": "combat_rules", "perfect_guard": 6})", &why)) << "at most 5 seconds";
     EXPECT_FALSE(LoadRulesText(R"({"schema_version": 2, "kind": "combat_rules", "down_seconds": 0})", &why)) << "out of range";
     EXPECT_FLOAT_EQ(CurrentRules().heavy_poise, 15.0f) << "a refused document leaves the defaults";
     EXPECT_FALSE(LoadRulesText(R"({"schema_version": 2, "kind": "combat_moves"})"));

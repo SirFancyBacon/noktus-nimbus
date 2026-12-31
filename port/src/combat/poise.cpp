@@ -44,7 +44,7 @@ constexpr std::array kRuleFields = {
     RuleField{"regen_rate", &Rules::regen_rate, 0.0, 10000.0},        RuleField{"down_damage", &Rules::down_damage, 0.0, 100.0},
     RuleField{"stagger_damage", &Rules::stagger_damage, 0.0, 100.0},  RuleField{"down_seconds", &Rules::down_seconds, 0.1, 60.0},
     RuleField{"thrown_poise", &Rules::thrown_poise, 0.0, 1000.0},     RuleField{"blast_poise", &Rules::blast_poise, 0.0, 1000.0},
-    RuleField{"trap_poise", &Rules::trap_poise, 0.0, 1000.0},
+    RuleField{"trap_poise", &Rules::trap_poise, 0.0, 1000.0},         RuleField{"perfect_guard", &Rules::perfect_guard, 0.0, 5.0},
 };
 
 // The fields a rules document names, over rules; a field out of its range refuses it whole (rules is a copy the caller keeps only if

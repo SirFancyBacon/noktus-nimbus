@@ -776,10 +776,12 @@ void AddHit(std::vector<Field> &fields, const combat::hits::Hit *hit) {
 
 } // namespace
 
-void PostPlayerHit(int character, int slot, int species, int source, int kind, bool guarded, int damage, int hp, const combat::hits::Hit *hit) {
+void PostPlayerHit(int character, int slot, int species, int source, int kind, int guard, int timing, int damage, int hp, const combat::hits::Hit *hit) {
     constexpr std::array<std::string_view, 3> kSources = {"blow", "shot", "other"};
     // The hit record's kinds 2 to 4, as vanilla:combat.player_damage names them.
     constexpr std::array<std::string_view, 3> kKinds = {"knockdown", "flinch", "brief"};
+    constexpr std::array<std::string_view, 3> kGuards = {"open", "guarded", "broken"};
+    constexpr std::array<std::string_view, 3> kTimings = {"none", "held", "perfect"};
     Guarded(Event::PlayerHit, [&] {
         std::vector<Field> fields = {
                                    {.name = "character", .value = Word(kCharacters, character)                                       },
@@ -787,7 +789,8 @@ void PostPlayerHit(int character, int slot, int species, int source, int kind, b
                                    {.name = "species",   .value = SpeciesId(species)                                                 },
                                    {.name = "source",    .value = std::string(source >= 0 && source < 3 ? kSources[static_cast<std::size_t>(source)] : "other")},
                                    {.name = "hit_kind",  .value = std::string(kind >= 2 && kind <= 4 ? kKinds[static_cast<std::size_t>(kind - 2)] : "knockdown")},
-                                   {.name = "guard",     .value = std::string(guarded ? "guarded" : "open")                          },
+                                   {.name = "guard",     .value = std::string(guard >= 0 && guard < 3 ? kGuards[static_cast<std::size_t>(guard)] : "open")},
+                                   {.name = "guard_timing", .value = std::string(timing >= 0 && timing < 3 ? kTimings[static_cast<std::size_t>(timing)] : "none")},
                                    {.name = "damage",    .value = std::int64_t{damage}                                               },
                                    {.name = "hp",        .value = std::int64_t{hp}                                                   },
         };

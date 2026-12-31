@@ -43,7 +43,7 @@ struct PoiseSettings {
     std::optional<DownMarks> down;                   /**< Its down's frames, to fit the down to the rules' length. */
 };
 
-/** What every enemy shares; each field the rules document leaves out takes its default. */
+/** What every enemy shares, and the player's perfect guard; each field the rules document leaves out takes its default. */
 struct Rules {
     float heavy_poise = 15.0f;          /**< A heavy hit's poise damage, at least: what Flinch::Heavy runs the handler for. */
     float regen_pause = 1.0f / 13.0f;   /**< Seconds without regen after a hit, per point of the meter's size. */
@@ -54,6 +54,7 @@ struct Rules {
     float thrown_poise = 0.0f;          /**< Poise damage a thrown item deals. */
     float blast_poise = 0.0f;           /**< A bomb's blast's. */
     float trap_poise = 0.0f;            /**< A trap's. */
+    float perfect_guard = 0.0f;         /**< Seconds after the player's guard begins to rise that a guarded hit is a perfect guard; 0 none. */
 };
 
 /** The rules now: the defaults, with every pack's rules document over them. */

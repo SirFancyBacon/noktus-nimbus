@@ -281,7 +281,7 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
         show("game.georama.piece_removed", {"town", "part", "x", "z", "rotation", "moved"})
         show("game.georama.element_changed", {"town", "part", "slot", "element", "enabled"})
         show("game.georama.atla_collected", {"town", "dungeon", "floor", "kind", "part", "element"})
-        show("game.player.hit", {"character", "slot", "species", "source", "hit_kind", "guard", "damage", "hp", "move", "action", "point", "poise", "stamina"})
+        show("game.player.hit", {"character", "slot", "species", "source", "hit_kind", "guard", "guard_timing", "damage", "hp", "move", "action", "point", "poise", "stamina"})
         show("game.georama.request_changed", {"town", "part", "met"})
         show("game.shop.purchased", {"shop", "keeper", "item", "price", "how"})
         show("game.weapon.built_up", {"weapon", "previous", "previous_level", "character", "slot"})
@@ -363,7 +363,7 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
     script::PostAtlaCollected(0, 2, 9);
     // A hit's description, a monster's attack keyed by its action and point; none, an undescribed hit.
     const combat::hits::Hit bite{.attacker = combat::hits::Attacker::Monster, .who = 3, .move = combat::hits::Move::Attack, .action = 12, .point = "dcol0", .poise = 20.0f, .stamina = 25.5f};
-    script::PostPlayerHit(1, 3, -1, 1, 3, true, 2, 45, &bite);
+    script::PostPlayerHit(1, 3, -1, 1, 3, 1, 2, 2, 45, &bite);
     // A request is told as it turns, not as a load or another town brings it.
     {
         int requests[24] = {};
@@ -454,7 +454,7 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
                            "game.georama.element_changed vanilla:dark_heaven_castle 3 2 44 false",
                            "game.georama.atla_collected vanilla:matataki vanilla:wise_owl_forest 4 element -1 2",
                            "game.georama.atla_collected vanilla:norune vanilla:divine_beast_cave 2 part 9 -1",
-                           "game.player.hit xiao 3 none shot flinch guarded 2 45 attack 12 dcol0 20 25.5",
+                           "game.player.hit xiao 3 none shot flinch guarded perfect 2 45 attack 12 dcol0 20 25.5",
                            "game.georama.request_changed vanilla:matataki 3 true",
                            "game.georama.request_changed vanilla:norune 5 false",
                            "game.shop.purchased vanilla:gaffer vanilla:keeper/gaffer none 30 single",
@@ -657,7 +657,7 @@ TEST(ScriptGameEvents, EveryPayloadIsItsDeclaration) {
     script::PostPieceRemoved(0, 3, 10.0, 20.0, 0, false);
     script::PostElementChanged(0, 3, 0, 41, true);
     script::PostAtlaCollected(0, 1, 3);
-    script::PostPlayerHit(0, 0, -1, 0, 2, false, 12, 30, nullptr);
+    script::PostPlayerHit(0, 0, -1, 0, 2, 0, 0, 12, 30, nullptr);
     script::PostRequestChanged(0, 4, true);
     script::PostShopPurchased("vanilla:gaffer", "vanilla:keeper/gaffer", game::ITEM_BREAD, 5, false);
     script::PostWeaponBuiltUp(game::ITEM_BREAD, game::ITEM_BREAD, 0, 0, 1);

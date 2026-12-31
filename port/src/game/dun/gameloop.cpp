@@ -34,8 +34,10 @@
 #include "collision.hpp"
 #include "collisiondata.hpp"
 #include "combat/actions.hpp"
+#include "combat/guard.hpp"
 #include "combat/hooks.hpp"
 #include "combat/hits.hpp"
+#include "combat/poise.hpp"
 #include "combat/trace.hpp"
 #include "data/pack_models.hpp"
 #include "dataalloc.hpp"
@@ -92,6 +94,7 @@
 #include "menuitemstep.hpp"
 #include "mglib.hpp"
 #include "monster_combat.hpp"
+#include "monster_control.hpp"
 #include "monstorunit.hpp"
 #include "motionmodel.hpp"
 #include "nowload.hpp"
@@ -136,6 +139,9 @@ using namespace dc::input;
 using namespace dc::platform;
 
 namespace {
+
+// How long the character's guard has been up, at each hit check (docs/COMBAT_FRAMEWORK.md, "Guard").
+combat::GuardClock g_guard_clock;
 
 /* The weapon each character starts with. */
 // The Atlamillia's point light, the one there is: apart from the fires' keys (GiveFireLight).
@@ -1505,6 +1511,7 @@ void GameInit() {
     BtActStatus.recoil_frames = 0;
     BtActStatus.invincible_frames = 0;
     TakeActionWindows(); // none left from the last floor
+    g_guard_clock.Reset();
     BtActStatus.shadow_visible = true;
     BtActStatus.weapon_visible = 1;
     BtActStatus.charge_level = 0;
@@ -3960,14 +3967,14 @@ void SpendQuickItem(int slot, int item_id) {
 }
 
 // Port: scripts hear a hit on the active character once its damage is taken (game.player.hit): the monster from its record.
-void TellPlayerHit(int record, int kind, int owner, int monster_no, bool guarded, int damage) {
+void TellPlayerHit(int record, int kind, int owner, int monster_no, int guard, combat::GuardTiming timing, int damage) {
     if (!script::Listens(script::Event::PlayerHit)) {
         return;
     }
     const int                   chara = UserStatus->cur_chara;
     const combat::PlayerHitFrom from = combat::PlayerHitFromRecord(owner, monster_no);
     const int                   hp = combat::SettledHp(UserStatus->hp[chara], UserStatus->next_hp[chara], UserStatus->life_step[chara]);
-    script::PostPlayerHit(chara, from.slot, MonsterCombatSpecies(from.slot), static_cast<int>(from.source), kind, guarded, damage, hp,
+    script::PostPlayerHit(chara, from.slot, MonsterCombatSpecies(from.slot), static_cast<int>(from.source), kind, guard, static_cast<int>(timing), damage, hp,
                           combat::hits::Find(record));
 }
 
@@ -3985,19 +3992,8 @@ void TakeChipDamage(int chip) {
     HitValueEntry(NowHitValue, number_pos, chip, HIT_VALUE_PLAYER, CharaMain.frame);
 }
 
-} // namespace
-
-void HitBlowVelocity(int hit_no, float *velocity) {
-    COLLISION_HIT &hit = NowColData->hit[hit_no];
-    sceVu0CopyVector(velocity, hit.velocity);
-
-    if (hit.ready_phase != 10) {
-        return;
-    }
-
-    // Away from a capsule's point nearest the player (docs/COMBAT_ACTIONS.md, "Capsules"); a sphere's centre.
-    sceVu0FVECTOR from;
-    NowColData->NearestPoint(hit_no, CharaMain.pos, from);
+// A flat direction from `from` to the player; straight behind the player where the two all but meet.
+void AwayFrom(const float *from, float *velocity) {
     float away_x = CharaMain.pos[0] - from[0];
     float away_z = CharaMain.pos[2] - from[2];
     float length = std::sqrt(away_x * away_x + away_z * away_z);
@@ -4012,6 +4008,22 @@ void HitBlowVelocity(int hit_no, float *velocity) {
     velocity[0] = away_x / length;
     velocity[1] = 0.0f;
     velocity[2] = away_z / length;
+}
+
+} // namespace
+
+void HitBlowVelocity(int hit_no, float *velocity) {
+    COLLISION_HIT &hit = NowColData->hit[hit_no];
+    sceVu0CopyVector(velocity, hit.velocity);
+
+    if (hit.ready_phase != 10) {
+        return;
+    }
+
+    // Away from a capsule's point nearest the player (docs/COMBAT_ACTIONS.md, "Capsules"); a sphere's centre.
+    sceVu0FVECTOR from;
+    NowColData->NearestPoint(hit_no, CharaMain.pos, from);
+    AwayFrom(from, velocity);
 }
 
 int BtCheckDamageProc() {
@@ -4031,6 +4043,8 @@ int BtCheckDamageProc() {
     // The armour and invincibility the character's action events gave this tick (docs/COMBAT_FRAMEWORK.md, "Armour"), taken each check
     // so none is left for a later one: an invincible window lets no hit land.
     const ActionWindows windows = TakeActionWindows();
+    // The guard is up while its action plays (raising, held or lowering), as the character's input left it this tick.
+    g_guard_clock.Step(BtActStatus.action_on == 6);
 
     // The debug menu can hold the player at full health.
     if (DebugStatus[20] == 2) {
@@ -4086,9 +4100,20 @@ int BtCheckDamageProc() {
                 }
             };
             const int  landed_kind = NowColData->hit[hit_no].kind;
-            const bool ask = combat::PlayerDamageHook().Active() && (landed_kind == 2 || landed_kind == 3 || landed_kind == 4);
+            // The guard as the hit finds it: whether it takes the hit, and how long it has been up (the rules' perfect guard); and the
+            // hit's description, whose stamina damage a guard pays (docs/COMBAT_FRAMEWORK.md, "Guard").
+            const bool                 guarded = combat::PlayerHitGuarded(landed_kind, BtActStatus.action_no, blown != 0);
+            const int                  guard_ticks = g_guard_clock.Ticks();
+            const combat::GuardTiming  timing = combat::TimingOf(guarded, guard_ticks, combat::CurrentRules().perfect_guard);
+            const combat::hits::Hit    undescribed;
+            const combat::hits::Hit   *described = combat::hits::Find(hit_no) != nullptr ? combat::hits::Find(hit_no) : &undescribed;
+            const float                guard_cost = guarded ? described->stamina : 0.0f;
+            const bool ask = (combat::PlayerDamageHook().Active() || guard_cost > 0.0f) && (landed_kind == 2 || landed_kind == 3 || landed_kind == 4);
             bool       armored = false;
             int        immunity = 0;
+            // A guarded hit that cost more than the gauge held (vanilla:combat.player_damage's stamina_cost): the guard broke, and the hit
+            // lands as an open one, with the flinch of the game's open kind 3 whatever its kind.
+            bool       broken = false;
 
             if (!ask) {
                 break_off(true);
@@ -4206,13 +4231,11 @@ int BtCheckDamageProc() {
             // roll and what it decided. A guarded hit reaches them with 0, and what they leave it (chip) is taken through the guard.
             int chip = 0;
 
-            // Asked once (ask, above), so the break-off runs exactly once whatever handlers come and go meanwhile.
+            // Asked once (ask, above), so the break-off runs exactly once whatever handlers come and go meanwhile; with none, a guard
+            // pays the hit's stamina damage alone.
             if (ask) {
                 const int                   chara = UserStatus->cur_chara;
-                const bool                  guarded = combat::PlayerHitGuarded(hit->kind, BtActStatus.action_no, blown != 0);
                 const combat::PlayerHitFrom from = combat::PlayerHitFromRecord(owner, hit->monster_no);
-                const combat::hits::Hit     none;
-                const combat::hits::Hit    *described = combat::hits::Find(hit_no) != nullptr ? combat::hits::Find(hit_no) : &none;
                 const combat::PlayerHitAnswer answer = combat::RunPlayerHit({.character = chara,
                                                                             .hp = combat::SettledHp(UserStatus->hp[chara], UserStatus->next_hp[chara], UserStatus->life_step[chara]),
                                                                             .max_hp = UserStatus->max_hp[chara],
@@ -4229,12 +4252,28 @@ int BtCheckDamageProc() {
                                                                             .move = described->move,
                                                                             .action = described->action,
                                                                             .point = described->point,
+                                                                            .poise = described->poise,
                                                                             .armor = windows.armor,
                                                                             .stamina = BtActStatus.action_gauge,
-                                                                            .damage = guarded ? 0 : damage});
+                                                                            .guard_ticks = guard_ticks,
+                                                                            .timing = timing,
+                                                                            .damage = guarded ? 0 : damage,
+                                                                            // A guard paying for a hit isn't refilled by it.
+                                                                            .refill = guard_cost <= 0.0f,
+                                                                            .stamina_cost = guard_cost});
                 const int left = answer.damage;
                 const int now_hp = combat::SettledHp(UserStatus->hp[chara], UserStatus->next_hp[chara], UserStatus->life_step[chara]);
-                // Armoured: an open hit with no reaction that leaves the character standing carries on as if unhit.
+                // A blocked blow lands each frame its record is made afresh: its cost and poise back count as seldom as its chip, once
+                // as the blocked sound plays.
+                const bool  pays = !guarded || dmgSnd <= 0;
+                const float cost = pays ? answer.stamina_cost : 0.0f;
+                const float poise_back = pays ? answer.attacker_poise : 0.0f;
+                // The cost comes off the gauge as the refill leaves it; a guarded hit costing more than that breaks the guard.
+                const combat::GaugeSpent spent = combat::SpendOnHit(answer.refill ? 100.0f : BtActStatus.action_gauge, cost, guarded);
+                broken = spent.broken;
+                const bool held = guarded && !broken;
+                // Armoured: an open hit with no reaction that leaves the character standing carries on as if unhit (not a guarded
+                // one, the guard broken or not: a broken guard always flinches).
                 armored = !answer.react && !guarded && left < now_hp;
                 immunity = answer.immunity;
                 taken_armored = armored;
@@ -4245,26 +4284,42 @@ int BtCheckDamageProc() {
                     }
                 } else {
                     break_off(answer.refill);
+                    // A guard the hit breaks off counts on as one guard as the character raises it again.
+                    if (held) {
+                        g_guard_clock.Carry();
+                    }
+                }
+                if (cost > 0.0f) {
+                    BtActStatus.action_gauge = spent.gauge;
+                    if (spent.emptied) {
+                        BtActStatus.gauge_exhausted = 1;
+                    }
+                }
+                // The poise damage back lands on the monster's meter; a break is taken up as the monster's next tick starts.
+                if (poise_back > 0.0f && from.slot >= 0) {
+                    MonsterControlPoiseDamage(*NowMonstorUnit, from.slot, poise_back);
                 }
 
                 if (combat::trace::On()) {
-                    combat::trace::Say(std::format("player takes {} of kind {}, {} (the game's {}), from slot {}{}", left, static_cast<int>(hit->kind),
-                                                   guarded ? "guarded" : "open", guarded ? 0 : damage, from.slot,
-                                                   armored ? std::format(", armour {:g}: no reaction", windows.armor) : std::string()));
+                    combat::trace::Say(std::format("player takes {} of kind {}, {} (the game's {}), from slot {}{}{}{}", left, static_cast<int>(hit->kind),
+                                                   broken ? "guard broken" : guarded ? "guarded" : "open", guarded ? 0 : damage, from.slot,
+                                                   armored ? std::format(", armour {:g}: no reaction", windows.armor) : std::string(),
+                                                   cost > 0.0f ? std::format(", gauge {:g}", BtActStatus.action_gauge) : std::string(),
+                                                   poise_back > 0.0f ? std::format(", poise {:g} back", poise_back) : std::string()));
                 }
 
-                if (guarded) {
+                if (held) {
                     chip = left;
                 } else {
                     damage = left;
                 }
             }
 
-            if (hit->kind == 3) {
+            if (hit->kind == 3 || broken) {
                 sceVu0CopyVector(blow, hit->pos);
                 GamePad.SetVibration(1, 0xE6, 0x16);
 
-                if (BtActStatus.action_no == 9) {
+                if (BtActStatus.action_no == 9 && !broken) {
                     HitBlowVelocity(hit_no, blowVelo);
                     velo__2[0] = blowVelo[0] / 10.0f;
                     velo__2[2] = blowVelo[2] / 10.0f;
@@ -4279,7 +4334,7 @@ int BtCheckDamageProc() {
                         // A blow's record is made afresh each frame of its attack, and a guard sets no recoil: chip is taken as
                         // seldom as the blocked sound plays.
                         TakeChipDamage(chip);
-                        TellPlayerHit(hit_no, hit->kind, owner, hit->monster_no, true, std::max(chip, 0));
+                        TellPlayerHit(hit_no, hit->kind, owner, hit->monster_no, 1, timing, std::max(chip, 0));
                     }
                 } else {
                     SndSePlay(SE_CHARA_HURT, -1, 0);
@@ -4287,7 +4342,7 @@ int BtCheckDamageProc() {
                     BtActStatus.hud_shake_frames = 15;
                     setUnitAmbientAnime(160.0f, 1.0f, 255.0f, 0.0f, 0.0f);
                     UserStatus->AddNowLife(UserStatus->cur_chara, -damage, 10.0f);
-                    TellPlayerHit(hit_no, hit->kind, owner, hit->monster_no, false, damage);
+                    TellPlayerHit(hit_no, hit->kind, owner, hit->monster_no, broken ? 2 : 0, timing, damage);
 
                     float number_pos[4] = {0.0f, 0.0f, 0.0f, 1.0f};
 
@@ -4302,7 +4357,19 @@ int BtCheckDamageProc() {
                     if (armored) {
                         BtActStatus.invincible_frames = std::max(BtActStatus.invincible_frames, immunity);
                     } else {
-                        HitBlowVelocity(hit_no, blowVelo);
+                        if (broken && hit->kind != 3) {
+                            // A broken guard's kind 2 or 4 hit has no direction of its own (only a monster's kind 3 blow is given
+                            // one): pushed away from the monster, or from the hit where none is known.
+                            sceVu0FVECTOR source;
+                            if (monster != -1) {
+                                sceVu0CopyVector(source, from);
+                            } else {
+                                NowColData->NearestPoint(hit_no, CharaMain.pos, source);
+                            }
+                            AwayFrom(source, blowVelo);
+                        } else {
+                            HitBlowVelocity(hit_no, blowVelo);
+                        }
                         unitBlowActionRot(blowVelo);
 
                         if (hit->target_mask != 3) {
@@ -4326,7 +4393,7 @@ int BtCheckDamageProc() {
                 }
             }
 
-            if (hit->kind == 2 || hit->kind == 4) {
+            if ((hit->kind == 2 || hit->kind == 4) && !broken) {
                 sceVu0FVECTOR at;
                 sceVu0FVECTOR away;
 
@@ -4364,7 +4431,7 @@ int BtCheckDamageProc() {
                         // A blow's record is made afresh each frame of its attack, and a guard sets no recoil: chip is taken as
                         // seldom as the blocked sound plays.
                         TakeChipDamage(chip);
-                        TellPlayerHit(hit_no, hit->kind, owner, hit->monster_no, true, std::max(chip, 0));
+                        TellPlayerHit(hit_no, hit->kind, owner, hit->monster_no, 1, timing, std::max(chip, 0));
                     }
                 } else {
                     SndSePlay(SE_CHARA_HURT_HEAVY, -1, 0);
@@ -4372,7 +4439,7 @@ int BtCheckDamageProc() {
                     BtActStatus.hud_shake_frames = 25;
                     setUnitAmbientAnime(80.0f, 1.0f, 255.0f, 0.0f, 0.0f);
                     UserStatus->AddNowLife(UserStatus->cur_chara, -damage, 10.0f);
-                    TellPlayerHit(hit_no, hit->kind, owner, hit->monster_no, false, damage);
+                    TellPlayerHit(hit_no, hit->kind, owner, hit->monster_no, broken ? 2 : 0, timing, damage);
 
                     if (hit->target_mask != 3) {
                         NowColData->active[hit_no] = 0;
@@ -6235,6 +6302,7 @@ void ResetStatusInfo() {
     BtActStatus.recoil_frames = 0;
     BtActStatus.invincible_frames = 0;
     TakeActionWindows(); // none left from the last floor
+    g_guard_clock.Reset();
     BtActStatus.charge_level = 0;
     BtActStatus.guard_mode = 0;
     BtActStatus.can_act = 1;

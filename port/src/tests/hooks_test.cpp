@@ -396,6 +396,35 @@ TEST_F(HookRules, ARuleTakesArmouredHitsWithoutAReaction) {
     EXPECT_TRUE(Problems().empty());
 }
 
+// The guard (docs/COMBAT_FRAMEWORK.md): a rule makes a guarded hit cost stamina and keep the gauge, and a perfect guard deal poise back.
+TEST_F(HookRules, RulesForAGuardsCostAndAPerfectGuard) {
+    Write("a", "hooks/a.guard_cost.json", Rule("a:guard_cost", {
+                                                                   {"hook", "vanilla:combat.player_damage"},
+                                                                   {"if",   {{"guard", "guarded"}}},
+                                                                   {"set",  {{"refill", "keep"}, {"stamina_cost", 30}}}
+    }));
+    Write("a", "hooks/a.perfect_guard.json", Rule("a:perfect_guard", {
+                                                                         {"hook", "vanilla:combat.player_damage"},
+                                                                         {"if",   {{"guard_timing", "perfect"}}},
+                                                                         {"set",  {{"stamina_cost", 0}, {"attacker_poise", 40}}}
+    }));
+    Load({"a"});
+    const combat::PlayerHitAnswer held = combat::RunPlayerHit(
+        {.character = 0, .hp = 50, .max_hp = 50, .kind = 2, .guarded = true, .stamina = 80.0f, .guard_ticks = 40, .timing = combat::GuardTiming::Held});
+    EXPECT_FALSE(held.refill);
+    EXPECT_FLOAT_EQ(held.stamina_cost, 30.0f);
+    EXPECT_FLOAT_EQ(held.attacker_poise, 0.0f);
+    const combat::PlayerHitAnswer perfect = combat::RunPlayerHit(
+        {.character = 0, .hp = 50, .max_hp = 50, .kind = 2, .guarded = true, .stamina = 80.0f, .guard_ticks = 4, .timing = combat::GuardTiming::Perfect});
+    EXPECT_FLOAT_EQ(perfect.stamina_cost, 0.0f) << "the later rule's";
+    EXPECT_FLOAT_EQ(perfect.attacker_poise, 40.0f);
+    const combat::PlayerHitAnswer open = combat::RunPlayerHit({.character = 0, .hp = 50, .max_hp = 50, .kind = 2, .damage = 9, .stamina_cost = 12.0f});
+    EXPECT_TRUE(open.refill) << "open: retail's";
+    EXPECT_FLOAT_EQ(open.stamina_cost, 12.0f) << "what the hit came with, unchanged";
+    EXPECT_FLOAT_EQ(combat::RunPlayerHit({.character = 0, .hp = 50, .max_hp = 50, .kind = 2, .stamina_cost = 5000.0f}).stamina_cost, 1000.0f) << "at most 1000";
+    EXPECT_TRUE(Problems().empty());
+}
+
 // A rule by a combo's step, and by a monster's attack: its action and point.
 TEST_F(HookRules, ARuleByStepOrByAMonstersAttack) {
     Write("a", "hooks/a.third.json", Rule("a:third", {

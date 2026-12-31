@@ -13,6 +13,9 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 - Mods: hyper armour and invincibility: an action's `armor` and `invincible` windows (gameplay/combat/actions.json), and
   `vanilla:combat.player_damage` can take an armoured hit without a reaction, keep the action gauge, and give a moment's immunity.
   docs/COMBAT_FRAMEWORK.md, "Armour".
+- Mods: a guard that costs stamina and can break, and a perfect guard: `vanilla:combat.player_damage` takes a guarded hit's cost from
+  the action gauge (more than is left breaks the guard into a flinch) and can deal poise damage back to the monster, with the
+  rules' `perfect_guard` window for timing. docs/COMBAT_FRAMEWORK.md, "Guard".
 - Mods: the action gauge is stamina packs can change: what each attack needs and costs (`vanilla:player.stamina_cost`) and how fast it
   refills (`vanilla:player.stamina_regen`), and scripts read and set it (`game.player.stamina_get`, `stamina_set`).
   docs/COMBAT_FRAMEWORK.md, "Stamina".
