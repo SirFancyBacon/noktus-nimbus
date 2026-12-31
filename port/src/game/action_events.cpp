@@ -214,6 +214,16 @@ bool InAction(const CCharacter &chara, int action, double from, double to, bool 
     return time >= first && (until ? time < last : time <= last);
 }
 
+namespace {
+
+ActionWindows g_windows;
+
+} // namespace
+
+ActionWindows TakeActionWindows() {
+    return std::exchange(g_windows, ActionWindows{});
+}
+
 void PlayActionEvents(combat::Character character, CCharacter &chara, bool aimed, int &damage) {
     const float time = chara.motion_type.state.time;
     // Ruby's spell's charge: held its full 60 ticks.
@@ -266,6 +276,12 @@ void PlayActionEvents(combat::Character character, CCharacter &chara, bool aimed
                         break;
                 }
                 combat::hits::EndFiring();
+                break;
+            case combat::Event::Type::Armor:
+                g_windows.armor = std::max(g_windows.armor, event->armor);
+                break;
+            case combat::Event::Type::Invincible:
+                g_windows.invincible = true;
                 break;
             case combat::Event::Type::EndChargeGlow:
                 if (ruby_effect_id != -1) {

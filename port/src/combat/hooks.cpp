@@ -336,6 +336,10 @@ constexpr std::array<std::string_view, 3> kPlayerHitSources = {"blow", "shot", "
 constexpr std::array<std::string_view, 3> kPlayerHitKinds = {"knockdown", "flinch", "brief"};
 constexpr int                             kFirstHitKind = 2;
 constexpr std::array<std::string_view, 2> kGuards = {"open", "guarded"};
+// The ticks of immunity a hit taken without a reaction gives (vanilla:combat.player_damage): the only guard against the blow landing
+// again, as a monster's blow makes its record afresh each tick of its attack, so at least 10.
+constexpr int kLeastImmunity = 10;
+constexpr int kMostImmunity = 600;
 constexpr std::array<std::string_view, 2> kDamageFormulas = {"defense", "half"};
 constexpr int                             kMostPlayerDamage = 32767; // AddNowLife's amount is an s16
 constexpr int                             kBlowOwner = 200;          // a monster's blow: owner 200 + 5 * its slot (CMonstorUnit::CheckDmg)
@@ -362,10 +366,20 @@ hooks::Declaration PlayerDamageDeclared() {
                   {.name = "move", .type = "move"},
                   {.name = "action", .type = "monster_action"},
                   {.name = "point", .type = "point"},
-                  {.name = "damage", .type = "number"}},
-        .output = {{.name = "damage", .type = "number"}},
+                  {.name = "armor", .type = "number"},
+                  {.name = "stance", .type = "stance"},
+                  {.name = "stamina", .type = "number"},
+                  {.name = "damage", .type = "number"},
+                  {.name = "reaction", .type = "player_reaction"},
+                  {.name = "refill", .type = "stamina_refill"},
+                  {.name = "immunity", .type = "number"}},
+        .output = {{.name = "damage", .type = "number"},
+                   {.name = "reaction", .type = "player_reaction"},
+                   {.name = "refill", .type = "stamina_refill"},
+                   {.name = "immunity", .type = "number"}},
         .summary = "What a hit on the active character does, after the game's formula and the landing's roll, before it's taken from "
-                   "HP and the reaction is chosen. A guarded hit comes with damage 0; the game keeps the damage whole, 0 to 32,767.",
+                   "HP: its damage (a guarded hit comes with 0; kept whole, 0 to 32,767), the character's reaction (retail, or none for an "
+                   "armoured hit), whether the gauge refills, and an armoured hit's immunity.",
     };
 }
 
@@ -402,6 +416,26 @@ std::vector<hooks::FieldAccess<PlayerDamage>> PlayerDamageFields() {
     };
     point.text = [](const PlayerDamage &hit) { return hit.point.empty() ? std::string("none") : hit.point; };
     point.fits = [](const std::string &) { return hooks::Fit::Fits; };
+    // The reaction (retail's, or none) and the gauge's refill (full, or kept), each a word a rule sets.
+    const auto word = [](std::string name, std::string type, std::string_view yes, std::string_view no, bool PlayerDamage::*member) {
+        hooks::FieldAccess<PlayerDamage> access{
+            .field = {.name = std::move(name), .type = std::move(type)}
+        };
+        access.text = [member, yes, no](const PlayerDamage &hit) { return std::string(hit.*member ? yes : no); };
+        access.fits = hooks::OneOf({yes, no});
+        access.set_id = [member, yes](PlayerDamage &hit, const std::string &value) { hit.*member = value == yes; };
+        return access;
+    };
+    hooks::FieldAccess<PlayerDamage> reaction = word("reaction", "player_reaction", "retail", "none", &PlayerDamage::react);
+    hooks::FieldAccess<PlayerDamage> refill = word("refill", "stamina_refill", "full", "keep", &PlayerDamage::refill);
+    // Whether an armor window is live (armor above 0), as a word rules match: rules don't compare numbers.
+    hooks::FieldAccess<PlayerDamage> stance{
+        .field = {.name = "stance", .type = "stance"}
+    };
+    stance.text = [](const PlayerDamage &hit) { return std::string(hit.armor > 0.0f ? "armored" : "open"); };
+    stance.fits = hooks::OneOf({"armored", "open"});
+    hooks::FieldAccess<PlayerDamage> immunity = hooks::NumberField("immunity", &PlayerDamage::immunity);
+    immunity.set = [](PlayerDamage &hit, double value) { hit.immunity = static_cast<int>(std::lround(std::clamp(value, static_cast<double>(kLeastImmunity), static_cast<double>(kMostImmunity)))); };
     hooks::FieldAccess<PlayerDamage> damage = hooks::NumberField("damage", &PlayerDamage::damage);
     damage.set = [](PlayerDamage &hit, double value) {
         hit.damage = static_cast<int>(std::lround(std::clamp(value, 0.0, static_cast<double>(kMostPlayerDamage))));
@@ -422,7 +456,13 @@ std::vector<hooks::FieldAccess<PlayerDamage>> PlayerDamageFields() {
             MoveField(&PlayerDamage::move),
             hooks::WholeNumberField("action", "monster_action", &PlayerDamage::action, -1, 255),
             std::move(point),
-            std::move(damage)};
+            hooks::NumberField("armor", &PlayerDamage::armor),
+            std::move(stance),
+            hooks::NumberField("stamina", &PlayerDamage::stamina),
+            std::move(damage),
+            std::move(reaction),
+            std::move(refill),
+            std::move(immunity)};
 }
 
 hooks::Point<PlayerDamage> g_player_damage(PlayerDamageDeclared(), PlayerDamageFields());
@@ -621,9 +661,13 @@ hooks::Point<PlayerDamage> &PlayerDamageHook() {
 }
 
 int RunPlayerDamage(PlayerDamage hit) {
+    return RunPlayerHit(std::move(hit)).damage;
+}
+
+PlayerHitAnswer RunPlayerHit(PlayerDamage hit) {
     g_player_damage.Run(hit);
-    // Checked again for a handler that set the number itself rather than through a rule.
-    return std::clamp(hit.damage, 0, kMostPlayerDamage);
+    // Checked again for a handler that set the numbers itself rather than through a rule.
+    return {.damage = std::clamp(hit.damage, 0, kMostPlayerDamage), .react = hit.react, .refill = hit.refill, .immunity = std::clamp(hit.immunity, kLeastImmunity, kMostImmunity)};
 }
 
 PlayerHitFrom PlayerHitFromRecord(int owner, int monster_no) {

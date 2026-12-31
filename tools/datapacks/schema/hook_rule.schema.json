@@ -650,6 +650,46 @@
                   }
                 ]
               },
+              "reaction": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "retail",
+                      "none"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "enum": [
+                        "retail",
+                        "none"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "refill": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "full",
+                      "keep"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "enum": [
+                        "full",
+                        "keep"
+                      ]
+                    }
+                  }
+                ]
+              },
               "source": {
                 "anyOf": [
                   {
@@ -699,6 +739,26 @@
                     }
                   }
                 ]
+              },
+              "stance": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "armored",
+                      "open"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "enum": [
+                        "armored",
+                        "open"
+                      ]
+                    }
+                  }
+                ]
               }
             },
             "additionalProperties": false
@@ -708,12 +768,32 @@
             "minProperties": 1,
             "propertyNames": {
               "enum": [
-                "damage"
+                "damage",
+                "immunity",
+                "reaction",
+                "refill"
               ]
             },
             "properties": {
               "damage": {
                 "type": "number"
+              },
+              "immunity": {
+                "type": "number"
+              },
+              "reaction": {
+                "description": "retail (the character reacts as the game would), or none (it takes the hit and carries on with its action; not a lethal or guarded hit).",
+                "enum": [
+                  "retail",
+                  "none"
+                ]
+              },
+              "refill": {
+                "description": "full (the gauge fills to 100, as retail's hit does), or keep (it stays as it was).",
+                "enum": [
+                  "full",
+                  "keep"
+                ]
               }
             }
           },
@@ -722,7 +802,8 @@
             "minProperties": 1,
             "propertyNames": {
               "enum": [
-                "damage"
+                "damage",
+                "immunity"
               ]
             },
             "additionalProperties": {
@@ -734,7 +815,8 @@
             "minProperties": 1,
             "propertyNames": {
               "enum": [
-                "damage"
+                "damage",
+                "immunity"
               ]
             },
             "additionalProperties": {

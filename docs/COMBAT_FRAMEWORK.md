@@ -2,7 +2,7 @@
 
 The combat framework (`port/src/combat/`, `dc::combat`) is what packs build combat changes from, beside the weapon and item frameworks:
 the actions' event tracks (docs/COMBAT_ACTIONS.md), the monsters' spheres, the damage hooks (docs/HOOKS.md), and what this page
-describes: what each hit is, holding a monster to play a reaction, enemies' poise, and the player's stamina. With no pack, the game plays as retail.
+describes: what each hit is, holding a monster to play a reaction, enemies' poise, the player's stamina, and armour. With no pack, the game plays as retail.
 
 ## Hits
 
@@ -215,4 +215,29 @@ character still fill the gauge to 100, as in retail.
 
 Scripts read and set the gauge with `player.stamina_get` and `player.stamina_set` (docs/SCRIPTING.md), in a dungeon; set full, it
 flashes and Osmond's guns are ready again, as the refill leaves it, and set empty it has run out.
+
+## Armour
+
+The player's actions can give armour and invincibility (`armor` and `invincible` events on their tracks: docs/COMBAT_ACTIONS.md), and
+`vanilla:combat.player_damage` (docs/HOOKS.md) decides, besides the damage, how the character reacts:
+
+- **An `invincible` window** lets no hit land while it's live, as retail's own invincibility does.
+- **An `armor` window** gives each hit on the character its armour: the hook's `armor` input, and `stance` `armored` for rules, which
+  don't compare numbers. Its output `reaction` `none` takes the hit without a reaction: the damage, its number and sound, but no throw,
+  no knockdown or flinch, and no recoil, the character's action carrying on (in the aimed view too); `immunity` ticks (20 if left as
+  it is, at least 10) let no other hit land meanwhile, the only guard against the same blow landing again, as a monster's blow makes
+  its hit afresh each tick of its attack. A guarded hit, or one that would leave no HP, keeps retail's reaction. As with retail's own
+  invincibility, a character poisoned to 0 HP falls once the immunity is over.
+- **`refill`** `keep` leaves the action gauge as it was, where retail's hit fills it to 100.
+
+```json
+{ "schema_version": 2, "kind": "hook_rule", "id": "mypack:hyper_armour", "hook": "vanilla:combat.player_damage",
+  "if": { "stance": "armored" }, "set": { "reaction": "none", "refill": "keep", "immunity": 30 } }
+```
+
+The windows are the events of the actions whose tracks play: the characters' attacks (each character's attack code plays its own),
+read as the next hit check comes. A hit lands as retail's did when no handler of the hook is active: with one, the landing waits for
+its answer before breaking off what the character was doing, which changes nothing else of the hit (its damage, the money a drain
+takes, its ailments); a script reading the gauge in its handler sees it as it was before the hit, and one setting it is overruled by
+retail's refill unless `refill` is `keep`. With `DC_COMBAT_TRACE=1` an armoured hit says so: `player takes 30 of kind 2, open ..., armour 50: no reaction`.
 

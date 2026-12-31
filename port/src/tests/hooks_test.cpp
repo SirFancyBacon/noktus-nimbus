@@ -375,6 +375,27 @@ TEST_F(HookRules, RulesOnStamina) {
     EXPECT_TRUE(Problems().empty());
 }
 
+// Armour (docs/COMBAT_FRAMEWORK.md): a rule takes an armoured character's hits without a reaction, keeping the gauge.
+TEST_F(HookRules, ARuleTakesArmouredHitsWithoutAReaction) {
+    Write("a", "hooks/a.hyper_armour.json", Rule("a:hyper_armour", {
+                                                                       {"hook", "vanilla:combat.player_damage"},
+                                                                       {"if",   {{"stance", "armored"}}},
+                                                                       {"set",  {{"reaction", "none"}, {"refill", "keep"}, {"immunity", 30}}}
+    }));
+    Load({"a"});
+    const combat::PlayerHitAnswer armoured = combat::RunPlayerHit({.character = 0, .hp = 50, .max_hp = 50, .kind = 3, .armor = 40.0f, .stamina = 30.0f, .damage = 9});
+    EXPECT_EQ(armoured.damage, 9);
+    EXPECT_FALSE(armoured.react);
+    EXPECT_FALSE(armoured.refill);
+    EXPECT_EQ(armoured.immunity, 30);
+    const combat::PlayerHitAnswer open = combat::RunPlayerHit({.character = 0, .hp = 50, .max_hp = 50, .kind = 3, .stamina = 30.0f, .damage = 9});
+    EXPECT_TRUE(open.react) << "no armour: retail's";
+    EXPECT_TRUE(open.refill);
+    EXPECT_EQ(open.immunity, 20);
+    EXPECT_EQ(combat::RunPlayerHit({.character = 0, .hp = 50, .max_hp = 50, .kind = 3, .damage = 9, .immunity = 0}).immunity, 10) << "at least 10";
+    EXPECT_TRUE(Problems().empty());
+}
+
 // A rule by a combo's step, and by a monster's attack: its action and point.
 TEST_F(HookRules, ARuleByStepOrByAMonstersAttack) {
     Write("a", "hooks/a.third.json", Rule("a:third", {

@@ -197,6 +197,7 @@
       "id": "vanilla:combat.player_damage",
       "input": {
         "action": "monster_action",
+        "armor": "number",
         "attack": "number",
         "character": "party_character",
         "damage": "number",
@@ -205,18 +206,26 @@
         "guard": "guard",
         "hit_kind": "hit_kind",
         "hp": "number",
+        "immunity": "number",
         "incoming": "number",
         "max_hp": "number",
         "move": "move",
         "point": "point",
+        "reaction": "player_reaction",
+        "refill": "stamina_refill",
         "roll": "number",
         "slot": "number",
         "source": "player_hit_source",
-        "species": "species"
+        "species": "species",
+        "stamina": "number",
+        "stance": "stance"
       },
       "kind": "value",
       "output": {
-        "damage": "number"
+        "damage": "number",
+        "immunity": "number",
+        "reaction": "player_reaction",
+        "refill": "stamina_refill"
       },
       "phase": "simulation",
       "rules": true,
@@ -286,12 +295,36 @@
           "type": "string"
         },
         {
+          "name": "armor",
+          "type": "number"
+        },
+        {
+          "name": "stance",
+          "type": "string"
+        },
+        {
+          "name": "stamina",
+          "type": "number"
+        },
+        {
           "name": "damage",
+          "type": "number"
+        },
+        {
+          "name": "reaction",
+          "type": "string"
+        },
+        {
+          "name": "refill",
+          "type": "string"
+        },
+        {
+          "name": "immunity",
           "type": "number"
         }
       ],
       "since": "1.0.0",
-      "summary": "What a hit on the active character does, after the game's formula and the landing's roll, before it's taken from HP and the reaction is chosen. A guarded hit comes with damage 0; the game keeps the damage whole, 0 to 32,767."
+      "summary": "What a hit on the active character does, after the game's formula and the landing's roll, before it's taken from HP: its damage (a guarded hit comes with 0; kept whole, 0 to 32,767), the character's reaction (retail, or none for an armoured hit), whether the gauge refills, and an armoured hit's immunity."
     },
     {
       "cancellable": true,

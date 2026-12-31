@@ -108,6 +108,28 @@ TEST_F(CombatHits, AnEventsMoveAndValuesAreChecked) {
     EXPECT_EQ(dc::combat::Events(Character::Xiao)[0].poise, 10.0f);
 }
 
+// Armour and invincibility windows (docs/COMBAT_FRAMEWORK.md, "Armour").
+TEST_F(CombatHits, ArmourAndInvincibilityEvents) {
+    std::string why;
+    ASSERT_TRUE(dc::combat::LoadActionsText(R"({"schema_version": 2, "kind": "combat_actions", "characters": {"goro": {"actions": [
+        {"action": 36, "events": [{"type": "armor", "from": 0, "to": 20, "armor": 50}, {"type": "invincible", "after": 2, "until": 6}]}]}}})",
+                                            &why))
+        << why;
+    const auto &track = dc::combat::Events(Character::Goro);
+    ASSERT_EQ(track.size(), 2u);
+    EXPECT_EQ(track[0].type, dc::combat::Event::Type::Armor);
+    EXPECT_EQ(track[0].armor, 50.0f);
+    EXPECT_EQ(track[1].type, dc::combat::Event::Type::Invincible);
+    EXPECT_FALSE(dc::combat::LoadActionsText(R"({"schema_version": 2, "kind": "combat_actions", "characters": {"goro": {"actions": [
+        {"action": 36, "events": [{"type": "armor", "from": 0, "to": 20}]}]}}})"))
+        << "armour needs its amount";
+    EXPECT_FALSE(dc::combat::LoadActionsText(R"({"schema_version": 2, "kind": "combat_actions", "characters": {"goro": {"actions": [
+        {"action": 36, "events": [{"type": "armor", "from": 0, "to": 20, "armor": 1001}]}]}}})"));
+    EXPECT_FALSE(dc::combat::LoadActionsText(R"({"schema_version": 2, "kind": "combat_actions", "characters": {"goro": {"actions": [
+        {"action": 36, "events": [{"type": "armor", "from": 0, "to": 20, "armor": 0}]}]}}})"))
+        << "armour of 0 would be none";
+}
+
 // A description follows its slot until the slot holds a new record; slots out of range are ignored.
 TEST_F(CombatHits, DescriptionsAreKeptBySlot) {
     Describe(5, {.attacker = Attacker::Bomb, .move = Move::Blast});

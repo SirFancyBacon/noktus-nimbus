@@ -224,8 +224,27 @@ struct PlayerDamage {
     hits::Move      move = hits::Move::Unknown; /**< The move that made the hit: a monster's attack or shot, a trap, a blast. */
     int             action = -1;     /**< The monster's action its attack sphere is live in (its key table's number); -1 none. */
     std::string     point;           /**< The frame its attack sphere rides on; empty for none. */
+    float           armor = 0.0f;    /**< The armour the character's action gives now (an armor event's; docs/COMBAT_FRAMEWORK.md "Armour"). */
+    float           stamina = 0.0f;  /**< The action gauge before the hit. */
     int             damage = 0;      /**< incoming, or 0 when guarded: what handlers change, rounded, 0 to 32,767. */
+    // What handlers decide besides: the character's reaction (retail's, or none: it takes the damage and carries on with its action,
+    // a guarded or lethal hit aside), whether the gauge fills to 100 as retail's does (else it's kept), and, for a hit taken without a
+    // reaction, the ticks no other hit lands (10 to 600: the only guard against the blow landing again, its record made each tick).
+    bool            react = true;
+    bool            refill = true;
+    int             immunity = 20;
 };
+
+/** What a hit on the player comes to, after the handlers. */
+struct PlayerHitAnswer {
+    int  damage = 0;
+    bool react = true;
+    bool refill = true;
+    int  immunity = 20;
+};
+
+/** Runs the handlers on a hit on the player: its damage (0 to 32,767), reaction, refill and immunity (10 to 600 ticks). */
+PlayerHitAnswer RunPlayerHit(PlayerDamage hit);
 
 hooks::Point<PlayerDamage> &PlayerDamageHook();
 

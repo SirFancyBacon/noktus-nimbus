@@ -65,6 +65,8 @@ The kinds:
 | `shake` | Shakes the camera. | `height`, `decay` (a tick's loss), `frames` |
 | `wear` | Wears the held weapon, as a swing does. | `amount` |
 | `end_charge_glow` | Ruby's alone: puts out the glow her charge lit, if it's still lit. | |
+| `armor` | While it's live, hits on the character come to `vanilla:combat.player_damage` with this armour (`armor`, `stance` `armored`), where a rule or script may take them without a reaction (docs/COMBAT_FRAMEWORK.md, "Armour"). | `armor`, above 0 and at most 1,000 |
+| `invincible` | While it's live, no hit lands on the character. | |
 
 **What its hits are** (an `attack`'s or a `shot`'s; docs/COMBAT_FRAMEWORK.md, "Hits"): `move`, where it isn't retail's move for the
 action (`combo`, `finisher`, `charged`, `special`, `shot`), and its `step` (1 to 99); `poise` and `stamina`, the poise damage each hit

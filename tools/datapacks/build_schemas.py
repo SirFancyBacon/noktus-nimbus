@@ -728,6 +728,8 @@ COMBAT_KINDS = {
     "wear": ({"amount": {"description": "Wear on the held weapon (its durability's loss, as a swing's).", "type": "number", "minimum": 0, "maximum": 100}}, ["amount"]),
     "shot": ({}, ["shot"]),
     "end_charge_glow": ({}, []),
+    "armor": ({"armor": {"description": "The character's armour while it's live: what hits on it come to vanilla:combat.player_damage with (armor, stance armored), which may take them without a reaction (docs/COMBAT_FRAMEWORK.md, \"Armour\").", "type": "number", "exclusiveMinimum": 0, "maximum": 1000}}, ["armor"]),
+    "invincible": ({}, []),
 }
 WINDOW = {
     "from": {**FRAME, "description": "Its first frame, from the action's first (before it where negative), included."},
@@ -764,7 +766,7 @@ def combat_event(ruby):
         "description": "One event of an action's track: its frames are the action's own, from its first in the character's key table (combat::Event).",
         "type": "object",
         "properties": {
-            "type": {"description": "attack (spheres at the held weapon's points), sound, trail (the held weapon's), move (a push along), shake (the camera), leap (straight up), wear (on the held weapon), shot" + (", or end_charge_glow (puts out the glow her charge lit)." if ruby else "."), "enum": list(kinds)},
+            "type": {"description": "attack (spheres at the held weapon's points), sound, trail (the held weapon's), move (a push along), shake (the camera), leap (straight up), wear (on the held weapon), shot, armor (hits taken with armour while it's live), invincible (no hit lands while it's live)" + (", or end_charge_glow (puts out the glow her charge lit)." if ruby else "."), "enum": list(kinds)},
             "shot": {"description": "pebble (Xiao's: from point, forward, at the locked target or along the aimed view, at speed)" + (", spell (hers: from her own weapon frame; twin fires its echo after it)" if ruby else "") + " or shockwave (Goro's: from point, up, its knockback on the last hit record).", "enum": list(shots)},
             **common,
         },
@@ -2313,6 +2315,10 @@ HOOK_MATCH = {
     # The player's action by its key table's number, and which of an action's stamina a hook asks (combat/hooks.cpp).
     "player_action": {"type": "integer", "minimum": 0, "maximum": 255},
     "stamina_kind": {"enum": ["needs", "cost"]},
+    # The player's reaction to a hit and the gauge's refill (vanilla:combat.player_damage's outputs).
+    "player_reaction": {"enum": ["retail", "none"]},
+    "stance": {"enum": ["armored", "open"]},
+    "stamina_refill": {"enum": ["full", "keep"]},
     "monster_action": {"type": "integer", "minimum": -1, "maximum": 255},
     "point": {"type": "string", "minLength": 1},
     # A shop by its ID (the game's or a pack's), its keeper among the game's, and a price's side (shop/hooks.cpp).
@@ -2347,6 +2353,8 @@ HOOK_SET = {
                     "enum": ["none", "no_weapon_change", "thirst"]},
     "talk_message": {"description": "A message of the conversation's message file, by its id: the disc's, or one a pack's lang files add.",
                      "type": "integer", "minimum": 0, "maximum": 32767},
+    "player_reaction": {"description": "retail (the character reacts as the game would), or none (it takes the hit and carries on with its action; not a lethal or guarded hit).", "enum": ["retail", "none"]},
+    "stamina_refill": {"description": "full (the gauge fills to 100, as retail's hit does), or keep (it stays as it was).", "enum": ["full", "keep"]},
 }
 HOOK_DEFS = {
     **WORLD_DEFS,

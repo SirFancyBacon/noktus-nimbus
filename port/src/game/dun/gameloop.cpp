@@ -1504,6 +1504,7 @@ void GameInit() {
     BtActStatus.gauge_flash = 0;
     BtActStatus.recoil_frames = 0;
     BtActStatus.invincible_frames = 0;
+    TakeActionWindows(); // none left from the last floor
     BtActStatus.shadow_visible = true;
     BtActStatus.weapon_visible = 1;
     BtActStatus.charge_level = 0;
@@ -4019,12 +4020,17 @@ int BtCheckDamageProc() {
     sceVu0FVECTOR blow;
     int           taken = 0;
     int           blown = 0;
+    bool          taken_armored = false;
 
     static int dmgSnd = 0;
 
     if (dmgSnd > 0) {
         dmgSnd--;
     }
+
+    // The armour and invincibility the character's action events gave this tick (docs/COMBAT_FRAMEWORK.md, "Armour"), taken each check
+    // so none is left for a later one: an invincible window lets no hit land.
+    const ActionWindows windows = TakeActionWindows();
 
     // The debug menu can hold the player at full health.
     if (DebugStatus[20] == 2) {
@@ -4034,7 +4040,7 @@ int BtCheckDamageProc() {
         return 0;
     }
 
-    if (BtActStatus.recoil_frames == 0 && BtActStatus.invincible_frames == 0) {
+    if (BtActStatus.recoil_frames == 0 && BtActStatus.invincible_frames == 0 && !windows.invincible) {
         sceVu0CopyVector(pos, CharaMain.pos);
 
         int hit_no = NowColData->CheckHitUser(pos, 1, CharaHeight(UserStatus), CharaRadius(UserStatus));
@@ -4051,26 +4057,41 @@ int BtCheckDamageProc() {
                 blown = taken;
             }
 
-            BombInfo.aiming = false;
-            BombInfo.throw_step = -1;
-            BtActStatus.can_act = 1;
-            BtActStatus.action_on = 0;
-            BtActStatus.action_busy = 0;
+            // The landing breaks off what the character was doing and fills the gauge. With vanilla:combat.player_damage's handlers to
+            // ask, it waits for their answer (port): an armoured hit leaves the action going, and the gauge may be kept. The answer
+            // touches nothing the break-off does (the damage, the money a drain takes, ailments), so its order changes nothing else.
+            const auto break_off = [&](bool refill) {
+                BombInfo.aiming = false;
+                BombInfo.throw_step = -1;
+                BtActStatus.can_act = 1;
+                BtActStatus.action_on = 0;
+                BtActStatus.action_busy = 0;
 
-            if (activeItem.model[8] != -1) {
-                activeItem.models->AllReleasItem();
-                activeItem.model[8] = -1;
-            }
+                if (activeItem.model[8] != -1) {
+                    activeItem.models->AllReleasItem();
+                    activeItem.model[8] = -1;
+                }
 
-            BtActStatus.move_power = 0.0f;
-            BtActStatus.gauge_exhausted = 0;
-            BtActStatus.action_gauge = 100.0f;
-            CMonUnitHold = 0;
-            CEffectHold = 0;
+                BtActStatus.move_power = 0.0f;
+                if (refill) {
+                    BtActStatus.gauge_exhausted = 0;
+                    BtActStatus.action_gauge = 100.0f;
+                }
+                CMonUnitHold = 0;
+                CEffectHold = 0;
 
-            if (ruby_effect_id != -1 && UserStatus->cur_chara == CHARA_RUBY) {
-                NowMainEffect->OffEffect(ruby_effect_id);
-                ruby_effect_id = -1;
+                if (ruby_effect_id != -1 && UserStatus->cur_chara == CHARA_RUBY) {
+                    NowMainEffect->OffEffect(ruby_effect_id);
+                    ruby_effect_id = -1;
+                }
+            };
+            const int  landed_kind = NowColData->hit[hit_no].kind;
+            const bool ask = combat::PlayerDamageHook().Active() && (landed_kind == 2 || landed_kind == 3 || landed_kind == 4);
+            bool       armored = false;
+            int        immunity = 0;
+
+            if (!ask) {
+                break_off(true);
             }
 
             int            damage = NowColData->Get(hit_no)->damage;
@@ -4185,13 +4206,14 @@ int BtCheckDamageProc() {
             // roll and what it decided. A guarded hit reaches them with 0, and what they leave it (chip) is taken through the guard.
             int chip = 0;
 
-            if (combat::PlayerDamageHook().Active() && (hit->kind == 2 || hit->kind == 3 || hit->kind == 4)) {
+            // Asked once (ask, above), so the break-off runs exactly once whatever handlers come and go meanwhile.
+            if (ask) {
                 const int                   chara = UserStatus->cur_chara;
                 const bool                  guarded = combat::PlayerHitGuarded(hit->kind, BtActStatus.action_no, blown != 0);
                 const combat::PlayerHitFrom from = combat::PlayerHitFromRecord(owner, hit->monster_no);
                 const combat::hits::Hit     none;
                 const combat::hits::Hit    *described = combat::hits::Find(hit_no) != nullptr ? combat::hits::Find(hit_no) : &none;
-                const int                   left = combat::RunPlayerDamage({.character = chara,
+                const combat::PlayerHitAnswer answer = combat::RunPlayerHit({.character = chara,
                                                                             .hp = combat::SettledHp(UserStatus->hp[chara], UserStatus->next_hp[chara], UserStatus->life_step[chara]),
                                                                             .max_hp = UserStatus->max_hp[chara],
                                                                             .slot = from.slot,
@@ -4207,11 +4229,28 @@ int BtCheckDamageProc() {
                                                                             .move = described->move,
                                                                             .action = described->action,
                                                                             .point = described->point,
+                                                                            .armor = windows.armor,
+                                                                            .stamina = BtActStatus.action_gauge,
                                                                             .damage = guarded ? 0 : damage});
+                const int left = answer.damage;
+                const int now_hp = combat::SettledHp(UserStatus->hp[chara], UserStatus->next_hp[chara], UserStatus->life_step[chara]);
+                // Armoured: an open hit with no reaction that leaves the character standing carries on as if unhit.
+                armored = !answer.react && !guarded && left < now_hp;
+                immunity = answer.immunity;
+                taken_armored = armored;
+                if (armored) {
+                    if (answer.refill) {
+                        BtActStatus.gauge_exhausted = 0;
+                        BtActStatus.action_gauge = 100.0f;
+                    }
+                } else {
+                    break_off(answer.refill);
+                }
 
                 if (combat::trace::On()) {
-                    combat::trace::Say(std::format("player takes {} of kind {}, {} (the game's {}), from slot {}", left, static_cast<int>(hit->kind),
-                                                   guarded ? "guarded" : "open", guarded ? 0 : damage, from.slot));
+                    combat::trace::Say(std::format("player takes {} of kind {}, {} (the game's {}), from slot {}{}", left, static_cast<int>(hit->kind),
+                                                   guarded ? "guarded" : "open", guarded ? 0 : damage, from.slot,
+                                                   armored ? std::format(", armour {:g}: no reaction", windows.armor) : std::string()));
                 }
 
                 if (guarded) {
@@ -4255,26 +4294,35 @@ int BtCheckDamageProc() {
                     number_pos[1] = CharaHeight(UserStatus);
                     HitValueEntry(NowHitValue, number_pos, damage, HIT_VALUE_PLAYER, CharaMain.frame);
 
-                    HitBlowVelocity(hit_no, blowVelo);
-                    unitBlowActionRot(blowVelo);
-
-                    if (hit->target_mask != 3) {
+                    if (hit->target_mask != 3 && armored) {
                         NowColData->active[hit_no] = 0;
                     }
 
-                    if (damage < UserStatus->hp[static_cast<int>(UserStatus->cur_chara)]) {
-                        BtActStatus.action_on = 5;
-                        BtActStatus.motion_no = 6;
-                        CharaMain.motion_type.state.time = static_cast<float>(CharaMain.motion_type.motion_info[6].start);
+                    // Armoured (port): no throw, no recoil, only the hook's immunity, the action carrying on.
+                    if (armored) {
+                        BtActStatus.invincible_frames = std::max(BtActStatus.invincible_frames, immunity);
                     } else {
-                        BtActStatus.action_on = 4;
-                        BtActStatus.motion_no = 4;
-                        CharaMain.motion_type.state.time = static_cast<float>(CharaMain.motion_type.motion_info[4].start);
-                    }
+                        HitBlowVelocity(hit_no, blowVelo);
+                        unitBlowActionRot(blowVelo);
 
-                    driveNoInterpolate = 1;
-                    lockOnTargetFlag = 0;
-                    BtActStatus.recoil_frames = 0xA0;
+                        if (hit->target_mask != 3) {
+                            NowColData->active[hit_no] = 0;
+                        }
+
+                        if (damage < UserStatus->hp[static_cast<int>(UserStatus->cur_chara)]) {
+                            BtActStatus.action_on = 5;
+                            BtActStatus.motion_no = 6;
+                            CharaMain.motion_type.state.time = static_cast<float>(CharaMain.motion_type.motion_info[6].start);
+                        } else {
+                            BtActStatus.action_on = 4;
+                            BtActStatus.motion_no = 4;
+                            CharaMain.motion_type.state.time = static_cast<float>(CharaMain.motion_type.motion_info[4].start);
+                        }
+
+                        driveNoInterpolate = 1;
+                        lockOnTargetFlag = 0;
+                        BtActStatus.recoil_frames = 0xA0;
+                    }
                 }
             }
 
@@ -4349,23 +4397,32 @@ int BtCheckDamageProc() {
                         cnt++;
                     }
 
-                    if (!(stickVector < 0.8f)) {
-                        BtActStatus.action_on = 0;
-                        BtActStatus.motion_no = 0x1D;
+                    // Armoured (port): no knockdown, no recoil, only the hook's immunity, the action carrying on; a brief hit (kind 4) keeps
+                    // its own flash.
+                    if (armored) {
+                        BtActStatus.invincible_frames = std::max(BtActStatus.invincible_frames, immunity);
+                        if (hit->kind == 4) {
+                            setUnitAmbientAnime(10.0f, 1.0f, 255.0f, 0.0f, 0.0f);
+                        }
                     } else {
-                        BtActStatus.action_on = 4;
-                        BtActStatus.motion_no = 4;
-                        CharaMain.motion_type.state.time = static_cast<float>(CharaMain.motion_type.motion_info[4].start);
-                    }
+                        if (!(stickVector < 0.8f)) {
+                            BtActStatus.action_on = 0;
+                            BtActStatus.motion_no = 0x1D;
+                        } else {
+                            BtActStatus.action_on = 4;
+                            BtActStatus.motion_no = 4;
+                            CharaMain.motion_type.state.time = static_cast<float>(CharaMain.motion_type.motion_info[4].start);
+                        }
 
-                    driveNoInterpolate = 1;
-                    BtActStatus.recoil_frames = 0x50;
+                        driveNoInterpolate = 1;
+                        BtActStatus.recoil_frames = 0x50;
 
-                    if (hit->kind == 4) {
-                        BtActStatus.recoil_frames = 8;
-                        setUnitAmbientAnime(10.0f, 1.0f, 255.0f, 0.0f, 0.0f);
-                    } else {
-                        setUnitAmbientAnime(80.0f, 1.0f, 255.0f, 0.0f, 0.0f);
+                        if (hit->kind == 4) {
+                            BtActStatus.recoil_frames = 8;
+                            setUnitAmbientAnime(10.0f, 1.0f, 255.0f, 0.0f, 0.0f);
+                        } else {
+                            setUnitAmbientAnime(80.0f, 1.0f, 255.0f, 0.0f, 0.0f);
+                        }
                     }
                 }
             }
@@ -4378,7 +4435,8 @@ int BtCheckDamageProc() {
         status->hp[static_cast<int>(status->cur_chara)] = status->max_hp[static_cast<int>(status->cur_chara)];
     }
 
-    return taken;
+    // An armoured hit is no hit taken for the aimed view, which leaves on one (port): its action carries on there too.
+    return taken_armored ? 0 : taken;
 }
 
 namespace {
@@ -6176,6 +6234,7 @@ void ResetStatusInfo() {
     BtActStatus.gauge_flash = 0;
     BtActStatus.recoil_frames = 0;
     BtActStatus.invincible_frames = 0;
+    TakeActionWindows(); // none left from the last floor
     BtActStatus.charge_level = 0;
     BtActStatus.guard_mode = 0;
     BtActStatus.can_act = 1;

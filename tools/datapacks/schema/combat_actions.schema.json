@@ -644,7 +644,7 @@
       "type": "object",
       "properties": {
         "type": {
-          "description": "attack (spheres at the held weapon's points), sound, trail (the held weapon's), move (a push along), shake (the camera), leap (straight up), wear (on the held weapon), shot.",
+          "description": "attack (spheres at the held weapon's points), sound, trail (the held weapon's), move (a push along), shake (the camera), leap (straight up), wear (on the held weapon), shot, armor (hits taken with armour while it's live), invincible (no hit lands while it's live).",
           "enum": [
             "attack",
             "sound",
@@ -653,7 +653,9 @@
             "shake",
             "leap",
             "wear",
-            "shot"
+            "shot",
+            "armor",
+            "invincible"
           ]
         },
         "shot": {
@@ -1270,6 +1272,62 @@
             ],
             "additionalProperties": false
           }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "armor"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "type": true,
+              "from": true,
+              "after": true,
+              "to": true,
+              "until": true,
+              "in_action": true,
+              "armor": {
+                "description": "The character's armour while it's live: what hits on it come to vanilla:combat.player_damage with (armor, stance armored), which may take them without a reaction (docs/COMBAT_FRAMEWORK.md, \"Armour\").",
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1000
+              }
+            },
+            "required": [
+              "armor"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "invincible"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "type": true,
+              "from": true,
+              "after": true,
+              "to": true,
+              "until": true,
+              "in_action": true
+            },
+            "required": [],
+            "additionalProperties": false
+          }
         }
       ]
     },
@@ -1278,7 +1336,7 @@
       "type": "object",
       "properties": {
         "type": {
-          "description": "attack (spheres at the held weapon's points), sound, trail (the held weapon's), move (a push along), shake (the camera), leap (straight up), wear (on the held weapon), shot, or end_charge_glow (puts out the glow her charge lit).",
+          "description": "attack (spheres at the held weapon's points), sound, trail (the held weapon's), move (a push along), shake (the camera), leap (straight up), wear (on the held weapon), shot, armor (hits taken with armour while it's live), invincible (no hit lands while it's live), or end_charge_glow (puts out the glow her charge lit).",
           "enum": [
             "attack",
             "sound",
@@ -1288,7 +1346,9 @@
             "leap",
             "wear",
             "shot",
-            "end_charge_glow"
+            "end_charge_glow",
+            "armor",
+            "invincible"
           ]
         },
         "shot": {
@@ -1996,6 +2056,64 @@
             "properties": {
               "type": {
                 "const": "end_charge_glow"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "type": true,
+              "from": true,
+              "after": true,
+              "to": true,
+              "until": true,
+              "in_action": true,
+              "charge": true
+            },
+            "required": [],
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "armor"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "type": true,
+              "from": true,
+              "after": true,
+              "to": true,
+              "until": true,
+              "in_action": true,
+              "charge": true,
+              "armor": {
+                "description": "The character's armour while it's live: what hits on it come to vanilla:combat.player_damage with (armor, stance armored), which may take them without a reaction (docs/COMBAT_FRAMEWORK.md, \"Armour\").",
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1000
+              }
+            },
+            "required": [
+              "armor"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "invincible"
               }
             },
             "required": [

@@ -261,9 +261,18 @@ Event ParseEvent(const Json &json, std::size_t character, int action, const std:
             throw std::runtime_error(std::format("{}: end_charge_glow is Ruby's alone", where));
         }
         event.type = Event::Type::EndChargeGlow;
+    } else if (type == "armor") {
+        event.type = Event::Type::Armor;
+        event.armor = Within(json, "armor", 0.0, kMostHitValue, where);
+        if (!(event.armor > 0.0f)) {
+            throw std::runtime_error(std::format("{}: an armor event's armor must be above 0", where));
+        }
+        known.push_back("armor");
+    } else if (type == "invincible") {
+        event.type = Event::Type::Invincible;
     } else {
         throw std::runtime_error(
-            std::format("{}: an event's type must be attack, sound, trail, move, shake, leap, wear, shot or end_charge_glow", where));
+            std::format("{}: an event's type must be attack, sound, trail, move, shake, leap, wear, shot, end_charge_glow, armor or invincible", where));
     }
     native_config::NoteUnknown(json, [&](std::string_view key) { return std::ranges::find(known, key) != known.end(); });
     return event;

@@ -40,7 +40,7 @@ enum class Charge { Any, Full, Short };
 
 /** One event of an action's track. */
 struct Event {
-    enum class Type { Attack, Sound, Trail, Move, Shake, Leap, Wear, Shot, EndChargeGlow };
+    enum class Type { Attack, Sound, Trail, Move, Shake, Leap, Wear, Shot, EndChargeGlow, Armor, Invincible };
     Type        type = Type::Attack;
     int         action = 0; /**< Its action's number in the character's key table. */
     std::string name;       /**< Its action's name, as the key table has it, for the reader. */
@@ -89,6 +89,10 @@ struct Event {
 
     // Wear on the held weapon.
     float wear = 0.0f;
+
+    // Armour: while it's live, hits on the character come to vanilla:combat.player_damage with this armour (docs/COMBAT_FRAMEWORK.md,
+    // "Armour"). An invincible event has none: while it's live, no hit lands.
+    float armor = 0.0f;
 
     // A shot.
     Shot  shot = Shot::Pebble;
