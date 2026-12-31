@@ -13,5 +13,6 @@
   "builds_from": [ { "weapon": "vanilla:weapon_shamshir", "needs": { "attack": 30 } } ],
   "builds_into": [ { "weapon": "vanilla:weapon_dusack" } ],
   "traits": { "needs_element": true, "last_stand": false },
+  "guard_cost_scale": 0.5,
   "text": { "en_gb": { "name": "Frost Dagger", "description": "Cold to the touch." } }
 }

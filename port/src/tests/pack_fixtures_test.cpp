@@ -11,7 +11,9 @@
 #include <string>
 #include <vector>
 
+#include "combat/actions.hpp"
 #include "combat/hooks.hpp"
+#include "combat/monsters.hpp"
 #include "combat/poise.hpp"
 #include "dialog/hooks.hpp"
 #include "dungeon/hooks.hpp"
@@ -88,6 +90,8 @@ protected:
         qol::Load();
         sound::LoadPackMusic();
         quest::LoadDocuments();
+        combat::LoadActions();
+        combat::monsters::LoadMonsters();
         hooks::LoadRules();
     }
 };
@@ -103,7 +107,7 @@ TEST_F(PacksV1, EveryVersionOneDocumentLoadsWithNothingRefusedOrReported) {
     const std::set<std::string> expected = {
         "gameplay/dungeon/rules.json",   "gameplay/fishing/fish.json",      "gameplay/fishing/places.json",
         "gameplay/items/items.json",     "gameplay/items/attachments.json", "gameplay/items/dungeon_keys.json",
-        "gameplay/georama/atla.json",    "gameplay/georama/parts.json",
+        "gameplay/georama/atla.json",    "gameplay/georama/parts.json",     "gameplay/combat/actions.json",
     };
     std::set<std::string> conflicts;
     for (const mod_report::Entry &entry : mod_report::Entries()) {
@@ -207,6 +211,37 @@ TEST_F(PacksV1, EveryVersionOneDocumentLoadsWithNothingRefusedOrReported) {
     EXPECT_FLOAT_EQ(*utan->damage_bonus, 1.3f);
     EXPECT_FLOAT_EQ(combat::CurrentRules().heavy_poise, 20.0f);
     EXPECT_FLOAT_EQ(combat::CurrentRules().regen_rate, 13.0f) << "left out: its default";
+    EXPECT_FLOAT_EQ(combat::CurrentRules().perfect_guard, 0.2f);
+    // The actions' events: Toan's combo with poise and stamina, his finisher armoured, his skill invincible at its start.
+    const auto events_of = [](int action) {
+        std::vector<const combat::Event *> found;
+        for (const combat::Event &event : combat::Events(combat::Character::Toan)) {
+            if (event.action == action) {
+                found.push_back(&event);
+            }
+        }
+        return found;
+    };
+    const auto has = [](const std::vector<const combat::Event *> &events, combat::Event::Type type) {
+        return std::ranges::find(events, type, &combat::Event::type) != events.end();
+    };
+    const std::vector<const combat::Event *> finisher = events_of(40);
+    ASSERT_TRUE(has(finisher, combat::Event::Type::Attack));
+    EXPECT_FLOAT_EQ((*std::ranges::find(finisher, combat::Event::Type::Attack, &combat::Event::type))->poise, 12.0f);
+    EXPECT_FLOAT_EQ((*std::ranges::find(finisher, combat::Event::Type::Attack, &combat::Event::type))->stamina, 5.0f);
+    ASSERT_TRUE(has(finisher, combat::Event::Type::Armor));
+    EXPECT_FLOAT_EQ((*std::ranges::find(finisher, combat::Event::Type::Armor, &combat::Event::type))->armor, 40.0f);
+    EXPECT_TRUE(has(events_of(24), combat::Event::Type::Invincible));
+    // A monster's attack's poise and stamina.
+    const combat::monsters::Species *bat_spheres = combat::monsters::Find(enemies::SpeciesEntry("vanilla:cave_bat"));
+    ASSERT_TRUE(bat_spheres != nullptr && bat_spheres->attacks && bat_spheres->attacks->size() == 2u);
+    EXPECT_FLOAT_EQ((*bat_spheres->attacks)[1].poise, 8.0f);
+    EXPECT_FLOAT_EQ((*bat_spheres->attacks)[1].stamina, 25.0f);
+    // The weapons' scales and an item's stamina cost: a patch's, and a custom weapon's own over its base's.
+    EXPECT_EQ(item::ScalesOf(ITEM_WEAPON_DAGGER), (item::WeaponScales{.poise = 1.5f, .stamina = 1.2f, .guard_cost = 0.8f}));
+    ASSERT_NE(item::Find("blades:frost_dagger"), nullptr);
+    EXPECT_EQ(item::ScalesOf(item::Find("blades:frost_dagger")->number), (item::WeaponScales{.poise = 1.5f, .stamina = 1.2f, .guard_cost = 0.5f}));
+    EXPECT_FLOAT_EQ(item::QuickUseStaminaCost(ITEM_BREAD), 10.0f);
     // Hook rules: one on the damage, one setting a skeleton's drop to bread with half its money, one pinning a floor's seed, one
     // taking large boxes' traps off, one on a shop's prices, one on what snacks heal, one giving the undead's guarded hits chip damage,
     // one on a villager's line.
@@ -227,6 +262,26 @@ TEST_F(PacksV1, EveryVersionOneDocumentLoadsWithNothingRefusedOrReported) {
         << "a rule giving a guarded hit chip damage";
     EXPECT_EQ(combat::RunPlayerDamage({.slot = 0, .species = skeleton, .source = combat::PlayerHitSource::Blow, .kind = 3, .incoming = 9, .damage = 9}), 9)
         << "an open hit stays the game's";
+    // The combat rules: a finisher's poise doubled, an armoured hit taken without a reaction, a held guard's cost half again (on
+    // what the hit and the weapon gave it), a perfect guard that costs none and deals poise back, a finisher that costs 40, and a slower refill while guarding.
+    EXPECT_FLOAT_EQ(combat::RunEnemyPoise({.character = 0, .move = combat::hits::Move::Finisher, .damage = 12.0f}), 24.0f);
+    EXPECT_FLOAT_EQ(combat::RunEnemyPoise({.character = 0, .move = combat::hits::Move::Combo, .damage = 6.0f}), 6.0f);
+    const combat::PlayerHitAnswer armored = combat::RunPlayerHit({.slot = 0, .kind = 2, .incoming = 9, .armor = 40.0f, .damage = 9});
+    EXPECT_FALSE(armored.react);
+    EXPECT_FALSE(armored.refill);
+    EXPECT_EQ(armored.immunity, 30);
+    const combat::PlayerHitAnswer held =
+        combat::RunPlayerHit({.slot = 0, .kind = 2, .guarded = true, .timing = combat::GuardTiming::Held, .stamina_cost = 20.0f});
+    EXPECT_FLOAT_EQ(held.stamina_cost, 30.0f);
+    EXPECT_FALSE(held.refill);
+    const combat::PlayerHitAnswer perfect =
+        combat::RunPlayerHit({.slot = 0, .kind = 2, .guarded = true, .timing = combat::GuardTiming::Perfect, .stamina_cost = 15.0f});
+    EXPECT_FLOAT_EQ(perfect.stamina_cost, 0.0f);
+    EXPECT_FLOAT_EQ(perfect.attacker_poise, 50.0f);
+    EXPECT_FLOAT_EQ(combat::RunStaminaCost({.move = combat::hits::Move::Finisher, .cost = true, .amount = 25.0f}), 40.0f);
+    EXPECT_FLOAT_EQ(combat::RunStaminaCost({.move = combat::hits::Move::Finisher, .cost = false, .amount = 20.0f}), 20.0f) << "what it needs, untouched";
+    EXPECT_FLOAT_EQ(combat::RunStaminaRegen({.guarding = true, .gain = 1.0f}), 0.25f);
+    EXPECT_FLOAT_EQ(combat::RunStaminaRegen({.gain = 1.0f}), 1.0f);
     // A rule giving a Norune villager a later line once Xiao is in the party (a party of one in the tests: the game's line).
     EXPECT_TRUE(dialog::TalkLineHook().Active()) << "a rule on a villager's line";
 

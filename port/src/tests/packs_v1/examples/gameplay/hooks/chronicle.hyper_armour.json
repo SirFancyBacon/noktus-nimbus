@@ -1,0 +1,14 @@
+{
+  "schema_version": 2,
+  "kind": "hook_rule",
+  "id": "chronicle:hyper_armour",
+  "hook": "vanilla:combat.player_damage",
+  "if": {
+    "stance": "armored"
+  },
+  "set": {
+    "reaction": "none",
+    "refill": "keep",
+    "immunity": 30
+  }
+}

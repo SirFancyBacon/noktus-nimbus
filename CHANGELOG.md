@@ -10,6 +10,9 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Added
 
+- Mods: docs/COMBAT_FRAMEWORK.md lists everything a combat mod works with (documents, hooks, events, calls) and how a Dark Souls
+  overhaul is built from them, with a script for losing the party's money at a fall and getting it back; the examples hold a
+  document and a rule of each combat kind.
 - Mods: weapons and items in combat: a `weapons` row (or a custom weapon) scales the poise damage its hits deal, what its attacks cost
   the action gauge and what a guarded hit costs (`poise_scale`, `stamina_scale`, `guard_cost_scale`), and an `items` row can make a
   quick slot's use cost stamina (`stamina_cost`), refused when the gauge can't pay. docs/ITEM_FRAMEWORK.md, "Weapons in combat" and

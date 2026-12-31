@@ -294,3 +294,81 @@ that pays stamina, and a perfect guard that staggers the attacker:
 `game.player.hit` (docs/SCRIPTING.md) tells a broken guard's hit with `guard` `broken`, and each hit's `guard_timing`. With
 `DC_COMBAT_TRACE=1` the landing says what it took and dealt back: `player takes 0 of kind 2, guarded ..., gauge 40, poise 60 back`
 (or `guard broken`), and the monster's meter `monster 3 (e03a) poise 40/40 after 60 back from a hit on the player: broke` (the meter refilled as it broke).
+
+## What a combat mod works with
+
+Every part of combat a pack can change, and where it's described. Documents are read as the game starts (a change takes a
+restart); rules and scripts on the hooks decide as the game asks; events tell scripts what happened; calls act.
+
+| Part | Documents | Hooks (docs/HOOKS.md) | Events (docs/SCRIPTING.md) | Calls |
+|---|---|---|---|---|
+| Hits ("Hits") | `combat_actions` attack and shot events' `poise` and `stamina` (docs/COMBAT_ACTIONS.md); `combat_monsters` attacks' `poise` and `stamina` | | `game.enemy_hit`, `game.player.hit` (`move`, `step`, `action`, `point`, `poise`, `stamina`) | |
+| Damage | species' stats (docs/ENEMIES.md, "Stats") | `vanilla:combat.monster_damage`, `vanilla:combat.monster_killed`, `vanilla:combat.player_damage` | `game.enemy_hit`, `game.enemy_defeated`, `game.player.hit`, `game.player.knocked_out` | `player.get`, `player.set`, `player.heal` |
+| Enemy control ("Enemy control") | | | `game.enemy_downed`, `game.enemy_staggered`, `game.enemy_recovered` | `enemies.list`, `get`, `down`, `stagger`, `play`, `release` |
+| Enemy poise ("Poise") | species' `poise` block; `combat_rules` | `vanilla:combat.enemy_poise` | `game.enemy_downed`, `game.enemy_staggered` | `enemies.get` (`poise`, `max_poise`) |
+| Stamina ("Stamina") | items rows' `stamina_cost` (docs/ITEM_FRAMEWORK.md, "Using items") | `vanilla:player.stamina_cost`, `vanilla:player.stamina_regen` | | `player.stamina_get`, `player.stamina_set` |
+| Armour and invincibility ("Armour") | `combat_actions` `armor` and `invincible` events | `vanilla:combat.player_damage` (`reaction`, `refill`, `immunity`) | `game.player.hit` | |
+| Guard ("Guard") | `combat_rules` `perfect_guard`; `combat_monsters` attacks' `stamina` | `vanilla:combat.player_damage` (`guard_timing`, `stamina_cost`, `attacker_poise`) | `game.player.hit` (`guard`, `guard_timing`) | |
+| Weapons | weapons rows' and custom weapons' `poise_scale`, `stamina_scale`, `guard_cost_scale` (docs/ITEM_FRAMEWORK.md, "Weapons in combat"); stats, elements, families, abilities, traits | the `weapon` of `vanilla:combat.monster_damage`, `vanilla:combat.monster_killed`, `vanilla:combat.enemy_poise`, `vanilla:enemy.drops`, `vanilla:player.stamina_cost` and `vanilla:player.stamina_regen` (not `vanilla:combat.player_damage`: the guarding weapon counts through its `guard_cost_scale`) | | `weapons.get`, `weapons.stats_set` |
+| Items | items rows; custom items | `vanilla:item.use` (a cancel refuses the use), `vanilla:item.use_amount` | `game.item_used` | `items.give`, `items.remove`, `items.count` |
+| Enemies | species' stats and drops; floors' lists (docs/ENEMIES.md) | `vanilla:enemy.spawn`, `vanilla:enemy.drops` | `game.enemy_spawned` | |
+| Money | | `vanilla:economy.gain`, `vanilla:economy.spend` | `game.money.changed`, `game.dungeon.defeated` | `economy.get`, `add`, `spend` |
+
+`tools/datapacks/tests/examples` holds a document of each kind, and rules on the combat hooks that take them (the damage, poise,
+stamina and drops hooks; `vanilla:combat.monster_killed`, `vanilla:item.use` and `vanilla:enemy.spawn` are events, for scripts),
+as a pack writes them.
+
+## A Dark Souls mod
+
+What each piece of a Dark Souls overhaul is made of, from the parts above alone, with no code of the game's changed:
+
+| It needs | Made with |
+|---|---|
+| Enemies with poise, staggered or knocked down as it breaks, taking more damage meanwhile; bosses that only stagger | each species' `poise` block (`meter`, `flinch` `heavy` or `never`, `break` `down` or `stagger`, `damage_bonus`); `combat_rules` for the shared numbers |
+| Heavy attacks breaking poise sooner; a weapon class hitting harder | `combat_actions` attack events' `poise`; weapons rows' `poise_scale`; a rule or script on `vanilla:combat.enemy_poise` (by `move`, `step`, `weapon`) |
+| Attacks costing stamina, a weapon class costing more; a refill that pauses while guarding | `vanilla:player.stamina_cost` (by `move` and `step`) for every cost and need the game has ("Stamina": not Toan's and Ungaga's first swing, which retail neither checks nor charges, nor the start of Osmond's held and alternate guns); weapons rows' `stamina_scale`; `vanilla:player.stamina_regen` (by `guard`) |
+| A guard that costs stamina and breaks; a shield-like weapon that blocks cheaply; a perfect guard (a parry's timing) that staggers the attacker | monsters' attacks' `stamina`, scaled by weapons rows' `guard_cost_scale`; `vanilla:combat.player_damage`'s `stamina_cost` (`multiply` keeps the weapon's scale, `set` replaces it), `refill` and `attacker_poise` (by `guard_timing`); `combat_rules`' `perfect_guard` |
+| Hyper armour on heavy swings; invincible frames | `combat_actions` `armor` and `invincible` windows; `vanilla:combat.player_damage`'s `reaction` `none` (by `stance`) |
+| Enemies hitting harder, tougher enemies | species' stats; `vanilla:combat.player_damage`'s `damage`, `vanilla:combat.monster_damage` |
+| Healing items with a limit a floor, a cost to use | items rows' `stamina_cost`; a script counting uses on `game.item_used` (kept with `save.set`, reset on `game.dungeon.floor_entered`) and cancelling `vanilla:item.use` past the count (read with `save.get`: a hook's handler may read the store, not write it); `vanilla:item.use_amount` for how much they heal |
+| Losing the money carried on falling, and getting it back by reaching the place again | the script below |
+
+Not within reach: a dodge roll or new attacks, which need motions the game doesn't have; and a cost or a need on Toan's and
+Ungaga's first swing, which no hook is asked for.
+
+The money, as in Dark Souls: every coin lost where the party falls, back to them if they reach that floor again (as they enter its
+front: the events name the floor, not the side, so money lost on a back side comes back there too), lost for good if they fall again first. A script on `vanilla:economy.spend`
+takes all the money where the game takes half, and the events keep and return it, 32,767 at a time (`economy.add`'s most); what
+a full wallet can't take waits for the next visit (this script is run by the tests, `CombatExamples`, as it's written here):
+
+```lua
+--!strict
+-- The party falls: all its money is lost, kept for it on that floor.
+game.hooks.add("vanilla:economy.spend", function(f: EconomySpendFields)
+    if f.source == "defeat" then
+        f.amount = f.held
+    end
+end)
+game.events.subscribe("game.dungeon.defeated", function(e: DungeonDefeatedEvent)
+    game.save.set("souls:lost", {dungeon = e.dungeon, floor = e.floor, money = e.money - e.money_left})
+end)
+-- Reaching that floor again gives it back; falling again first replaced it above. What the wallet can't hold yet stays kept.
+game.events.subscribe("game.dungeon.floor_entered", function(e: DungeonFloorEnteredEvent)
+    local lost = game.save.get("souls:lost")
+    if type(lost) ~= "table" or lost.dungeon ~= e.dungeon or lost.floor ~= e.floor then
+        return
+    end
+    local left = lost.money
+    while left > 0 do
+        local given = game.economy.add({amount = math.min(left, 32767)})
+        if not given or given.added <= 0 then
+            break
+        end
+        left -= given.added
+    end
+    if left < lost.money then
+        game.ui.notify({message = "You found what you lost."})
+    end
+    game.save.set("souls:lost", if left > 0 then {dungeon = lost.dungeon, floor = lost.floor, money = left} else nil)
+end)
+```

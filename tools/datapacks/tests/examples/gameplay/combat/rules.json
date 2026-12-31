@@ -4,5 +4,6 @@
   "heavy_poise": 20,
   "down_seconds": 2.5,
   "thrown_poise": 10,
-  "blast_poise": 40
+  "blast_poise": 40,
+  "perfect_guard": 0.2
 }

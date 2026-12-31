@@ -11,8 +11,8 @@ version 1 promises (docs/DOCUMENTS.md), with their manifests, loaded in this ord
   half, both clown halves, quest conditions on dungeons and requests, a manifest's incompatible pack, music in place of a
   sequence.
 - `bare`: a pack with no manifest.
-- `examples`: patches in each form, custom items, weapons, attachments, a species, quests, tags and hook rules
-  (`tools/datapacks/tests/examples`, 1.0).
+- `examples`: patches in each form, custom items, weapons, attachments, a species, quests, tags, hook rules and the combat
+  documents (`tools/datapacks/tests/examples`, 1.0).
 - `scripted`: Luau scripts using every call, event (and alias), hook a script takes part in and attached script's
   handler 1.0 gives (docs/SCRIPT_API.md), each kind of thing with an attached script. It's run on its own, not in the order
   above.

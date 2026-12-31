@@ -1,0 +1,15 @@
+{
+  "schema_version": 2,
+  "kind": "hook_rule",
+  "id": "chronicle:guard_costs",
+  "hook": "vanilla:combat.player_damage",
+  "if": {
+    "guard_timing": "held"
+  },
+  "set": {
+    "refill": "keep"
+  },
+  "multiply": {
+    "stamina_cost": 1.5
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "schema_version": 2,
+  "kind": "hook_rule",
+  "id": "chronicle:perfect_guard",
+  "hook": "vanilla:combat.player_damage",
+  "if": {
+    "guard_timing": "perfect"
+  },
+  "set": {
+    "stamina_cost": 0,
+    "attacker_poise": 50
+  }
+}

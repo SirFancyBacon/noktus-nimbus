@@ -1,0 +1,13 @@
+{
+  "schema_version": 2,
+  "kind": "hook_rule",
+  "id": "chronicle:tiring_finisher",
+  "hook": "vanilla:player.stamina_cost",
+  "if": {
+    "move": "finisher",
+    "kind": "cost"
+  },
+  "set": {
+    "amount": 40
+  }
+}

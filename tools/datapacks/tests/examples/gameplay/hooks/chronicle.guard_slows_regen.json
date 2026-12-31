@@ -1,0 +1,12 @@
+{
+  "schema_version": 2,
+  "kind": "hook_rule",
+  "id": "chronicle:guard_slows_regen",
+  "hook": "vanilla:player.stamina_regen",
+  "if": {
+    "guard": "guarded"
+  },
+  "multiply": {
+    "gain": 0.25
+  }
+}
