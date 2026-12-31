@@ -10,6 +10,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Added
 
+- Mods: Toan's and Ungaga's first swing of a combo can cost stamina and need it too: `vanilla:player.stamina_cost` is asked as it
+  starts while a handler is active (retail's 0 each; nothing asked without one). docs/COMBAT_FRAMEWORK.md, "Stamina".
 - Mods: elites: a custom species can stand in for some of another species' spawns (`elite_of`, `chance`), loaded beside it on its
   floors; floors without one play as retail. docs/ENEMIES.md, "Elites".
 - Mods: packs can add monster species of their own (gameplay/enemies/custom/): each plays as a retail species' model, script and

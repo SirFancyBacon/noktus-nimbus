@@ -35,6 +35,11 @@ float StaminaCost(float cost, int action);
 /** Takes `action`'s cost (retail's `cost`, scaled as StaminaCost's) from the gauge, which stays at least 0. */
 void SpendStamina(float cost, int action);
 
+/** Whether the active character's first swing of a combo, `action` (Toan's 0x24, Ungaga's 0x25), starts: retail neither checks nor
+    takes anything for it, and with no handler of vanilla:player.stamina_cost nothing is asked; a handler's need (kind needs, retail's 0)
+    the gauge lacks refuses it, and its cost (kind cost, retail's 0) is taken as it starts. */
+bool FirstSwingStarts(int action);
+
 /** Takes the whole gauge for `action` (a charge's), or what the hook's handlers leave of it: no weapon's scale changes it. */
 void SpendWholeGauge(int action);
 

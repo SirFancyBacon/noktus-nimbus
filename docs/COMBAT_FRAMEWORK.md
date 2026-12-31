@@ -198,15 +198,19 @@ shot's start and Osmond's shots (`shot`) besides:
 
 | Character | Needs | Costs |
 |---|---|---|
-| Toan | a combo step to go on: 20 | each step after the first: 25; his charge: the whole gauge |
-| Ungaga | a combo step to go on: 40 | each step after the first: 20 |
+| Toan | his first swing to start: 0; a combo step to go on: 20 | his first swing: 0; each step after: 25; his charge: the whole gauge |
+| Ungaga | his first swing to start: 0; a combo step to go on: 40 | his first swing: 0; each step after: 20 |
 | Goro | his swing to start: 100 | his swing: the whole gauge; letting go of his charge early swings again for 15, a charge held to its end takes the whole gauge |
 | Xiao, Ruby | a shot or spell to start: 100 | its start: the whole gauge; Ruby's charged spell: the whole gauge |
 | Osmond | a charged gun's shot to start: 100 | its start: the whole gauge; a held gun and an alternate (the flamethrower) each tick they fire: their drain (a held gun's its weapon's, the alternate's 0.5) |
 
 A cost is scaled by the equipped weapon's `stamina_scale` (docs/ITEM_FRAMEWORK.md, "Weapons in combat") before the hook hears it,
-but for one that takes the whole gauge; what an action needs isn't. Toan's and Ungaga's first swings take nothing, and Osmond's held and alternate guns (docs/ITEM_FRAMEWORK.md's firings) start whenever
-the gauge hasn't run out, with no check a pack can change. A check compares the gauge with what's needed as retail did (a shot's or spell's "full" with the gauge cut
+but for one that takes the whole gauge; what an action needs isn't. Toan's and Ungaga's first swings, which retail neither checks nor
+charges, ask the hook as they start only while a handler is active (`needs` and `cost`, each 0 as retail's, `combo` step 1): a need
+the gauge lacks refuses the swing (the press does nothing), and a cost is taken as it starts; with no handler nothing is asked, so
+a weapon's `stamina_scale` alone gives them no cost. The first swing is also how a charge begins (the button held through it),
+so its need holds a charge back too, and its cost is taken before the charge takes the whole gauge. Osmond's held and alternate guns (docs/ITEM_FRAMEWORK.md's firings) start
+whenever the gauge hasn't run out, with no check a pack can change. A check compares the gauge with what's needed as retail did (a shot's or spell's "full" with the gauge cut
 to a whole number, so a need of 50.5 asks 51); a cost is taken and the gauge held at 0, but for Goro's 15 and Osmond's drains, which
 retail didn't hold, so the gauge can dip below 0. The refill and Osmond's drains ask their hooks each tick, so a handler for them
 runs that often: keep it light.
@@ -326,15 +330,14 @@ What each piece of a Dark Souls overhaul is made of, from the parts above alone,
 |---|---|
 | Enemies with poise, staggered or knocked down as it breaks, taking more damage meanwhile; bosses that only stagger | each species' `poise` block (`meter`, `flinch` `heavy` or `never`, `break` `down` or `stagger`, `damage_bonus`); `combat_rules` for the shared numbers |
 | Heavy attacks breaking poise sooner; a weapon class hitting harder | `combat_actions` attack events' `poise`; weapons rows' `poise_scale`; a rule or script on `vanilla:combat.enemy_poise` (by `move`, `step`, `weapon`) |
-| Attacks costing stamina, a weapon class costing more; a refill that pauses while guarding | `vanilla:player.stamina_cost` (by `move` and `step`) for every cost and need the game has ("Stamina": not Toan's and Ungaga's first swing, which retail neither checks nor charges, nor the start of Osmond's held and alternate guns); weapons rows' `stamina_scale`; `vanilla:player.stamina_regen` (by `guard`) |
+| Attacks costing stamina, a weapon class costing more; a refill that pauses while guarding | `vanilla:player.stamina_cost` (by `move` and `step`) for every cost and need the game has, Toan's and Ungaga's first swings among them ("Stamina": not the start of Osmond's held and alternate guns); weapons rows' `stamina_scale`; `vanilla:player.stamina_regen` (by `guard`) |
 | A guard that costs stamina and breaks; a shield-like weapon that blocks cheaply; a perfect guard (a parry's timing) that staggers the attacker | monsters' attacks' `stamina`, scaled by weapons rows' `guard_cost_scale`; `vanilla:combat.player_damage`'s `stamina_cost` (`multiply` keeps the weapon's scale, `set` replaces it), `refill` and `attacker_poise` (by `guard_timing`); `combat_rules`' `perfect_guard` |
 | Hyper armour on heavy swings; invincible frames | `combat_actions` `armor` and `invincible` windows; `vanilla:combat.player_damage`'s `reaction` `none` (by `stance`) |
 | Enemies hitting harder, tougher enemies, new ones, elites | species' stats; custom species on retail species' models and scripts (docs/ENEMIES.md, "Custom species"), elites standing in for some of a species' spawns ("Elites" there); `vanilla:combat.player_damage`'s `damage`, `vanilla:combat.monster_damage` |
 | Healing items with a limit a floor, a cost to use | items rows' `stamina_cost`; a script counting uses on `game.item_used` (kept with `save.set`, reset on `game.dungeon.floor_entered`) and cancelling `vanilla:item.use` past the count (read with `save.get`: a hook's handler may read the store, not write it); `vanilla:item.use_amount` for how much they heal |
 | Losing the money carried on falling, and getting it back by reaching the place again | the script below |
 
-Not within reach: a dodge roll or new attacks, which need motions the game doesn't have; and a cost or a need on Toan's and
-Ungaga's first swing, which no hook is asked for.
+Not within reach: a dodge roll or new attacks, which need motions the game doesn't have.
 
 The money, as in Dark Souls: every coin lost where the party falls, back to them if they reach that floor again (as they enter its
 front: the events name the floor, not the side, so money lost on a back side comes back there too), lost for good if they fall again first. A script on `vanilla:economy.spend`

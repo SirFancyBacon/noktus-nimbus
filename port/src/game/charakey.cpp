@@ -45,6 +45,11 @@ void ToanKey_On() {
     }
 
     if (BtActStatus.action_on == 0) {
+        // Port: the first swing asks vanilla:player.stamina_cost where a handler is active (retail checks and takes nothing).
+        if (!FirstSwingStarts(0x24)) {
+            return;
+        }
+
         sceVu0FVECTOR rotation;
 
         BtActStatus.refill_frames = 0;
@@ -463,6 +468,11 @@ void UngagaKey_On() {
     status->skill_owned[4] = 1;
 
     if (BtActStatus.action_on == 0) {
+        // Port: the first swing asks vanilla:player.stamina_cost where a handler is active (retail checks and takes nothing).
+        if (!FirstSwingStarts(0x25)) {
+            return;
+        }
+
         sceVu0FVECTOR rotation;
 
         BtActStatus.refill_frames = 0;

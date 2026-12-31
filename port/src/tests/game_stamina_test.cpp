@@ -3,10 +3,15 @@
 
 #include <gtest/gtest.h>
 
+#include <utility>
+#include <vector>
+
 #include "btactstatus.hpp"
 #include "combat/hits.hpp"
 #include "combat/hooks.hpp"
+#include "dngstatusdata.hpp"
 #include "dun/gameloop.hpp"
+#include "savedata.hpp"
 #include "stamina.hpp"
 
 namespace dc::test {
@@ -58,6 +63,53 @@ TEST_F(GameStamina, NoHandlerIsRetail) {
     EXPECT_FLOAT_EQ(game::BtActStatus.action_gauge, 0.0f) << "the whole gauge";
     EXPECT_FLOAT_EQ(game::StaminaCost(15.0f, 0x24), 15.0f);
     EXPECT_FLOAT_EQ(game::StaminaRegen(1.25f), 1.25f);
+}
+
+// The first swing of Toan's and Ungaga's combos, which retail neither checks nor charges: nothing asked with no handler; a handler's
+// need refuses it where the gauge lacks it, and its cost is taken as it starts.
+TEST_F(GameStamina, TheFirstSwingAsksOnlyAHandler) {
+    ASSERT_FALSE(combat::StaminaCostHook().Active());
+    alignas(64) static game::CSaveData save;
+    save = {};
+    const struct Reset {
+        decltype(game::UserStatus) status = game::UserStatus;
+
+        ~Reset() {
+            combat::StaminaCostHook().RemoveOwner("test:first_swing");
+            game::UserStatus = status;
+        }
+    } reset;
+    game::UserStatus = save.GetDngStatus();
+    game::UserStatus->cur_chara = 0;
+
+    game::BtActStatus.action_gauge = 0.0f;
+    EXPECT_TRUE(game::FirstSwingStarts(0x24)) << "retail: on an empty gauge too";
+    EXPECT_FLOAT_EQ(game::BtActStatus.action_gauge, 0.0f);
+
+    std::vector<std::pair<combat::hits::Move, int>> asked;
+    combat::StaminaCostHook().Add(
+        [&asked](combat::StaminaCost &ask) {
+            asked.emplace_back(ask.move, ask.step);
+            ask.amount = ask.cost ? 10.0f : 15.0f;
+        },
+        0, "test:first_swing");
+    game::BtActStatus.action_gauge = 14.0f;
+    EXPECT_FALSE(game::FirstSwingStarts(0x24)) << "needs 15";
+    EXPECT_FLOAT_EQ(game::BtActStatus.action_gauge, 14.0f) << "nothing taken";
+    game::BtActStatus.action_gauge = 40.0f;
+    EXPECT_TRUE(game::FirstSwingStarts(0x24));
+    EXPECT_FLOAT_EQ(game::BtActStatus.action_gauge, 30.0f) << "its cost taken";
+    ASSERT_FALSE(asked.empty());
+    EXPECT_EQ(asked.front().first, combat::hits::Move::Combo);
+    EXPECT_EQ(asked.front().second, 1) << "the combo's first step";
+    game::UserStatus->cur_chara = 4;
+    game::BtActStatus.action_gauge = 40.0f;
+    asked.clear();
+    EXPECT_TRUE(game::FirstSwingStarts(0x25));
+    EXPECT_FLOAT_EQ(game::BtActStatus.action_gauge, 30.0f) << "Ungaga's too";
+    ASSERT_FALSE(asked.empty());
+    EXPECT_EQ(asked.front().first, combat::hits::Move::Combo);
+    EXPECT_EQ(asked.front().second, 1) << "his combo's first step";
 }
 
 } // namespace dc::test

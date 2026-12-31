@@ -100,6 +100,20 @@ void SpendStamina(float cost, int action) {
     Take(StaminaCost(cost, action));
 }
 
+bool FirstSwingStarts(int action) {
+    if (!combat::StaminaCostHook().Active()) {
+        return true;
+    }
+    const float needs = StaminaNeeds(0.0f, action);
+    if (needs > 0.0f && BtActStatus.action_gauge < needs) {
+        return false;
+    }
+    if (const float cost = StaminaCost(0.0f, action); cost > 0.0f) {
+        Take(cost);
+    }
+    return true;
+}
+
 void SpendWholeGauge(int action) {
     Take(Ask(BtActStatus.action_gauge, action, true, false));
 }
