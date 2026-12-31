@@ -24,6 +24,7 @@
 #include "editpartsdata.hpp"
 #include "editpartsinfo.hpp"
 #include "gameutil.hpp"
+#include "enemies/custom.hpp"
 #include "item/host.hpp"
 #include "localize/localize.hpp"
 #include "main.hpp"
@@ -1107,6 +1108,11 @@ short *ClsMes::GetTextLineDataTop(int line) {
         if (short *text = FindMessage(this->buff, base)) {
             return text;
         }
+    }
+
+    // A custom species' name, past every message of the disc's and the custom items'.
+    if (short *text = enemies::CustomSpeciesMessage(line)) {
+        return text;
     }
 
     return item::CustomMessage(line, this->buff == SystemMes);

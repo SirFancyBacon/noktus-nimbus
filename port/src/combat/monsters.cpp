@@ -10,6 +10,7 @@
 #include <tuple>
 #include <utility>
 
+#include "enemies/custom.hpp"
 #include "enemies/species.hpp"
 #include "platform/native_config.hpp"
 
@@ -231,7 +232,12 @@ void LoadMonsters() {
 }
 
 const Species *Find(int entry) {
-    const auto found = g_species.find(entry);
+    if (const auto found = g_species.find(entry); found != g_species.end()) {
+        return &found->second;
+    }
+    // A custom species the document doesn't name has its base's spheres, on its base's model.
+    const int base = enemies::SpeciesBase(entry);
+    const auto found = base != entry && base >= 0 ? g_species.find(base) : g_species.end();
     return found == g_species.end() ? nullptr : &found->second;
 }
 

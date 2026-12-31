@@ -59,6 +59,7 @@
 #include "dungeonparts.hpp"
 #include "edit.hpp"
 #include "editloop3.hpp"
+#include "enemies/custom.hpp"
 #include "enemies/floors.hpp"
 #include "enemies/hooks.hpp"
 #include "frame.hpp"
@@ -6098,7 +6099,8 @@ void setTargetCursor(int on) {
         // player holds a weapon that talks to him.
         s16 weapon = NowWeaponHave->item_no;
 
-        if (item::TraitsOf(weapon).talks && lockOnTargetFlag != 0 && NowMonstorUnit->monster[lockOnTargetNo].name_no > 0 && static_cast<int>(100.0f * static_cast<float>(rand()) / 2147483648.0f) < 3) {
+        if (item::TraitsOf(weapon).talks && lockOnTargetFlag != 0 && NowMonstorUnit->monster[lockOnTargetNo].name_no > 0 &&
+            !enemies::IsCustomName(NowMonstorUnit->monster[lockOnTargetNo].name_no) && static_cast<int>(100.0f * static_cast<float>(rand()) / 2147483648.0f) < 3) {
             DngMessMan.SetSteevMes(NowMonstorUnit->monster[lockOnTargetNo].name_no * 10 + 4000);
         }
 

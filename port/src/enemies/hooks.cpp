@@ -13,6 +13,7 @@
 #include <string>
 #include <string_view>
 
+#include "enemies/custom.hpp"
 #include "enemies/species.hpp"
 #include "monstorunit.hpp"
 #include "platform/mod_report.hpp"
@@ -102,8 +103,10 @@ std::vector<hooks::FieldAccess<EnemySpawn>> EnemySpawnFields() {
         .field = {.name = "species", .type = "species"}
     };
     species.text = [species_id](const EnemySpawn &spawn) { return species_id(spawn.species); };
-    // Packs add no species, so one the game lacks is a mistake, not another pack's.
-    species.fits = [](const std::string &value) { return SpeciesEntry(value) >= 0 ? hooks::Fit::Fits : hooks::Fit::Wrong; };
+    // A custom species no loaded pack has is another pack's (said, and left out of the match); a retail one the game lacks is a mistake.
+    species.fits = [](const std::string &value) {
+        return SpeciesEntry(value) >= 0 ? hooks::Fit::Fits : CouldBeCustomSpecies(value) ? hooks::Fit::Unknown : hooks::Fit::Wrong;
+    };
     species.set_id = [](EnemySpawn &spawn, const std::string &value) {
         if (const int entry = SpeciesEntry(value); entry >= 0) {
             spawn.species = entry;

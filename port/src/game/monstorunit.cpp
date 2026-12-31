@@ -31,6 +31,8 @@
 #include "dun/gameloop.hpp"
 #include "dungeonmap.hpp"
 #include "dungeonparts.hpp"
+#include "data/pack_models.hpp"
+#include "enemies/custom.hpp"
 #include "enemies/floors.hpp"
 #include "enemies/hooks.hpp"
 #include "foot_ik.hpp"
@@ -2762,7 +2764,12 @@ void CMonstorUnit::CleanViewMonstor(int back_floor) {
 }
 
 int CMonstorUnit::SetupBaseModel(int slot, int model_no, int texture_block, CDataAlloc2<1> *alloc) {
-    MONSTOR_MODEL *description = &MonstorTable[model_no];
+    // Port: a custom species' row past retail's table (docs/ENEMIES.md, "Custom species"), its base's model and script.
+    const MONSTOR_MODEL *description = enemies::SpeciesRow(model_no);
+    if (description == nullptr) {
+        std::println(stderr, "monsters: no species is entry {}; the floor's kind {} is left empty", model_no, slot);
+        return 0;
+    }
     CFrameAttr     attr;
     int            file_size = 0;
     attr.fog_enable = true;
@@ -2771,7 +2778,12 @@ int CMonstorUnit::SetupBaseModel(int slot, int model_no, int texture_block, CDat
     wait_now_loading_vsync();
     CCharacter *character = &base_chara[slot][0];
     character->InitializeTexAnime(MonsterTexAnim, 320);
-    character->LoadPackData3(read_buffer, "info.cfg", alloc, 42, alloc, 1, 0);
+    {
+        // A custom species' own model, drawn on its base's frames; none for the base's own.
+        const enemies::CustomSpecies       *custom = enemies::CustomSpeciesAt(model_no);
+        const data::pack_models::ItemModel own(custom != nullptr ? custom->model : std::string());
+        character->LoadPackData3(read_buffer, "info.cfg", alloc, 42, alloc, 1, 0);
+    }
     base_chara[slot][0].frame->SetAttr(attr, 1, 64);
     SetFrameAttr(base_chara[slot][0].frame, 1);
 

@@ -41,6 +41,7 @@
 #include "editground.hpp"
 #include "editloop.hpp"
 #include "editloop3.hpp"
+#include "enemies/custom.hpp"
 #include "enemies/floors.hpp"
 #include "enemies/stats.hpp"
 #include "fishing/host.hpp"
@@ -1096,6 +1097,8 @@ int RunGame([[maybe_unused]] int argc, [[maybe_unused]] char **argv) {
     script::RegisterSaveChunk(); // the packs' scripts' state kept in saves
     journal::bestiary::RegisterSaveChunk();
     fishing::Load();
+    // After the items its drops name, before the tags and floors that name a custom species (its row is made with the stats, below).
+    enemies::LoadCustomSpecies();
     // After the items and the fish species they name, before the documents that name them.
     tags::Load();
     dungeon::LoadRules();

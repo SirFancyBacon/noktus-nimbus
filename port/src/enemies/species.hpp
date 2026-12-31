@@ -10,12 +10,13 @@
 namespace dc::enemies {
 
 /**
- * The ID the enemy documents name a monster table entry by ("vanilla:cave_bat"); empty for none.
+ * The ID the enemy documents name a monster table entry by ("vanilla:cave_bat"), a custom species' its own (enemies/custom.hpp); empty
+ * for none.
  */
 std::string SpeciesId(int entry);
 
 /**
- * The monster table entry an ID names, -1 for none.
+ * The monster table entry an ID names, a custom species' among them; -1 for none.
  */
 int SpeciesEntry(std::string_view id);
 

@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 
+#include "enemies/custom.hpp"
 #include "enemies/species.hpp"
 #include "item/framework.hpp"
 #include "item/host.hpp"
@@ -104,8 +105,12 @@ hooks::FieldAccess<Context> SpeciesField(int Context::*member) {
         .tags = tags::Of::Monster
     };
     access.text = [member](const Context &context) { return context.*member >= 0 ? enemies::SpeciesId(context.*member) : std::string(); };
-    // Packs add no species, so one the game lacks is a mistake, not another pack's.
-    access.fits = [](const std::string &value) { return enemies::SpeciesEntry(value) >= 0 ? hooks::Fit::Fits : hooks::Fit::Wrong; };
+    // A custom species no loaded pack has is another pack's (said, and left out of the match); a retail one the game lacks is a mistake.
+    access.fits = [](const std::string &value) {
+        return enemies::SpeciesEntry(value) >= 0         ? hooks::Fit::Fits
+               : enemies::CouldBeCustomSpecies(value) ? hooks::Fit::Unknown
+                                                       : hooks::Fit::Wrong;
+    };
     return access;
 }
 

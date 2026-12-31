@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "enemies/custom.hpp"
 #include "enemies/species.hpp"
 #include "platform/native_config.hpp"
 
@@ -114,7 +115,12 @@ void Load() {
 }
 
 const std::vector<LegNames> *ForMonster(int entry) {
-    const auto found = g_monsters.find(entry);
+    if (const auto found = g_monsters.find(entry); found != g_monsters.end()) {
+        return &found->second;
+    }
+    // A custom species walks on its base's legs, its base's model.
+    const int base = enemies::SpeciesBase(entry);
+    const auto found = base != entry && base >= 0 ? g_monsters.find(base) : g_monsters.end();
     return found == g_monsters.end() ? nullptr : &found->second;
 }
 

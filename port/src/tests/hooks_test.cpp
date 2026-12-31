@@ -532,8 +532,13 @@ TEST_F(HookRules, MatchValuesAreCheckedAgainstTheirField) {
                                                          {"set", {{"damage", 1}}              }
     }));
     Write("a", "hooks/a.ghost.json", Rule("a:ghost", {
-                                                         {"if",  {{"species", "other:ghost"}}},
-                                                         {"set", {{"damage", 1}}             }
+                                                         {"if",  {{"species", "vanilla:no_such_monster"}}},
+                                                         {"set", {{"damage", 1}}               }
+    }));
+    // A custom species no loaded pack has is another pack's: said and left out, the rule matching the rest.
+    Write("a", "hooks/a.ghosts.json", Rule("a:ghosts", {
+                                                           {"if",  {{"species", {"other:ghost", "vanilla:master_jacket"}}}},
+                                                           {"add", {{"damage", 100}}                                }
     }));
     // One value nothing loaded has is said and left out; the rest still match.
     Write("a", "hooks/a.some.json", Rule("a:some", {
@@ -541,10 +546,10 @@ TEST_F(HookRules, MatchValuesAreCheckedAgainstTheirField) {
                                                        {"add", {{"damage", 1}}                                       }
     }));
     Load({"a"});
-    EXPECT_EQ(Hit(0, game::ITEM_WEAPON_DAGGER, -1, 10.0f), 11.0f);
-    EXPECT_EQ(Hit(0, game::ITEM_WEAPON_DAGGER, 0, 10.0f), 11.0f);
-    // Capital, cold, bread and the ghost (packs add no species) refused; other:blade said.
-    EXPECT_EQ(Problems().size(), 5u);
+    EXPECT_EQ(Hit(0, game::ITEM_WEAPON_DAGGER, -1, 10.0f), 111.0f) << "the Master Jacket, entry 0, still matched";
+    EXPECT_EQ(Hit(0, game::ITEM_WEAPON_DAGGER, 0, 10.0f), 111.0f);
+    // Capital, cold, bread and vanilla:no_such_monster (retail has none) refused; other:blade and other:ghost said.
+    EXPECT_EQ(Problems().size(), 6u);
 }
 
 TEST_F(HookRules, ALaterPacksFileOfARuleReplacesTheEarliers) {

@@ -39,9 +39,9 @@ an ID (a shop's list of goods): packs change that with their documents.
 - **`hook`**: which hook (below). A hook no build has refuses the rule.
 - **`if`**: the hook's inputs a hit must have, each a value or a list of values; where the field's values are items or species, a
   tag (`#namespace:name`) stands for its members (docs/DOCUMENTS.md, "Tags"). Left out, it applies to every one. A value the field
-  never holds (`"Toan"`, `"cold"`, an item that isn't a weapon, a species the game lacks: packs add none) refuses the rule; an
+  never holds (`"Toan"`, `"cold"`, an item that isn't a weapon, a `vanilla:` species the game lacks) refuses the rule; an
   item field that may hold no item takes `none`; an
-  item ID nothing loaded has is said and left out, so a rule can name another pack's items, and one left with no value at all is
+  item ID or custom species ID nothing loaded has is said and left out, so a rule can name another pack's items and species, and one left with no value at all is
   refused. Numbers (a monster's `hp`, a roll) aren't matched on: they're for the game's own handlers and scripts.
   An ID-like number is the exception (a villager, a message): it's matched as a whole number, or a list of them, in its range,
   and a rule only sets it, to a whole number it may hold, never multiplying or adding to it.

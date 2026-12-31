@@ -1,0 +1,21 @@
+{
+  "schema_version": 2,
+  "kind": "enemy",
+  "id": "chronicle:grave_knight",
+  "base": "vanilla:skeleton_soldier",
+  "stats": {
+    "max_hp": 260,
+    "defense": 14,
+    "exp": 18,
+    "steal_item": "vanilla:bread",
+    "element_damage": { "holy": 200 },
+    "poise": { "meter": 45, "flinch": "heavy", "break": "stagger" }
+  },
+  "text": {
+    "en_gb": { "name": "Grave Knight" },
+    "fr_fr": { "name": "Chevalier tombal" },
+    "de_de": { "name": "Grabritter" },
+    "it_it": { "name": "Cavaliere tombale" },
+    "es_es": { "name": "Caballero de tumba" }
+  }
+}

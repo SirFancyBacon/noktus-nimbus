@@ -311,7 +311,7 @@ restart); rules and scripts on the hooks decide as the game asks; events tell sc
 | Guard ("Guard") | `combat_rules` `perfect_guard`; `combat_monsters` attacks' `stamina` | `vanilla:combat.player_damage` (`guard_timing`, `stamina_cost`, `attacker_poise`) | `game.player.hit` (`guard`, `guard_timing`) | |
 | Weapons | weapons rows' and custom weapons' `poise_scale`, `stamina_scale`, `guard_cost_scale` (docs/ITEM_FRAMEWORK.md, "Weapons in combat"); stats, elements, families, abilities, traits | the `weapon` of `vanilla:combat.monster_damage`, `vanilla:combat.monster_killed`, `vanilla:combat.enemy_poise`, `vanilla:enemy.drops`, `vanilla:player.stamina_cost` and `vanilla:player.stamina_regen` (not `vanilla:combat.player_damage`: the guarding weapon counts through its `guard_cost_scale`) | | `weapons.get`, `weapons.stats_set` |
 | Items | items rows; custom items | `vanilla:item.use` (a cancel refuses the use), `vanilla:item.use_amount` | `game.item_used` | `items.give`, `items.remove`, `items.count` |
-| Enemies | species' stats and drops; floors' lists (docs/ENEMIES.md) | `vanilla:enemy.spawn`, `vanilla:enemy.drops` | `game.enemy_spawned` | |
+| Enemies | species' stats and drops; floors' lists; custom species (docs/ENEMIES.md) | `vanilla:enemy.spawn`, `vanilla:enemy.drops` | `game.enemy_spawned` | |
 | Money | | `vanilla:economy.gain`, `vanilla:economy.spend` | `game.money.changed`, `game.dungeon.defeated` | `economy.get`, `add`, `spend` |
 
 `tools/datapacks/tests/examples` holds a document of each kind, and rules on the combat hooks that take them (the damage, poise,
@@ -329,7 +329,7 @@ What each piece of a Dark Souls overhaul is made of, from the parts above alone,
 | Attacks costing stamina, a weapon class costing more; a refill that pauses while guarding | `vanilla:player.stamina_cost` (by `move` and `step`) for every cost and need the game has ("Stamina": not Toan's and Ungaga's first swing, which retail neither checks nor charges, nor the start of Osmond's held and alternate guns); weapons rows' `stamina_scale`; `vanilla:player.stamina_regen` (by `guard`) |
 | A guard that costs stamina and breaks; a shield-like weapon that blocks cheaply; a perfect guard (a parry's timing) that staggers the attacker | monsters' attacks' `stamina`, scaled by weapons rows' `guard_cost_scale`; `vanilla:combat.player_damage`'s `stamina_cost` (`multiply` keeps the weapon's scale, `set` replaces it), `refill` and `attacker_poise` (by `guard_timing`); `combat_rules`' `perfect_guard` |
 | Hyper armour on heavy swings; invincible frames | `combat_actions` `armor` and `invincible` windows; `vanilla:combat.player_damage`'s `reaction` `none` (by `stance`) |
-| Enemies hitting harder, tougher enemies | species' stats; `vanilla:combat.player_damage`'s `damage`, `vanilla:combat.monster_damage` |
+| Enemies hitting harder, tougher enemies, new ones | species' stats; custom species on retail species' models and scripts (docs/ENEMIES.md, "Custom species"); `vanilla:combat.player_damage`'s `damage`, `vanilla:combat.monster_damage` |
 | Healing items with a limit a floor, a cost to use | items rows' `stamina_cost`; a script counting uses on `game.item_used` (kept with `save.set`, reset on `game.dungeon.floor_entered`) and cancelling `vanilla:item.use` past the count (read with `save.get`: a hook's handler may read the store, not write it); `vanilla:item.use_amount` for how much they heal |
 | Losing the money carried on falling, and getting it back by reaching the place again | the script below |
 

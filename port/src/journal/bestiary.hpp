@@ -24,7 +24,7 @@ struct Record {
 
 /**
  * Notes that the floor's kind of monster slot (CMonstorUnit::model, a monster's base_model) was set up
- * from MonstorTable[entry].
+ * from the species entry (a retail one or a custom one: enemies::SpeciesRow).
  */
 void NoteFloorKind(int slot, int entry);
 
@@ -40,12 +40,12 @@ void NoteSeen(int slot);
 void NoteDefeated(int slot);
 
 /**
- * What the player has met of MonstorTable[entry].
+ * What the player has met of the species entry, a retail one or a custom one.
  */
 Record Of(int entry);
 
 /**
- * Registers the BSTY chunk with the save.
+ * Registers the BSTY chunk (retail's species, by their place in the table) and the BSTC chunk (custom species, by ID) with the save.
  */
 void RegisterSaveChunk();
 
@@ -55,5 +55,8 @@ void RegisterSaveChunk();
  */
 std::optional<save::ExtensionChunk> SaveChunk();
 void                                LoadChunk(const save::ExtensionChunk *chunk);
+// The custom species' records, by ID (BSTC): each met one's ID's length (a byte), its ID, and its record as BSTY's.
+std::optional<save::ExtensionChunk> CustomSaveChunk();
+void                                LoadCustomChunk(const save::ExtensionChunk *chunk);
 
 } // namespace dc::journal::bestiary

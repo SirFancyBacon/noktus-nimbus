@@ -13,6 +13,7 @@
 #include "dun/gameloop.hpp"
 #include "dataread.hpp"
 #include "dcdata.hpp"
+#include "enemies/custom.hpp"
 #include "enemies/floors.hpp"
 #include "enemies/species.hpp"
 #include "journal/bestiary.hpp"
@@ -80,10 +81,14 @@ std::vector<s16> DungeonMessages() {
 std::vector<Species> ReadSpecies() {
     const std::vector<s16> names = DungeonMessages();
     std::vector<Species>   species;
-    for (int entry = 0; std::cmp_less(entry, std::size(MonstorTable)); entry++) {
-        const int number = MonstorTable[entry].name_no;
-        // Effects and parts of a boss that show no name are no monster of the bestiary's, nor those that do but aren't one.
-        const std::string name = number > 0 && !names.empty() ? text::GameTextMessage(names.data(), kNameMessage + number) : std::string();
+    for (int entry = 0; entry < enemies::SpeciesCount(); entry++) {
+        const MONSTOR_MODEL *row = enemies::SpeciesRow(entry);
+        const int            number = row != nullptr ? row->name_no : 0;
+        // Effects and parts of a boss that show no name are no monster of the bestiary's, nor those that do but aren't one. A custom
+        // species is named by its document (enemies/custom.hpp).
+        const std::string name = enemies::IsCustomName(number)       ? enemies::CustomSpeciesName(entry, localize::LocalizeLanguageFile())
+                                 : number > 0 && !names.empty() ? text::GameTextMessage(names.data(), kNameMessage + number)
+                                                                : std::string();
         if (name.empty() || std::ranges::find(kNotMonsters, enemies::SpeciesId(entry)) != kNotMonsters.end()) {
             continue;
         }
@@ -185,7 +190,7 @@ std::string Percent(std::string_view label, int value) {
 
 // One table entry's pages: what it is, the elements and party members it takes from, what it carries.
 void AddPages(std::vector<ui::CataloguePage> &pages, int entry, std::string_view where) {
-    const MONSTOR_MODEL                  &monster = MonstorTable[entry];
+    const MONSTOR_MODEL                  &monster = *enemies::SpeciesRow(entry);
     const journal::bestiary::Record       record = journal::bestiary::Of(entry);
     const auto titled = [&](std::string title) { return where.empty() ? title : std::format("{} ({})", title, where); };
 

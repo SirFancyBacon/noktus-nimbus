@@ -61,6 +61,11 @@ def vanilla():
     fish = read_json(gameplay / "fishing/fish.json")["fish"]
     names_block = re.search(r"kNames = \{(.*?)\};", (PORT / "src/enemies/species.cpp").read_text(encoding="utf-8"), re.S).group(1)
     monsters = ["vanilla:" + name for name in re.findall(r'"(\w+)"', names_block)]
+    # The monster table's rows, one a line in its order: a boss, or a boss's part or effect, can't be a custom species' base.
+    table = re.search(r"MonstorTable\[167\] = \{(.*?)\n\};", (PORT / "src/game/monstorunit.cpp").read_text(encoding="utf-8"), re.S).group(1)
+    rows = [line for line in table.splitlines() if line.strip().startswith("{{")]
+    assert len(rows) == len(monsters), (len(rows), len(monsters))
+    bosses = [ident for ident, row in zip(monsters, rows) if "MONSTER_KIND_NO_LOCK_ON" in row]
     floors = read_json(gameplay / "enemies/floors.json")["dungeons"]
     # A weapon's character is the run its number falls in (item::WeaponOwner, kWeaponRuns: each run starts at the
     # character's broken weapon); its place in the run is item::WeaponModelIndex, 0 broken and 1 starting.
@@ -98,6 +103,7 @@ def vanilla():
         "fish_kinds": len(fish),
         "prizes": len(read_json(gameplay / "fishing/prizes.json")["prizes"]),
         "monsters": monsters,
+        "monster_bases": [ident for ident in monsters if ident not in bosses],
         # The IDs documents name dungeons and towns by, in the game's numbering (world/ids.cpp).
         "dungeons": DUNGEON_IDS,
         "towns": TOWN_IDS,
@@ -847,6 +853,9 @@ add(gameplay(
 # ---- combat_monsters (port/src/combat/monsters.cpp) ----
 
 MONSTER_FRAME = {"type": "number", "minimum": -100000, "maximum": 100000}
+# A monster species' ID: a retail one (listed), or a custom species' (enemies/custom.hpp), whose being loaded validate.py --check-ids checks.
+MONSTER_ID = {"description": "A monster species' ID: a retail one (enemies/species.cpp), such as vanilla:cave_bat, or a custom species' (gameplay/enemies/custom/, docs/ENEMIES.md \"Custom species\"); validate.py --check-ids checks a custom one is loaded.",
+              "anyOf": [{"type": "string", "enum": V["monsters"]}, {"type": "string", "pattern": "^(?!vanilla:)[a-z0-9_]+:[a-z0-9_]+$"}]}
 MONSTER_POINT = {"description": "The model's frame the sphere follows (\"dcol0\", \"bcol0\", \"mcol0\"); a frame it hasn't makes no sphere.", "type": "string", "minLength": 1}
 MONSTER_RADIUS = {"description": "The sphere's (or capsule's) radius.", "type": "number", "exclusiveMinimum": 0, "maximum": 1000}
 MONSTER_CAPSULE = {"description": "In place of point, a capsule: the model's two frames that are its ends ([\"bcol0\", \"bcol1\"]); a model with one of them makes a sphere there.",
@@ -856,7 +865,7 @@ MONSTER_SHAPE = {"oneOf": [{"required": ["point"]}, {"required": ["capsule"]}]}
 MONSTER_ACTION = {"description": "The action its frames count from: its number in the model's key table (its info.cfg's KEY lines, from 0).", "type": "integer", "minimum": 0, "maximum": 255}
 MONSTER_NAME = {"description": "The action's name in the key table, for the reader.", "type": "string"}
 MONSTER_DEFS = {
-    "species_id": {"description": "A monster table entry's ID (enemies/species.cpp), such as vanilla:cave_bat.", "type": "string", "enum": V["monsters"]},
+    "species_id": MONSTER_ID,
     "monster_spheres": {
         "description": "A species' spheres; each list given replaces what its script sets for it (its AI's too), one left out keeps the script's.",
         "type": "object",
@@ -1099,7 +1108,7 @@ add(gameplay("shop_patch", "Noktus shop_patch",
 # ---- enemies (port/src/enemies/floors.cpp, docs/ENEMIES.md) ----
 
 ENEMY_DEFS = {
-    "species_id": {"description": "A monster table entry's ID (enemies/species.cpp), such as vanilla:cave_bat. The game reports an ID no species has and leaves it out of its list.", "type": "string", "enum": V["monsters"]},
+    "species_id": {**MONSTER_ID, "description": MONSTER_ID["description"] + " The game reports an ID no species has and leaves it out of its list."},
     "species_or_tag": {"description": "A species' ID, or a tag of monsters (#namespace:name) for each of its species, in its order.", "anyOf": [{"$ref": "#/$defs/species_id"}, {"$ref": "#/$defs/tag_ref"}]},
     "floor_species": {"description": "The species a floor lays out, at most nine (the kinds a floor loads), a tag's counted as its members. A story floor's script places monsters by their place in the list, so keep its length and order there.", "type": "array", "maxItems": 9, "items": {"$ref": "#/$defs/species_or_tag"}},
 }
@@ -1169,11 +1178,32 @@ def _stats(whole):
 
 
 STAT_DEFS = {**ENEMY_DEFS, "species_stats": _stats(True), "species_stats_patch": _stats(False),
-             "species_id": {**ENEMY_DEFS["species_id"], "description": "A monster table entry's ID (enemies/species.cpp), such as vanilla:cave_bat. An ID no species has refuses the whole document or patch."}}
+             "species_id": {"type": "string", "enum": V["monsters"], "description": "A retail species' ID (enemies/species.cpp), such as vanilla:cave_bat (a custom species' stats are its own document's). An ID no species has refuses the whole document or patch."}}
 add(gameplay("enemy_species", "Noktus enemy_species", "gameplay/enemies/species.json: every species' stats (enemies::LoadSpeciesStats), each with every field; a species' model, script and kind stay as compiled. docs/ENEMIES.md.",
              {"species": {"type": "object", "propertyNames": {"$ref": "#/$defs/species_id"}, "additionalProperties": {"$ref": "#/$defs/species_stats"}}}, ["species"], STAT_DEFS))
 add(gameplay("enemy_species_patch", "Noktus enemy_species_patch", "gameplay/enemies/species.patch.json: changes some species' stats, the fields named. Each pack's patch applies over species.json, the lowest priority's first, whole or not at all (enemies::LoadSpeciesStats); setting a stat another pack set is said, a conflict in the mod report. docs/ENEMIES.md.",
              {"species": {"type": "object", "propertyNames": {"$ref": "#/$defs/species_id"}, "additionalProperties": {"$ref": "#/$defs/species_stats_patch"}}}, ["species"], STAT_DEFS))
+
+add(gameplay(
+    "enemy", "Noktus custom monster species",
+    "gameplay/enemies/custom/<namespace>.<name>.json: a monster species of a pack's own (enemies::LoadCustomSpecies, docs/ENEMIES.md \"Custom species\"). "
+    "It is its base in all it doesn't state: model, script, kind, motions, spheres and every stat left out. Custom species take entries past retail's 167 in ID order. "
+    "A document that cannot be read is left out; a field this version doesn't read is reported.",
+    {
+        "id": {"description": "Its ID, namespace:name, not vanilla:. The file must be named for it, ':' as '.'.", "type": "string", "pattern": "^(?!vanilla:)[a-z0-9_]+:[a-z0-9_]+$"},
+        "base": {"description": "The retail species whose model, script, kind, motions and spheres it plays with; not a boss nor a boss's part or effect, which need their own floor (the game refuses them, and they aren't listed).",
+                 "type": "string", "enum": V["monster_bases"]},
+        "stats": {**_stats(False), "minProperties": 0, "properties": {**_stats(False)["properties"], "poise": {"anyOf": [{**_POISE, "required": ["meter"]}, {"type": "null"}], "description": _POISE["description"] + " A custom species' replaces its base's whole, so it needs its meter; null for none."}},
+                  "description": "Its stats over its base's (its base's as the species documents and patches leave them), the species document's fields, each optional. poise given replaces its base's whole (with its meter), null for none; left out, its base's."},
+        "model": {"$ref": "#/$defs/model_file", "description": "A pack's glTF drawn as its body on its base's frames: export the base's model, keep its node names, change the mesh. Left out, its base's model."},
+        "text": {"description": "Its name by language file, at least one: shown on locking on and in the bestiary; en_gb, then en_us, then the first given where a language has none.",
+                 "type": "object", "propertyNames": {"$ref": "#/$defs/language"}, "minProperties": 1,
+                 "additionalProperties": {"type": "object", "properties": {"name": {"type": "string", "minLength": 1, "maxLength": 19,
+                                                                                    "description": "1 to 19 characters: the lock-on window shows no name of 20 or more."}},
+                                          "required": ["name"], "additionalProperties": False}},
+    },
+    ["id", "base", "text"], STAT_DEFS,
+))
 
 # ---- combat rules (port/src/combat/poise.cpp, docs/COMBAT_FRAMEWORK.md "Poise") ----
 
@@ -1428,7 +1458,7 @@ USES_BY_ITEM = {"not": {}, "errorMessage": "items_used counts by item alone (Par
 ONLY_ITEM_COUNTERS = {"not": {}, "errorMessage": "only items_picked_up and items_used count by item (Parser::ParseCounter)"}
 QUEST_DEFS = {
     "monster_or_tag": {"description": "A monster table entry's ID (enemies/species.cpp), such as vanilla:cave_bat, or a tag of monsters (#namespace:name).",
-                       "anyOf": [{"type": "string", "enum": V["monsters"]}, {"$ref": "#/$defs/tag_ref"}]},
+                       "anyOf": [*MONSTER_ID["anyOf"], {"$ref": "#/$defs/tag_ref"}]},
     "game_number": obj({"slot": {"description": "0 to 31.", "type": "integer", "minimum": 0, "maximum": 31}, "value": INT32}, ["slot", "value"], "One of the game's numbers (quest/documents.cpp, checked as the document is read)."),
     "map_flag": obj({"map": {"description": "0 to 79.", "type": "integer", "minimum": 0, "maximum": 79}, "flag": {"description": "1 to 511.", "type": "integer", "minimum": 1, "maximum": 511}}, ["map", "flag"], "A map's flag; the map in play's is live."),
     "stage_name": STAGE_NAME,
@@ -2380,7 +2410,7 @@ HOOK_SET = {
 }
 HOOK_DEFS = {
     **WORLD_DEFS,
-    "monster_id": {"description": "A monster table entry's ID (enemies/species.cpp), such as vanilla:cave_bat.", "type": "string", "enum": V["monsters"]},
+    "monster_id": MONSTER_ID,
     "change": {"description": "Each output the rule changes, and the number, or for set an ID where the output takes one (hooks::Rule).", "type": "object", "minProperties": 1},
 }
 # Rules adjust only the hooks the dump says take them (hooks::Hook::TakesRules): value hooks with a number or an ID to change.
@@ -2540,6 +2570,7 @@ FILE_MATCH = {
     "enemy_floors_patch": [f"{G}enemies/floors.patch.json"],
     "enemy_species": [f"{G}enemies/species.json"],
     "enemy_species_patch": [f"{G}enemies/species.patch.json"],
+    "enemy": [f"{G}enemies/custom/*.json"],
     "qol_features": [f"{G}qol/features.json"],
     "fish": [f"{G}fishing/fish.json"],
     "fish_species": [f"{G}fishing/species/*.json"],

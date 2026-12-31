@@ -905,7 +905,8 @@ private:
             }
             std::vector<int> species;
             if (const Json *kinds = Optional(counter, "species")) {
-                // A species, a tag of them, or a list of either; packs add no species, so each must be the game's.
+                // A species, a tag of them, or a list of either, each one loaded (a custom species another pack adds needs that pack: the
+                // document's own when, docs/DOCUMENTS.md "Conditions").
                 const Json list = tags::Expand(kinds->is_array() ? *kinds : Json::array({*kinds}), tags::Of::Monster, where + ".species");
                 for (const Json &kind : list) {
                     const std::string id = String(kind, where + ".species");

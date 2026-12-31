@@ -590,6 +590,8 @@ def check_document(path, kind, document):
                     check_sizes(row, f"$.fish[{index}]", errors)
     elif kind == "hook_rule":
         file_named_for(path, document, errors, "hook rule")
+    elif kind == "enemy":
+        file_named_for(path, document, errors, "species")
     elif kind == "fish_species":
         file_named_for(path, document, errors, "species")
         check_sizes(document, "$", errors)
@@ -718,6 +720,7 @@ class World:
         self.items = set(VANILLA["items"].values())
         self.baits = set(VANILLA["baits"])
         self.species = set(VANILLA["species"])
+        self.monsters = set(VANILLA["monsters"])  # retail's monster species and the custom ones the files given define
         self.places = set(VANILLA["places"])
         self.quests = {}
         self.langs = {}  # language -> every key the files given hold for it, merged as the game merges them
@@ -742,6 +745,8 @@ class World:
                 self.weapons.setdefault(document["id"], {"owner": VANILLA["weapons"][document["base"]]["owner"], "place": None})
         elif kind == "fish_species" and isinstance(document.get("id"), str):
             self.species.add(document["id"])
+        elif kind == "enemy" and isinstance(document.get("id"), str):
+            self.monsters.add(document["id"])
         elif kind == "tag" and isinstance(document.get("id"), str) and isinstance(document.get("of"), str):
             self.tags.setdefault(document["id"], document["of"])
         elif kind == "quest" and isinstance(document.get("id"), str):
@@ -766,6 +771,13 @@ def cross_checks(path, kind, document, world):
             tag(value, where, "item")
         elif isinstance(value, str) and value not in world.items:
             errors.append((where, f"no {what} is called {value}" + hint(value, world.items)))
+
+    def monster(value, where):
+        """A monster species' ID, retail's (the schema lists them) or a custom one the files given define; or a #tag of monsters."""
+        if isinstance(value, str) and value.startswith("#"):
+            tag(value, where, "monster")
+        elif isinstance(value, str) and value not in world.monsters:
+            errors.append((where, f"no species is called {value}" + hint(value, world.monsters)))
 
     def bait(value, where):
         if isinstance(value, str):
@@ -892,8 +904,7 @@ def cross_checks(path, kind, document, world):
                 floors = enumerate(lists) if isinstance(lists, list) else lists.items() if isinstance(lists, dict) else []
                 for key, change in floors:
                     for at, value in list_entries(change, f"$.dungeons[{index}].{side}[{json.dumps(key)}]"):
-                        if isinstance(value, str) and value.startswith("#"):
-                            tag(value, at, "monster")
+                        monster(value, at)
     elif kind in ("enemy_species", "enemy_species_patch"):
         species = document.get("species")
         for name, row in species.items() if isinstance(species, dict) else []:
@@ -916,14 +927,26 @@ def cross_checks(path, kind, document, world):
                     # A weapon field takes weapons (the game refuses the rule for another item: combat/hooks.cpp's fits).
                     if field == "weapon" and not value.startswith("#") and value in world.items and value not in world.weapons:
                         errors.append((at, f"{value} is not a weapon; the game refuses the rule"))
-                elif inputs.get(field) == "species" and value.startswith("#"):
-                    # A species' ID the schema checks; a tag, here.
-                    tag(value, at, "monster")
+                elif inputs.get(field) == "species":
+                    # A custom species no file given defines is another pack's: the game says so and leaves it out of the match.
+                    if value.startswith("#") or value.startswith("vanilla:"):
+                        monster(value, at)
+                    elif value not in world.monsters:
+                        warnings.append((at, f"no file given defines {value}; the game leaves it out of the match while its pack is off"))
         # set gives an item's ID where the output takes one: an item nothing loaded has refuses the rule (hooks::Point::Compile).
         outputs = declared.get("output", {})
         for field, value in (document.get("set") or {}).items() if isinstance(document.get("set"), dict) else []:
             if outputs.get(field) in ("item", "item_or_none") and isinstance(value, str) and value != "none":
                 item(value, f"$.set.{field}")
+    elif kind in ("combat_monsters", "legs"):
+        # An ID no species has refuses the whole document (combat/monsters.cpp, world/legs.cpp).
+        for name in document.get("monsters", {}) if isinstance(document.get("monsters"), dict) else []:
+            monster(name, f"$.monsters[{json.dumps(name)}]")
+    elif kind == "enemy":
+        stats = document.get("stats")
+        for field in ("steal_item", "rare_item") if isinstance(stats, dict) else ():
+            if isinstance(stats.get(field), str):
+                item(stats[field], f"$.stats.{field}")
     elif kind == "tag":
         ident, of = document.get("id"), document.get("of")
         if isinstance(ident, str) and isinstance(of, str) and world.tags.get(ident, of) != of:
@@ -943,8 +966,8 @@ def cross_checks(path, kind, document, world):
                     tag(value, where, of)
                 elif of == "item":
                     item(value, where)
-                elif of == "monster" and value not in VANILLA["monsters"]:
-                    errors.append((where, f"no species is called {value}" + hint(value, VANILLA["monsters"])))
+                elif of == "monster":
+                    monster(value, where)
                 elif of == "fish":
                     species(value, where)
     elif kind == "quest":
@@ -964,8 +987,7 @@ def cross_checks(path, kind, document, world):
             if isinstance(counter, dict) and counter.get("count") == "monsters_killed":
                 named = counter.get("species")
                 for s, one in enumerate(named if isinstance(named, list) else [named] if named is not None else []):
-                    if isinstance(one, str) and one.startswith("#"):
-                        tag(one, f"$.counters[{i}].species" + (f"[{s}]" if isinstance(named, list) else ""), "monster")
+                    monster(one, f"$.counters[{i}].species" + (f"[{s}]" if isinstance(named, list) else ""))
         ident = document.get("id")
         if world.langs and isinstance(ident, str) and isinstance(document.get("text"), dict):
             for language, keys in sorted(world.langs.items()):

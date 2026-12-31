@@ -1,8 +1,9 @@
 # Enemies
 
 What the port knows of the enemies as data: an ID for each species, each dungeon's floor lists, and each species'
-stats, read from documents packs can change (`port/src/enemies/`). The species themselves are retail's compiled
-monster table (`MonstorTable`, `port/src/game/monstorunit.cpp`): its model, script and kind stay as compiled.
+stats, read from documents packs can change (`port/src/enemies/`). The species are retail's compiled monster table
+(`MonstorTable`, `port/src/game/monstorunit.cpp`), whose models, scripts and kinds stay as compiled, and the packs' own
+species after it ("Custom species").
 
 ## Species IDs
 
@@ -93,3 +94,47 @@ character of its tables) to different values is a conflict in the mod report, th
 The game reads them as it starts, and a floor copies its species' stats from them as it loads, as it did from the
 compiled table; a handler of `vanilla:enemy.spawn` (docs/HOOKS.md) may still change one spawn's. The journal's bestiary
 shows the same stats.
+
+## Custom species
+
+A pack adds a monster species with a document of its own, `gameplay/enemies/custom/<namespace>.<name>.json`
+(kind `enemy`, `port/src/enemies/custom.cpp`):
+
+```json
+{
+  "schema_version": 2,
+  "kind": "enemy",
+  "id": "chronicle:grave_knight",
+  "base": "vanilla:skeleton_soldier",
+  "stats": { "max_hp": 260, "defense": 14, "steal_item": "vanilla:bread", "element_damage": { "holy": 200 },
+             "poise": { "meter": 45, "flinch": "heavy", "break": "stagger" } },
+  "model": "models/grave_knight.glb",
+  "text": { "en_gb": { "name": "Grave Knight" }, "fr_fr": { "name": "Chevalier tombal" } }
+}
+```
+
+- **The base**, a retail species, is the custom one in all it doesn't state: its model and motions, its script (how it
+  moves and attacks), its kind, its spheres (`combat/monsters.json`: docs/COMBAT_ACTIONS.md, "Monsters"; a document naming
+  the custom species gives it spheres of its own), its legs (docs/MODEL_FRAMEWORK.md, "Feet on the ground") and every stat left out. A boss,
+  or a boss's part or effect, is no base: each needs its own floor's script and map.
+- **`stats`** takes the species document's fields ("Stats"), each optional, over its base's as the species documents and
+  patches leave them, so a pack retuning the base retunes what the custom species leaves to it. `poise` given replaces its
+  base's whole, so it needs its `meter` (null for none); left out, it has its base's. A species patch names retail species only: a custom species' stats
+  are its own document's, which a later pack's file of the same name replaces whole.
+- **`text`**: its name by language, 1 to 19 characters (the lock-on window shows no longer name), shown as it's locked onto
+  and in the bestiary (each name its own entry there); en_gb, then en_us, then the first given, where a language has none.
+  Steve has nothing to say about it.
+- **`model`**: a pack's glTF drawn as its body on its base's frames, as a custom weapon's model is (docs/ITEM_FRAMEWORK.md,
+  "Custom models"): export the base's model, keep its node names and skeleton, change the mesh. Left out, its base's model.
+- **Entries** come after retail's 167, in ID order, so they depend on the packs loaded: nothing saves one. There are names
+  for 3,011; past that the rest are left out, said. The floors'
+  lists, tags, quests' kill counters, hook rules and scripts name it by its ID, as a retail species; a rule naming one no
+  loaded pack has is said and left out of its match. Its events and hooks carry its ID (`species`); its handle and slot
+  are a monster's like any other.
+- **On a floor:** a floors document or patch lists it as any species ("Floors"); the floor loads it as one of its nine
+  kinds, its base's model and script loaded for it (twice, if the base is on the floor too: both count toward the arena).
+- **The bestiary** keeps what the player has met of a custom species by its ID, in `chronicle.dat`'s `BSTC` chunk (docs/PC.md,
+  "Saves"), kept while its pack is off and its again once the pack is back.
+
+A document that cannot be read is left out with a `config:` line, a field this version doesn't read named in another;
+an ID in the `vanilla:` namespace, or a file not named for its ID, is left out too.

@@ -18,6 +18,7 @@
 #include <system_error>
 
 #include "combat/poise.hpp"
+#include "enemies/custom.hpp"
 #include "enemies/species.hpp"
 #include "item/framework.hpp"
 #include "item/host.hpp"
@@ -372,6 +373,41 @@ void LoadSpeciesStats() {
     for (int entry = 0; entry < kSpecies; entry++) {
         combat::SetSpeciesPoise(entry, poise[static_cast<std::size_t>(entry)]);
     }
+    // The custom species: each its base's row and poise as the documents and patches left them, its own stats over them (checked as it
+    // was read, against the same base: what was used then is used now).
+    for (int entry = kSpecies; entry < SpeciesCount(); entry++) {
+        const CustomSpecies *custom = CustomSpeciesAt(entry);
+        const auto           base = static_cast<std::size_t>(custom->base);
+        game::MONSTOR_MODEL  row = table[base];
+        auto                 own_poise = poise[base];
+        if (!custom->stats.empty()) {
+            try {
+                const Json stats = Json::parse(custom->stats);
+                // Its own poise replaces its base's whole, as CheckCustomStats checked it.
+                if (stats.contains("poise")) {
+                    own_poise.reset();
+                }
+                Apply(stats, "stats", row, compiled[base], own_poise, false, nullptr);
+            } catch (const std::exception &error) {
+                // Checked as it was read, against the same base, so not expected: its base's stats, said.
+                native_config::Report(custom->file, std::format("{}: {}; it plays with its base's stats", custom->id, error.what()));
+                row = table[base];
+                own_poise = poise[base];
+            }
+        }
+        SetCustomRow(entry, row);
+        combat::SetSpeciesPoise(entry, own_poise);
+    }
+}
+
+void CheckCustomStats(std::string_view stats, int base) {
+    const Table compiled = Compiled();
+    if (base < 0 || base >= kSpecies) {
+        throw std::runtime_error("no retail species is its base");
+    }
+    game::MONSTOR_MODEL                  row = compiled[static_cast<std::size_t>(base)];
+    std::optional<combat::PoiseSettings> poise;
+    Apply(Json::parse(stats), "stats", row, compiled[static_cast<std::size_t>(base)], poise, false, nullptr);
 }
 
 bool ExportSpeciesStats(const std::filesystem::path &directory) {

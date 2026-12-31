@@ -19,6 +19,7 @@
 #include "dungeon/hooks.hpp"
 #include "dungeon/loot.hpp"
 #include "dungeon/rules.hpp"
+#include "enemies/custom.hpp"
 #include "enemies/floors.hpp"
 #include "enemies/species.hpp"
 #include "enemies/stats.hpp"
@@ -79,6 +80,7 @@ protected:
     static void LoadAll() {
         item::Load();
         fishing::Load();
+        enemies::LoadCustomSpecies();
         tags::Load();
         dungeon::LoadRules();
         dungeon::LoadLoot();
@@ -186,6 +188,17 @@ TEST_F(PacksV1, EveryVersionOneDocumentLoadsWithNothingRefusedOrReported) {
         return std::vector<int>(on.begin(), on.end());
     };
     EXPECT_TRUE(std::ranges::contains(species(0, 2), enemies::SpeciesEntry("vanilla:halloween"))) << "a floor's edit adds";
+    // A custom species: its entry past retail's, its base's row with its own stats, poise and name, on the floor the patch adds it to.
+    const int grave_knight = enemies::SpeciesEntry("chronicle:grave_knight");
+    ASSERT_EQ(grave_knight, enemies::kVanillaSpecies);
+    EXPECT_TRUE(std::ranges::contains(species(0, 2), grave_knight)) << "a floor's edit adds a custom species";
+    EXPECT_EQ(enemies::SpeciesBase(grave_knight), enemies::SpeciesEntry("vanilla:skeleton_soldier"));
+    EXPECT_EQ(enemies::SpeciesRow(grave_knight)->max_hp, 260);
+    EXPECT_EQ(enemies::SpeciesRow(grave_knight)->attachment_weight[4], 200) << "its holy";
+    EXPECT_EQ(enemies::SpeciesRow(grave_knight)->steal_item, ITEM_BREAD);
+    ASSERT_NE(combat::SpeciesPoise(grave_knight), nullptr);
+    EXPECT_FLOAT_EQ(combat::SpeciesPoise(grave_knight)->meter, 45.0f);
+    EXPECT_EQ(enemies::CustomSpeciesName(grave_knight, "de_de"), "Grabritter");
     EXPECT_FALSE(std::ranges::contains(species(0, 2), enemies::SpeciesEntry("vanilla:dasher"))) << "and takes away";
     EXPECT_EQ(species(2, 0), (std::vector<int>{enemies::SpeciesEntry("vanilla:cave_bat"), enemies::SpeciesEntry("vanilla:statue")}))
         << "a dungeon by its number";

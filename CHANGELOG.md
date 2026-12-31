@@ -10,6 +10,9 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Added
 
+- Mods: packs can add monster species of their own (gameplay/enemies/custom/): each plays as a retail species' model, script and
+  attacks with its own stats, poise and name in each language (and, if it likes, its own model on its base's skeleton), goes on
+  floors by its ID, and has its own bestiary entry, kept in saves by ID. docs/ENEMIES.md, "Custom species".
 - Mods: docs/COMBAT_FRAMEWORK.md lists everything a combat mod works with (documents, hooks, events, calls) and how a Dark Souls
   overhaul is built from them, with a script for losing the party's money at a fall and getting it back; the examples hold a
   document and a rule of each combat kind.

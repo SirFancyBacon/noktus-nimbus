@@ -4,6 +4,7 @@
 #include <format>
 #include <string_view>
 
+#include "enemies/custom.hpp"
 #include "monstorunit.hpp"
 
 namespace dc::enemies {
@@ -187,13 +188,16 @@ static_assert(kNames.size() == std::size(game::MonstorTable));
 } // namespace
 
 std::string SpeciesId(int entry) {
+    if (const CustomSpecies *custom = CustomSpeciesAt(entry)) {
+        return custom->id;
+    }
     return entry >= 0 && static_cast<std::size_t>(entry) < kNames.size() ? std::format("vanilla:{}", kNames[static_cast<std::size_t>(entry)]) : std::string();
 }
 
 int SpeciesEntry(std::string_view id) {
     constexpr std::string_view kVanilla = "vanilla:";
     if (!id.starts_with(kVanilla)) {
-        return -1;
+        return CustomSpeciesEntry(id);
     }
     id.remove_prefix(kVanilla.size());
     for (std::size_t entry = 0; entry < kNames.size(); entry++) {

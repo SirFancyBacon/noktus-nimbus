@@ -351,7 +351,6 @@
       "const": 2
     },
     "species_id": {
-      "description": "A monster table entry's ID (enemies/species.cpp), such as vanilla:cave_bat. An ID no species has refuses the whole document or patch.",
       "type": "string",
       "enum": [
         "vanilla:master_jacket",
@@ -521,7 +520,8 @@
         "vanilla:king_mimic_demon_shaft_enhanced_3",
         "vanilla:black_knight",
         "vanilla:black_knight_mount"
-      ]
+      ],
+      "description": "A retail species' ID (enemies/species.cpp), such as vanilla:cave_bat (a custom species' stats are its own document's). An ID no species has refuses the whole document or patch."
     },
     "species_stats_patch": {
       "type": "object",

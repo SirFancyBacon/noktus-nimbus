@@ -1362,8 +1362,9 @@ instance and state. One whose definition is missing loads as an orphan: an
 itself again once its definition returns. The journal's chunk
 (`port/src/journal/heard.cpp`) keeps which villagers' Georama requests the
 player has heard, a bit for each villager of each town; the bestiary's, `BSTY`
-(`port/src/journal/bestiary.cpp`), for each of the monster table's entries
-whether one has been seen, how many have been defeated and in which dungeons.
+(`port/src/journal/bestiary.cpp`), for each of the monster table's retail entries
+whether one has been seen, how many have been defeated and in which dungeons, and
+`BSTC` the same for the packs' custom species, by ID.
 `port/src/save/extension.cpp` reads and writes the file.
 
 `port/src/game/memorycardaccess.cpp` replaces the operations of

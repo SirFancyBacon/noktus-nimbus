@@ -6,7 +6,7 @@
       "dungeon": "vanilla:divine_beast_cave",
       "floors": {
         "2": ["vanilla:cave_bat", "vanilla:skeleton_soldier", "vanilla:werewolf"],
-        "3": { "remove": ["vanilla:dasher"], "add": ["vanilla:halloween"] }
+        "3": { "remove": ["vanilla:dasher"], "add": ["vanilla:halloween", "chronicle:grave_knight"] }
       },
       "back_floors": {
         "1": ["vanilla:master_jacket", "vanilla:statue"]

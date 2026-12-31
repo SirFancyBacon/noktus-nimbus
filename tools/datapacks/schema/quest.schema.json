@@ -1478,6 +1478,10 @@
           ]
         },
         {
+          "type": "string",
+          "pattern": "^(?!vanilla:)[a-z0-9_]+:[a-z0-9_]+$"
+        },
+        {
           "$ref": "#/$defs/tag_ref"
         }
       ]

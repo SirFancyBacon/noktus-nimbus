@@ -94,7 +94,7 @@ Documents name things by ID, `vanilla:` and a name for the game's own, a pack's 
 | Thing | IDs | Where documents name them |
 |---|---|---|
 | Items, weapons, attachments | `vanilla:repair_powder`, `vanilla:weapon_dagger`; a pack's from its documents | everywhere an item is named; an item table's row by `id` (or `item_no`, or both when they agree) |
-| Monster species | `vanilla:cave_bat` (docs/ENEMIES.md) | enemy floors |
+| Monster species | `vanilla:cave_bat`; a pack's from its documents (docs/ENEMIES.md, "Custom species") | enemy floors, monster spheres, monsters' legs, tags, quests' kill counters, hook rules |
 | Fish, fishing places | `vanilla:fish_5`, `vanilla:norune` (docs/FISHING_FRAMEWORK.md) | the fishing tables |
 | Dungeons | `vanilla:divine_beast_cave`, `vanilla:wise_owl_forest`, `vanilla:shipwreck`, `vanilla:sun_and_moon_temple`, `vanilla:moon_sea`, `vanilla:gallery_of_time`, `vanilla:demon_shaft` | loot, enemy floors, dungeon keys, Georama's Atla (the first six), quests |
 | Towns | `vanilla:norune`, `vanilla:matataki`, `vanilla:queens`, `vanilla:muska_lacka`, `vanilla:yellow_drops`, `vanilla:dark_heaven_castle` | Georama's parts, quests (the first five) |
