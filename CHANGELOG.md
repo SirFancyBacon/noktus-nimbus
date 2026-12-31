@@ -10,6 +10,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Added
 
+- Mods: each monster's stats as a document packs can patch (gameplay/enemies/species.json): life, defence, hardness, experience,
+  money, stolen and rare items, family, damage taken by element and by character, and knockback. docs/ENEMIES.md.
 - Mods: `game.dungeon.door_opened` and `game.dungeon.door_locked`, a locked room door opened with its key or tried and left shut.
   `game.item_removed` now also tells items sold to a shop (`sold`) or thrown in the bin (`discarded`). docs/SCRIPTING.md.
 - With Physics on Enhanced, your character's feet stand on slopes and stairs, and so do the villagers' in town, indoors, in the Sun and Moon

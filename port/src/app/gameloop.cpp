@@ -41,6 +41,7 @@
 #include "editloop.hpp"
 #include "editloop3.hpp"
 #include "enemies/floors.hpp"
+#include "enemies/stats.hpp"
 #include "fishing/host.hpp"
 #include "gamemode.hpp"
 #include "gamepad.hpp"
@@ -1099,6 +1100,7 @@ int RunGame([[maybe_unused]] int argc, [[maybe_unused]] char **argv) {
     dungeon::LoadLoot();
     dc::shop::LoadStock();
     enemies::LoadFloors();
+    enemies::LoadSpeciesStats(); // after the items, which its drops name
     world::wind::Load();
     world::grass::Load();
     world::legs::Load();

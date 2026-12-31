@@ -70,6 +70,7 @@ export's `hashes/` folder are skipped.
 - `shop_stock`: each shop (`shop` and `shop_no`) once.
 - `enemy_floors`: each dungeon once, with every one of its floors (15, 17, 18, 18, 15, 26, 100), front and back.
 - `enemy_floors_patch`: each dungeon once, and each floor number one the dungeon has.
+- `enemy_species`: every species listed.
 - `fish`: each kind once, and `id` is `vanilla:fish_<kind>`.
 - Fish and species: `max_size` is above `min_size`, and each bait is named once.
 - `fishing_places`: each spot once, and each span's second number is not below its first.
@@ -79,7 +80,8 @@ export's `hashes/` folder are skipped.
 
 **`--check-ids`** also makes the checks across files the game makes when it loads:
 
-- Every item ID names an item: dungeon keys, loot, fish, prizes, quest steps, conditions, arguments and shop goods.
+- Every item ID names an item: dungeon keys, loot, fish, prizes, quest steps, conditions, arguments, shop goods and
+  species' stolen and rare items.
 - Every bait in `food_affinity` names an item with the Bait trait.
 - Every species in a place's spawn exists.
 - Build-up links, in `buildup.patch.json` and in a custom weapon's `builds_from` and `builds_into`: both weapons exist
@@ -156,6 +158,8 @@ gave still read (docs/DOCUMENTS.md).
 | `hook_rule` | `gameplay/hooks/<namespace>.<name>.json` | `hooks::LoadRules` (`port/src/hooks/hooks.cpp`, docs/HOOKS.md) |
 | `enemy_floors` | `gameplay/enemies/floors.json` | `enemies::LoadFloors` (`port/src/enemies/floors.cpp`, docs/ENEMIES.md) |
 | `enemy_floors_patch` | `gameplay/enemies/floors.patch.json` | same |
+| `enemy_species` | `gameplay/enemies/species.json` | `enemies::LoadSpeciesStats` (`port/src/enemies/stats.cpp`, docs/ENEMIES.md, "Stats") |
+| `enemy_species_patch` | `gameplay/enemies/species.patch.json` | same |
 | `qol_features` | `gameplay/qol/features.json` | `qol::Load` (`port/src/qol/features.cpp`) |
 | `fish` | `gameplay/fishing/fish.json` | `fishing::ParseSpecies` (`port/src/fishing/host.cpp`) |
 | `fish_species` | `gameplay/fishing/species/<namespace>.<name>.json` | `fishing::ParseCustomSpecies` |

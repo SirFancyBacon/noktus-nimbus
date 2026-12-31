@@ -26,6 +26,7 @@
 #include "dungeon/loot.hpp"
 #include "dungeon/rules.hpp"
 #include "enemies/floors.hpp"
+#include "enemies/stats.hpp"
 #include "fishing/host.hpp"
 #include "gamemode.hpp"
 #include "georama/tables.hpp"
@@ -490,7 +491,7 @@ int Run(int argc, const char **argv) {
         // The tables are compiled in, so this needs no disc data, no window and no game.
         const std::filesystem::path directory = PathsFromUtf8(options.export_gameplay);
         return item::Export(directory) && fishing::Export(directory) && dungeon::ExportRules(directory) && dungeon::ExportLoot(directory) && dc::shop::ExportStock(directory) &&
-                       enemies::ExportFloors(directory) && qol::Export(directory) && georama::Export(directory)
+                       enemies::ExportFloors(directory) && enemies::ExportSpeciesStats(directory) && qol::Export(directory) && georama::Export(directory)
                    ? kExitOk
                    : kExitFailure;
     }

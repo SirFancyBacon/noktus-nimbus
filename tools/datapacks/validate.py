@@ -502,6 +502,17 @@ def is_shipped(path):
     return shipped.is_file() and shipped.read_bytes() == Path(path).read_bytes()
 
 
+_COMPILED_SPECIES = None
+
+
+def compiled_species():
+    """Every species' stats as compiled: the game's tracked copy (port/gameplay/enemies/species.json)."""
+    global _COMPILED_SPECIES
+    if _COMPILED_SPECIES is None:
+        _COMPILED_SPECIES = json.loads((PORT / "gameplay/enemies/species.json").read_text(encoding="utf-8"))["species"]
+    return _COMPILED_SPECIES
+
+
 def check_document(path, kind, document):
     """The checks one file allows that a schema cannot make. Returns errors."""
     errors = []
@@ -622,6 +633,18 @@ def check_document(path, kind, document):
                     duplicates(row.get("elements", []) if isinstance(row.get("elements"), list) else [], "element", f"$.towns[{index}].elements", errors, "element")
     elif kind in ("enemy_floors", "enemy_floors_patch"):
         check_enemy_floors(kind, document, errors)
+    elif kind in ("enemy_species", "enemy_species_patch") and isinstance(document.get("species"), dict):
+        if kind == "enemy_species":
+            missing = [name for name in VANILLA["monsters"] if name not in document["species"]]
+            if missing:
+                listed = ", ".join(missing[:5]) + (f" and {len(missing) - 5} more" if len(missing) > 5 else "")
+                errors.append(("$.species", f"{listed} {'is' if len(missing) == 1 else 'are'} missing: the document lists every species (enemies::LoadSpeciesStats refuses it)"))
+        # The mimic family hides a monster in a chest as it spawns: the mimics keep it, and no other species takes it.
+        compiled = compiled_species()
+        for name, row in document["species"].items():
+            family = row.get("family") if isinstance(row, dict) else None
+            if isinstance(family, str) and name in compiled and (family == "mimic") != (compiled[name]["family"] == "mimic"):
+                errors.append((f"$.species[{json.dumps(name)}].family", "only the mimics are of the mimic family, which hides them in chests, and they keep it; the game refuses the whole document"))
     elif kind == "georama_atla":
         rows = document.get("dungeons")
         if isinstance(rows, list):
@@ -871,6 +894,12 @@ def cross_checks(path, kind, document, world):
                     for at, value in list_entries(change, f"$.dungeons[{index}].{side}[{json.dumps(key)}]"):
                         if isinstance(value, str) and value.startswith("#"):
                             tag(value, at, "monster")
+    elif kind in ("enemy_species", "enemy_species_patch"):
+        species = document.get("species")
+        for name, row in species.items() if isinstance(species, dict) else []:
+            for field in ("steal_item", "rare_item") if isinstance(row, dict) else ():
+                if isinstance(row.get(field), str):
+                    item(row[field], f"$.species[{json.dumps(name)}].{field}")
     elif kind == "hook_rule":
         # The rule's if names items and species by ID or tag (hooks::Rule): what kind each input is comes from hooks.json.
         declared = next((hook for hook in HOOKS if hook["id"] == document.get("hook")), {})

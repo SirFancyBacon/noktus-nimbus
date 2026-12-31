@@ -1081,6 +1081,46 @@ _patch_row = {"type": "object", "properties": {"dungeon": ENEMY_DUNGEON, "floors
 add(gameplay("enemy_floors_patch", "Noktus enemy_floors_patch", "gameplay/enemies/floors.patch.json: changes some floors' monsters. Each pack's patch applies over floors.json, the lowest priority's first, whole or not at all (enemies::LoadFloors); replacing a floor's list another pack changed is said, a conflict in the mod report. docs/ENEMIES.md.",
              {"dungeons": {"type": "array", "items": _patch_row}}, ["dungeons"], ENEMY_DEFS))
 
+# ---- species' stats (port/src/enemies/stats.cpp, docs/ENEMIES.md "Stats") ----
+
+_whole = lambda description, least, most: {"description": description, "type": "integer", "minimum": least, "maximum": most}
+_STAT_ITEM = {"anyOf": [{"$ref": "#/$defs/item_id"}, {"type": "null"}]}
+_ELEMENTS = ["fire", "ice", "thunder", "wind", "holy"]
+_CHARACTERS = ["toan", "xiao", "goro", "ruby", "ungaga", "osmond"]
+
+
+def _stats(whole):
+    named = lambda description, names, least, most: {"description": description, "type": "object",
+                                                     "properties": {name: {"type": "integer", "minimum": least, "maximum": most} for name in names},
+                                                     "additionalProperties": False, **({"required": names} if whole else {"minProperties": 1})}
+    fields = {
+        "max_hp": _whole("Life at full health.", 1, 9999999),
+        "defense": _whole("Taken off each hit's damage.", 0, 32767),
+        "hardness": _whole("Wear the monster puts on the weapon that hits it.", 0, 32767),
+        "exp": _whole("Experience the weapon that defeats it gains.", 0, 32767),
+        "money": _whole("The least money it drops.", 0, 65535),
+        "money_chance": _whole("Percentage chance it drops money.", 0, 100),
+        "steal_item": {"description": "What a stealing hit takes from it: an item's ID, or null for none.", **_STAT_ITEM},
+        "rare_item": {"description": "What it sometimes drops in place of a key: an item's ID, null for none, or 0, the game's empty item, which takes the drop's place and drops nothing.",
+                      "anyOf": [*_STAT_ITEM["anyOf"], {"const": 0}]},
+        "drops": {"description": "Whether it can drop a key, an attachment or money.", "type": "boolean"},
+        "status_chance": _whole("Percentage chance a status hit on it takes hold.", 0, 100),
+        "item_damage_rate": _whole("Percentage of damage it takes from hits no character owns (bombs, thrown items).", 0, 1000),
+        "family": {"description": "Its family: which buster hits it harder, which slayer attachment it drops, which shots aimed at one family hurt it. Only the mimics are mimic, and they stay so (it hides them in chests).", "enum": ["dino", "undead", "sea", "stone", "plant", "beast", "sky", "metal", "mimic", "mage"]},
+        "element_damage": named("Percentage of each element's damage it takes (0 or below: none, as the Ice Queen's ice); the strongest past fire is the elemental attachment it may drop.", _ELEMENTS, -1000, 1000),
+        "damage_taken": named("Percentage of each character's damage it takes (a body sphere of combat/monsters.json may say otherwise).", _CHARACTERS, 0, 1000),
+        "knockback": {"description": "Scale of each hit's knockback on it.", "type": "number", "minimum": 0, "maximum": 100},
+    }
+    return {"type": "object", "properties": fields, "additionalProperties": False, **({"required": list(fields)} if whole else {"minProperties": 1})}
+
+
+STAT_DEFS = {**ENEMY_DEFS, "species_stats": _stats(True), "species_stats_patch": _stats(False),
+             "species_id": {**ENEMY_DEFS["species_id"], "description": "A monster table entry's ID (enemies/species.cpp), such as vanilla:cave_bat. An ID no species has refuses the whole document or patch."}}
+add(gameplay("enemy_species", "Noktus enemy_species", "gameplay/enemies/species.json: every species' stats (enemies::LoadSpeciesStats), each with every field; a species' model, script and kind stay as compiled. docs/ENEMIES.md.",
+             {"species": {"type": "object", "propertyNames": {"$ref": "#/$defs/species_id"}, "additionalProperties": {"$ref": "#/$defs/species_stats"}}}, ["species"], STAT_DEFS))
+add(gameplay("enemy_species_patch", "Noktus enemy_species_patch", "gameplay/enemies/species.patch.json: changes some species' stats, the fields named. Each pack's patch applies over species.json, the lowest priority's first, whole or not at all (enemies::LoadSpeciesStats); setting a stat another pack set is said, a conflict in the mod report. docs/ENEMIES.md.",
+             {"species": {"type": "object", "propertyNames": {"$ref": "#/$defs/species_id"}, "additionalProperties": {"$ref": "#/$defs/species_stats_patch"}}}, ["species"], STAT_DEFS))
+
 # ---- fishing (port/src/fishing/host.cpp, stages.cpp) ----
 
 FISH_DEFS = {
@@ -2412,6 +2452,8 @@ FILE_MATCH = {
     "shop_patch": [f"{G}shops/shops.patch.json"],
     "enemy_floors": [f"{G}enemies/floors.json"],
     "enemy_floors_patch": [f"{G}enemies/floors.patch.json"],
+    "enemy_species": [f"{G}enemies/species.json"],
+    "enemy_species_patch": [f"{G}enemies/species.patch.json"],
     "qol_features": [f"{G}qol/features.json"],
     "fish": [f"{G}fishing/fish.json"],
     "fish_species": [f"{G}fishing/species/*.json"],

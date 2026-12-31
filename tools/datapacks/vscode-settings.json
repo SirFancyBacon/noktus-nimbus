@@ -158,6 +158,18 @@
     },
     {
       "fileMatch": [
+        "**/gameplay/enemies/species.json"
+      ],
+      "url": "https://raw.githubusercontent.com/SirFancyBacon/noktus-nimbus/main/tools/datapacks/schema/enemy_species.schema.json"
+    },
+    {
+      "fileMatch": [
+        "**/gameplay/enemies/species.patch.json"
+      ],
+      "url": "https://raw.githubusercontent.com/SirFancyBacon/noktus-nimbus/main/tools/datapacks/schema/enemy_species_patch.schema.json"
+    },
+    {
+      "fileMatch": [
         "**/gameplay/qol/features.json"
       ],
       "url": "https://raw.githubusercontent.com/SirFancyBacon/noktus-nimbus/main/tools/datapacks/schema/qol_features.schema.json"

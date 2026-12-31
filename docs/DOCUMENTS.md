@@ -297,6 +297,7 @@ A patch names only what it changes; everything it doesn't name stays as the docu
 | `weapon_buildup_patch` | the build-up chart (docs/ITEM_FRAMEWORK.md, "Build-up") | a link's `from` and `into` | its needs, or `remove` |
 | `dungeon_loot_patch` | the dungeons' loot (docs/DUNGEON.md, "Loot") | `dungeon` | `chests` and `back_floor_chests` (all lists, or by floor), `clown` and `back_floor_clown` (the halves named, each offer a list), `turned_down` (the items named) |
 | `enemy_floors_patch` | the floor lists (docs/ENEMIES.md) | `dungeon` | `floors` and `back_floors`, by floor number |
+| `enemy_species_patch` | the species' stats (docs/ENEMIES.md, "Stats") | the species' ID | any field; `element_damage` and `damage_taken` by key |
 | `shop_patch` | the shops' stock (docs/SHOPS.md) | `shop` (an ID or number) or `keeper` (every list of theirs) | `items`: a list replaces the goods, keeping the packs' additions; `add` is never a conflict; a pack's own new shop |
 
 The other kinds have no patch: a pack replaces their document whole (fishing's tables, Georama's, the dungeon rules

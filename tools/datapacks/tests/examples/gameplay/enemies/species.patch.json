@@ -1,0 +1,9 @@
+{
+  "schema_version": 2,
+  "kind": "enemy_species_patch",
+  "species": {
+    "vanilla:dasher": { "max_hp": 120, "defense": 6, "exp": 8 },
+    "vanilla:cave_bat": { "steal_item": "vanilla:bread", "element_damage": { "wind": 40 } },
+    "vanilla:master_jacket": { "rare_item": null, "damage_taken": { "toan": 50 } }
+  }
+}

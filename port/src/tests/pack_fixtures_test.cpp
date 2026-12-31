@@ -18,6 +18,7 @@
 #include "dungeon/rules.hpp"
 #include "enemies/floors.hpp"
 #include "enemies/species.hpp"
+#include "enemies/stats.hpp"
 #include "fishing/framework.hpp"
 #include "fishing/host.hpp"
 #include "georama/tables.hpp"
@@ -26,6 +27,7 @@
 #include "item/hooks.hpp"
 #include "item/host.hpp"
 #include "itemdata.hpp"
+#include "monstorunit.hpp"
 #include "platform/datapacks.hpp"
 #include "platform/mod_report.hpp"
 #include "qol/features.hpp"
@@ -79,6 +81,7 @@ protected:
         dungeon::LoadLoot();
         shop::LoadStock();
         enemies::LoadFloors();
+        enemies::LoadSpeciesStats();
         georama::Load();
         qol::Load();
         sound::LoadPackMusic();
@@ -180,6 +183,14 @@ TEST_F(PacksV1, EveryVersionOneDocumentLoadsWithNothingRefusedOrReported) {
     EXPECT_FALSE(std::ranges::contains(species(0, 2), enemies::SpeciesEntry("vanilla:dasher"))) << "and takes away";
     EXPECT_EQ(species(2, 0), (std::vector<int>{enemies::SpeciesEntry("vanilla:cave_bat"), enemies::SpeciesEntry("vanilla:statue")}))
         << "a dungeon by its number";
+    // Species' stats: a patch's fields, an element's among the rest, and an item taken away.
+    const game::MONSTOR_MODEL &dasher = game::MonstorTable[enemies::SpeciesEntry("vanilla:dasher")];
+    EXPECT_EQ(dasher.max_hp, 120);
+    EXPECT_EQ(dasher.defense, 6);
+    const game::MONSTOR_MODEL &bat = game::MonstorTable[enemies::SpeciesEntry("vanilla:cave_bat")];
+    EXPECT_EQ(bat.steal_item, ITEM_BREAD) << "an item by its ID";
+    EXPECT_EQ(bat.attachment_weight[3], 40) << "one element of the five";
+    EXPECT_EQ(game::MonstorTable[enemies::SpeciesEntry("vanilla:master_jacket")].rare_item, -1) << "null, no rare item";
     // Hook rules: one on the damage, one setting a skeleton's drop to bread with half its money, one pinning a floor's seed, one
     // taking large boxes' traps off, one on a shop's prices, one on what snacks heal, one giving the undead's guarded hits chip damage,
     // one on a villager's line.

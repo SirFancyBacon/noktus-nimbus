@@ -1,0 +1,5016 @@
+{
+  "kind": "enemy_species",
+  "schema_version": 2,
+  "species": {
+    "vanilla:alexander": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 10,
+      "drops": true,
+      "element_damage": {
+        "fire": 150,
+        "holy": 130,
+        "ice": 130,
+        "thunder": 100,
+        "wind": 120
+      },
+      "exp": 15,
+      "family": "metal",
+      "hardness": 50,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 675,
+      "money": 17,
+      "money_chance": 50,
+      "rare_item": "vanilla:attach_fire",
+      "status_chance": 70,
+      "steal_item": "vanilla:wind_gem"
+    },
+    "vanilla:alexander_enhanced": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 23,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 120,
+        "wind": 100
+      },
+      "exp": 30,
+      "family": "metal",
+      "hardness": 50,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 7500,
+      "money": 17,
+      "money_chance": 50,
+      "rare_item": "vanilla:attach_fire",
+      "status_chance": 70,
+      "steal_item": "vanilla:wind_gem"
+    },
+    "vanilla:arthur": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 10,
+      "drops": true,
+      "element_damage": {
+        "fire": 80,
+        "holy": 80,
+        "ice": 100,
+        "thunder": 150,
+        "wind": 80
+      },
+      "exp": 15,
+      "family": "metal",
+      "hardness": 60,
+      "item_damage_rate": 90,
+      "knockback": 1.0,
+      "max_hp": 600,
+      "money": 15,
+      "money_chance": 30,
+      "rare_item": "vanilla:attach_endurance",
+      "status_chance": 50,
+      "steal_item": "vanilla:repair_powder"
+    },
+    "vanilla:arthur_enhanced": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 20,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 10,
+      "drops": true,
+      "element_damage": {
+        "fire": 50,
+        "holy": 80,
+        "ice": 50,
+        "thunder": 150,
+        "wind": 80
+      },
+      "exp": 20,
+      "family": "metal",
+      "hardness": 60,
+      "item_damage_rate": 90,
+      "knockback": 1.0,
+      "max_hp": 2900,
+      "money": 15,
+      "money_chance": 30,
+      "rare_item": "vanilla:attach_endurance",
+      "status_chance": 50,
+      "steal_item": "vanilla:repair_powder"
+    },
+    "vanilla:auntie_medu": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 3,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 140,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 10,
+      "family": "dino",
+      "hardness": 0,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 300,
+      "money": 15,
+      "money_chance": 30,
+      "rare_item": "vanilla:ice_block",
+      "status_chance": 60,
+      "steal_item": "vanilla:throbbing_cherry"
+    },
+    "vanilla:auntie_medu_enhanced": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 15,
+      "drops": true,
+      "element_damage": {
+        "fire": 30,
+        "holy": 30,
+        "ice": 150,
+        "thunder": 30,
+        "wind": 30
+      },
+      "exp": 20,
+      "family": "dino",
+      "hardness": 10,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 3750,
+      "money": 15,
+      "money_chance": 30,
+      "rare_item": "vanilla:ice_block",
+      "status_chance": 60,
+      "steal_item": "vanilla:throbbing_cherry"
+    },
+    "vanilla:billy": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 5,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 0,
+        "wind": 100
+      },
+      "exp": 6,
+      "family": "mage",
+      "hardness": 10,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 300,
+      "money": 10,
+      "money_chance": 30,
+      "rare_item": "vanilla:attach_thunder",
+      "status_chance": 70,
+      "steal_item": "vanilla:thunder_gem"
+    },
+    "vanilla:bishop_q": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 20,
+      "drops": true,
+      "element_damage": {
+        "fire": 40,
+        "holy": 140,
+        "ice": 40,
+        "thunder": 40,
+        "wind": 40
+      },
+      "exp": 25,
+      "family": "mage",
+      "hardness": 10,
+      "item_damage_rate": 50,
+      "knockback": 1.0,
+      "max_hp": 6000,
+      "money": 20,
+      "money_chance": 30,
+      "rare_item": "vanilla:attach_magical_power",
+      "status_chance": 50,
+      "steal_item": null
+    },
+    "vanilla:black_dragon": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 10,
+      "drops": true,
+      "element_damage": {
+        "fire": 50,
+        "holy": 130,
+        "ice": 50,
+        "thunder": 50,
+        "wind": 50
+      },
+      "exp": 20,
+      "family": "dino",
+      "hardness": 60,
+      "item_damage_rate": 50,
+      "knockback": 0.5,
+      "max_hp": 900,
+      "money": 22,
+      "money_chance": 50,
+      "rare_item": "vanilla:attach_magical_power",
+      "status_chance": 40,
+      "steal_item": "vanilla:mighty_healing"
+    },
+    "vanilla:black_knight": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 50,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 8,
+      "drops": false,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 5,
+      "family": "metal",
+      "hardness": 100,
+      "item_damage_rate": 50,
+      "knockback": 0.0,
+      "max_hp": 40000,
+      "money": 0,
+      "money_chance": 0,
+      "rare_item": null,
+      "status_chance": 0,
+      "steal_item": null
+    },
+    "vanilla:black_knight_mount": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 50,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 8,
+      "drops": false,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 5,
+      "family": "metal",
+      "hardness": 100,
+      "item_damage_rate": 50,
+      "knockback": 0.0,
+      "max_hp": 50000,
+      "money": 0,
+      "money_chance": 0,
+      "rare_item": null,
+      "status_chance": 0,
+      "steal_item": null
+    },
+    "vanilla:blizzard": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 5,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 140,
+        "wind": 140
+      },
+      "exp": 8,
+      "family": "metal",
+      "hardness": 0,
+      "item_damage_rate": 100,
+      "knockback": 0.5,
+      "max_hp": 750,
+      "money": 5,
+      "money_chance": 30,
+      "rare_item": "vanilla:attach_ice",
+      "status_chance": 50,
+      "steal_item": "vanilla:ice_gem"
+    },
+    "vanilla:blue_dragon": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 5,
+      "drops": true,
+      "element_damage": {
+        "fire": 125,
+        "holy": 100,
+        "ice": 50,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 12,
+      "family": "dino",
+      "hardness": 30,
+      "item_damage_rate": 80,
+      "knockback": 0.5,
+      "max_hp": 600,
+      "money": 18,
+      "money_chance": 50,
+      "rare_item": "vanilla:attach_attack",
+      "status_chance": 50,
+      "steal_item": "vanilla:ice_gem"
+    },
+    "vanilla:bomber_head": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 8,
+      "drops": true,
+      "element_damage": {
+        "fire": 200,
+        "holy": 75,
+        "ice": 75,
+        "thunder": 125,
+        "wind": 100
+      },
+      "exp": 4,
+      "family": "mage",
+      "hardness": 20,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 180,
+      "money": 10,
+      "money_chance": 30,
+      "rare_item": "vanilla:bomb",
+      "status_chance": 70,
+      "steal_item": "vanilla:bomb"
+    },
+    "vanilla:bomber_head_enhanced": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 23,
+      "drops": true,
+      "element_damage": {
+        "fire": 200,
+        "holy": 20,
+        "ice": 20,
+        "thunder": 20,
+        "wind": 20
+      },
+      "exp": 30,
+      "family": "mage",
+      "hardness": 20,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 6000,
+      "money": 10,
+      "money_chance": 30,
+      "rare_item": "vanilla:bomb",
+      "status_chance": 70,
+      "steal_item": "vanilla:bomb"
+    },
+    "vanilla:cannibal_plant": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 2,
+      "drops": true,
+      "element_damage": {
+        "fire": 180,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 3,
+      "family": "plant",
+      "hardness": 0,
+      "item_damage_rate": 100,
+      "knockback": 0.0,
+      "max_hp": 60,
+      "money": 5,
+      "money_chance": 30,
+      "rare_item": "vanilla:regular_water",
+      "status_chance": 70,
+      "steal_item": "vanilla:gooey_peach"
+    },
+    "vanilla:captain": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 3,
+      "drops": true,
+      "element_damage": {
+        "fire": 110,
+        "holy": 150,
+        "ice": 100,
+        "thunder": 80,
+        "wind": 80
+      },
+      "exp": 6,
+      "family": "undead",
+      "hardness": 0,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 225,
+      "money": 12,
+      "money_chance": 30,
+      "rare_item": "vanilla:rotten_fish",
+      "status_chance": 70,
+      "steal_item": "vanilla:repair_powder"
+    },
+    "vanilla:captain_enhanced": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 20,
+      "drops": true,
+      "element_damage": {
+        "fire": 110,
+        "holy": 150,
+        "ice": 100,
+        "thunder": 80,
+        "wind": 80
+      },
+      "exp": 25,
+      "family": "undead",
+      "hardness": 10,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 4000,
+      "money": 12,
+      "money_chance": 30,
+      "rare_item": "vanilla:rotten_fish",
+      "status_chance": 70,
+      "steal_item": "vanilla:repair_powder"
+    },
+    "vanilla:cave_bat": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 0,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 150
+      },
+      "exp": 3,
+      "family": "sky",
+      "hardness": 0,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 12,
+      "money": 4,
+      "money_chance": 30,
+      "rare_item": "vanilla:prickly",
+      "status_chance": 90,
+      "steal_item": "vanilla:antidote_drink"
+    },
+    "vanilla:cave_bat_enhanced": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 150
+      },
+      "defense": 20,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 150
+      },
+      "exp": 25,
+      "family": "sky",
+      "hardness": 10,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 1500,
+      "money": 4,
+      "money_chance": 30,
+      "rare_item": 0,
+      "status_chance": 90,
+      "steal_item": "vanilla:antidote_drink"
+    },
+    "vanilla:club": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 3,
+      "drops": true,
+      "element_damage": {
+        "fire": 150,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 50
+      },
+      "exp": 6,
+      "family": "mage",
+      "hardness": 0,
+      "item_damage_rate": 80,
+      "knockback": 1.0,
+      "max_hp": 525,
+      "money": 12,
+      "money_chance": 50,
+      "rare_item": "vanilla:antigoo_amulet",
+      "status_chance": 50,
+      "steal_item": "vanilla:premium_water"
+    },
+    "vanilla:club_enhanced": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 15,
+      "drops": true,
+      "element_damage": {
+        "fire": 150,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 50
+      },
+      "exp": 20,
+      "family": "mage",
+      "hardness": 10,
+      "item_damage_rate": 80,
+      "knockback": 1.0,
+      "max_hp": 2525,
+      "money": 12,
+      "money_chance": 50,
+      "rare_item": "vanilla:antigoo_amulet",
+      "status_chance": 50,
+      "steal_item": "vanilla:premium_water"
+    },
+    "vanilla:corcea": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 0,
+      "drops": true,
+      "element_damage": {
+        "fire": 110,
+        "holy": 130,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 140
+      },
+      "exp": 4,
+      "family": "undead",
+      "hardness": 0,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 150,
+      "money": 8,
+      "money_chance": 30,
+      "rare_item": "vanilla:attach_attack",
+      "status_chance": 70,
+      "steal_item": "vanilla:holy_water"
+    },
+    "vanilla:corcea_enhanced": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 15,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 130,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 20,
+      "family": "undead",
+      "hardness": 10,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 3250,
+      "money": 8,
+      "money_chance": 30,
+      "rare_item": "vanilla:attach_attack",
+      "status_chance": 70,
+      "steal_item": "vanilla:holy_water"
+    },
+    "vanilla:crabby_hermit": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 5,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 125,
+        "wind": 100
+      },
+      "exp": 4,
+      "family": "sea",
+      "hardness": 20,
+      "item_damage_rate": 95,
+      "knockback": 1.0,
+      "max_hp": 300,
+      "money": 12,
+      "money_chance": 30,
+      "rare_item": "vanilla:attach_endurance",
+      "status_chance": 70,
+      "steal_item": "vanilla:throbbing_cherry"
+    },
+    "vanilla:crabby_hermit_enhanced": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 23,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 125,
+        "wind": 100
+      },
+      "exp": 30,
+      "family": "sea",
+      "hardness": 20,
+      "item_damage_rate": 95,
+      "knockback": 1.0,
+      "max_hp": 6500,
+      "money": 12,
+      "money_chance": 30,
+      "rare_item": "vanilla:attach_endurance",
+      "status_chance": 70,
+      "steal_item": "vanilla:throbbing_cherry"
+    },
+    "vanilla:crescent_baron": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 5,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 110
+      },
+      "exp": 12,
+      "family": "sky",
+      "hardness": 10,
+      "item_damage_rate": 80,
+      "knockback": 1.0,
+      "max_hp": 450,
+      "money": 18,
+      "money_chance": 50,
+      "rare_item": "vanilla:mellow_banana",
+      "status_chance": 70,
+      "steal_item": null
+    },
+    "vanilla:crescent_baron_enhanced": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 30,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 110
+      },
+      "exp": 35,
+      "family": "sky",
+      "hardness": 10,
+      "item_damage_rate": 80,
+      "knockback": 1.0,
+      "max_hp": 16000,
+      "money": 18,
+      "money_chance": 50,
+      "rare_item": "vanilla:mellow_banana",
+      "status_chance": 70,
+      "steal_item": null
+    },
+    "vanilla:curse_dancer": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 0,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 160,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 5,
+      "family": "mage",
+      "hardness": 0,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 300,
+      "money": 10,
+      "money_chance": 30,
+      "rare_item": "vanilla:anticurseamulet",
+      "status_chance": 70,
+      "steal_item": "vanilla:throbbing_cherry"
+    },
+    "vanilla:cursed_rose": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 2,
+      "drops": true,
+      "element_damage": {
+        "fire": 150,
+        "holy": 130,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 4,
+      "family": "plant",
+      "hardness": 0,
+      "item_damage_rate": 100,
+      "knockback": 0.0,
+      "max_hp": 225,
+      "money": 6,
+      "money_chance": 30,
+      "rare_item": "vanilla:tasty_water",
+      "status_chance": 70,
+      "steal_item": null
+    },
+    "vanilla:cursed_rose_enhanced": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 23,
+      "drops": true,
+      "element_damage": {
+        "fire": 130,
+        "holy": 150,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 30,
+      "family": "plant",
+      "hardness": 10,
+      "item_damage_rate": 100,
+      "knockback": 0.0,
+      "max_hp": 5000,
+      "money": 6,
+      "money_chance": 30,
+      "rare_item": "vanilla:tasty_water",
+      "status_chance": 70,
+      "steal_item": null
+    },
+    "vanilla:dark_flower": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 5,
+      "drops": true,
+      "element_damage": {
+        "fire": 150,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 5,
+      "family": "plant",
+      "hardness": 0,
+      "item_damage_rate": 100,
+      "knockback": 0.0,
+      "max_hp": 300,
+      "money": 10,
+      "money_chance": 30,
+      "rare_item": "vanilla:premium_water",
+      "status_chance": 70,
+      "steal_item": null
+    },
+    "vanilla:dark_genie": {
+      "damage_taken": {
+        "goro": 0,
+        "osmond": 0,
+        "ruby": 0,
+        "toan": 0,
+        "ungaga": 0,
+        "xiao": 0
+      },
+      "defense": 25,
+      "drops": false,
+      "element_damage": {
+        "fire": 100,
+        "holy": 120,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 60,
+      "family": "mage",
+      "hardness": 30,
+      "item_damage_rate": 30,
+      "knockback": 0.0,
+      "max_hp": 2000,
+      "money": 0,
+      "money_chance": 0,
+      "rare_item": null,
+      "status_chance": 0,
+      "steal_item": null
+    },
+    "vanilla:dark_genie_companion_c17_beem": {
+      "damage_taken": {
+        "goro": 0,
+        "osmond": 0,
+        "ruby": 0,
+        "toan": 0,
+        "ungaga": 0,
+        "xiao": 0
+      },
+      "defense": 0,
+      "drops": false,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 17,
+      "family": "mage",
+      "hardness": 20,
+      "item_damage_rate": 50,
+      "knockback": 0.0,
+      "max_hp": 90,
+      "money": 0,
+      "money_chance": 0,
+      "rare_item": null,
+      "status_chance": 0,
+      "steal_item": null
+    },
+    "vanilla:dark_genie_companion_c17_beem_s": {
+      "damage_taken": {
+        "goro": 0,
+        "osmond": 0,
+        "ruby": 0,
+        "toan": 0,
+        "ungaga": 0,
+        "xiao": 0
+      },
+      "defense": 0,
+      "drops": false,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 20,
+      "family": "mage",
+      "hardness": 20,
+      "item_damage_rate": 50,
+      "knockback": 0.0,
+      "max_hp": 90,
+      "money": 0,
+      "money_chance": 0,
+      "rare_item": null,
+      "status_chance": 0,
+      "steal_item": null
+    },
+    "vanilla:dark_genie_companion_c17_kaze": {
+      "damage_taken": {
+        "goro": 0,
+        "osmond": 0,
+        "ruby": 0,
+        "toan": 0,
+        "ungaga": 0,
+        "xiao": 0
+      },
+      "defense": 0,
+      "drops": false,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 20,
+      "family": "mage",
+      "hardness": 20,
+      "item_damage_rate": 50,
+      "knockback": 0.0,
+      "max_hp": 90,
+      "money": 0,
+      "money_chance": 0,
+      "rare_item": null,
+      "status_chance": 0,
+      "steal_item": null
+    },
+    "vanilla:dark_genie_companion_c17_syougeki": {
+      "damage_taken": {
+        "goro": 0,
+        "osmond": 0,
+        "ruby": 0,
+        "toan": 0,
+        "ungaga": 0,
+        "xiao": 0
+      },
+      "defense": 0,
+      "drops": false,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 0,
+      "family": "mage",
+      "hardness": 0,
+      "item_damage_rate": 50,
+      "knockback": 0.0,
+      "max_hp": 80,
+      "money": 0,
+      "money_chance": 0,
+      "rare_item": null,
+      "status_chance": 0,
+      "steal_item": null
+    },
+    "vanilla:dark_genie_effect_c17_hikari": {
+      "damage_taken": {
+        "goro": 0,
+        "osmond": 0,
+        "ruby": 0,
+        "toan": 0,
+        "ungaga": 0,
+        "xiao": 0
+      },
+      "defense": 0,
+      "drops": false,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 20,
+      "family": "mage",
+      "hardness": 20,
+      "item_damage_rate": 50,
+      "knockback": 0.0,
+      "max_hp": 90,
+      "money": 0,
+      "money_chance": 0,
+      "rare_item": null,
+      "status_chance": 0,
+      "steal_item": null
+    },
+    "vanilla:dark_genie_final_beam": {
+      "damage_taken": {
+        "goro": 0,
+        "osmond": 0,
+        "ruby": 0,
+        "toan": 0,
+        "ungaga": 0,
+        "xiao": 0
+      },
+      "defense": 0,
+      "drops": false,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 17,
+      "family": "mage",
+      "hardness": 20,
+      "item_damage_rate": 50,
+      "knockback": 0.0,
+      "max_hp": 90,
+      "money": 0,
+      "money_chance": 0,
+      "rare_item": null,
+      "status_chance": 0,
+      "steal_item": null
+    },
+    "vanilla:dark_genie_final_beam_small": {
+      "damage_taken": {
+        "goro": 0,
+        "osmond": 0,
+        "ruby": 0,
+        "toan": 0,
+        "ungaga": 0,
+        "xiao": 0
+      },
+      "defense": 0,
+      "drops": false,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 20,
+      "family": "mage",
+      "hardness": 20,
+      "item_damage_rate": 50,
+      "knockback": 0.0,
+      "max_hp": 90,
+      "money": 0,
+      "money_chance": 0,
+      "rare_item": null,
+      "status_chance": 0,
+      "steal_item": null
+    },
+    "vanilla:dark_genie_final_form": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 8,
+      "drops": false,
+      "element_damage": {
+        "fire": 70,
+        "holy": 140,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 5,
+      "family": "undead",
+      "hardness": 0,
+      "item_damage_rate": 100,
+      "knockback": 0.0,
+      "max_hp": 5000,
+      "money": 5,
+      "money_chance": 30,
+      "rare_item": null,
+      "status_chance": 0,
+      "steal_item": null
+    },
+    "vanilla:dark_genie_final_ground_wave_last_gw1": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 8,
+      "drops": false,
+      "element_damage": {
+        "fire": 70,
+        "holy": 140,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 5,
+      "family": "undead",
+      "hardness": 0,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 100,
+      "money": 5,
+      "money_chance": 30,
+      "rare_item": null,
+      "status_chance": 90,
+      "steal_item": null
+    },
+    "vanilla:dark_genie_final_summon_last_mc": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 8,
+      "drops": false,
+      "element_damage": {
+        "fire": 70,
+        "holy": 140,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 5,
+      "family": "undead",
+      "hardness": 0,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 100,
+      "money": 5,
+      "money_chance": 30,
+      "rare_item": null,
+      "status_chance": 90,
+      "steal_item": null
+    },
+    "vanilla:dark_genie_left_hand": {
+      "damage_taken": {
+        "goro": 0,
+        "osmond": 0,
+        "ruby": 0,
+        "toan": 0,
+        "ungaga": 0,
+        "xiao": 0
+      },
+      "defense": 0,
+      "drops": false,
+      "element_damage": {
+        "fire": 100,
+        "holy": 120,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 20,
+      "family": "mage",
+      "hardness": 20,
+      "item_damage_rate": 50,
+      "knockback": 0.0,
+      "max_hp": 3200,
+      "money": 0,
+      "money_chance": 0,
+      "rare_item": null,
+      "status_chance": 0,
+      "steal_item": null
+    },
+    "vanilla:dark_genie_right_hand": {
+      "damage_taken": {
+        "goro": 0,
+        "osmond": 0,
+        "ruby": 0,
+        "toan": 0,
+        "ungaga": 0,
+        "xiao": 0
+      },
+      "defense": 0,
+      "drops": false,
+      "element_damage": {
+        "fire": 100,
+        "holy": 120,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 20,
+      "family": "mage",
+      "hardness": 20,
+      "item_damage_rate": 50,
+      "knockback": 0.0,
+      "max_hp": 3200,
+      "money": 0,
+      "money_chance": 0,
+      "rare_item": null,
+      "status_chance": 0,
+      "steal_item": null
+    },
+    "vanilla:dasher": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 1,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 3,
+      "family": "beast",
+      "hardness": 0,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 23,
+      "money": 5,
+      "money_chance": 30,
+      "rare_item": "vanilla:prickly",
+      "status_chance": 90,
+      "steal_item": "vanilla:bread"
+    },
+    "vanilla:diamond": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 3,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 50,
+        "wind": 150
+      },
+      "exp": 6,
+      "family": "mage",
+      "hardness": 0,
+      "item_damage_rate": 80,
+      "knockback": 1.0,
+      "max_hp": 525,
+      "money": 12,
+      "money_chance": 50,
+      "rare_item": "vanilla:antidote_amulet",
+      "status_chance": 50,
+      "steal_item": "vanilla:antidote_drink"
+    },
+    "vanilla:diamond_enhanced": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 10,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 50,
+        "wind": 150
+      },
+      "exp": 10,
+      "family": "mage",
+      "hardness": 50,
+      "item_damage_rate": 80,
+      "knockback": 1.0,
+      "max_hp": 1750,
+      "money": 12,
+      "money_chance": 50,
+      "rare_item": "vanilla:antidote_amulet",
+      "status_chance": 50,
+      "steal_item": "vanilla:antidote_drink"
+    },
+    "vanilla:dragon": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 5,
+      "drops": true,
+      "element_damage": {
+        "fire": 50,
+        "holy": 100,
+        "ice": 120,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 5,
+      "family": "dino",
+      "hardness": 40,
+      "item_damage_rate": 90,
+      "knockback": 1.0,
+      "max_hp": 90,
+      "money": 15,
+      "money_chance": 50,
+      "rare_item": "vanilla:attach_holy",
+      "status_chance": 70,
+      "steal_item": "vanilla:fire_gem"
+    },
+    "vanilla:dran": {
+      "damage_taken": {
+        "goro": 0,
+        "osmond": 0,
+        "ruby": 0,
+        "toan": 0,
+        "ungaga": 0,
+        "xiao": 0
+      },
+      "defense": 10,
+      "drops": false,
+      "element_damage": {
+        "fire": 100,
+        "holy": 50,
+        "ice": 150,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 10,
+      "family": "beast",
+      "hardness": 20,
+      "item_damage_rate": 50,
+      "knockback": 0.0,
+      "max_hp": 250,
+      "money": 0,
+      "money_chance": 0,
+      "rare_item": null,
+      "status_chance": 0,
+      "steal_item": null
+    },
+    "vanilla:dune": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 0,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 80,
+        "wind": 120
+      },
+      "exp": 10,
+      "family": "stone",
+      "hardness": 0,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 525,
+      "money": 18,
+      "money_chance": 30,
+      "rare_item": "vanilla:stone",
+      "status_chance": 70,
+      "steal_item": null
+    },
+    "vanilla:earth_digger": {
+      "damage_taken": {
+        "goro": 120,
+        "osmond": 50,
+        "ruby": 50,
+        "toan": 50,
+        "ungaga": 50,
+        "xiao": 50
+      },
+      "defense": 2,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 80,
+        "wind": 80
+      },
+      "exp": 3,
+      "family": "beast",
+      "hardness": 0,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 120,
+      "money": 7,
+      "money_chance": 30,
+      "rare_item": "vanilla:mimi",
+      "status_chance": 70,
+      "steal_item": "vanilla:minon"
+    },
+    "vanilla:evil_bat": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 0,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 120
+      },
+      "exp": 4,
+      "family": "sky",
+      "hardness": 0,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 150,
+      "money": 5,
+      "money_chance": 30,
+      "rare_item": "vanilla:premium_chicken",
+      "status_chance": 70,
+      "steal_item": "vanilla:antidote_drink"
+    },
+    "vanilla:evil_bat_enhanced": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 200
+      },
+      "defense": 30,
+      "drops": true,
+      "element_damage": {
+        "fire": 150,
+        "holy": 200,
+        "ice": 150,
+        "thunder": 150,
+        "wind": 150
+      },
+      "exp": 35,
+      "family": "sky",
+      "hardness": 10,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 7500,
+      "money": 5,
+      "money_chance": 30,
+      "rare_item": "vanilla:premium_chicken",
+      "status_chance": 70,
+      "steal_item": "vanilla:antidote_drink"
+    },
+    "vanilla:flifli": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 0,
+      "drops": true,
+      "element_damage": {
+        "fire": 180,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 3,
+      "family": "plant",
+      "hardness": 0,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 120,
+      "money": 7,
+      "money_chance": 30,
+      "rare_item": "vanilla:poisonous_apple",
+      "status_chance": 70,
+      "steal_item": "vanilla:antidote_drink"
+    },
+    "vanilla:friday": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 0,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 110
+      },
+      "exp": 3,
+      "family": "mage",
+      "hardness": 0,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 60,
+      "money": 6,
+      "money_chance": 40,
+      "rare_item": "vanilla:regular_water",
+      "status_chance": 70,
+      "steal_item": "vanilla:bread"
+    },
+    "vanilla:gacious": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 8,
+      "drops": false,
+      "element_damage": {
+        "fire": 70,
+        "holy": 140,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 5,
+      "family": "undead",
+      "hardness": 0,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 1800,
+      "money": 5,
+      "money_chance": 30,
+      "rare_item": null,
+      "status_chance": 90,
+      "steal_item": null
+    },
+    "vanilla:gacious_enhanced": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 30,
+      "drops": true,
+      "element_damage": {
+        "fire": 0,
+        "holy": 140,
+        "ice": 50,
+        "thunder": 50,
+        "wind": 50
+      },
+      "exp": 35,
+      "family": "undead",
+      "hardness": 10,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 15000,
+      "money": 5,
+      "money_chance": 30,
+      "rare_item": null,
+      "status_chance": 90,
+      "steal_item": "vanilla:battan"
+    },
+    "vanilla:gemron_fire": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 10,
+      "drops": true,
+      "element_damage": {
+        "fire": 0,
+        "holy": 30,
+        "ice": 150,
+        "thunder": 30,
+        "wind": 30
+      },
+      "exp": 15,
+      "family": "dino",
+      "hardness": 10,
+      "item_damage_rate": 70,
+      "knockback": 1.0,
+      "max_hp": 2500,
+      "money": 20,
+      "money_chance": 30,
+      "rare_item": "vanilla:fire_gem",
+      "status_chance": 60,
+      "steal_item": null
+    },
+    "vanilla:gemron_holy": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 30,
+      "drops": true,
+      "element_damage": {
+        "fire": 50,
+        "holy": 0,
+        "ice": 50,
+        "thunder": 50,
+        "wind": 50
+      },
+      "exp": 35,
+      "family": "dino",
+      "hardness": 10,
+      "item_damage_rate": 70,
+      "knockback": 1.0,
+      "max_hp": 12500,
+      "money": 20,
+      "money_chance": 30,
+      "rare_item": "vanilla:holy_gem",
+      "status_chance": 60,
+      "steal_item": null
+    },
+    "vanilla:gemron_ice": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 15,
+      "drops": true,
+      "element_damage": {
+        "fire": 150,
+        "holy": 30,
+        "ice": 0,
+        "thunder": 30,
+        "wind": 30
+      },
+      "exp": 20,
+      "family": "dino",
+      "hardness": 10,
+      "item_damage_rate": 70,
+      "knockback": 1.0,
+      "max_hp": 4000,
+      "money": 20,
+      "money_chance": 30,
+      "rare_item": "vanilla:ice_gem",
+      "status_chance": 60,
+      "steal_item": null
+    },
+    "vanilla:gemron_thunder": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 20,
+      "drops": true,
+      "element_damage": {
+        "fire": 30,
+        "holy": 30,
+        "ice": 30,
+        "thunder": 0,
+        "wind": 150
+      },
+      "exp": 25,
+      "family": "dino",
+      "hardness": 10,
+      "item_damage_rate": 70,
+      "knockback": 1.0,
+      "max_hp": 5500,
+      "money": 20,
+      "money_chance": 30,
+      "rare_item": "vanilla:thunder_gem",
+      "status_chance": 60,
+      "steal_item": null
+    },
+    "vanilla:gemron_wind": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 23,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 140,
+        "wind": 0
+      },
+      "exp": 30,
+      "family": "dino",
+      "hardness": 10,
+      "item_damage_rate": 70,
+      "knockback": 1.0,
+      "max_hp": 8000,
+      "money": 20,
+      "money_chance": 30,
+      "rare_item": "vanilla:wind_gem",
+      "status_chance": 60,
+      "steal_item": null
+    },
+    "vanilla:ghost": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 0,
+      "drops": true,
+      "element_damage": {
+        "fire": 110,
+        "holy": 120,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 3,
+      "family": "undead",
+      "hardness": 0,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 15,
+      "money": 5,
+      "money_chance": 30,
+      "rare_item": "vanilla:anticurseamulet",
+      "status_chance": 90,
+      "steal_item": "vanilla:antidote_amulet"
+    },
+    "vanilla:gol": {
+      "damage_taken": {
+        "goro": 0,
+        "osmond": 0,
+        "ruby": 0,
+        "toan": 0,
+        "ungaga": 0,
+        "xiao": 0
+      },
+      "defense": 8,
+      "drops": true,
+      "element_damage": {
+        "fire": 120,
+        "holy": 100,
+        "ice": 90,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 5,
+      "family": "stone",
+      "hardness": 0,
+      "item_damage_rate": 100,
+      "knockback": 0.5,
+      "max_hp": 600,
+      "money": 5,
+      "money_chance": 30,
+      "rare_item": null,
+      "status_chance": 50,
+      "steal_item": "vanilla:repair_powder"
+    },
+    "vanilla:gol_enhanced": {
+      "damage_taken": {
+        "goro": 150,
+        "osmond": 20,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 30,
+      "drops": true,
+      "element_damage": {
+        "fire": 120,
+        "holy": 100,
+        "ice": 90,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 25,
+      "family": "stone",
+      "hardness": 80,
+      "item_damage_rate": 100,
+      "knockback": 0.5,
+      "max_hp": 6000,
+      "money": 5,
+      "money_chance": 30,
+      "rare_item": null,
+      "status_chance": 50,
+      "steal_item": "vanilla:repair_powder"
+    },
+    "vanilla:golem": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 8,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 110,
+        "wind": 110
+      },
+      "exp": 4,
+      "family": "stone",
+      "hardness": 0,
+      "item_damage_rate": 100,
+      "knockback": 0.5,
+      "max_hp": 375,
+      "money": 15,
+      "money_chance": 30,
+      "rare_item": "vanilla:attach_endurance",
+      "status_chance": 50,
+      "steal_item": "vanilla:repair_powder"
+    },
+    "vanilla:gunny": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 5,
+      "drops": true,
+      "element_damage": {
+        "fire": 120,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 150,
+        "wind": 120
+      },
+      "exp": 4,
+      "family": "sea",
+      "hardness": 20,
+      "item_damage_rate": 95,
+      "knockback": 1.0,
+      "max_hp": 250,
+      "money": 8,
+      "money_chance": 30,
+      "rare_item": "vanilla:evy",
+      "status_chance": 70,
+      "steal_item": "vanilla:soap"
+    },
+    "vanilla:gyon": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 0,
+      "drops": true,
+      "element_damage": {
+        "fire": 120,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 150,
+        "wind": 100
+      },
+      "exp": 4,
+      "family": "sea",
+      "hardness": 0,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 225,
+      "money": 8,
+      "money_chance": 30,
+      "rare_item": "vanilla:flapping_fish",
+      "status_chance": 70,
+      "steal_item": "vanilla:antigoo_amulet"
+    },
+    "vanilla:gyon_enhanced": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 20,
+      "drops": true,
+      "element_damage": {
+        "fire": 120,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 150,
+        "wind": 100
+      },
+      "exp": 25,
+      "family": "sea",
+      "hardness": 10,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 5750,
+      "money": 8,
+      "money_chance": 30,
+      "rare_item": "vanilla:flapping_fish",
+      "status_chance": 70,
+      "steal_item": "vanilla:antigoo_amulet"
+    },
+    "vanilla:haley_holey": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 3,
+      "drops": true,
+      "element_damage": {
+        "fire": 140,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 3,
+      "family": "plant",
+      "hardness": 10,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 50,
+      "money": 7,
+      "money_chance": 40,
+      "rare_item": "vanilla:battan",
+      "status_chance": 70,
+      "steal_item": "vanilla:carrot"
+    },
+    "vanilla:halloween": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 3,
+      "drops": true,
+      "element_damage": {
+        "fire": 150,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 3,
+      "family": "plant",
+      "hardness": 10,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 150,
+      "money": 7,
+      "money_chance": 40,
+      "rare_item": "vanilla:bread",
+      "status_chance": 70,
+      "steal_item": "vanilla:bomb_nuts"
+    },
+    "vanilla:halloween_enhanced": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 10,
+      "drops": true,
+      "element_damage": {
+        "fire": 150,
+        "holy": 50,
+        "ice": 50,
+        "thunder": 50,
+        "wind": 50
+      },
+      "exp": 15,
+      "family": "plant",
+      "hardness": 10,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 1800,
+      "money": 7,
+      "money_chance": 40,
+      "rare_item": "vanilla:bread",
+      "status_chance": 70,
+      "steal_item": "vanilla:bomb_nuts"
+    },
+    "vanilla:heart": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 3,
+      "drops": true,
+      "element_damage": {
+        "fire": 50,
+        "holy": 100,
+        "ice": 150,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 6,
+      "family": "mage",
+      "hardness": 0,
+      "item_damage_rate": 80,
+      "knockback": 1.0,
+      "max_hp": 525,
+      "money": 12,
+      "money_chance": 50,
+      "rare_item": "vanilla:anticurseamulet",
+      "status_chance": 50,
+      "steal_item": "vanilla:stamina_drink"
+    },
+    "vanilla:heart_enhanced": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 23,
+      "drops": true,
+      "element_damage": {
+        "fire": 0,
+        "holy": 0,
+        "ice": 0,
+        "thunder": 0,
+        "wind": 0
+      },
+      "exp": 30,
+      "family": "mage",
+      "hardness": 10,
+      "item_damage_rate": 80,
+      "knockback": 1.0,
+      "max_hp": 5000,
+      "money": 12,
+      "money_chance": 50,
+      "rare_item": "vanilla:anticurseamulet",
+      "status_chance": 50,
+      "steal_item": "vanilla:stamina_drink"
+    },
+    "vanilla:hell_pockle": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 2,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 120
+      },
+      "exp": 5,
+      "family": "mage",
+      "hardness": 0,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 270,
+      "money": 10,
+      "money_chance": 30,
+      "rare_item": "vanilla:bread",
+      "status_chance": 70,
+      "steal_item": null
+    },
+    "vanilla:horn_head": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 15,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 150,
+        "ice": 20,
+        "thunder": 20,
+        "wind": 20
+      },
+      "exp": 20,
+      "family": "undead",
+      "hardness": 10,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 2500,
+      "money": 5,
+      "money_chance": 30,
+      "rare_item": "vanilla:carrot",
+      "status_chance": 100,
+      "steal_item": null
+    },
+    "vanilla:hornet": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 0,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 120,
+        "thunder": 100,
+        "wind": 120
+      },
+      "exp": 3,
+      "family": "sky",
+      "hardness": 0,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 60,
+      "money": 7,
+      "money_chance": 30,
+      "rare_item": "vanilla:attach_wind",
+      "status_chance": 70,
+      "steal_item": "vanilla:antidote_drink"
+    },
+    "vanilla:ice_arrow": {
+      "damage_taken": {
+        "goro": 0,
+        "osmond": 0,
+        "ruby": 100,
+        "toan": 0,
+        "ungaga": 0,
+        "xiao": 0
+      },
+      "defense": 5,
+      "drops": false,
+      "element_damage": {
+        "fire": 200,
+        "holy": 100,
+        "ice": 0,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 17,
+      "family": "mage",
+      "hardness": 0,
+      "item_damage_rate": 70,
+      "knockback": 0.0,
+      "max_hp": 100,
+      "money": 0,
+      "money_chance": 0,
+      "rare_item": null,
+      "status_chance": 0,
+      "steal_item": null
+    },
+    "vanilla:ice_aura": {
+      "damage_taken": {
+        "goro": 0,
+        "osmond": 0,
+        "ruby": 0,
+        "toan": 0,
+        "ungaga": 0,
+        "xiao": 0
+      },
+      "defense": 0,
+      "drops": false,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 0,
+      "family": "mage",
+      "hardness": 0,
+      "item_damage_rate": 50,
+      "knockback": 0.0,
+      "max_hp": 80,
+      "money": 0,
+      "money_chance": 0,
+      "rare_item": null,
+      "status_chance": 0,
+      "steal_item": null
+    },
+    "vanilla:ice_barrier": {
+      "damage_taken": {
+        "goro": 0,
+        "osmond": 0,
+        "ruby": 100,
+        "toan": 0,
+        "ungaga": 0,
+        "xiao": 0
+      },
+      "defense": 5,
+      "drops": false,
+      "element_damage": {
+        "fire": 200,
+        "holy": 100,
+        "ice": 0,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 17,
+      "family": "mage",
+      "hardness": 0,
+      "item_damage_rate": 70,
+      "knockback": 0.0,
+      "max_hp": 100,
+      "money": 0,
+      "money_chance": 0,
+      "rare_item": null,
+      "status_chance": 0,
+      "steal_item": null
+    },
+    "vanilla:ice_meteor": {
+      "damage_taken": {
+        "goro": 0,
+        "osmond": 0,
+        "ruby": 100,
+        "toan": 0,
+        "ungaga": 0,
+        "xiao": 0
+      },
+      "defense": 5,
+      "drops": false,
+      "element_damage": {
+        "fire": 200,
+        "holy": 100,
+        "ice": 0,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 17,
+      "family": "mage",
+      "hardness": 0,
+      "item_damage_rate": 70,
+      "knockback": 0.0,
+      "max_hp": 100,
+      "money": 0,
+      "money_chance": 0,
+      "rare_item": null,
+      "status_chance": 0,
+      "steal_item": null
+    },
+    "vanilla:ice_prison": {
+      "damage_taken": {
+        "goro": 0,
+        "osmond": 0,
+        "ruby": 100,
+        "toan": 0,
+        "ungaga": 0,
+        "xiao": 0
+      },
+      "defense": 5,
+      "drops": false,
+      "element_damage": {
+        "fire": 200,
+        "holy": 100,
+        "ice": 0,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 17,
+      "family": "mage",
+      "hardness": 0,
+      "item_damage_rate": 70,
+      "knockback": 0.0,
+      "max_hp": 100,
+      "money": 0,
+      "money_chance": 0,
+      "rare_item": null,
+      "status_chance": 0,
+      "steal_item": null
+    },
+    "vanilla:ice_queen": {
+      "damage_taken": {
+        "goro": 0,
+        "osmond": 0,
+        "ruby": 0,
+        "toan": 0,
+        "ungaga": 0,
+        "xiao": 0
+      },
+      "defense": 10,
+      "drops": false,
+      "element_damage": {
+        "fire": 150,
+        "holy": 120,
+        "ice": -50,
+        "thunder": 80,
+        "wind": 80
+      },
+      "exp": 30,
+      "family": "mage",
+      "hardness": 0,
+      "item_damage_rate": 40,
+      "knockback": 0.0,
+      "max_hp": 700,
+      "money": 0,
+      "money_chance": 0,
+      "rare_item": null,
+      "status_chance": 0,
+      "steal_item": null
+    },
+    "vanilla:ice_tornado": {
+      "damage_taken": {
+        "goro": 0,
+        "osmond": 0,
+        "ruby": 100,
+        "toan": 0,
+        "ungaga": 0,
+        "xiao": 0
+      },
+      "defense": 5,
+      "drops": false,
+      "element_damage": {
+        "fire": 200,
+        "holy": 100,
+        "ice": 0,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 17,
+      "family": "mage",
+      "hardness": 0,
+      "item_damage_rate": 70,
+      "knockback": 0.0,
+      "max_hp": 100,
+      "money": 0,
+      "money_chance": 0,
+      "rare_item": null,
+      "status_chance": 0,
+      "steal_item": null
+    },
+    "vanilla:joker": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 3,
+      "drops": true,
+      "element_damage": {
+        "fire": 50,
+        "holy": 150,
+        "ice": 50,
+        "thunder": 50,
+        "wind": 50
+      },
+      "exp": 6,
+      "family": "mage",
+      "hardness": 0,
+      "item_damage_rate": 50,
+      "knockback": 1.0,
+      "max_hp": 600,
+      "money": 12,
+      "money_chance": 50,
+      "rare_item": "vanilla:mighty_healing",
+      "status_chance": 10,
+      "steal_item": "vanilla:premium_chicken"
+    },
+    "vanilla:joker_enhanced": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 30,
+      "drops": true,
+      "element_damage": {
+        "fire": 50,
+        "holy": 150,
+        "ice": 50,
+        "thunder": 50,
+        "wind": 50
+      },
+      "exp": 35,
+      "family": "mage",
+      "hardness": 10,
+      "item_damage_rate": 50,
+      "knockback": 1.0,
+      "max_hp": 9500,
+      "money": 12,
+      "money_chance": 50,
+      "rare_item": "vanilla:mighty_healing",
+      "status_chance": 10,
+      "steal_item": "vanilla:premium_chicken"
+    },
+    "vanilla:king_mimic_demon_shaft": {
+      "damage_taken": {
+        "goro": 150,
+        "osmond": 20,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 15,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 20,
+      "family": "mimic",
+      "hardness": 50,
+      "item_damage_rate": 90,
+      "knockback": 1.0,
+      "max_hp": 5000,
+      "money": 35,
+      "money_chance": 80,
+      "rare_item": "vanilla:treasure_key",
+      "status_chance": 50,
+      "steal_item": "vanilla:escape_powder"
+    },
+    "vanilla:king_mimic_demon_shaft_enhanced": {
+      "damage_taken": {
+        "goro": 150,
+        "osmond": 20,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 20,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 20,
+      "family": "mimic",
+      "hardness": 50,
+      "item_damage_rate": 90,
+      "knockback": 1.0,
+      "max_hp": 7500,
+      "money": 35,
+      "money_chance": 80,
+      "rare_item": "vanilla:treasure_key",
+      "status_chance": 50,
+      "steal_item": "vanilla:escape_powder"
+    },
+    "vanilla:king_mimic_demon_shaft_enhanced_2": {
+      "damage_taken": {
+        "goro": 150,
+        "osmond": 20,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 23,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 25,
+      "family": "mimic",
+      "hardness": 50,
+      "item_damage_rate": 90,
+      "knockback": 1.0,
+      "max_hp": 10000,
+      "money": 35,
+      "money_chance": 80,
+      "rare_item": "vanilla:treasure_key",
+      "status_chance": 50,
+      "steal_item": "vanilla:escape_powder"
+    },
+    "vanilla:king_mimic_demon_shaft_enhanced_3": {
+      "damage_taken": {
+        "goro": 150,
+        "osmond": 20,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 30,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 30,
+      "family": "mimic",
+      "hardness": 50,
+      "item_damage_rate": 90,
+      "knockback": 1.0,
+      "max_hp": 19500,
+      "money": 35,
+      "money_chance": 80,
+      "rare_item": "vanilla:treasure_key",
+      "status_chance": 50,
+      "steal_item": "vanilla:escape_powder"
+    },
+    "vanilla:king_mimic_divine_beast_cave": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 3,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 4,
+      "family": "mimic",
+      "hardness": 10,
+      "item_damage_rate": 90,
+      "knockback": 1.0,
+      "max_hp": 90,
+      "money": 20,
+      "money_chance": 80,
+      "rare_item": "vanilla:treasure_key",
+      "status_chance": 50,
+      "steal_item": "vanilla:escape_powder"
+    },
+    "vanilla:king_mimic_gallery_of_time": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 5,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 18,
+      "family": "mimic",
+      "hardness": 30,
+      "item_damage_rate": 90,
+      "knockback": 1.0,
+      "max_hp": 675,
+      "money": 25,
+      "money_chance": 80,
+      "rare_item": "vanilla:treasure_key",
+      "status_chance": 50,
+      "steal_item": "vanilla:escape_powder"
+    },
+    "vanilla:king_mimic_moon_sea": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 8,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 12,
+      "family": "mimic",
+      "hardness": 30,
+      "item_damage_rate": 90,
+      "knockback": 1.0,
+      "max_hp": 600,
+      "money": 20,
+      "money_chance": 80,
+      "rare_item": "vanilla:treasure_key",
+      "status_chance": 50,
+      "steal_item": "vanilla:revival_powder"
+    },
+    "vanilla:king_mimic_shipwreck": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 5,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 15,
+      "family": "mimic",
+      "hardness": 20,
+      "item_damage_rate": 90,
+      "knockback": 1.0,
+      "max_hp": 300,
+      "money": 15,
+      "money_chance": 80,
+      "rare_item": "vanilla:treasure_key",
+      "status_chance": 50,
+      "steal_item": "vanilla:escape_powder"
+    },
+    "vanilla:king_mimic_sun_and_moon_temple": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 5,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 15,
+      "family": "mimic",
+      "hardness": 20,
+      "item_damage_rate": 90,
+      "knockback": 1.0,
+      "max_hp": 525,
+      "money": 20,
+      "money_chance": 80,
+      "rare_item": "vanilla:treasure_key",
+      "status_chance": 50,
+      "steal_item": "vanilla:stand_in_powder"
+    },
+    "vanilla:king_mimic_wise_owl_forest": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 5,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 10,
+      "family": "mimic",
+      "hardness": 10,
+      "item_damage_rate": 90,
+      "knockback": 1.0,
+      "max_hp": 150,
+      "money": 15,
+      "money_chance": 80,
+      "rare_item": "vanilla:treasure_key",
+      "status_chance": 50,
+      "steal_item": "vanilla:escape_powder"
+    },
+    "vanilla:king_prickly": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 3,
+      "drops": true,
+      "element_damage": {
+        "fire": 150,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 3,
+      "family": "beast",
+      "hardness": 10,
+      "item_damage_rate": 100,
+      "knockback": 0.0,
+      "max_hp": 63,
+      "money": 7,
+      "money_chance": 40,
+      "rare_item": "vanilla:prickly",
+      "status_chance": 70,
+      "steal_item": null
+    },
+    "vanilla:kings_curse": {
+      "damage_taken": {
+        "goro": 0,
+        "osmond": 0,
+        "ruby": 0,
+        "toan": 0,
+        "ungaga": 0,
+        "xiao": 0
+      },
+      "defense": 10,
+      "drops": false,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 40,
+      "family": "undead",
+      "hardness": 0,
+      "item_damage_rate": 0,
+      "knockback": 0.0,
+      "max_hp": 1000,
+      "money": 0,
+      "money_chance": 0,
+      "rare_item": null,
+      "status_chance": 0,
+      "steal_item": null
+    },
+    "vanilla:kings_curse_coffin": {
+      "damage_taken": {
+        "goro": 0,
+        "osmond": 0,
+        "ruby": 0,
+        "toan": 0,
+        "ungaga": 0,
+        "xiao": 0
+      },
+      "defense": 10,
+      "drops": false,
+      "element_damage": {
+        "fire": 110,
+        "holy": 125,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 150
+      },
+      "exp": 40,
+      "family": "undead",
+      "hardness": 40,
+      "item_damage_rate": 50,
+      "knockback": 0.0,
+      "max_hp": 2000,
+      "money": 0,
+      "money_chance": 0,
+      "rare_item": null,
+      "status_chance": 0,
+      "steal_item": null
+    },
+    "vanilla:lich": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 5,
+      "drops": true,
+      "element_damage": {
+        "fire": 20,
+        "holy": 160,
+        "ice": 20,
+        "thunder": 20,
+        "wind": 20
+      },
+      "exp": 12,
+      "family": "undead",
+      "hardness": 0,
+      "item_damage_rate": 80,
+      "knockback": 1.0,
+      "max_hp": 300,
+      "money": 15,
+      "money_chance": 80,
+      "rare_item": "vanilla:attach_magical_power",
+      "status_chance": 30,
+      "steal_item": "vanilla:revival_powder"
+    },
+    "vanilla:lich_enhanced": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 30,
+      "drops": true,
+      "element_damage": {
+        "fire": 20,
+        "holy": 160,
+        "ice": 20,
+        "thunder": 20,
+        "wind": 20
+      },
+      "exp": 35,
+      "family": "undead",
+      "hardness": 10,
+      "item_damage_rate": 80,
+      "knockback": 1.0,
+      "max_hp": 10000,
+      "money": 15,
+      "money_chance": 80,
+      "rare_item": "vanilla:attach_magical_power",
+      "status_chance": 30,
+      "steal_item": "vanilla:revival_powder"
+    },
+    "vanilla:living_armor": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 10,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 80,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 80
+      },
+      "exp": 6,
+      "family": "stone",
+      "hardness": 50,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 450,
+      "money": 15,
+      "money_chance": 30,
+      "rare_item": "vanilla:stone",
+      "status_chance": 50,
+      "steal_item": null
+    },
+    "vanilla:living_armor_enhanced": {
+      "damage_taken": {
+        "goro": 150,
+        "osmond": 20,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 30,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 80,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 80
+      },
+      "exp": 35,
+      "family": "stone",
+      "hardness": 50,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 9500,
+      "money": 15,
+      "money_chance": 30,
+      "rare_item": "vanilla:stone",
+      "status_chance": 50,
+      "steal_item": null
+    },
+    "vanilla:mask_of_prajna": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 5,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 145,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 12,
+      "family": "undead",
+      "hardness": 10,
+      "item_damage_rate": 80,
+      "knockback": 1.0,
+      "max_hp": 375,
+      "money": 15,
+      "money_chance": 50,
+      "rare_item": "vanilla:attach_magical_power",
+      "status_chance": 70,
+      "steal_item": "vanilla:antidote_drink"
+    },
+    "vanilla:mask_of_prajna_enhanced": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 20,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 145,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 25,
+      "family": "undead",
+      "hardness": 10,
+      "item_damage_rate": 80,
+      "knockback": 1.0,
+      "max_hp": 5500,
+      "money": 15,
+      "money_chance": 50,
+      "rare_item": "vanilla:attach_magical_power",
+      "status_chance": 70,
+      "steal_item": "vanilla:antidote_drink"
+    },
+    "vanilla:master_jacket": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 3,
+      "drops": true,
+      "element_damage": {
+        "fire": 110,
+        "holy": 130,
+        "ice": 80,
+        "thunder": 100,
+        "wind": 80
+      },
+      "exp": 5,
+      "family": "undead",
+      "hardness": 0,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 75,
+      "money": 7,
+      "money_chance": 50,
+      "rare_item": "vanilla:stamina_drink",
+      "status_chance": 80,
+      "steal_item": "vanilla:repair_powder"
+    },
+    "vanilla:master_jacket_enhanced": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 10,
+      "drops": true,
+      "element_damage": {
+        "fire": 110,
+        "holy": 130,
+        "ice": 80,
+        "thunder": 100,
+        "wind": 80
+      },
+      "exp": 15,
+      "family": "undead",
+      "hardness": 10,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 2000,
+      "money": 7,
+      "money_chance": 50,
+      "rare_item": "vanilla:stamina_drink",
+      "status_chance": 80,
+      "steal_item": "vanilla:repair_powder"
+    },
+    "vanilla:master_utan": {
+      "damage_taken": {
+        "goro": 0,
+        "osmond": 0,
+        "ruby": 0,
+        "toan": 0,
+        "ungaga": 0,
+        "xiao": 0
+      },
+      "defense": 12,
+      "drops": false,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 20,
+      "family": "beast",
+      "hardness": 0,
+      "item_damage_rate": 50,
+      "knockback": 0.0,
+      "max_hp": 700,
+      "money": 0,
+      "money_chance": 0,
+      "rare_item": null,
+      "status_chance": 0,
+      "steal_item": null
+    },
+    "vanilla:mimic_demon_shaft": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 15,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 10,
+      "family": "mimic",
+      "hardness": 10,
+      "item_damage_rate": 90,
+      "knockback": 1.0,
+      "max_hp": 3500,
+      "money": 26,
+      "money_chance": 80,
+      "rare_item": "vanilla:dran_s_feather",
+      "status_chance": 50,
+      "steal_item": "vanilla:repair_powder"
+    },
+    "vanilla:mimic_demon_shaft_enhanced": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 20,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 10,
+      "family": "mimic",
+      "hardness": 10,
+      "item_damage_rate": 90,
+      "knockback": 1.0,
+      "max_hp": 5000,
+      "money": 26,
+      "money_chance": 80,
+      "rare_item": "vanilla:dran_s_feather",
+      "status_chance": 50,
+      "steal_item": "vanilla:repair_powder"
+    },
+    "vanilla:mimic_demon_shaft_enhanced_2": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 23,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 15,
+      "family": "mimic",
+      "hardness": 10,
+      "item_damage_rate": 90,
+      "knockback": 1.0,
+      "max_hp": 6500,
+      "money": 26,
+      "money_chance": 80,
+      "rare_item": "vanilla:dran_s_feather",
+      "status_chance": 50,
+      "steal_item": "vanilla:repair_powder"
+    },
+    "vanilla:mimic_demon_shaft_enhanced_3": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 30,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 20,
+      "family": "mimic",
+      "hardness": 10,
+      "item_damage_rate": 90,
+      "knockback": 1.0,
+      "max_hp": 7500,
+      "money": 26,
+      "money_chance": 80,
+      "rare_item": "vanilla:dran_s_feather",
+      "status_chance": 50,
+      "steal_item": "vanilla:repair_powder"
+    },
+    "vanilla:mimic_divine_beast_cave": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 1,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 3,
+      "family": "mimic",
+      "hardness": 10,
+      "item_damage_rate": 90,
+      "knockback": 1.0,
+      "max_hp": 68,
+      "money": 10,
+      "money_chance": 80,
+      "rare_item": "vanilla:dran_s_feather",
+      "status_chance": 50,
+      "steal_item": "vanilla:repair_powder"
+    },
+    "vanilla:mimic_gallery_of_time": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 5,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 6,
+      "family": "mimic",
+      "hardness": 20,
+      "item_damage_rate": 90,
+      "knockback": 1.0,
+      "max_hp": 450,
+      "money": 20,
+      "money_chance": 80,
+      "rare_item": "vanilla:dran_s_feather",
+      "status_chance": 50,
+      "steal_item": "vanilla:repair_powder"
+    },
+    "vanilla:mimic_moon_sea": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 8,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 6,
+      "family": "mimic",
+      "hardness": 30,
+      "item_damage_rate": 90,
+      "knockback": 1.0,
+      "max_hp": 450,
+      "money": 15,
+      "money_chance": 80,
+      "rare_item": "vanilla:dran_s_feather",
+      "status_chance": 50,
+      "steal_item": "vanilla:repair_powder"
+    },
+    "vanilla:mimic_shipwreck": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 5,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 4,
+      "family": "mimic",
+      "hardness": 20,
+      "item_damage_rate": 90,
+      "knockback": 1.0,
+      "max_hp": 150,
+      "money": 6,
+      "money_chance": 80,
+      "rare_item": "vanilla:dran_s_feather",
+      "status_chance": 50,
+      "steal_item": "vanilla:repair_powder"
+    },
+    "vanilla:mimic_sun_and_moon_temple": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 5,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 6,
+      "family": "mimic",
+      "hardness": 20,
+      "item_damage_rate": 90,
+      "knockback": 1.0,
+      "max_hp": 270,
+      "money": 12,
+      "money_chance": 80,
+      "rare_item": "vanilla:dran_s_feather",
+      "status_chance": 50,
+      "steal_item": "vanilla:repair_powder"
+    },
+    "vanilla:mimic_wise_owl_forest": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 2,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 3,
+      "family": "mimic",
+      "hardness": 10,
+      "item_damage_rate": 90,
+      "knockback": 1.0,
+      "max_hp": 90,
+      "money": 6,
+      "money_chance": 80,
+      "rare_item": "vanilla:dran_s_feather",
+      "status_chance": 50,
+      "steal_item": "vanilla:repair_powder"
+    },
+    "vanilla:minotaur_joe": {
+      "damage_taken": {
+        "goro": 0,
+        "osmond": 0,
+        "ruby": 0,
+        "toan": 0,
+        "ungaga": 0,
+        "xiao": 0
+      },
+      "defense": 12,
+      "drops": false,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 150,
+        "wind": 100
+      },
+      "exp": 50,
+      "family": "beast",
+      "hardness": 40,
+      "item_damage_rate": 50,
+      "knockback": 0.0,
+      "max_hp": 2000,
+      "money": 0,
+      "money_chance": 0,
+      "rare_item": null,
+      "status_chance": 0,
+      "steal_item": null
+    },
+    "vanilla:monday": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 0,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 110
+      },
+      "exp": 3,
+      "family": "mage",
+      "hardness": 0,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 60,
+      "money": 6,
+      "money_chance": 40,
+      "rare_item": "vanilla:cheese",
+      "status_chance": 70,
+      "steal_item": "vanilla:tasty_water"
+    },
+    "vanilla:moon_bug": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 8,
+      "drops": true,
+      "element_damage": {
+        "fire": 50,
+        "holy": 100,
+        "ice": 120,
+        "thunder": 150,
+        "wind": 50
+      },
+      "exp": 5,
+      "family": "metal",
+      "hardness": 40,
+      "item_damage_rate": 90,
+      "knockback": 1.0,
+      "max_hp": 450,
+      "money": 10,
+      "money_chance": 30,
+      "rare_item": "vanilla:attach_endurance",
+      "status_chance": 70,
+      "steal_item": "vanilla:bomb"
+    },
+    "vanilla:moon_digger": {
+      "damage_taken": {
+        "goro": 130,
+        "osmond": 45,
+        "ruby": 45,
+        "toan": 45,
+        "ungaga": 45,
+        "xiao": 45
+      },
+      "defense": 2,
+      "drops": true,
+      "element_damage": {
+        "fire": 150,
+        "holy": 100,
+        "ice": 125,
+        "thunder": 80,
+        "wind": 80
+      },
+      "exp": 6,
+      "family": "beast",
+      "hardness": 0,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 420,
+      "money": 10,
+      "money_chance": 30,
+      "rare_item": "vanilla:mimi",
+      "status_chance": 70,
+      "steal_item": "vanilla:potato_cake"
+    },
+    "vanilla:mr_blare": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 0,
+      "drops": true,
+      "element_damage": {
+        "fire": 0,
+        "holy": 100,
+        "ice": 170,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 5,
+      "family": "mage",
+      "hardness": 10,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 225,
+      "money": 15,
+      "money_chance": 30,
+      "rare_item": "vanilla:attach_fire",
+      "status_chance": 70,
+      "steal_item": "vanilla:fire_gem"
+    },
+    "vanilla:mummy": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 0,
+      "drops": true,
+      "element_damage": {
+        "fire": 150,
+        "holy": 120,
+        "ice": 50,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 4,
+      "family": "undead",
+      "hardness": 0,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 150,
+      "money": 10,
+      "money_chance": 30,
+      "rare_item": "vanilla:anticurseamulet",
+      "status_chance": 70,
+      "steal_item": null
+    },
+    "vanilla:mummy_enhanced": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 10,
+      "drops": true,
+      "element_damage": {
+        "fire": 150,
+        "holy": 120,
+        "ice": 50,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 5,
+      "family": "undead",
+      "hardness": 10,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 1500,
+      "money": 10,
+      "money_chance": 30,
+      "rare_item": "vanilla:anticurseamulet",
+      "status_chance": 70,
+      "steal_item": null
+    },
+    "vanilla:nikapous": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 10,
+      "drops": true,
+      "element_damage": {
+        "fire": 50,
+        "holy": 125,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 125
+      },
+      "exp": 15,
+      "family": "mage",
+      "hardness": 10,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 2350,
+      "money": 8,
+      "money_chance": 30,
+      "rare_item": "vanilla:attach_wind",
+      "status_chance": 70,
+      "steal_item": "vanilla:anticurseamulet"
+    },
+    "vanilla:opar": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 1,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 60,
+        "thunder": 130,
+        "wind": 100
+      },
+      "exp": 3,
+      "family": "sea",
+      "hardness": 2,
+      "item_damage_rate": 90,
+      "knockback": 0.0,
+      "max_hp": 28,
+      "money": 5,
+      "money_chance": 30,
+      "rare_item": "vanilla:petite_fish",
+      "status_chance": 100,
+      "steal_item": "vanilla:rotten_fish"
+    },
+    "vanilla:phantom": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 0,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 125,
+        "thunder": 100,
+        "wind": 125
+      },
+      "exp": 4,
+      "family": "sky",
+      "hardness": 0,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 150,
+      "money": 8,
+      "money_chance": 30,
+      "rare_item": "vanilla:attach_wind",
+      "status_chance": 70,
+      "steal_item": "vanilla:antidote_drink"
+    },
+    "vanilla:pirates_chariot": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 5,
+      "drops": true,
+      "element_damage": {
+        "fire": 120,
+        "holy": 100,
+        "ice": 80,
+        "thunder": 140,
+        "wind": 100
+      },
+      "exp": 8,
+      "family": "metal",
+      "hardness": 30,
+      "item_damage_rate": 95,
+      "knockback": 0.5,
+      "max_hp": 270,
+      "money": 15,
+      "money_chance": 30,
+      "rare_item": "vanilla:attach_endurance",
+      "status_chance": 60,
+      "steal_item": "vanilla:bomb"
+    },
+    "vanilla:pirates_chariot_enhanced": {
+      "damage_taken": {
+        "goro": 150,
+        "osmond": 100,
+        "ruby": 80,
+        "toan": 80,
+        "ungaga": 20,
+        "xiao": 80
+      },
+      "defense": 23,
+      "drops": true,
+      "element_damage": {
+        "fire": 120,
+        "holy": 100,
+        "ice": 80,
+        "thunder": 140,
+        "wind": 100
+      },
+      "exp": 30,
+      "family": "metal",
+      "hardness": 60,
+      "item_damage_rate": 95,
+      "knockback": 0.5,
+      "max_hp": 6750,
+      "money": 15,
+      "money_chance": 30,
+      "rare_item": "vanilla:attach_endurance",
+      "status_chance": 60,
+      "steal_item": "vanilla:bomb"
+    },
+    "vanilla:rash_dasher": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 2,
+      "drops": true,
+      "element_damage": {
+        "fire": 50,
+        "holy": 100,
+        "ice": 150,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 6,
+      "family": "beast",
+      "hardness": 10,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 600,
+      "money": 12,
+      "money_chance": 30,
+      "rare_item": "vanilla:attach_speed",
+      "status_chance": 70,
+      "steal_item": "vanilla:premium_chicken"
+    },
+    "vanilla:rash_dasher_enhanced": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 20,
+      "drops": true,
+      "element_damage": {
+        "fire": 50,
+        "holy": 100,
+        "ice": 150,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 25,
+      "family": "beast",
+      "hardness": 10,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 5000,
+      "money": 12,
+      "money_chance": 30,
+      "rare_item": "vanilla:attach_speed",
+      "status_chance": 70,
+      "steal_item": "vanilla:premium_chicken"
+    },
+    "vanilla:rockanoff": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 5,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 3,
+      "family": "stone",
+      "hardness": 20,
+      "item_damage_rate": 90,
+      "knockback": 0.800000011920929,
+      "max_hp": 30,
+      "money": 10,
+      "money_chance": 30,
+      "rare_item": "vanilla:stone",
+      "status_chance": 60,
+      "steal_item": "vanilla:stone"
+    },
+    "vanilla:rockanoff_enhanced": {
+      "damage_taken": {
+        "goro": 150,
+        "osmond": 20,
+        "ruby": 80,
+        "toan": 80,
+        "ungaga": 80,
+        "xiao": 80
+      },
+      "defense": 15,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 20,
+      "family": "stone",
+      "hardness": 50,
+      "item_damage_rate": 90,
+      "knockback": 0.800000011920929,
+      "max_hp": 2500,
+      "money": 10,
+      "money_chance": 30,
+      "rare_item": "vanilla:stone",
+      "status_chance": 60,
+      "steal_item": "vanilla:stone"
+    },
+    "vanilla:sam": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 0,
+      "drops": true,
+      "element_damage": {
+        "fire": 200,
+        "holy": 100,
+        "ice": 0,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 4,
+      "family": "mage",
+      "hardness": 0,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 180,
+      "money": 8,
+      "money_chance": 30,
+      "rare_item": "vanilla:attach_ice",
+      "status_chance": 70,
+      "steal_item": "vanilla:ice_gem"
+    },
+    "vanilla:saturday": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 0,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 110
+      },
+      "exp": 3,
+      "family": "mage",
+      "hardness": 0,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 60,
+      "money": 6,
+      "money_chance": 40,
+      "rare_item": "vanilla:regular_water",
+      "status_chance": 70,
+      "steal_item": "vanilla:bread"
+    },
+    "vanilla:sil": {
+      "damage_taken": {
+        "goro": 0,
+        "osmond": 0,
+        "ruby": 0,
+        "toan": 0,
+        "ungaga": 0,
+        "xiao": 0
+      },
+      "defense": 10,
+      "drops": true,
+      "element_damage": {
+        "fire": 90,
+        "holy": 100,
+        "ice": 120,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 5,
+      "family": "stone",
+      "hardness": 0,
+      "item_damage_rate": 100,
+      "knockback": 0.5,
+      "max_hp": 500,
+      "money": 5,
+      "money_chance": 30,
+      "rare_item": null,
+      "status_chance": 50,
+      "steal_item": "vanilla:repair_powder"
+    },
+    "vanilla:sil_enhanced": {
+      "damage_taken": {
+        "goro": 150,
+        "osmond": 20,
+        "ruby": 80,
+        "toan": 80,
+        "ungaga": 80,
+        "xiao": 80
+      },
+      "defense": 10,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 15,
+      "family": "stone",
+      "hardness": 60,
+      "item_damage_rate": 100,
+      "knockback": 0.5,
+      "max_hp": 1500,
+      "money": 5,
+      "money_chance": 30,
+      "rare_item": null,
+      "status_chance": 50,
+      "steal_item": "vanilla:repair_powder"
+    },
+    "vanilla:silver_gear": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 23,
+      "drops": true,
+      "element_damage": {
+        "fire": 30,
+        "holy": 150,
+        "ice": 30,
+        "thunder": 30,
+        "wind": 30
+      },
+      "exp": 30,
+      "family": "undead",
+      "hardness": 10,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 2500,
+      "money": 5,
+      "money_chance": 30,
+      "rare_item": "vanilla:petite_fish",
+      "status_chance": 100,
+      "steal_item": null
+    },
+    "vanilla:skeleton_soldier": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 0,
+      "drops": true,
+      "element_damage": {
+        "fire": 110,
+        "holy": 160,
+        "ice": 90,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 3,
+      "family": "undead",
+      "hardness": 0,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 23,
+      "money": 4,
+      "money_chance": 30,
+      "rare_item": "vanilla:bread",
+      "status_chance": 90,
+      "steal_item": null
+    },
+    "vanilla:space_gyon": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 0,
+      "drops": true,
+      "element_damage": {
+        "fire": 75,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 125,
+        "wind": 100
+      },
+      "exp": 5,
+      "family": "sea",
+      "hardness": 0,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 525,
+      "money": 4,
+      "money_chance": 30,
+      "rare_item": "vanilla:flapping_fish",
+      "status_chance": 70,
+      "steal_item": "vanilla:soap"
+    },
+    "vanilla:space_gyon_enhanced": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 23,
+      "drops": true,
+      "element_damage": {
+        "fire": 0,
+        "holy": 0,
+        "ice": 0,
+        "thunder": 20,
+        "wind": 0
+      },
+      "exp": 30,
+      "family": "sea",
+      "hardness": 10,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 7800,
+      "money": 4,
+      "money_chance": 30,
+      "rare_item": "vanilla:flapping_fish",
+      "status_chance": 70,
+      "steal_item": "vanilla:soap"
+    },
+    "vanilla:spade": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 3,
+      "drops": true,
+      "element_damage": {
+        "fire": 150,
+        "holy": 100,
+        "ice": 50,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 6,
+      "family": "mage",
+      "hardness": 0,
+      "item_damage_rate": 80,
+      "knockback": 1.0,
+      "max_hp": 525,
+      "money": 12,
+      "money_chance": 50,
+      "rare_item": "vanilla:anti_freeze_amulet",
+      "status_chance": 50,
+      "steal_item": "vanilla:holy_water"
+    },
+    "vanilla:spade_enhanced": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 20,
+      "drops": true,
+      "element_damage": {
+        "fire": 150,
+        "holy": 100,
+        "ice": 50,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 25,
+      "family": "mage",
+      "hardness": 10,
+      "item_damage_rate": 80,
+      "knockback": 1.0,
+      "max_hp": 5000,
+      "money": 12,
+      "money_chance": 50,
+      "rare_item": "vanilla:anti_freeze_amulet",
+      "status_chance": 50,
+      "steal_item": "vanilla:holy_water"
+    },
+    "vanilla:statue": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 3,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 3,
+      "family": "stone",
+      "hardness": 20,
+      "item_damage_rate": 90,
+      "knockback": 0.699999988079071,
+      "max_hp": 38,
+      "money": 5,
+      "money_chance": 30,
+      "rare_item": "vanilla:attach_endurance",
+      "status_chance": 50,
+      "steal_item": "vanilla:stone"
+    },
+    "vanilla:statue_dog": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 3,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 60,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 2,
+      "family": "stone",
+      "hardness": 10,
+      "item_damage_rate": 90,
+      "knockback": 0.6000000238418579,
+      "max_hp": 15,
+      "money": 5,
+      "money_chance": 30,
+      "rare_item": "vanilla:attach_endurance",
+      "status_chance": 100,
+      "steal_item": "vanilla:stone"
+    },
+    "vanilla:statue_dog_enhanced": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 30,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 60,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 35,
+      "family": "stone",
+      "hardness": 10,
+      "item_damage_rate": 90,
+      "knockback": 0.6000000238418579,
+      "max_hp": 12500,
+      "money": 5,
+      "money_chance": 30,
+      "rare_item": "vanilla:attach_endurance",
+      "status_chance": 100,
+      "steal_item": "vanilla:stone"
+    },
+    "vanilla:steel_giant": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 10,
+      "drops": true,
+      "element_damage": {
+        "fire": 80,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 125,
+        "wind": 80
+      },
+      "exp": 12,
+      "family": "metal",
+      "hardness": 50,
+      "item_damage_rate": 95,
+      "knockback": 1.0,
+      "max_hp": 750,
+      "money": 15,
+      "money_chance": 50,
+      "rare_item": "vanilla:mighty_healing",
+      "status_chance": 50,
+      "steal_item": "vanilla:repair_powder"
+    },
+    "vanilla:steel_giant_enhanced": {
+      "damage_taken": {
+        "goro": 150,
+        "osmond": 20,
+        "ruby": 80,
+        "toan": 80,
+        "ungaga": 80,
+        "xiao": 80
+      },
+      "defense": 15,
+      "drops": true,
+      "element_damage": {
+        "fire": 80,
+        "holy": 80,
+        "ice": 80,
+        "thunder": 150,
+        "wind": 80
+      },
+      "exp": 25,
+      "family": "metal",
+      "hardness": 70,
+      "item_damage_rate": 95,
+      "knockback": 1.0,
+      "max_hp": 3900,
+      "money": 15,
+      "money_chance": 50,
+      "rare_item": "vanilla:mighty_healing",
+      "status_chance": 50,
+      "steal_item": "vanilla:repair_powder"
+    },
+    "vanilla:sunday": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 0,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 110
+      },
+      "exp": 3,
+      "family": "mage",
+      "hardness": 0,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 60,
+      "money": 6,
+      "money_chance": 40,
+      "rare_item": "vanilla:regular_water",
+      "status_chance": 70,
+      "steal_item": "vanilla:mellow_banana"
+    },
+    "vanilla:thursday": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 0,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 110
+      },
+      "exp": 3,
+      "family": "mage",
+      "hardness": 0,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 60,
+      "money": 6,
+      "money_chance": 40,
+      "rare_item": "vanilla:regular_water",
+      "status_chance": 70,
+      "steal_item": "vanilla:antidote_drink"
+    },
+    "vanilla:titan": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 10,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 110,
+        "wind": 110
+      },
+      "exp": 12,
+      "family": "stone",
+      "hardness": 50,
+      "item_damage_rate": 100,
+      "knockback": 0.5,
+      "max_hp": 750,
+      "money": 15,
+      "money_chance": 30,
+      "rare_item": "vanilla:stone",
+      "status_chance": 70,
+      "steal_item": "vanilla:repair_powder"
+    },
+    "vanilla:titan_enhanced": {
+      "damage_taken": {
+        "goro": 150,
+        "osmond": 20,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 30,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 110,
+        "wind": 110
+      },
+      "exp": 35,
+      "family": "stone",
+      "hardness": 50,
+      "item_damage_rate": 100,
+      "knockback": 0.5,
+      "max_hp": 11500,
+      "money": 15,
+      "money_chance": 30,
+      "rare_item": "vanilla:stone",
+      "status_chance": 70,
+      "steal_item": "vanilla:repair_powder"
+    },
+    "vanilla:tuesday": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 0,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 110
+      },
+      "exp": 3,
+      "family": "mage",
+      "hardness": 0,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 60,
+      "money": 6,
+      "money_chance": 40,
+      "rare_item": "vanilla:regular_water",
+      "status_chance": 70,
+      "steal_item": "vanilla:antidote_drink"
+    },
+    "vanilla:vulcan": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 5,
+      "drops": true,
+      "element_damage": {
+        "fire": -50,
+        "holy": 100,
+        "ice": 180,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 12,
+      "family": "stone",
+      "hardness": 40,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 480,
+      "money": 4,
+      "money_chance": 30,
+      "rare_item": "vanilla:stone",
+      "status_chance": 70,
+      "steal_item": "vanilla:attach_fire"
+    },
+    "vanilla:vulcan_enhanced": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 10,
+      "drops": true,
+      "element_damage": {
+        "fire": 0,
+        "holy": 100,
+        "ice": 180,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 15,
+      "family": "stone",
+      "hardness": 40,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 2400,
+      "money": 4,
+      "money_chance": 30,
+      "rare_item": "vanilla:stone",
+      "status_chance": 70,
+      "steal_item": "vanilla:attach_fire"
+    },
+    "vanilla:wednesday": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 0,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 110
+      },
+      "exp": 3,
+      "family": "mage",
+      "hardness": 0,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 60,
+      "money": 6,
+      "money_chance": 40,
+      "rare_item": "vanilla:regular_water",
+      "status_chance": 70,
+      "steal_item": "vanilla:tasty_water"
+    },
+    "vanilla:werewolf": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 5,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 150,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 12,
+      "family": "beast",
+      "hardness": 0,
+      "item_damage_rate": 90,
+      "knockback": 1.0,
+      "max_hp": 180,
+      "money": 15,
+      "money_chance": 50,
+      "rare_item": "vanilla:attach_speed",
+      "status_chance": 70,
+      "steal_item": "vanilla:stand_in_powder"
+    },
+    "vanilla:white_fang": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 0,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 150,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 10,
+      "family": "beast",
+      "hardness": 0,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 525,
+      "money": 12,
+      "money_chance": 30,
+      "rare_item": "vanilla:cheese",
+      "status_chance": 70,
+      "steal_item": null
+    },
+    "vanilla:white_fang_enhanced": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 10,
+      "drops": true,
+      "element_damage": {
+        "fire": 0,
+        "holy": 0,
+        "ice": 0,
+        "thunder": 0,
+        "wind": 0
+      },
+      "exp": 15,
+      "family": "beast",
+      "hardness": 10,
+      "item_damage_rate": 100,
+      "knockback": 1.0,
+      "max_hp": 1750,
+      "money": 12,
+      "money_chance": 30,
+      "rare_item": "vanilla:cheese",
+      "status_chance": 70,
+      "steal_item": null
+    },
+    "vanilla:wine_keg": {
+      "damage_taken": {
+        "goro": 0,
+        "osmond": 0,
+        "ruby": 0,
+        "toan": 0,
+        "ungaga": 0,
+        "xiao": 0
+      },
+      "defense": 0,
+      "drops": false,
+      "element_damage": {
+        "fire": 100,
+        "holy": 100,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 100
+      },
+      "exp": 0,
+      "family": "mage",
+      "hardness": 0,
+      "item_damage_rate": 50,
+      "knockback": 1.0,
+      "max_hp": 80,
+      "money": 0,
+      "money_chance": 0,
+      "rare_item": null,
+      "status_chance": 0,
+      "steal_item": null
+    },
+    "vanilla:witch_hellza": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 0,
+      "drops": true,
+      "element_damage": {
+        "fire": 70,
+        "holy": 100,
+        "ice": 70,
+        "thunder": 70,
+        "wind": 70
+      },
+      "exp": 5,
+      "family": "mage",
+      "hardness": 0,
+      "item_damage_rate": 85,
+      "knockback": 1.0,
+      "max_hp": 270,
+      "money": 10,
+      "money_chance": 30,
+      "rare_item": "vanilla:attach_magical_power",
+      "status_chance": 50,
+      "steal_item": "vanilla:poisonous_apple"
+    },
+    "vanilla:witch_hellza_enhanced": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 15,
+      "drops": true,
+      "element_damage": {
+        "fire": 50,
+        "holy": 50,
+        "ice": 50,
+        "thunder": 50,
+        "wind": 50
+      },
+      "exp": 20,
+      "family": "mage",
+      "hardness": 10,
+      "item_damage_rate": 85,
+      "knockback": 1.0,
+      "max_hp": 1500,
+      "money": 10,
+      "money_chance": 30,
+      "rare_item": "vanilla:attach_magical_power",
+      "status_chance": 50,
+      "steal_item": "vanilla:poisonous_apple"
+    },
+    "vanilla:witch_illza": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 0,
+      "drops": true,
+      "element_damage": {
+        "fire": 90,
+        "holy": 100,
+        "ice": 90,
+        "thunder": 90,
+        "wind": 90
+      },
+      "exp": 3,
+      "family": "mage",
+      "hardness": 0,
+      "item_damage_rate": 90,
+      "knockback": 1.0,
+      "max_hp": 120,
+      "money": 4,
+      "money_chance": 30,
+      "rare_item": "vanilla:attach_magical_power",
+      "status_chance": 50,
+      "steal_item": "vanilla:poisonous_apple"
+    },
+    "vanilla:yammich": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 0,
+      "drops": true,
+      "element_damage": {
+        "fire": 100,
+        "holy": 130,
+        "ice": 100,
+        "thunder": 100,
+        "wind": 70
+      },
+      "exp": 3,
+      "family": "undead",
+      "hardness": 1,
+      "item_damage_rate": 90,
+      "knockback": 1.0,
+      "max_hp": 13,
+      "money": 5,
+      "money_chance": 30,
+      "rare_item": "vanilla:attach_endurance",
+      "status_chance": 100,
+      "steal_item": "vanilla:stone"
+    },
+    "vanilla:yammich_enhanced": {
+      "damage_taken": {
+        "goro": 100,
+        "osmond": 100,
+        "ruby": 100,
+        "toan": 100,
+        "ungaga": 100,
+        "xiao": 100
+      },
+      "defense": 15,
+      "drops": true,
+      "element_damage": {
+        "fire": 20,
+        "holy": 130,
+        "ice": 20,
+        "thunder": 20,
+        "wind": 20
+      },
+      "exp": 20,
+      "family": "undead",
+      "hardness": 10,
+      "item_damage_rate": 90,
+      "knockback": 1.0,
+      "max_hp": 3000,
+      "money": 5,
+      "money_chance": 30,
+      "rare_item": "vanilla:attach_endurance",
+      "status_chance": 100,
+      "steal_item": "vanilla:stone"
+    }
+  }
+}
