@@ -3,6 +3,7 @@
 #include <map>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace dc::game {
 struct MONSTOR_MODEL;
@@ -40,7 +41,27 @@ struct CustomSpecies {
     std::map<std::string, std::string> names;     /**< Its name by language file, en_gb and so on. */
     std::string                        model;     /**< A pack glTF drawn as its body (on the base's frames); empty for the base's own. */
     std::string                        file;      /**< Where it was read, for what's reported. */
+    std::string                        elite_of_id;  /**< The species it is an elite of, as its document names it; empty for none. */
+    int                                elite_of = -1; /**< That species' entry once every custom species is known; -1 for none. */
+    int                                chance = 0;    /**< The percentage of that species' spawns it takes the place of, 1 to 100. */
 };
+
+/**
+ * An elite of a species: a custom species that takes the place of some of its spawns (docs/ENEMIES.md, "Elites").
+ */
+struct Elite {
+    int entry = -1; /**< The elite's entry. */
+    int chance = 0; /**< The percentage of spawns it takes, 1 to 100. */
+};
+
+/** A species' elites, in ID order; none for a species without. */
+std::vector<Elite> ElitesOf(int entry);
+
+/**
+ * The kinds a floor loads: its list (enemies::FloorSpecies), then each of its species' elites the list lacks, in the list's order and
+ * then ID order, while there's room among a floor's nine; elites are loaded only to stand in for a spawn, never drawn themselves.
+ */
+std::vector<int> FloorKinds(int dungeon, int floor, bool back);
 
 /**
  * Reads the custom species from the packs and the data, each named file once, and gives them their entries in ID order. Their rows are

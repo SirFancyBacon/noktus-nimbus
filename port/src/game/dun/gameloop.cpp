@@ -3518,12 +3518,24 @@ void BtLoadMonstor(int ura) {
         effects[i].Initialize();
     }
 
-    // The floor's species from the enemies' floor lists (gameplay/enemies/floors.json), retail's as compiled without packs.
-    int count = 0;
+    // The floor's species from the enemies' floor lists (gameplay/enemies/floors.json), retail's as compiled without packs; then the
+    // elites of its species (docs/ENEMIES.md, "Elites"), which only stand in for a spawn: spawns are drawn among the list's kinds.
+    int                    count = 0;
+    const std::vector<int> kinds = enemies::FloorKinds(selectMapNo, UserStatus->cur_floor, ura != 0);
+    MonsterCombatSetDrawnKinds(-1);
+    const std::size_t      listed = enemies::FloorSpecies(selectMapNo, UserStatus->cur_floor, ura != 0).size();
 
-    for (const int species : enemies::FloorSpecies(selectMapNo, UserStatus->cur_floor, ura != 0)) {
-        count += NowMonstorUnit->SetupBaseModel(count, species, 0x26, &MonstorModelBuffer);
+    for (std::size_t i = 0; i < kinds.size(); i++) {
+        if (i == listed) {
+            // Elites only beside a kind of the list's: none loaded, nothing to stand in for.
+            if (count == 0) {
+                break;
+            }
+            MonsterCombatSetDrawnKinds(count);
+        }
+        count += NowMonstorUnit->SetupBaseModel(count, kinds[i], 0x26, &MonstorModelBuffer);
     }
+
 
     MemoryMapDump();
 }

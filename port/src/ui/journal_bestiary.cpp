@@ -166,7 +166,7 @@ std::string FloorsText(int entry) {
         std::array<std::vector<int>, 2> sides;
         for (int back = 0; back < 2; back++) {
             for (int floor = 0; floor < enemies::FloorCount(static_cast<int>(dungeon)); floor++) {
-                if (std::ranges::contains(enemies::FloorSpecies(static_cast<int>(dungeon), floor, back != 0), entry)) {
+                if (std::ranges::contains(enemies::FloorKinds(static_cast<int>(dungeon), floor, back != 0), entry)) {
                     sides[back].push_back(floor + 1);
                 }
             }

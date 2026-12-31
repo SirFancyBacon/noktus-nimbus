@@ -27,6 +27,7 @@
 #include "combat/hits.hpp"
 #include "combat/monsters.hpp"
 #include "combat/trace.hpp"
+#include "enemies/custom.hpp"
 #include "enemies/species.hpp"
 #include "frame.hpp"
 #include "monstorunit.hpp"
@@ -42,6 +43,8 @@ namespace {
 std::array<int, 9>                 g_kind_entry = {-1, -1, -1, -1, -1, -1, -1, -1, -1};
 std::array<std::array<bool, 4>, 16> g_replaced{};
 std::array<int, 16>                g_entry{};
+// The floor's own kinds, which spawns are drawn among; -1 for every kind (BtLoadMonstor sets it as the floor loads).
+int g_drawn_kinds = -1;
 std::array<std::array<std::uint32_t, 4>, 16> g_before{};
 
 // Capsules' other ends by monster and slot (docs/COMBAT_ACTIONS.md, "Capsules"), the slots' own frames being their first: set only where
@@ -418,6 +421,44 @@ int MonsterCombatSpecies(int monster) {
 
 int MonsterCombatKindSpecies(int slot) {
     return slot >= 0 && slot < 9 ? g_kind_entry[static_cast<std::size_t>(slot)] : -1;
+}
+
+void MonsterCombatSetDrawnKinds(int count) {
+    g_drawn_kinds = count;
+}
+
+int MonsterCombatDrawnKinds(int loaded) {
+    return g_drawn_kinds > 0 && g_drawn_kinds < loaded ? g_drawn_kinds : loaded;
+}
+
+int MonsterCombatEliteKind(int kind, int loaded) {
+    const int species = MonsterCombatKindSpecies(kind);
+    if (species < 0) {
+        return kind;
+    }
+    // Its elites the floor loaded, each with its kind.
+    std::vector<std::pair<int, int>> loaded_elites;
+    for (const enemies::Elite &elite : enemies::ElitesOf(species)) {
+        for (int other = 0; other < std::min(loaded, 9); other++) {
+            if (other != kind && MonsterCombatKindSpecies(other) == elite.entry) {
+                loaded_elites.emplace_back(other, elite.chance);
+                break;
+            }
+        }
+    }
+    if (loaded_elites.empty()) {
+        return kind;
+    }
+    // One roll from 0 to 99 against their chances in turn, as the game rolls its percentages.
+    const int roll = static_cast<int>(100.0f * static_cast<float>(rand()) / 2147483648.0f);
+    int       reach = 0;
+    for (const auto &[elite_kind, chance] : loaded_elites) {
+        reach += chance;
+        if (roll < reach) {
+            return elite_kind;
+        }
+    }
+    return kind;
 }
 
 void MonsterCombatNoteKind(int slot, int entry) {

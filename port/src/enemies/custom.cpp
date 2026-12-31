@@ -13,6 +13,7 @@
 
 #include "clsmes.hpp"
 #include "data/data_read.hpp"
+#include "enemies/floors.hpp"
 #include "enemies/species.hpp"
 #include "enemies/stats.hpp"
 #include "item/framework.hpp"
@@ -59,7 +60,7 @@ std::vector<std::string> DocumentFiles() {
 }
 
 CustomSpecies Parse(std::string_view file, const Json &document) {
-    native_config::NoteUnknown(document, {"schema_version", "kind", "id", "base", "stats", "model", "text"});
+    native_config::NoteUnknown(document, {"schema_version", "kind", "id", "base", "stats", "model", "text", "elite_of", "chance"});
     CustomSpecies species;
     const Json   &id = native_config::At(document, "id");
     if (!id.is_string() || !item::ValidId(id.get_ref<const std::string &>()) || id.get_ref<const std::string &>().starts_with("vanilla:")) {
@@ -102,6 +103,20 @@ CustomSpecies Parse(std::string_view file, const Json &document) {
             throw std::runtime_error(std::format("model {} is in no pack", path));
         }
         species.model = path;
+    }
+    // An elite of a species (any, its own base or another): which, once every custom species is known, and how often.
+    if (const auto elite = document.find("elite_of"); elite != document.end() && !elite->is_null()) {
+        if (!elite->is_string() || elite->get_ref<const std::string &>() == species.id) {
+            throw std::runtime_error("elite_of must name another species");
+        }
+        species.elite_of_id = elite->get<std::string>();
+        const Json &chance = native_config::At(document, "chance");
+        if (!chance.is_number_integer() || chance.get<long long>() < 1 || chance.get<long long>() > 100) {
+            throw std::runtime_error("chance must be a whole percentage from 1 to 100");
+        }
+        species.chance = static_cast<int>(chance.get<long long>());
+    } else if (document.contains("chance")) {
+        throw std::runtime_error("chance needs elite_of: the species whose spawns it takes the place of");
     }
     const Json &text = native_config::At(document, "text");
     if (!text.is_object() || text.empty()) {
@@ -156,6 +171,54 @@ void LoadCustomSpecies() {
         g_rows.back().name_no = static_cast<s16>(kCustomNameFirst + static_cast<int>(g_species.size()));
         g_species.push_back(std::move(species));
     }
+    // The species each elite stands in for, now every custom species has its entry: one no loaded pack has leaves it an ordinary
+    // species, said. An elite isn't asked for in place of another elite (only a spawn's own species rolls), so chains go no further.
+    int total = 0;
+    std::map<int, int> chances; // each species' elites' chances together
+    for (CustomSpecies &species : g_species) {
+        if (species.elite_of_id.empty()) {
+            continue;
+        }
+        species.elite_of = SpeciesEntry(species.elite_of_id);
+        if (species.elite_of < 0) {
+            native_config::Report(species.file, std::format("{}: elite_of names {}, which no loaded species is; it's an ordinary species", species.id, species.elite_of_id));
+            continue;
+        }
+        // A boss and its parts are placed by their floor's script, never drawn: an elite of one would never come.
+        if (species.elite_of < kVanillaSpecies && game::MonstorTable[species.elite_of].kind == game::MONSTER_KIND_NO_LOCK_ON) {
+            native_config::Report(species.file, std::format("{}: elite_of names {}, a boss or a boss's part, whose floor's script places it; it's an ordinary species",
+                                                            species.id, species.elite_of_id));
+            species.elite_of = -1;
+            continue;
+        }
+        total = chances[species.elite_of] += species.chance;
+        if (total > 100) {
+            native_config::Report(species.file, std::format("{}: the elites of {} take more than every spawn together; those after 100% never come", species.id, species.elite_of_id));
+        }
+    }
+}
+
+std::vector<Elite> ElitesOf(int entry) {
+    std::vector<Elite> elites;
+    for (std::size_t index = 0; index < g_species.size(); index++) {
+        if (g_species[index].elite_of == entry && entry >= 0) {
+            elites.push_back({.entry = kVanillaSpecies + static_cast<int>(index), .chance = g_species[index].chance});
+        }
+    }
+    return elites;
+}
+
+std::vector<int> FloorKinds(int dungeon, int floor, bool back) {
+    const std::span<const int> listed = FloorSpecies(dungeon, floor, back);
+    std::vector<int>           kinds(listed.begin(), listed.end());
+    for (const int species : listed) {
+        for (const Elite &elite : ElitesOf(species)) {
+            if (static_cast<int>(kinds.size()) < kMostFloorSpecies && !std::ranges::contains(kinds, elite.entry)) {
+                kinds.push_back(elite.entry);
+            }
+        }
+    }
+    return kinds;
 }
 
 void ClearCustomSpecies() {

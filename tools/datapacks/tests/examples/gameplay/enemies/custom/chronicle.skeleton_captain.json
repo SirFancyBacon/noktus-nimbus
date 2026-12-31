@@ -1,0 +1,16 @@
+{
+  "schema_version": 2,
+  "kind": "enemy",
+  "id": "chronicle:skeleton_captain",
+  "base": "vanilla:skeleton_soldier",
+  "elite_of": "vanilla:skeleton_soldier",
+  "chance": 10,
+  "stats": { "max_hp": 180, "defense": 10, "exp": 12, "money": 60, "poise": { "meter": 30, "flinch": "heavy" } },
+  "text": {
+    "en_gb": { "name": "Skeleton Captain" },
+    "fr_fr": { "name": "Capitaine squelette" },
+    "de_de": { "name": "Skelettkapitan" },
+    "it_it": { "name": "Capitano scheletro" },
+    "es_es": { "name": "Capitan esqueleto" }
+  }
+}

@@ -138,3 +138,33 @@ A pack adds a monster species with a document of its own, `gameplay/enemies/cust
 
 A document that cannot be read is left out with a `config:` line, a field this version doesn't read named in another;
 an ID in the `vanilla:` namespace, or a file not named for its ID, is left out too.
+
+## Elites
+
+A custom species can be an elite of another species, retail's or a pack's: some of that species' spawns are the elite instead.
+
+```json
+{ "schema_version": 2, "kind": "enemy", "id": "chronicle:skeleton_captain", "base": "vanilla:skeleton_soldier",
+  "elite_of": "vanilla:skeleton_soldier", "chance": 10,
+  "stats": { "max_hp": 180, "defense": 10, "money": 60, "poise": { "meter": 30, "flinch": "heavy" } },
+  "text": { "en_gb": { "name": "Skeleton Captain" } } }
+```
+
+- **`elite_of`** names the species, **`chance`** the percentage of its spawns the elite takes, 1 to 100; each needs the other.
+  The elite is its own species in all else ("Custom species"): its base needn't be the species it stands in for.
+- **On a floor** whose list names that species, the floor loads the elite too, after its list (`enemies::FloorKinds`), while
+  there's room among its nine kinds; the list itself is unchanged, so a story floor's script places the same monsters (but
+  for a list a pack shortened under its script, whose kinds past the list's end may now be an elite). The game draws each
+  spawn among the list's kinds, as retail does, and an elite is never drawn itself. An elite's model and script take room
+  in the floor's arena as any kind's: a floor near full as retail may overrun it with a large elite ("Floors").
+- **Each spawn** the game places at random (a floor's monsters as it starts, the back floor's, those placed again on coming
+  back, the debug menu's random ones) of a species with an elite loaded rolls once, from 0 to 99, against its elites' chances
+  in ID order, added up: a skeleton with elites of 25 and 5 is the first a quarter of the time, the second a twentieth. A
+  species without an elite loaded draws no number, so a floor without elites plays as retail. Monsters a floor's script places
+  by their place in the list are never elites. An elite of a kind that doesn't repeat (a large mimic's base) comes once each
+  time a floor's monsters are placed, as such a kind does. `vanilla:enemy.spawn` hears the elite as the spawn's species
+  (`drawn_species` too), and may change it as any spawn.
+- An elite of an elite is an ordinary elite of its own species: only a spawn's own species rolls. An `elite_of` no loaded
+  species has leaves it an ordinary species, said, and so does one naming a boss or a boss's part (its floor's script places
+  it, never drawn); elites of one species past 100% together never come, said.
+- The bestiary lists an elite's floors as those that load it.

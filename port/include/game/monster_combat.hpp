@@ -45,6 +45,21 @@ int MonsterCombatSpecies(int monster);
 int MonsterCombatKindSpecies(int slot);
 
 /**
+ * How many of the floor's kinds are its list's (enemies::FloorKinds): a spawn is drawn among them, the elites loaded after them only
+ * standing in for one. -1 for every kind the floor loaded.
+ */
+void MonsterCombatSetDrawnKinds(int count);
+
+/** The kinds a spawn is drawn among, of the `loaded` the floor has (CMonstorUnit::model_count). */
+int MonsterCombatDrawnKinds(int loaded);
+
+/**
+ * The kind a spawn drawn as `kind` is (docs/ENEMIES.md, "Elites"): one of its species' elites among the floor's `loaded` kinds, by their
+ * chances, or itself. One random number where its species has an elite loaded; none otherwise, so a floor without elites draws as retail.
+ */
+int MonsterCombatEliteKind(int kind, int loaded);
+
+/**
  * The other end of monster `monster`'s body slot `slot` where it's a capsule (docs/COMBAT_ACTIONS.md, "Capsules") placed since it filled
  * the slot, or none (a sphere, or a capsule not yet drawn, which tests as the sphere at its point).
  */

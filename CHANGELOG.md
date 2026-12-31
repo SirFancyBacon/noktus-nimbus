@@ -10,6 +10,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Added
 
+- Mods: elites: a custom species can stand in for some of another species' spawns (`elite_of`, `chance`), loaded beside it on its
+  floors; floors without one play as retail. docs/ENEMIES.md, "Elites".
 - Mods: packs can add monster species of their own (gameplay/enemies/custom/): each plays as a retail species' model, script and
   attacks with its own stats, poise and name in each language (and, if it likes, its own model on its base's skeleton), goes on
   floors by its ID, and has its own bestiary entry, kept in saves by ID. docs/ENEMIES.md, "Custom species".

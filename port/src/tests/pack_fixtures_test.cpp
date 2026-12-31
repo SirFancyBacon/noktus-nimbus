@@ -199,6 +199,13 @@ TEST_F(PacksV1, EveryVersionOneDocumentLoadsWithNothingRefusedOrReported) {
     ASSERT_NE(combat::SpeciesPoise(grave_knight), nullptr);
     EXPECT_FLOAT_EQ(combat::SpeciesPoise(grave_knight)->meter, 45.0f);
     EXPECT_EQ(enemies::CustomSpeciesName(grave_knight, "de_de"), "Grabritter");
+    // An elite: of the skeleton soldier, a tenth of its spawns, loaded after the list on a floor listing it.
+    const int captain = enemies::SpeciesEntry("chronicle:skeleton_captain");
+    const std::vector<enemies::Elite> skeleton_elites = enemies::ElitesOf(enemies::SpeciesEntry("vanilla:skeleton_soldier"));
+    ASSERT_EQ(skeleton_elites.size(), 1u);
+    EXPECT_EQ(skeleton_elites[0].entry, captain);
+    EXPECT_EQ(skeleton_elites[0].chance, 10);
+    EXPECT_EQ(enemies::FloorKinds(0, 1, false).back(), captain) << "the floor the patch lists the skeleton on";
     EXPECT_FALSE(std::ranges::contains(species(0, 2), enemies::SpeciesEntry("vanilla:dasher"))) << "and takes away";
     EXPECT_EQ(species(2, 0), (std::vector<int>{enemies::SpeciesEntry("vanilla:cave_bat"), enemies::SpeciesEntry("vanilla:statue")}))
         << "a dungeon by its number";

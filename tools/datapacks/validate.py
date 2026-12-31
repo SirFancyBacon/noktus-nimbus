@@ -592,6 +592,8 @@ def check_document(path, kind, document):
         file_named_for(path, document, errors, "hook rule")
     elif kind == "enemy":
         file_named_for(path, document, errors, "species")
+        if isinstance(document.get("elite_of"), str) and document["elite_of"] == document.get("id"):
+            errors.append(("$.elite_of", "a species is no elite of itself (the game refuses the document)"))
     elif kind == "fish_species":
         file_named_for(path, document, errors, "species")
         check_sizes(document, "$", errors)
@@ -943,6 +945,8 @@ def cross_checks(path, kind, document, world):
         for name in document.get("monsters", {}) if isinstance(document.get("monsters"), dict) else []:
             monster(name, f"$.monsters[{json.dumps(name)}]")
     elif kind == "enemy":
+        if isinstance(document.get("elite_of"), str) and document["elite_of"] != document.get("id"):
+            monster(document["elite_of"], "$.elite_of")
         stats = document.get("stats")
         for field in ("steal_item", "rare_item") if isinstance(stats, dict) else ():
             if isinstance(stats.get(field), str):

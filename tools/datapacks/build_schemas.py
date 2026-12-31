@@ -1196,13 +1196,15 @@ add(gameplay(
         "stats": {**_stats(False), "minProperties": 0, "properties": {**_stats(False)["properties"], "poise": {"anyOf": [{**_POISE, "required": ["meter"]}, {"type": "null"}], "description": _POISE["description"] + " A custom species' replaces its base's whole, so it needs its meter; null for none."}},
                   "description": "Its stats over its base's (its base's as the species documents and patches leave them), the species document's fields, each optional. poise given replaces its base's whole (with its meter), null for none; left out, its base's."},
         "model": {"$ref": "#/$defs/model_file", "description": "A pack's glTF drawn as its body on its base's frames: export the base's model, keep its node names, change the mesh. Left out, its base's model."},
+        "elite_of": {**MONSTER_ID, "description": "Makes it an elite of this species (docs/ENEMIES.md \"Elites\"): a floor listing that species loads it too, while there's room among its nine kinds, and each of that species' spawns there may be it instead, by chance. Not itself, nor a boss (whose floor's script places it); an ID no loaded species has leaves it an ordinary species, said. It counts toward the floor's model arena as any kind. " + MONSTER_ID["description"]},
+        "chance": {"description": "With elite_of: the percentage of that species' spawns it takes the place of, 1 to 100. A species' elites roll once together, in ID order, their chances added.", "type": "integer", "minimum": 1, "maximum": 100},
         "text": {"description": "Its name by language file, at least one: shown on locking on and in the bestiary; en_gb, then en_us, then the first given where a language has none.",
                  "type": "object", "propertyNames": {"$ref": "#/$defs/language"}, "minProperties": 1,
                  "additionalProperties": {"type": "object", "properties": {"name": {"type": "string", "minLength": 1, "maxLength": 19,
                                                                                     "description": "1 to 19 characters: the lock-on window shows no name of 20 or more."}},
                                           "required": ["name"], "additionalProperties": False}},
     },
-    ["id", "base", "text"], STAT_DEFS,
+    ["id", "base", "text"], STAT_DEFS, {"dependentRequired": {"elite_of": ["chance"], "chance": ["elite_of"]}},
 ))
 
 # ---- combat rules (port/src/combat/poise.cpp, docs/COMBAT_FRAMEWORK.md "Poise") ----

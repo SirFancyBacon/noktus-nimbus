@@ -21,6 +21,7 @@
 #include "item/host.hpp"
 #include "itemdata.hpp"
 #include "journal/bestiary.hpp"
+#include "monster_combat.hpp"
 #include "monstorunit.hpp"
 #include "platform/datapacks.hpp"
 #include "platform/mod_report.hpp"
@@ -258,6 +259,65 @@ TEST_F(EnemyCustom, TheBestiaryKeepsItByItsIDAcrossPacks) {
     cut.payload.pop_back();
     journal::bestiary::LoadCustomChunk(&cut);
     EXPECT_FALSE(journal::bestiary::Of(moved).seen) << "a chunk cut short is read as none met";
+}
+
+TEST_F(EnemyCustom, AnEliteLoadsWithItsSpeciesAndStandsInForSomeOfItsSpawns) {
+    const auto elite = [](const std::string &id, const char *of, int chance) {
+        nlohmann::json captain = Knight(id);
+        captain["elite_of"] = of;
+        captain["chance"] = chance;
+        return captain;
+    };
+    Pack("souls", "enemies/custom/souls.captain.json", elite("souls:captain", "vanilla:skeleton_soldier", 25));
+    Pack("souls", "enemies/custom/souls.general.json", elite("souls:general", "vanilla:skeleton_soldier", 5));
+    Pack("souls", "enemies/custom/souls.lost.json", elite("souls:lost", "other:nobody", 50));
+    Pack("souls", "enemies/custom/souls.usurper.json", elite("souls:usurper", "vanilla:dark_genie", 50));
+    Pack("souls", "enemies/floors.patch.json",
+         {{"schema_version", 2}, {"kind", "enemy_floors_patch"}, {"dungeons", {{{"dungeon", "vanilla:divine_beast_cave"}, {"floors", {{"1", {"vanilla:skeleton_soldier", "vanilla:cave_bat"}}}}}}}});
+    Order(R"("souls")");
+    const int skeleton = enemies::SpeciesEntry("vanilla:skeleton_soldier");
+    const int captain = enemies::SpeciesEntry("souls:captain");
+    const int general = enemies::SpeciesEntry("souls:general");
+    const std::vector<enemies::Elite> elites = enemies::ElitesOf(skeleton);
+    ASSERT_EQ(elites.size(), 2u) << "in ID order";
+    EXPECT_EQ(elites[0].entry, captain);
+    EXPECT_EQ(elites[0].chance, 25);
+    EXPECT_EQ(elites[1].entry, general);
+    EXPECT_TRUE(enemies::ElitesOf(enemies::SpeciesEntry("vanilla:cave_bat")).empty());
+    EXPECT_GE(enemies::SpeciesEntry("souls:lost"), 0) << "an elite of nothing loaded is an ordinary species";
+    EXPECT_TRUE(std::ranges::any_of(mod_report::Entries(), [](const mod_report::Entry &entry) { return entry.message.contains("other:nobody"); }));
+    EXPECT_TRUE(enemies::ElitesOf(enemies::SpeciesEntry("vanilla:dark_genie")).empty()) << "a boss's floor script places it: no elite";
+    EXPECT_GE(enemies::SpeciesEntry("souls:usurper"), 0) << "an ordinary species";
+    const std::vector<int> kinds = enemies::FloorKinds(0, 0, false);
+    EXPECT_EQ(kinds, (std::vector<int>{skeleton, enemies::SpeciesEntry("vanilla:cave_bat"), captain, general})) << "the list, then its elites";
+    EXPECT_EQ(enemies::FloorSpecies(0, 0, false).size(), 2u) << "the list itself unchanged";
+
+    // As the floor loaded them: spawns drawn among the list's two kinds, a skeleton's an elite by chance, a cave bat's never.
+    for (int slot = 0; slot < 4; slot++) {
+        game::MonsterCombatNoteKind(slot, kinds[static_cast<std::size_t>(slot)]);
+    }
+    game::MonsterCombatSetDrawnKinds(2);
+    EXPECT_EQ(game::MonsterCombatDrawnKinds(4), 2);
+    std::srand(7);
+    int counts[4] = {};
+    for (int i = 0; i < 4000; i++) {
+        counts[game::MonsterCombatEliteKind(0, 4)]++;
+    }
+    EXPECT_NEAR(counts[2], 1000, 150) << "the captain a quarter of the time";
+    EXPECT_NEAR(counts[3], 200, 80) << "the general a twentieth";
+    EXPECT_EQ(counts[0] + counts[2] + counts[3], 4000);
+    // No elite loaded for the kind: itself, and no number drawn, so the game's draws go on as retail's.
+    std::srand(7);
+    const int first = std::rand();
+    std::srand(7);
+    EXPECT_EQ(game::MonsterCombatEliteKind(1, 4), 1) << "a cave bat has no elite";
+    EXPECT_EQ(game::MonsterCombatEliteKind(0, 2), 0) << "an elite the floor didn't load stands in for nothing";
+    EXPECT_EQ(std::rand(), first) << "neither drew a number";
+    game::MonsterCombatSetDrawnKinds(-1);
+    EXPECT_EQ(game::MonsterCombatDrawnKinds(4), 4);
+    for (int slot = 0; slot < 4; slot++) {
+        game::MonsterCombatNoteKind(slot, -1);
+    }
 }
 
 TEST(EnemyCustomIds, ARuleMayNameAnotherPacksSpecies) {

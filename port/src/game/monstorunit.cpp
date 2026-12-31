@@ -696,7 +696,8 @@ void CMonstorUnit::ArrangementPos(CDungeonMap *map, int count, int model_no, int
                     int selected = model_no;
 
                     if (model_no == -1) {
-                        selected = static_cast<int>(static_cast<float>(model_count) * static_cast<float>(rand()) / 2147483648.0f);
+                        // Port: drawn among the floor's own kinds, not the elites loaded after them (docs/ENEMIES.md, "Elites").
+                        selected = static_cast<int>(static_cast<float>(MonsterCombatDrawnKinds(model_count)) * static_cast<float>(rand()) / 2147483648.0f);
 
                         if (model[selected].kind != MONSTER_KIND_NORMAL && model[selected].kind != MONSTER_KIND_MIMIC_SMALL) {
                             if (used[selected]) {
@@ -704,6 +705,17 @@ void CMonstorUnit::ArrangementPos(CDungeonMap *map, int count, int model_no, int
                             }
 
                             used[selected] = true;
+                        }
+
+                        // Port: one of its species' elites in its place, by their chances (no draw where none is loaded); an elite of
+                        // a kind that doesn't repeat (a large mimic's) comes once, as such a kind does, the drawn kind standing after.
+                        if (const int elite = MonsterCombatEliteKind(selected, model_count); elite != selected) {
+                            if (model[elite].kind == MONSTER_KIND_NORMAL || model[elite].kind == MONSTER_KIND_MIMIC_SMALL) {
+                                selected = elite;
+                            } else if (!used[elite]) {
+                                used[elite] = true;
+                                selected = elite;
+                            }
                         }
                     }
 
