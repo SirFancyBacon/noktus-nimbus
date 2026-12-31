@@ -15,6 +15,7 @@
 #include "frame.hpp"
 #include "mathutil.hpp"
 #include "monster_combat.hpp"
+#include "monster_control.hpp"
 #include "monstorunit.hpp"
 #include "runscript.hpp"
 #include "shot_freefuncs.hpp"
@@ -615,6 +616,8 @@ int _STATUS_SET_DEAD(RS_STACKDATA * /*stack*/, int /*argc*/) {
 
     NowMonstorUnit->monster[monster_no].state = -1;
     NowMonstorUnit->alive_count--;
+    // Port: its handle answers no more, a hold it had ends (game/monster_control.hpp); a killed one's already did.
+    MonsterControlRemoved(*NowMonstorUnit, monster_no);
     return 1;
 }
 

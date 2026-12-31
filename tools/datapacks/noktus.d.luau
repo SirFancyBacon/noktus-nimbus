@@ -6,8 +6,8 @@ export type ErrorCode = "invalid_argument" | "phase_violation" | "failed"
 -- Events' payloads (game.events.subscribe).
 export type RuntimeStartedEvent = {game: string, api_major: number}
 export type RuntimeStoppingEvent = {game: string, frame: number}
-export type EnemyDefeatedEvent = {slot: number, species: string, character: string, weapon: string, element: string, cause: string, max_hp: number, overkill: number, frame: number}
-export type EnemySpawnedEvent = {slot: number, species: string, source: string, dungeon: string, floor: number, side: string, x: number, y: number, z: number, max_hp: number, defense: number, reward_exp: number, reward_money: number, story: boolean, frame: number}
+export type EnemyDefeatedEvent = {enemy: number, slot: number, species: string, character: string, weapon: string, element: string, cause: string, max_hp: number, overkill: number, frame: number}
+export type EnemySpawnedEvent = {enemy: number, slot: number, species: string, source: string, dungeon: string, floor: number, side: string, x: number, y: number, z: number, max_hp: number, defense: number, reward_exp: number, reward_money: number, story: boolean, frame: number}
 export type ItemPickedUpEvent = {item: string, count: number, source: string, dungeon: string, floor: number, side: string, size: string, character: string, frame: number}
 export type ChestOpenedEvent = {item: string, count: number, source: string, dungeon: string, floor: number, side: string, size: string, character: string, frame: number}
 export type ItemUsedEvent = {item: string, source: string, action: string, character: string, target: string, weapon: string, place: string, frame: number}
@@ -26,7 +26,7 @@ export type SaveLoadedEvent = {slot: number, autosave: boolean, character: numbe
 export type SessionNewGameEvent = {frame: number}
 export type QuestStageChangedEvent = {id: string, stage: string, previous: string, frame: number}
 export type QuestStartedEvent = {id: string, stage: string, previous: string, frame: number}
-export type EnemyHitEvent = {slot: number, species: string, character: string, weapon: string, element: string, damage: number, hp: number, max_hp: number, critical: boolean, move: string, step: number, action: number, point: string, poise: number, stamina: number, frame: number}
+export type EnemyHitEvent = {enemy: number, slot: number, species: string, character: string, weapon: string, element: string, damage: number, hp: number, max_hp: number, critical: boolean, move: string, step: number, action: number, point: string, poise: number, stamina: number, frame: number}
 export type PartyActiveChangedEvent = {previous: string, active: string, source: string, pack: string, frame: number}
 export type UiChoiceMadeEvent = {id: string, choice: number, cancelled: boolean, pack: string, frame: number}
 export type SaveWrittenEvent = {slot: number, autosave: boolean, character: number, frame: number}
@@ -69,6 +69,9 @@ export type ShopPurchasedEvent = {shop: string, keeper: string, item: string, pr
 export type WeaponBuiltUpEvent = {weapon: string, previous: string, previous_level: number, character: string, slot: number, frame: number}
 export type DungeonDoorOpenedEvent = {dungeon: string, floor: number, door: string, key: string, frame: number}
 export type DungeonDoorLockedEvent = {dungeon: string, floor: number, door: string, item: string, frame: number}
+export type EnemyDownedEvent = {enemy: number, slot: number, species: string, reaction: string, frame: number}
+export type EnemyStaggeredEvent = {enemy: number, slot: number, species: string, reaction: string, frame: number}
+export type EnemyRecoveredEvent = {enemy: number, slot: number, species: string, state: string, reaction: string, how: string, frame: number}
 
 -- What a script's handler on a hook sees (game.hooks.add); the outputs it may change are among them.
 export type CombatMonsterDamageFields = {character: string, weapon: string, element: string, species: string, hp: number, max_hp: number, move: string, step: number, damage: number}
@@ -209,5 +212,13 @@ declare game: {
         durability_set: (request: {id: string, durability: number, character: string?, slot: number?}) -> ({id: string, character: string, slot: number, previous: number, durability: number, max_durability: number}?, string?, ErrorCode?),
         abs_add: (request: {id: string, amount: number, character: string?, slot: number?}) -> ({id: string, character: string, slot: number, level: number, previous_abs: number, abs: number, abs_max: number, added: number, ready: boolean}?, string?, ErrorCode?),
         stats_set: (request: {id: string, character: string?, slot: number?, attack: number?, endurance: number?, speed: number?, magic: number?, durability: number?, elements: {[string]: number}?, families: {[string]: number}?}) -> ({id: string, previous: {character: string, slot: number, equipped: boolean, level: number, attack: number, endurance: number, speed: number, magic: number, durability: number, max_durability: number, abs: number, abs_max: number, synthesis: number, elements: {fire: number, ice: number, thunder: number, wind: number, holy: number}, families: {dragon: number, undead: number, marine: number, rock: number, plant: number, beast: number, sky: number, metal: number, mimic: number, mage: number}}, weapon: {character: string, slot: number, equipped: boolean, level: number, attack: number, endurance: number, speed: number, magic: number, durability: number, max_durability: number, abs: number, abs_max: number, synthesis: number, elements: {fire: number, ice: number, thunder: number, wind: number, holy: number}, families: {dragon: number, undead: number, marine: number, rock: number, plant: number, beast: number, sky: number, metal: number, mimic: number, mage: number}}}?, string?, ErrorCode?),
+    },
+    enemies: {
+        list: () -> ({{enemy: number, slot: number, species: string, state: "standing" | "downed" | "staggered", reaction: string?}}?, string?, ErrorCode?),
+        get: (query: {enemy: number}) -> ({enemy: number, slot: number, species: string, state: "standing" | "downed" | "staggered", reaction: string?}?, string?, ErrorCode?),
+        down: (request: {enemy: number}) -> ({enemy: number, state: "downed" | "staggered", reaction: string, queued: true}?, string?, ErrorCode?),
+        stagger: (request: {enemy: number}) -> ({enemy: number, state: "staggered", reaction: "stagger", queued: true}?, string?, ErrorCode?),
+        play: (request: {enemy: number, name: string, steps: {{motion: string, loop_ticks: number?, speed: number?, end_frame: number?}}, state: ("downed" | "staggered")?, lock_on: string?}) -> ({enemy: number, state: "downed" | "staggered", reaction: string, queued: true}?, string?, ErrorCode?),
+        release: (request: {enemy: number}) -> ({enemy: number, queued: boolean}?, string?, ErrorCode?),
     },
 }

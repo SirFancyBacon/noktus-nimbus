@@ -25,7 +25,8 @@ local events = {
     "game.weapon.upgraded", "game.weapon.synthesized", "game.town.event_ended", "game.dungeon.back_floor", "game.scene.will_enter",
     "game.dungeon.floor_cleared", "game.georama.part_completed", "game.fishing.exchanged", "game.weapon.abs_gained", "game.shop.sold", "game.weapon.equipped", "game.world.location_changed", "game.money.changed",
     "game.georama.piece_removed", "game.georama.element_changed", "game.georama.atla_collected", "game.player.hit", "game.georama.request_changed", "game.shop.purchased", "game.weapon.built_up",
-    "game.dungeon.door_opened", "game.dungeon.door_locked",
+    "game.dungeon.door_opened", "game.dungeon.door_locked", "game.enemy_downed", "game.enemy_staggered",
+    "game.enemy_recovered",
 }
 for _, name in events do
     local token, why = game.events.subscribe(name, function(payload: {[string]: any})
@@ -110,6 +111,18 @@ game.events.subscribe("game.runtime.started", function()
     call("weapons.durability_set", {id = "vanilla:weapon_baselard", durability = 5})
     call("weapons.abs_add", {id = "vanilla:weapon_baselard", amount = 10})
     call("weapons.stats_set", {id = "vanilla:weapon_baselard", elements = {fire = 5}})
+    -- The floor's one monster, held and given back (combat/control.hpp).
+    local live = call("enemies.list")
+    assert(#live == 1, "the fixture's monster")
+    local enemy = live[1].enemy
+    local now = call("enemies.get", {enemy = enemy})
+    assert(now.species == "vanilla:wednesday" and now.state == "standing")
+    assert(call("enemies.down", {enemy = enemy}).state == "downed")
+    assert(call("enemies.stagger", {enemy = enemy}).state == "staggered")
+    local steps: {{motion: string, loop_ticks: number?, speed: number?, end_frame: number?}} =
+        {{motion = "idle", loop_ticks = 10}, {motion = "damage_1", speed = 2, end_frame = 5}}
+    assert(call("enemies.play", {enemy = enemy, name = "v1_turn", steps = steps, state = "downed", lock_on = "face"}).state == "downed")
+    assert(call("enemies.release", {enemy = enemy}).queued, "calls off the hold asked for")
     call("world.get")
     assert(#call("shops.get", {id = "vanilla:gaffer"}).items > 0)
     call("dungeons.get", {id = "vanilla:divine_beast_cave"})

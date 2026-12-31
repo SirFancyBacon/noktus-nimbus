@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "combat/control.hpp"
 #include "combat/hooks.hpp"
 #include "dialog/hooks.hpp"
 #include "dungeon/hooks.hpp"
@@ -84,6 +85,10 @@ public:
         game.lives[0] = {.hp = 40, .max_hp = 80, .water = 20.0, .max_water = 30.0};
         game.lives[1] = {.hp = 30, .max_hp = 60, .water = 20.0, .max_water = 30.0};
         quest::SetGame(&game);
+        // A live monster on the floor, in place 1, whose model has a fall, a get-up and a hit reaction (combat/control.hpp).
+        combat::UseMotionKeys("e17a", {{.name = "idle", .start = 0, .end = 30}, {.name = "damage_1", .start = 30, .end = 40},
+                                       {.name = "damage_2", .start = 40, .end = 70}, {.name = "get_up", .start = 70, .end = 90}});
+        combat::MonsterStarted(1, enemies::SpeciesEntry("vanilla:wednesday"), "e17a");
         script::LoadStateChunk(nullptr);
         script::Load([this](std::string_view, std::string_view text) { printed.emplace_back(text); }, limits);
     }
@@ -109,6 +114,8 @@ private:
             script::CloseProfiles();
             quest::SetGame(nullptr);
             quest::Clear();
+            combat::ReleaseAll();
+            combat::ForgetMotionKeys();
             platform::datapacks::Clear();
             item::Load();
             tags::Load();
@@ -238,6 +245,9 @@ inline void FireEveryHookAndEvent(int species, const fishing::Species *fish) {
     script::PostWeaponBuiltUp(game::ITEM_BREAD, game::ITEM_BREAD, 0, 0, 1);
     script::PostDoorOpened(1, 3, "north", game::ITEM_BREAD);
     script::PostDoorLocked(1, 3, "north", -1);
+    script::PostEnemyState(17, 1, species, "downed", "down");
+    script::PostEnemyState(17, 1, species, "staggered", "stagger");
+    script::PostEnemyRecovered(17, 1, species, "downed", "down", "finished");
     script::PostSaveLoaded(1, false, 1);
     script::PostNewGame();
     script::PostQuestStage("v1_scripted:quest", "next", "start", "start");

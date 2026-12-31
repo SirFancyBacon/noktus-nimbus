@@ -48,6 +48,7 @@
 #include "menu_tree.hpp"
 #include "mglib.hpp"
 #include "monster_combat.hpp"
+#include "monster_control.hpp"
 #include "nowload.hpp"
 #include "platform/config.hpp"
 #include "randomitem.hpp"
@@ -1424,8 +1425,8 @@ MonsterDamageResult CMonstorUnit::CheckDmg() {
             }
 
             if (active) {
-                int hit = NowColData->FindMonsterHit(effect[current_monster].position[i], effect[current_monster].radius[i],
-                                                     MonsterCombatBodyEnd(current_monster, i));
+                // As retail's, or while the monster lies down, as columns (game/monster_control.hpp).
+                int hit = MonsterControlFindHit(*this, current_monster, i);
                 int rejected = 0;
 
                 if (hit != -1) {
@@ -1824,6 +1825,7 @@ MonsterDamageResult CMonstorUnit::CheckDmg() {
                     }
 
                     BtActStatus.monstor_target = owner;
+                    MonsterControlLanded(current_monster, hit);
                     if (combat::trace::On()) {
                         const combat::hits::Hit *landed = combat::hits::Find(hit);
                         combat::trace::Say(std::format("{} lands on monster {} for {}", landed != nullptr ? combat::hits::Name(*landed) : "a hit", current_monster, amount));
@@ -2269,14 +2271,22 @@ void CMonstorUnit::Step(int pause) {
                     std::println("err {}", monster[current_monster].collision_poly_count);
                 }
 
+                // What a script or pack asked of the monster, taken up as its tick starts (game/monster_control.hpp).
+                MonsterControlTakeRequest(*this, current_monster);
+
                 switch (CheckDmg()) {
                     case MonsterDamageResult::None:
                         break;
                     case MonsterDamageResult::Hit:
+                        // A held monster keeps its reaction, which the hit handler would end.
+                        if (MonsterControlHit(*this, current_monster)) {
+                            break;
+                        }
                         interpreter[current_monster].run(110);
                         script_state[current_monster] = 1;
                         break;
                     case MonsterDamageResult::Killed:
+                        MonsterControlKilled(*this, current_monster);
                         interpreter[current_monster].run(120);
                         script_state[current_monster] = 1;
                         break;
@@ -2289,7 +2299,9 @@ void CMonstorUnit::Step(int pause) {
                         monster[current_monster].invincible_timer--;
                     }
                 } else {
-                    if (script_state[current_monster] == 0) {
+                    if (MonsterControlHeld(current_monster)) {
+                        MonsterControlStep(*this, current_monster);
+                    } else if (script_state[current_monster] == 0) {
                         if (monster[current_monster].revealed == 1) {
                             interpreter[current_monster].run(50);
                             monster[current_monster].revealed = -1;
@@ -2643,6 +2655,8 @@ void CMonstorUnit::Step(int pause) {
 }
 
 void CMonstorUnit::CleanViewMonstor(int back_floor) {
+    MonsterControlCleared();
+
     for (int i = 0; i < 16; i++) {
         monster[i].state = -1;
         monster[i].stop_timer = 0;
@@ -2771,6 +2785,7 @@ int CMonstorUnit::SetupBaseModel(int slot, int model_no, int texture_block, CDat
     model[slot] = *description;
     journal::bestiary::NoteFloorKind(slot, model_no);
     MonsterCombatNoteKind(slot, model_no);
+    MonsterControlNoteKind(*this, slot);
     int count = 2;
 
     if (description->kind == MONSTER_KIND_NO_LOCK_ON) {
@@ -2907,6 +2922,9 @@ int CMonstorUnit::SetupViewMonstor(int model_no, float *position, int event_flag
     for (int i = 0; i < 3; i++) {
         event_flags[current_monster][i] = 0;
     }
+
+    // A new handle for scripts, any hold of the place's last monster dropped (game/monster_control.hpp).
+    MonsterControlStarted(*this, current_monster, MonsterCombatKindSpecies(model_no));
 
     // A pack's document may stand for the spheres the script sets as it starts (game/monster_combat.hpp).
     MonsterCombatBeforeSetup(*this, current_monster, model_no);

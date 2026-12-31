@@ -93,6 +93,9 @@ enum class Event : std::uint8_t {
     WeaponBuiltUp,      /**< game.weapon.built_up: a weapon built up into its next form. */
     DoorOpened,         /**< game.dungeon.door_opened: a locked room door opened with its key. */
     DoorLocked,         /**< game.dungeon.door_locked: a locked room door tried, and left shut. */
+    EnemyDowned,        /**< game.enemy_downed: a monster knocked down, taken from its script (combat/control.hpp). */
+    EnemyStaggered,     /**< game.enemy_staggered: a monster staggered, taken from its script. */
+    EnemyRecovered,     /**< game.enemy_recovered: a downed or staggered monster's state over. */
     Count,
 };
 

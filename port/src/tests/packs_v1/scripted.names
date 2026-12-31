@@ -43,6 +43,12 @@ call dungeons.set_seed
 call economy.add
 call economy.get
 call economy.spend
+call enemies.down
+call enemies.get
+call enemies.list
+call enemies.play
+call enemies.release
+call enemies.stagger
 call events.subscribe
 call events.unsubscribe
 call hooks.add
@@ -111,8 +117,11 @@ event game.dungeon.floor_entered
 event game.dungeon.floor_reached
 event game.dungeon.generated
 event game.enemy_defeated
+event game.enemy_downed
 event game.enemy_hit
+event game.enemy_recovered
 event game.enemy_spawned
+event game.enemy_staggered
 event game.fishing.caught
 event game.fishing.exchanged
 event game.fishing.lost

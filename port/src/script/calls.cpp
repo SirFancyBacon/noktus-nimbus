@@ -21,12 +21,14 @@
 #include <utility>
 #include <vector>
 
+#include "combat/control.hpp"
 #include "dialog/framework.hpp"
 #include "dialog/script_choice.hpp"
 #include "dun/gameloop.hpp"
 #include "dungeon/hooks.hpp"
 #include "economy/wallet.hpp"
 #include "enemies/floors.hpp"
+#include "enemies/species.hpp"
 #include "gamepad.hpp"
 #include "input/pack_actions.hpp"
 #include "item/framework.hpp"
@@ -2275,6 +2277,216 @@ constexpr std::string_view kWeaponStatsResult = "{id: string, previous: " DC_WEA
 #undef DC_WEAPON_FAMILIES
 #undef DC_WEAPON_ELEMENTS
 
+// ---- enemies (combat/control.hpp, docs/COMBAT_FRAMEWORK.md "Enemy control") ----
+
+// The most steps a script's reaction may have, and the most ticks a step may loop.
+constexpr int kMostReactionSteps = 16;
+constexpr int kMostLoopTicks = 3600;
+
+// A live monster's record, into the table on top of the stack: enemy, slot, species, state ("standing", "downed", "staggered"), and the
+// reaction holding it.
+void FillEnemy(lua_State *thread, const combat::Enemy &enemy) {
+    SetNumber(thread, "enemy", enemy.handle);
+    SetNumber(thread, "slot", enemy.slot);
+    SetString(thread, "species", enemy.species >= 0 ? enemies::SpeciesId(enemy.species) : std::string("none"));
+    const combat::Reaction *held = combat::HeldReaction(enemy.slot);
+    SetString(thread, "state", held != nullptr ? combat::StateName(held->state) : std::string_view("standing"));
+    if (held != nullptr) {
+        SetString(thread, "reaction", held->name);
+    }
+}
+
+// The live monster a request's enemy names, or none (said in message, with code): a handle from an enemy event or enemies.list, its
+// monster still alive ("not_found" otherwise), a whole number ("invalid_argument" otherwise).
+const combat::Enemy *EnemyField(lua_State *thread, const char *call, std::string &message, const char *&code) {
+    const std::optional<int> handle = WholeField(thread, call, "enemy", 0, std::numeric_limits<int>::max(), std::nullopt, message);
+    code = "invalid_argument";
+    if (!handle) {
+        return nullptr;
+    }
+    const combat::Enemy *enemy = combat::EnemyOf(*handle);
+    if (enemy == nullptr) {
+        message = std::format("{}: enemy {} is no live monster (defeated, or its floor left)", call, *handle);
+        code = "not_found";
+    }
+    return enemy;
+}
+
+int EnemiesList(lua_State *thread) {
+    const std::vector<combat::Enemy> live = combat::Enemies();
+    lua_createtable(thread, static_cast<int>(live.size()), 0);
+    for (std::size_t i = 0; i < live.size(); i++) {
+        lua_createtable(thread, 0, 5);
+        FillEnemy(thread, live[i]);
+        lua_rawseti(thread, -2, static_cast<int>(i) + 1);
+    }
+    return 1;
+}
+
+int EnemiesGet(lua_State *thread) {
+    std::string          message;
+    const char          *code = nullptr;
+    const combat::Enemy *enemy = EnemyField(thread, "game.enemies.get", message, code);
+    if (enemy == nullptr) {
+        return Fail(thread, message, code);
+    }
+    lua_createtable(thread, 0, 5);
+    FillEnemy(thread, *enemy);
+    return 1;
+}
+
+// Asks a monster to be held with reaction, which it takes up as its next tick starts; returns {enemy, state, reaction, queued}.
+int AskHold(lua_State *thread, const combat::Enemy &enemy, combat::Reaction reaction) {
+    const std::string name = reaction.name;
+    const combat::State state = reaction.state;
+    combat::Ask(enemy.slot, {.kind = combat::Request::Kind::Hold, .reaction = std::move(reaction)});
+    lua_createtable(thread, 0, 4);
+    SetNumber(thread, "enemy", enemy.handle);
+    SetString(thread, "state", combat::StateName(state));
+    SetString(thread, "reaction", name);
+    SetBool(thread, "queued", true);
+    return 1;
+}
+
+int EnemiesDown(lua_State *thread) {
+    std::string          message;
+    const char          *code = nullptr;
+    const combat::Enemy *enemy = EnemyField(thread, "game.enemies.down", message, code);
+    if (enemy == nullptr) {
+        return Fail(thread, message, code);
+    }
+    // Its own fall and get-up, played whole; a model that can't fall staggers.
+    const std::vector<combat::MotionKey> &keys = combat::MotionKeys(enemy->model);
+    std::optional<combat::Reaction>       reaction = combat::DownReaction(keys, nullptr, 0);
+    if (!reaction) {
+        reaction = combat::StaggerReaction(enemy->model, keys);
+    }
+    if (!reaction) {
+        return Fail(thread, std::format("game.enemies.down: {} has no motion to fall or stagger with", enemies::SpeciesId(enemy->species)), "failed");
+    }
+    return AskHold(thread, *enemy, std::move(*reaction));
+}
+
+int EnemiesStagger(lua_State *thread) {
+    std::string          message;
+    const char          *code = nullptr;
+    const combat::Enemy *enemy = EnemyField(thread, "game.enemies.stagger", message, code);
+    if (enemy == nullptr) {
+        return Fail(thread, message, code);
+    }
+    std::optional<combat::Reaction> reaction = combat::StaggerReaction(enemy->model, combat::MotionKeys(enemy->model));
+    if (!reaction) {
+        return Fail(thread, std::format("game.enemies.stagger: {} has no hit reaction to stagger with", enemies::SpeciesId(enemy->species)), "failed");
+    }
+    return AskHold(thread, *enemy, std::move(*reaction));
+}
+
+// One step of a script's reaction, the table on the stack's top: {motion, loop_ticks?, speed?, end_frame?}, its motion one the model has.
+std::optional<combat::MotionStep> ReactionStep(lua_State *thread, const combat::Enemy &enemy, std::string &message) {
+    if (!lua_istable(thread, -1) || !OnlyFields(thread, {"motion", "loop_ticks", "speed", "end_frame"})) {
+        message = "game.enemies.play: a step is {motion: string, loop_ticks: number?, speed: number?, end_frame: number?}";
+        return std::nullopt;
+    }
+    combat::MotionStep step;
+    lua_getfield(thread, -1, "motion");
+    if (lua_type(thread, -1) == LUA_TSTRING) {
+        step.motion = lua_tostring(thread, -1);
+    }
+    lua_pop(thread, 1);
+    if (combat::MotionIndex(enemy.model, step.motion) < 0) {
+        message = std::format("game.enemies.play: {}'s model has no motion called \"{}\"", enemies::SpeciesId(enemy.species), step.motion);
+        return std::nullopt;
+    }
+    const auto number = [&](const char *field, double least, double most, double &out) {
+        lua_getfield(thread, -1, field);
+        bool good = true;
+        if (!lua_isnil(thread, -1)) {
+            const double value = lua_type(thread, -1) == LUA_TNUMBER ? lua_tonumber(thread, -1) : std::nan("");
+            good = std::isfinite(value) && value >= least && value <= most;
+            out = value;
+        }
+        lua_pop(thread, 1);
+        return good;
+    };
+    double loop = 0.0;
+    double speed = -1.0;
+    double end_frame = -1.0;
+    if (!number("loop_ticks", 1.0, kMostLoopTicks, loop) || loop != std::floor(loop) || !number("speed", 0.0, 100.0, speed) || speed == 0.0 ||
+        !number("end_frame", 0.0, 100000.0, end_frame) || end_frame != std::floor(end_frame)) {
+        message = std::format("game.enemies.play: a step's loop_ticks is a whole number from 1 to {}, its speed above 0 and at most 100 frames a tick, its end_frame a whole frame "
+                              "from 0",
+                              kMostLoopTicks);
+        return std::nullopt;
+    }
+    step.loop_ticks = static_cast<int>(loop);
+    step.speed = static_cast<float>(speed);
+    step.until = static_cast<int>(end_frame);
+    return step;
+}
+
+int EnemiesPlay(lua_State *thread) {
+    std::string          message;
+    const char          *code = nullptr;
+    const combat::Enemy *enemy = EnemyField(thread, "game.enemies.play", message, code);
+    if (enemy == nullptr) {
+        return Fail(thread, message, code);
+    }
+    combat::Reaction reaction;
+    const std::optional<std::string> name = StringField(thread, "name");
+    if (!name || name->empty() || name->size() > 64) {
+        return Fail(thread, "game.enemies.play: name is the reaction's own, 1 to 64 characters, as events tell it", "invalid_argument");
+    }
+    reaction.name = *name;
+    reaction.lock_on = StringField(thread, "lock_on").value_or("");
+    if (HasField(thread, "state")) {
+        const std::optional<std::string> state = StringField(thread, "state");
+        if (state != "downed" && state != "staggered") {
+            return Fail(thread, "game.enemies.play: state is \"downed\" (it lies on the ground, hit where it lies) or \"staggered\"", "invalid_argument");
+        }
+        reaction.state = *state == "downed" ? combat::State::Downed : combat::State::Staggered;
+    }
+    lua_getfield(thread, 1, "steps");
+    const bool listed = lua_istable(thread, -1) && PlainList(thread);
+    const int  count = listed ? static_cast<int>(lua_objlen(thread, -1)) : 0;
+    if (count < 1 || count > kMostReactionSteps) {
+        lua_pop(thread, 1);
+        return Fail(thread, std::format("game.enemies.play: steps is a list of 1 to {} steps", kMostReactionSteps), "invalid_argument");
+    }
+    for (int i = 1; i <= count; i++) {
+        lua_rawgeti(thread, -1, i);
+        std::optional<combat::MotionStep> step = ReactionStep(thread, *enemy, message);
+        lua_pop(thread, 1);
+        if (!step) {
+            lua_pop(thread, 1);
+            return Fail(thread, message, "invalid_argument");
+        }
+        reaction.steps.push_back(std::move(*step));
+    }
+    lua_pop(thread, 1);
+    return AskHold(thread, *enemy, std::move(reaction));
+}
+
+int EnemiesRelease(lua_State *thread) {
+    std::string          message;
+    const char          *code = nullptr;
+    const combat::Enemy *enemy = EnemyField(thread, "game.enemies.release", message, code);
+    if (enemy == nullptr) {
+        return Fail(thread, message, code);
+    }
+    // A hold asked for and not yet taken up is called off too: the release replaces it.
+    const bool held = combat::Held(enemy->slot) || combat::Asked(enemy->slot);
+    if (held) {
+        combat::Ask(enemy->slot, {.kind = combat::Request::Kind::Release});
+    }
+    lua_createtable(thread, 0, 2);
+    SetNumber(thread, "enemy", enemy->handle);
+    SetBool(thread, "queued", held);
+    return 1;
+}
+
+#define DC_ENEMY "{enemy: number, slot: number, species: string, state: \"standing\" | \"downed\" | \"staggered\", reaction: string?}"
+#define DC_ASKED "{enemy: number, state: \"downed\" | \"staggered\", reaction: string, queued: true}"
+
 const std::array kCalls = {
     Call{.domain = "session", .name = "get", .summary = "Whether a save is being played (story) or not (title).", .takes = "()", .returns = "{kind: \"title\" | \"story\"}", .phase = Phase::Any, .function = SessionGet},
     Call{.domain = "economy", .name = "get", .summary = "The money the party holds, and the most the wallet holds.", .takes = "()", .returns = "{currency: \"gilda\", amount: number, max_amount: number}", .function = EconomyGet},
@@ -2335,6 +2547,12 @@ const std::array kCalls = {
     Call{.domain = "weapons", .name = "durability_set", .summary = "Sets a held weapon's durability, 1 to its most, fractions and all.", .takes = "(request: {id: string, durability: number, character: string?, slot: number?})", .returns = "{id: string, character: string, slot: number, previous: number, durability: number, max_durability: number}", .phase = Phase::Free, .permission = Permission::Write, .function = WeaponsDurabilitySet, .args = Args::Table, .fields = "id durability character slot"},
     Call{.domain = "weapons", .name = "abs_add", .summary = "Adds ABS to a held weapon (or takes it, with a negative amount), 0 to what its next level takes; it doesn't level up by itself.", .takes = "(request: {id: string, amount: number, character: string?, slot: number?})", .returns = "{id: string, character: string, slot: number, level: number, previous_abs: number, abs: number, abs_max: number, added: number, ready: boolean}", .phase = Phase::Free, .permission = Permission::Write, .function = WeaponsAbsAdd, .args = Args::Table, .fields = "id amount character slot"},
     Call{.domain = "weapons", .name = "stats_set", .summary = "Sets a held weapon's stats, most durability, elements and families, within retail's caps.", .takes = kWeaponStats, .returns = kWeaponStatsResult, .phase = Phase::Free, .permission = Permission::Write, .function = WeaponsStatsSet, .args = Args::Table, .fields = "id character slot attack endurance speed magic durability elements families"},
+    Call{.domain = "enemies", .name = "list", .summary = "The floor's live monsters, each with its handle, place, species and state, and the reaction holding it.", .takes = "()", .returns = "{" DC_ENEMY "}", .phase = Phase::Any, .function = EnemiesList},
+    Call{.domain = "enemies", .name = "get", .summary = "A live monster by its handle (an enemy event's enemy).", .takes = "(query: {enemy: number})", .returns = DC_ENEMY, .phase = Phase::Any, .function = EnemiesGet, .args = Args::Table, .fields = "enemy"},
+    Call{.domain = "enemies", .name = "down", .summary = "Knocks a live monster down with its own fall and get-up, as its next tick starts; one that can't fall staggers.", .takes = "(request: {enemy: number})", .returns = DC_ASKED, .phase = Phase::Any, .permission = Permission::Write, .function = EnemiesDown, .args = Args::Table, .fields = "enemy"},
+    Call{.domain = "enemies", .name = "stagger", .summary = "Staggers a live monster with its own hit reaction and a moment standing, as its next tick starts.", .takes = "(request: {enemy: number})", .returns = "{enemy: number, state: \"staggered\", reaction: \"stagger\", queued: true}", .phase = Phase::Any, .permission = Permission::Write, .function = EnemiesStagger, .args = Args::Table, .fields = "enemy"},
+    Call{.domain = "enemies", .name = "play", .summary = "Downs or staggers a live monster with its own motions by name, in order, then gives it back to its script.", .takes = "(request: {enemy: number, name: string, steps: {{motion: string, loop_ticks: number?, speed: number?, end_frame: number?}}, state: (\"downed\" | \"staggered\")?, lock_on: string?})", .returns = DC_ASKED, .phase = Phase::Any, .permission = Permission::Write, .function = EnemiesPlay, .args = Args::Table, .fields = "enemy name steps state lock_on"},
+    Call{.domain = "enemies", .name = "release", .summary = "Ends a held monster's reaction as its next tick starts, giving it back to its script; calls off one asked for and not yet begun.", .takes = "(request: {enemy: number})", .returns = "{enemy: number, queued: boolean}", .phase = Phase::Any, .permission = Permission::Write, .function = EnemiesRelease, .args = Args::Table, .fields = "enemy"},
 };
 
 } // namespace

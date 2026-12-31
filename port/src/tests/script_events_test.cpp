@@ -195,8 +195,8 @@ TEST_F(ScriptEvents, EveryHookEventHasItsBridge) {
         {Event::SceneLeft,        [] { return world::MapJumpHook().Active(); }         },
         {Event::PiecePlaced,      [] { return georama::PlaceHook().Active(); }         },
     };
-    // Every event but the runtime's two and the fifty-one the game posts where it does them.
-    ASSERT_EQ(bridged.size(), static_cast<std::size_t>(Event::Count) - 2 - 51);
+    // Every event but the runtime's two and the fifty-four the game posts where it does them.
+    ASSERT_EQ(bridged.size(), static_cast<std::size_t>(Event::Count) - 2 - 54);
     for (const Bridged &each : bridged) {
         ASSERT_FALSE(each.active()) << script::Events()[static_cast<std::size_t>(each.event)].name;
         script::Bridge(host, each.event, true);
@@ -287,6 +287,9 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
         show("game.weapon.built_up", {"weapon", "previous", "previous_level", "character", "slot"})
         show("game.dungeon.door_opened", {"dungeon", "floor", "door", "key"})
         show("game.dungeon.door_locked", {"dungeon", "floor", "door", "item"})
+        show("game.enemy_downed", {"enemy", "slot", "species", "reaction"})
+        show("game.enemy_staggered", {"enemy", "slot", "species", "reaction"})
+        show("game.enemy_recovered", {"enemy", "slot", "species", "state", "reaction", "how"})
         show("game.session.new_game", {"frame"})
         show("game.quest.stage_changed", {"id", "stage", "previous"})
         show("quests.started", {"id", "stage", "previous"})
@@ -387,6 +390,9 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
     script::PostWeaponBuiltUp(game::ITEM_BREAD, game::ITEM_BREAD, 3, 2, 2);
     script::PostDoorOpened(1, 3, "north", game::ITEM_BREAD);
     script::PostDoorLocked(1, 3, "east", -1);
+    script::PostEnemyState(33, 1, -1, "downed", "down");
+    script::PostEnemyState(33, 1, -1, "staggered", "stagger");
+    script::PostEnemyRecovered(33, 1, -1, "staggered", "stagger", "killed");
     script::PostSaveLoaded(3, false, 2);
     script::PostNewGame();
     script::PostQuestStage("test:hunt", "hunting", "start", "start");
@@ -457,6 +463,9 @@ TEST(ScriptGameEvents, ThePostFunctionsReachTheGamesHost) {
                            "game.weapon.built_up none none 3 goro 2",
                            "game.dungeon.door_opened vanilla:wise_owl_forest 3 north none",
                            "game.dungeon.door_locked vanilla:wise_owl_forest 3 east none",
+                           "game.enemy_downed 33 1 none down",
+                           "game.enemy_staggered 33 1 none stagger",
+                           "game.enemy_recovered 33 1 none staggered stagger killed",
                            "game.save.loaded 3 false 2",
                            "game.session.new_game 0",
                            "game.quest.stage_changed test:hunt hunting start",
@@ -654,6 +663,9 @@ TEST(ScriptGameEvents, EveryPayloadIsItsDeclaration) {
     script::PostWeaponBuiltUp(game::ITEM_BREAD, game::ITEM_BREAD, 0, 0, 1);
     script::PostDoorOpened(1, 3, "south", game::ITEM_BREAD);
     script::PostDoorLocked(1, 3, "west", game::ITEM_BREAD);
+    script::PostEnemyState(17, 1, -1, "downed", "down");
+    script::PostEnemyState(17, 1, -1, "staggered", "stagger");
+    script::PostEnemyRecovered(17, 1, -1, "downed", "down", "finished");
     script::Deliver();
     script::Stop();
 

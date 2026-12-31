@@ -62,6 +62,11 @@ void PostTownEventEnded(int map, std::string_view interior, int program, int res
 void PostBackFloor(int dungeon, int floor, bool entered);
 void PostDoorOpened(int dungeon, int floor, std::string_view door, int key);
 void PostDoorLocked(int dungeon, int floor, std::string_view door, int item);
+/** game.enemy_downed or game.enemy_staggered, by state ("downed", "staggered"): the monster's handle and place, its species, and its
+    reaction's name (combat/control.hpp). */
+void PostEnemyState(int handle, int slot, int species, std::string_view state, std::string_view reaction);
+/** game.enemy_recovered: as those, the state that ended, and how ("finished", "released", "replaced", "killed", "removed", "cleared"). */
+void PostEnemyRecovered(int handle, int slot, int species, std::string_view state, std::string_view reaction, std::string_view how);
 /** game.scene.will_enter: the map (MapNo) and the mode (GameMode) the game is about to start. */
 void PostSceneWillEnter(int map, int mode);
 /** game.dungeon.floor_cleared: the dungeon, the floor (from 1) and the clear program about to start. */

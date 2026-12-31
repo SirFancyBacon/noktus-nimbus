@@ -10,6 +10,9 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Added
 
+- Mods: scripts can knock a monster down, stagger it, or have it play its own motions by name, then give it back to its script
+  (`game.enemies.down`, `stagger`, `play`, `release`, `list`, `get`); a downed monster lies where it fell and can be hit there. Enemy
+  events carry a handle for the monster; `game.enemy_downed`, `game.enemy_staggered` and `game.enemy_recovered` tell its state. docs/COMBAT_FRAMEWORK.md.
 - Mods: every hit knows what made it: the move (combo, finisher, charged, shot, a monster's attack by its action and point...), its step,
   and the poise and stamina damage an action's or a monster's attack gives it. Hit events and the damage hooks carry it, so a rule can make
   charged attacks hit harder. docs/COMBAT_FRAMEWORK.md.

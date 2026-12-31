@@ -2,7 +2,7 @@
 
 The combat framework (`port/src/combat/`, `dc::combat`) is what packs build combat changes from, beside the weapon and item frameworks:
 the actions' event tracks (docs/COMBAT_ACTIONS.md), the monsters' spheres, the damage hooks (docs/HOOKS.md), and what this page
-describes. With no pack, the game plays as retail.
+describes: what each hit is, and holding a monster to play a reaction. With no pack, the game plays as retail.
 
 ## Hits
 
@@ -65,3 +65,63 @@ harder:
 
 **Trace.** With `DC_COMBAT_TRACE=1` each hit that lands on a monster or on the player is named, as `Toan finisher 5 (action 40, dcol1)`
 or `monster 3 attack (action 12, dcol0)`, with its values where it has any.
+
+## Enemy control
+
+The framework can take a monster from its script, play a sequence of its own motions by name, and hand it back (`combat/control.hpp`,
+`port/src/game/monster_control.cpp`). A knockdown and a stagger are built on it, and packs can play their own.
+
+**How a monster runs.** Each tick, `CMonstorUnit::Step` checks the hits on it (`CheckDmg`): a hit starts the script's hit handler
+(program 110) and a kill its death handler (120), dropping whatever the script was doing. Then it runs a step of the script, unless a
+stop status holds it; a finished script starts its loop (program 100) again. A monster's attacks are spheres its script made once, each
+hurting only while its motion's frames are in its window, so playing another motion stops an attack.
+
+**A hold** takes a monster from its script:
+
+- **Its script is stopped.** It doesn't step, and a hit doesn't start the hit handler: the hit still deals its damage, number, sound and
+  red flash, and gives 8 steps of immunity, as a common monster's hit handler would (one swing makes a hit every tick of its window).
+  Starting a hold gives the same, or keeps a longer immunity its script gave (a boss's).
+- **It stands still:** no walking, turning or knockback.
+- **It plays the reaction's steps,** each a motion by its name in the model's key table (its converted configuration's `KEY` lines,
+  read as the floor loads its kinds). A step plays once, to its end or to a frame of it (`end_frame`), whichever comes first, or loops for a number of
+  ticks; the first snaps into its motion as a hit reaction does, unless it loops, later ones blend in, and a step played once is timed
+  from when its motion is taken up, the blend over. A speed may be given; slowed, the monster plays at half its speed.
+- **A reaction can move the lock-on** to a frame of its own while it lasts.
+- **At its end, the script starts its loop again,** as after its hit handler.
+- **A kill ends it** and runs the death handler as usual, and so does a monster's script taking it off the floor. A stop status pauses
+  it with the script. Holds are dropped as the floor's monsters are cleared, and as a place takes a new monster.
+- **States.** A hold puts the monster in a state: **downed**, lying on the ground, or **staggered**. Scripts hear each
+  (`game.enemy_downed`, `game.enemy_staggered`) and its end (`game.enemy_recovered`), and `enemies.list` and `enemies.get` tell a
+  monster's (`standing`, `downed`, `staggered`).
+- **A downed monster is hit as columns.** Its spheres follow its bones, so lying down puts them on the floor, under level swings. While
+  it's downed, each sphere is reached by any hit as near across the ground as the two radii, at any height its spheres
+  spanned as it stood when it went down (a capsule's hit by its point nearest the sphere).
+
+**Reactions:**
+
+| Reaction | For | Steps |
+|---|---|---|
+| Down (`DownReaction`), downed | a model whose `damage_2` and `get_up` have frames of their own | `damage_2`, then `get_up`, played whole. With a down's marks (where the fall reaches the ground and lies still, where the get-up is upright) the fall and the rise keep their speed and only the roll on the ground gives way, sped up at most 3x, to fit a down's length |
+| Stagger (`StaggerReaction`), staggered | Master Utan (`c14a`) | `damage_left_foot_enter`, `panting_loop` for 120 ticks, `damage_left_foot_return`, the lock-on on his `face`, as in retail when he's hit on a foot |
+| Stagger, staggered | another model with a hit reaction | its first of `damage_1`, `damage`, `damage_6_1`, `damage_face`, `damage_eye`, then 50 ticks of its first of `idle`, `idle_0`, `wait`, `base_idle_0` |
+| A pack's own, downed or staggered as it says | any model | the motions `enemies.play` names |
+
+Many models keep `damage_2` and `get_up` as placeholders on their idle's frames (the Dasher, the Golem, the Lich...). A motion counts
+only with frames of its own, some and not the idle's (the key table's first), so those models stagger instead of falling.
+
+**Handles.** Scripts know a live monster by its handle, the `enemy` of `game.enemy_spawned`, `game.enemy_hit`, `game.enemy_defeated`,
+`game.enemy_downed`, `game.enemy_staggered` and `game.enemy_recovered`, or of `enemies.list`. A handle names its monster from its start (before its script's
+first program, so a spawn's handlers have it) until it's killed or taken off the floor, or its floor is left; a later monster in the
+same place has another. A call with a stale one fails with `"not_found"`; leaving the dungeon (a town, the title) leaves no live
+monsters.
+
+**From scripts** (docs/SCRIPTING.md, "Calls"): `enemies.list`, `enemies.get`, `enemies.down`, `enemies.stagger`, `enemies.play` and
+`enemies.release`. A call asks; the monster takes it up as its next tick starts, which `game.enemy_downed` or `game.enemy_staggered`
+tells, and `game.enemy_recovered` its end, its `how` one of `finished`, `released`, `replaced`, `killed`, `removed` (taken off the floor by its script) and `cleared` (its
+floor left). A request replaces the one before it not yet taken up, so `enemies.release` calls off a hold asked for and not yet begun;
+one for a monster killed meanwhile is dropped.
+
+**Trace and trying it.** With `DC_COMBAT_TRACE=1` a hold's start and end are said (`monster 3 (e03a) down`, `... down ends:
+finished`). `DC_COMBAT_TEST=down` downs a monster (or staggers one that can't fall) with each finisher or charged hit, to try control in
+play with no pack.
+

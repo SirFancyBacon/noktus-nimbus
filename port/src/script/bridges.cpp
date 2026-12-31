@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "app/gameloop.hpp"
+#include "combat/control.hpp"
 #include "combat/hits.hpp"
 #include "combat/hooks.hpp"
 #include "dialog/hooks.hpp"
@@ -119,8 +120,15 @@ void Toggle(hooks::Event<Context> &hook, Host &host, Event event, bool listened,
 
 using Payload = std::optional<std::vector<Field>>;
 
+// A live monster's handle (combat/control.hpp), -1 for a place none holds.
+std::int64_t EnemyHandle(int slot) {
+    const combat::Enemy *enemy = combat::EnemyAt(slot);
+    return enemy != nullptr ? enemy->handle : -1;
+}
+
 Payload Kill(const combat::MonsterKilled &kill) {
     return std::vector<Field>{
+        {.name = "enemy", .value = EnemyHandle(kill.slot)},
         {.name = "slot", .value = std::int64_t{kill.slot}},
         {.name = "species", .value = SpeciesId(kill.species)},
         {.name = "character", .value = Character(kill.character)},
@@ -134,6 +142,7 @@ Payload Kill(const combat::MonsterKilled &kill) {
 
 Payload Spawn(const enemies::EnemySpawn &spawn) {
     return std::vector<Field>{
+        {.name = "enemy", .value = EnemyHandle(spawn.slot)},
         {.name = "slot", .value = std::int64_t{spawn.slot}},
         {.name = "species", .value = SpeciesId(spawn.species)},
         {.name = "source", .value = Word(kSpawnSources, spawn.source)},
@@ -370,6 +379,9 @@ void Bridge(Host &host, Event event, bool listened) {
         case Event::WeaponBuiltUp:
         case Event::DoorOpened:
         case Event::DoorLocked:
+        case Event::EnemyDowned:
+        case Event::EnemyStaggered:
+        case Event::EnemyRecovered:
         case Event::Count:
             break;
     }
@@ -930,6 +942,31 @@ void PostDoorLocked(int dungeon, int floor, std::string_view door, int item) {
     });
 }
 
+void PostEnemyState(int handle, int slot, int species, std::string_view state, std::string_view reaction) {
+    const Event event = state == "downed" ? Event::EnemyDowned : Event::EnemyStaggered;
+    Guarded(event, [&] {
+        Post(event, {
+                                   {.name = "enemy",    .value = std::int64_t{handle}  },
+                                   {.name = "slot",     .value = std::int64_t{slot}    },
+                                   {.name = "species",  .value = SpeciesId(species)    },
+                                   {.name = "reaction", .value = std::string(reaction) },
+        });
+    });
+}
+
+void PostEnemyRecovered(int handle, int slot, int species, std::string_view state, std::string_view reaction, std::string_view how) {
+    Guarded(Event::EnemyRecovered, [&] {
+        Post(Event::EnemyRecovered, {
+                                       {.name = "enemy",    .value = std::int64_t{handle}  },
+                                       {.name = "slot",     .value = std::int64_t{slot}    },
+                                       {.name = "species",  .value = SpeciesId(species)    },
+                                       {.name = "state",    .value = std::string(state)    },
+                                       {.name = "reaction", .value = std::string(reaction) },
+                                       {.name = "how",      .value = std::string(how)      },
+        });
+    });
+}
+
 void PostSceneWillEnter(int map, int mode) {
     // GameMode's numbers (main.hpp): the ones the game enters.
     const auto word = [](int value) -> std::string {
@@ -1045,6 +1082,7 @@ void PostEnemyHit(int slot, int species, int character, int weapon, int element,
                   const combat::hits::Hit *hit) {
     Guarded(Event::EnemyHit, [&] {
         std::vector<Field> fields = {
+                                  {.name = "enemy", .value = EnemyHandle(slot)},
                                   {.name = "slot", .value = std::int64_t{slot}},
                                   {.name = "species", .value = SpeciesId(species)},
                                   {.name = "character", .value = Character(character)},

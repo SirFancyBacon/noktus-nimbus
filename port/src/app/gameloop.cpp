@@ -60,6 +60,7 @@
 #include "menu_misc.hpp"
 #include "menu_save.hpp"
 #include "mglib.hpp"
+#include "monster_control.hpp"
 #include "nowload.hpp"
 #include "options/menu_option.hpp"
 #include "platform/clock.hpp"
@@ -1311,6 +1312,10 @@ int RunGame([[maybe_unused]] int argc, [[maybe_unused]] char **argv) {
         // A town is a place as it begins; a dungeon is one once a floor is (LocationFloor).
         if (mode == GAME_MODE_EDIT) {
             script::LocationTown(MapNo);
+        }
+        // Anything but a dungeon has no floor of monsters: the last floor's handles answer no more (game/monster_control.hpp).
+        if (mode != GAME_MODE_DUNGEON) {
+            MonsterControlCleared();
         }
         if ((mode == GAME_MODE_EDIT || mode == GAME_MODE_DUNGEON) && script::Listens(script::Event::SceneEntered)) {
             script::PostSceneEntered(MapNo, mode == GAME_MODE_DUNGEON ? selectMapNo : -1);
