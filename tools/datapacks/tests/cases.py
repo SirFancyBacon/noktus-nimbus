@@ -205,6 +205,8 @@ CASES = [
     ("enemy_species-missing", "enemy_species", f"{GAME}/enemies/species.json", "species.json", lambda d: d["species"].pop("vanilla:dasher"), "vanilla:dasher is missing: the document lists every species"),
     ("enemy_species-field", "enemy_species", f"{GAME}/enemies/species.json", "species.json", setin(["species", "vanilla:dasher", "exp"], None), "'exp' is required"),
     ("enemy_species_patch-range", "enemy_species_patch", f"{EX}/gameplay/enemies/species.patch.json", "species.patch.json", setin(["species", "vanilla:dasher", "money_chance"], 101), "101 is greater than the maximum of 100"),
+    ("enemy_species_patch-poise", "enemy_species_patch", f"{EX}/gameplay/enemies/species.patch.json", "species.patch.json", setin(["species", "vanilla:master_utan", "poise", "flinch"], "sometimes"), "'sometimes' is not one of"),
+    ("combat_rules-range", "combat_rules", f"{EX}/gameplay/combat/rules.json", "rules.json", setin(["down_seconds"], 0), "0 is less than the minimum of 0.1"),
     ("enemy_species_patch-mimic", "enemy_species_patch", f"{EX}/gameplay/enemies/species.patch.json", "species.patch.json", setin(["species", "vanilla:dasher", "family"], "mimic"), "only the mimics are of the mimic family"),
     ("enemy_species_patch-steal-empty", "enemy_species_patch", f"{EX}/gameplay/enemies/species.patch.json", "species.patch.json", setin(["species", "vanilla:cave_bat", "steal_item"], 0), "0 is not valid here; it should be an ID"),
     ("enemy_species_patch-species", "enemy_species_patch", f"{EX}/gameplay/enemies/species.patch.json", "species.patch.json", lambda d: d["species"].update({"vanilla:dashr": {"exp": 1}}), "vanilla:dashr"),

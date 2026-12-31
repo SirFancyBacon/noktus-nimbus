@@ -2,6 +2,67 @@
   "hooks": [
     {
       "cancellable": false,
+      "id": "vanilla:combat.enemy_poise",
+      "input": {
+        "character": "character",
+        "damage": "number",
+        "max_poise": "number",
+        "move": "move",
+        "poise": "number",
+        "slot": "number",
+        "species": "species",
+        "step": "move_step",
+        "weapon": "item"
+      },
+      "kind": "value",
+      "output": {
+        "damage": "number"
+      },
+      "phase": "simulation",
+      "rules": true,
+      "script": [
+        {
+          "name": "character",
+          "type": "string"
+        },
+        {
+          "name": "weapon",
+          "type": "string"
+        },
+        {
+          "name": "species",
+          "type": "string"
+        },
+        {
+          "name": "slot",
+          "type": "number"
+        },
+        {
+          "name": "move",
+          "type": "string"
+        },
+        {
+          "name": "step",
+          "type": "number"
+        },
+        {
+          "name": "poise",
+          "type": "number"
+        },
+        {
+          "name": "max_poise",
+          "type": "number"
+        },
+        {
+          "name": "damage",
+          "type": "number"
+        }
+      ],
+      "since": "1.0.0",
+      "summary": "The poise damage a hit deals a monster whose species has poise, as it lands and doesn't kill, before it's taken from the meter."
+    },
+    {
+      "cancellable": false,
       "id": "vanilla:combat.monster_damage",
       "input": {
         "character": "character",

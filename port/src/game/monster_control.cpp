@@ -14,11 +14,15 @@
 
 #include "character.hpp"
 #include "collisiondata.hpp"
+#include "btitem.hpp"
 #include "combat/hits.hpp"
+#include "combat/hooks.hpp"
+#include "combat/poise.hpp"
 #include "combat/shapes.hpp"
 #include "combat/trace.hpp"
 #include "dun/gameloop.hpp"
 #include "frame.hpp"
+#include "itemdata.hpp"
 #include "monster_combat.hpp"
 #include "monstorunit.hpp"
 #include "script/bridges.hpp"
@@ -45,6 +49,7 @@ std::array<SavedLockOn, 16>  g_lock_on{};
 std::array<StandingSpan, 16> g_span{};
 std::array<int, 16>          g_landed{}; // the record that last landed on each monster, -1 none
 std::array<int, 16>          g_waited{}; // ticks each held monster's step has waited for its motion to be taken up
+std::array<combat::Outcome, 16> g_outcome{}; // what the hit judged this tick makes each monster do
 
 // The most ticks a step waits for its motion to be taken up (a blend takes about 10).
 constexpr int kMostBlendTicks = 30;
@@ -157,6 +162,18 @@ void EndHeld(CMonstorUnit &unit, int monster, bool give_back, std::string_view h
     }
 }
 
+// Its poise broke: its species' break reaction, in place of its hit handler.
+bool TakeBreak(CMonstorUnit &unit, int monster) {
+    const combat::PoiseSettings *settings = combat::SpeciesPoise(MonsterCombatSpecies(monster));
+    if (settings == nullptr || settings->on_break == combat::Break::None) {
+        return false;
+    }
+    const std::string               model = ModelName(unit, monster);
+    std::optional<combat::Reaction> reaction =
+        combat::KnockReaction(model, combat::MotionKeys(model), settings->on_break == combat::Break::Down, settings, combat::CurrentRules());
+    return reaction && MonsterControlBegin(unit, monster, std::move(*reaction));
+}
+
 } // namespace
 
 void MonsterControlNoteKind(CMonstorUnit &unit, int slot) {
@@ -171,8 +188,10 @@ void MonsterControlStarted(CMonstorUnit &unit, int monster, int species) {
     }
     // A monster that held the place before can't leave its reaction behind.
     combat::MonsterStarted(monster, species, ModelName(unit, monster));
+    combat::ForgetPoise(monster);
     g_lock_on[static_cast<std::size_t>(monster)] = {};
     g_landed[static_cast<std::size_t>(monster)] = -1;
+    g_outcome[static_cast<std::size_t>(monster)] = combat::Outcome::Retail;
 }
 
 void MonsterControlCleared() {
@@ -185,9 +204,11 @@ void MonsterControlCleared() {
         }
     }
     combat::ReleaseAll();
+    combat::ForgetAllPoise();
     g_lock_on.fill({});
     g_landed.fill(-1);
     g_waited.fill(0);
+    g_outcome.fill(combat::Outcome::Retail);
 }
 
 void MonsterControlRemoved(CMonstorUnit &unit, int monster) {
@@ -196,12 +217,16 @@ void MonsterControlRemoved(CMonstorUnit &unit, int monster) {
     }
     EndHeld(unit, monster, false, "removed");
     combat::MonsterGone(monster);
+    combat::ForgetPoise(monster);
     g_lock_on[static_cast<std::size_t>(monster)] = {};
+    g_outcome[static_cast<std::size_t>(monster)] = combat::Outcome::Retail;
 }
 
 void MonsterControlTakeRequest(CMonstorUnit &unit, int monster) {
     if (InRange(monster)) {
         g_landed[static_cast<std::size_t>(monster)] = -1; // a hit noted last tick that ran no hit handler is no hit of this one
+        g_outcome[static_cast<std::size_t>(monster)] = combat::Outcome::Retail;
+        combat::StepPoise(monster, combat::CurrentRules());
     }
     std::optional<combat::Request> request = combat::TakeRequest(monster);
     if (!request) {
@@ -257,19 +282,95 @@ bool MonsterControlHit(CMonstorUnit &unit, int monster) {
         unit.monster[monster].invincible_timer = kHeldHitImmunity;
         return true;
     }
+    const combat::Outcome outcome = std::exchange(g_outcome[static_cast<std::size_t>(monster)], combat::Outcome::Retail);
+    if (outcome == combat::Outcome::Break && TakeBreak(unit, monster)) {
+        return true;
+    }
+    if (outcome == combat::Outcome::Unmoved) {
+        const combat::PoiseSettings *settings = combat::SpeciesPoise(MonsterCombatSpecies(monster));
+        unit.monster[monster].invincible_timer = settings != nullptr ? settings->immunity : kHeldHitImmunity;
+        return true;
+    }
     if (TestingDowns()) {
         const combat::hits::Hit *hit = combat::hits::Find(record);
         if (hit != nullptr && (hit->move == combat::hits::Move::Finisher || hit->move == combat::hits::Move::Charged)) {
-            const std::string                     model = ModelName(unit, monster);
-            const std::vector<combat::MotionKey> &keys = combat::MotionKeys(model);
-            std::optional<combat::Reaction>       reaction = combat::DownReaction(keys, nullptr, 120);
-            if (!reaction) {
-                reaction = combat::StaggerReaction(model, keys);
-            }
+            const std::string             model = ModelName(unit, monster);
+            std::optional<combat::Reaction> reaction = combat::KnockReaction(model, combat::MotionKeys(model), true,
+                                                                             combat::SpeciesPoise(MonsterCombatSpecies(monster)), combat::CurrentRules());
             return reaction && MonsterControlBegin(unit, monster, std::move(*reaction));
         }
     }
     return false;
+}
+
+void MonsterControlNoHandler(CMonstorUnit &unit, int monster) {
+    if (InRange(monster) && std::exchange(g_outcome[static_cast<std::size_t>(monster)], combat::Outcome::Retail) == combat::Outcome::Break) {
+        TakeBreak(unit, monster);
+    }
+}
+
+float MonsterControlDamageScale(int monster) {
+    const combat::Reaction *held = combat::HeldReaction(monster);
+    return held != nullptr ? combat::HeldDamage(held, combat::SpeciesPoise(MonsterCombatSpecies(monster)), combat::CurrentRules()) : 1.0f;
+}
+
+void MonsterControlJudge(CMonstorUnit &unit, int monster, int record) {
+    if (!InRange(monster) || combat::Held(monster)) {
+        return;
+    }
+    const int                    species = MonsterCombatSpecies(monster);
+    const combat::PoiseSettings *settings = combat::SpeciesPoise(species);
+    if (settings == nullptr) {
+        return;
+    }
+    // Dran's hit handler is his fight's mechanics: hit in the air he comes down, hit by Xiao's shot (damage id 10, as CheckDmg has just
+    // noted it) he rushes. Those hits run it whatever his poise says, and take nothing from his meter.
+    if (ModelName(unit, monster) == "c12a") {
+        sceVu0FVECTOR position;
+        unit.chara[monster][0].GetPosition(position);
+        if (position[1] > 1.0f || unit.monster[monster].last_hit_id == 10) {
+            g_outcome[static_cast<std::size_t>(monster)] = combat::Outcome::Retail;
+            return;
+        }
+    }
+    const combat::Rules     &rules = combat::CurrentRules();
+    const combat::hits::Hit *hit = combat::hits::Find(record);
+    const combat::hits::Hit  none;
+    const combat::hits::Hit &landed = hit != nullptr ? *hit : none;
+    // The hit's own poise damage, or the rules' for what isn't an action's.
+    float damage = landed.poise;
+    if (damage <= 0.0f) {
+        damage = landed.move == combat::hits::Move::Thrown ? rules.thrown_poise
+                 : landed.move == combat::hits::Move::Blast ? rules.blast_poise
+                 : landed.move == combat::hits::Move::Trap  ? rules.trap_poise
+                                                            : 0.0f;
+    }
+    const combat::Meter *meter = combat::PoiseMeter(monster);
+    const int            character = landed.attacker == combat::hits::Attacker::Character ? landed.who : -1;
+    const WEAPON_HAVE   *weapon = character >= 0 ? EquippedWeapon(character) : nullptr;
+    if (combat::EnemyPoiseHook().Active()) {
+        damage = combat::RunEnemyPoise({.character = character,
+                                        .weapon = weapon != nullptr ? weapon->item_no : -1,
+                                        .species = species,
+                                        .slot = monster,
+                                        .move = landed.move,
+                                        .step = landed.step,
+                                        .poise = meter != nullptr ? meter->poise : settings->meter,
+                                        .max_poise = settings->meter,
+                                        .damage = damage});
+    }
+    const bool            broke = combat::LandPoise(monster, settings->meter, damage);
+    const combat::Outcome outcome = combat::Judge(*settings, rules, damage, broke);
+    // A monster the hit doesn't move isn't pushed back either.
+    if (outcome == combat::Outcome::Unmoved) {
+        unit.monster[monster].knockback[0] = 0.0f;
+    }
+    g_outcome[static_cast<std::size_t>(monster)] = outcome;
+    if (combat::trace::On()) {
+        const combat::Meter *after = combat::PoiseMeter(monster);
+        combat::trace::Say(std::format("monster {} ({}) poise {:g}/{:g} after {:g}: {}", monster, ModelName(unit, monster), after != nullptr ? after->poise : settings->meter,
+                                       settings->meter, damage, outcome == combat::Outcome::Break ? "broke" : outcome == combat::Outcome::Unmoved ? "unmoved" : "flinch"));
+    }
 }
 
 void MonsterControlKilled(CMonstorUnit &unit, int monster) {
@@ -278,7 +379,9 @@ void MonsterControlKilled(CMonstorUnit &unit, int monster) {
     }
     EndHeld(unit, monster, false, "killed");
     combat::MonsterGone(monster);
+    combat::ForgetPoise(monster);
     g_lock_on[static_cast<std::size_t>(monster)] = {};
+    g_outcome[static_cast<std::size_t>(monster)] = combat::Outcome::Retail;
 }
 
 bool MonsterControlHeld(int monster) {

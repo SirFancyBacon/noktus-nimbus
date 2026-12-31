@@ -35,10 +35,23 @@ int MonsterControlFindHit(CMonstorUnit &unit, int monster, int sphere);
 void MonsterControlLanded(int monster, int record);
 
 /**
- * CheckDmg's hit on monster `monster`: true where control takes it in place of the script's hit handler (a held monster keeps its
- * reaction, with the immunity the handler would have given; DC_COMBAT_TEST=down downs one with a finisher or charged hit).
+ * CheckDmg's hit on monster `monster`: true where control takes it in place of the script's hit handler: a held monster keeps its
+ * reaction, with the immunity the handler would have given; a broken poise downs or staggers it; a hit its poise judged unmoving gives
+ * its species' immunity alone; DC_COMBAT_TEST=down downs one with a finisher or charged hit.
  */
 bool MonsterControlHit(CMonstorUnit &unit, int monster);
+
+/** What the damage of a hit on monster `monster` is multiplied by: more while it's downed or staggered (combat/poise.hpp); 1 otherwise. */
+float MonsterControlDamageScale(int monster);
+
+/**
+ * A hit (record `record`) landed on monster `monster` and it lives (CheckDmg): where its species has poise, the hit's poise damage comes
+ * off its meter (vanilla:combat.enemy_poise), and what it makes the monster do is kept for MonsterControlHit and MonsterControlNoHandler.
+ */
+void MonsterControlJudge(CMonstorUnit &unit, int monster, int record);
+
+/** CheckDmg's hits on monster `monster` ran no hit handler: one that broke its poise downs or staggers it all the same. */
+void MonsterControlNoHandler(CMonstorUnit &unit, int monster);
 
 /** Monster `monster` is killed: its hold ends without going back to its script, its handle answers no more. */
 void MonsterControlKilled(CMonstorUnit &unit, int monster);

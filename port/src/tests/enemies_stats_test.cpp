@@ -10,6 +10,7 @@
 #include <fstream>
 #include <string>
 
+#include "combat/poise.hpp"
 #include "enemies/species.hpp"
 #include "enemies/stats.hpp"
 #include "item/framework.hpp"
@@ -219,6 +220,45 @@ TEST_F(EnemyStats, ARefusedPatchSetsNothingALaterPackConflictsWith) {
     Order(R"("broken", "good")");
     EXPECT_EQ(game::MonstorTable[bat].max_hp, 200);
     EXPECT_FALSE(std::ranges::any_of(mod_report::Entries(), [](const mod_report::Entry &entry) { return entry.kind == mod_report::Kind::Conflict; }));
+}
+
+// A species' poise (combat/poise.hpp): none as compiled; a patch gives it, field by field over what earlier packs gave, null takes it away.
+TEST_F(EnemyStats, APatchGivesASpeciesPoise) {
+    const int bat = enemies::SpeciesEntry("vanilla:cave_bat");
+    EXPECT_EQ(combat::SpeciesPoise(bat), nullptr) << "none as compiled";
+    Pack("first", "enemies/species.patch.json",
+         Patch({{"vanilla:cave_bat", {{"poise", {{"meter", 30}, {"flinch", "heavy"}, {"down", {{"ground", 4}, {"still", 20}, {"upright", 9}}}}}}}}));
+    Pack("second", "enemies/species.patch.json", Patch({{"vanilla:cave_bat", {{"poise", {{"break", "stagger"}, {"immunity", 12}}}}}}));
+    Order(R"("first", "second")");
+    const combat::PoiseSettings *poise = combat::SpeciesPoise(bat);
+    ASSERT_NE(poise, nullptr);
+    EXPECT_FLOAT_EQ(poise->meter, 30.0f);
+    EXPECT_EQ(poise->flinch, combat::Flinch::Heavy);
+    EXPECT_EQ(poise->on_break, combat::Break::Stagger) << "the later pack's field, the earlier's kept";
+    EXPECT_EQ(poise->immunity, 12);
+    ASSERT_TRUE(poise->down);
+    EXPECT_EQ(poise->down->still, 20);
+    EXPECT_TRUE(mod_report::Entries().empty()) << "different fields: no conflict";
+    EXPECT_TRUE(Same(game::MonstorTable[bat], compiled[bat])) << "its stats untouched";
+
+    Pack("second", "enemies/species.patch.json", Patch({{"vanilla:cave_bat", {{"poise", nullptr}}}}));
+    Order(R"("first", "second")");
+    EXPECT_EQ(combat::SpeciesPoise(bat), nullptr) << "null takes it away";
+}
+
+TEST_F(EnemyStats, APoiseThatCantBeUsedIsRefusedWhole) {
+    const int bat = enemies::SpeciesEntry("vanilla:cave_bat");
+    const auto refused = [&](const nlohmann::json &poise) {
+        Pack("bad", "enemies/species.patch.json", Patch({{"vanilla:cave_bat", {{"max_hp", 999}, {"poise", poise}}}}));
+        Order(R"("bad")");
+        return combat::SpeciesPoise(bat) == nullptr && Same(game::MonstorTable[bat], compiled[bat]);
+    };
+    EXPECT_TRUE(refused({{"flinch", "heavy"}})) << "no meter";
+    EXPECT_TRUE(refused({{"meter", 0}}));
+    EXPECT_TRUE(refused({{"meter", 30}, {"flinch", "sometimes"}}));
+    EXPECT_TRUE(refused({{"meter", 30}, {"down", {{"ground", 4}}}})) << "a down lacking its frames";
+    EXPECT_TRUE(refused(nlohmann::json::object()));
+    EXPECT_FALSE(refused({{"meter", 30}}));
 }
 
 } // namespace

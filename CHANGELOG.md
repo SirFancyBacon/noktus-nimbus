@@ -10,6 +10,10 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Added
 
+- Mods: monsters can have poise (gameplay/enemies/species.json's `poise`): a meter that attacks' poise damage empties, which hits make
+  them flinch (every, heavy or none), and a knockdown or stagger as it breaks, downed and staggered monsters taking more damage. The
+  shared numbers are a document of their own (gameplay/combat/rules.json), and `vanilla:combat.enemy_poise` lets rules and scripts change
+  a hit's poise damage. docs/COMBAT_FRAMEWORK.md, "Poise".
 - Mods: scripts can knock a monster down, stagger it, or have it play its own motions by name, then give it back to its script
   (`game.enemies.down`, `stagger`, `play`, `release`, `list`, `get`); a downed monster lies where it fell and can be hit there. Enemy
   events carry a handle for the monster; `game.enemy_downed`, `game.enemy_staggered` and `game.enemy_recovered` tell its state. docs/COMBAT_FRAMEWORK.md.

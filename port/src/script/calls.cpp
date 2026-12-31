@@ -22,6 +22,7 @@
 #include <vector>
 
 #include "combat/control.hpp"
+#include "combat/poise.hpp"
 #include "dialog/framework.hpp"
 #include "dialog/script_choice.hpp"
 #include "dun/gameloop.hpp"
@@ -2294,6 +2295,12 @@ void FillEnemy(lua_State *thread, const combat::Enemy &enemy) {
     if (held != nullptr) {
         SetString(thread, "reaction", held->name);
     }
+    // Its poise, where its species has some (combat/poise.hpp): full until a hit takes from it.
+    if (const combat::PoiseSettings *settings = combat::SpeciesPoise(enemy.species)) {
+        const combat::Meter *meter = combat::PoiseMeter(enemy.slot);
+        SetNumber(thread, "poise", meter != nullptr ? meter->poise : settings->meter);
+        SetNumber(thread, "max_poise", settings->meter);
+    }
 }
 
 // The live monster a request's enemy names, or none (said in message, with code): a handle from an enemy event or enemies.list, its
@@ -2355,12 +2362,9 @@ int EnemiesDown(lua_State *thread) {
     if (enemy == nullptr) {
         return Fail(thread, message, code);
     }
-    // Its own fall and get-up, played whole; a model that can't fall staggers.
-    const std::vector<combat::MotionKey> &keys = combat::MotionKeys(enemy->model);
-    std::optional<combat::Reaction>       reaction = combat::DownReaction(keys, nullptr, 0);
-    if (!reaction) {
-        reaction = combat::StaggerReaction(enemy->model, keys);
-    }
+    // Its own fall and get-up (fitted to the rules' length by its species' marks, where it has them); a model that can't fall staggers.
+    std::optional<combat::Reaction> reaction =
+        combat::KnockReaction(enemy->model, combat::MotionKeys(enemy->model), true, combat::SpeciesPoise(enemy->species), combat::CurrentRules());
     if (!reaction) {
         return Fail(thread, std::format("game.enemies.down: {} has no motion to fall or stagger with", enemies::SpeciesId(enemy->species)), "failed");
     }
@@ -2484,7 +2488,7 @@ int EnemiesRelease(lua_State *thread) {
     return 1;
 }
 
-#define DC_ENEMY "{enemy: number, slot: number, species: string, state: \"standing\" | \"downed\" | \"staggered\", reaction: string?}"
+#define DC_ENEMY "{enemy: number, slot: number, species: string, state: \"standing\" | \"downed\" | \"staggered\", reaction: string?, poise: number?, max_poise: number?}"
 #define DC_ASKED "{enemy: number, state: \"downed\" | \"staggered\", reaction: string, queued: true}"
 
 const std::array kCalls = {

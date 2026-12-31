@@ -468,7 +468,7 @@
       "name": "enemies.list",
       "permission": "game.read",
       "phase": "any",
-      "returns": "{{enemy: number, slot: number, species: string, state: \"standing\" | \"downed\" | \"staggered\", reaction: string?}}",
+      "returns": "{{enemy: number, slot: number, species: string, state: \"standing\" | \"downed\" | \"staggered\", reaction: string?, poise: number?, max_poise: number?}}",
       "summary": "The floor's live monsters, each with its handle, place, species and state, and the reaction holding it.",
       "takes": "()"
     },
@@ -476,7 +476,7 @@
       "name": "enemies.get",
       "permission": "game.read",
       "phase": "any",
-      "returns": "{enemy: number, slot: number, species: string, state: \"standing\" | \"downed\" | \"staggered\", reaction: string?}",
+      "returns": "{enemy: number, slot: number, species: string, state: \"standing\" | \"downed\" | \"staggered\", reaction: string?, poise: number?, max_poise: number?}",
       "summary": "A live monster by its handle (an enemy event's enemy).",
       "takes": "(query: {enemy: number})"
     },

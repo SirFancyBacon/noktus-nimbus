@@ -160,6 +160,7 @@ gave still read (docs/DOCUMENTS.md).
 | `enemy_floors_patch` | `gameplay/enemies/floors.patch.json` | same |
 | `enemy_species` | `gameplay/enemies/species.json` | `enemies::LoadSpeciesStats` (`port/src/enemies/stats.cpp`, docs/ENEMIES.md, "Stats") |
 | `enemy_species_patch` | `gameplay/enemies/species.patch.json` | same |
+| `combat_rules` | `gameplay/combat/rules.json` | `combat::LoadRules` (`port/src/combat/poise.cpp`, docs/COMBAT_FRAMEWORK.md, "Poise") |
 | `qol_features` | `gameplay/qol/features.json` | `qol::Load` (`port/src/qol/features.cpp`) |
 | `fish` | `gameplay/fishing/fish.json` | `fishing::ParseSpecies` (`port/src/fishing/host.cpp`) |
 | `fish_species` | `gameplay/fishing/species/<namespace>.<name>.json` | `fishing::ParseCustomSpecies` |

@@ -122,6 +122,12 @@
     },
     {
       "fileMatch": [
+        "**/gameplay/combat/rules.json"
+      ],
+      "url": "https://raw.githubusercontent.com/SirFancyBacon/noktus-nimbus/main/tools/datapacks/schema/combat_rules.schema.json"
+    },
+    {
+      "fileMatch": [
         "**/gameplay/dungeon/loot.json"
       ],
       "url": "https://raw.githubusercontent.com/SirFancyBacon/noktus-nimbus/main/tools/datapacks/schema/dungeon_loot.schema.json"

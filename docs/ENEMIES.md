@@ -69,6 +69,7 @@ every field of every species (`enemies::LoadSpeciesStats`, `port/src/enemies/sta
 | `element_damage` | percentage of each element's damage it takes, `fire`, `ice`, `thunder`, `wind` and `holy`; at 0 or below it takes none (the Ice Queen's ice, Vulcan's fire, -50) | -1000 to 1000 |
 | `damage_taken` | percentage of each character's damage it takes, `toan`, `xiao`, `goro`, `ruby`, `ungaga` and `osmond` (a body sphere of `combat/monsters.json` may say otherwise) | 0 to 1000 |
 | `knockback` | scale of each hit's knockback on it | 0 to 100 |
+| `poise` | its poise, which no species has as compiled and a full document may leave out: its meter, what a hit and a break make it do (docs/COMBAT_FRAMEWORK.md, "Poise") | an object, or `null` in a patch for none |
 
 A `rare_item` may also be `0`, the game's empty item: retail gives it to the Demon Shaft's cave bat, and it takes
 the drop's place and drops nothing.

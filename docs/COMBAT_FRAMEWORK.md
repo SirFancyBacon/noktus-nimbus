@@ -2,7 +2,7 @@
 
 The combat framework (`port/src/combat/`, `dc::combat`) is what packs build combat changes from, beside the weapon and item frameworks:
 the actions' event tracks (docs/COMBAT_ACTIONS.md), the monsters' spheres, the damage hooks (docs/HOOKS.md), and what this page
-describes: what each hit is, and holding a monster to play a reaction. With no pack, the game plays as retail.
+describes: what each hit is, holding a monster to play a reaction, and enemies' poise. With no pack, the game plays as retail.
 
 ## Hits
 
@@ -90,6 +90,9 @@ hurting only while its motion's frames are in its window, so playing another mot
 - **At its end, the script starts its loop again,** as after its hit handler.
 - **A kill ends it** and runs the death handler as usual, and so does a monster's script taking it off the floor. A stop status pauses
   it with the script. Holds are dropped as the floor's monsters are cleared, and as a place takes a new monster.
+- **More damage while downed or staggered:** any held monster's hits are multiplied by the rules' `down_damage` (1.5) or
+  `stagger_damage` (1.3), a script's down or stagger as well as a broken poise's, or by its species' `damage_bonus` ("Poise", below);
+  a pack that wants none sets them to 1.
 - **States.** A hold puts the monster in a state: **downed**, lying on the ground, or **staggered**. Scripts hear each
   (`game.enemy_downed`, `game.enemy_staggered`) and its end (`game.enemy_recovered`), and `enemies.list` and `enemies.get` tell a
   monster's (`standing`, `downed`, `staggered`).
@@ -124,4 +127,59 @@ one for a monster killed meanwhile is dropped.
 **Trace and trying it.** With `DC_COMBAT_TRACE=1` a hold's start and end are said (`monster 3 (e03a) down`, `... down ends:
 finished`). `DC_COMBAT_TEST=down` downs a monster (or staggers one that can't fall) with each finisher or charged hit, to try control in
 play with no pack.
+
+## Poise
+
+A species can be given poise in its stats (`gameplay/enemies/species.json`'s `poise`, docs/ENEMIES.md "Stats"; a pack patches it,
+field by field): a meter the poise damage of the hits that land empties, and what a hit and a break make the monster do
+(`combat/poise.hpp`). No species has poise as compiled, so with no pack every hit is retail's.
+
+```json
+{ "species": { "vanilla:skeleton_soldier": { "poise": { "meter": 30, "flinch": "every", "break": "down",
+                                                        "down": { "ground": 4, "still": 20, "upright": 9 } } } } }
+```
+
+| Field | Meaning |
+|---|---|
+| `meter` | the meter's size, above 0 and at most 1,000 |
+| `flinch` | which hits run its hit handler: `every` (retail), `heavy` (poise damage of the rules' `heavy_poise` or more), `never` |
+| `break` | what it does as its meter breaks: `down` (a knockdown, a stagger for a model that can't fall), `stagger`, `none` |
+| `immunity` | steps of immunity a hit gives when its handler doesn't run (8 if left out; the handler would have given its own) |
+| `damage_bonus` | what damage is multiplied by while it's downed or staggered, in place of the rules' |
+| `down` | its down's frames, to fit the down to the rules' `down_seconds`: where `damage_2` reaches the `ground` and lies `still`, where `get_up` is `upright`; without them the fall and get-up play whole |
+
+**A hit that lands** on a monster with poise, and doesn't kill it:
+
+1. Its damage is retail's, times the rules' `down_damage` or `stagger_damage` (or the species' `damage_bonus`) while it's downed or
+   staggered.
+2. Its poise damage (the hit's own: docs/COMBAT_ACTIONS.md's `poise` on an attack or a shot, a monster document's; else the rules' for a
+   thrown item, a blast or a trap) goes through `vanilla:combat.enemy_poise` (docs/HOOKS.md), where rules and scripts can change it, and
+   comes off the meter, which starts full. A meter that reaches 0 breaks and refills.
+3. A break downs or staggers the monster as its `break` says, in place of its hit handler (Enemy control, above). Hits that retail lets
+   pass without the handler (Xiao's shots) can break it too.
+4. Otherwise `flinch` decides: a hit that doesn't run the handler still does its damage and red flash, pushes the monster nowhere, and
+   gives `immunity` steps where retail's handler would have run; the monster carries on with what it was doing.
+
+A hit that does no damage (a status item's that didn't take, one aimed at another family) isn't judged.
+
+A downed or staggered monster's meter takes nothing. After a hit the meter waits its size times `regen_pause` seconds, then comes back
+at `regen_rate`. Meters are dropped with the floor's monsters. Dran (`c12a`) keeps one rule in code: his hit handler is his fight's
+mechanics (hit in the air he comes down, hit by Xiao's shot he rushes), so those hits run it whatever his poise says, and take nothing
+from his meter.
+
+**The rules** (`gameplay/combat/rules.json`, kind `combat_rules`) are what every enemy shares; each pack's applies the fields it names
+over the defaults, the lowest priority's first, whole or not at all, two packs setting a field a conflict:
+
+| Field | Default | Meaning |
+|---|---|---|
+| `heavy_poise` | 15 | a heavy hit's poise damage, at least |
+| `regen_pause` | 1/13 | seconds without regen after a hit, per point of the meter's size |
+| `regen_rate` | 13 | poise regained a second, after the pause |
+| `down_damage` | 1.5 | what damage is multiplied by while downed |
+| `stagger_damage` | 1.3 | while staggered |
+| `down_seconds` | 2 | a down's length, where the species' `down` frames let it be fitted |
+| `thrown_poise`, `blast_poise`, `trap_poise` | 0 | the poise damage a thrown item, a bomb's blast and a trap deal |
+
+Scripts read a monster's meter in `enemies.list` and `enemies.get` (`poise`, `max_poise`). With `DC_COMBAT_TRACE=1` each judged hit
+is said: `monster 3 (e03a) poise 8/20 after 12: unmoved` (or `flinch`, `broke`).
 

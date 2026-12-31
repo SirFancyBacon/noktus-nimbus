@@ -178,6 +178,7 @@ event quests.started
 event runtime.started
 event runtime.stopping
 event ui.choice_made
+hook vanilla:combat.enemy_poise
 hook vanilla:combat.monster_damage
 hook vanilla:combat.monster_killed
 hook vanilla:combat.player_damage

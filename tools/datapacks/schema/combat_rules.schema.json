@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/SirFancyBacon/noktus-nimbus/main/tools/datapacks/schema/combat_rules.schema.json",
+  "title": "Noktus combat_rules",
+  "description": "gameplay/combat/rules.json: what every enemy with poise shares (combat::LoadRules); each field left out takes its default. Every pack's applies over the defaults, the lowest priority's first, whole or not at all; two setting a field are a conflict. docs/COMBAT_FRAMEWORK.md.",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "$ref": "#/$defs/schema_version_2"
+    },
+    "kind": {
+      "description": "Must be combat_rules (native_config::Read, ReadEach).",
+      "const": "combat_rules"
+    },
+    "when": {
+      "$ref": "#/$defs/static_when"
+    },
+    "heavy_poise": {
+      "description": "A heavy hit's poise damage, at least: what flinch heavy runs the hit handler for (15).",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1000
+    },
+    "regen_pause": {
+      "description": "Seconds without regen after a hit, per point of the meter's size (1/13).",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 60
+    },
+    "regen_rate": {
+      "description": "Poise regained a second after the pause (13).",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10000
+    },
+    "down_damage": {
+      "description": "What damage is multiplied by while downed (1.5).",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "stagger_damage": {
+      "description": "What damage is multiplied by while staggered (1.3).",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "down_seconds": {
+      "description": "A down's length, where the species' down frames let it be fitted (2).",
+      "type": "number",
+      "minimum": 0.1,
+      "maximum": 60
+    },
+    "thrown_poise": {
+      "description": "Poise damage a thrown item deals (0).",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1000
+    },
+    "blast_poise": {
+      "description": "A bomb's blast's (0).",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1000
+    },
+    "trap_poise": {
+      "description": "A trap's (0).",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1000
+    }
+  },
+  "required": [
+    "schema_version",
+    "kind"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "schema_version_2": {
+      "description": "The kind's schema version, 2 for every kind today (native_config::Kind, port/src/platform/native_config.hpp). A document of an older version is brought up to it as it is read; one of a later version is refused, saying so, and the next document is tried (docs/DOCUMENTS.md, \"Versions\").",
+      "const": 2
+    },
+    "static_when": {
+      "description": "A document's own condition, checked as it's read: which packs are loaded, and all, any and not of that. One not met leaves the document out without a report, so a lower one is used instead (native_config::Holds; docs/DOCUMENTS.md, \"Conditions\").",
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "pack_loaded": {
+          "description": "A pack is loaded, by its manifest's id (else its folder's name).",
+          "type": "string",
+          "minLength": 1
+        },
+        "all": {
+          "description": "Every condition holds.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/static_when"
+          }
+        },
+        "any": {
+          "description": "One condition holds.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/static_when"
+          }
+        },
+        "not": {
+          "$ref": "#/$defs/static_when",
+          "description": "The condition does not hold."
+        }
+      }
+    }
+  }
+}

@@ -26,6 +26,7 @@
 #include "btsysscript.hpp"
 #include "combat/actions.hpp"
 #include "combat/monsters.hpp"
+#include "combat/poise.hpp"
 #include "data/data_read.hpp"
 #include "data/pack_motions.hpp"
 #include "dataread.hpp"
@@ -1102,6 +1103,7 @@ int RunGame([[maybe_unused]] int argc, [[maybe_unused]] char **argv) {
     dc::shop::LoadStock();
     enemies::LoadFloors();
     enemies::LoadSpeciesStats(); // after the items, which its drops name
+    combat::LoadRules();
     world::wind::Load();
     world::grass::Load();
     world::legs::Load();

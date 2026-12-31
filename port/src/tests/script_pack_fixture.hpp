@@ -142,6 +142,8 @@ private:
 inline void FireEveryHookAndEvent(int species, const fishing::Species *fish) {
     combat::MonsterDamage damage{.species = species, .hp = 10, .max_hp = 20, .damage = 4.0f};
     combat::MonsterDamageHook().Run(damage);
+    combat::EnemyPoise poise{.species = species, .slot = 1, .move = combat::hits::Move::Combo, .step = 1, .poise = 30.0f, .max_poise = 30.0f, .damage = 10.0f};
+    combat::EnemyPoiseHook().Run(poise);
     combat::PlayerDamage hurt{.hp = 30, .max_hp = 80, .slot = 1, .species = species, .damage = 5};
     combat::PlayerDamageHook().Run(hurt);
     combat::EnemyDrops drops{.species = species};

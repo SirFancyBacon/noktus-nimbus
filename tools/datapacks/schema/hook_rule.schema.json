@@ -22,6 +22,7 @@
     "hook": {
       "description": "Which value hook (tools/datapacks/hooks.json, darkcloud --dump-hooks); an event, or a hook of a list, takes no rules.",
       "enum": [
+        "vanilla:combat.enemy_poise",
         "vanilla:combat.monster_damage",
         "vanilla:combat.player_damage",
         "vanilla:dialog.talk_line",
@@ -71,6 +72,192 @@
   ],
   "additionalProperties": false,
   "allOf": [
+    {
+      "if": {
+        "properties": {
+          "hook": {
+            "const": "vanilla:combat.enemy_poise"
+          }
+        },
+        "required": [
+          "hook"
+        ]
+      },
+      "then": {
+        "properties": {
+          "if": {
+            "type": "object",
+            "properties": {
+              "character": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "toan",
+                      "xiao",
+                      "goro",
+                      "ruby",
+                      "ungaga",
+                      "osmond",
+                      "item"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "enum": [
+                        "toan",
+                        "xiao",
+                        "goro",
+                        "ruby",
+                        "ungaga",
+                        "osmond",
+                        "item"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "move": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "none",
+                      "combo",
+                      "finisher",
+                      "charged",
+                      "special",
+                      "shot",
+                      "thrown",
+                      "blast",
+                      "trap",
+                      "attack"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "enum": [
+                        "none",
+                        "combo",
+                        "finisher",
+                        "charged",
+                        "special",
+                        "shot",
+                        "thrown",
+                        "blast",
+                        "trap",
+                        "attack"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "species": {
+                "anyOf": [
+                  {
+                    "anyOf": [
+                      {
+                        "$ref": "#/$defs/monster_id"
+                      },
+                      {
+                        "$ref": "#/$defs/tag_ref"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/$defs/monster_id"
+                        },
+                        {
+                          "$ref": "#/$defs/tag_ref"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              "step": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 99
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 99
+                    }
+                  }
+                ]
+              },
+              "weapon": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/item_or_tag"
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "$ref": "#/$defs/item_or_tag"
+                    }
+                  }
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "set": {
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": {
+              "enum": [
+                "damage"
+              ]
+            },
+            "properties": {
+              "damage": {
+                "type": "number"
+              }
+            }
+          },
+          "multiply": {
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": {
+              "enum": [
+                "damage"
+              ]
+            },
+            "additionalProperties": {
+              "type": "number"
+            }
+          },
+          "add": {
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": {
+              "enum": [
+                "damage"
+              ]
+            },
+            "additionalProperties": {
+              "type": "number"
+            }
+          }
+        }
+      }
+    },
     {
       "if": {
         "properties": {

@@ -297,10 +297,11 @@ A patch names only what it changes; everything it doesn't name stays as the docu
 | `weapon_buildup_patch` | the build-up chart (docs/ITEM_FRAMEWORK.md, "Build-up") | a link's `from` and `into` | its needs, or `remove` |
 | `dungeon_loot_patch` | the dungeons' loot (docs/DUNGEON.md, "Loot") | `dungeon` | `chests` and `back_floor_chests` (all lists, or by floor), `clown` and `back_floor_clown` (the halves named, each offer a list), `turned_down` (the items named) |
 | `enemy_floors_patch` | the floor lists (docs/ENEMIES.md) | `dungeon` | `floors` and `back_floors`, by floor number |
-| `enemy_species_patch` | the species' stats (docs/ENEMIES.md, "Stats") | the species' ID | any field; `element_damage` and `damage_taken` by key |
+| `enemy_species_patch` | the species' stats (docs/ENEMIES.md, "Stats") | the species' ID | any field; `element_damage`, `damage_taken` and `poise` by key, `poise` null for none |
 | `shop_patch` | the shops' stock (docs/SHOPS.md) | `shop` (an ID or number) or `keeper` (every list of theirs) | `items`: a list replaces the goods, keeping the packs' additions; `add` is never a conflict; a pack's own new shop |
 
-The other kinds have no patch: a pack replaces their document whole (fishing's tables, Georama's, the dungeon rules
+The combat rules (`combat_rules`, docs/COMBAT_FRAMEWORK.md, "Poise") are each pack's fields over the defaults, as a patch's are. The
+other kinds have no patch: a pack replaces their document whole (fishing's tables, Georama's, the dungeon rules
 and keys, QoL, the wind, the grass, the vegetation), or names what it changes by an ID the way combat's monsters and the legs
 document do (each pack's species replacing an earlier's), or adds documents of its own, one a file (custom items, weapons and attachments, fish species,
 quests).

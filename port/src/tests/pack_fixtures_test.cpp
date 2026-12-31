@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "combat/hooks.hpp"
+#include "combat/poise.hpp"
 #include "dialog/hooks.hpp"
 #include "dungeon/hooks.hpp"
 #include "dungeon/loot.hpp"
@@ -82,6 +83,7 @@ protected:
         shop::LoadStock();
         enemies::LoadFloors();
         enemies::LoadSpeciesStats();
+        combat::LoadRules();
         georama::Load();
         qol::Load();
         sound::LoadPackMusic();
@@ -191,6 +193,20 @@ TEST_F(PacksV1, EveryVersionOneDocumentLoadsWithNothingRefusedOrReported) {
     EXPECT_EQ(bat.steal_item, ITEM_BREAD) << "an item by its ID";
     EXPECT_EQ(bat.attachment_weight[3], 40) << "one element of the five";
     EXPECT_EQ(game::MonstorTable[enemies::SpeciesEntry("vanilla:master_jacket")].rare_item, -1) << "null, no rare item";
+    // Species' poise and the combat rules.
+    ASSERT_NE(combat::SpeciesPoise(enemies::SpeciesEntry("vanilla:dasher")), nullptr);
+    EXPECT_FLOAT_EQ(combat::SpeciesPoise(enemies::SpeciesEntry("vanilla:dasher"))->meter, 15.0f) << "a meter alone";
+    const combat::PoiseSettings *skeleton_poise = combat::SpeciesPoise(enemies::SpeciesEntry("vanilla:skeleton_soldier"));
+    ASSERT_NE(skeleton_poise, nullptr);
+    ASSERT_TRUE(skeleton_poise->down);
+    EXPECT_EQ(skeleton_poise->down->upright, 9);
+    const combat::PoiseSettings *utan = combat::SpeciesPoise(enemies::SpeciesEntry("vanilla:master_utan"));
+    ASSERT_NE(utan, nullptr);
+    EXPECT_EQ(utan->flinch, combat::Flinch::Never);
+    EXPECT_EQ(utan->on_break, combat::Break::Stagger);
+    EXPECT_FLOAT_EQ(*utan->damage_bonus, 1.3f);
+    EXPECT_FLOAT_EQ(combat::CurrentRules().heavy_poise, 20.0f);
+    EXPECT_FLOAT_EQ(combat::CurrentRules().regen_rate, 13.0f) << "left out: its default";
     // Hook rules: one on the damage, one setting a skeleton's drop to bread with half its money, one pinning a floor's seed, one
     // taking large boxes' traps off, one on a shop's prices, one on what snacks heal, one giving the undead's guarded hits chip damage,
     // one on a villager's line.

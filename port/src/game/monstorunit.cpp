@@ -1780,6 +1780,9 @@ MonsterDamageResult CMonstorUnit::CheckDmg() {
                         damage *= 0.01f * static_cast<float>(monster[index].item_damage_rate);
                     }
 
+                    // Downed or staggered, it takes more (game/monster_control.hpp); 1 for a monster not held.
+                    damage *= MonsterControlDamageScale(index);
+
                     if (damage <= 0.0f) {
                         damage = 0;
                     }
@@ -1878,6 +1881,11 @@ MonsterDamageResult CMonstorUnit::CheckDmg() {
                                 combat::MonsterWasKilled(kill);
                             }
                         }
+                    }
+
+                    // A blow it lives through: its poise judged, where its species has poise (game/monster_control.hpp).
+                    if (monster[current_monster].hp > 0 && immune == 0) {
+                        MonsterControlJudge(*this, current_monster, hit);
                     }
 
                     if (immune == 0) {
@@ -2276,6 +2284,8 @@ void CMonstorUnit::Step(int pause) {
 
                 switch (CheckDmg()) {
                     case MonsterDamageResult::None:
+                        // A hit that runs no hit handler (Xiao's shots) can still break its poise.
+                        MonsterControlNoHandler(*this, current_monster);
                         break;
                     case MonsterDamageResult::Hit:
                         // A held monster keeps its reaction, which the hit handler would end.

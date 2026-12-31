@@ -8,6 +8,7 @@
 #include <cmath>
 #include <format>
 #include <fstream>
+#include <initializer_list>
 #include <optional>
 #include <print>
 #include <set>
@@ -16,6 +17,7 @@
 #include <string_view>
 #include <system_error>
 
+#include "combat/poise.hpp"
 #include "enemies/species.hpp"
 #include "item/framework.hpp"
 #include "item/host.hpp"
@@ -46,7 +48,7 @@ constexpr std::array<std::string_view, 5> kElements = {"fire", "ice", "thunder",
 constexpr std::array<std::string_view, 6> kCharacters = {"toan", "xiao", "goro", "ruby", "ungaga", "osmond"};
 
 // A field's name, what it holds, and where.
-constexpr std::array<std::string_view, 15> kFields = {"max_hp",       "defense",       "hardness",        "exp",     "money",
+constexpr std::array<std::string_view, 16> kFields = {"poise", "max_hp",       "defense",       "hardness",        "exp",     "money",
                                                        "money_chance", "steal_item",    "rare_item",       "drops",   "status_chance",
                                                        "item_damage_rate", "family",    "element_damage",  "damage_taken", "knockback"};
 
@@ -161,10 +163,94 @@ void Named(const Json &value, std::string_view where, const std::array<std::stri
     }
 }
 
+using PoiseTable = std::array<std::optional<combat::PoiseSettings>, kSpecies>;
+
+// A species' poise (combat/poise.hpp): null takes it away; an object sets the fields it names over what it had (in a whole document,
+// nothing), the result needing its meter. A patch notes each field it sets, "<species> poise <field>".
+void ApplyPoise(const Json &value, const std::string &where, std::optional<combat::PoiseSettings> &poise, native_config::Changes *changes) {
+    const std::string at = std::format("{}.poise", where);
+    if (value.is_null()) {
+        poise.reset();
+        if (changes != nullptr) {
+            changes->Set(std::format("{} poise", where), value);
+        }
+        return;
+    }
+    if (!value.is_object() || value.empty()) {
+        throw std::runtime_error(std::format("{} must be an object of the species' poise, or null for none", at));
+    }
+    native_config::NoteUnknown(value, {"meter", "flinch", "break", "immunity", "damage_bonus", "down"}, std::format("{}.", at));
+    combat::PoiseSettings settings = poise.value_or(combat::PoiseSettings{});
+    const auto            noted = [&](const char *name) {
+        if (changes != nullptr) {
+            changes->Set(std::format("{} poise {}", where, name), value[name]);
+        }
+    };
+    const auto number = [&](const char *name, double least, double most, bool above) {
+        const Json  &field = value[name];
+        const double got = field.is_number() ? field.get<double>() : std::nan("");
+        if (!std::isfinite(got) || got > most || (above ? got <= least : got < least)) {
+            throw std::runtime_error(std::format("{}.{} must be a number {} {} and at most {}", at, name, above ? "above" : "from", least, most));
+        }
+        return static_cast<float>(got);
+    };
+    const auto word = [&](const char *name, std::initializer_list<std::string_view> words) {
+        const Json &field = value[name];
+        const auto  found = field.is_string() ? std::ranges::find(words, field.get<std::string>()) : words.end();
+        if (found == words.end()) {
+            throw std::runtime_error(std::format("{}.{} must be one of its words", at, name));
+        }
+        return static_cast<int>(found - words.begin());
+    };
+    if (value.contains("meter")) {
+        settings.meter = number("meter", 0.0, 1000.0, true);
+        noted("meter");
+    }
+    if (value.contains("flinch")) {
+        settings.flinch = static_cast<combat::Flinch>(word("flinch", {"every", "heavy", "never"}));
+        noted("flinch");
+    }
+    if (value.contains("break")) {
+        settings.on_break = static_cast<combat::Break>(word("break", {"down", "stagger", "none"}));
+        noted("break");
+    }
+    if (value.contains("immunity")) {
+        settings.immunity = Whole(value["immunity"], std::format("{}.immunity", at), 0, 600);
+        noted("immunity");
+    }
+    if (value.contains("damage_bonus")) {
+        settings.damage_bonus = value["damage_bonus"].is_null() ? std::nullopt : std::optional(number("damage_bonus", 0.0, 100.0, false));
+        noted("damage_bonus");
+    }
+    if (value.contains("down")) {
+        const Json &down = value["down"];
+        if (down.is_null()) {
+            settings.down.reset();
+        } else {
+            if (!down.is_object()) {
+                throw std::runtime_error(std::format("{}.down must be its down's frames, ground, still and upright, or null", at));
+            }
+            native_config::NoteUnknown(down, {"ground", "still", "upright"}, std::format("{}.down.", at));
+            const auto frame = [&](const char *name) {
+                if (!down.contains(name)) {
+                    throw std::runtime_error(std::format("{}.down lacks {}", at, name));
+                }
+                return Whole(down[name], std::format("{}.down.{}", at, name), 0, 100000);
+            };
+            settings.down = combat::DownMarks{.ground = frame("ground"), .still = frame("still"), .upright = frame("upright")};
+        }
+        noted("down");
+    }
+    if (!(settings.meter > 0.0f)) {
+        throw std::runtime_error(std::format("{} needs its meter", at));
+    }
+    poise = settings;
+}
+
 // One species' stats: every field where whole (a full document's), those it gives where patched; a patch says which it set.
 // A mimic's family is what hides it in a chest as it spawns (SetupViewMonstor), so the mimics keep theirs and no other species takes it.
-void Apply(const Json &row, std::string_view id, game::MONSTOR_MODEL &model, const game::MONSTOR_MODEL &compiled, bool whole,
-           native_config::Changes *changes) {
+void Apply(const Json &row, std::string_view id, game::MONSTOR_MODEL &model, const game::MONSTOR_MODEL &compiled,
+           std::optional<combat::PoiseSettings> &poise, bool whole, native_config::Changes *changes) {
     const std::string where(id);
     if (!row.is_object() || row.empty()) {
         throw std::runtime_error(std::format("{} must be an object of its stats", where));
@@ -181,6 +267,10 @@ void Apply(const Json &row, std::string_view id, game::MONSTOR_MODEL &model, con
             throw std::runtime_error(std::format("{} lacks {}", where, name));
         }
     };
+    // Its poise, which no species has as compiled: in a whole document too, only where it gives one.
+    if (const auto found = row.find("poise"); found != row.end()) {
+        ApplyPoise(*found, where, poise, changes);
+    }
     field("max_hp", [&](const Json &v, const std::string &at) { model.max_hp = Whole(v, at, 1, 9999999); });
     field("defense", [&](const Json &v, const std::string &at) { model.defense = static_cast<s16>(Whole(v, at, 0, 32767)); });
     field("hardness", [&](const Json &v, const std::string &at) { model.hardness = static_cast<s16>(Whole(v, at, 0, 32767)); });
@@ -245,12 +335,15 @@ int Entry(std::string_view id) {
 void LoadSpeciesStats() {
     const Table compiled = Compiled();
     Table       table = compiled;
+    PoiseTable  poise{};
     native_config::Read(kPath, kKind, [&](const Json &document) {
         Table         parsed = compiled;
+        PoiseTable    parsed_poise{};
         std::set<int> named;
         for (const auto &[id, row] : Species(document).items()) {
             const int entry = Entry(id);
-            Apply(row, id, parsed[static_cast<std::size_t>(entry)], compiled[static_cast<std::size_t>(entry)], true, nullptr);
+            Apply(row, id, parsed[static_cast<std::size_t>(entry)], compiled[static_cast<std::size_t>(entry)], parsed_poise[static_cast<std::size_t>(entry)],
+                  true, nullptr);
             named.insert(entry);
         }
         for (int entry = 0; entry < kSpecies; entry++) {
@@ -259,19 +352,26 @@ void LoadSpeciesStats() {
             }
         }
         table = parsed;
+        poise = parsed_poise;
     });
     // Every pack's patch over that, the lowest priority's first; one is applied whole or not at all.
     native_config::Changes changes;
     native_config::ReadEach(kPatchPath, kPatchKind, [&](const Json &document) {
-        Table patched = table;
+        Table      patched = table;
+        PoiseTable patched_poise = poise;
         for (const auto &[id, row] : Species(document).items()) {
             const auto entry = static_cast<std::size_t>(Entry(id));
-            Apply(row, id, patched[entry], compiled[entry], false, &changes);
+            Apply(row, id, patched[entry], compiled[entry], patched_poise[entry], false, &changes);
         }
         table = patched;
+        poise = patched_poise;
         changes.Commit();
     });
     std::copy(table.begin(), table.end(), std::begin(game::MonstorTable));
+    combat::ClearSpeciesPoise();
+    for (int entry = 0; entry < kSpecies; entry++) {
+        combat::SetSpeciesPoise(entry, poise[static_cast<std::size_t>(entry)]);
+    }
 }
 
 bool ExportSpeciesStats(const std::filesystem::path &directory) {

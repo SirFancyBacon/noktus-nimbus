@@ -40,6 +40,7 @@ end
 -- the checks a change does.
 local hooks: {[string]: {string}} = {
     ["vanilla:combat.monster_damage"] = {"damage"},
+    ["vanilla:combat.enemy_poise"] = {"damage"},
     ["vanilla:combat.monster_killed"] = {"hp"},
     ["vanilla:combat.player_damage"] = {"damage"},
     ["vanilla:dialog.talk"] = {},

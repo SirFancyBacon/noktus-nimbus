@@ -2,8 +2,46 @@
   "schema_version": 2,
   "kind": "enemy_species_patch",
   "species": {
-    "vanilla:dasher": { "max_hp": 120, "defense": 6, "exp": 8 },
-    "vanilla:cave_bat": { "steal_item": "vanilla:bread", "element_damage": { "wind": 40 } },
-    "vanilla:master_jacket": { "rare_item": null, "damage_taken": { "toan": 50 } }
+    "vanilla:dasher": {
+      "max_hp": 120,
+      "defense": 6,
+      "exp": 8,
+      "poise": {
+        "meter": 15
+      }
+    },
+    "vanilla:cave_bat": {
+      "steal_item": "vanilla:bread",
+      "element_damage": {
+        "wind": 40
+      }
+    },
+    "vanilla:master_jacket": {
+      "rare_item": null,
+      "damage_taken": {
+        "toan": 50
+      }
+    },
+    "vanilla:skeleton_soldier": {
+      "poise": {
+        "meter": 30,
+        "flinch": "every",
+        "break": "down",
+        "down": {
+          "ground": 4,
+          "still": 20,
+          "upright": 9
+        }
+      }
+    },
+    "vanilla:master_utan": {
+      "poise": {
+        "meter": 150,
+        "flinch": "never",
+        "break": "stagger",
+        "immunity": 60,
+        "damage_bonus": 1.3
+      }
+    }
   }
 }

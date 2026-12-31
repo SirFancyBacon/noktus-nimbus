@@ -35,6 +35,27 @@ hooks::Point<MonsterDamage> &MonsterDamageHook();
 float RunMonsterDamage(MonsterDamage hit, int &immune);
 
 /**
+ * vanilla:combat.enemy_poise: the poise damage a hit deals a monster whose species has poise (combat/poise.hpp), as it lands and doesn't
+ * kill: its own (combat/hits.hpp) or the rules' for a thrown item, a blast or a trap. Handlers change it, 0 to 1,000.
+ */
+struct EnemyPoise {
+    int        character = -1;              /**< Who hit: 0 Toan to 5 Osmond; -1 an item (a bomb, a gem, a trap). */
+    int        weapon = -1;                 /**< The character's weapon's item number; -1 none. */
+    int        species = -1;                /**< The monster's species table entry. */
+    int        slot = -1;                   /**< Its place on the floor. */
+    hits::Move move = hits::Move::Unknown;  /**< The move that made the hit. */
+    int        step = 0;                    /**< Its combo step or charge level, or 0. */
+    float      poise = 0.0f;                /**< The monster's poise before the hit. */
+    float      max_poise = 0.0f;            /**< Its meter's size. */
+    float      damage = 0.0f;               /**< The poise damage: what handlers change. */
+};
+
+hooks::Point<EnemyPoise> &EnemyPoiseHook();
+
+/** Runs the handlers on a hit's poise damage and checks what they leave: 0 to 1,000 (a number that isn't one leaves it as it was). */
+float RunEnemyPoise(EnemyPoise hit);
+
+/**
  * vanilla:combat.monster_killed: a monster's HP has come to 0, by a hit (CMonstorUnit::CheckDmg) or its poison, before the game
  * counts the kill and runs its death program. Before handlers may cancel it: the monster lives on with hp (at least 1). After
  * handlers hear the kill once the game has counted it, before its rewards (they come as its death program ends).

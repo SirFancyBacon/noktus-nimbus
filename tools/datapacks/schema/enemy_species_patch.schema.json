@@ -694,6 +694,97 @@
           "type": "number",
           "minimum": 0,
           "maximum": 100
+        },
+        "poise": {
+          "anyOf": [
+            {
+              "description": "Its poise (combat/poise.hpp, docs/COMBAT_FRAMEWORK.md \"Poise\"), which no species has as compiled: a meter its hits' poise damage empties, and what a hit and a break make it do. A patch sets the fields it names over what earlier packs gave; the result needs its meter.",
+              "type": "object",
+              "properties": {
+                "meter": {
+                  "description": "The meter's size.",
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 1000
+                },
+                "flinch": {
+                  "description": "Which hits run its hit handler: every (retail), heavy (poise damage of the rules' heavy_poise or more), never.",
+                  "enum": [
+                    "every",
+                    "heavy",
+                    "never"
+                  ]
+                },
+                "break": {
+                  "description": "What it does as its meter breaks: down (a knockdown, a stagger for a model that can't fall; the default), stagger, none (judged as its flinch says).",
+                  "enum": [
+                    "down",
+                    "stagger",
+                    "none"
+                  ]
+                },
+                "immunity": {
+                  "description": "Steps of immunity a hit gives when its handler doesn't run (8 if left out).",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 600
+                },
+                "damage_bonus": {
+                  "description": "Damage taken while downed or staggered, in place of the rules'; null for the rules'.",
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 100
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "down": {
+                  "description": "Its down's frames, to fit it to the rules' down_seconds: where damage_2 reaches the ground and lies still, where get_up is upright; null for none (played whole).",
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "ground": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 100000
+                        },
+                        "still": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 100000
+                        },
+                        "upright": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 100000
+                        }
+                      },
+                      "required": [
+                        "ground",
+                        "still",
+                        "upright"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": false,
+              "minProperties": 1
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Its poise (combat/poise.hpp, docs/COMBAT_FRAMEWORK.md \"Poise\"), which no species has as compiled: a meter its hits' poise damage empties, and what a hit and a break make it do. A patch sets the fields it names over what earlier packs gave; the result needs its meter. null takes it away."
         }
       },
       "additionalProperties": false,

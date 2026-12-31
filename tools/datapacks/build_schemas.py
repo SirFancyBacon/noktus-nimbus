@@ -1100,6 +1100,25 @@ _ELEMENTS = ["fire", "ice", "thunder", "wind", "holy"]
 _CHARACTERS = ["toan", "xiao", "goro", "ruby", "ungaga", "osmond"]
 
 
+_POISE = {
+    "description": "Its poise (combat/poise.hpp, docs/COMBAT_FRAMEWORK.md \"Poise\"), which no species has as compiled: a meter its hits' poise damage empties, "
+                   "and what a hit and a break make it do. A patch sets the fields it names over what earlier packs gave; the result needs its meter.",
+    "type": "object",
+    "properties": {
+        "meter": {"description": "The meter's size.", "type": "number", "exclusiveMinimum": 0, "maximum": 1000},
+        "flinch": {"description": "Which hits run its hit handler: every (retail), heavy (poise damage of the rules' heavy_poise or more), never.", "enum": ["every", "heavy", "never"]},
+        "break": {"description": "What it does as its meter breaks: down (a knockdown, a stagger for a model that can't fall; the default), stagger, none (judged as its flinch says).", "enum": ["down", "stagger", "none"]},
+        "immunity": {"description": "Steps of immunity a hit gives when its handler doesn't run (8 if left out).", "type": "integer", "minimum": 0, "maximum": 600},
+        "damage_bonus": {"description": "Damage taken while downed or staggered, in place of the rules'; null for the rules'.", "anyOf": [{"type": "number", "minimum": 0, "maximum": 100}, {"type": "null"}]},
+        "down": {"description": "Its down's frames, to fit it to the rules' down_seconds: where damage_2 reaches the ground and lies still, where get_up is upright; null for none (played whole).",
+                 "anyOf": [{"type": "object", "properties": {k: {"type": "integer", "minimum": 0, "maximum": 100000} for k in ("ground", "still", "upright")},
+                            "required": ["ground", "still", "upright"], "additionalProperties": False}, {"type": "null"}]},
+    },
+    "additionalProperties": False,
+    "minProperties": 1,
+}
+
+
 def _stats(whole):
     named = lambda description, names, least, most: {"description": description, "type": "object",
                                                      "properties": {name: {"type": "integer", "minimum": least, "maximum": most} for name in names},
@@ -1122,7 +1141,9 @@ def _stats(whole):
         "damage_taken": named("Percentage of each character's damage it takes (a body sphere of combat/monsters.json may say otherwise).", _CHARACTERS, 0, 1000),
         "knockback": {"description": "Scale of each hit's knockback on it.", "type": "number", "minimum": 0, "maximum": 100},
     }
-    return {"type": "object", "properties": fields, "additionalProperties": False, **({"required": list(fields)} if whole else {"minProperties": 1})}
+    required = list(fields)
+    fields["poise"] = {**_POISE, "required": ["meter"]} if whole else {"anyOf": [_POISE, {"type": "null"}], "description": _POISE["description"] + " null takes it away."}
+    return {"type": "object", "properties": fields, "additionalProperties": False, **({"required": required} if whole else {"minProperties": 1})}
 
 
 STAT_DEFS = {**ENEMY_DEFS, "species_stats": _stats(True), "species_stats_patch": _stats(False),
@@ -1131,6 +1152,21 @@ add(gameplay("enemy_species", "Noktus enemy_species", "gameplay/enemies/species.
              {"species": {"type": "object", "propertyNames": {"$ref": "#/$defs/species_id"}, "additionalProperties": {"$ref": "#/$defs/species_stats"}}}, ["species"], STAT_DEFS))
 add(gameplay("enemy_species_patch", "Noktus enemy_species_patch", "gameplay/enemies/species.patch.json: changes some species' stats, the fields named. Each pack's patch applies over species.json, the lowest priority's first, whole or not at all (enemies::LoadSpeciesStats); setting a stat another pack set is said, a conflict in the mod report. docs/ENEMIES.md.",
              {"species": {"type": "object", "propertyNames": {"$ref": "#/$defs/species_id"}, "additionalProperties": {"$ref": "#/$defs/species_stats_patch"}}}, ["species"], STAT_DEFS))
+
+# ---- combat rules (port/src/combat/poise.cpp, docs/COMBAT_FRAMEWORK.md "Poise") ----
+
+_rule = lambda description, least, most: {"description": description, "type": "number", "minimum": least, "maximum": most}
+add(gameplay("combat_rules", "Noktus combat_rules", "gameplay/combat/rules.json: what every enemy with poise shares (combat::LoadRules); each field left out takes its default. "
+             "Every pack's applies over the defaults, the lowest priority's first, whole or not at all; two setting a field are a conflict. docs/COMBAT_FRAMEWORK.md.",
+             {"heavy_poise": _rule("A heavy hit's poise damage, at least: what flinch heavy runs the hit handler for (15).", 0, 1000),
+              "regen_pause": _rule("Seconds without regen after a hit, per point of the meter's size (1/13).", 0, 60),
+              "regen_rate": _rule("Poise regained a second after the pause (13).", 0, 10000),
+              "down_damage": _rule("What damage is multiplied by while downed (1.5).", 0, 100),
+              "stagger_damage": _rule("What damage is multiplied by while staggered (1.3).", 0, 100),
+              "down_seconds": _rule("A down's length, where the species' down frames let it be fitted (2).", 0.1, 60),
+              "thrown_poise": _rule("Poise damage a thrown item deals (0).", 0, 1000),
+              "blast_poise": _rule("A bomb's blast's (0).", 0, 1000),
+              "trap_poise": _rule("A trap's (0).", 0, 1000)}, []))
 
 # ---- fishing (port/src/fishing/host.cpp, stages.cpp) ----
 
@@ -2462,6 +2498,7 @@ FILE_MATCH = {
     "dungeon_rules": [f"{G}dungeon/rules.json"],
     "combat_actions": [f"{G}combat/actions.json"],
     "combat_monsters": [f"{G}combat/monsters.json"],
+    "combat_rules": [f"{G}combat/rules.json"],
     "dungeon_loot": [f"{G}dungeon/loot.json"],
     "dungeon_loot_patch": [f"{G}dungeon/loot.patch.json"],
     "shop_stock": [f"{G}shops/stock.json"],

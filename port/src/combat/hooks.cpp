@@ -139,6 +139,55 @@ std::vector<hooks::FieldAccess<MonsterDamage>> MonsterDamageFields() {
 
 hooks::Point<MonsterDamage> g_monster_damage(MonsterDamageDeclared(), MonsterDamageFields());
 
+hooks::Declaration EnemyPoiseDeclared() {
+    return {
+        .id = "vanilla:combat.enemy_poise",
+        .kind = hooks::Kind::Value,
+        .input = {{.name = "character", .type = "character"},
+                  {.name = "weapon", .type = "item"},
+                  {.name = "species", .type = "species"},
+                  {.name = "slot", .type = "number"},
+                  {.name = "move", .type = "move"},
+                  {.name = "step", .type = "move_step"},
+                  {.name = "poise", .type = "number"},
+                  {.name = "max_poise", .type = "number"},
+                  {.name = "damage", .type = "number"}},
+        .output = {{.name = "damage", .type = "number"}},
+        .summary = "The poise damage a hit deals a monster whose species has poise, as it lands and doesn't kill, before it's taken from the "
+                   "meter.",
+    };
+}
+
+// The most poise damage one hit deals.
+constexpr double kMostPoiseDamage = 1000.0;
+
+std::vector<hooks::FieldAccess<EnemyPoise>> EnemyPoiseFields() {
+    hooks::FieldAccess<EnemyPoise> damage{
+        .field = {.name = "damage", .type = "number"}
+    };
+    damage.number = [](const EnemyPoise &hit) { return static_cast<double>(hit.damage); };
+    damage.set = [](EnemyPoise &hit, double value) { hit.damage = static_cast<float>(std::clamp(value, 0.0, kMostPoiseDamage)); };
+    hooks::FieldAccess<EnemyPoise> poise{
+        .field = {.name = "poise", .type = "number"}
+    };
+    poise.number = [](const EnemyPoise &hit) { return static_cast<double>(hit.poise); };
+    hooks::FieldAccess<EnemyPoise> max_poise{
+        .field = {.name = "max_poise", .type = "number"}
+    };
+    max_poise.number = [](const EnemyPoise &hit) { return static_cast<double>(hit.max_poise); };
+    return {CharacterField(&EnemyPoise::character),
+            WeaponField(&EnemyPoise::weapon),
+            SpeciesField(&EnemyPoise::species),
+            hooks::NumberField("slot", &EnemyPoise::slot),
+            MoveField(&EnemyPoise::move),
+            hooks::WholeNumberField("step", "move_step", &EnemyPoise::step, 0, 99),
+            std::move(poise),
+            std::move(max_poise),
+            std::move(damage)};
+}
+
+hooks::Point<EnemyPoise> g_enemy_poise(EnemyPoiseDeclared(), EnemyPoiseFields());
+
 hooks::Declaration MonsterKilledDeclared() {
     return {
         .id = "vanilla:combat.monster_killed",
@@ -382,6 +431,16 @@ hooks::Point<PlayerDamage> g_player_damage(PlayerDamageDeclared(), PlayerDamageF
 
 hooks::Point<MonsterDamage> &MonsterDamageHook() {
     return g_monster_damage;
+}
+
+hooks::Point<EnemyPoise> &EnemyPoiseHook() {
+    return g_enemy_poise;
+}
+
+float RunEnemyPoise(EnemyPoise hit) {
+    const float before = hit.damage;
+    g_enemy_poise.Run(hit);
+    return std::isfinite(hit.damage) ? std::clamp(hit.damage, 0.0f, static_cast<float>(kMostPoiseDamage)) : before;
 }
 
 float RunMonsterDamage(MonsterDamage hit, int &immune) {
