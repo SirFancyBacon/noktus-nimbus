@@ -169,6 +169,22 @@
       "takes": "(request: {hp: number?, water: number?, character: string?})"
     },
     {
+      "name": "player.stamina_get",
+      "permission": "game.read",
+      "phase": "any",
+      "returns": "{stamina: number, max_stamina: number}",
+      "summary": "The action gauge, the active character's stamina, in a dungeon.",
+      "takes": "()"
+    },
+    {
+      "name": "player.stamina_set",
+      "permission": "game.write",
+      "phase": "any",
+      "returns": "{previous: number, stamina: number, max_stamina: number}",
+      "summary": "Sets the action gauge (stamina, 0 to 100) or adds to it (add; less with a negative number), in a dungeon.",
+      "takes": "(request: {stamina: number?, add: number?})"
+    },
+    {
       "name": "world.get",
       "permission": "game.read",
       "phase": "play",

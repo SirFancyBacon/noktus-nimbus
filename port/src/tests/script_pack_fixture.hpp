@@ -84,6 +84,7 @@ public:
         game.bag_room = 10;
         game.lives[0] = {.hp = 40, .max_hp = 80, .water = 20.0, .max_water = 30.0};
         game.lives[1] = {.hp = 30, .max_hp = 60, .water = 20.0, .max_water = 30.0};
+        game.stamina = 50.0;
         quest::SetGame(&game);
         // A live monster on the floor, in place 1, whose model has a fall, a get-up and a hit reaction (combat/control.hpp).
         combat::UseMotionKeys("e17a", {{.name = "idle", .start = 0, .end = 30}, {.name = "damage_1", .start = 30, .end = 40},
@@ -144,6 +145,10 @@ inline void FireEveryHookAndEvent(int species, const fishing::Species *fish) {
     combat::MonsterDamageHook().Run(damage);
     combat::EnemyPoise poise{.species = species, .slot = 1, .move = combat::hits::Move::Combo, .step = 1, .poise = 30.0f, .max_poise = 30.0f, .damage = 10.0f};
     combat::EnemyPoiseHook().Run(poise);
+    combat::StaminaCost stamina{.character = 0, .action = 37, .move = combat::hits::Move::Combo, .step = 2, .gauge = 60.0f, .cost = true, .amount = 25.0f};
+    combat::StaminaCostHook().Run(stamina);
+    combat::StaminaRegen regen{.character = 0, .speed = 30, .gauge = 60.0f, .gain = 1.0f};
+    combat::StaminaRegenHook().Run(regen);
     combat::PlayerDamage hurt{.hp = 30, .max_hp = 80, .slot = 1, .species = species, .damage = 5};
     combat::PlayerDamageHook().Run(hurt);
     combat::EnemyDrops drops{.species = species};

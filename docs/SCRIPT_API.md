@@ -39,6 +39,8 @@ An editor with luau-lsp checks scripts against the same declarations: tools/data
 | `characters.get` | `(request: {id: string})` | `{id: string, kind: "playable", character_id: number, in_party: boolean?, active: boolean?, hp: number?, max_hp: number?, water: number?, max_water: number?, ailments: {("freeze" \| "stamina" \| "poison" \| "curse" \| "goo")}?}` | `any` | A playable character by ID; with a save being played, whether they've joined, their life, water and ailments. |
 | `player.heal` | `(request: {amount: number, character: string?})` | `{character: string, character_id: number, hp: number, max_hp: number, water: number, max_water: number, healed: number}` | `free` | Heals a character who isn't knocked out by 1 to 32,767, up to their most. |
 | `player.set` | `(request: {hp: number?, water: number?, character: string?})` | `{character: string, character_id: number, hp: number, max_hp: number, water: number, max_water: number, previous_hp: number, previous_water: number, changed: boolean}` | `free` | Sets one of a character's life (1 to its most) or water (0 to its most), at once. |
+| `player.stamina_get` | `()` | `{stamina: number, max_stamina: number}` | `any` | The action gauge, the active character's stamina, in a dungeon. |
+| `player.stamina_set` | `(request: {stamina: number?, add: number?})` | `{previous: number, stamina: number, max_stamina: number}` | `any` | Sets the action gauge (stamina, 0 to 100) or adds to it (add; less with a negative number), in a dungeon. |
 | `world.get` | `()` | `{context: "town" \| "dungeon", dungeon: string?, floor: number?}` | `play` | Where the player is: a town, or a dungeon (by its ID) and floor. |
 | `world.story_flag_get` | `(query: {id: number})` | `{id: number, value: boolean}` | `play` | One of the save's story flags, 0 to 8,191, as the towns' scripts read it. |
 | `world.story_flag_set` | `(request: {id: number, value: boolean})` | `{id: number, previous: boolean, value: boolean, changed: boolean}` | `free` | Sets or clears a story flag: only one whose meaning is known. |
@@ -242,6 +244,8 @@ Its decide_ handlers take part in the game's decisions about that thing as a `ga
 | `vanilla:item.pickup` | event | yes | `{source: string, item: string, count: number, dungeon: string, floor: number, side: string, size: string, character: string, roll: number, volume: number, cancelled: boolean}` | `item`, `cancelled` |
 | `vanilla:item.use` | event | yes | `{item: string, source: string, action: string, character: string, target: string, weapon: string, place: string, cancelled: boolean}` | `cancelled` |
 | `vanilla:item.use_amount` | value | yes | `{item: string, source: string, effect: string, character: string, now: number, most: number, roll: number, amount: number}` | `amount` |
+| `vanilla:player.stamina_cost` | value | yes | `{character: string, weapon: string, action: number, move: string, step: number, gauge: number, kind: string, amount: number}` | `amount` |
+| `vanilla:player.stamina_regen` | value | yes | `{character: string, weapon: string, speed: number, gauge: number, guard: string, gain: number}` | `gain` |
 | `vanilla:player.thirst_drain` | value | yes | `{character: string, dungeon: string, floor: number, limit: string, weapon: string, drain: number}` | `drain` |
 | `vanilla:shop.price` | value | yes | `{shop: string, shop_no: number, keeper: string, item: string, side: string, price: number}` | `price` |
 | `vanilla:shop.stock` | value | yes | `{shop: string, shop_no: number, keeper: string, goods: {{item: string, price: number}}}` | `goods` |

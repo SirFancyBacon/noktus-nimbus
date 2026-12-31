@@ -93,6 +93,8 @@ export type GeoramaPlaceFields = {town: string, part: number, x: number, z: numb
 export type ItemPickupFields = {source: string, item: string, count: number, dungeon: string, floor: number, side: string, size: string, character: string, roll: number, volume: number, cancelled: boolean}
 export type ItemUseFields = {item: string, source: string, action: string, character: string, target: string, weapon: string, place: string, cancelled: boolean}
 export type ItemUseAmountFields = {item: string, source: string, effect: string, character: string, now: number, most: number, roll: number, amount: number}
+export type PlayerStaminaCostFields = {character: string, weapon: string, action: number, move: string, step: number, gauge: number, kind: string, amount: number}
+export type PlayerStaminaRegenFields = {character: string, weapon: string, speed: number, gauge: number, guard: string, gain: number}
 export type PlayerThirstDrainFields = {character: string, dungeon: string, floor: number, limit: string, weapon: string, drain: number}
 export type ShopPriceFields = {shop: string, shop_no: number, keeper: string, item: string, side: string, price: number}
 export type ShopStockFields = {shop: string, shop_no: number, keeper: string, goods: {{item: string, price: number}}}
@@ -147,6 +149,8 @@ declare game: {
         thirst_set: (request: {water: number?, restore: number?, character: string?}) -> ({character: string, character_id: number, previous_water: number, water: number, max_water: number, drained_out: boolean, dried_out: boolean, changed: boolean}?, string?, ErrorCode?),
         heal: (request: {amount: number, character: string?}) -> ({character: string, character_id: number, hp: number, max_hp: number, water: number, max_water: number, healed: number}?, string?, ErrorCode?),
         set: (request: {hp: number?, water: number?, character: string?}) -> ({character: string, character_id: number, hp: number, max_hp: number, water: number, max_water: number, previous_hp: number, previous_water: number, changed: boolean}?, string?, ErrorCode?),
+        stamina_get: () -> ({stamina: number, max_stamina: number}?, string?, ErrorCode?),
+        stamina_set: (request: {stamina: number?, add: number?}) -> ({previous: number, stamina: number, max_stamina: number}?, string?, ErrorCode?),
     },
     characters: {
         get: (request: {id: string}) -> ({id: string, kind: "playable", character_id: number, in_party: boolean?, active: boolean?, hp: number?, max_hp: number?, water: number?, max_water: number?, ailments: {("freeze" | "stamina" | "poison" | "curse" | "goo")}?}?, string?, ErrorCode?),

@@ -2,7 +2,7 @@
 
 The combat framework (`port/src/combat/`, `dc::combat`) is what packs build combat changes from, beside the weapon and item frameworks:
 the actions' event tracks (docs/COMBAT_ACTIONS.md), the monsters' spheres, the damage hooks (docs/HOOKS.md), and what this page
-describes: what each hit is, holding a monster to play a reaction, and enemies' poise. With no pack, the game plays as retail.
+describes: what each hit is, holding a monster to play a reaction, enemies' poise, and the player's stamina. With no pack, the game plays as retail.
 
 ## Hits
 
@@ -182,4 +182,37 @@ over the defaults, the lowest priority's first, whole or not at all, two packs s
 
 Scripts read a monster's meter in `enemies.list` and `enemies.get` (`poise`, `max_poise`). With `DC_COMBAT_TRACE=1` each judged hit
 is said: `monster 3 (e03a) poise 8/20 after 12: unmoved` (or `flinch`, `broke`).
+
+## Stamina
+
+The action gauge is the player's stamina: retail's attacks need it and spend it, and it refills at a rate the weapon's Speed sets.
+Each of its numbers goes through a hook (`game/stamina.cpp`), so a pack can make a move cost more, a combo need more to go on, or the
+refill slower; with no handler each is retail's.
+
+**What actions need and cost** (`vanilla:player.stamina_cost`, docs/HOOKS.md), asked where the game checks or spends them, `kind`
+`needs` or `cost`, for the action it's for, named by `move` and `step` as its hits are ("Hits"), and Toan's charge (`charged`), Xiao's
+shot's start and Osmond's shots (`shot`) besides:
+
+| Character | Needs | Costs |
+|---|---|---|
+| Toan | a combo step to go on: 20 | each step after the first: 25; his charge: the whole gauge |
+| Ungaga | a combo step to go on: 40 | each step after the first: 20 |
+| Goro | his swing to start: 100 | his swing: the whole gauge; letting go of his charge early swings again for 15, a charge held to its end takes the whole gauge |
+| Xiao, Ruby | a shot or spell to start: 100 | its start: the whole gauge; Ruby's charged spell: the whole gauge |
+| Osmond | a charged gun's shot to start: 100 | its start: the whole gauge; a held gun and an alternate (the flamethrower) each tick they fire: their drain (a held gun's its weapon's, the alternate's 0.5) |
+
+Toan's and Ungaga's first swings take nothing, and Osmond's held and alternate guns (docs/ITEM_FRAMEWORK.md's firings) start whenever
+the gauge hasn't run out, with no check a pack can change. A check compares the gauge with what's needed as retail did (a shot's or spell's "full" with the gauge cut
+to a whole number, so a need of 50.5 asks 51); a cost is taken and the gauge held at 0, but for Goro's 15 and Osmond's drains, which
+retail didn't hold, so the gauge can dip below 0. The refill and Osmond's drains ask their hooks each tick, so a handler for them
+runs that often: keep it light.
+
+**The refill** (`vanilla:player.stamina_regen`) is retail's: the weapon's Speed / 30 each tick, halved under Goo, doubled under Stamina,
+at least 1, then a quarter for Toan and Ungaga (none on a tick they swing), for Osmond half again with a charged gun and, with a held
+or alternate one, none until the gauge has run out, then half, and half again for Xiao and Ruby; `guard` says whether the character
+holds the guard (`guarded`, else `open`), so a rule can slow the refill while guarding. A hit, water, and a change of weapon or
+character still fill the gauge to 100, as in retail.
+
+Scripts read and set the gauge with `player.stamina_get` and `player.stamina_set` (docs/SCRIPTING.md), in a dungeon; set full, it
+flashes and Osmond's guns are ready again, as the refill leaves it, and set empty it has run out.
 

@@ -2310,6 +2310,9 @@ HOOK_MATCH = {
     # What made a hit, its step, a monster's attack by its action and point (combat/hits.hpp, combat/hooks.cpp).
     "move": {"enum": ["none", "combo", "finisher", "charged", "special", "shot", "thrown", "blast", "trap", "attack"]},
     "move_step": {"type": "integer", "minimum": 0, "maximum": 99},
+    # The player's action by its key table's number, and which of an action's stamina a hook asks (combat/hooks.cpp).
+    "player_action": {"type": "integer", "minimum": 0, "maximum": 255},
+    "stamina_kind": {"enum": ["needs", "cost"]},
     "monster_action": {"type": "integer", "minimum": -1, "maximum": 255},
     "point": {"type": "string", "minLength": 1},
     # A shop by its ID (the game's or a pack's), its keeper among the game's, and a price's side (shop/hooks.cpp).

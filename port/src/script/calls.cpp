@@ -556,6 +556,39 @@ int PlayerSet(lua_State *thread) {
     return 1;
 }
 
+std::optional<double> FiniteField(lua_State *thread, const char *field);
+
+// The action gauge, the active character's stamina (docs/COMBAT_FRAMEWORK.md, "Stamina"): a dungeon's alone.
+int PlayerStaminaGet(lua_State *thread) {
+    const std::optional<double> stamina = quest::Game() != nullptr ? Game().Stamina() : std::nullopt;
+    if (!stamina) {
+        return Fail(thread, "game.player.stamina_get: the action gauge is a dungeon's", "failed");
+    }
+    lua_createtable(thread, 0, 2);
+    SetNumber(thread, "stamina", *stamina);
+    SetNumber(thread, "max_stamina", 100.0);
+    return 1;
+}
+
+int PlayerStaminaSet(lua_State *thread) {
+    const std::optional<double> stamina = FiniteField(thread, "stamina");
+    const std::optional<double> add = FiniteField(thread, "add");
+    if (stamina.has_value() == add.has_value()) {
+        return Fail(thread, "game.player.stamina_set takes stamina (0 to 100) or add (more, or less with a negative number), one of them", "invalid_argument");
+    }
+    const std::optional<double> previous = quest::Game() != nullptr ? Game().Stamina() : std::nullopt;
+    if (!previous) {
+        return Fail(thread, "game.player.stamina_set: the action gauge is a dungeon's", "failed");
+    }
+    const double now = std::clamp(stamina ? *stamina : *previous + *add, 0.0, 100.0);
+    Game().SetStamina(now);
+    lua_createtable(thread, 0, 3);
+    SetNumber(thread, "previous", *previous);
+    SetNumber(thread, "stamina", now);
+    SetNumber(thread, "max_stamina", 100.0);
+    return 1;
+}
+
 int WorldGet(lua_State *thread) {
     const int dungeon = Game().Dungeon();
     lua_createtable(thread, 0, 3);
@@ -2514,6 +2547,8 @@ const std::array kCalls = {
          .function = PlayerSet,
          .args = Args::Table,
          .fields = "hp water character"},
+    Call{.domain = "player", .name = "stamina_get", .summary = "The action gauge, the active character's stamina, in a dungeon.", .takes = "()", .returns = "{stamina: number, max_stamina: number}", .phase = Phase::Any, .function = PlayerStaminaGet},
+    Call{.domain = "player", .name = "stamina_set", .summary = "Sets the action gauge (stamina, 0 to 100) or adds to it (add; less with a negative number), in a dungeon.", .takes = "(request: {stamina: number?, add: number?})", .returns = "{previous: number, stamina: number, max_stamina: number}", .phase = Phase::Any, .permission = Permission::Write, .function = PlayerStaminaSet, .args = Args::Table, .fields = "stamina add"},
     Call{.domain = "world", .name = "get", .summary = "Where the player is: a town, or a dungeon (by its ID) and floor.", .takes = "()", .returns = "{context: \"town\" | \"dungeon\", dungeon: string?, floor: number?}", .function = WorldGet},
     Call{.domain = "world", .name = "story_flag_get", .summary = "One of the save's story flags, 0 to 8,191, as the towns' scripts read it.", .takes = "(query: {id: number})", .returns = "{id: number, value: boolean}", .function = StoryFlagGet, .args = Args::Table, .fields = "id"},
     Call{.domain = "world", .name = "story_flag_set", .summary = "Sets or clears a story flag: only one whose meaning is known.", .takes = "(request: {id: number, value: boolean})", .returns = "{id: number, previous: boolean, value: boolean, changed: boolean}", .phase = Phase::Free, .permission = Permission::Write, .function = StoryFlagSet, .args = Args::Table, .fields = "id value"},

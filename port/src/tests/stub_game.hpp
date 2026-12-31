@@ -23,6 +23,7 @@ public:
     std::map<int, int> items;
     int                party = 1;
     int                dungeon = -1; /**< The dungeon the player is in; -1 none. */
+    std::optional<double> stamina;  /**< The action gauge, in a dungeon; none elsewhere. */
     int                floor = -1;   /**< Its floor, counted from 1; -1 none. */
     // What scripts' calls read and change (script_calls_test.cpp).
     bool                                     in_play = true;
@@ -130,6 +131,14 @@ public:
     [[nodiscard]] int Dungeon() const override { return dungeon; }
 
     [[nodiscard]] int Floor() const override { return floor; }
+    [[nodiscard]] std::optional<double> Stamina() const override { return stamina; }
+    bool                                SetStamina(double value) override {
+        if (!stamina) {
+            return false;
+        }
+        stamina = value;
+        return true;
+    }
 
     [[nodiscard]] int ItemCount(int item) const override {
         const auto found = items.find(item);

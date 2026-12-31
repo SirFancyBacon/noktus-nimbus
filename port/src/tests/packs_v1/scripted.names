@@ -70,6 +70,8 @@ call party.set_active
 call player.get
 call player.heal
 call player.set
+call player.stamina_get
+call player.stamina_set
 call player.status_remove
 call player.thirst_set
 call quests.advance
@@ -197,6 +199,8 @@ hook vanilla:georama.place
 hook vanilla:item.pickup
 hook vanilla:item.use
 hook vanilla:item.use_amount
+hook vanilla:player.stamina_cost
+hook vanilla:player.stamina_regen
 hook vanilla:player.thirst_drain
 hook vanilla:shop.price
 hook vanilla:shop.stock

@@ -114,6 +114,7 @@
 #include "shot_firebar.hpp"
 #include "shot_freefuncs.hpp"
 #include "snd.hpp"
+#include "stamina.hpp"
 #include "stealitem.hpp"
 #include "sysmes.hpp"
 #include "texture.hpp"
@@ -3243,7 +3244,7 @@ void motionDrive() {
             gain *= 1.5f;
         }
 
-        BtActStatus.action_gauge += gain;
+        BtActStatus.action_gauge += StaminaRegen(gain); // vanilla:player.stamina_regen (game/stamina.hpp)
 
         if (!(static_cast<int>(BtActStatus.action_gauge) < 100)) {
             BtActStatus.action_gauge = 100.0f;
@@ -4632,12 +4633,13 @@ void SpawnShot(sceVu0FVECTOR world, sceVu0FVECTOR vector, int damage) {
 }
 
 void BattleActionOn_Jinn() {
-    if (BtActStatus.action_on == 0 && static_cast<s32>(BtActStatus.action_gauge) == 100) {
+    // A full gauge (or what vanilla:player.stamina_cost says) starts it, and it takes the whole gauge (game/stamina.hpp).
+    if (BtActStatus.action_on == 0 && StaminaFull(100.0f, 11)) {
         BtActStatus.action_step = 0;
         BtActStatus.charge_time = 0.0f;
         BtActStatus.action_no = 11;
         BtActStatus.action_on = 1;
-        BtActStatus.action_gauge = 0.0f;
+        SpendStamina(BtActStatus.action_gauge, 11);
         driveNoInterpolate = 1;
         SndSePlay(SE_CHARA_ACTION, -1, 0);
     }
@@ -4701,11 +4703,11 @@ void BattleActionPlay_Jinn(CCharacter *chara, int aimed) {
 }
 
 void BattleActionOn_Ruby() {
-    if (BtActStatus.action_on == 0 && static_cast<s32>(BtActStatus.action_gauge) == 100) {
+    if (BtActStatus.action_on == 0 && StaminaFull(100.0f, 11)) {
         BtActStatus.action_step = 0;
         BtActStatus.action_no = 11;
         BtActStatus.action_on = 1;
-        BtActStatus.action_gauge = 0.0f;
+        SpendStamina(BtActStatus.action_gauge, 11);
         BtActStatus.charge_time = 0.0f;
         driveNoInterpolate = 1;
     }
@@ -4832,7 +4834,7 @@ void BattleActionPlay_Ruby(CCharacter *chara, int aimed) {
 
         if (BtActStatus.action_step != 0) {
             BtActStatus.action_no = 16;
-            BtActStatus.action_gauge = 0.0f;
+            SpendStamina(BtActStatus.action_gauge, 16);
         }
     }
 
@@ -4861,12 +4863,12 @@ void BattleActionOn_Ozumond() {
 }
 
 void BattleActionOn_Ozumond_H() {
-    if (BtActStatus.action_on == 0 && static_cast<s32>(BtActStatus.action_gauge) == 100) {
+    if (BtActStatus.action_on == 0 && StaminaFull(100.0f, 11)) {
         BtActStatus.action_no = 11;
         BtActStatus.action_on = 1;
         BtActStatus.action_step = 0;
         BtActStatus.charge_level = 0;
-        BtActStatus.action_gauge = 0.0f;
+        SpendStamina(BtActStatus.action_gauge, 11);
         BtActStatus.charge_time = 30.0f;
         driveNoInterpolate = 1;
         SndSePlay(SE_CHARA_SHOUT, -1, 0);
@@ -4916,7 +4918,7 @@ void BattleActionPlay_Ozumond(int aimed) {
     SndSeSeqPlayStop(0x190, 5, 0);
 
     // The action runs until the gauge the weapon drains runs out.
-    BtActStatus.action_gauge -= drain;
+    BtActStatus.action_gauge -= StaminaCost(drain, BtActStatus.action_no);
 
     if (BtActStatus.action_gauge <= 0.0f) {
         EndAction();
@@ -5101,7 +5103,7 @@ void BattleActionPlay_Ozumond_F(int aimed) {
     SndSeSeqPlayStop(0x194, 5, 0);
 
     // The action runs until the gauge the weapon drains runs out.
-    BtActStatus.action_gauge -= 0.5f;
+    BtActStatus.action_gauge -= StaminaCost(0.5f, BtActStatus.action_no);
 
     if (BtActStatus.action_gauge <= 0.0f) {
         EndAction();

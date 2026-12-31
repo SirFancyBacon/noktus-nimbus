@@ -56,6 +56,48 @@ hooks::Point<EnemyPoise> &EnemyPoiseHook();
 float RunEnemyPoise(EnemyPoise hit);
 
 /**
+ * vanilla:player.stamina_cost: what the active character's action needs of the action gauge, its stamina, to start or go on (kind
+ * "needs"), and what it takes (kind "cost"): retail's numbers (a full gauge to start Goro's swing or a shot or spell, 20 or 40 to go on
+ * with a combo, 25 a Toan combo step, 20 Ungaga's, the whole gauge, Osmond's drain...), asked where the game checks or spends them.
+ * Handlers change the amount, 0 to 100.
+ */
+struct StaminaCost {
+    int        character = 0;               /**< 0 Toan to 5 Osmond. */
+    int        weapon = -1;                 /**< The character's weapon's item number; -1 none. */
+    int        action = 0;                  /**< The action the gauge is checked or spent for, by the key table's number. */
+    hits::Move move = hits::Move::Unknown;  /**< That action's move: a combo step, a finisher, a charge, a shot (game/stamina.cpp). */
+    int        step = 0;                    /**< Its combo step, or its charged attack's place (Toan's 1 and 2); 0 for none. */
+    float      gauge = 0.0f;                /**< The gauge now, up to 100 (below 0 after a cost retail doesn't hold at 0). */
+    bool       cost = false;                /**< True: what it takes; false: what it needs. */
+    float      amount = 0.0f;               /**< Retail's amount: what handlers change. */
+};
+
+hooks::Point<StaminaCost> &StaminaCostHook();
+
+/** The amount after the handlers, 0 to 100 (a number that isn't one leaves retail's); retail's own where none handles it. */
+float RunStaminaCost(StaminaCost ask);
+
+/**
+ * vanilla:player.stamina_regen: what the action gauge refills by this tick, retail's (the weapon's Speed / 30, halved under Goo,
+ * doubled under Stamina, at least 1, then the character's own: a quarter for Toan and Ungaga and none on a swing's tick; for Osmond,
+ * half again with a charged gun, and with a held or alternate one none until it has run out, then half; half again for Xiao and Ruby).
+ * Handlers change the gain, 0 to 100; asked each tick the gauge is under 100.
+ */
+struct StaminaRegen {
+    int   character = 0;
+    int   weapon = -1;
+    int   speed = 0;       /**< The weapon's Speed. */
+    float gauge = 0.0f;    /**< The gauge now. */
+    bool  guarding = false; /**< The character holds the guard. */
+    float gain = 0.0f;     /**< Retail's gain: what handlers change. */
+};
+
+hooks::Point<StaminaRegen> &StaminaRegenHook();
+
+/** The gain after the handlers, 0 to 100; retail's own where none handles it. */
+float RunStaminaRegen(StaminaRegen regen);
+
+/**
  * vanilla:combat.monster_killed: a monster's HP has come to 0, by a hit (CMonstorUnit::CheckDmg) or its poison, before the game
  * counts the kill and runs its death program. Before handlers may cancel it: the monster lives on with hp (at least 1). After
  * handlers hear the kill once the game has counted it, before its rewards (they come as its death program ends).

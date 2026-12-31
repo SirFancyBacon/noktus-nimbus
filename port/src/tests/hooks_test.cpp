@@ -350,6 +350,31 @@ TEST_F(HookRules, ARuleByMoveChangesThoseHitsAlone) {
     EXPECT_FALSE(Problems().empty()) << "the typo's rule is reported";
 }
 
+// Stamina (game/stamina.hpp): a rule on a move's cost, by kind, and on the refill while guarding.
+TEST_F(HookRules, RulesOnStamina) {
+    Write("a", "hooks/a.heavy_finish.json", Rule("a:heavy_finish", {
+                                                                       {"hook", "vanilla:player.stamina_cost"},
+                                                                       {"if",   {{"move", "finisher"}, {"kind", "cost"}}},
+                                                                       {"multiply", {{"amount", 2}}}
+    }));
+    Write("a", "hooks/a.slow_guard.json", Rule("a:slow_guard", {
+                                                                   {"hook", "vanilla:player.stamina_regen"},
+                                                                   {"if",   {{"guard", "guarded"}}},
+                                                                   {"multiply", {{"gain", 0.5}}}
+    }));
+    Load({"a"});
+    const auto cost = [](combat::hits::Move move, bool spend, float amount) {
+        return combat::RunStaminaCost({.character = 0, .action = 40, .move = move, .step = 5, .gauge = 80.0f, .cost = spend, .amount = amount});
+    };
+    EXPECT_EQ(cost(combat::hits::Move::Finisher, true, 25.0f), 50.0f);
+    EXPECT_EQ(cost(combat::hits::Move::Finisher, false, 20.0f), 20.0f) << "what it needs: another kind";
+    EXPECT_EQ(cost(combat::hits::Move::Combo, true, 25.0f), 25.0f);
+    EXPECT_EQ(cost(combat::hits::Move::Finisher, true, 80.0f), 100.0f) << "at most 100";
+    EXPECT_EQ(combat::RunStaminaRegen({.character = 0, .speed = 30, .gauge = 50.0f, .guarding = true, .gain = 1.0f}), 0.5f);
+    EXPECT_EQ(combat::RunStaminaRegen({.character = 0, .speed = 30, .gauge = 50.0f, .gain = 1.0f}), 1.0f) << "not guarding";
+    EXPECT_TRUE(Problems().empty());
+}
+
 // A rule by a combo's step, and by a monster's attack: its action and point.
 TEST_F(HookRules, ARuleByStepOrByAMonstersAttack) {
     Write("a", "hooks/a.third.json", Rule("a:third", {

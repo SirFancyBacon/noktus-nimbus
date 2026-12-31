@@ -1172,6 +1172,108 @@
     },
     {
       "cancellable": false,
+      "id": "vanilla:player.stamina_cost",
+      "input": {
+        "action": "player_action",
+        "amount": "number",
+        "character": "party_character",
+        "gauge": "number",
+        "kind": "stamina_kind",
+        "move": "move",
+        "step": "move_step",
+        "weapon": "item"
+      },
+      "kind": "value",
+      "output": {
+        "amount": "number"
+      },
+      "phase": "simulation",
+      "rules": true,
+      "script": [
+        {
+          "name": "character",
+          "type": "string"
+        },
+        {
+          "name": "weapon",
+          "type": "string"
+        },
+        {
+          "name": "action",
+          "type": "number"
+        },
+        {
+          "name": "move",
+          "type": "string"
+        },
+        {
+          "name": "step",
+          "type": "number"
+        },
+        {
+          "name": "gauge",
+          "type": "number"
+        },
+        {
+          "name": "kind",
+          "type": "string"
+        },
+        {
+          "name": "amount",
+          "type": "number"
+        }
+      ],
+      "since": "1.0.0",
+      "summary": "What the active character's action needs of the action gauge to start or go on (kind needs), or takes from it (kind cost), where the game checks or spends it."
+    },
+    {
+      "cancellable": false,
+      "id": "vanilla:player.stamina_regen",
+      "input": {
+        "character": "party_character",
+        "gain": "number",
+        "gauge": "number",
+        "guard": "guard",
+        "speed": "number",
+        "weapon": "item"
+      },
+      "kind": "value",
+      "output": {
+        "gain": "number"
+      },
+      "phase": "simulation",
+      "rules": true,
+      "script": [
+        {
+          "name": "character",
+          "type": "string"
+        },
+        {
+          "name": "weapon",
+          "type": "string"
+        },
+        {
+          "name": "speed",
+          "type": "number"
+        },
+        {
+          "name": "gauge",
+          "type": "number"
+        },
+        {
+          "name": "guard",
+          "type": "string"
+        },
+        {
+          "name": "gain",
+          "type": "number"
+        }
+      ],
+      "since": "1.0.0",
+      "summary": "What the action gauge refills by this tick in a dungeon, while it's under 100."
+    },
+    {
+      "cancellable": false,
       "id": "vanilla:player.thirst_drain",
       "input": {
         "character": "party_character",

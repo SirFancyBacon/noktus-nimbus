@@ -270,6 +270,15 @@ public:
      */
     virtual int ActiveCharacter() const { return 0; }
 
+    /** The active character's action gauge, their stamina, 0 to 100, in a dungeon; none elsewhere (docs/COMBAT_FRAMEWORK.md, "Stamina"). */
+    [[nodiscard]] virtual std::optional<double> Stamina() const { return std::nullopt; }
+
+    /** Sets the active character's action gauge, 0 to 100, in a dungeon: false elsewhere. */
+    virtual bool SetStamina(double stamina) {
+        (void)stamina;
+        return false;
+    }
+
     /**
      * A character's life and water (0 Toan to 5 Osmond).
      */

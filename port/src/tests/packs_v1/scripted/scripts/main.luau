@@ -41,6 +41,8 @@ end
 local hooks: {[string]: {string}} = {
     ["vanilla:combat.monster_damage"] = {"damage"},
     ["vanilla:combat.enemy_poise"] = {"damage"},
+    ["vanilla:player.stamina_cost"] = {"amount"},
+    ["vanilla:player.stamina_regen"] = {"gain"},
     ["vanilla:combat.monster_killed"] = {"hp"},
     ["vanilla:combat.player_damage"] = {"damage"},
     ["vanilla:dialog.talk"] = {},
@@ -107,6 +109,8 @@ game.events.subscribe("game.runtime.started", function()
     call("player.set", {water = 10})
     call("player.thirst_set", {restore = 1})
     call("player.status_remove", {status = "poison"})
+    assert(call("player.stamina_get").max_stamina == 100)
+    assert(call("player.stamina_set", {add = -30}).stamina == 20, "the fixture's gauge of 50, less 30")
     call("weapons.give", {id = "vanilla:weapon_baselard"})
     assert(call("weapons.get", {id = "vanilla:weapon_baselard"}).owned_count == 1)
     call("weapons.durability_set", {id = "vanilla:weapon_baselard", durability = 5})

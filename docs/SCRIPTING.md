@@ -143,7 +143,7 @@ Calls are made as `game.<domain>.<name>(...)`, most with one table of named fiel
 named by their IDs, as documents name them: an item as `vanilla:bread` or a pack's own, a dungeon as
 `vanilla:divine_beast_cave`, a character as `toan` to `osmond`.
 
-Every call but `session.get`, `ui.notify`, `ui.hud_set`, `ui.choice_open`, `ui.choice_close`, the `render` and `input` calls, `weapons.get`, `characters.get`, `dungeons.get`, the `enemies` calls, `save.slot_id`, `save.get`, `save.version` and the runtime's needs a save being played, in a town or a dungeon: as
+Every call but `session.get`, `ui.notify`, `ui.hud_set`, `ui.choice_open`, `ui.choice_close`, the `render` and `input` calls, `weapons.get`, `characters.get`, `dungeons.get`, the `enemies` calls, `player.stamina_get` and `stamina_set`, `save.slot_id`, `save.get`, `save.version` and the runtime's needs a save being played, in a town or a dungeon: as
 the game starts (a main script's first run) and on the title it returns `nil, message, "phase_violation"` (the store calls count
 a save from the moment it loads: "State in saves"). A call that changes the save needs more: the
 player walking freely, with no menu, talk, event, fishing or game over in progress, as the game's own code partway through one
@@ -168,6 +168,8 @@ try again. Calls change the save as a quest's steps do, through the same code (d
 | `player.set({hp or water, character})` | sets one of life (1 to the most) or water (0 to the most) at once: the record, `previous_hp`, `previous_water` and `changed` |
 | `player.thirst_set({water or restore, character})` | sets water (`water`) or adds to it (`restore`, less with a negative amount), numbers from -32,767 to 32,767, fractions and all, the result held to 0 to the most: `{character, character_id, previous_water, water, max_water, drained_out, dried_out, changed}` (`drained_out` the gauge empty, `dried_out` this call emptied it) |
 | `player.status_remove({status, character})` | cures one of a character's ailments, `freeze`, `stamina`, `poison`, `curse` or `goo`, as a cure item does: `{status, character, character_id, removed, active = false, ailments}`, `removed` false where they didn't have it, `ailments` those left |
+| `player.stamina_get()` | the action gauge, the active character's stamina, in a dungeon: `{stamina, max_stamina = 100}`; `"failed"` elsewhere (docs/COMBAT_FRAMEWORK.md, "Stamina") |
+| `player.stamina_set({stamina or add})` | sets the gauge (`stamina`, 0 to 100) or adds to it (`add`, less with a negative number), held to 0 to 100, in a dungeon: `{previous, stamina, max_stamina}` |
 | `world.get()` | `{context = "town" or "dungeon", dungeon, floor}` (the last two in a dungeon) |
 | `enemies.list()` | the floor's live monsters: `{{enemy, slot, species, state, reaction, poise, max_poise}, ...}`, `state` `standing`, `downed` or `staggered`, `reaction` the one holding it, `poise` and `max_poise` its meter where its species has poise (docs/COMBAT_FRAMEWORK.md, "Poise") |
 | `enemies.get({enemy})` | a live monster by its handle: `{enemy, slot, species, state, reaction, poise, max_poise}`; `"not_found"` where its monster is gone |

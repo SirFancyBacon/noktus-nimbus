@@ -10,6 +10,9 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Added
 
+- Mods: the action gauge is stamina packs can change: what each attack needs and costs (`vanilla:player.stamina_cost`) and how fast it
+  refills (`vanilla:player.stamina_regen`), and scripts read and set it (`game.player.stamina_get`, `stamina_set`).
+  docs/COMBAT_FRAMEWORK.md, "Stamina".
 - Mods: monsters can have poise (gameplay/enemies/species.json's `poise`): a meter that attacks' poise damage empties, which hits make
   them flinch (every, heavy or none), and a knockdown or stagger as it breaks, downed and staggered monsters taking more damage. The
   shared numbers are a document of their own (gameplay/combat/rules.json), and `vanilla:combat.enemy_poise` lets rules and scripts change

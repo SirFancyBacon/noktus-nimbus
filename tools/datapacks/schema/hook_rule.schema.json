@@ -34,6 +34,8 @@
         "vanilla:enemy.drops",
         "vanilla:georama.part_allowed",
         "vanilla:item.use_amount",
+        "vanilla:player.stamina_cost",
+        "vanilla:player.stamina_regen",
         "vanilla:player.thirst_drain",
         "vanilla:shop.price",
         "vanilla:weapon.can_build_up"
@@ -1972,6 +1974,322 @@
             "propertyNames": {
               "enum": [
                 "amount"
+              ]
+            },
+            "additionalProperties": {
+              "type": "number"
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "hook": {
+            "const": "vanilla:player.stamina_cost"
+          }
+        },
+        "required": [
+          "hook"
+        ]
+      },
+      "then": {
+        "properties": {
+          "if": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 255
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 255
+                    }
+                  }
+                ]
+              },
+              "character": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "toan",
+                      "xiao",
+                      "goro",
+                      "ruby",
+                      "ungaga",
+                      "osmond"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "enum": [
+                        "toan",
+                        "xiao",
+                        "goro",
+                        "ruby",
+                        "ungaga",
+                        "osmond"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "kind": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "needs",
+                      "cost"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "enum": [
+                        "needs",
+                        "cost"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "move": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "none",
+                      "combo",
+                      "finisher",
+                      "charged",
+                      "special",
+                      "shot",
+                      "thrown",
+                      "blast",
+                      "trap",
+                      "attack"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "enum": [
+                        "none",
+                        "combo",
+                        "finisher",
+                        "charged",
+                        "special",
+                        "shot",
+                        "thrown",
+                        "blast",
+                        "trap",
+                        "attack"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "step": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 99
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 99
+                    }
+                  }
+                ]
+              },
+              "weapon": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/item_or_tag"
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "$ref": "#/$defs/item_or_tag"
+                    }
+                  }
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "set": {
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": {
+              "enum": [
+                "amount"
+              ]
+            },
+            "properties": {
+              "amount": {
+                "type": "number"
+              }
+            }
+          },
+          "multiply": {
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": {
+              "enum": [
+                "amount"
+              ]
+            },
+            "additionalProperties": {
+              "type": "number"
+            }
+          },
+          "add": {
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": {
+              "enum": [
+                "amount"
+              ]
+            },
+            "additionalProperties": {
+              "type": "number"
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "hook": {
+            "const": "vanilla:player.stamina_regen"
+          }
+        },
+        "required": [
+          "hook"
+        ]
+      },
+      "then": {
+        "properties": {
+          "if": {
+            "type": "object",
+            "properties": {
+              "character": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "toan",
+                      "xiao",
+                      "goro",
+                      "ruby",
+                      "ungaga",
+                      "osmond"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "enum": [
+                        "toan",
+                        "xiao",
+                        "goro",
+                        "ruby",
+                        "ungaga",
+                        "osmond"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "guard": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "open",
+                      "guarded"
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "enum": [
+                        "open",
+                        "guarded"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "weapon": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/item_or_tag"
+                  },
+                  {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "$ref": "#/$defs/item_or_tag"
+                    }
+                  }
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "set": {
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": {
+              "enum": [
+                "gain"
+              ]
+            },
+            "properties": {
+              "gain": {
+                "type": "number"
+              }
+            }
+          },
+          "multiply": {
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": {
+              "enum": [
+                "gain"
+              ]
+            },
+            "additionalProperties": {
+              "type": "number"
+            }
+          },
+          "add": {
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": {
+              "enum": [
+                "gain"
               ]
             },
             "additionalProperties": {

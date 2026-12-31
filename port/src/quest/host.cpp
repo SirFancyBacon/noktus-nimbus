@@ -13,6 +13,7 @@
 #include <utility>
 #include <vector>
 
+#include "btactstatus.hpp"
 #include "dialog/framework.hpp"
 #include "dialog/npc.hpp"
 #include "dngstatusdata.hpp"
@@ -353,6 +354,29 @@ public:
     [[nodiscard]] int Dungeon() const override { return mode == GAME_MODE_DUNGEON ? selectMapNo : -1; }
 
     [[nodiscard]] int Floor() const override { return mode == GAME_MODE_DUNGEON && UserStatus != nullptr ? UserStatus->cur_floor + 1 : -1; }
+
+    [[nodiscard]] std::optional<double> Stamina() const override {
+        return mode == GAME_MODE_DUNGEON ? std::optional<double>(BtActStatus.action_gauge) : std::nullopt;
+    }
+
+    bool SetStamina(double stamina) override {
+        if (mode != GAME_MODE_DUNGEON) {
+            return false;
+        }
+        const bool was_full = BtActStatus.action_gauge >= 100.0f;
+        BtActStatus.action_gauge = static_cast<float>(std::clamp(stamina, 0.0, 100.0));
+        // As the refill and the drains leave it: filled, it flashes (once: not again for a gauge already full) and Osmond's guns are
+        // ready again; empty, it has run out.
+        if (BtActStatus.action_gauge >= 100.0f) {
+            if (!was_full) {
+                BtActStatus.gauge_flash = 10;
+            }
+            BtActStatus.gauge_exhausted = 0;
+        } else if (BtActStatus.action_gauge <= 0.0f) {
+            BtActStatus.gauge_exhausted = 1;
+        }
+        return true;
+    }
 
     [[nodiscard]] bool InPlay() const override { return SaveData != nullptr && (mode == GAME_MODE_EDIT || mode == GAME_MODE_DUNGEON); }
 

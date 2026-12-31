@@ -33,6 +33,7 @@
 #include "shot_effect.hpp"
 #include "shot_freefuncs.hpp"
 #include "snd.hpp"
+#include "stamina.hpp"
 #include "userstatus.hpp"
 #include "weaponeffect.hpp"
 
@@ -60,22 +61,22 @@ void ToanKey_On() {
         CharaMain.GetRotation(rotation);
         BtActStatus.swing_heading = rotation[1];
     } else {
-        if (BtActStatus.action_no == 0x24 && BtActStatus.combo_window != 0 && BtActStatus.action_gauge >= 20.0f) {
+        if (BtActStatus.action_no == 0x24 && BtActStatus.combo_window != 0 && StaminaEnough(20.0f, 0x24 + 1)) {
             BtActStatus.combo_queued = 1;
             BtActStatus.refill_frames = 0;
         }
 
-        if (BtActStatus.action_no == 0x25 && BtActStatus.combo_window != 0 && BtActStatus.action_gauge >= 20.0f) {
+        if (BtActStatus.action_no == 0x25 && BtActStatus.combo_window != 0 && StaminaEnough(20.0f, 0x25 + 1)) {
             BtActStatus.combo_queued = 1;
             BtActStatus.refill_frames = 0;
         }
 
-        if (BtActStatus.action_no == 0x26 && BtActStatus.combo_window != 0 && BtActStatus.action_gauge >= 20.0f) {
+        if (BtActStatus.action_no == 0x26 && BtActStatus.combo_window != 0 && StaminaEnough(20.0f, 0x26 + 1)) {
             BtActStatus.combo_queued = 1;
             BtActStatus.refill_frames = 0;
         }
 
-        if (BtActStatus.action_no == 0x27 && BtActStatus.combo_window != 0 && BtActStatus.action_gauge >= 20.0f) {
+        if (BtActStatus.action_no == 0x27 && BtActStatus.combo_window != 0 && StaminaEnough(20.0f, 0x27 + 1)) {
             BtActStatus.combo_queued = 1;
             BtActStatus.refill_frames = 0;
         }
@@ -128,14 +129,10 @@ void ToanKey_Play() {
             if (BtActStatus.action_step == 0) {
                 BtActStatus.action_no = 14;
                 BtActStatus.motion_no = 14;
-                BtActStatus.action_gauge = 0.0f;
+                SpendStamina(BtActStatus.action_gauge, 14); // the whole gauge
                 BtActStatus.move_power = 0.0f;
             } else if (BtActStatus.combo_queued == 1) {
-                BtActStatus.action_gauge -= 25.0f;
-
-                if (BtActStatus.action_gauge <= 0.0f) {
-                    BtActStatus.action_gauge = 0.0f;
-                }
+                SpendStamina(25.0f, 0x25);
 
                 BtActStatus.action_no = 0x25;
                 BtActStatus.motion_no = 0x25;
@@ -174,11 +171,7 @@ void ToanKey_Play() {
 
         if (time >= end - 1.0f && time <= end) {
             if (BtActStatus.combo_queued == 1) {
-                BtActStatus.action_gauge -= 25.0f;
-
-                if (BtActStatus.action_gauge <= 0.0f) {
-                    BtActStatus.action_gauge = 0.0f;
-                }
+                SpendStamina(25.0f, 0x26);
 
                 BtActStatus.action_no = 0x26;
                 BtActStatus.motion_no = 0x26;
@@ -216,11 +209,7 @@ void ToanKey_Play() {
 
         if (time >= end - 1.0f && time <= end) {
             if (BtActStatus.combo_queued == 1) {
-                BtActStatus.action_gauge -= 25.0f;
-
-                if (BtActStatus.action_gauge <= 0.0f) {
-                    BtActStatus.action_gauge = 0.0f;
-                }
+                SpendStamina(25.0f, 0x27);
 
                 BtActStatus.action_no = 0x27;
                 BtActStatus.motion_no = 0x27;
@@ -258,11 +247,7 @@ void ToanKey_Play() {
 
         if (time >= end - 1.0f && time <= end) {
             if (BtActStatus.combo_queued == 1) {
-                BtActStatus.action_gauge -= 25.0f;
-
-                if (BtActStatus.action_gauge <= 0.0f) {
-                    BtActStatus.action_gauge = 0.0f;
-                }
+                SpendStamina(25.0f, 0x28);
 
                 BtActStatus.action_no = 0x28;
                 BtActStatus.motion_no = 0x28;
@@ -494,12 +479,12 @@ void UngagaKey_On() {
         CharaMain.GetRotation(rotation);
         BtActStatus.swing_heading = rotation[1];
     } else {
-        if (BtActStatus.action_no == 0x25 && BtActStatus.combo_window != 0 && BtActStatus.action_gauge >= 40.0f) {
+        if (BtActStatus.action_no == 0x25 && BtActStatus.combo_window != 0 && StaminaEnough(40.0f, 0x25 + 1)) {
             BtActStatus.combo_queued = 1;
             BtActStatus.refill_frames = 0;
         }
 
-        if (BtActStatus.action_no == 0x26 && BtActStatus.combo_window != 0 && BtActStatus.action_gauge >= 40.0f) {
+        if (BtActStatus.action_no == 0x26 && BtActStatus.combo_window != 0 && StaminaEnough(40.0f, 0x26 + 1)) {
             BtActStatus.combo_queued = 1;
             BtActStatus.refill_frames = 0;
         }
@@ -551,11 +536,7 @@ void UngagaKey_Play() {
 
         if (time >= end - 1.0f && time <= end) {
             if (BtActStatus.combo_queued == 1) {
-                BtActStatus.action_gauge -= 20.0f;
-
-                if (BtActStatus.action_gauge <= 0.0f) {
-                    BtActStatus.action_gauge = 0.0f;
-                }
+                SpendStamina(20.0f, 0x26);
 
                 BtActStatus.action_no = 0x26;
                 BtActStatus.motion_no = 0x26;
@@ -599,11 +580,7 @@ void UngagaKey_Play() {
 
         if (time >= end - 0.5f && time <= end) {
             if (BtActStatus.combo_queued == 1) {
-                BtActStatus.action_gauge -= 20.0f;
-
-                if (BtActStatus.action_gauge <= 0.0f) {
-                    BtActStatus.action_gauge = 0.0f;
-                }
+                SpendStamina(20.0f, 0x27);
 
                 BtActStatus.action_no = 0x27;
                 BtActStatus.motion_no = 0x27;
@@ -742,14 +719,14 @@ void UngagaKey_Play() {
 
 void GoroKey_On() {
     if (BtActStatus.action_on == 0) {
-        if (BtActStatus.action_gauge >= 100.0f) {
+        if (StaminaEnough(100.0f, 0x24)) {
             sceVu0FVECTOR rotation;
 
             BtActStatus.action_no = 0x24;
             BtActStatus.action_on = 1;
             BtActStatus.action_step = 0;
             BtActStatus.charge_time = 1.0f;
-            BtActStatus.action_gauge = 0.0f;
+            SpendStamina(BtActStatus.action_gauge, 0x24); // the whole gauge
             BtActStatus.charge_level = 0;
             driveNoInterpolate = 1;
             CharaMain.motion_type.state.time = 136.0f;
@@ -840,7 +817,7 @@ void GoroKey_Play() {
                 BtActStatus.action_on = 1;
                 BtActStatus.action_step = 0;
                 BtActStatus.charge_time = 1.0f;
-                BtActStatus.action_gauge -= 15.0f;
+                BtActStatus.action_gauge -= StaminaCost(15.0f, 0x24); // retail's, which may leave it below 0
                 BtActStatus.charge_level = 0;
                 BtActStatus.combo_window = 0;
                 BtActStatus.combo_queued = 0;
@@ -850,7 +827,7 @@ void GoroKey_Play() {
                 BtActStatus.action_no = 0x24;
             } else {
                 BtActStatus.action_no = 14;
-                BtActStatus.action_gauge = 0.0f;
+                SpendStamina(BtActStatus.action_gauge, 14); // the whole gauge
                 BtActStatus.invincible_frames = 1;
                 BtActStatus.action_busy = 1;
                 BtActStatus.can_act = 0;

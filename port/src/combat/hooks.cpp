@@ -427,6 +427,88 @@ std::vector<hooks::FieldAccess<PlayerDamage>> PlayerDamageFields() {
 
 hooks::Point<PlayerDamage> g_player_damage(PlayerDamageDeclared(), PlayerDamageFields());
 
+constexpr std::array<std::string_view, 2> kStaminaKinds = {"needs", "cost"};
+constexpr double                          kMostStamina = 100.0;
+
+hooks::Declaration StaminaCostDeclared() {
+    return {
+        .id = "vanilla:player.stamina_cost",
+        .kind = hooks::Kind::Value,
+        .input = {{.name = "character", .type = "party_character"},
+                  {.name = "weapon", .type = "item"},
+                  {.name = "action", .type = "player_action"},
+                  {.name = "move", .type = "move"},
+                  {.name = "step", .type = "move_step"},
+                  {.name = "gauge", .type = "number"},
+                  {.name = "kind", .type = "stamina_kind"},
+                  {.name = "amount", .type = "number"}},
+        .output = {{.name = "amount", .type = "number"}},
+        .summary = "What the active character's action needs of the action gauge to start or go on (kind needs), or takes from it (kind cost), "
+                   "where the game checks or spends it.",
+    };
+}
+
+std::vector<hooks::FieldAccess<StaminaCost>> StaminaCostFields() {
+    hooks::FieldAccess<StaminaCost> character = WordField<StaminaCost>("character", "party_character", kCharacters,
+                                                                       [](const StaminaCost &ask) { return static_cast<std::size_t>(ask.character); });
+    hooks::FieldAccess<StaminaCost> kind =
+        WordField<StaminaCost>("kind", "stamina_kind", kStaminaKinds, [](const StaminaCost &ask) { return static_cast<std::size_t>(ask.cost ? 1 : 0); });
+    hooks::FieldAccess<StaminaCost> gauge{
+        .field = {.name = "gauge", .type = "number"}
+    };
+    gauge.number = [](const StaminaCost &ask) { return static_cast<double>(ask.gauge); };
+    hooks::FieldAccess<StaminaCost> amount{
+        .field = {.name = "amount", .type = "number"}
+    };
+    amount.number = [](const StaminaCost &ask) { return static_cast<double>(ask.amount); };
+    amount.set = [](StaminaCost &ask, double value) { ask.amount = static_cast<float>(std::clamp(value, 0.0, kMostStamina)); };
+    return {std::move(character),
+            WeaponField(&StaminaCost::weapon),
+            hooks::WholeNumberField("action", "player_action", &StaminaCost::action, 0, 255),
+            MoveField(&StaminaCost::move),
+            hooks::WholeNumberField("step", "move_step", &StaminaCost::step, 0, 99),
+            std::move(gauge),
+            std::move(kind),
+            std::move(amount)};
+}
+
+hooks::Point<StaminaCost> g_stamina_cost(StaminaCostDeclared(), StaminaCostFields());
+
+hooks::Declaration StaminaRegenDeclared() {
+    return {
+        .id = "vanilla:player.stamina_regen",
+        .kind = hooks::Kind::Value,
+        .input = {{.name = "character", .type = "party_character"},
+                  {.name = "weapon", .type = "item"},
+                  {.name = "speed", .type = "number"},
+                  {.name = "gauge", .type = "number"},
+                  {.name = "guard", .type = "guard"},
+                  {.name = "gain", .type = "number"}},
+        .output = {{.name = "gain", .type = "number"}},
+        .summary = "What the action gauge refills by this tick in a dungeon, while it's under 100.",
+    };
+}
+
+std::vector<hooks::FieldAccess<StaminaRegen>> StaminaRegenFields() {
+    hooks::FieldAccess<StaminaRegen> character = WordField<StaminaRegen>("character", "party_character", kCharacters,
+                                                                         [](const StaminaRegen &regen) { return static_cast<std::size_t>(regen.character); });
+    hooks::FieldAccess<StaminaRegen> gauge{
+        .field = {.name = "gauge", .type = "number"}
+    };
+    gauge.number = [](const StaminaRegen &regen) { return static_cast<double>(regen.gauge); };
+    hooks::FieldAccess<StaminaRegen> guard =
+        WordField<StaminaRegen>("guard", "guard", kGuards, [](const StaminaRegen &regen) { return static_cast<std::size_t>(regen.guarding ? 1 : 0); });
+    hooks::FieldAccess<StaminaRegen> gain{
+        .field = {.name = "gain", .type = "number"}
+    };
+    gain.number = [](const StaminaRegen &regen) { return static_cast<double>(regen.gain); };
+    gain.set = [](StaminaRegen &regen, double value) { regen.gain = static_cast<float>(std::clamp(value, 0.0, kMostStamina)); };
+    return {std::move(character), WeaponField(&StaminaRegen::weapon), hooks::NumberField("speed", &StaminaRegen::speed), std::move(gauge), std::move(guard),
+            std::move(gain)};
+}
+
+hooks::Point<StaminaRegen> g_stamina_regen(StaminaRegenDeclared(), StaminaRegenFields());
+
 } // namespace
 
 hooks::Point<MonsterDamage> &MonsterDamageHook() {
@@ -435,6 +517,26 @@ hooks::Point<MonsterDamage> &MonsterDamageHook() {
 
 hooks::Point<EnemyPoise> &EnemyPoiseHook() {
     return g_enemy_poise;
+}
+
+hooks::Point<StaminaCost> &StaminaCostHook() {
+    return g_stamina_cost;
+}
+
+float RunStaminaCost(StaminaCost ask) {
+    const float before = ask.amount;
+    g_stamina_cost.Run(ask);
+    return std::isfinite(ask.amount) ? std::clamp(ask.amount, 0.0f, static_cast<float>(kMostStamina)) : before;
+}
+
+hooks::Point<StaminaRegen> &StaminaRegenHook() {
+    return g_stamina_regen;
+}
+
+float RunStaminaRegen(StaminaRegen regen) {
+    const float before = regen.gain;
+    g_stamina_regen.Run(regen);
+    return std::isfinite(regen.gain) ? std::clamp(regen.gain, 0.0f, static_cast<float>(kMostStamina)) : before;
 }
 
 float RunEnemyPoise(EnemyPoise hit) {

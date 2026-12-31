@@ -1,0 +1,36 @@
+#pragma once
+
+/**
+ * @file
+ * The action gauge, the active character's stamina, as packs see it (docs/COMBAT_FRAMEWORK.md, "Stamina"): retail's needs and costs, and
+ * its refill, each through its hook (vanilla:player.stamina_cost, vanilla:player.stamina_regen) where one handles it. With none, each
+ * returns retail's number unchanged.
+ */
+
+#include "combat/hits.hpp"
+
+namespace dc::game {
+
+/** The move an action's stamina is asked for: retail's, as its hits name it, and Toan's charge (14, charged), Xiao's shot's start
+    (11) and every Osmond action (shot) besides. */
+combat::hits::MoveStep StaminaMove(int character, int action);
+
+/** What the active character's `action` needs of the gauge to start or go on: retail's `needs`, or what the hook's handlers leave. */
+float StaminaNeeds(float needs, int action);
+
+/** Whether the gauge holds what `action` needs (retail's `needs`), compared as a float, as the combos' checks are. */
+bool StaminaEnough(float needs, int action);
+
+/** Whether the gauge, cut to a whole number, holds what `action` needs: the shots' and spells' "full gauge" checks. */
+bool StaminaFull(float needs, int action);
+
+/** What `action` takes from the gauge: retail's `cost`, or what the hook's handlers leave. */
+float StaminaCost(float cost, int action);
+
+/** Takes `action`'s cost (retail's `cost`) from the gauge, which stays at least 0. */
+void SpendStamina(float cost, int action);
+
+/** What the gauge refills by this tick: retail's `gain`, or what the hook's handlers leave. */
+float StaminaRegen(float gain);
+
+} // namespace dc::game
