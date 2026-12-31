@@ -122,6 +122,12 @@ game.events.subscribe("game.runtime.started", function()
     local enemy = live[1].enemy
     local now = call("enemies.get", {enemy = enemy})
     assert(now.species == "vanilla:wednesday" and now.state == "standing")
+    -- The same monster as an entity, before anything holds it: read, its stats set, shoved, and found within a sphere.
+    assert(call("entities.query").count == 1)
+    assert(call("entities.get", enemy).status == "alive")
+    assert(call("entities.set_stats", {entity = enemy, max_hp = 40}).stats.hp == 40, "a most alone keeps its share of life")
+    assert(call("entities.knockback", {entity = {id = enemy}, direction = {x = 1, z = 0}, speed = 8}).speed == 8)
+    assert(call("physics.query", {shape = "sphere", center = {x = 40, y = 0, z = 60}, radius = 1}).count == 1)
     assert(call("enemies.down", {enemy = enemy}).state == "downed")
     assert(call("enemies.stagger", {enemy = enemy}).state == "staggered")
     local steps: {{motion: string, loop_ticks: number?, speed: number?, end_frame: number?}} =

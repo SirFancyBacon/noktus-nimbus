@@ -12,6 +12,8 @@
 #include <vector>
 
 #include "btactstatus.hpp"
+#include "combat/control.hpp"
+#include "enemies/species.hpp"
 #include "dialog/framework.hpp"
 #include "dngstatusdata.hpp"
 #include "dun/gameloop.hpp"
@@ -504,6 +506,82 @@ TEST_F(ScriptCalls, ThePlayedCharacterIsChangedWhereTheGameWouldLetThePlayer) {
     EXPECT_TRUE(printed[1].ends_with("phase_violation"));
     EXPECT_TRUE(printed[2].ends_with("phase_violation"));
     EXPECT_EQ(printed[3], "50");
+}
+
+// entities.* and physics.query on the combat framework's handles (docs/SCRIPTING.md): live monsters read, their stats set within range,
+// shoved, and found within a sphere; a stale handle an answer to get and a failure to the rest.
+TEST_F(ScriptCalls, LiveMonstersAreReadSetShovedAndFoundByHandle) {
+    const struct Reset {
+        ~Reset() { combat::ReleaseAll(); }
+    } reset;
+    const int skeleton = enemies::SpeciesEntry("vanilla:skeleton_soldier");
+    combat::MonsterStarted(2, skeleton, "e03a");
+    combat::MonsterStarted(5, skeleton, "e03a");
+    const int first = combat::EnemyAt(2)->handle;
+    const int second = combat::EnemyAt(5)->handle;
+    game.monsters[2] = {.hp = 30, .max_hp = 40, .defense = 3, .reward_exp = 4, .reward_money = 6, .drop_item = -1, .x = 10.0f, .y = 0.0f, .z = 20.0f};
+    game.monsters[5] = {.hp = 40, .max_hp = 40, .defense = 3, .reward_exp = 4, .reward_money = 6, .drop_item = -1, .x = 300.0f, .y = 0.0f, .z = 0.0f};
+    Run(std::format(R"(
+        local q = game.entities.query()
+        print(q.type, q.count, q.entities[1].id, q.entities[1].slot, q.entities[1].species, q.entities[1].health.current, q.entities[1].position.z)
+        local e = game.entities.get({0})
+        print(e.status, e.health.maximum, e.combat.defense, e.drop_item, e.state)
+        print(game.entities.get({{id = {1}}}).slot)
+        local s = assert(game.entities.set_stats({{entity = {0}, max_hp = 80, defense = 9, drop_item = "vanilla:bread"}}))
+        print(s.changed, s.previous.max_hp, s.stats.max_hp, s.stats.hp, s.stats.defense, s.stats.drop_item)
+        print(game.entities.set_stats({{entity = {0}, hp = 81}}))
+        print(game.entities.set_stats({{entity = {0}}}))
+        local k = assert(game.entities.knockback({{entity = {0}, direction = {{x = 0, z = 2}}, speed = 99}}))
+        print(k.speed)
+        print(game.entities.knockback({{entity = {0}, direction = {{x = 0, z = 0}}, speed = 5}}))
+        local p = game.physics.query({{shape = "sphere", center = {{x = 0, y = 0, z = 0}}, radius = 50}})
+        print(p.count, p.matches[1].entity, math.floor(p.matches[1].distance))
+        print(game.entities.query({{type = "npc"}}))
+    )", first, second));
+    ASSERT_EQ(printed.size(), 10u);
+    EXPECT_EQ(printed[0], std::format("monster\t2\t{}\t2\tvanilla:skeleton_soldier\t30\t20", first));
+    EXPECT_EQ(printed[1], "alive\t40\t3\tnone\tstanding");
+    EXPECT_EQ(printed[2], "5");
+    EXPECT_EQ(printed[3], "true\t40\t80\t60\t9\tvanilla:bread") << "a most alone keeps the monster's share of life";
+    EXPECT_EQ(printed[4], "nil\tgame.entities.set_stats: hp 81 is more than the monster's most, 80\tinvalid_argument");
+    EXPECT_TRUE(printed[5].starts_with("nil\tgame.entities.set_stats: give at least one")) << printed[5];
+    EXPECT_EQ(printed[6], "40") << "clamped to 40";
+    ASSERT_EQ(game.knocked.size(), 1u);
+    EXPECT_FLOAT_EQ(std::get<3>(game.knocked[0]), 40.0f);
+    EXPECT_TRUE(printed[7].contains("invalid_argument")) << printed[7];
+    EXPECT_EQ(printed[8], std::format("1\t{}\t22", first)) << "only the one within 50";
+    EXPECT_TRUE(printed[9].contains("invalid_argument")) << printed[9];
+
+    // A table naming itself as its id is no handle (nothing followed further); a held monster isn't shoved, its reaction keeping it still.
+    combat::Ask(5, {.kind = combat::Request::Kind::Hold});
+    Run(std::format(R"(
+        local t = {{}}
+        t.id = t
+        print(game.entities.get(t))
+        print(game.entities.knockback({{entity = {0}, direction = {{x = 1e39, z = 0}}, speed = 5}}))
+    )", second));
+    ASSERT_EQ(printed.size(), 2u);
+    EXPECT_TRUE(printed[0].ends_with("invalid_argument")) << printed[0];
+    EXPECT_TRUE(printed[1].ends_with("failed")) << printed[1];
+    combat::Ask(5, {.kind = combat::Request::Kind::Release});
+    (void)combat::TakeRequest(5);
+    Run(std::format(R"(
+        print(game.entities.knockback({{entity = {0}, direction = {{x = 1e39, z = 1e38}}, speed = 5}}).speed)
+    )", second));
+    ASSERT_EQ(game.knocked.size(), 2u);
+    EXPECT_NEAR(std::get<1>(game.knocked[1]), 0.995f, 0.001f) << "a huge direction made of length 1, not infinities";
+    EXPECT_NEAR(std::get<2>(game.knocked[1]), 0.0995f, 0.001f);
+
+    // Its monster gone: get says expired, the others fail.
+    combat::MonsterGone(2);
+    game.monsters.erase(2);
+    Run(std::format(R"(
+        print(game.entities.get({0}).status)
+        print(game.entities.set_stats({{entity = {0}, defense = 1}}))
+    )", first));
+    ASSERT_EQ(printed.size(), 2u);
+    EXPECT_EQ(printed[0], "expired");
+    EXPECT_TRUE(printed[1].ends_with("not_found")) << printed[1];
 }
 
 // The save's own game: an ailment cured as a cure item cures it, the freeze and stamina timer stopped where neither is left; and a

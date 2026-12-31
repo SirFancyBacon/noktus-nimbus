@@ -144,6 +144,36 @@ struct WeaponCopy {
 };
 
 /**
+ * A live monster on the dungeon floor as the game holds it (a pack's script's entities.* calls).
+ */
+struct MonsterState {
+    int   hp = 0;
+    int   max_hp = 0;
+    int   defense = 0;
+    int   reward_exp = 0;   /**< What the weapon that defeats it gains. */
+    int   reward_money = 0; /**< The least money it drops. */
+    int   drop_item = -1;   /**< The item it drops, or -1. */
+    float x = 0.0f;
+    float y = 0.0f;
+    float z = 0.0f;
+    bool  revealed = true; /**< Out of its treasure chest (a mimic in one isn't). */
+    bool  in_play = true;  /**< Taking part: near enough and not held back by the view limit (a monster's tick runs only then). */
+    float knockback = 1.0f; /**< Its species' scale on knockback: 0 for one no blow moves. */
+};
+
+/**
+ * Stats a script sets on a live monster: those given.
+ */
+struct MonsterStats {
+    std::optional<int> hp;
+    std::optional<int> max_hp;
+    std::optional<int> defense;
+    std::optional<int> reward_exp;
+    std::optional<int> reward_money;
+    std::optional<int> drop_item; /**< -1 for none. */
+};
+
+/**
  * What a quest, or a pack's script (script/calls.cpp), can ask of the game and do to it.
  */
 class IGame {
@@ -325,6 +355,36 @@ public:
     virtual void AskSwitch(int character, std::string_view pack) {
         (void) character;
         (void) pack;
+    }
+
+    /** The live monster in slot (0 to 15) on the dungeon floor, in play or not, or none: out of a dungeon, an empty place, or one whose life
+        is gone. */
+    [[nodiscard]] virtual std::optional<MonsterState> Monster(int slot) const {
+        (void)slot;
+        return std::nullopt;
+    }
+
+    /**
+     * Sets the stats given on slot's live monster, checked by the caller: its life within its most (a most alone keeps its share of life,
+     * at least 1). False where Monster(slot) has none.
+     */
+    virtual bool SetMonsterStats(int slot, const MonsterStats &stats) {
+        (void)slot;
+        (void)stats;
+        return false;
+    }
+
+    /**
+     * Shoves slot's live monster along the ground's direction (x, z), of length 1, at speed (game units a tick), slowing by a tenth of it
+     * each tick, both scaled by its species' knockback as a blow's are, taken as it next moves (once it's in play and its stop has worn
+     * off). False where Monster(slot) has none.
+     */
+    virtual bool KnockMonster(int slot, float x, float z, float speed) {
+        (void)slot;
+        (void)x;
+        (void)z;
+        (void)speed;
+        return false;
     }
 
     /**

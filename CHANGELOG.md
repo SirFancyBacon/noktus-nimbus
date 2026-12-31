@@ -10,6 +10,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Added
 
+- Mods: scripts read the floor's live monsters by handle with their life, stats and position (`game.entities.query`, `get`), set
+  their stats, shove them (`set_stats`, `knockback`) and find those within a sphere (`game.physics.query`). docs/SCRIPTING.md.
 - Mods: Toan's and Ungaga's first swing of a combo can cost stamina and need it too: `vanilla:player.stamina_cost` is asked as it
   starts while a handler is active (retail's 0 each; nothing asked without one). docs/COMBAT_FRAMEWORK.md, "Stamina".
 - Mods: elites: a custom species can stand in for some of another species' spawns (`elite_of`, `chance`), loaded beside it on its

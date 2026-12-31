@@ -226,4 +226,13 @@ declare game: {
         play: (request: {enemy: number, name: string, steps: {{motion: string, loop_ticks: number?, speed: number?, end_frame: number?}}, state: ("downed" | "staggered")?, lock_on: string?}) -> ({enemy: number, state: "downed" | "staggered", reaction: string, queued: true}?, string?, ErrorCode?),
         release: (request: {enemy: number}) -> ({enemy: number, queued: boolean}?, string?, ErrorCode?),
     },
+    entities: {
+        query: (filter: {type: "monster"?}?) -> ({type: "monster", count: number, entities: {{id: number, type: "monster", status: "alive", slot: number, species: string, state: "standing" | "downed" | "staggered", reaction: string?, poise: number?, max_poise: number?, health: {current: number, maximum: number}, combat: {defense: number, reward_exp: number, reward_money: number}, drop_item: string, revealed: boolean, in_play: boolean, position: {x: number, y: number, z: number}}}}?, string?, ErrorCode?),
+        get: (entity: number | {id: number}) -> ({id: number, type: "monster", status: "alive", slot: number, species: string, state: "standing" | "downed" | "staggered", reaction: string?, poise: number?, max_poise: number?, health: {current: number, maximum: number}, combat: {defense: number, reward_exp: number, reward_money: number}, drop_item: string, revealed: boolean, in_play: boolean, position: {x: number, y: number, z: number}} | {id: number, type: "monster", status: "expired"}?, string?, ErrorCode?),
+        set_stats: (request: {entity: number | {id: number}, hp: number?, max_hp: number?, defense: number?, reward_exp: number?, reward_money: number?, drop_item: string?}) -> ({entity: number, changed: boolean, previous: {hp: number, max_hp: number, defense: number, reward_exp: number, reward_money: number, drop_item: string}, stats: {hp: number, max_hp: number, defense: number, reward_exp: number, reward_money: number, drop_item: string}}?, string?, ErrorCode?),
+        knockback: (request: {entity: number | {id: number}, direction: {x: number, z: number}, speed: number}) -> ({entity: number, speed: number}?, string?, ErrorCode?),
+    },
+    physics: {
+        query: (request: {shape: "sphere", center: {x: number, y: number, z: number}, radius: number}) -> ({shape: "sphere", center: {x: number, y: number, z: number}, radius: number, count: number, matches: {{entity: number, type: "monster", slot: number, position: {x: number, y: number, z: number}, distance: number}}}?, string?, ErrorCode?),
+    },
 }

@@ -2525,8 +2525,359 @@ int EnemiesRelease(lua_State *thread) {
     return 1;
 }
 
+// ---- entities (Jeffie's entities.* and physics.query, on the combat framework's handles: docs/SCRIPTING.md "Calls") ----
+
+// Retail's and the species documents' ranges for what a script sets on a live monster.
+constexpr int kMostMonsterHp = 1000000;     // a most set by a script, as vanilla:enemy.spawn's (enemies/hooks.cpp)
+constexpr int kMostMonsterLife = 9999999;   // its life, up to the most a species document may give
+constexpr int kMostMonsterStat = 32767;
+// A shove's speed in game units a tick, clamped as Jeffie's is, and a query's reach.
+constexpr double kLeastKnock = 0.5;
+constexpr double kMostKnock = 40.0;
+constexpr double kMostQueryRadius = 10000.0;
+constexpr double kMostCoordinate = 1000000.0;
+
+// A whole number at index as a handle, or none.
+std::optional<int> HandleNumber(lua_State *thread, int index) {
+    if (lua_type(thread, index) != LUA_TNUMBER) {
+        return std::nullopt;
+    }
+    const double number = lua_tonumber(thread, index);
+    return number == std::floor(number) && number >= 0.0 && number <= std::numeric_limits<int>::max() ? std::optional(static_cast<int>(number)) : std::nullopt;
+}
+
+// The handle a value names: a whole number (an enemy event's enemy, entities.query's id), or a table {id = handle}, its id a number;
+// none otherwise.
+std::optional<int> HandleValue(lua_State *thread, int index) {
+    if (!lua_istable(thread, index)) {
+        return HandleNumber(thread, index);
+    }
+    lua_getfield(thread, index, "id");
+    const std::optional<int> handle = HandleNumber(thread, -1);
+    lua_pop(thread, 1);
+    return handle;
+}
+
+// The live monster a request's entity names, and its state as the game holds it; none (said in message, with code) for a handle that
+// isn't one ("invalid_argument") or names no live monster ("not_found").
+struct LiveEntity {
+    combat::Enemy       enemy;
+    quest::MonsterState state;
+};
+
+std::optional<LiveEntity> EntityField(lua_State *thread, const char *call, std::string &message, const char *&code) {
+    std::optional<int> handle;
+    if (lua_istable(thread, 1)) {
+        lua_getfield(thread, 1, "entity");
+        handle = HandleValue(thread, -1);
+        lua_pop(thread, 1);
+    }
+    code = "invalid_argument";
+    if (!handle) {
+        message = std::format("{}: entity is a monster's handle (an enemy event's enemy), or {{id = handle}}", call);
+        return std::nullopt;
+    }
+    const combat::Enemy *enemy = combat::EnemyOf(*handle);
+    const std::optional<quest::MonsterState> state = enemy != nullptr ? Game().Monster(enemy->slot) : std::nullopt;
+    if (!state) {
+        message = std::format("{}: entity {} is no live monster (defeated, or its floor left)", call, *handle);
+        code = "not_found";
+        return std::nullopt;
+    }
+    return LiveEntity{.enemy = *enemy, .state = *state};
+}
+
+// An item's ID by its number, "none" for none (a number nothing loaded has too).
+std::string ItemIdOf(int number) {
+    const item::Def *def = number >= 0 ? item::Find(item::Definition(number)) : nullptr;
+    return def != nullptr ? def->id : std::string("none");
+}
+
+void SetPosition(lua_State *thread, const char *field, float x, float y, float z) {
+    lua_createtable(thread, 0, 3);
+    SetNumber(thread, "x", x);
+    SetNumber(thread, "y", y);
+    SetNumber(thread, "z", z);
+    lua_setfield(thread, -2, field);
+}
+
+// A live monster's record, into the table on top of the stack: what enemies.get gives (its handle as id), its life, stats and place.
+void FillEntity(lua_State *thread, const LiveEntity &live) {
+    SetNumber(thread, "id", live.enemy.handle);
+    SetString(thread, "type", "monster");
+    SetString(thread, "status", "alive");
+    FillEnemy(thread, live.enemy);
+    lua_pushnil(thread);
+    lua_setfield(thread, -2, "enemy"); // it's id here, as Jeffie's
+    lua_createtable(thread, 0, 2);
+    SetNumber(thread, "current", live.state.hp);
+    SetNumber(thread, "maximum", live.state.max_hp);
+    lua_setfield(thread, -2, "health");
+    lua_createtable(thread, 0, 3);
+    SetNumber(thread, "defense", live.state.defense);
+    SetNumber(thread, "reward_exp", live.state.reward_exp);
+    SetNumber(thread, "reward_money", live.state.reward_money);
+    lua_setfield(thread, -2, "combat");
+    SetString(thread, "drop_item", ItemIdOf(live.state.drop_item));
+    SetBool(thread, "revealed", live.state.revealed);
+    SetBool(thread, "in_play", live.state.in_play);
+    SetPosition(thread, "position", live.state.x, live.state.y, live.state.z);
+}
+
+// Every live monster the game holds, by slot.
+std::vector<LiveEntity> LiveEntities() {
+    std::vector<LiveEntity> live;
+    for (const combat::Enemy &enemy : combat::Enemies()) {
+        if (const std::optional<quest::MonsterState> state = Game().Monster(enemy.slot)) {
+            live.push_back({.enemy = enemy, .state = *state});
+        }
+    }
+    return live;
+}
+
+int EntitiesQuery(lua_State *thread) {
+    // The one filter, Jeffie's: {type = "monster"}, the default.
+    if (lua_istable(thread, 1)) {
+        lua_getfield(thread, 1, "type");
+        const bool monster = lua_isnil(thread, -1) || (lua_type(thread, -1) == LUA_TSTRING && std::string_view(lua_tostring(thread, -1)) == "monster");
+        lua_pop(thread, 1);
+        if (!monster) {
+            return Fail(thread, "game.entities.query: type is \"monster\", the only kind of entity", "invalid_argument");
+        }
+    }
+    const std::vector<LiveEntity> live = LiveEntities();
+    lua_createtable(thread, 0, 3);
+    SetString(thread, "type", "monster");
+    SetNumber(thread, "count", static_cast<double>(live.size()));
+    lua_createtable(thread, static_cast<int>(live.size()), 0);
+    for (std::size_t i = 0; i < live.size(); i++) {
+        lua_createtable(thread, 0, 14);
+        FillEntity(thread, live[i]);
+        lua_rawseti(thread, -2, static_cast<int>(i) + 1);
+    }
+    lua_setfield(thread, -2, "entities");
+    return 1;
+}
+
+int EntitiesGet(lua_State *thread) {
+    if (lua_gettop(thread) != 1) {
+        return Fail(thread, "game.entities.get takes one handle, or {id = handle}", "invalid_argument");
+    }
+    const std::optional<int> handle = HandleValue(thread, 1);
+    if (!handle) {
+        return Fail(thread, "game.entities.get: a monster's handle (an enemy event's enemy), or {id = handle}", "invalid_argument");
+    }
+    const combat::Enemy *enemy = combat::EnemyOf(*handle);
+    const std::optional<quest::MonsterState> state = enemy != nullptr ? Game().Monster(enemy->slot) : std::nullopt;
+    // A stale handle is an answer, as Jeffie's: its monster gone, or its floor left.
+    if (!state) {
+        lua_createtable(thread, 0, 3);
+        SetNumber(thread, "id", *handle);
+        SetString(thread, "type", "monster");
+        SetString(thread, "status", "expired");
+        return 1;
+    }
+    lua_createtable(thread, 0, 14);
+    FillEntity(thread, {.enemy = *enemy, .state = *state});
+    return 1;
+}
+
+int EntitiesSetStats(lua_State *thread) {
+    constexpr const char *kCall = "game.entities.set_stats";
+    std::string           message;
+    const char           *code = nullptr;
+    const std::optional<LiveEntity> live = EntityField(thread, kCall, message, code);
+    if (!live) {
+        return Fail(thread, message, code);
+    }
+    quest::MonsterStats stats;
+    struct Bound {
+        const char         *field;
+        int                 most;
+        std::optional<int> *into;
+        int                 least;
+    };
+    for (const Bound &bound : {Bound{"hp", kMostMonsterLife, &stats.hp, 1}, Bound{"max_hp", kMostMonsterHp, &stats.max_hp, 1},
+                               Bound{"defense", kMostMonsterStat, &stats.defense, 0}, Bound{"reward_exp", kMostMonsterStat, &stats.reward_exp, 0},
+                               Bound{"reward_money", kMostMoney, &stats.reward_money, 0}}) {
+        lua_getfield(thread, 1, bound.field);
+        const bool given = !lua_isnil(thread, -1);
+        lua_pop(thread, 1);
+        if (given) {
+            *bound.into = WholeField(thread, kCall, bound.field, bound.least, bound.most, std::nullopt, message);
+            if (!*bound.into) {
+                return Fail(thread, message, "invalid_argument");
+            }
+        }
+    }
+    lua_getfield(thread, 1, "drop_item");
+    if (!lua_isnil(thread, -1)) {
+        const std::string id = lua_type(thread, -1) == LUA_TSTRING ? lua_tostring(thread, -1) : "";
+        const item::Def  *def = id == "none" ? nullptr : item::Find(std::string_view(id));
+        if (id != "none" && def == nullptr) {
+            lua_pop(thread, 1);
+            return Fail(thread, std::format("{}: drop_item is an item's ID, or \"none\"", kCall), "invalid_argument");
+        }
+        stats.drop_item = def != nullptr ? def->number : -1;
+    }
+    lua_pop(thread, 1);
+    // The floor's exit key a monster carries stays with it: without it the floor couldn't be left.
+    if (stats.drop_item && live->state.drop_item >= 0 && *stats.drop_item != live->state.drop_item) {
+        const item::Def        *carried = item::Find(item::Definition(live->state.drop_item));
+        const item::DungeonKey *key = carried != nullptr ? carried->Get<item::DungeonKey>() : nullptr;
+        if (key != nullptr && key->opens == item::DungeonKey::Opens::FloorExit) {
+            return Fail(thread, std::format("{}: the monster carries the floor's key, {}, which stays with it", kCall, carried->id), "failed");
+        }
+    }
+    if (!stats.hp && !stats.max_hp && !stats.defense && !stats.reward_exp && !stats.reward_money && !stats.drop_item) {
+        return Fail(thread, std::format("{}: give at least one of hp, max_hp, defense, reward_exp, reward_money, drop_item", kCall), "invalid_argument");
+    }
+    if (stats.hp && *stats.hp > stats.max_hp.value_or(live->state.max_hp)) {
+        return Fail(thread, std::format("{}: hp {} is more than the monster's most, {}", kCall, *stats.hp, stats.max_hp.value_or(live->state.max_hp)), "invalid_argument");
+    }
+    if (!Game().SetMonsterStats(live->enemy.slot, stats)) {
+        return Fail(thread, std::format("{}: entity {} is no live monster", kCall, live->enemy.handle), "not_found");
+    }
+    const std::optional<quest::MonsterState> after = Game().Monster(live->enemy.slot);
+    lua_createtable(thread, 0, 4);
+    SetNumber(thread, "entity", live->enemy.handle);
+    const auto fill = [&](const char *field, const quest::MonsterState &state) {
+        lua_createtable(thread, 0, 6);
+        SetNumber(thread, "hp", state.hp);
+        SetNumber(thread, "max_hp", state.max_hp);
+        SetNumber(thread, "defense", state.defense);
+        SetNumber(thread, "reward_exp", state.reward_exp);
+        SetNumber(thread, "reward_money", state.reward_money);
+        SetString(thread, "drop_item", ItemIdOf(state.drop_item));
+        lua_setfield(thread, -2, field);
+    };
+    const quest::MonsterState now = after.value_or(live->state);
+    fill("previous", live->state);
+    fill("stats", now);
+    SetBool(thread, "changed", now.hp != live->state.hp || now.max_hp != live->state.max_hp || now.defense != live->state.defense ||
+                                   now.reward_exp != live->state.reward_exp || now.reward_money != live->state.reward_money || now.drop_item != live->state.drop_item);
+    return 1;
+}
+
+int EntitiesKnockback(lua_State *thread) {
+    constexpr const char *kCall = "game.entities.knockback";
+    std::string           message;
+    const char           *code = nullptr;
+    const std::optional<LiveEntity> live = EntityField(thread, kCall, message, code);
+    if (!live) {
+        return Fail(thread, message, code);
+    }
+    double x = std::nan("");
+    double z = std::nan("");
+    lua_getfield(thread, 1, "direction");
+    if (lua_istable(thread, -1)) {
+        lua_getfield(thread, -1, "x");
+        x = lua_type(thread, -1) == LUA_TNUMBER ? lua_tonumber(thread, -1) : std::nan("");
+        lua_getfield(thread, -2, "z");
+        z = lua_type(thread, -1) == LUA_TNUMBER ? lua_tonumber(thread, -1) : std::nan("");
+        lua_pop(thread, 2);
+    }
+    lua_pop(thread, 1);
+    if (!std::isfinite(x) || !std::isfinite(z) || (x == 0.0 && z == 0.0)) {
+        return Fail(thread, std::format("{}: direction is {{x, z}}, along the ground, not zero", kCall), "invalid_argument");
+    }
+    const std::optional<double> speed = FiniteField(thread, "speed");
+    if (!speed) {
+        return Fail(thread, std::format("{}: speed is a number, game units a tick", kCall), "invalid_argument");
+    }
+    // Made of length 1 here, in double, so no size of number given turns into nothing or into infinities.
+    const double scale = std::max(std::abs(x), std::abs(z));
+    const double ux = x / scale;
+    const double uz = z / scale;
+    const double length = std::sqrt(ux * ux + uz * uz);
+    // A species no blow moves isn't shoved either.
+    if (!(live->state.knockback > 0.0f)) {
+        return Fail(thread, std::format("{}: entity {}'s species is moved by no blow (its knockback is 0)", kCall, live->enemy.handle), "failed");
+    }
+    // A monster a reaction holds stands still each tick, which would cancel the shove (combat/control.hpp).
+    if (combat::Held(live->enemy.slot) || combat::Asked(live->enemy.slot)) {
+        return Fail(thread, std::format("{}: entity {} is held by a reaction, which keeps it still", kCall, live->enemy.handle), "failed");
+    }
+    const double clamped = std::clamp(*speed, kLeastKnock, kMostKnock);
+    if (!Game().KnockMonster(live->enemy.slot, static_cast<float>(ux / length), static_cast<float>(uz / length), static_cast<float>(clamped))) {
+        return Fail(thread, std::format("{}: entity {} is no live monster", kCall, live->enemy.handle), "not_found");
+    }
+    lua_createtable(thread, 0, 2);
+    SetNumber(thread, "entity", live->enemy.handle);
+    SetNumber(thread, "speed", clamped);
+    return 1;
+}
+
+int PhysicsQuery(lua_State *thread) {
+    constexpr const char *kCall = "game.physics.query";
+    lua_getfield(thread, 1, "shape");
+    const bool sphere = lua_type(thread, -1) == LUA_TSTRING && std::string_view(lua_tostring(thread, -1)) == "sphere";
+    lua_pop(thread, 1);
+    if (!sphere) {
+        return Fail(thread, std::format("{}: shape is \"sphere\", the only one", kCall), "invalid_argument");
+    }
+    double center[3] = {std::nan(""), std::nan(""), std::nan("")};
+    lua_getfield(thread, 1, "center");
+    if (lua_istable(thread, -1)) {
+        const char *axes[3] = {"x", "y", "z"};
+        for (int a = 0; a < 3; a++) {
+            lua_getfield(thread, -1, axes[a]);
+            center[a] = lua_type(thread, -1) == LUA_TNUMBER ? lua_tonumber(thread, -1) : std::nan("");
+            lua_pop(thread, 1);
+        }
+    }
+    lua_pop(thread, 1);
+    if (std::ranges::any_of(center, [](double v) { return !std::isfinite(v) || std::abs(v) > kMostCoordinate; })) {
+        return Fail(thread, std::format("{}: center is {{x, y, z}}, each within {:g}", kCall, kMostCoordinate), "invalid_argument");
+    }
+    const std::optional<double> radius = FiniteField(thread, "radius");
+    if (!radius || *radius < 0.0 || *radius > kMostQueryRadius) {
+        return Fail(thread, std::format("{}: radius is a number from 0 to {:g}", kCall, kMostQueryRadius), "invalid_argument");
+    }
+    // Monsters' positions (their origins: not their size, walls or what stands between), within the sphere or on it, by slot.
+    std::vector<std::pair<LiveEntity, double>> matches;
+    for (LiveEntity &live : LiveEntities()) {
+        const double dx = live.state.x - center[0];
+        const double dy = live.state.y - center[1];
+        const double dz = live.state.z - center[2];
+        const double distance = std::sqrt(dx * dx + dy * dy + dz * dz);
+        if (distance <= *radius) {
+            matches.emplace_back(std::move(live), distance);
+        }
+    }
+    lua_createtable(thread, 0, 5);
+    SetString(thread, "shape", "sphere");
+    lua_createtable(thread, 0, 3);
+    SetNumber(thread, "x", center[0]);
+    SetNumber(thread, "y", center[1]);
+    SetNumber(thread, "z", center[2]);
+    lua_setfield(thread, -2, "center");
+    SetNumber(thread, "radius", *radius);
+    SetNumber(thread, "count", static_cast<double>(matches.size()));
+    lua_createtable(thread, static_cast<int>(matches.size()), 0);
+    for (std::size_t i = 0; i < matches.size(); i++) {
+        const auto &[live, distance] = matches[i];
+        lua_createtable(thread, 0, 5);
+        SetNumber(thread, "entity", live.enemy.handle);
+        SetString(thread, "type", "monster");
+        SetNumber(thread, "slot", live.enemy.slot);
+        SetPosition(thread, "position", live.state.x, live.state.y, live.state.z);
+        SetNumber(thread, "distance", distance);
+        lua_rawseti(thread, -2, static_cast<int>(i) + 1);
+    }
+    lua_setfield(thread, -2, "matches");
+    return 1;
+}
+
 #define DC_ENEMY "{enemy: number, slot: number, species: string, state: \"standing\" | \"downed\" | \"staggered\", reaction: string?, poise: number?, max_poise: number?}"
 #define DC_ASKED "{enemy: number, state: \"downed\" | \"staggered\", reaction: string, queued: true}"
+#define DC_POSITION "{x: number, y: number, z: number}"
+#define DC_ENTITY                                                                                                                                 \
+    "{id: number, type: \"monster\", status: \"alive\", slot: number, species: string, state: \"standing\" | \"downed\" | \"staggered\", reaction: string?, " \
+    "poise: number?, max_poise: number?, health: {current: number, maximum: number}, combat: {defense: number, reward_exp: number, reward_money: number}, " \
+    "drop_item: string, revealed: boolean, in_play: boolean, position: " DC_POSITION "}"
+#define DC_ENTITY_OR_GONE DC_ENTITY " | {id: number, type: \"monster\", status: \"expired\"}"
+#define DC_ENTITY_STATS "{hp: number, max_hp: number, defense: number, reward_exp: number, reward_money: number, drop_item: string}"
 
 const std::array kCalls = {
     Call{.domain = "session", .name = "get", .summary = "Whether a save is being played (story) or not (title).", .takes = "()", .returns = "{kind: \"title\" | \"story\"}", .phase = Phase::Any, .function = SessionGet},
@@ -2596,6 +2947,11 @@ const std::array kCalls = {
     Call{.domain = "enemies", .name = "stagger", .summary = "Staggers a live monster with its own hit reaction and a moment standing, as its next tick starts.", .takes = "(request: {enemy: number})", .returns = "{enemy: number, state: \"staggered\", reaction: \"stagger\", queued: true}", .phase = Phase::Any, .permission = Permission::Write, .function = EnemiesStagger, .args = Args::Table, .fields = "enemy"},
     Call{.domain = "enemies", .name = "play", .summary = "Downs or staggers a live monster with its own motions by name, in order, then gives it back to its script.", .takes = "(request: {enemy: number, name: string, steps: {{motion: string, loop_ticks: number?, speed: number?, end_frame: number?}}, state: (\"downed\" | \"staggered\")?, lock_on: string?})", .returns = DC_ASKED, .phase = Phase::Any, .permission = Permission::Write, .function = EnemiesPlay, .args = Args::Table, .fields = "enemy name steps state lock_on"},
     Call{.domain = "enemies", .name = "release", .summary = "Ends a held monster's reaction as its next tick starts, giving it back to its script; calls off one asked for and not yet begun.", .takes = "(request: {enemy: number})", .returns = "{enemy: number, queued: boolean}", .phase = Phase::Any, .permission = Permission::Write, .function = EnemiesRelease, .args = Args::Table, .fields = "enemy"},
+    Call{.domain = "entities", .name = "query", .summary = "The floor's live monsters, by place: each one's handle (id), species, state, life, stats, drop and position.", .takes = "(filter: {type: \"monster\"?}?)", .returns = "{type: \"monster\", count: number, entities: {" DC_ENTITY "}}", .phase = Phase::Any, .function = EntitiesQuery, .args = Args::OptionalTable, .fields = "type"},
+    Call{.domain = "entities", .name = "get", .summary = "A monster by its handle: alive, with its life, stats and position, or expired (defeated, or its floor left).", .takes = "(entity: number | {id: number})", .returns = DC_ENTITY_OR_GONE, .phase = Phase::Any, .function = EntitiesGet, .args = Args::Positional},
+    Call{.domain = "entities", .name = "set_stats", .summary = "Sets a live monster's life (within its most), most life, defense, rewards or drop.", .takes = "(request: {entity: number | {id: number}, hp: number?, max_hp: number?, defense: number?, reward_exp: number?, reward_money: number?, drop_item: string?})", .returns = "{entity: number, changed: boolean, previous: " DC_ENTITY_STATS ", stats: " DC_ENTITY_STATS "}", .phase = Phase::Any, .permission = Permission::Write, .function = EntitiesSetStats, .args = Args::Table, .fields = "entity hp max_hp defense reward_exp reward_money drop_item"},
+    Call{.domain = "entities", .name = "knockback", .summary = "Shoves a live monster along the ground at a speed (0.5 to 40 game units a tick) that slows to a stop, scaled by its species' knockback as a blow's.", .takes = "(request: {entity: number | {id: number}, direction: {x: number, z: number}, speed: number})", .returns = "{entity: number, speed: number}", .phase = Phase::Any, .permission = Permission::Write, .function = EntitiesKnockback, .args = Args::Table, .fields = "entity direction speed"},
+    Call{.domain = "physics", .name = "query", .summary = "The live monsters whose position lies within a sphere, by place, with their handles and distances.", .takes = "(request: {shape: \"sphere\", center: {x: number, y: number, z: number}, radius: number})", .returns = "{shape: \"sphere\", center: {x: number, y: number, z: number}, radius: number, count: number, matches: {{entity: number, type: \"monster\", slot: number, position: {x: number, y: number, z: number}, distance: number}}}", .phase = Phase::Any, .function = PhysicsQuery, .args = Args::Table, .fields = "shape center radius"},
 };
 
 } // namespace

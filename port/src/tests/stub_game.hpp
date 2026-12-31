@@ -2,11 +2,13 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <map>
 #include <optional>
 #include <set>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -44,12 +46,50 @@ public:
     int                                      slot = 0; // SaveSlot's
     int                                      character = 0; // SaveCharacter's
     std::map<int, int>                       deepest;  // DeepestFloor's by dungeon, 0 where not given
+    std::map<int, quest::MonsterState>       monsters; // Monster's by slot: live ones only
+    std::vector<std::tuple<int, float, float, float>> knocked; // KnockMonster's slot, direction and speed, in order
 
     [[nodiscard]] bool InPlay() const override { return in_play; }
 
     [[nodiscard]] bool FreePlay() const override { return in_play && free_play; }
 
     [[nodiscard]] int ActiveCharacter() const override { return active; }
+
+    [[nodiscard]] std::optional<quest::MonsterState> Monster(int slot) const override {
+        const auto found = monsters.find(slot);
+        return found != monsters.end() ? std::optional(found->second) : std::nullopt;
+    }
+
+    bool SetMonsterStats(int slot, const quest::MonsterStats &stats) override {
+        const auto found = monsters.find(slot);
+        if (found == monsters.end()) {
+            return false;
+        }
+        quest::MonsterState &monster = found->second;
+        if (stats.max_hp) {
+            if (!stats.hp) {
+                const double share = static_cast<double>(monster.hp) / static_cast<double>(std::max(monster.max_hp, 1));
+                monster.hp = std::clamp(static_cast<int>(std::lround(share * *stats.max_hp)), 1, *stats.max_hp);
+            }
+            monster.max_hp = *stats.max_hp;
+        }
+        if (stats.hp) {
+            monster.hp = std::clamp(*stats.hp, 1, monster.max_hp);
+        }
+        monster.defense = stats.defense.value_or(monster.defense);
+        monster.reward_exp = stats.reward_exp.value_or(monster.reward_exp);
+        monster.reward_money = stats.reward_money.value_or(monster.reward_money);
+        monster.drop_item = stats.drop_item.value_or(monster.drop_item);
+        return true;
+    }
+
+    bool KnockMonster(int slot, float x, float z, float speed) override {
+        if (!monsters.contains(slot)) {
+            return false;
+        }
+        knocked.emplace_back(slot, x, z, speed);
+        return true;
+    }
 
     bool PlaySound(int effect, int volume) override {
         if (silent.contains(effect)) {

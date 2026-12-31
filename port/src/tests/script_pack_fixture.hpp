@@ -90,6 +90,7 @@ public:
         combat::UseMotionKeys("e17a", {{.name = "idle", .start = 0, .end = 30}, {.name = "damage_1", .start = 30, .end = 40},
                                        {.name = "damage_2", .start = 40, .end = 70}, {.name = "get_up", .start = 70, .end = 90}});
         combat::MonsterStarted(1, enemies::SpeciesEntry("vanilla:wednesday"), "e17a");
+        game.monsters[1] = {.hp = 20, .max_hp = 20, .defense = 2, .reward_exp = 3, .reward_money = 5, .drop_item = -1, .x = 40.0f, .y = 0.0f, .z = 60.0f};
         script::LoadStateChunk(nullptr);
         script::Load([this](std::string_view, std::string_view text) { printed.emplace_back(text); }, limits);
     }

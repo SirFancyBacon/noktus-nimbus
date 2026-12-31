@@ -3,6 +3,7 @@
 #include <libvu0.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -40,6 +41,7 @@
 #include "menu_misc.hpp"
 #include "menu_save.hpp"
 #include "menuetc.hpp"
+#include "monstorunit.hpp"
 #include "platform/files.hpp"
 #include "quest/custom_shop.hpp"
 #include "quest/framework.hpp"
@@ -449,6 +451,84 @@ public:
         if ((status->ailments[character] & (AILMENT_FREEZE | AILMENT_STAMINA)) == 0) {
             status->ailment_frames[character] = 0;
         }
+        return true;
+    }
+
+    // The floor's monster in slot, alive, in play or held out of it (beyond its clip distance, past the view limit, a mimic in its chest):
+    // none out of a dungeon, between floors, or in an empty place.
+    [[nodiscard]] static MONSTOR *LiveMonster(int slot) {
+        if (mode != GAME_MODE_DUNGEON || NowMonstorUnit == nullptr || slot < 0 || slot >= 16) {
+            return nullptr;
+        }
+        MONSTOR &monster = NowMonstorUnit->monster[slot];
+        return monster.state != -1 && monster.hp > 0 ? &monster : nullptr;
+    }
+
+    [[nodiscard]] std::optional<MonsterState> Monster(int slot) const override {
+        const MONSTOR *monster = LiveMonster(slot);
+        if (monster == nullptr) {
+            return std::nullopt;
+        }
+        sceVu0FVECTOR position;
+        NowMonstorUnit->chara[slot][0].GetPosition(position);
+        return MonsterState{.hp = monster->hp,
+                            .max_hp = monster->max_hp,
+                            .defense = monster->defense,
+                            .reward_exp = monster->exp,
+                            .reward_money = monster->money,
+                            .drop_item = monster->drop_item,
+                            .x = position[0],
+                            .y = position[1],
+                            .z = position[2],
+                            .revealed = monster->revealed == -1,
+                            .in_play = monster->state == 2,
+                            .knockback = monster->knockback[2]};
+    }
+
+    bool SetMonsterStats(int slot, const MonsterStats &stats) override {
+        MONSTOR *monster = LiveMonster(slot);
+        if (monster == nullptr) {
+            return false;
+        }
+        if (stats.max_hp) {
+            // A most alone keeps the share of life the monster had, at least 1.
+            if (!stats.hp) {
+                const double share = static_cast<double>(monster->hp) / static_cast<double>(std::max(monster->max_hp, 1));
+                monster->hp = std::clamp(static_cast<int>(std::lround(share * *stats.max_hp)), 1, *stats.max_hp);
+            }
+            monster->max_hp = *stats.max_hp;
+        }
+        if (stats.hp) {
+            monster->hp = std::clamp(*stats.hp, 1, monster->max_hp);
+        }
+        if (stats.defense) {
+            monster->defense = static_cast<s16>(*stats.defense);
+        }
+        if (stats.reward_exp) {
+            monster->exp = *stats.reward_exp;
+        }
+        if (stats.reward_money) {
+            monster->money = *stats.reward_money;
+        }
+        if (stats.drop_item) {
+            monster->drop_item = static_cast<s16>(*stats.drop_item);
+        }
+        return true;
+    }
+
+    bool KnockMonster(int slot, float x, float z, float speed) override {
+        MONSTOR *monster = LiveMonster(slot);
+        if (monster == nullptr || !std::isfinite(x) || !std::isfinite(z) || !std::isfinite(speed)) {
+            return false;
+        }
+        // As a blow's: the direction along the ground, the speed and its fall each tick scaled by the species' knockback (CheckDmg),
+        // the fall taken by the movement step.
+        monster->knockback_direction[0] = x;
+        monster->knockback_direction[1] = 0.0f;
+        monster->knockback_direction[2] = z;
+        monster->knockback_direction[3] = 0.0f;
+        monster->knockback[0] = speed * monster->knockback[2];
+        monster->knockback[1] = speed / 10.0f * monster->knockback[2];
         return true;
     }
 
