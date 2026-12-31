@@ -1029,6 +1029,8 @@ int BtMiniItemSelect_Loop() {
             if (BtEventInfo.item_select_result != 0) {
                 PortItemSelectResult->i = miniItemSelNo;
             }
+            // Port: a locked door's window answered (game.dungeon.door_opened, door_locked).
+            dungeon::DoorAnswered(miniItemSelNo, BtEventInfo.item_select_list, BtEventInfo.item_select_filtered);
 
             BtEventInfo.item_select_result = 0;
             SetMIniMapStatus(1);

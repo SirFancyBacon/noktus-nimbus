@@ -48,6 +48,7 @@
 #include "economy/hooks.hpp"
 #include "economy/wallet.hpp"
 #include "dranmapfield.hpp"
+#include "dungeon/doors.hpp"
 #include "dungeon/hooks.hpp"
 #include "dungeon/party.hpp"
 #include "dungeoneventman.hpp"
@@ -1885,6 +1886,7 @@ int GameLoop() {
                 // Left from the floor select (the port's): the party goes back to the town as leaving the
                 // dungeon takes it, the floor's script left waiting as the dungeon ends.
                 // Its program ends here, then (game.dungeon.event_ended), as BtSystemScriptAfter would say.
+                dungeon::ForgetDoor();
                 if (BtEventInfo.running_script_no >= 0 && script::Listens(script::Event::DungeonEventEnded)) {
                     script::PostDungeonEventEnded(BtEventInfo.running_script_no, UserStatus->cur_georama, UserStatus->cur_floor + 1);
                 }

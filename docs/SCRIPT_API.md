@@ -127,7 +127,7 @@ An editor with luau-lsp checks scripts against the same declarations: tools/data
 | `game.story_value_changed` |  | `{slot: number, previous: number, value: number, frame: number}` | One of the game's 32 numbers changed. |
 | `game.map_flag_changed` |  | `{map_id: number, flag_id: number, previous: boolean, value: boolean, frame: number}` | A map's flag was set or cleared. |
 | `game.item_given` |  | `{item: string, count: number, source: string, frame: number}` | Items were given: by a town's program, a quest's step or a script. |
-| `game.item_removed` |  | `{item: string, count: number, source: string, frame: number}` | Items were taken: by a town's program, a quest's step or a script. |
+| `game.item_removed` |  | `{item: string, count: number, source: string, frame: number}` | Items were taken: by a town's program, a quest's step or a script, sold to a shop, or thrown away. |
 | `game.shop.closed` |  | `{shop: string, keeper: string, frame: number}` | The player left a shop. |
 | `game.player.thirst_changed` |  | `{character: string, water: number, max_water: number, state: string, frame: number}` | The character's water ran low, or ran out. |
 | `game.dungeon.defeated` |  | `{dungeon: string, floor: number, money: number, money_left: number, frame: number}` | Every character was down: the party goes back to town, half its money lost (less any change by vanilla:economy.spend). |
@@ -152,6 +152,8 @@ An editor with luau-lsp checks scripts against the same declarations: tools/data
 | `game.georama.request_changed` |  | `{town: string, part: number, met: boolean, frame: number}` | A villager's request for a part of a town's Georama was met by what stands there, or no longer is. |
 | `game.shop.purchased` |  | `{shop: string, keeper: string, item: string, price: number, how: string, frame: number}` | The player bought an item from a shop, alone or in a deal. |
 | `game.weapon.built_up` |  | `{weapon: string, previous: string, previous_level: number, character: string, slot: number, frame: number}` | A weapon was built up into its next form in the weapon menu. |
+| `game.dungeon.door_opened` |  | `{dungeon: string, floor: number, door: string, key: string, frame: number}` | A locked room door was opened with its key: chosen in the door's item window, or used as Cross opens it (the auto-open switch). |
+| `game.dungeon.door_locked` |  | `{dungeon: string, floor: number, door: string, item: string, frame: number}` | A locked room door was tried and left shut: its item window closed without one of the dungeon's door keys, or Cross pressed there without one. |
 
 ## Attached scripts' handlers
 

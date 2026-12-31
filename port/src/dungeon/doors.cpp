@@ -7,6 +7,8 @@
 #include "dungeoneventdata.hpp"
 #include "dungeonparts.hpp"
 #include "item/framework.hpp"
+#include "script/bridges.hpp"
+#include "script/host.hpp"
 #include "userstatus.hpp"
 
 namespace dc::dungeon {
@@ -19,6 +21,7 @@ namespace {
 constexpr int kUsableMost = 13;
 
 int g_pending_key = -1;
+int g_door = -1; // the locked room door whose script a press started: its map part, or -1
 
 int BagSlot(int item) {
     const ITEM_PACK &pack = UserStatus->item_pack;
@@ -46,7 +49,66 @@ bool LockedDoorEvent(const CDungeonEventData &slot) {
     return slot.event != nullptr && slot.event->parts_id >= MAP_PARTS_ROOM_GATE_NORTH && slot.event->parts_id <= MAP_PARTS_ROOM_GATE_WEST;
 }
 
+// Whether item opens the dungeon's locked doors, as CarriedDoorKey asks.
+bool DoorKey(int item) {
+    const item::Def *def = item >= 0 ? item::Find(item) : nullptr;
+    const item::DungeonKey *key = def != nullptr ? def->Get<item::DungeonKey>() : nullptr;
+    return key != nullptr && key->opens == item::DungeonKey::Opens::LockedDoor && key->dungeon == selectMapNo;
+}
+
 } // namespace
+
+void NoteEventStarted(const CDungeonEventData &slot) {
+    // Only a door still taking its key (its event held, as Square and AutoOpenLockedDoor ask): an opened door's event, its hold let
+    // go, isn't tried again.
+    g_door = LockedDoorEvent(slot) && slot.hold != 0 ? slot.event->parts_id : -1;
+}
+
+namespace {
+
+// Tells a door's press answered: opened with item, or (where it isn't a key the window took) left shut.
+DoorAnswer TellDoor(int door, int item, bool opened) {
+    if (UserStatus == nullptr) {
+        return DoorAnswer::None;
+    }
+    constexpr const char *kWays[] = {"north", "east", "south", "west"};
+    const char           *way = kWays[door - MAP_PARTS_ROOM_GATE_NORTH];
+    const int             floor = UserStatus->cur_floor + 1;
+    if (opened) {
+        if (script::Listens(script::Event::DoorOpened)) {
+            script::PostDoorOpened(UserStatus->cur_georama, floor, way, item);
+        }
+        return DoorAnswer::Opened;
+    }
+    if (script::Listens(script::Event::DoorLocked)) {
+        script::PostDoorLocked(UserStatus->cur_georama, floor, way, item);
+    }
+    return DoorAnswer::Locked;
+}
+
+} // namespace
+
+DoorAnswer DoorAnswered(int item, const int *usable, bool filtered) {
+    const int door = std::exchange(g_door, -1);
+    if (door < 0) {
+        return DoorAnswer::None;
+    }
+    // The script decides with what was chosen; a window naming its items took only those.
+    bool taken = !filtered || usable == nullptr;
+    for (int i = 0; !taken && i < kUsableMost && usable[i] >= 0; i++) {
+        taken = usable[i] == item;
+    }
+    return TellDoor(door, item, taken && DoorKey(item));
+}
+
+DoorAnswer DoorScriptEnded() {
+    const int door = std::exchange(g_door, -1);
+    return door < 0 ? DoorAnswer::None : TellDoor(door, -1, false);
+}
+
+void ForgetDoor() {
+    g_door = -1;
+}
 
 bool AutoOpenLockedDoor(const CDungeonEventData &slot) {
     g_pending_key = -1;

@@ -67,6 +67,8 @@ export type PlayerHitEvent = {character: string, slot: number, species: string, 
 export type GeoramaRequestChangedEvent = {town: string, part: number, met: boolean, frame: number}
 export type ShopPurchasedEvent = {shop: string, keeper: string, item: string, price: number, how: string, frame: number}
 export type WeaponBuiltUpEvent = {weapon: string, previous: string, previous_level: number, character: string, slot: number, frame: number}
+export type DungeonDoorOpenedEvent = {dungeon: string, floor: number, door: string, key: string, frame: number}
+export type DungeonDoorLockedEvent = {dungeon: string, floor: number, door: string, item: string, frame: number}
 
 -- What a script's handler on a hook sees (game.hooks.add); the outputs it may change are among them.
 export type CombatMonsterDamageFields = {character: string, weapon: string, element: string, species: string, hp: number, max_hp: number, damage: number}

@@ -56,6 +56,8 @@ void PostWeaponSynthesized(int weapon, int character, int level);
 void PostTownEventEnded(int map, std::string_view interior, int program, int result);
 /** game.dungeon.back_floor: the dungeon, the floor (from 1), and whether the party went down to its back side (else back up). */
 void PostBackFloor(int dungeon, int floor, bool entered);
+void PostDoorOpened(int dungeon, int floor, std::string_view door, int key);
+void PostDoorLocked(int dungeon, int floor, std::string_view door, int item);
 /** game.scene.will_enter: the map (MapNo) and the mode (GameMode) the game is about to start. */
 void PostSceneWillEnter(int map, int mode);
 /** game.dungeon.floor_cleared: the dungeon, the floor (from 1) and the clear program about to start. */

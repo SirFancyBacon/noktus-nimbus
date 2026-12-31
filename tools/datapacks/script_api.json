@@ -895,7 +895,7 @@
       "alias": "",
       "name": "game.item_removed",
       "payload": "{item: string, count: number, source: string, frame: number}",
-      "summary": "Items were taken: by a town's program, a quest's step or a script."
+      "summary": "Items were taken: by a town's program, a quest's step or a script, sold to a shop, or thrown away."
     },
     {
       "alias": "",
@@ -1040,6 +1040,18 @@
       "name": "game.weapon.built_up",
       "payload": "{weapon: string, previous: string, previous_level: number, character: string, slot: number, frame: number}",
       "summary": "A weapon was built up into its next form in the weapon menu."
+    },
+    {
+      "alias": "",
+      "name": "game.dungeon.door_opened",
+      "payload": "{dungeon: string, floor: number, door: string, key: string, frame: number}",
+      "summary": "A locked room door was opened with its key: chosen in the door's item window, or used as Cross opens it (the auto-open switch)."
+    },
+    {
+      "alias": "",
+      "name": "game.dungeon.door_locked",
+      "payload": "{dungeon: string, floor: number, door: string, item: string, frame: number}",
+      "summary": "A locked room door was tried and left shut: its item window closed without one of the dungeon's door keys, or Cross pressed there without one."
     }
   ],
   "handlers": [

@@ -219,6 +219,49 @@ TEST_F(DungeonDoor, WithoutTheKeyOrAtAnotherEventCrossDoesAsRetail) {
     EXPECT_FALSE(dungeon::AutoOpenLockedDoor(door));
 }
 
+TEST_F(DungeonDoor, ADoorsWindowSaysOpenedWithItsKeyAndLockedOtherwise) {
+    using dungeon::DoorAnswer;
+    Order(""); // the items' documents, whose DungeonKey traits name the keys
+    // The door's own key, the dungeon's, opens it; nothing chosen, or another dungeon's key, leaves it shut.
+    dungeon::NoteEventStarted(door);
+    EXPECT_EQ(dungeon::DoorAnswered(ITEM_BONE_KEY), DoorAnswer::Opened);
+    dungeon::NoteEventStarted(door);
+    EXPECT_EQ(dungeon::DoorAnswered(-1), DoorAnswer::Locked);
+    dungeon::NoteEventStarted(door);
+    EXPECT_EQ(dungeon::DoorAnswered(ITEM_MOUSTACHE_KEY), DoorAnswer::Locked);
+    // Told once a press: the next window, with no press at a door, isn't the door's.
+    EXPECT_EQ(dungeon::DoorAnswered(ITEM_BONE_KEY), DoorAnswer::None);
+    // A floor's exit isn't a door; a door's script that ended before a window took its note with it.
+    CDungeonEvent exit_event = door_event;
+    exit_event.parts_id = 31;
+    CDungeonEventData exit = door;
+    exit.event = &exit_event;
+    dungeon::NoteEventStarted(exit);
+    EXPECT_EQ(dungeon::DoorAnswered(ITEM_BONE_KEY), DoorAnswer::None);
+    dungeon::NoteEventStarted(door);
+    dungeon::ForgetDoor();
+    EXPECT_EQ(dungeon::DoorAnswered(ITEM_BONE_KEY), DoorAnswer::None);
+    // A window naming what it takes, and not this key, leaves the door shut whatever the key's trait.
+    const int bread_only[] = {ITEM_BREAD, -1};
+    dungeon::NoteEventStarted(door);
+    EXPECT_EQ(dungeon::DoorAnswered(ITEM_BONE_KEY, bread_only, true), DoorAnswer::Locked);
+    const int key_taken[] = {ITEM_BREAD, ITEM_BONE_KEY, -1};
+    dungeon::NoteEventStarted(door);
+    EXPECT_EQ(dungeon::DoorAnswered(ITEM_BONE_KEY, key_taken, true), DoorAnswer::Opened);
+    // An opened door, its hold let go, isn't tried again.
+    CDungeonEventData opened = door;
+    opened.hold = 0;
+    dungeon::NoteEventStarted(opened);
+    EXPECT_EQ(dungeon::DoorScriptEnded(), DoorAnswer::None);
+    // Cross without the key: the door's script answers with its message, no window, and ends: shut.
+    dungeon::NoteEventStarted(door);
+    EXPECT_EQ(dungeon::DoorScriptEnded(), DoorAnswer::Locked);
+    // A window answered, then its script ends: told once.
+    dungeon::NoteEventStarted(door);
+    EXPECT_EQ(dungeon::DoorAnswered(-1), DoorAnswer::Locked);
+    EXPECT_EQ(dungeon::DoorScriptEnded(), DoorAnswer::None);
+}
+
 TEST_F(DungeonDoor, TheKeyGoesOnlyToAWindowTakingIt) {
     UserStatus->item_pack.item[0] = ITEM_BONE_KEY;
     Pack("rules", "dungeon/rules.json", RulesOn());

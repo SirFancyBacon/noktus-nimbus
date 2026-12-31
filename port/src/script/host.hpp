@@ -66,7 +66,7 @@ enum class Event : std::uint8_t {
     StoryValueChanged,  /**< game.story_value_changed: one of the game's 32 numbers changed. */
     MapFlagChanged,     /**< game.map_flag_changed: a map's flag set or cleared. */
     ItemGiven,          /**< game.item_given: items given by a town's program, a quest's step or a script. */
-    ItemRemoved,        /**< game.item_removed: items taken by a town's program, a quest's step or a script. */
+    ItemRemoved,        /**< game.item_removed: items taken by a town's program, a quest's step or a script, sold, or thrown away. */
     ShopClosed,         /**< game.shop.closed: the player left a shop. */
     ThirstChanged,      /**< game.player.thirst_changed: the character's water running low, or out. */
     DungeonDefeated,    /**< game.dungeon.defeated: the party gone back to town, every character down, half the money lost. */
@@ -91,6 +91,8 @@ enum class Event : std::uint8_t {
     RequestChanged,     /**< game.georama.request_changed: a villager's request in a town met, or no longer. */
     ShopPurchased,      /**< game.shop.purchased: the player bought an item from a shop. */
     WeaponBuiltUp,      /**< game.weapon.built_up: a weapon built up into its next form. */
+    DoorOpened,         /**< game.dungeon.door_opened: a locked room door opened with its key. */
+    DoorLocked,         /**< game.dungeon.door_locked: a locked room door tried, and left shut. */
     Count,
 };
 

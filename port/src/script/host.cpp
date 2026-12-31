@@ -87,7 +87,7 @@ constexpr std::array<EventInfo, static_cast<std::size_t>(Event::Count)> kEvents 
      {.name = "game.story_value_changed", .summary = "One of the game's 32 numbers changed.", .payload = "{slot: number, previous: number, value: number, frame: number}"},
      {.name = "game.map_flag_changed", .summary = "A map's flag was set or cleared.", .payload = "{map_id: number, flag_id: number, previous: boolean, value: boolean, frame: number}"},
      {.name = "game.item_given", .summary = "Items were given: by a town's program, a quest's step or a script.", .payload = "{item: string, count: number, source: string, frame: number}"},
-     {.name = "game.item_removed", .summary = "Items were taken: by a town's program, a quest's step or a script.", .payload = "{item: string, count: number, source: string, frame: number}"},
+     {.name = "game.item_removed", .summary = "Items were taken: by a town's program, a quest's step or a script, sold to a shop, or thrown away.", .payload = "{item: string, count: number, source: string, frame: number}"},
      {.name = "game.shop.closed", .summary = "The player left a shop.", .payload = "{shop: string, keeper: string, frame: number}"},
      {.name = "game.player.thirst_changed", .summary = "The character's water ran low, or ran out.", .payload = "{character: string, water: number, max_water: number, state: string, frame: number}"},
      {.name = "game.dungeon.defeated", .summary = "Every character was down: the party goes back to town, half its money lost (less any change by vanilla:economy.spend).", .payload = "{dungeon: string, floor: number, money: number, money_left: number, frame: number}"},
@@ -112,6 +112,8 @@ constexpr std::array<EventInfo, static_cast<std::size_t>(Event::Count)> kEvents 
      {.name = "game.georama.request_changed", .summary = "A villager's request for a part of a town's Georama was met by what stands there, or no longer is.", .payload = "{town: string, part: number, met: boolean, frame: number}"},
      {.name = "game.shop.purchased", .summary = "The player bought an item from a shop, alone or in a deal.", .payload = "{shop: string, keeper: string, item: string, price: number, how: string, frame: number}"},
      {.name = "game.weapon.built_up", .summary = "A weapon was built up into its next form in the weapon menu.", .payload = "{weapon: string, previous: string, previous_level: number, character: string, slot: number, frame: number}"},
+     {.name = "game.dungeon.door_opened", .summary = "A locked room door was opened with its key: chosen in the door's item window, or used as Cross opens it (the auto-open switch).", .payload = "{dungeon: string, floor: number, door: string, key: string, frame: number}"},
+     {.name = "game.dungeon.door_locked", .summary = "A locked room door was tried and left shut: its item window closed without one of the dungeon's door keys, or Cross pressed there without one.", .payload = "{dungeon: string, floor: number, door: string, item: string, frame: number}"},
      }
 };
 

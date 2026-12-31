@@ -515,6 +515,10 @@ void Sold(int item, int price, bool deal) {
     if (g_visit && script::Listens(script::Event::ShopSold)) {
         script::PostShopSold(g_visit->shop, g_visit->keeper, item, price, deal);
     }
+    // And the item leaving the player's hands (game.item_removed, source "sold").
+    if (script::Listens(script::Event::ItemRemoved)) {
+        script::PostItemRemoved(item, 1, "sold");
+    }
 }
 
 void Bought(int item, int price, bool deal) {

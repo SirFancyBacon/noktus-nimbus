@@ -893,11 +893,13 @@ void DunMoveChara() {
                                             } else if (state->hold != 0 && GamePad.Down(PAD_SQUARE) != 0) {
                                                 gameTask = GAME_TASK_SCRIPT_START;
                                                 BtEventInfo.action_mode = 2;
+                                                dungeon::NoteEventStarted(*state); // Port: a locked door's press, for the door events
                                                 run_action = false;
                                             } else if (controls::Pressed(controls::Action::Interact)) {
                                                 gameTask = GAME_TASK_SCRIPT_START;
                                                 // docs/DUNGEON.md: at a locked door with its key, as Square starts it.
                                                 BtEventInfo.action_mode = dungeon::AutoOpenLockedDoor(*state) ? 2 : 1;
+                                                dungeon::NoteEventStarted(*state); // Port: a locked door's press, for the door events
                                                 run_action = false;
                                             }
                                         }

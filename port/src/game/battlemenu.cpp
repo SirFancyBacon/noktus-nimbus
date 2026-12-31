@@ -3974,6 +3974,10 @@ void WeaponMenuAttachKey() {
     } else if (GamePad.Down(PAD_CROSS)) {
         switch (WepMenu.board.cursor_area) {
             case PERSONAL_BOARD_AREA_TRASH:
+                // Port: scripts hear an attachment held over the bin thrown away (game.item_removed, source "discarded").
+                if (BtlHaveItemPt->item_no >= ITEM_ATTACH_START && script::Listens(script::Event::ItemRemoved)) {
+                    script::PostItemRemoved(BtlHaveItemPt->item_no, 1, "discarded");
+                }
                 InitHaveData(BtlHaveItemPt);
                 InitHaveAttach(&WepMenu.board.held_attach);
                 ComMenuSePlay(MENU_SOUND_REFUSE);
@@ -5148,6 +5152,10 @@ int ItemMenuMainKey() {
                                 if (held < ITEM_ATTACH_START) {
                                     ComMenuSePlay(MENU_SOUND_REFUSE);
                                 } else if (IsEnableTrushThrow(held) != 0) {
+                                    // Port: scripts hear the item thrown away (game.item_removed, source "discarded").
+                                    if (script::Listens(script::Event::ItemRemoved)) {
+                                        script::PostItemRemoved(held, 1, "discarded");
+                                    }
                                     board->trash_anim = 1;
                                     board->trash_frame = 0;
                                     InitHaveData(BtlHaveItemPt);

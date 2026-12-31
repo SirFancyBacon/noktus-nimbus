@@ -103,6 +103,8 @@ call world.story_flag_set
 event game.chest.opened
 event game.dungeon.back_floor
 event game.dungeon.defeated
+event game.dungeon.door_locked
+event game.dungeon.door_opened
 event game.dungeon.event_ended
 event game.dungeon.floor_cleared
 event game.dungeon.floor_entered

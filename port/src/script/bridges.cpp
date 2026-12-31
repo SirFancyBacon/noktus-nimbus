@@ -367,6 +367,8 @@ void Bridge(Host &host, Event event, bool listened) {
         case Event::RequestChanged:
         case Event::ShopPurchased:
         case Event::WeaponBuiltUp:
+        case Event::DoorOpened:
+        case Event::DoorLocked:
         case Event::Count:
             break;
     }
@@ -881,6 +883,28 @@ void PostBackFloor(int dungeon, int floor, bool entered) {
                                    {.name = "dungeon", .value = DungeonId(dungeon) },
                                    {.name = "floor",   .value = std::int64_t{floor}},
                                    {.name = "entered", .value = entered            },
+        });
+    });
+}
+
+void PostDoorOpened(int dungeon, int floor, std::string_view door, int key) {
+    Guarded(Event::DoorOpened, [&] {
+        Post(Event::DoorOpened, {
+                                    {.name = "dungeon", .value = DungeonId(dungeon) },
+                                    {.name = "floor",   .value = std::int64_t{floor}},
+                                    {.name = "door",    .value = std::string(door)  },
+                                    {.name = "key",     .value = ItemId(key)        },
+        });
+    });
+}
+
+void PostDoorLocked(int dungeon, int floor, std::string_view door, int item) {
+    Guarded(Event::DoorLocked, [&] {
+        Post(Event::DoorLocked, {
+                                    {.name = "dungeon", .value = DungeonId(dungeon)                                     },
+                                    {.name = "floor",   .value = std::int64_t{floor}                                    },
+                                    {.name = "door",    .value = std::string(door)                                      },
+                                    {.name = "item",    .value = item >= 0 ? ItemId(item) : std::string("none")         },
         });
     });
 }

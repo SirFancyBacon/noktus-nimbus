@@ -22,6 +22,7 @@
 #include "dataread.hpp"
 #include "dngstatusdata.hpp"
 #include "dun/gameloop.hpp"
+#include "dungeon/doors.hpp"
 #include "dungeon/limits.hpp"
 #include "dungeoneventman.hpp"
 #include "dungeonmap.hpp"
@@ -202,6 +203,8 @@ void BtSystemScriptAfter() {
     sceVu0FVECTOR pos;
     sceVu0FVECTOR ref;
 
+    // Port: a locked door's press is over with its script: one no window answered was tried and left shut (dungeon/doors.cpp).
+    dungeon::DoorScriptEnded();
     // Port: scripts hear the dungeon's program end (game.dungeon.event_ended); a second call in one end finds none running.
     if (BtEventInfo.running_script_no >= 0 && script::Listens(script::Event::DungeonEventEnded)) {
         script::PostDungeonEventEnded(BtEventInfo.running_script_no, UserStatus->cur_georama, UserStatus->cur_floor + 1);
@@ -332,7 +335,8 @@ int _ITEM_USE_WINDOW(RS_STACKDATA *stack, int argument_count) {
     PortItemSelectResult = arguments[0].p;
     BtEventInfo.item_select_result = arguments[0].p != nullptr;
 
-    int item_count = argument_count - 1;
+    // Port: at most fifteen, so the -1 that ends them stays in the list (sixteen entries): retail's scripts never name more.
+    int item_count = std::min(argument_count - 1, 15);
 
     for (int i = 0; i < item_count; i++) {
         BtEventInfo.item_select_list[i] = GetStackInt(&arguments[i + 1]);

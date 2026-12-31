@@ -1567,6 +1567,10 @@ int ChargeShopKey() {
                                         ComMenuSePlay(MENU_SOUND_REFUSE);
                                     } else {
                                         if (IsEnableTrushThrow(held) != 0) {
+                                            // Port: scripts hear the item thrown away (game.item_removed, source "discarded").
+                                            if (script::Listens(script::Event::ItemRemoved)) {
+                                                script::PostItemRemoved(held, 1, "discarded");
+                                            }
                                             board->trash_anim = 1;
                                             board->trash_frame = 0;
                                             InitAllHaveData();
@@ -3905,6 +3909,10 @@ int ItemShopKey2() {
                                     s16 held = ShopHaveItemPt->item_no;
 
                                     if (held >= ITEM_ATTACH_START && held_info != SHOP_SLOT_SHOP_GOOD && IsEnableTrushThrow(held) != 0) {
+                                        // Port: scripts hear the item thrown away (game.item_removed, source "discarded").
+                                        if (script::Listens(script::Event::ItemRemoved)) {
+                                            script::PostItemRemoved(held, 1, "discarded");
+                                        }
                                         board->trash_anim = 1;
                                         board->trash_frame = 0;
                                         ShopHaveItemPt->item_no = 0;

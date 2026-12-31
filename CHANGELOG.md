@@ -10,6 +10,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Added
 
+- Mods: `game.dungeon.door_opened` and `game.dungeon.door_locked`, a locked room door opened with its key or tried and left shut.
+  `game.item_removed` now also tells items sold to a shop (`sold`) or thrown in the bin (`discarded`). docs/SCRIPTING.md.
 - With Physics on Enhanced, your character's feet stand on slopes and stairs, and so do the villagers' in town, indoors, in the Sun and Moon
   Temple's courtyard and in the story scenes, and most two- and four-legged monsters' in the dungeons: each foot is set on the ground under
   it, the knee bending to suit and the sole tilting to the slope, the body lowered to the lower foot, and a stepping foot keeps its stride;
