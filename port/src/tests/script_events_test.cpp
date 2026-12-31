@@ -145,7 +145,7 @@ TEST_F(ScriptEvents, AnUnsubscribedOrSuspendedPackLetsGoOfItsBridges) {
 
 TEST_F(ScriptEvents, PayloadsAsDocumented) {
     Listen("game.enemy_defeated", "slot species character weapon element cause max_hp overkill frame");
-    Listen("game.item_used", "item source action character target weapon place");
+    Listen("game.item_used", "item source action character target weapon place stamina_cost");
     Listen("game.npc.talk", "town villager interior reason");
     Listen("game.dungeon.generated", "dungeon floor side seed rooms boxes atla gate_key");
     Listen("game.fishing.lost", "species place bait cause bait_lost");
@@ -154,7 +154,7 @@ TEST_F(ScriptEvents, PayloadsAsDocumented) {
     Listen("game.enemy_spawned", "slot species source dungeon floor side x max_hp story");
 
     combat::MonsterKilledHook().RunAfter({.slot = 4, .poison = false, .character = 2, .weapon = -1, .element = 1, .species = -1, .max_hp = 30, .overkill = 7});
-    item::ItemUseHook().RunAfter({.item = game::ITEM_BREAD, .source = item::UseSource::QuickSlot, .action = item::UseAction::Eat, .character = 0, .weapon = -1, .dungeon = true});
+    item::ItemUseHook().RunAfter({.item = game::ITEM_BREAD, .source = item::UseSource::QuickSlot, .action = item::UseAction::Eat, .character = 0, .weapon = -1, .dungeon = true, .stamina_cost = 12.5f});
     dialog::TalkHook().RunAfter({.town = 0, .interior = true, .villager = 3, .reason = dialog::TalkReason::AutoTalk});
     dungeon::FloorGeneratedHook().RunAfter({.dungeon = 1, .floor = 5, .back = true, .seed = 1234, .rooms = 6, .boxes = 3, .atla = 1, .gate_key = -1});
     fishing::LostHook().RunAfter({.bait = "", .why = fishing::LossCause::Snapped, .bait_lost = true});
@@ -165,7 +165,7 @@ TEST_F(ScriptEvents, PayloadsAsDocumented) {
     host.Deliver();
     ASSERT_EQ(printed.size(), 8u);
     EXPECT_EQ(printed[0], "4\tnone\tgoro\tnone\tice\thit\t30\t7\t0");
-    EXPECT_EQ(printed[1], "vanilla:bread\tquick_slot\teat\ttoan\tcharacter\tnone\tdungeon");
+    EXPECT_EQ(printed[1], "vanilla:bread\tquick_slot\teat\ttoan\tcharacter\tnone\tdungeon\t12.5");
     EXPECT_EQ(printed[2], "vanilla:norune\t3\ttrue\tauto_talk");
     EXPECT_EQ(printed[3], "vanilla:wise_owl_forest\t5\tback\t1234\t6\t3\t1\tnone");
     EXPECT_EQ(printed[4], "none\tnone\tnone\tsnapped\ttrue");

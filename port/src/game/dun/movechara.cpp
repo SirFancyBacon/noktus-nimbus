@@ -93,6 +93,7 @@
 #include "shot_firebar.hpp"
 #include "shot_freefuncs.hpp"
 #include "snd.hpp"
+#include "stamina.hpp"
 #include "stealitem.hpp"
 #include "sysmes.hpp"
 #include "texture.hpp"
@@ -1152,7 +1153,7 @@ void DunMoveChara() {
 
                                                     // vanilla:item.use asks last, once the game would use the item: a cancel does nothing, as the
                                                     // game's own refusal.
-                                                    if (activeItem.CheckStatusType() == ACTIVE_ITEM_DRINK && used != 0 && slots[itemNowSel + 3] > 0 && item::QuickUseGoesAhead(item::UseAction::Drink)) {
+                                                    if (activeItem.CheckStatusType() == ACTIVE_ITEM_DRINK && used != 0 && slots[itemNowSel + 3] > 0 && QuickItemUseGoesAhead(item::UseAction::Drink)) {
                                                         CMonUnitHold = 1;
                                                         CEffectHold = 1;
                                                         BtActStatus.action_on = 3;
@@ -1164,7 +1165,7 @@ void DunMoveChara() {
                                                         }
                                                     }
 
-                                                    if (activeItem.CheckStatusType() == ACTIVE_ITEM_EAT && used != 0 && slots[itemNowSel + 3] > 0 && item::QuickUseGoesAhead(item::UseAction::Eat)) {
+                                                    if (activeItem.CheckStatusType() == ACTIVE_ITEM_EAT && used != 0 && slots[itemNowSel + 3] > 0 && QuickItemUseGoesAhead(item::UseAction::Eat)) {
                                                         setUnitAmbientAnime(64.0f, 1.0f, 0.0f, 122.0f, 208.0f);
                                                         SndSePlay(SE_EFFECT_CHIME, -1, 0);
 
@@ -1186,7 +1187,7 @@ void DunMoveChara() {
                                                         SndSePlay(SE_CHARA_RECOVER, -1, 0);
                                                     }
 
-                                                    if (activeItem.CheckStatusType() == ACTIVE_ITEM_REPAIR && used != 0 && slots[itemNowSel + 3] > 0 && item::QuickUseGoesAhead(item::UseAction::Repair)) {
+                                                    if (activeItem.CheckStatusType() == ACTIVE_ITEM_REPAIR && used != 0 && slots[itemNowSel + 3] > 0 && QuickItemUseGoesAhead(item::UseAction::Repair)) {
                                                         RepairEquippedWeapon(UserStatus);
                                                         DelActiveItem(itemNowSel);
                                                         item::QuickItemUsed(item::UseAction::Repair, ITEM_REPAIR_POWDER);
@@ -1194,7 +1195,7 @@ void DunMoveChara() {
                                                     }
 
                                                     if (activeItem.CheckStatusType() == ACTIVE_ITEM_ACTION && BtActStatus.can_act != 0 && used != 0 && BtActStatus.action_on != 2 && slots[itemNowSel + 3] > 0 &&
-                                                        item::QuickUseGoesAhead(item::UseAction::Throw)) {
+                                                        QuickItemUseGoesAhead(item::UseAction::Throw)) {
                                                         printf("throw !!\n");
 
                                                         if (lockOnTargetFlag == 0) {

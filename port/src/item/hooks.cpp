@@ -188,11 +188,13 @@ hooks::Declaration ItemUseDeclared() {
                   {.name = "character", .type = "party_character"},
                   {.name = "target", .type = "use_target"},
                   {.name = "weapon", .type = "item_or_none"},
-                  {.name = "place", .type = "use_place"}},
+                  {.name = "place", .type = "use_place"},
+                  {.name = "stamina_cost", .type = "number"}},
         .cancellable = true,
         .summary = "An item about to be used from a menu (on a character, or a powder on a weapon) or a dungeon quick slot (eaten, drunk, "
-                   "a repair, a throw), once the game has found it would do something. Cancelled, the game refuses it as it refuses a use "
-                   "that would do nothing, and nothing is spent; after handlers hear it once its item is spent.",
+                   "a repair, a throw), once the game has found it would do something and, from a quick slot, the gauge holds its stamina_cost. "
+                   "Cancelled, the game refuses it as it refuses a use that would do nothing, and nothing is spent; after handlers hear it once "
+                   "its item is spent.",
     };
 }
 
@@ -212,6 +214,7 @@ std::vector<hooks::FieldAccess<ItemUse>> ItemUseFields() {
                        }),
         Words<ItemUse>("weapon", "item_or_none", [](const ItemUse &use) { return ItemIdOf(use.weapon); }),
         Words<ItemUse>("place", "use_place", [](const ItemUse &use) { return std::string(use.dungeon ? "dungeon" : "town"); }),
+        hooks::NumberField("stamina_cost", &ItemUse::stamina_cost),
     };
 }
 
@@ -547,7 +550,8 @@ bool QuickUseGoesAhead(UseAction action) {
                 .source = UseSource::QuickSlot,
                 .action = action,
                 .character = game::UserStatus->cur_chara,
-                .dungeon = true};
+                .dungeon = true,
+                .stamina_cost = QuickUseStaminaCost(game::activeItem.item[game::activeItem.now])};
     // A repair is of the weapon equipped, as it is before RepairEquippedWeapon mends it.
     if (action == UseAction::Repair) {
         const game::WEAPON_HAVE *weapon = game::EquippedWeapon(use.character);

@@ -869,7 +869,7 @@ int WeaponsGet(lua_State *thread) {
         }
     }
     const int owner = item::WeaponOwner(weapon->number);
-    lua_createtable(thread, 0, 16);
+    lua_createtable(thread, 0, 19);
     SetString(thread, "id", weapon->id);
     SetString(thread, "owner", owner >= 0 && owner < static_cast<int>(kCharacters.size()) ? kCharacters[static_cast<std::size_t>(owner)] : "");
     SetNumber(thread, "attack", data->attack);
@@ -880,6 +880,10 @@ int WeaponsGet(lua_State *thread) {
     SetNumber(thread, "attack_max", data->attack_max);
     SetNumber(thread, "magic_max", data->magic_max);
     SetNumber(thread, "sockets", data->hole_num);
+    const item::WeaponScales scales = item::ScalesOf(weapon->number);
+    SetNumber(thread, "poise_scale", scales.poise);
+    SetNumber(thread, "stamina_scale", scales.stamina);
+    SetNumber(thread, "guard_cost_scale", scales.guard_cost);
     SetBool(thread, "broken", Broken(weapon->number));
     lua_createtable(thread, 0, static_cast<int>(item::kWeaponElements.size()));
     for (std::size_t i = 0; i < item::kWeaponElements.size(); i++) {
@@ -2302,7 +2306,7 @@ constexpr std::string_view kQuestsGet = DC_QUEST " | {quests: {" DC_QUEST "}}";
     ", families: " DC_WEAPON_FAMILIES "}"
 constexpr std::string_view kWeapon =
     "{id: string, owner: string, attack: number, endurance: number, speed: number, magic: number, durability: number, attack_max: number, "
-    "magic_max: number, sockets: number, broken: boolean, elements: " DC_WEAPON_ELEMENTS ", families: " DC_WEAPON_FAMILIES
+    "magic_max: number, sockets: number, poise_scale: number, stamina_scale: number, guard_cost_scale: number, broken: boolean, elements: " DC_WEAPON_ELEMENTS ", families: " DC_WEAPON_FAMILIES
     ", owned_count: number, instances: {" DC_WEAPON_COPY "}}";
 constexpr std::string_view kWeaponStats = "(request: {id: string, character: string?, slot: number?, attack: number?, endurance: number?, "
                                           "speed: number?, magic: number?, durability: number?, elements: {[string]: number}?, families: {[string]: number}?})";

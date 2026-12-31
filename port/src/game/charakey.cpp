@@ -129,7 +129,7 @@ void ToanKey_Play() {
             if (BtActStatus.action_step == 0) {
                 BtActStatus.action_no = 14;
                 BtActStatus.motion_no = 14;
-                SpendStamina(BtActStatus.action_gauge, 14); // the whole gauge
+                SpendWholeGauge(14);
                 BtActStatus.move_power = 0.0f;
             } else if (BtActStatus.combo_queued == 1) {
                 SpendStamina(25.0f, 0x25);
@@ -726,7 +726,7 @@ void GoroKey_On() {
             BtActStatus.action_on = 1;
             BtActStatus.action_step = 0;
             BtActStatus.charge_time = 1.0f;
-            SpendStamina(BtActStatus.action_gauge, 0x24); // the whole gauge
+            SpendWholeGauge(0x24);
             BtActStatus.charge_level = 0;
             driveNoInterpolate = 1;
             CharaMain.motion_type.state.time = 136.0f;
@@ -827,7 +827,7 @@ void GoroKey_Play() {
                 BtActStatus.action_no = 0x24;
             } else {
                 BtActStatus.action_no = 14;
-                SpendStamina(BtActStatus.action_gauge, 14); // the whole gauge
+                SpendWholeGauge(14);
                 BtActStatus.invincible_frames = 1;
                 BtActStatus.action_busy = 1;
                 BtActStatus.can_act = 0;

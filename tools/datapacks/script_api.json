@@ -444,7 +444,7 @@
       "name": "weapons.get",
       "permission": "game.read",
       "phase": "any",
-      "returns": "{id: string, owner: string, attack: number, endurance: number, speed: number, magic: number, durability: number, attack_max: number, magic_max: number, sockets: number, broken: boolean, elements: {fire: number, ice: number, thunder: number, wind: number, holy: number}, families: {dragon: number, undead: number, marine: number, rock: number, plant: number, beast: number, sky: number, metal: number, mimic: number, mage: number}, owned_count: number, instances: {{character: string, slot: number, equipped: boolean, level: number, attack: number, endurance: number, speed: number, magic: number, durability: number, max_durability: number, abs: number, abs_max: number, synthesis: number, elements: {fire: number, ice: number, thunder: number, wind: number, holy: number}, families: {dragon: number, undead: number, marine: number, rock: number, plant: number, beast: number, sky: number, metal: number, mimic: number, mage: number}}}}",
+      "returns": "{id: string, owner: string, attack: number, endurance: number, speed: number, magic: number, durability: number, attack_max: number, magic_max: number, sockets: number, poise_scale: number, stamina_scale: number, guard_cost_scale: number, broken: boolean, elements: {fire: number, ice: number, thunder: number, wind: number, holy: number}, families: {dragon: number, undead: number, marine: number, rock: number, plant: number, beast: number, sky: number, metal: number, mimic: number, mage: number}, owned_count: number, instances: {{character: string, slot: number, equipped: boolean, level: number, attack: number, endurance: number, speed: number, magic: number, durability: number, max_durability: number, abs: number, abs_max: number, synthesis: number, elements: {fire: number, ice: number, thunder: number, wind: number, holy: number}, families: {dragon: number, undead: number, marine: number, rock: number, plant: number, beast: number, sky: number, metal: number, mimic: number, mage: number}}}}",
       "summary": "A weapon's starting stats, and every copy of it the party holds.",
       "takes": "(request: {id: string})"
     },
@@ -766,7 +766,7 @@
     {
       "alias": "",
       "name": "game.item_used",
-      "payload": "{item: string, source: string, action: string, character: string, target: string, weapon: string, place: string, frame: number}",
+      "payload": "{item: string, source: string, action: string, character: string, target: string, weapon: string, place: string, stamina_cost: number, frame: number}",
       "summary": "An item was used: eaten, drunk, thrown, a powder on a weapon."
     },
     {

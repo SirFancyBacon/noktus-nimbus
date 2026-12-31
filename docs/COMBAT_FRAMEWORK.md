@@ -2,7 +2,9 @@
 
 The combat framework (`port/src/combat/`, `dc::combat`) is what packs build combat changes from, beside the weapon and item frameworks:
 the actions' event tracks (docs/COMBAT_ACTIONS.md), the monsters' spheres, the damage hooks (docs/HOOKS.md), and what this page
-describes: what each hit is, holding a monster to play a reaction, enemies' poise, the player's stamina, armour, and the guard. With no pack, the game plays as retail.
+describes: what each hit is, holding a monster to play a reaction, enemies' poise, the player's stamina, armour, and the guard. A
+weapon scales its hits' poise, its attacks' costs and its guard's (docs/ITEM_FRAMEWORK.md, "Weapons in combat"), and an item may cost
+stamina to use ("Using items" there). With no pack, the game plays as retail.
 
 ## Hits
 
@@ -27,8 +29,8 @@ each record (`combat/hits.hpp`), set where the record is made:
 
 | Source | Where | Description |
 |---|---|---|
-| Characters' attacks | their action tracks' `attack` events (`action_events.cpp`) | the character, the move (the event's, or retail's for the action), its action, event and point, the event's `poise` and `stamina` |
-| Characters' shots | the `shot` events (Xiao's pebble, Ruby's spell, Goro's shockwave) | the event's, carried by the shot to each record it makes as it flies |
+| Characters' attacks | their action tracks' `attack` events (`action_events.cpp`) | the character, the move (the event's, or retail's for the action), its action, event and point, the event's `poise` (times the equipped weapon's `poise_scale`) and `stamina` |
+| Characters' shots | the `shot` events (Xiao's pebble, Ruby's spell, Goro's shockwave) | the event's (its `poise` times the weapon's `poise_scale` as it's fired), carried by the shot to each record it makes as it flies |
 | Toan's and Ungaga's charge waves | `ToanKey_Play`, `UngagaKey_Play` | charged: Toan's level 2 (action 24), Ungaga's level 1 (action 14) |
 | Other weapon effects and spells | `CSHOT_EFFECT::Step` | the character's shot |
 | Osmond's gun and flame | `CSHOT_MACHINGUN::Step`, `shot_firebar.cpp` | Osmond's shot |
@@ -202,7 +204,8 @@ shot's start and Osmond's shots (`shot`) besides:
 | Xiao, Ruby | a shot or spell to start: 100 | its start: the whole gauge; Ruby's charged spell: the whole gauge |
 | Osmond | a charged gun's shot to start: 100 | its start: the whole gauge; a held gun and an alternate (the flamethrower) each tick they fire: their drain (a held gun's its weapon's, the alternate's 0.5) |
 
-Toan's and Ungaga's first swings take nothing, and Osmond's held and alternate guns (docs/ITEM_FRAMEWORK.md's firings) start whenever
+A cost is scaled by the equipped weapon's `stamina_scale` (docs/ITEM_FRAMEWORK.md, "Weapons in combat") before the hook hears it,
+but for one that takes the whole gauge; what an action needs isn't. Toan's and Ungaga's first swings take nothing, and Osmond's held and alternate guns (docs/ITEM_FRAMEWORK.md's firings) start whenever
 the gauge hasn't run out, with no check a pack can change. A check compares the gauge with what's needed as retail did (a shot's or spell's "full" with the gauge cut
 to a whole number, so a need of 50.5 asks 51); a cost is taken and the gauge held at 0, but for Goro's 15 and Osmond's drains, which
 retail didn't hold, so the gauge can dip below 0. The refill and Osmond's drains ask their hooks each tick, so a handler for them
@@ -213,6 +216,9 @@ at least 1, then a quarter for Toan and Ungaga (none on a tick they swing), for 
 or alternate one, none until the gauge has run out, then half, and half again for Xiao and Ruby; `guard` says whether the character
 holds the guard (`guarded`, else `open`), so a rule can slow the refill while guarding. A hit, water, and a change of weapon or
 character still fill the gauge to 100, as in retail, but a guarded hit with stamina damage ("Guard").
+
+An item used from a quick slot can cost stamina too, its row's `stamina_cost` (docs/ITEM_FRAMEWORK.md, "Using items"): refused
+when the gauge holds less, taken as the use goes ahead.
 
 Scripts read and set the gauge with `player.stamina_get` and `player.stamina_set` (docs/SCRIPTING.md), in a dungeon; set full, it
 flashes and Osmond's guns are ready again, as the refill leaves it, and set empty it has run out.
@@ -249,7 +255,8 @@ hit once it's fully raised (docs/HOOKS.md, `player_damage` notes). `vanilla:comb
 hit does, what it costs and what it does back:
 
 - **`stamina_cost`** is taken from the action gauge after the refill decides it (so a guard that pays usually wants `refill` `keep`).
-  It comes in as a guarded hit's stamina damage, its description's `stamina` ("Hits": an `attack` of `combat/monsters.json`), else 0,
+  It comes in as a guarded hit's stamina damage, its description's `stamina` ("Hits": an `attack` of `combat/monsters.json`) times
+  the guarding weapon's `guard_cost_scale` (docs/ITEM_FRAMEWORK.md, "Weapons in combat"; a scale of 0 makes it a hit with none), else 0,
   and a guarded hit that brings some leaves the gauge unrefilled unless a handler says `full`; with no handler, a hit's stamina damage
   is still paid. An open hit's cost takes what it can, down to 0. **A guarded hit costing more than the gauge holds breaks the guard**:
   the gauge empties (run out, as `player.stamina_set` leaves it at 0), and the hit lands as an open one, with the damage the handlers

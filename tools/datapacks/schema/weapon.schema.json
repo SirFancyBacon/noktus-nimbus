@@ -412,6 +412,24 @@
         ]
       }
     },
+    "poise_scale": {
+      "description": "Scales the poise damage its hits deal (an action event's poise), 0 to 10; its base's if left out (item::ScalesOf; docs/ITEM_FRAMEWORK.md, \"Weapons in combat\").",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10
+    },
+    "stamina_scale": {
+      "description": "Scales what its attacks take from the action gauge, but for those that take the whole gauge (a charge), 0 to 10; its base's if left out.",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10
+    },
+    "guard_cost_scale": {
+      "description": "Scales what a hit guarded with it takes from the gauge (the monster attack's stamina), 0 to 10; its base's if left out.",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10
+    },
     "traits": {
       "description": "Changes to the base's traits (item::ParseTraits, docs/ITEM_FRAMEWORK.md \"Weapon traits\"). A trait left out is the base's.",
       "type": "object",

@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -195,6 +196,57 @@ struct Row {
 };
 
 /**
+ * A field of a table's rows that retail's rows lack, kept beside the table (docs/ITEM_FRAMEWORK.md): a number from low to high,
+ * fallback where a row gives none.
+ */
+struct Extra {
+    std::string_view name;
+    double           low;
+    double           high;
+    float            fallback;
+    bool             whole; /**< A whole number only. */
+};
+
+// The items' extras: the most a quick slot's stack holds ("Quick slots"; retail wrote 9 into the item menu, and the counters draw
+// two digits) and what a quick slot's use takes from the action gauge ("Using items").
+constexpr std::array<Extra, 2> kItemExtras = {{
+    {.name = "quick_slot_max", .low = 1.0, .high = 99.0, .fallback = 9.0f, .whole = true},
+    {.name = "stamina_cost", .low = 0.0, .high = 100.0, .fallback = 0.0f, .whole = false},
+}};
+constexpr std::size_t          kQuickSlotMax = 0;
+constexpr std::size_t          kUseStaminaCost = 1;
+
+// The weapons' extras: what scales its hits' poise damage, its attacks' stamina costs and a guarded hit's cost ("Weapons in
+// combat").
+constexpr std::array<Extra, 3> kWeaponExtras = {{
+    {.name = "poise_scale", .low = 0.0, .high = 10.0, .fallback = 1.0f, .whole = false},
+    {.name = "stamina_scale", .low = 0.0, .high = 10.0, .fallback = 1.0f, .whole = false},
+    {.name = "guard_cost_scale", .low = 0.0, .high = 10.0, .fallback = 1.0f, .whole = false},
+}};
+constexpr std::size_t          kPoiseScale = 0;
+constexpr std::size_t          kStaminaScale = 1;
+constexpr std::size_t          kGuardCostScale = 2;
+
+// Each extra's values by its table's row (ITEM_LIST's, WeaponList's); empty until the tables load, the fallbacks then.
+std::array<std::vector<float>, kItemExtras.size()>   g_item_extras;
+std::array<std::vector<float>, kWeaponExtras.size()> g_weapon_extras;
+
+float ExtraValue(const Extra &extra, const Json &value, std::string_view where) {
+    const bool number = extra.whole ? value.is_number_integer() : value.is_number();
+    const double read = number ? value.get<double>() : 0.0;
+    if (!number || !std::isfinite(read) || read < extra.low || read > extra.high) {
+        throw std::runtime_error(std::format("{} {} must be from {:g} to {:g}", where, extra.name, extra.low, extra.high));
+    }
+    return static_cast<float>(read);
+}
+
+// An extra's value for a table's row: its fallback before the tables load.
+float ExtraAt(std::span<const std::vector<float>> values, std::span<const Extra> extras, std::size_t extra, std::size_t index) {
+    const std::vector<float> &column = values[extra];
+    return index < column.size() ? column[index] : extras[extra].fallback;
+}
+
+/**
  * A table: its document's path under gameplay/, kind and key for its rows, and the retail rows they fill.
  */
 struct Table {
@@ -207,10 +259,25 @@ struct Table {
     unsigned char         *live;
     const unsigned char   *original;
     std::vector<Row>       items;
-    bool                   models = false;         /**< item_common: rows also name the item's model. */
-    bool                   quick_slot_max = false; /**< items: rows may give the most a quick slot's stack holds. */
+    bool                   models = false; /**< item_common: rows also name the item's model. */
+    std::span<const Extra> extras;         /**< The fields its rows may give that retail's lack. */
+    std::span<std::vector<float>> extra_values; /**< Each extra's values by row. */
 
     [[nodiscard]] unsigned char *LiveRow(const Row &row) const { return live + row_size * row.index; }
+
+    // A row's own field other than retail's: its id or item_no, a model, an extra.
+    [[nodiscard]] bool ReadsBeside(std::string_view key) const {
+        return key == "item_no" || key == "id" || (models && key == "model") || std::ranges::any_of(extras, [key](const Extra &extra) { return key == extra.name; });
+    }
+
+    // The rows' places in the table: one past the furthest row.
+    [[nodiscard]] std::size_t Length() const {
+        std::size_t length = 0;
+        for (const Row &row : items) {
+            length = std::max(length, row.index + 1);
+        }
+        return length;
+    }
 
     [[nodiscard]] const unsigned char *CompiledRow(const Row &row) const { return original + row_size * row.index; }
 };
@@ -271,12 +338,15 @@ const std::vector<Table> &Tables() {
         list.back().models = true;
         list.push_back(MakeTable<ITEM_DATA>("items/items.json", "items", "items_patch", "items", kItemFields, ITEM_LIST, original.items,
                                             ItemsOfKind(ITEMKIND_ITEM, std::size(ITEM_LIST))));
-        list.back().quick_slot_max = true;
+        list.back().extras = kItemExtras;
+        list.back().extra_values = g_item_extras;
         list.push_back(MakeTable<ATTACH_DATA>("items/attachments.json", "attachments", "attachments_patch", "attachments", kAttachFields,
                                               AttachList, original.attachments,
                                               ItemsOfKind(ITEMKIND_ATTACH, std::size(AttachList))));
         list.push_back(MakeTable<WEAPON_DATA>("items/weapons.json", "weapons", "weapons_patch", "weapons", kWeaponFields, WeaponList,
                                               original.weapons, ItemsOfKind(ITEMKIND_WEAPON, std::size(WeaponList))));
+        list.back().extras = kWeaponExtras;
+        list.back().extra_values = g_weapon_extras;
         list.push_back(MakeTable<EsaInfo>("items/bait.json", "bait", "bait_patch", "bait", kBaitFields, esa_info, original.bait, Baits()));
         list.push_back(MakeTable<ITEM_MONEY_ENTRY>("items/prices.json", "prices", "prices_patch", "prices", kPriceFields, PriceList,
                                                    original.prices, EveryItem()));
@@ -289,22 +359,8 @@ bool HasModel(const Row &row) {
     return row.index < std::size(ITEM_NAME_TBL_NEW);
 }
 
-// The most a quick slot's stack holds, by ITEM_LIST row: retail wrote 9 into the item menu; a row may say otherwise (docs/ITEM_FRAMEWORK.md,
-// "Quick slots"), up to the 99 the counters draw.
+// Retail's most for a quick slot's stack, which it wrote into the item menu.
 constexpr int kRetailQuickSlotMost = 9;
-
-std::array<int, std::size(ITEM_LIST)> g_quick_slot_most = [] {
-    std::array<int, std::size(ITEM_LIST)> most{};
-    most.fill(kRetailQuickSlotMost);
-    return most;
-}();
-
-int QuickSlotMostValue(const Json &value, std::string_view where) {
-    if (!value.is_number_integer() || value.get<long long>() < 1 || value.get<long long>() > 99) {
-        throw std::runtime_error(std::format("{} quick_slot_max must be from 1 to 99", where));
-    }
-    return static_cast<int>(value.get<long long>());
-}
 
 template <class T>
 T LoadAs(const unsigned char *at) {
@@ -406,7 +462,7 @@ Json Document(const Table &table) {
 struct Parsed {
     std::vector<std::vector<unsigned char>> rows;
     std::vector<std::optional<std::string>> models;
-    std::vector<int>                        quick_slot_most; /**< items: each row's, retail's 9 where it gives none. */
+    std::vector<std::vector<float>>         extras; /**< Each extra's value by row, in the rows' order: its fallback where a row gives none. */
 };
 
 // A document's rows by item, each one this table holds and listed once. A row names its item by its ID ("vanilla:bread"), by
@@ -471,8 +527,7 @@ void PutFields(const Table &table, const Row &item, const Json &row, unsigned ch
         }
     }
     for (const auto &[key, value] : row.items()) {
-        const bool known = key == "item_no" || key == "id" || (table.models && key == "model") || (table.quick_slot_max && key == "quick_slot_max") ||
-                           std::ranges::any_of(table.fields, [&key](const Field &field) { return key == field.name; });
+        const bool known = table.ReadsBeside(key) || std::ranges::any_of(table.fields, [&key](const Field &field) { return key == field.name; });
         if (!known) {
             native_config::NoteUnknown(key);
         }
@@ -493,6 +548,7 @@ std::optional<std::string> ModelName(const Row &item, const Json &model) {
 Parsed Parse(const Table &table, const Json &document) {
     const std::map<int, const Json *> by_item = RowsByItem(table, document);
     Parsed                            parsed;
+    parsed.extras.resize(table.extras.size());
     for (const Row &item : table.items) {
         const auto found = by_item.find(item.item);
         if (found == by_item.end()) {
@@ -505,9 +561,10 @@ Parsed Parse(const Table &table, const Json &document) {
         if (table.models && HasModel(item)) {
             parsed.models.push_back(ModelName(item, native_config::At(row, "model")));
         }
-        if (table.quick_slot_max) {
-            const auto most = row.find("quick_slot_max");
-            parsed.quick_slot_most.push_back(most != row.end() ? QuickSlotMostValue(*most, std::format("item {}", item.item)) : kRetailQuickSlotMost);
+        for (std::size_t e = 0; e < table.extras.size(); e++) {
+            const Extra &extra = table.extras[e];
+            const auto   given = row.find(extra.name);
+            parsed.extras[e].push_back(given != row.end() ? ExtraValue(extra, *given, std::format("item {}", item.item)) : extra.fallback);
         }
         parsed.rows.push_back(std::move(bytes));
     }
@@ -534,11 +591,14 @@ void LoadModels(const std::vector<std::optional<std::string>> &models) {
 }
 
 void Fill(const Table &table, const Parsed *parsed) {
+    for (std::size_t e = 0; e < table.extras.size(); e++) {
+        table.extra_values[e].assign(table.Length(), table.extras[e].fallback);
+    }
     for (std::size_t i = 0; i < table.items.size(); i++) {
         const Row &item = table.items[i];
         std::memcpy(table.LiveRow(item), parsed != nullptr ? parsed->rows[i].data() : table.CompiledRow(item), table.row_size);
-        if (table.quick_slot_max) {
-            g_quick_slot_most[item.index] = parsed != nullptr ? parsed->quick_slot_most[i] : kRetailQuickSlotMost;
+        for (std::size_t e = 0; parsed != nullptr && e < table.extras.size(); e++) {
+            table.extra_values[e][item.index] = parsed->extras[e][i];
         }
     }
     if (!table.models) {
@@ -558,7 +618,7 @@ void Fill(const Table &table, const Parsed *parsed) {
 struct Patch {
     std::vector<std::pair<Row, std::vector<unsigned char>>>         rows;
     std::vector<std::pair<std::size_t, std::optional<std::string>>> models;
-    std::vector<std::pair<std::size_t, int>>                        quick_slot_most;
+    std::vector<std::tuple<std::size_t, std::size_t, float>>        extras; /**< Each extra a row gives: the extra, the row's place, its value. */
 };
 
 Patch ParsePatch(const Table &table, const Json &document) {
@@ -574,8 +634,10 @@ Patch ParsePatch(const Table &table, const Json &document) {
             }
             patch.models.emplace_back(item.index, ModelName(item, (*row)["model"]));
         }
-        if (table.quick_slot_max && row->contains("quick_slot_max")) {
-            patch.quick_slot_most.emplace_back(item.index, QuickSlotMostValue((*row)["quick_slot_max"], std::format("item {}", item.item)));
+        for (std::size_t e = 0; e < table.extras.size(); e++) {
+            if (const auto given = row->find(table.extras[e].name); given != row->end()) {
+                patch.extras.emplace_back(e, item.index, ExtraValue(table.extras[e], *given, std::format("item {}", item.item)));
+            }
         }
         patch.rows.emplace_back(item, std::move(bytes));
     }
@@ -597,12 +659,12 @@ void ApplyPatches(const Table &table) {
         for (const auto &[index, model] : patch.models) {
             SetModel(index, model);
         }
-        for (const auto &[index, most] : patch.quick_slot_most) {
-            g_quick_slot_most[index] = most;
+        for (const auto &[extra, index, value] : patch.extras) {
+            table.extra_values[extra][index] = value;
         }
         for (const auto &[item, row] : RowsByItem(table, document)) {
             for (const auto &[field, value] : row->items()) {
-                const bool read = (table.models && field == "model") || (table.quick_slot_max && field == "quick_slot_max") ||
+                const bool read = (field != "id" && field != "item_no" && table.ReadsBeside(field)) ||
                                   std::ranges::any_of(table.fields, [&field](const Field &known) { return field == known.name; });
                 if (read) {
                     changes.Set(std::format("{} {}", VanillaItemId(item), field), value);
@@ -627,8 +689,8 @@ std::string VanillaId(int item) {
     return found != kIds.end() ? std::format("vanilla:{}", found->name) : std::format("vanilla:item_{}", item);
 }
 
-// The traits a bag item's row gives it, with the most its quick slot's stack holds.
-void ItemTraits(Def &def, const ITEM_DATA &data, int quick_slot_most) {
+// The traits a bag item's row gives it, with the most its quick slot's stack holds and what a use from one costs.
+void ItemTraits(Def &def, const ITEM_DATA &data, int quick_slot_most, float stamina_cost) {
     if ((data.kind_flags & ITEMKINDF_CONSUMABLE) != 0) {
         def.With(Consumable{.heals_hp = (data.use_flags & ITEMUSE_HEAL_HP) != 0,
                             .restores_water = (data.use_flags & ITEMUSE_DRINK) != 0,
@@ -643,7 +705,7 @@ void ItemTraits(Def &def, const ITEM_DATA &data, int quick_slot_most) {
         def.With(Kept{});
     }
     if (data.stack_kind == ITEM_STACK_MULTI || data.stack_kind == ITEM_STACK_SINGLE) {
-        def.With(QuickSlot{.stack = data.stack_kind == ITEM_STACK_MULTI ? Stack::Multi : Stack::Single, .most = quick_slot_most});
+        def.With(QuickSlot{.stack = data.stack_kind == ITEM_STACK_MULTI ? Stack::Multi : Stack::Single, .most = quick_slot_most, .stamina_cost = stamina_cost});
     }
     if (data.sort_key == ITEM_SORT_FISH) {
         def.With(Fish{});
@@ -661,7 +723,9 @@ Def VanillaDef(int item) {
     Def                     def{.id = VanillaId(item), .number = item};
     def.With(Sellable{.buy = price.buy_price, .sell = price.sell_price});
     if (info.kind == ITEMKIND_ITEM && info.index >= 0 && std::cmp_less(info.index, std::size(ITEM_LIST))) {
-        ItemTraits(def, ITEM_LIST[info.index], g_quick_slot_most[static_cast<std::size_t>(info.index)]);
+        const auto row = static_cast<std::size_t>(info.index);
+        ItemTraits(def, ITEM_LIST[info.index], static_cast<int>(ExtraAt(g_item_extras, kItemExtras, kQuickSlotMax, row)),
+                   ExtraAt(g_item_extras, kItemExtras, kUseStaminaCost, row));
     } else if (info.kind == ITEMKIND_ATTACH && info.index >= 0 && std::cmp_less(info.index, std::size(AttachList))) {
         const ATTACH_DATA &data = AttachList[info.index];
         Attachment         attachment{.attack = data.attack, .endurance = data.endurance, .speed = data.speed, .magic = data.magic};
@@ -670,6 +734,7 @@ Def VanillaDef(int item) {
         def.With(attachment);
     } else if (info.kind == ITEMKIND_WEAPON && info.index >= 0 && std::cmp_less(info.index, std::size(WeaponList))) {
         const WEAPON_DATA &data = WeaponList[info.index];
+        const auto         row = static_cast<std::size_t>(info.index);
         def.With(Weapon{.owner = data.owner,
                         .durability = data.durability,
                         .attack = data.attack,
@@ -678,7 +743,10 @@ Def VanillaDef(int item) {
                         .magic = data.magic,
                         .attack_max = data.attack_max,
                         .magic_max = data.magic_max,
-                        .holes = data.hole_num});
+                        .holes = data.hole_num,
+                        .poise_scale = ExtraAt(g_weapon_extras, kWeaponExtras, kPoiseScale, row),
+                        .stamina_scale = ExtraAt(g_weapon_extras, kWeaponExtras, kStaminaScale, row),
+                        .guard_cost_scale = ExtraAt(g_weapon_extras, kWeaponExtras, kGuardCostScale, row)});
     }
     if (const auto bait = std::ranges::find(esa_info, item, &EsaInfo::item_no); bait != esa_info.end()) {
         def.With(Bait{.radius = bait->radius});
@@ -705,6 +773,9 @@ struct Custom {
     State                           state; /**< A new copy's state; empty for none. */
     int                             state_version = 0;
     int                             quick_slot_most = kRetailQuickSlotMost; /**< quick_slot_max, retail's 9 where it gives none. */
+    float                           stamina_cost = 0.0f; /**< What a quick slot's use takes from the gauge. */
+    std::array<float, kWeaponExtras.size()> weapon_scales = {1.0f, 1.0f, 1.0f}; /**< A custom weapon's poise, stamina and guard cost scales. */
+    std::array<std::optional<float>, kWeaponExtras.size()> own_scales; /**< Those its document gives; the rest are its base's. */
     bool                            orphan = false; /**< Stands for a loaded save's item with no definition. */
     std::optional<WEAPON_DATA>      weapon;         /**< A custom weapon's row (gameplay/items/weapons/); none for a bag item. */
     int                             base = -1;      /**< A custom weapon's vanilla base: its owner, model, motions and rules. */
@@ -753,7 +824,7 @@ void PutOptional(unsigned char *row, const Field &field, const Json &document, s
 void NoteUnknownFields(const Json &document) {
     native_config::NoteUnknown(document, [](std::string_view key) {
         return key == "schema_version" || key == "kind" || key == "id" || key == "icon" || key == "model" || key == "text" ||
-               key == "bait" || key == "rod" || key == "state" || key == "state_version" || key == "quick_slot_max" ||
+               key == "bait" || key == "rod" || key == "state" || key == "state_version" || key == "quick_slot_max" || key == "stamina_cost" ||
                std::ranges::any_of(kItemFields, [key](const Field &field) { return key == field.name; }) ||
                std::ranges::any_of(kPriceFields, [key](const Field &field) { return key == field.name; });
     });
@@ -862,7 +933,10 @@ Custom ParseCustom(std::string_view file, const Json &document) {
         PutOptional(reinterpret_cast<unsigned char *>(&custom.price), field, document, custom.id);
     }
     if (const auto most = document.find("quick_slot_max"); most != document.end()) {
-        custom.quick_slot_most = QuickSlotMostValue(*most, custom.id);
+        custom.quick_slot_most = static_cast<int>(ExtraValue(kItemExtras[kQuickSlotMax], *most, custom.id));
+    }
+    if (const auto cost = document.find("stamina_cost"); cost != document.end()) {
+        custom.stamina_cost = ExtraValue(kItemExtras[kUseStaminaCost], *cost, custom.id);
     }
     custom.common.kind = ITEMKIND_ITEM;
     custom.common.index = -1;
@@ -1110,6 +1184,14 @@ void ParseTraits(const Json &document, int owner, WeaponTraits &traits) {
     }
 }
 
+// A custom weapon's scales: its document's, and its base's as the tables and their patches leave them for the rest.
+void ResolveScales(Custom &custom) {
+    for (std::size_t e = 0; e < kWeaponExtras.size(); e++) {
+        custom.weapon_scales[e] = custom.own_scales[e].value_or(
+            ExtraAt(g_weapon_extras, kWeaponExtras, e, static_cast<std::size_t>(custom.base - ITEM_WEAPON_START)));
+    }
+}
+
 /**
  * A custom weapon, from its own document, gameplay/items/weapons/<namespace>.<name>.json: its base's row with what the
  * document states over it (docs/ITEM_FRAMEWORK.md, "Custom weapons").
@@ -1129,6 +1211,12 @@ Custom ParseCustomWeapon(std::string_view file, const Json &document) {
         throw std::runtime_error(std::format("base {} is a broken weapon", base.get<std::string>()));
     }
     WEAPON_DATA row = WeaponList[custom.base - ITEM_WEAPON_START];
+    for (std::size_t e = 0; e < kWeaponExtras.size(); e++) {
+        if (const auto given = document.find(kWeaponExtras[e].name); given != document.end()) {
+            custom.own_scales[e] = ExtraValue(kWeaponExtras[e], *given, custom.id);
+        }
+    }
+    ResolveScales(custom);
     // The base's build-up targets are the base's: a custom weapon states its own links.
     row.buildup_mask0 = 0;
     row.buildup_mask1 = 0;
@@ -1136,7 +1224,8 @@ Custom ParseCustomWeapon(std::string_view file, const Json &document) {
     for (const auto &[key, value] : document.items()) {
         static constexpr std::array kKnown = {"schema_version", "kind", "id", "base", "stats", "max", "holes", "elements",
                                               "families", "exp", "text", "builds_from", "builds_into",
-                                              "abilities", "traits", "icon", "model"};
+                                              "abilities", "traits", "icon", "model", "poise_scale", "stamina_scale",
+                                              "guard_cost_scale"};
         if (std::ranges::find(kKnown, key) == kKnown.end()) {
             native_config::NoteUnknown(key);
         }
@@ -1452,10 +1541,13 @@ Def CustomDef(int number, const Custom &custom) {
                         .magic = data.magic,
                         .attack_max = data.attack_max,
                         .magic_max = data.magic_max,
-                        .holes = data.hole_num});
+                        .holes = data.hole_num,
+                        .poise_scale = custom.weapon_scales[kPoiseScale],
+                        .stamina_scale = custom.weapon_scales[kStaminaScale],
+                        .guard_cost_scale = custom.weapon_scales[kGuardCostScale]});
         return def;
     }
-    ItemTraits(def, custom.data, custom.quick_slot_most);
+    ItemTraits(def, custom.data, custom.quick_slot_most, custom.stamina_cost);
     if (custom.bait) {
         def.With(*custom.bait);
     }
@@ -1536,6 +1628,20 @@ void ReapplyVanillaTables() {
         }
         Refresh(std::move(def));
     }
+    // A custom weapon's scales (an orphan's too) follow its base's as the patches now leave them; its stats are fixed as it was read.
+    for (std::size_t index = 0; index < customs.size(); index++) {
+        Custom &custom = customs[index];
+        if (!custom.weapon) {
+            continue;
+        }
+        ResolveScales(custom);
+        Def def = CustomDef(kCustomFirst + static_cast<int>(index), custom);
+        // An orphan is registered without a key, as OrphanWeaponNumber made it.
+        if (const auto found = keys.find(def.id); found != keys.end() && !custom.orphan) {
+            def.With(found->second);
+        }
+        Refresh(std::move(def));
+    }
 }
 
 int OrphanNumber(std::string_view id) {
@@ -1576,6 +1682,7 @@ int OrphanWeaponNumber(std::string_view id, int base) {
     orphan.weapon->buildup_mask1 = 0;
     orphan.base = base;
     orphan.traits = VanillaTraits(base);
+    ResolveScales(orphan);
     orphan.common = ComItemInfo[CommonIndex(base)];
     orphan.common.index = -1;
     orphan.price = PriceList[CommonIndex(base)];
@@ -1741,6 +1848,21 @@ int QuickSlotMost(int number) {
     const Def       *def = Find(Definition(number));
     const QuickSlot *slot = def != nullptr ? def->Get<QuickSlot>() : nullptr;
     return slot != nullptr ? slot->most : kRetailQuickSlotMost;
+}
+
+float QuickUseStaminaCost(int number) {
+    const Def       *def = Find(Definition(number));
+    const QuickSlot *slot = def != nullptr ? def->Get<QuickSlot>() : nullptr;
+    return slot != nullptr ? slot->stamina_cost : 0.0f;
+}
+
+WeaponScales ScalesOf(int number) {
+    const Def    *def = number >= 0 ? Find(Definition(number)) : nullptr;
+    const Weapon *weapon = def != nullptr ? def->Get<Weapon>() : nullptr;
+    if (weapon == nullptr) {
+        return {};
+    }
+    return {.poise = weapon->poise_scale, .stamina = weapon->stamina_scale, .guard_cost = weapon->guard_cost_scale};
 }
 
 bool KindIs(int number, ItemKindFlag bit) {

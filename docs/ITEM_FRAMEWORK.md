@@ -31,9 +31,9 @@ which no code reads.
 | `Consumable` | eaten or drunk: heals HP, restores water, grants a status; its volume | `ITEMKINDF_CONSUMABLE` (0x04), `ITEM_DATA::use_flags`, `vol` |
 | `Throwable` | thrown: bombs, gems, fruit, stones, Holy Water | `ITEMKINDF_THROWN` (0x02) |
 | `Kept` | can't be thrown away or sold: key items, story items, the fishing rod, the allies' favourite foods | `ITEMKINDF_KEPT` (0x10) |
-| `QuickSlot` | may go in a quick-use slot, stacking or not, and the most a stack there holds | `ITEM_DATA::stack_kind`; `quick_slot_max` ("Quick slots"), retail's 9 |
+| `QuickSlot` | may go in a quick-use slot, stacking or not, the most a stack there holds, and what a use from one costs | `ITEM_DATA::stack_kind`; `quick_slot_max` ("Quick slots"), retail's 9; `stamina_cost` ("Using items"), 0 |
 | `Attachment` | stats, elements, monster effectiveness | `AttachList` |
-| `Weapon` | owner, base stats, durability, holes | `WeaponList` |
+| `Weapon` | owner, base stats, durability, holes, and its scales in combat | `WeaponList`; the scales ("Weapons in combat"), 1 each |
 | `Bait` | how far fish notice it, whether it is a lure, what species that don't name it think of it | `esa_info` (eaten, liked by none but those that name it) |
 | `Rod` | a fishing rod's five stats, which Enhanced fishing reads (docs/FISHING_FRAMEWORK.md, "Rods") | the Fishing Rod, with the stats that change nothing |
 | `Fish` | a fish kept as an item | `ITEM_SORT_FISH` |
@@ -54,8 +54,23 @@ that sits alone (1), a limit of 1 only keeps Circle from swapping a held copy ba
 lower limit (its pack gone, say) is used up as usual, and nothing is added to it: a copy taken out of it stays in hand on
 Circle, to be set down on the board, as retail's return does to a slot that's full again.
 
+### Using items
+
 Using an item, from a quick slot or the menus, is two hook points (docs/HOOKS.md): `vanilla:item.use`, which may cancel a use,
 and `vanilla:item.use_amount`, which changes how much it gives.
+
+An `items` row, a patch's or a custom item's, may give `stamina_cost`: what using it from a dungeon's quick slot takes from the
+action gauge (docs/COMBAT_FRAMEWORK.md, "Stamina"), 0 to 100; left out, 0, as retail's. It counts for the uses `vanilla:item.use`
+hears from a quick slot (eaten, drunk, a repair, a throw), so not for Dran's Feather, spent while Square is held, and only for an
+item with a quick slot at all (a custom item's `stack_kind` 0 or 1). With less on the gauge the use is refused
+as one that would do nothing (no motion, no sound, nothing spent), before `vanilla:item.use` hears it; otherwise the hook hears
+the cost as its `stamina_cost`, and once it lets the use go ahead the cost is taken at the press, so a drink or a throw a hit
+interrupts has still paid. A use from a menu costs nothing. A limit on uses (so many a floor, say) is a script's: a before handler
+on `vanilla:item.use` that cancels past it, counting in the script's state (docs/SCRIPTING.md).
+
+```json
+{ "schema_version": 2, "kind": "items_patch", "items": [ { "id": "vanilla:bread", "stamina_cost": 30 } ] }
+```
 
 ## Documents
 
@@ -144,7 +159,8 @@ changes, each named by its `id` (or its `item_no`, or both when they agree) with
 ```
 
 Every table takes one (`item_common`, `items`, `attachments`, `weapons`, `bait`, `prices`; an
-`item_common` row may name a `model`, an `items` row a `quick_slot_max`, "Quick slots" above). Each pack's patch is applied, the lowest priority's first, over
+`item_common` row may name a `model`, an `items` row a `quick_slot_max` and a `stamina_cost`, "Quick slots" and "Using
+items" above, a `weapons` row its scales, "Weapons in combat"). Each pack's patch is applied, the lowest priority's first, over
 the table as the full documents left it, so patches of different items combine and a later pack's
 field wins. A patch is checked whole as a full document is: a field retail cannot hold, a fixed field,
 an item the table does not hold or one listed twice refuses that pack's patch, reported, and the
@@ -298,6 +314,7 @@ A pack adds a weapon with a document of its own, `gameplay/items/weapons/<namesp
   drain and heal) is refused, as the game would cancel it. Abilities are what move between weapons: a synthesis sphere
   carries them, and a weapon levelled with spheres keeps theirs, as in retail.
 - **Traits** (below): its base's, with what its `traits` object states over them.
+- `poise_scale`, `stamina_scale`, `guard_cost_scale` ("Weapons in combat"): its base's where left out.
 - Town scripts asking which weapon a character holds see a custom weapon's base.
 - `icon`: a picture of its own (below), in place of its base's; `model`: a model of its own (below).
 - A character's broken and starting weapons keep their rules by their place in the character's weapons (no wear when
@@ -328,6 +345,30 @@ ask for by number; a custom weapon has its base's, and its document's `traits` m
 
 A trait the document leaves out is the base's; one it doesn't know is reported. Retail's quirk stays: Thirst both doubles
 water drain and gives 10 water on a kill.
+
+## Weapons in combat
+
+A `weapons` row, a patch's, may give three scales for the combat framework (docs/COMBAT_FRAMEWORK.md), each 0 to 10 and 1 where
+left out, so a vanilla weapon plays as retail's:
+
+| Field | Scales |
+|---|---|
+| `poise_scale` | the poise damage its hits deal: an action event's `poise` ("Hits"), as the hit is made, so the hooks, events and traces see it scaled |
+| `stamina_scale` | what its attacks take from the action gauge ("Stamina"), before `vanilla:player.stamina_cost` hears it; not a cost that takes the whole gauge (a charge's), nor what an action needs to start |
+| `guard_cost_scale` | what a hit guarded with it takes from the gauge ("Guard"): the hit's `stamina`, before `vanilla:combat.player_damage` hears it |
+
+```json
+{ "schema_version": 2, "kind": "weapons_patch",
+  "weapons": [ { "id": "vanilla:weapon_big_bucks_hammer", "poise_scale": 2, "stamina_scale": 1.5, "guard_cost_scale": 0.6 } ] }
+```
+
+A custom weapon's document gives them at its top level, and one it leaves out is its base's, following the base's patches as a
+character's pack settings change them (its stats don't: they are fixed as the document is read). A weapon a save holds whose pack
+is gone plays with its base's.
+They are the weapon's kind's, never a copy's: a change reaches the weapons a save already holds, and a weapon built up into another
+takes the new one's. The weapon is the one equipped (the character's starting weapon with none): Xiao's, Ruby's and Goro's shots
+take its poise scale as they're fired. Scripts read
+them with `weapons.get` (docs/SCRIPTING.md), and the hooks have the `weapon` to go further.
 
 ## Custom attachments
 

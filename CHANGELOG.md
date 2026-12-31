@@ -10,6 +10,10 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Added
 
+- Mods: weapons and items in combat: a `weapons` row (or a custom weapon) scales the poise damage its hits deal, what its attacks cost
+  the action gauge and what a guarded hit costs (`poise_scale`, `stamina_scale`, `guard_cost_scale`), and an `items` row can make a
+  quick slot's use cost stamina (`stamina_cost`), refused when the gauge can't pay. docs/ITEM_FRAMEWORK.md, "Weapons in combat" and
+  "Using items".
 - Mods: hyper armour and invincibility: an action's `armor` and `invincible` windows (gameplay/combat/actions.json), and
   `vanilla:combat.player_damage` can take an armoured hit without a reaction, keep the action gauge, and give a moment's immunity.
   docs/COMBAT_FRAMEWORK.md, "Armour".

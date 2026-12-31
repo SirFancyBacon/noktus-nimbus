@@ -18,19 +18,23 @@
 #include <vector>
 
 #include "battlemenu.hpp"
+#include "btactstatus.hpp"
 #include "btitem.hpp"
 #include "btmisc.hpp"
 #include "clsmes.hpp"
+#include "combat/hooks.hpp"
 #include "data/data_read.hpp"
 #include "data/pack_models.hpp"
 #include "data_fixture.hpp"
 #include "dngstatusdata.hpp"
+#include "dun/gameloop.hpp"
 #include "fishing.hpp"
 #include "item/buildup.hpp"
 #include "item/framework.hpp"
 #include "item/hooks.hpp"
 #include "item/host.hpp"
 #include "itemdata.hpp"
+#include "mainitemmodel.hpp"
 #include "mainselect.hpp"
 #include "menu_draw.hpp"
 #include "menu_dungeon.hpp"
@@ -42,6 +46,7 @@
 #include "save/extension.hpp"
 #include "save/save_slots.hpp"
 #include "savedata.hpp"
+#include "stamina.hpp"
 #include "shop.hpp"
 #include "stockitem.hpp"
 #include "tests/platform_fixture.hpp"
@@ -1421,6 +1426,117 @@ TEST_F(ItemDocuments, ACopysHandleHasItsItemsQuickSlotMost) {
     ASSERT_GE(handle, item::kHandleFirst);
     EXPECT_EQ(item::QuickSlotMost(handle), 4);
     item::ClearCopies();
+}
+
+// A weapons row's scales for combat (docs/ITEM_FRAMEWORK.md, "Weapons in combat"): 1 each where none is given, a patch's over them, a
+// custom weapon its base's unless it states its own.
+TEST_F(ItemDocuments, AWeaponsRowMayScaleItsPoiseStaminaAndGuardCost) {
+    Order("");
+    EXPECT_EQ(item::ScalesOf(ITEM_WEAPON_DAGGER), item::WeaponScales{}) << "1 each, retail's";
+    EXPECT_EQ(item::ScalesOf(ITEM_BREAD), item::WeaponScales{}) << "not a weapon";
+    EXPECT_EQ(item::ScalesOf(-1), item::WeaponScales{}) << "no weapon";
+    Pack("heavy", "weapons.patch.json", {
+                                            {"schema_version", 2},
+                                            {"kind", "weapons_patch"},
+                                            {"weapons", {{{"id", "vanilla:weapon_dagger"}, {"poise_scale", 1.5}, {"stamina_scale", 0.5}}}}
+    });
+    Pack("too_heavy", "weapons.patch.json", {
+                                                {"schema_version", 2},
+                                                {"kind", "weapons_patch"},
+                                                {"weapons", {{{"id", "vanilla:weapon_baselard"}, {"guard_cost_scale", 11}}}}
+    });
+    Pack("blades", "weapons/blades.frost_dagger.json", [] {
+        nlohmann::json dagger = FrostDagger();
+        dagger["guard_cost_scale"] = 0.25;
+        return dagger;
+    }());
+    Order(R"("heavy","too_heavy","blades")");
+    EXPECT_EQ(item::ScalesOf(ITEM_WEAPON_DAGGER), (item::WeaponScales{.poise = 1.5f, .stamina = 0.5f, .guard_cost = 1.0f}));
+    ASSERT_NE(item::Find(ITEM_WEAPON_DAGGER)->Get<item::Weapon>(), nullptr);
+    EXPECT_FLOAT_EQ(item::Find(ITEM_WEAPON_DAGGER)->Get<item::Weapon>()->poise_scale, 1.5f);
+    EXPECT_EQ(item::ScalesOf(ITEM_WEAPON_BASELARD), item::WeaponScales{}) << "past 10 the patch is refused";
+    const item::Def *frost = item::Find("blades:frost_dagger");
+    ASSERT_NE(frost, nullptr);
+    EXPECT_EQ(item::ScalesOf(frost->number), (item::WeaponScales{.poise = 1.5f, .stamina = 0.5f, .guard_cost = 0.25f}))
+        << "its base's as patched, with its own guard cost";
+
+    // The base's patch changed as a character's settings would change it: the custom weapon follows, keeping its own.
+    Pack("heavy", "weapons.patch.json", {{"schema_version", 2}, {"kind", "weapons_patch"}, {"weapons", {{{"id", "vanilla:weapon_dagger"}, {"poise_scale", 3}}}}});
+    datapacks::Load(data, {});
+    item::ReapplyVanillaTables();
+    EXPECT_EQ(item::ScalesOf(ITEM_WEAPON_DAGGER), (item::WeaponScales{.poise = 3.0f}));
+    EXPECT_EQ(item::ScalesOf(frost->number), (item::WeaponScales{.poise = 3.0f, .guard_cost = 0.25f}));
+    const int orphan = item::OrphanWeaponNumber("gone:blade", ITEM_WEAPON_DAGGER);
+    ASSERT_GE(orphan, item::kCustomFirst);
+    EXPECT_EQ(item::ScalesOf(orphan), (item::WeaponScales{.poise = 3.0f})) << "a weapon whose pack is gone plays as its base";
+
+    Order("");
+    EXPECT_EQ(item::ScalesOf(ITEM_WEAPON_DAGGER), item::WeaponScales{});
+}
+
+// An items row's stamina_cost (docs/ITEM_FRAMEWORK.md, "Using items"): 0 where none is given; a custom item's own.
+TEST_F(ItemDocuments, AnItemsRowMayCostTheGaugeFromAQuickSlot) {
+    Order("");
+    EXPECT_FLOAT_EQ(item::QuickUseStaminaCost(ITEM_BREAD), 0.0f);
+    Pack("tiring", "items.patch.json", {{"schema_version", 2}, {"kind", "items_patch"}, {"items", {{{"id", "vanilla:bread"}, {"stamina_cost", 30}}}}});
+    Pack("too_tiring", "items.patch.json", {{"schema_version", 2}, {"kind", "items_patch"}, {"items", {{{"id", "vanilla:cheese"}, {"stamina_cost", -1}}}}});
+    Pack("own", "custom/chronicle.berry.json", [] {
+        nlohmann::json berry = CustomItem("chronicle:berry");
+        berry["stack_kind"] = ITEM_STACK_MULTI;
+        berry["stamina_cost"] = 12.5;
+        return berry;
+    }());
+    Order(R"("tiring","too_tiring","own")");
+    EXPECT_FLOAT_EQ(item::QuickUseStaminaCost(ITEM_BREAD), 30.0f);
+    EXPECT_FLOAT_EQ(item::QuickUseStaminaCost(ITEM_CHEESE), 0.0f) << "below 0 the patch is refused";
+    ASSERT_NE(item::Find("chronicle:berry"), nullptr);
+    EXPECT_FLOAT_EQ(item::QuickUseStaminaCost(item::Find("chronicle:berry")->number), 12.5f);
+}
+
+// The game's side: the equipped weapon scales its attacks' costs but not a charge's whole gauge, and a quick slot's item that costs
+// more than the gauge holds is refused, its cost taken once it goes ahead.
+TEST_F(ItemDocuments, TheGameTakesTheScaledCostsAndRefusesAnItemTheGaugeCantPay) {
+    ASSERT_FALSE(combat::StaminaCostHook().Active() || item::ItemUseHook().Active());
+    Pack("tiring", "weapons.patch.json", {{"schema_version", 2}, {"kind", "weapons_patch"}, {"weapons", {{{"id", "vanilla:weapon_dagger"}, {"stamina_scale", 0.5}}}}});
+    Pack("tiring", "items.patch.json", {{"schema_version", 2}, {"kind", "items_patch"}, {"items", {{{"id", "vanilla:bread"}, {"stamina_cost", 30}}}}});
+    Order(R"("tiring")");
+    alignas(64) static game::CSaveData save;
+    save = {};
+    game::CDngStatusData &status = *save.GetDngStatus();
+    const float           kept_gauge = game::BtActStatus.action_gauge;
+    const game::CActiveItemPack kept_item = game::activeItem;
+    const struct Reset {
+        float                 gauge;
+        game::CActiveItemPack item;
+
+        ~Reset() {
+            game::UserStatus = nullptr;
+            game::BtActStatus.action_gauge = gauge;
+            game::activeItem = item;
+        }
+    } reset{kept_gauge, kept_item};
+    game::UserStatus = &status;
+    status.cur_chara = 0;
+    status.equipped_weapon_slot[0] = 0;
+    status.chara_weapons[0][0].item_no = ITEM_WEAPON_DAGGER;
+
+    game::BtActStatus.action_gauge = 100.0f;
+    game::SpendStamina(25.0f, 0x26);
+    EXPECT_FLOAT_EQ(game::BtActStatus.action_gauge, 87.5f) << "half of a combo step's 25";
+    game::SpendWholeGauge(14);
+    EXPECT_FLOAT_EQ(game::BtActStatus.action_gauge, 0.0f) << "a charge takes it all whatever the scale";
+
+    game::activeItem.now = 0;
+    game::activeItem.item[0] = ITEM_BREAD;
+    game::BtActStatus.action_gauge = 29.0f;
+    EXPECT_FALSE(game::QuickItemUseGoesAhead(item::UseAction::Eat));
+    EXPECT_FLOAT_EQ(game::BtActStatus.action_gauge, 29.0f) << "refused, nothing taken";
+    game::BtActStatus.action_gauge = 40.0f;
+    EXPECT_TRUE(game::QuickItemUseGoesAhead(item::UseAction::Eat));
+    EXPECT_FLOAT_EQ(game::BtActStatus.action_gauge, 10.0f);
+    game::activeItem.item[0] = ITEM_CHEESE;
+    game::BtActStatus.action_gauge = 0.0f;
+    EXPECT_TRUE(game::QuickItemUseGoesAhead(item::UseAction::Eat)) << "an item that costs nothing needs nothing";
 }
 
 TEST_F(ItemDocuments, ACustomItemGetsANumberAboveRetailsAndRowsOfItsOwn) {

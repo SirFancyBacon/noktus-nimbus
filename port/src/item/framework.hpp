@@ -53,6 +53,7 @@ enum class Stack : uint8_t {
 struct QuickSlot {
     Stack stack = Stack::Multi; /**< Whether copies stack there. */
     int   most = 9;             /**< The most a stack holds, 1 to 99 (quick_slot_max); retail's 9. */
+    float stamina_cost = 0.0f;  /**< What a use from a dungeon's quick slot takes from the action gauge, 0 to 100 (stamina_cost). */
 };
 
 /**
@@ -80,6 +81,9 @@ struct Weapon {
     int attack_max = 0; /**< The most attack the weapon reaches. */
     int magic_max = 0;  /**< The most magic the weapon reaches. */
     int holes = 0;      /**< Attachment sockets. */
+    float poise_scale = 1.0f;      /**< Scales the poise damage its hits deal, 0 to 10 (poise_scale). */
+    float stamina_scale = 1.0f;    /**< Scales what its attacks take from the action gauge, 0 to 10 (stamina_scale). */
+    float guard_cost_scale = 1.0f; /**< Scales what a hit guarded with it takes from the gauge, 0 to 10 (guard_cost_scale). */
 };
 
 /**

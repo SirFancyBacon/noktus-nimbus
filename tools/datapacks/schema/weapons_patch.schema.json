@@ -417,6 +417,27 @@
             "minimum": -32768,
             "maximum": 32767,
             "description": "Unknown (s16)."
+          },
+          "poise_scale": {
+            "description": "Scales the poise damage its hits deal (an action event's poise), 0 to 10; 1 if left out (item::ScalesOf; docs/ITEM_FRAMEWORK.md, \"Weapons in combat\").",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10,
+            "default": 1
+          },
+          "stamina_scale": {
+            "description": "Scales what its attacks take from the action gauge, but for those that take the whole gauge (a charge), 0 to 10; 1 if left out.",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10,
+            "default": 1
+          },
+          "guard_cost_scale": {
+            "description": "Scales what a hit guarded with it takes from the gauge (the monster attack's stamina), 0 to 10; 1 if left out.",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10,
+            "default": 1
           }
         },
         "required": [],

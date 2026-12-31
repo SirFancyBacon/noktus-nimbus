@@ -289,14 +289,15 @@ TEST_F(ScriptCalls, AWeaponsStartingStatsAndEveryCopyHeldAreRead) {
     ASSERT_NE(data, nullptr);
     Run(R"(
         local w = game.weapons.get({id = "vanilla:weapon_baselard"})
-        print(w.id, w.owner, w.attack, w.endurance, w.speed, w.magic, w.durability, w.attack_max, w.magic_max, w.sockets, w.broken)
+        print(w.id, w.owner, w.attack, w.endurance, w.speed, w.magic, w.durability, w.attack_max, w.magic_max, w.sockets, w.broken,
+              w.poise_scale, w.stamina_scale, w.guard_cost_scale)
         print(w.elements.fire, w.families.mage, w.owned_count, #w.instances)
         local c = w.instances[2]
         print(c.character, c.slot, c.equipped, c.durability, c.max_durability, c.abs, c.abs_max, c.elements.ice, c.families.mimic)
         print(game.weapons.get({id = "vanilla:weapon_dagger_broken"}).broken)
     )");
     ASSERT_EQ(printed.size(), 4u);
-    EXPECT_EQ(printed[0], std::format("vanilla:weapon_baselard\ttoan\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\tfalse", data->attack, data->endurance,
+    EXPECT_EQ(printed[0], std::format("vanilla:weapon_baselard\ttoan\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\tfalse\t1\t1\t1", data->attack, data->endurance,
                                       data->speed, data->magic, data->durability, data->attack_max, data->magic_max, data->hole_num));
     EXPECT_EQ(printed[1], std::format("{}\t{}\t2\t2", data->elem[0], data->vs_monster[9]));
     EXPECT_EQ(printed[2], "toan\t2\ttrue\t10\t10\t0\t50\t7\t3");

@@ -9,6 +9,7 @@
 #include <set>
 #include <utility>
 #include <string>
+#include <string_view>
 
 #include "btactstatus.hpp"
 #include "btitem.hpp"
@@ -20,6 +21,7 @@
 #include "combat/hits.hpp"
 #include "frame.hpp"
 #include "framevu1.hpp"
+#include "item/host.hpp"
 #include "itemdata.hpp"
 #include "motionmodel.hpp"
 #include "shot_effect.hpp"
@@ -59,6 +61,14 @@ CFrame *Point(CFrame *frame, const std::string &name, combat::Character characte
     return found;
 }
 
+// An event's hits as combat::hits::FromEvent describes them, their poise scaled by the character's weapon (docs/ITEM_FRAMEWORK.md,
+// "Weapons in combat").
+combat::hits::Hit Described(combat::Character character, bool aimed, const combat::Event &event, std::string_view point) {
+    combat::hits::Hit hit = combat::hits::FromEvent(character, aimed, event, point);
+    hit.poise *= item::ScalesOf(HeldWeaponNo(static_cast<int>(character))).poise;
+    return hit;
+}
+
 void Attack(const combat::Event &event, combat::Character character, bool aimed, int &damage) {
     if (event.damage != 1.0f) {
         // As retail's float product; held below an int's top, however many scales a pack's events chain in a tick.
@@ -77,7 +87,7 @@ void Attack(const combat::Event &event, combat::Character character, bool aimed,
         // Described where made: a record the game couldn't make (-1) isn't, though retail's tagging carries on, as it did.
         const int hit = NowColData->Set(hit_pos, damage, 1, event.radius, 0.0f, 2, 2, 0, 0);
         basic_damage(event.attack, static_cast<int>(character));
-        combat::hits::Describe(hit, combat::hits::FromEvent(character, aimed, event, point));
+        combat::hits::Describe(hit, Described(character, aimed, event, point));
         if (event.knockback) {
             NowColData->SetKickBack(chara_pos, event.knockback->speed, event.knockback->decay, 2);
         }
@@ -106,7 +116,7 @@ void Attack(const combat::Event &event, combat::Character character, bool aimed,
             NowColData->SetEnd(hit, end_pos);
         }
         basic_damage(event.attack, static_cast<int>(character));
-        combat::hits::Describe(hit, combat::hits::FromEvent(character, aimed, event, first));
+        combat::hits::Describe(hit, Described(character, aimed, event, first));
         if (event.knockback) {
             NowColData->SetKickBack(chara_pos, event.knockback->speed, event.knockback->decay, 2);
         }
@@ -263,7 +273,7 @@ void PlayActionEvents(combat::Character character, CCharacter &chara, bool aimed
                 break;
             case combat::Event::Type::Shot:
                 // The shot carries the event's description to the records it makes as it flies.
-                combat::hits::BeginFiring(combat::hits::FromEvent(character, aimed, *event, event->points.empty() ? std::string_view() : event->points.front()));
+                combat::hits::BeginFiring(Described(character, aimed, *event, event->points.empty() ? std::string_view() : event->points.front()));
                 switch (event->shot) {
                     case combat::Shot::Pebble:
                         Pebble(*event, character, aimed, damage);

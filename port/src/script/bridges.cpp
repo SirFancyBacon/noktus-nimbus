@@ -191,6 +191,7 @@ Payload Use(const item::ItemUse &use) {
         {.name = "target", .value = std::string(on_weapon ? "weapon" : "character")},
         {.name = "weapon", .value = ItemId(use.weapon)},
         {.name = "place", .value = std::string(use.dungeon ? "dungeon" : "town")},
+        {.name = "stamina_cost", .value = static_cast<double>(use.stamina_cost)},
     };
 }
 

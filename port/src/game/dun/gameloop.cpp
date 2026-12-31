@@ -4101,13 +4101,13 @@ int BtCheckDamageProc() {
             };
             const int  landed_kind = NowColData->hit[hit_no].kind;
             // The guard as the hit finds it: whether it takes the hit, and how long it has been up (the rules' perfect guard); and the
-            // hit's description, whose stamina damage a guard pays (docs/COMBAT_FRAMEWORK.md, "Guard").
+            // hit's description, whose stamina damage a guard pays, scaled by the weapon guarding (docs/COMBAT_FRAMEWORK.md, "Guard").
             const bool                 guarded = combat::PlayerHitGuarded(landed_kind, BtActStatus.action_no, blown != 0);
             const int                  guard_ticks = g_guard_clock.Ticks();
             const combat::GuardTiming  timing = combat::TimingOf(guarded, guard_ticks, combat::CurrentRules().perfect_guard);
             const combat::hits::Hit    undescribed;
             const combat::hits::Hit   *described = combat::hits::Find(hit_no) != nullptr ? combat::hits::Find(hit_no) : &undescribed;
-            const float                guard_cost = guarded ? described->stamina : 0.0f;
+            const float guard_cost = guarded ? described->stamina * item::ScalesOf(HeldWeaponNo(UserStatus->cur_chara)).guard_cost : 0.0f;
             const bool ask = (combat::PlayerDamageHook().Active() || guard_cost > 0.0f) && (landed_kind == 2 || landed_kind == 3 || landed_kind == 4);
             bool       armored = false;
             int        immunity = 0;
@@ -4764,7 +4764,7 @@ void BattleActionOn_Jinn() {
         BtActStatus.charge_time = 0.0f;
         BtActStatus.action_no = 11;
         BtActStatus.action_on = 1;
-        SpendStamina(BtActStatus.action_gauge, 11);
+        SpendWholeGauge(11);
         driveNoInterpolate = 1;
         SndSePlay(SE_CHARA_ACTION, -1, 0);
     }
@@ -4832,7 +4832,7 @@ void BattleActionOn_Ruby() {
         BtActStatus.action_step = 0;
         BtActStatus.action_no = 11;
         BtActStatus.action_on = 1;
-        SpendStamina(BtActStatus.action_gauge, 11);
+        SpendWholeGauge(11);
         BtActStatus.charge_time = 0.0f;
         driveNoInterpolate = 1;
     }
@@ -4959,7 +4959,7 @@ void BattleActionPlay_Ruby(CCharacter *chara, int aimed) {
 
         if (BtActStatus.action_step != 0) {
             BtActStatus.action_no = 16;
-            SpendStamina(BtActStatus.action_gauge, 16);
+            SpendWholeGauge(16);
         }
     }
 
@@ -4993,7 +4993,7 @@ void BattleActionOn_Ozumond_H() {
         BtActStatus.action_on = 1;
         BtActStatus.action_step = 0;
         BtActStatus.charge_level = 0;
-        SpendStamina(BtActStatus.action_gauge, 11);
+        SpendWholeGauge(11);
         BtActStatus.charge_time = 30.0f;
         driveNoInterpolate = 1;
         SndSePlay(SE_CHARA_SHOUT, -1, 0);

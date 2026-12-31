@@ -54,7 +54,7 @@ TEST_F(GameStamina, NoHandlerIsRetail) {
     game::SpendStamina(25.0f, 0x27);
     EXPECT_FLOAT_EQ(game::BtActStatus.action_gauge, 0.0f) << "held at 0";
     game::BtActStatus.action_gauge = 63.5f;
-    game::SpendStamina(game::BtActStatus.action_gauge, 14);
+    game::SpendWholeGauge(14);
     EXPECT_FLOAT_EQ(game::BtActStatus.action_gauge, 0.0f) << "the whole gauge";
     EXPECT_FLOAT_EQ(game::StaminaCost(15.0f, 0x24), 15.0f);
     EXPECT_FLOAT_EQ(game::StaminaRegen(1.25f), 1.25f);

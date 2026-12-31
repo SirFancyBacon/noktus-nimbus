@@ -27,7 +27,8 @@ void Load();
 
 /**
  * Fills the vanilla item tables from their documents and patches again, and puts each vanilla item's definition anew from them, in place:
- * as a character's settings change what a patch sets (save/character_settings.hpp). The custom items, copies and saves are untouched.
+ * as a character's settings change what a patch sets (save/character_settings.hpp). A custom weapon's scales follow its base's; the custom
+ * items are otherwise untouched, as are copies and saves.
  */
 void ReapplyVanillaTables();
 
@@ -153,6 +154,28 @@ bool KindIs(int number, game::ItemKindFlag bit);
  * retail's 9 for an item that gives none or isn't registered; a copy's handle as its item.
  */
 int QuickSlotMost(int number);
+
+/**
+ * What using an item from a dungeon's quick slot takes from the action gauge (its QuickSlot trait's, from stamina_cost:
+ * docs/ITEM_FRAMEWORK.md, "Using items"): 0 for an item that gives none or isn't registered; a copy's handle as its item.
+ */
+float QuickUseStaminaCost(int number);
+
+/**
+ * A weapon's combat scales (its Weapon trait's: docs/ITEM_FRAMEWORK.md, "Weapons in combat"), each 1 where its row gives none.
+ */
+struct WeaponScales {
+    float poise = 1.0f;      /**< The poise damage its hits deal. */
+    float stamina = 1.0f;    /**< What its attacks take from the action gauge, but for those that take the whole gauge. */
+    float guard_cost = 1.0f; /**< What a hit guarded with it takes from the gauge. */
+
+    bool operator==(const WeaponScales &) const = default;
+};
+
+/**
+ * A weapon's combat scales; 1 each for a number that is not a weapon, or -1.
+ */
+WeaponScales ScalesOf(int number);
 
 /**
  * A custom weapon's row of WeaponList's kind (its base's, with what its document states), or null.

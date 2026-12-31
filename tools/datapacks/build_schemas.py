@@ -386,6 +386,20 @@ QUICK_SLOT_MAX = {
     "type": "integer", "minimum": 1, "maximum": 99, "default": 9,
 }
 
+STAMINA_COST = {
+    "description": "What using it from a dungeon's quick slot takes from the action gauge, 0 to 100; 0 if left out. With less on the gauge the use is refused, as one that would do nothing; a use from a menu costs nothing (item::QuickUseStaminaCost; docs/ITEM_FRAMEWORK.md, \"Using items\").",
+    "type": "number", "minimum": 0, "maximum": 100, "default": 0,
+}
+
+WEAPON_SCALES = {
+    "poise_scale": {"description": "Scales the poise damage its hits deal (an action event's poise), 0 to 10; 1 if left out (item::ScalesOf; docs/ITEM_FRAMEWORK.md, \"Weapons in combat\").",
+                    "type": "number", "minimum": 0, "maximum": 10, "default": 1},
+    "stamina_scale": {"description": "Scales what its attacks take from the action gauge, but for those that take the whole gauge (a charge), 0 to 10; 1 if left out.",
+                      "type": "number", "minimum": 0, "maximum": 10, "default": 1},
+    "guard_cost_scale": {"description": "Scales what a hit guarded with it takes from the gauge (the monster attack's stamina), 0 to 10; 1 if left out.",
+                         "type": "number", "minimum": 0, "maximum": 10, "default": 1},
+}
+
 MODEL = {
     "description": "The item's model file name in lower-case letters, digits and underscores (\"\" is retail's empty name), or null for none (item::ModelName, ValidModel). Only rows with a model entry (item numbers 81 to 255) may name one.",
     "anyOf": [{"type": "string", "pattern": "^[a-z0-9_]*$"}, {"type": "null"}],
@@ -404,6 +418,9 @@ for kind, rows, fields, path, what in TABLES:
                "additionalProperties": False}
         if kind == "items":
             row["properties"]["quick_slot_max"] = copy.deepcopy(QUICK_SLOT_MAX)
+            row["properties"]["stamina_cost"] = copy.deepcopy(STAMINA_COST)
+        if kind == "weapons":
+            row["properties"].update(copy.deepcopy(WEAPON_SCALES))
         if kind == "item_common":
             row["properties"]["model"] = copy.deepcopy(MODEL)
             no_model = [n for n in numbers if n not in V["models"]]
@@ -452,6 +469,7 @@ for key, value in {**ITEM_FIELDS, **PRICE_FIELDS}.items():
     value["default"] = 0
     item_props[key] = value
 item_props["quick_slot_max"] = copy.deepcopy(QUICK_SLOT_MAX)
+item_props["stamina_cost"] = copy.deepcopy(STAMINA_COST)
 item_props.update({
     "icon": {
         "description": "A retail icon number, -1 for none (the default), or a picture in the packs (item::ParseCustom, docs/ITEM_FRAMEWORK.md \"Icon pictures\").",
@@ -573,6 +591,8 @@ add(gameplay(
         "abilities": ABILITY_LIST,
         "builds_from": {"description": "Links into this weapon from others, taken after vanilla's and before the patches, which may change or remove them. A link that is not an object leaves out all the weapon's links.", "type": "array", "items": link},
         "builds_into": {"description": "Links from this weapon into others.", "type": "array", "items": link},
+        **{key: {**{k: v for k, v in value.items() if k != "default"}, "description": value["description"].replace("1 if left out", "its base's if left out")}
+           for key, value in WEAPON_SCALES.items()},
         "traits": {
             "description": "Changes to the base's traits (item::ParseTraits, docs/ITEM_FRAMEWORK.md \"Weapon traits\"). A trait left out is the base's.",
             "type": "object",

@@ -1130,6 +1130,7 @@
         "item": "item",
         "place": "use_place",
         "source": "use_source",
+        "stamina_cost": "number",
         "target": "use_target",
         "weapon": "item_or_none"
       },
@@ -1167,12 +1168,16 @@
           "type": "string"
         },
         {
+          "name": "stamina_cost",
+          "type": "number"
+        },
+        {
           "name": "cancelled",
           "type": "boolean"
         }
       ],
       "since": "1.0.0",
-      "summary": "An item about to be used from a menu (on a character, or a powder on a weapon) or a dungeon quick slot (eaten, drunk, a repair, a throw), once the game has found it would do something. Cancelled, the game refuses it as it refuses a use that would do nothing, and nothing is spent; after handlers hear it once its item is spent."
+      "summary": "An item about to be used from a menu (on a character, or a powder on a weapon) or a dungeon quick slot (eaten, drunk, a repair, a throw), once the game has found it would do something and, from a quick slot, the gauge holds its stamina_cost. Cancelled, the game refuses it as it refuses a use that would do nothing, and nothing is spent; after handlers hear it once its item is spent."
     },
     {
       "cancellable": false,

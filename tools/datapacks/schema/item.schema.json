@@ -96,6 +96,13 @@
       "maximum": 99,
       "default": 9
     },
+    "stamina_cost": {
+      "description": "What using it from a dungeon's quick slot takes from the action gauge, 0 to 100; 0 if left out. With less on the gauge the use is refused, as one that would do nothing; a use from a menu costs nothing (item::QuickUseStaminaCost; docs/ITEM_FRAMEWORK.md, \"Using items\").",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100,
+      "default": 0
+    },
     "icon": {
       "description": "A retail icon number, -1 for none (the default), or a picture in the packs (item::ParseCustom, docs/ITEM_FRAMEWORK.md \"Icon pictures\").",
       "anyOf": [

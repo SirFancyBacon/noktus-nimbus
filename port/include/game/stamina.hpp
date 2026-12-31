@@ -9,6 +9,10 @@
 
 #include "combat/hits.hpp"
 
+namespace dc::item {
+enum class UseAction;
+} // namespace dc::item
+
 namespace dc::game {
 
 /** The move an action's stamina is asked for: retail's, as its hits name it, and Toan's charge (14, charged), Xiao's shot's start
@@ -24,11 +28,19 @@ bool StaminaEnough(float needs, int action);
 /** Whether the gauge, cut to a whole number, holds what `action` needs: the shots' and spells' "full gauge" checks. */
 bool StaminaFull(float needs, int action);
 
-/** What `action` takes from the gauge: retail's `cost`, or what the hook's handlers leave. */
+/** What `action` takes from the gauge: retail's `cost` times the equipped weapon's stamina scale (docs/ITEM_FRAMEWORK.md, "Weapons in
+    combat"), or what the hook's handlers leave. */
 float StaminaCost(float cost, int action);
 
-/** Takes `action`'s cost (retail's `cost`) from the gauge, which stays at least 0. */
+/** Takes `action`'s cost (retail's `cost`, scaled as StaminaCost's) from the gauge, which stays at least 0. */
 void SpendStamina(float cost, int action);
+
+/** Takes the whole gauge for `action` (a charge's), or what the hook's handlers leave of it: no weapon's scale changes it. */
+void SpendWholeGauge(int action);
+
+/** A dungeon quick slot's use, as item::QuickUseGoesAhead: refused with less on the gauge than the item's stamina_cost, which it takes
+    once the use goes ahead (docs/ITEM_FRAMEWORK.md, "Using items"). */
+bool QuickItemUseGoesAhead(item::UseAction action);
 
 /** What the gauge refills by this tick: retail's `gain`, or what the hook's handlers leave. */
 float StaminaRegen(float gain);

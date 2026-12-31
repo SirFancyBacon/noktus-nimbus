@@ -159,7 +159,9 @@ struct ItemUse {
     int weapon = -1;
     /** In a dungeon (the menu opened in one, or a quick slot); otherwise in a town. The declaration's place. */
     bool dungeon = false;
-    bool cancelled = false;
+    /** What a quick slot's use takes from the action gauge as it goes ahead (the item's stamina_cost); 0 from a menu. */
+    float stamina_cost = 0.0f;
+    bool  cancelled = false;
 };
 
 hooks::Event<ItemUse> &ItemUseHook();
