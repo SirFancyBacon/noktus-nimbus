@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 
 #include "battlemenu.hpp"
 #include "btitem.hpp"
@@ -35,6 +36,39 @@ constexpr std::array<std::array<int, 2>, 4> kPuffCells = {
      {1, 1},
      }
 };
+
+// Port: the blasts scripts play (SetScriptBomb), drawn only, and the order the three were started in, so a bomb finding none free takes
+// back a script's and a script's new blast cuts short the oldest.
+std::array<bool, 3>          script_bombs{};
+std::array<std::uint64_t, 3> bomb_started{};
+std::uint64_t                bombs_started = 0;
+
+// A free bomb of the three, else the one started longest ago (of those a script started, where only those may be taken), else -1.
+int PickBomb(bool scripts_only) {
+    int oldest = -1;
+    for (int bomb = 0; bomb < 3; bomb++) {
+        if (NowBombEffect[bomb].CheckBomb() == 0) {
+            return bomb;
+        }
+        if ((!scripts_only || script_bombs[bomb]) && (oldest < 0 || bomb_started[bomb] < bomb_started[oldest])) {
+            oldest = bomb;
+        }
+    }
+    return oldest;
+}
+
+// A large bomb's shock wave, the only one, started over.
+void StartShockWave(const float *position, float scale) {
+    CShockWave *wave = NowShockWave;
+    sceVu0CopyVector(wave->position, const_cast<float *>(position));
+    wave->position[3] = 1.0f;
+    wave->base_radius = wave->expand_radius = 30.0f * scale;
+    wave->radius = 0.0f;
+    wave->expand_steps = 15.0f * scale;
+    wave->phase = 0.0f;
+    wave->alpha = 0.0f;
+    wave->active = 1;
+}
 
 } // namespace
 
@@ -155,38 +189,42 @@ void usedActiveItem(CUserStatus *status, int item) {
 }
 
 int SetBombEffect(float *position, int owner, int damage, float scale) {
-    for (int bomb = 0; bomb < 3; bomb++) {
-        if (NowBombEffect[bomb].CheckBomb() != 0) {
-            continue;
-        }
-
-        NowBombEffect[bomb].SetBomb(position, scale);
-        SndSePlay(SE_EXPLOSION, -1, 0);
-        const int collision_slot = NowColData->Set(position, damage, static_cast<int>(45.0f * scale), 20.0f * scale, 0.0f, owner, 3, 0, 0);
-
-        if (collision_slot != -1) {
-            CCollisionData *collision = NowColData;
-            collision->hit[collision->now_hit].phase = 10;
-            collision->hit[collision->now_hit].ready_phase = 10;
-            combat::hits::Describe(collision_slot, {.attacker = combat::hits::Attacker::Bomb, .move = combat::hits::Move::Blast});
-        }
-
-        if (scale > 1.0f) {
-            CShockWave *wave = NowShockWave;
-            sceVu0CopyVector(wave->position, position);
-            wave->position[3] = 1.0f;
-            wave->base_radius = wave->expand_radius = 30.0f * scale;
-            wave->radius = 0.0f;
-            wave->expand_steps = 15.0f * scale;
-            wave->phase = 0.0f;
-            wave->alpha = 0.0f;
-            wave->active = 1;
-        }
-
-        return collision_slot;
+    // Port: with none of the three free, a blast a script plays gives its place up, so it never stops a bomb striking.
+    const int bomb = PickBomb(true);
+    if (bomb < 0) {
+        return -1;
     }
 
-    return -1;
+    script_bombs[bomb] = false;
+    bomb_started[bomb] = ++bombs_started;
+    NowBombEffect[bomb].SetBomb(position, scale);
+    SndSePlay(SE_EXPLOSION, -1, 0);
+    const int collision_slot = NowColData->Set(position, damage, static_cast<int>(45.0f * scale), 20.0f * scale, 0.0f, owner, 3, 0, 0);
+
+    if (collision_slot != -1) {
+        CCollisionData *collision = NowColData;
+        collision->hit[collision->now_hit].phase = 10;
+        collision->hit[collision->now_hit].ready_phase = 10;
+        combat::hits::Describe(collision_slot, {.attacker = combat::hits::Attacker::Bomb, .move = combat::hits::Move::Blast});
+    }
+
+    if (scale > 1.0f) {
+        StartShockWave(position, scale);
+    }
+
+    return collision_slot;
+}
+
+void SetScriptBomb(float *position, float scale) {
+    // A free bomb, else the oldest, a bomb's too: its strike is already placed, only the picture of its blast is cut short.
+    const int bomb = PickBomb(false);
+    script_bombs[bomb] = true;
+    bomb_started[bomb] = ++bombs_started;
+    NowBombEffect[bomb].SetBomb(position, scale);
+
+    if (scale > 1.0f) {
+        StartShockWave(position, scale);
+    }
 }
 
 void CItemBombEffect::Draw(CCamera *camera) {

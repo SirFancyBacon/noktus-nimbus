@@ -10,6 +10,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Added
 
+- Mods: scripts play the game's own effects at a point in a dungeon: a bomb's blast, healing sparkles, a blow's or a guard's hit
+  marks, a bullet's hit (`game.effects.burst`). docs/SCRIPTING.md.
 - Mods: scripts deal a monster damage as a hit with no character (`game.combat.damage`), its hit or death handlers running as a blow's,
   and slow or stop it (`game.combat.status_add`). docs/SCRIPTING.md.
 - Mods: scripts read the floor's live monsters by handle with their life, stats and position (`game.entities.query`, `get`), set

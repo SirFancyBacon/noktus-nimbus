@@ -2876,6 +2876,64 @@ int CombatStatusAdd(lua_State *thread) {
     return 1;
 }
 
+// A pack's bursts a tick (game.effects.burst): a volley's, well short of the game's places for them (three blasts, sixteen of each of
+// the others), so one pack's loop can't fill them in a tick.
+constexpr int kMostBurstsTick = 4;
+
+int EffectsBurst(lua_State *thread) {
+    constexpr const char *kCall = "game.effects.burst";
+    constexpr std::array<std::pair<std::string_view, quest::Burst>, 5> kKinds = {{{"explosion", quest::Burst::Explosion},
+                                                                                  {"heal", quest::Burst::Heal},
+                                                                                  {"sparks", quest::Burst::Sparks},
+                                                                                  {"guard", quest::Burst::Guard},
+                                                                                  {"impact", quest::Burst::Impact}}};
+    lua_getfield(thread, 1, "kind");
+    const std::string kind = lua_type(thread, -1) == LUA_TSTRING ? lua_tostring(thread, -1) : "";
+    lua_pop(thread, 1);
+    const auto found = std::ranges::find(kKinds, std::string_view(kind), &std::pair<std::string_view, quest::Burst>::first);
+    if (found == kKinds.end()) {
+        return Fail(thread, std::format("{}: kind is \"explosion\", \"heal\", \"sparks\", \"guard\" or \"impact\"", kCall), "invalid_argument");
+    }
+    double position[3] = {std::nan(""), std::nan(""), std::nan("")};
+    lua_getfield(thread, 1, "position");
+    if (lua_istable(thread, -1)) {
+        const char *axes[3] = {"x", "y", "z"};
+        for (int a = 0; a < 3; a++) {
+            lua_getfield(thread, -1, axes[a]);
+            position[a] = lua_type(thread, -1) == LUA_TNUMBER ? lua_tonumber(thread, -1) : std::nan("");
+            lua_pop(thread, 1);
+        }
+    }
+    lua_pop(thread, 1);
+    if (std::ranges::any_of(position, [](double v) { return !std::isfinite(v) || std::abs(v) > kMostCoordinate; })) {
+        return Fail(thread, std::format("{}: position is {{x, y, z}}, each within {:g}", kCall, kMostCoordinate), "invalid_argument");
+    }
+    double scale = 1.0;
+    lua_getfield(thread, 1, "scale");
+    const bool given = !lua_isnil(thread, -1);
+    lua_pop(thread, 1);
+    if (given) {
+        const std::optional<double> number = FiniteField(thread, "scale");
+        if (!number || *number < 0.1 || *number > 4.0) {
+            return Fail(thread, std::format("{}: scale is a number from 0.1 to 4", kCall), "invalid_argument");
+        }
+        scale = *number;
+    }
+    if (CountThisTick(thread, "effects.burst") > kMostBurstsTick) {
+        return Fail(thread, std::format("{}: a pack plays at most {} bursts a tick", kCall, kMostBurstsTick), "failed");
+    }
+    // A main script runs as the game starts, before there's a game to ask.
+    if (quest::Game() == nullptr || !Game().PlayBurst(found->second, static_cast<float>(position[0]), static_cast<float>(position[1]), static_cast<float>(position[2]),
+                          static_cast<float>(scale))) {
+        return Fail(thread,
+                    std::format("{}: no dungeon floor is under the player's control{}", kCall, found->second == quest::Burst::Explosion ? ", or this floor has no bomb's picture" : ""),
+                    "failed");
+    }
+    lua_createtable(thread, 0, 1);
+    SetString(thread, "kind", kind);
+    return 1;
+}
+
 int PhysicsQuery(lua_State *thread) {
     constexpr const char *kCall = "game.physics.query";
     lua_getfield(thread, 1, "shape");
@@ -3021,6 +3079,7 @@ const std::array kCalls = {
     Call{.domain = "entities", .name = "knockback", .summary = "Shoves a live monster along the ground at a speed (0.5 to 40 game units a tick) that slows to a stop, scaled by its species' knockback as a blow's.", .takes = "(request: {entity: number | {id: number}, direction: {x: number, z: number}, speed: number})", .returns = "{entity: number, speed: number}", .phase = Phase::Any, .permission = Permission::Write, .function = EntitiesKnockback, .args = Args::Table, .fields = "entity direction speed"},
     Call{.domain = "combat", .name = "damage", .summary = "Takes 1 to 1,000,000 life from a live monster as its next tick starts, a hit with no character: its number, flash and hit or death handlers as a blow's.", .takes = "(request: {entity: number | {id: number}, amount: number})", .returns = "{entity: number, amount: number, waiting: number, hp: number, queued: true}", .phase = Phase::Any, .permission = Permission::Write, .function = CombatDamage, .args = Args::Table, .fields = "entity amount"},
     Call{.domain = "combat", .name = "status_add", .summary = "Slows or stops a live monster for 1 to 32,767 ticks, as retail's statuses take, a timer only lengthened.", .takes = "(request: {entity: number | {id: number}, status: \"slow\" | \"stop\", duration_frames: number})", .returns = "{entity: number, status: \"slow\" | \"stop\", duration_frames: number, previous_frames: number, changed: boolean}", .phase = Phase::Any, .permission = Permission::Write, .function = CombatStatusAdd, .args = Args::Table, .fields = "entity status duration_frames"},
+    Call{.domain = "effects", .name = "burst", .summary = "Plays one of the game's own effects once at a point on the dungeon floor, drawn only: a blast, healing sparkles, a blow's or a guard's hit marks or a bullet's hit.", .takes = "(request: {kind: \"explosion\" | \"heal\" | \"sparks\" | \"guard\" | \"impact\", position: {x: number, y: number, z: number}, scale: number?})", .returns = "{kind: string}", .phase = Phase::Any, .permission = Permission::Write, .function = EffectsBurst, .args = Args::Table, .fields = "kind position scale"},
     Call{.domain = "physics", .name = "query", .summary = "The live monsters whose position lies within a sphere, by place, with their handles and distances.", .takes = "(request: {shape: \"sphere\", center: {x: number, y: number, z: number}, radius: number})", .returns = "{shape: \"sphere\", center: {x: number, y: number, z: number}, radius: number, count: number, matches: {{entity: number, type: \"monster\", slot: number, position: {x: number, y: number, z: number}, distance: number}}}", .phase = Phase::Any, .function = PhysicsQuery, .args = Args::Table, .fields = "shape center radius"},
 };
 

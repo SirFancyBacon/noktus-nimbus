@@ -577,6 +577,14 @@
       "takes": "(request: {entity: number | {id: number}, status: \"slow\" | \"stop\", duration_frames: number})"
     },
     {
+      "name": "effects.burst",
+      "permission": "game.write",
+      "phase": "any",
+      "returns": "{kind: string}",
+      "summary": "Plays one of the game's own effects once at a point on the dungeon floor, drawn only: a blast, healing sparkles, a blow's or a guard's hit marks or a bullet's hit.",
+      "takes": "(request: {kind: \"explosion\" | \"heal\" | \"sparks\" | \"guard\" | \"impact\", position: {x: number, y: number, z: number}, scale: number?})"
+    },
+    {
       "name": "physics.query",
       "permission": "game.read",
       "phase": "any",

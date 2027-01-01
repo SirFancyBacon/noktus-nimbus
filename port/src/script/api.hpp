@@ -72,6 +72,9 @@ bool DumpCalls(const std::filesystem::path &file);
 /** The ID of the pack whose script is making a call on thread; empty with none running. */
 std::string_view CallingPack(lua_State *thread);
 
+/** Counts a call of a kind the pack whose script runs on thread makes this tick, and returns its count, 1 up (0 with none running). */
+int CountThisTick(lua_State *thread, std::string_view kind);
+
 /** A call's failure, as the API returns it: nil, message, code ("invalid_argument", "phase_violation", "failed"). */
 int Fail(lua_State *thread, std::string_view message, const char *code);
 

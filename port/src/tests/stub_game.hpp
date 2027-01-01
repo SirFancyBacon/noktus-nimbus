@@ -110,6 +110,21 @@ public:
         return true;
     }
 
+    struct Played {
+        quest::Burst kind;
+        float        x, y, z, scale;
+    };
+    std::vector<Played> bursts;          // PlayBurst's, in order
+    bool                on_floor = true; // PlayBurst finds a dungeon floor
+
+    bool PlayBurst(quest::Burst kind, float x, float y, float z, float scale) override {
+        if (!on_floor) {
+            return false;
+        }
+        bursts.push_back({kind, x, y, z, scale});
+        return true;
+    }
+
     bool PlaySound(int effect, int volume) override {
         if (silent.contains(effect)) {
             return false;

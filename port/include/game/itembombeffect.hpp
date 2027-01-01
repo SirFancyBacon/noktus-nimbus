@@ -98,6 +98,12 @@ void RepairEquippedWeapon(CUserStatus *status);
  */
 int SetBombEffect(float *position, int owner, int damage, float scale);
 
+/**
+ * Port: starts a bomb's blast a script plays (game.effects.burst), drawn only, with its shock wave past scale 1: in a free slot of the
+ * three, else over the one started longest ago. A bomb finding none free takes back a script's (SetBombEffect).
+ */
+void SetScriptBomb(float *position, float scale);
+
 STATIC_ASSERT(sizeof(CItemBombEffect) == 0xC0);
 
 } // namespace dc::game

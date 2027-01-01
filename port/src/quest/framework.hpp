@@ -177,6 +177,9 @@ struct MonsterStatusResult {
     int     frames = 0;   /**< Its timer now. */
 };
 
+/** One of the game's own effects a script plays at a point (game.effects.burst). */
+enum class Burst : std::uint8_t { Explosion, Heal, Sparks, Guard, Impact };
+
 /**
  * Stats a script sets on a live monster: those given.
  */
@@ -413,6 +416,24 @@ public:
         (void)status;
         (void)frames;
         return std::nullopt;
+    }
+
+    /**
+     * Plays one of the game's effects once at (x, y, z) on the dungeon floor, drawn only (it strikes nothing, makes no sound): explosion
+     * the bomb's blast at scale (0.1 to 4), with its shock wave past 1 (game::SetScriptBomb: a bomb takes its place back); heal the
+     * healing sparkles, which retail draws round the character being played wherever they start, a heal playing starting over; sparks
+     * and guard a blow's and a guarded blow's hit marks, their scatter by scale, bouncing 10 below the point, the next of the sixteen in
+     * turn; impact Osmond's bullet's hit. A blast or an impact with none of its places free (three, sixteen) cuts short the oldest.
+     * False, playing nothing, unless a dungeon floor is under the player's control (GAME_TASK_PLAY: not as one is built), or for an
+     * explosion on a floor without the bomb's picture.
+     */
+    virtual bool PlayBurst(Burst kind, float x, float y, float z, float scale) {
+        (void)kind;
+        (void)x;
+        (void)y;
+        (void)z;
+        (void)scale;
+        return false;
     }
 
     /**

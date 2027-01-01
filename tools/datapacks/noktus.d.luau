@@ -236,6 +236,9 @@ declare game: {
         damage: (request: {entity: number | {id: number}, amount: number}) -> ({entity: number, amount: number, waiting: number, hp: number, queued: true}?, string?, ErrorCode?),
         status_add: (request: {entity: number | {id: number}, status: "slow" | "stop", duration_frames: number}) -> ({entity: number, status: "slow" | "stop", duration_frames: number, previous_frames: number, changed: boolean}?, string?, ErrorCode?),
     },
+    effects: {
+        burst: (request: {kind: "explosion" | "heal" | "sparks" | "guard" | "impact", position: {x: number, y: number, z: number}, scale: number?}) -> ({kind: string}?, string?, ErrorCode?),
+    },
     physics: {
         query: (request: {shape: "sphere", center: {x: number, y: number, z: number}, radius: number}) -> ({shape: "sphere", center: {x: number, y: number, z: number}, radius: number, count: number, matches: {{entity: number, type: "monster", slot: number, position: {x: number, y: number, z: number}, distance: number}}}?, string?, ErrorCode?),
     },

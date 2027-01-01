@@ -919,6 +919,63 @@ TEST_F(ScriptCalls, APacksQuestsAreReadStartedAndAdvancedOnTheirStagesAndNumbers
     EXPECT_EQ(printed[1], "3");
 }
 
+// A burst plays where it's asked, drawn only, at most four a pack a tick (those refused for their arguments not counted; another pack
+// has its own four); off a dungeon floor it fails.
+TEST_F(ScriptCalls, ABurstPlaysAtAPointFourAPackATick) {
+    Run(R"(
+        print(game.effects.burst({kind = "sparks", position = {x = 1, y = 2, z = 3}, scale = 2}).kind)
+        print(game.effects.burst({kind = "heal", position = {x = 0, y = 0, z = 0}}).kind)
+        print(game.effects.burst({kind = "smoke", position = {x = 0, y = 0, z = 0}}))
+        print(game.effects.burst({kind = "impact", position = {x = 0, y = 0}}))
+        print(game.effects.burst({kind = "impact", position = {x = 0, y = 0, z = 0}, scale = 5}))
+        for i = 3, 4 do
+            game.effects.burst({kind = "impact", position = {x = i, y = 0, z = 0}})
+        end
+        print(game.effects.burst({kind = "guard", position = {x = 0, y = 0, z = 0}}))
+        game.runtime.wait(1)
+        print(game.effects.burst({kind = "explosion", position = {x = 0, y = 0, z = 0}}).kind)
+    )", "bursts");
+    ASSERT_EQ(printed.size(), 6u);
+    EXPECT_EQ(printed[0], "sparks");
+    EXPECT_EQ(printed[1], "heal");
+    EXPECT_EQ(printed[2], "nil\tgame.effects.burst: kind is \"explosion\", \"heal\", \"sparks\", \"guard\" or \"impact\"\tinvalid_argument");
+    EXPECT_EQ(printed[3], "nil\tgame.effects.burst: position is {x, y, z}, each within 1e+06\tinvalid_argument");
+    EXPECT_EQ(printed[4], "nil\tgame.effects.burst: scale is a number from 0.1 to 4\tinvalid_argument");
+    EXPECT_EQ(printed[5], "nil\tgame.effects.burst: a pack plays at most 4 bursts a tick\tfailed");
+    ASSERT_EQ(game.bursts.size(), 4u);
+    EXPECT_EQ(game.bursts[0].kind, quest::Burst::Sparks);
+    EXPECT_FLOAT_EQ(game.bursts[0].z, 3.0f);
+    EXPECT_FLOAT_EQ(game.bursts[0].scale, 2.0f);
+    EXPECT_EQ(game.bursts[1].kind, quest::Burst::Heal);
+    EXPECT_FLOAT_EQ(game.bursts[1].scale, 1.0f) << "scale 1 unless given";
+    EXPECT_EQ(game.bursts[3].kind, quest::Burst::Impact);
+
+    // Another pack, the same tick.
+    Run(R"(print(game.effects.burst({kind = "sparks", position = {x = 0, y = 0, z = 0}}).kind))", "bursts_too");
+    ASSERT_EQ(printed.size(), 1u);
+    EXPECT_EQ(printed[0], "sparks") << "its own four";
+    ASSERT_EQ(game.bursts.size(), 5u);
+
+    printed.clear();
+    host.Deliver();
+    ASSERT_EQ(printed.size(), 1u);
+    EXPECT_EQ(printed[0], "explosion") << "the next tick's own four";
+    ASSERT_EQ(game.bursts.size(), 6u);
+    EXPECT_EQ(game.bursts[5].kind, quest::Burst::Explosion);
+
+    game.on_floor = false;
+    Run(R"(print(game.effects.burst({kind = "explosion", position = {x = 0, y = 0, z = 0}})))");
+    ASSERT_EQ(printed.size(), 1u);
+    EXPECT_EQ(printed[0], "nil\tgame.effects.burst: no dungeon floor is under the player's control, or this floor has no bomb's picture\tfailed");
+
+    // As the game starts there's no game to ask.
+    quest::SetGame(nullptr);
+    Run(R"(print(game.effects.burst({kind = "heal", position = {x = 0, y = 0, z = 0}})))");
+    quest::SetGame(&game);
+    ASSERT_EQ(printed.size(), 1u);
+    EXPECT_EQ(printed[0], "nil\tgame.effects.burst: no dungeon floor is under the player's control\tfailed");
+}
+
 TEST_F(ScriptCalls, AGameSoundIsPlayedByItsTableNumber) {
     game.free_play = false;
     game.silent = {3};

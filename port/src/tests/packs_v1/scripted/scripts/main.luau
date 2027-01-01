@@ -130,6 +130,7 @@ game.events.subscribe("game.runtime.started", function()
     assert(call("physics.query", {shape = "sphere", center = {x = 40, y = 0, z = 60}, radius = 1}).count == 1)
     assert(call("combat.damage", {entity = enemy, amount = 3}).queued)
     assert(call("combat.status_add", {entity = enemy, status = "slow", duration_frames = 30}).duration_frames == 30)
+    assert(call("effects.burst", {kind = "sparks", position = {x = 40, y = 10, z = 60}, scale = 1.5}).kind == "sparks")
     assert(call("enemies.down", {enemy = enemy}).state == "downed")
     assert(call("enemies.stagger", {enemy = enemy}).state == "staggered")
     local steps: {{motion: string, loop_ticks: number?, speed: number?, end_frame: number?}} =

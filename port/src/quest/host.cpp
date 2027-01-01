@@ -33,7 +33,10 @@
 #include "editmenu.hpp"
 #include "editpartsinfo.hpp"
 #include "gamemode.hpp"
+#include "healeffect.hpp"
+#include "hit_machingun_effect.hpp"
 #include "item/host.hpp"
+#include "itembombeffect.hpp"
 #include "itemdata.hpp"
 #include "localize/localize.hpp"
 #include "main.hpp"
@@ -566,6 +569,51 @@ public:
         monster->slow_timer = 180; // a slowing hit's
         combat::SetScriptSlow(slot, std::max(previous, frames));
         return MonsterStatusResult{.previous = previous, .frames = combat::ScriptSlow(slot)};
+    }
+
+    bool PlayBurst(Burst kind, float x, float y, float z, float scale) override {
+        // The floor's effects are set up (and cleared) as it loads; between floors their pointers name the last one's. Only under the
+        // player's control: not in a menu, a pause or a treasure box, and never as a floor is built, whose seeded random numbers the
+        // marks' and sparkles' own draws would move.
+        if (mode != GAME_MODE_DUNGEON || gameTask != GAME_TASK_PLAY || NowMonstorUnit == nullptr || NowBombEffect == nullptr ||
+            NowShockWave == nullptr) {
+            return false;
+        }
+        float at[4] = {x, y, z, 1.0f};
+        switch (kind) {
+            case Burst::Explosion: {
+                if (TexManager.GetTexture("bomb_ex", -1) == nullptr) {
+                    return false;
+                }
+                // As SetBombEffect's blast, without its strike or its sound; a bomb takes its place back.
+                SetScriptBomb(at, scale);
+                return true;
+            }
+            case Burst::Heal:
+                HealEffect.Set(at);
+                return true;
+            case Burst::Sparks:
+            case Burst::Guard: {
+                // A blow's marks and a guarded blow's, as CheckDmg throws them (the speed there moves nothing: each mark's velocity is
+                // its scatter), the next of the sixteen in turn, as blows take them.
+                const bool guard = kind == Burst::Guard;
+                float      direction[4] = {0.0f, guard ? 2.5f : 1.1f, 0.0f, 1.0f};
+                HitMark[hitCnt].Set(at, direction, guard ? HIT_MARK_GUARD : HIT_MARK_HIT, (guard ? 0.8f : 0.5f) * scale, guard ? 0.005f : 0.01f,
+                                    0.02f, guard ? 1.3f : 1.0f, 32, y - 10.0f);
+                HitPointMark[hitCnt].Set(at);
+                hitCnt = hitCnt == 15 ? 0 : hitCnt + 1;
+                return true;
+            }
+            case Burst::Impact: {
+                // Osmond's bullet's hit; with none of the sixteen free, the one nearest its end.
+                if (std::ranges::none_of(OzumondShotEffect.timer, [](s32 timer) { return timer < 0; })) {
+                    *std::ranges::min_element(OzumondShotEffect.timer) = -1;
+                }
+                OzumondShotEffect.Set(at);
+                return true;
+            }
+        }
+        return false;
     }
 
     bool PlaySound(int effect, int volume) override {

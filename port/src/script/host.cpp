@@ -388,6 +388,8 @@ struct Host::Impl {
         double                                       hook_spent_ms = 0.0;   // its hook handlers' time this tick (Limits::hook_tick_ms)
         bool                                         hook_skipping = false; // their time this tick is spent: the rest skipped until the next
         std::unordered_map<std::string, int>         scripts;               // its attached scripts' tables, by path: each run once, however many documents attach it
+        std::uint64_t                                counted_tick = 0;      // the tick counted holds calls of (CountThisTick)
+        std::unordered_map<std::string, int>         counted;               // its calls this tick, of the kinds a call counts, by kind
         // By event, each routing key ("<payload field>\n<thing's ID>") to the instances it reaches: one lookup a post.
         std::array<std::unordered_map<std::string, std::vector<std::size_t>>, static_cast<std::size_t>(Event::Count)> routes;
     };
@@ -1909,6 +1911,19 @@ struct Host::Impl {
 std::string_view CallingPack(lua_State *thread) {
     const Host::Impl::Pack *pack = Host::Impl::Of(thread).running.pack;
     return pack != nullptr ? std::string_view(pack->id) : std::string_view();
+}
+
+int CountThisTick(lua_State *thread, std::string_view kind) {
+    Host::Impl       &impl = Host::Impl::Of(thread);
+    Host::Impl::Pack *pack = impl.running.pack;
+    if (pack == nullptr) {
+        return 0;
+    }
+    if (pack->counted_tick != impl.ticks) {
+        pack->counted_tick = impl.ticks;
+        pack->counted.clear();
+    }
+    return ++pack->counted[std::string(kind)];
 }
 
 std::span<const Call> RuntimeCalls() {
