@@ -750,7 +750,8 @@ class World:
         elif kind == "enemy" and isinstance(document.get("id"), str):
             self.monsters.add(document["id"])
         elif kind == "tag" and isinstance(document.get("id"), str) and isinstance(document.get("of"), str):
-            self.tags.setdefault(document["id"], document["of"])
+            # species and monster are one kind (tags::OfFrom); held as monster.
+            self.tags.setdefault(document["id"], "monster" if document["of"] == "species" else document["of"])
         elif kind == "quest" and isinstance(document.get("id"), str):
             self.quests[document["id"]] = document
         elif kind == "lang":
@@ -953,6 +954,7 @@ def cross_checks(path, kind, document, world):
                 item(stats[field], f"$.stats.{field}")
     elif kind == "tag":
         ident, of = document.get("id"), document.get("of")
+        of = "monster" if of == "species" else of
         if isinstance(ident, str) and isinstance(of, str) and world.tags.get(ident, of) != of:
             errors.append(("$.of", f"{ident} groups {world.tags[ident]}s in another file of it; every file of a tag must say the same"))
         # A pack adds to the game's trait tags, which its rules ask, but gives no other vanilla: tag and replaces none (tags::Read).

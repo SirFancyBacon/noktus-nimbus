@@ -62,13 +62,13 @@ Of OfFrom(const Json &value) {
     if (value == "item") {
         return Of::Item;
     }
-    if (value == "monster") {
+    if (value == "species" || value == "monster") { // species, as script attachments name them; monster, as tags did first
         return Of::Monster;
     }
     if (value == "fish") {
         return Of::Fish;
     }
-    throw std::runtime_error(std::format("of must be item, monster or fish, not {}", value.dump()));
+    throw std::runtime_error(std::format("of must be item, species (or monster) or fish, not {}", value.dump()));
 }
 
 // Whether a loaded item or species of the kind has the ID.

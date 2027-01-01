@@ -22,9 +22,10 @@
       "patternErrorMessage": "Should be the tag's ID: namespace:name, with / between a name's parts."
     },
     "of": {
-      "description": "What it groups; every pack's file of the tag must say the same.",
+      "description": "What it groups: items, monster species (\"species\", or \"monster\", the same) or fish species; every pack's file of the tag must say the same.",
       "enum": [
         "item",
+        "species",
         "monster",
         "fish"
       ]

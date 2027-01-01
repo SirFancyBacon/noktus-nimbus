@@ -77,7 +77,8 @@ constexpr std::array<std::string_view, 6> kOfWords = {"item", "species", "dungeo
 using dialog::kMostVillager;
 
 Of OfFrom(const Json &value) {
-    const std::string word = value.is_string() ? value.get<std::string>() : std::string();
+    const std::string given = value.is_string() ? value.get<std::string>() : std::string();
+    const std::string word = given == "monster" ? "species" : given; // monster, as tags name them too
     const auto        at = std::ranges::find(kOfWords, word);
     if (at == kOfWords.end()) {
         throw std::runtime_error(std::format("of {} is none of item, species, dungeon, town, fish, villager", value.dump()));

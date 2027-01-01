@@ -127,7 +127,7 @@ instead of listing IDs: `#namespace:name`. A tag is a document of its own, `game
 
 - **Every pack's file of a tag is merged**, the data's and then each pack's from the lowest priority up, its members in the
   order given, each once. `"replace": true` throws away what earlier packs gave it, said as a conflict. Every file of a tag
-  must say the same `of`: `item`, `monster` or `fish`.
+  must say the same `of`: `item`, `species` (or `monster`, the same, as packs made before 2027-01-01 say) or `fish`.
 - **Members:** IDs, and other tags (`#...`), whose members take their place. An ID nothing loaded has is said and left out;
   one under `optional` is left out without a word, so a pack can name another pack's things without depending on it. A tag
   that includes itself, through others or not, is said and the include left out.

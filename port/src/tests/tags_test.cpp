@@ -205,6 +205,16 @@ TEST_F(Tags, ACopysHandleAnswersAsItsItemInTheRules) {
     item::ClearCopies();
 }
 
+// A tag of monster species says "species", as a script attachment does, or "monster", as tags did first: one kind, so files of one
+// tag may say either.
+TEST_F(Tags, SpeciesAndMonsterAreOneKind) {
+    Write("a", "tags/test.bats.json", Tag("test:bats", "species", {"vanilla:cave_bat"}));
+    Write("b", "tags/test.bats.json", Tag("test:bats", "monster", {"vanilla:cave_bat", "vanilla:dasher"}));
+    Load({"a", "b"});
+    EXPECT_EQ(MembersOf("test:bats", tags::Of::Monster), (Ids{"vanilla:cave_bat", "vanilla:dasher"}));
+    EXPECT_TRUE(mod_report::Entries().empty());
+}
+
 TEST_F(Tags, AWrongDocumentIsRefused) {
     Write("a", "tags/test.misnamed.json", Tag("test:food", "item", {"test:bread"}));
     Write("a", "tags/test.kinds.json", Tag("test:kinds", "weapon", {"test:bread"}));

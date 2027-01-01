@@ -273,7 +273,7 @@ CASES = [
      setin(["overrides", "e01a_a.sq", "file"], "music/tone.mp3"), "Should end in .wav, .flac or .ogg"),
     ("music-loop", "music", "port:src/tests/packs_v1/forms/gameplay/audio/music.json", "music.json",
      setin(["overrides", "e01a_a.sq", "loop"], "yes"), "is not of type 'boolean'"),
-    ("tag-of", "tag", f"{EX}/gameplay/tags/chronicle.snacks.json", "chronicle.snacks.json", setin(["of"], "weapon"), "is not one of ['item', 'monster', 'fish']"),
+    ("tag-of", "tag", f"{EX}/gameplay/tags/chronicle.snacks.json", "chronicle.snacks.json", setin(["of"], "weapon"), "is not one of ['item', 'species', 'monster', 'fish']"),
     ("tag-value", "tag", f"{EX}/gameplay/tags/chronicle.snacks.json", "chronicle.snacks.json", setin(["values", 0], "bread"), "does not match"),
     ("tag-unknown", "tag", f"{EX}/gameplay/tags/chronicle.snacks.json", "chronicle.snacks.json", setin(["values", 2], "#vanilla:trait/fishy"),
      "no tag of items is called #vanilla:trait/fishy", True),

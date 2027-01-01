@@ -236,6 +236,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Changed
 
+- Mods: a tag's or a script attachment's `of` takes `species` and `monster` alike, one kind; the docs and the current examples say
+  `species`.
 - Mods: a pack whose ID is `vanilla` or `game`, the game's own namespaces, isn't loaded; the launcher and the log say why.
 - High Detail Meshes: Wise Owl Forest's repainted bark and its surface maps are held compressed on the GPU as the pack's models'
   pictures are, about 36 MB less video memory, drawn the same.

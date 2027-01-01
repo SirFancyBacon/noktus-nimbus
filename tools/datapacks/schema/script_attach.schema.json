@@ -20,10 +20,11 @@
       "description": "The attachment's ID, in the pack's namespace."
     },
     "of": {
-      "description": "The kind of things: their handlers are the kind's (docs/SCRIPTING.md).",
+      "description": "The kind of things: their handlers are the kind's (docs/SCRIPTING.md). Monster species are \"species\" (or \"monster\", the same, as tags may name them).",
       "enum": [
         "item",
         "species",
+        "monster",
         "dungeon",
         "town",
         "fish",
@@ -87,6 +88,7 @@
             "enum": [
               "item",
               "species",
+              "monster",
               "fish"
             ]
           }

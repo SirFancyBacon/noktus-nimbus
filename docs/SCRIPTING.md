@@ -481,7 +481,7 @@ return Bread
 }
 ```
 
-- `of`: `item`, `species`, `dungeon`, `town` (the five with villagers, whose events name them), `villager` or `fish`; `things`:
+- `of`: `item`, `species` (or `monster`, the same), `dungeon`, `town` (the five with villagers, whose events name them), `villager` or `fish`; `things`:
   their IDs, or tags of items, species and fish. A villager has no ID yet: they're their town's ID, `/` and the dialog framework's
   number for them in that town, from 0 to 15 (`vanilla:norune/3`; docs/DIALOG_FRAMEWORK.md). A thing nothing loaded has, or tags
   that name nothing, refuse the document.

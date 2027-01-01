@@ -504,6 +504,11 @@ TEST(ScriptAttachDocuments, ReadFromThePacksAndAttachedAsTheGameStarts) {
           R"({"schema_version": 2, "kind": "script_attach", "id": "pack:word", "of": "villager", "things": ["vanilla:norune/macho"], "script": "scripts/villager.luau"})");
     write("gameplay/scripts/pack.norune.json",
           R"({"schema_version": 2, "kind": "script_attach", "id": "pack:norune", "of": "town", "things": ["norune"], "script": "scripts/town.luau"})");
+    // Monster species as tags name them too: "monster" is "species", and a tag of either kind serves.
+    write("scripts/bat.luau", "local Bat = {} function Bat:on_spawned(e) end return Bat");
+    write("gameplay/tags/pack.bats.json", R"({"schema_version": 2, "kind": "tag", "id": "pack:bats", "of": "species", "values": ["vanilla:cave_bat"]})");
+    write("gameplay/scripts/pack.bats.json",
+          R"({"schema_version": 2, "kind": "script_attach", "id": "pack:bats", "of": "monster", "things": ["#pack:bats"], "script": "scripts/bat.luau"})");
     std::ofstream(dir / "datapacks/datapacks.json") << R"({"schema_version": 1, "load_order": ["pack"]})";
     fs::create_directories(dir / "data");
     platform::datapacks::Load(dir / "data", {});
@@ -526,6 +531,12 @@ TEST(ScriptAttachDocuments, ReadFromThePacksAndAttachedAsTheGameStarts) {
     EXPECT_EQ(reported("vanilla:norune/16 is no villager"), 1);
     EXPECT_EQ(reported("vanilla:norune is no villager"), 1);
     EXPECT_EQ(reported("vanilla:norune/macho is no villager"), 1);
+    EXPECT_EQ(reported("pack:bats"), 0) << "of monster, things a tag of species";
+    const std::vector<script::Attachment> attachments = script::ReadAttachments();
+    const auto bats = std::ranges::find(attachments, std::string("pack:bats"), &script::Attachment::id);
+    ASSERT_NE(bats, attachments.end());
+    EXPECT_EQ(bats->of, script::Of::Species);
+    EXPECT_EQ(bats->things, std::vector<std::string>{"vanilla:cave_bat"});
     ASSERT_TRUE(script::Listens(Event::ItemUsed));
 
     item::ItemUseHook().RunAfter({.item = game::ITEM_CHEESE, .source = item::UseSource::Menu, .action = item::UseAction::Use, .character = 0, .weapon = -1});
