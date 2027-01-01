@@ -151,7 +151,9 @@ std::vector<Listed> ReadConfig(const std::filesystem::path &directory, const std
 
 // A pack's copies.json ({"schema_version": 1, "kind": "copies", "copies": {"file": ["other path", ...]}}): each of its files that also
 // stands at other paths, the same picture's copies in other areas' folders, say, so a pack holds it once. Each other path is found as the
-// file itself, unless the pack holds a file there of its own. What it can't use is said and skipped.
+// file itself, unless the pack holds a file there of its own. What it can't use is said and skipped. A picture's other form goes with it:
+// where the pack holds a listed PNG's KTX2 (its pictures compressed for the GPU) or a listed KTX2's PNG, each copy has that too, as the
+// game looks for a picture in either form.
 void AddCopies(Pack &pack, const std::filesystem::path &folder) {
     const auto found = pack.files.find("copies.json");
     if (found == pack.files.end()) {
@@ -173,6 +175,17 @@ void AddCopies(Pack &pack, const std::filesystem::path &folder) {
         Diagnostic(path, "expected schema_version 1, kind \"copies\" and a copies object; its copies skipped");
         return;
     }
+    // A picture's other form: the same path as .ktx2 for a .png, or the other way round; empty for any other file.
+    const auto twin = [](std::string_view path) {
+        std::string folded = vfs::FoldKey(path);
+        const std::size_t cut = folded.ends_with(".png") ? 4 : folded.ends_with(".ktx2") ? 5 : 0;
+        if (cut == 0) {
+            return std::string{};
+        }
+        const bool png = cut == 4;
+        return std::string(path.substr(0, path.size() - cut)) + (png ? ".ktx2" : ".png");
+    };
+    std::vector<std::pair<std::string, std::size_t>> twins; // after the listed copies, so one listed itself wins
     for (const auto &[file, others] : copies->items()) {
         const auto source = pack.files.find(vfs::FoldKey(file));
         if (!vfs::SafeRelative(file) || source == pack.files.end() || pack.copies.contains(vfs::FoldKey(file)) || !others.is_array()) {
@@ -180,6 +193,8 @@ void AddCopies(Pack &pack, const std::filesystem::path &folder) {
             continue;
         }
         const std::size_t index = source->second;
+        const std::string twin_file = twin(file);
+        const auto        twin_source = twin_file.empty() ? pack.files.end() : pack.files.find(vfs::FoldKey(twin_file));
         for (const nlohmann::json &other : others) {
             if (!other.is_string() || !vfs::SafeRelative(other.get_ref<const std::string &>())) {
                 Diagnostic(path, std::format("{}: a copy that isn't a safe relative path; skipped", file));
@@ -193,7 +208,17 @@ void AddCopies(Pack &pack, const std::filesystem::path &folder) {
             }
             if (pack.files.try_emplace(folded, index).second) {
                 pack.copies.emplace(std::move(folded), spelled);
+                // Not where the pack's own file stands: its picture, in neither form, is the copy's.
+                if (twin_source != pack.files.end()) {
+                    twins.emplace_back(twin(spelled), twin_source->second);
+                }
             }
+        }
+    }
+    for (auto &[spelled, index] : twins) {
+        std::string folded = vfs::FoldKey(spelled);
+        if (!pack.copies.contains(folded) && pack.files.try_emplace(folded, index).second) {
+            pack.copies.emplace(std::move(folded), std::move(spelled));
         }
     }
 }

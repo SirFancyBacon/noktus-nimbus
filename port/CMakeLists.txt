@@ -258,12 +258,12 @@ install(DIRECTORY glyphs/ DESTINATION ${CMAKE_INSTALL_BINDIR}/glyphs)
 # for its own switch, and High Detail Meshes; Enhanced fishing is off). The packages carry assets/ already. Cleared
 # first, as tools/release.sh packages the folder: a pack since renamed or dropped isn't left in it.
 #
-# Each pack's model pictures are compressed for the GPU as it's built (noktus-convert compress-pack, docs/MODEL_FRAMEWORK.md "Pictures
-# compressed for the GPU"): a copy of the pack under the build folder, its KTX2s beside its PNGs, made again only when the pack's files or
+# Each pack's model and texture pictures are compressed for the GPU as it's built (noktus-convert compress-pack, docs/MODEL_FRAMEWORK.md
+# "Compressed pictures: the format"): a copy of the pack under the build folder, its KTX2s beside its PNGs, made again only when the pack's files or
 # the converter change, which is what's copied and installed. Cross-compiling, where the converter can't run here, the packs ship as they
 # are (drawn from their PNGs).
 set(DC_SHIPPED_PACKS enhanced_fishing qol improved_weapon_ui high_detail_meshes)
-option(DC_COMPRESS_PACKS "Compress the shipped packs' model pictures for the GPU as they're built" ON)
+option(DC_COMPRESS_PACKS "Compress the shipped packs' model and texture pictures for the GPU as they're built" ON)
 if(CMAKE_CROSSCOMPILING OR NOT DC_COMPRESS_PACKS)
     set(dc_pack_source_root ${CMAKE_CURRENT_SOURCE_DIR}/datapacks)
     set(dc_pack_stamps)

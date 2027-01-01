@@ -43,7 +43,9 @@ Options, Quality, **Surface Detail** turns it on or off (`video.surface_detail`,
 ## Packs
 
 A pack's picture at a map's first level's path, as a PNG or an RGBA KTX2 (`<picture>_n.png`, `<picture>_o.png`), replaces that map,
-at any size: its levels are made as it loads. A normal map's blue isn't read: red is +u, green +v (down the picture), 128 flat.
+at any size: its levels are made as it loads. A normal map's blue isn't read: red is +u, green +v (down the picture), 128 flat. A map
+compressed for the GPU (docs/MODEL_FRAMEWORK.md, "Compressed pictures: the format") is held as it is, its levels its own: a normal map
+BC5 with its green as here, down the picture (not turned over as a glTF's is), occlusion BC7; the packs the game ships come so.
 
 The maps follow the picture names the data gives, not a pack's pictures: a pack that repaints a world texture keeps the maps baked from
 the game's art, so a repaint with different relief wants its own maps beside it. Where the sets of a picture share one bake, its maps lie

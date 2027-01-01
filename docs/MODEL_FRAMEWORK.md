@@ -706,7 +706,8 @@ fields. **To verify** when the second kind is built: whether it joins that engin
 ### Compressed pictures: the format
 
 For tool makers: a tool such as MoonMod compresses a mod's pictures to this (the game's downloads don't carry the converter,
-2027-01-01); the packs the game ships are compressed as it's built (port/CMakeLists.txt). A pack that brings models of its own should ship their pictures compressed for the GPU: a picture held as a PNG takes
+2027-01-01); the packs the game ships are compressed as it's built (port/CMakeLists.txt). A pack that brings models or textures of
+its own should ship their pictures compressed for the GPU: a picture held as a PNG takes
 four bytes a texel there, a 4096 picture with its levels about 85 MB, and compressed a quarter of that, drawn near enough the same. A
 pack without them works, at four times the memory, which on a 6 GB card (the GTX 1060 the game is held to) a pack of many large
 sheets spends fast.
@@ -720,6 +721,13 @@ sheets spends fast.
   different ways anywhere in the pack (a base colour in one file, a normal map in another) stays a PNG, and a KTX2 of it written
   before must be deleted. Pictures within a `.glb`, a `data:` URI or a `bufferView`, and files outside the pack's folder, are left
   as they are.
+- **Textures at the game's paths** too (docs/PC.md, "Game data"): each PNG the pack holds where export-png writes a texture's level,
+  `textures/.../<name>_img-<hex>_<n>.png` (`<n>` the file's number in its document, not a level), and its surface maps there,
+  `..._<n>_n.png` and `..._<n>_o.png` (docs/SURFACE_DETAIL.md, "Packs"), known by that name. The picture is compressed as a base
+  colour, the normal map as a normal map but with its **green as it is** (these maps' green already points down the picture, as the
+  game reads BC5), the occlusion map as occlusion. At the file a texture's document names as its first level, the KTX2 carries every
+  level, and the pack's files at the texture's other levels are passed over; at another level's file it's unpacked as that level.
+  A picture `copies.json` lists stands at each copy in both forms.
 - **Where.** Beside the picture, the same name with a lower-case `.ktx2` in place of its extension (`Wood.PNG`, `Wood.ktx2`); the glTF
   still names the PNG. The game uses a `.ktx2` of that name whenever there is one, good or not, so a tool writes it again (or deletes
   it) whenever the PNG changes. The PNG may stay in the pack for editing. A picture with no PNG beside it is left as it is:
@@ -746,7 +754,10 @@ sheets spends fast.
 - **Alpha.** The game sorts a material's draws (cut out or blended) by its whole picture's alphas. Where the PNG's alphas are only 0
   and 255, the blocks must give exactly 0 and 255 too: BC7 modes whose alpha shares the colour's indices leave an edge's texels in
   between. `compress-pack` encodes each block holding a 0 and no alpha between in BC7 mode 5, whose alpha has endpoints and indices of
-  its own.
+  its own. Where a block's alphas are all 255, every texel must read 255: BC7 mode 6 holds alpha as two 7-bit endpoints with a low
+  bit each, shared with the colour, and a low bit of 0 reads 254, which the game takes for a see-through picture (drawn blended,
+  casting no shadow). `compress-pack` sets such a block's alpha endpoints to 127 and both low bits to 1, the colour those bits end
+  moving a level at most.
 - **The smaller levels,** made from the whole picture as the game makes its own, so the picture looks as the PNG does at every
   distance. Each texel of a level is the two by two texels above it: level `n + 1`'s texel `(x, y)` takes `(2x, 2y)`, `(2x + 1, 2y)`,
   `(2x, 2y + 1)`, `(2x + 1, 2y + 1)` of level `n`, each coordinate held to the level's last texel (so an odd side's last row or column
@@ -758,7 +769,9 @@ sheets spends fast.
   - normal maps: the mean of the four as vectors (`v = value / 127.5 - 1`), made unit length again, alpha 255; then green turned over
     as above.
 - **When one can't be read,** the game draws its own model in place of the pack's, and its log says which of the glTF's images
-  (`its picture 3 can't be read: ...`, counted from 0) and why (above, "Checks").
+  (`its picture 3 can't be read: ...`, counted from 0) and why (above, "Checks"). A texture's picture that can't be read, or isn't
+  BC7 (a colour picture) or of a size the game takes, gives way to the game's own, said once in the log
+  (`datapacks: <file>: ...; not used`).
 
 ---
 

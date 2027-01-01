@@ -105,7 +105,7 @@ The launcher's two exports are also the converter's commands, `noktus-convert ex
 folder>` and `noktus-convert export-model` with the same two folders. The converter isn't in the downloads (2027-01-01): it's
 built with the game from the source (docs/BUILDING.md).
 
-**A pack with models of its own should compress their pictures for the GPU:** a quarter of the memory, drawn near enough the
+**A pack with models or textures of its own should compress their pictures for the GPU:** a quarter of the memory, drawn near enough the
 same. The packs the game ships come compressed, done as the game is built; a mod's own are its tool's to do: a tool (such as
 MoonMod) writes them to the format in docs/MODEL_FRAMEWORK.md, "Compressed pictures: the format"; from the
 source, `noktus-convert compress-pack <pack folder>` does.

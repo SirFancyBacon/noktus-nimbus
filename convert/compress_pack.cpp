@@ -129,6 +129,20 @@ void EachBlockRow(std::uint32_t rows, Encode &&encode) {
     }
 }
 
+// An opaque block bc7enc wrote in mode 6 made whole again: mode 6 keeps alpha as two 7-bit endpoints with a low bit each, shared with the
+// colour, and where bc7enc picks a low bit of 0 for the colour the alpha reads 254, which the renderer takes for a see-through picture (no
+// shadow, blended). Both alpha endpoints set to 127 and both low bits to 1 give 255 to every texel; the colour endpoints those low bits
+// end move by one level at most.
+void KeepOpaque(unsigned char *block) {
+    if ((block[0] & 0x7F) != 0x40) {
+        return; // not mode 6 (bits 0 to 5 clear, bit 6 set): mode 1 has no alpha, always whole
+    }
+    const auto set = [&](unsigned bit) { block[bit / 8] = static_cast<unsigned char>(block[bit / 8] | (1u << (bit % 8))); };
+    for (unsigned bit = 49; bit <= 64; bit++) { // alpha's endpoints (49 to 62), then the two low bits (63, 64)
+        set(bit);
+    }
+}
+
 Bytes EncodeBc7(const Rgba8 &level, bool perceptual) {
     static std::once_flag ready;
     std::call_once(ready, [] { bc7enc_compress_block_init(); });
@@ -156,7 +170,10 @@ Bytes EncodeBc7(const Rgba8 &level, bool perceptual) {
                 clear = clear || texels[i * 4 + 3] == 0;
                 between = between || (texels[i * 4 + 3] != 0 && texels[i * 4 + 3] != 255);
             }
-            bc7enc_compress_block(&out[(std::size_t(by) * across + bx) * 16], texels, clear && !between ? &cutout : &params);
+            unsigned char *block = &out[(std::size_t(by) * across + bx) * 16];
+            if (!bc7enc_compress_block(block, texels, clear && !between ? &cutout : &params)) {
+                KeepOpaque(block); // false: every texel whole, compressed as an opaque block
+            }
         }
     });
     return out;
@@ -247,7 +264,8 @@ void ForgetCompressed(const std::filesystem::path &png, const std::string &name,
 std::vector<Rgba8> PictureLevels(const Rgba8 &picture, PictureKind kind) {
     std::vector<Rgba8> levels = {picture};
     while (levels.back().width > 1 || levels.back().height > 1) {
-        levels.push_back(kind == PictureKind::Colour ? HalveColour(levels.back()) : HalveMap(levels.back(), kind == PictureKind::Normal));
+        levels.push_back(kind == PictureKind::Colour ? HalveColour(levels.back())
+                                                     : HalveMap(levels.back(), kind == PictureKind::Normal || kind == PictureKind::NormalDown));
     }
     return levels;
 }
@@ -260,6 +278,9 @@ Bytes CompressLevel(const Rgba8 &level, PictureKind kind) {
         }
         return EncodeBc5(down);
     }
+    if (kind == PictureKind::NormalDown) {
+        return EncodeBc5(level); // a game texture's normal map, its green down the picture already (docs/SURFACE_DETAIL.md)
+    }
     return EncodeBc7(level, kind == PictureKind::Colour || kind == PictureKind::Glow);
 }
 
@@ -270,7 +291,41 @@ Bytes CompressPicture(const Rgba8 &picture, PictureKind kind) {
     for (const Rgba8 &level : levels) {
         blocks.push_back(CompressLevel(level, kind));
     }
-    return Ktx2BlockLevels(picture.width, picture.height, kind == PictureKind::Normal ? BlockFormat::Bc5 : BlockFormat::Bc7, blocks, kZstdLevel);
+    const bool normal = kind == PictureKind::Normal || kind == PictureKind::NormalDown;
+    return Ktx2BlockLevels(picture.width, picture.height, normal ? BlockFormat::Bc5 : BlockFormat::Bc7, blocks, kZstdLevel);
+}
+
+std::optional<PictureKind> GameTextureKind(std::string_view relative) {
+    const auto lower = [](std::string_view text) {
+        std::string out(text);
+        std::ranges::transform(out, out.begin(), [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; });
+        return out;
+    };
+    const std::string path = lower(relative);
+    if (!path.starts_with("textures/") || !path.ends_with(".png")) {
+        return std::nullopt;
+    }
+    std::string_view stem(path);
+    stem.remove_prefix(stem.rfind('/') + 1);
+    stem.remove_suffix(4);
+    PictureKind kind = PictureKind::Colour;
+    if (stem.ends_with("_n") || stem.ends_with("_o")) {
+        kind = stem.back() == 'n' ? PictureKind::NormalDown : PictureKind::Data;
+        stem.remove_suffix(2);
+    }
+    // <name>_img-<hex>_<n>: the picture's number after the document's name.
+    const std::size_t number = stem.rfind('_');
+    if (number == std::string_view::npos || number + 1 == stem.size() ||
+        !std::ranges::all_of(stem.substr(number + 1), [](char c) { return c >= '0' && c <= '9'; })) {
+        return std::nullopt;
+    }
+    const std::string_view document = stem.substr(0, number);
+    const std::size_t      img = document.rfind("_img-");
+    if (img == std::string_view::npos || img == 0 || img + 5 == document.size() ||
+        !std::ranges::all_of(document.substr(img + 5), [](char c) { return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'); })) {
+        return std::nullopt;
+    }
+    return kind;
 }
 
 CompressSummary CompressPack(const std::filesystem::path &pack, const Report &report) {
@@ -282,6 +337,11 @@ CompressSummary CompressPack(const std::filesystem::path &pack, const Report &re
             continue;
         }
         const std::filesystem::path &file = entry.path();
+        // A picture at a game texture's path: what its name says it is.
+        if (const std::optional<PictureKind> kind = GameTextureKind(file.lexically_relative(pack).generic_string())) {
+            uses[file.lexically_normal()].push_back(*kind);
+            continue;
+        }
         if (file.extension() == ".glb") {
             report.say(std::format("{}: a .glb's pictures are within it and stay as they are; export it as .gltf with its pictures beside it to compress them",
                                    file.lexically_relative(pack).generic_string()));
@@ -386,7 +446,7 @@ CompressSummary CompressPack(const std::filesystem::path &pack, const Report &re
         if (!stream) {
             Fail("couldn't write {}", out.generic_string());
         }
-        const char *what = kinds.front() == PictureKind::Normal ? "BC5 normal map"
+        const char *what = kinds.front() == PictureKind::Normal || kinds.front() == PictureKind::NormalDown ? "BC5 normal map"
                            : kinds.front() == PictureKind::Data ? "BC7 occlusion, roughness and metal"
                            : kinds.front() == PictureKind::Glow ? "BC7 light of its own"
                                                                 : "BC7 colour";

@@ -385,7 +385,7 @@ void MakeGroundPeriodic(std::string_view name, PortDecodedTexture &texture) {
     if ((name != "d02b05" && name != "d02b06" && name != "e04b01") ||
         (texture.format != render::TextureFormat::Index8 && texture.format != render::TextureFormat::Rgba8) ||
         texture.width < 64 || texture.height < 64 ||
-        texture.levels.empty()) {
+        (texture.levels.empty() && !texture.blocks)) {
         return;
     }
     // Blended at the game's texels.

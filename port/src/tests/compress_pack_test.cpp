@@ -10,11 +10,16 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <map>
 #include <string>
 #include <vector>
 
 #include "compress_pack.hpp"
+#include "data_fixture.hpp"
 #include "ktx2.hpp"
+#include "png.hpp"
 
 namespace dc::test {
 
@@ -153,6 +158,101 @@ TEST(CompressPack, ACutoutsAlphaStaysClearAndWhole) {
         }
     }
     EXPECT_EQ(wrong, 0);
+}
+
+// An opaque picture stays opaque to the texel, every level: the renderer classes a draw by its picture's alpha, and one a level short of
+// whole would be drawn as see-through (without its shadow).
+TEST(CompressPack, AnOpaquePicturesAlphaStaysWhole) {
+    Rgba8 picture = Picture(256, 256);
+    for (std::uint32_t y = 0; y < 256; y++) {
+        for (std::uint32_t x = 0; x < 256; x++) {
+            unsigned char *texel = At(picture, x, y);
+            texel[0] = static_cast<unsigned char>(128 + 100 * std::sin(x / 9.0) * std::cos(y / 13.0));
+            texel[1] = static_cast<unsigned char>(x), texel[2] = static_cast<unsigned char>(((x / 4 + y / 4) % 2) * 180 + 40), texel[3] = 255;
+        }
+    }
+    const noktus::convert::Bytes           file = noktus::convert::CompressPicture(picture, PictureKind::Colour);
+    std::uint32_t                          width = 0;
+    std::uint32_t                          height = 0;
+    std::uint32_t                          format = 0;
+    std::vector<std::vector<std::uint8_t>> levels;
+    ASSERT_TRUE(dcdata::ktx2::DecodeBlockLevels(file, width, height, format, levels));
+    int short_of_whole = 0;
+    for (std::size_t level = 0; level < levels.size(); level++) {
+        for (std::size_t block = 0; block + 16 <= levels[level].size(); block += 16) {
+            std::uint8_t texels[64] = {};
+            bcdec_bc7(levels[level].data() + block, texels, 16);
+            for (int i = 0; i < 16; i++) {
+                short_of_whole += texels[i * 4 + 3] != 255 ? 1 : 0;
+            }
+        }
+    }
+    EXPECT_EQ(short_of_whole, 0);
+}
+
+// A picture at a game texture's path is known by its name, as export-png names them: the colour, its normal map (`_n`) and its occlusion
+// (`_o`); nothing else in a pack's textures, nor a lower level of a map.
+TEST(CompressPack, AGameTexturesPicturesAreKnownByTheirNames) {
+    using noktus::convert::GameTextureKind;
+    EXPECT_EQ(GameTextureKind("textures/dun/mpd_pack/d02m01_img-efb6252437819f79_5.png"), PictureKind::Colour);
+    EXPECT_EQ(GameTextureKind("Textures/Dun/MPD_pack/d02m01_img-EFB6252437819f79_5.PNG"), PictureKind::Colour) << "ignoring case";
+    EXPECT_EQ(GameTextureKind("textures/dun/mpd_pack/d02i01_img-b6c89b01041a4096_5_n.png"), PictureKind::NormalDown);
+    EXPECT_EQ(GameTextureKind("textures/dun/mpd_pack/d02i01_img-b6c89b01041a4096_5_o.png"), PictureKind::Data);
+    for (const char *other : {"textures/plates/dungeon_name.png", "textures/dun/mpd_pack/d02i01_img-b6c89b01041a4096_5_n1.png",
+                              "textures/dun/d02m01_img-efb6252437819f79.png", "textures/dun/d02m01_img-xyz_5.png",
+                              "textures/dun/d02m01_img-efb6252437819f79_5.ktx2", "props/bark/d02m01_img-efb6252437819f79_5.png",
+                              "textures/dun/_img-efb6252437819f79_5.png", "textures/dun/d02m01_img-_5.png", "textures/dun/d02m01_img-ab_.png"}) {
+        EXPECT_FALSE(GameTextureKind(other).has_value()) << other;
+    }
+}
+
+// A pack's pictures at a game texture's path are compressed by their names, beside them: the colour as BC7, the normal map as BC5 with
+// its green as it is (down the picture already, as the game's maps have it), the occlusion as BC7; a picture of the pack's at any other
+// path is left as it is.
+TEST(CompressPack, APacksGameTexturesAreCompressedByTheirNames) {
+    const std::filesystem::path pack = datafix::TempDir("compress_game_textures");
+    const std::filesystem::path folder = pack / "textures/dun/mpd_pack";
+    std::filesystem::create_directories(folder);
+    std::filesystem::create_directories(pack / "textures/plates");
+    const auto write = [](const std::filesystem::path &path, unsigned char r, unsigned char g, unsigned char b) {
+        std::vector<unsigned char> rgba;
+        for (int i = 0; i < 16 * 16; i++) {
+            rgba.insert(rgba.end(), {r, g, b, 255});
+        }
+        const noktus::convert::Bytes png = noktus::convert::Png(16, 16, rgba);
+        std::ofstream(path, std::ios::binary).write(reinterpret_cast<const char *>(png.data()), static_cast<std::streamsize>(png.size()));
+    };
+    write(folder / "d02m01_img-efb6252437819f79_5.png", 180, 120, 60);
+    write(folder / "d02m01_img-efb6252437819f79_5_n.png", 150, 90, 230);
+    write(folder / "d02m01_img-efb6252437819f79_5_o.png", 200, 200, 200);
+    write(pack / "textures/plates/dungeon_name.png", 10, 20, 30);
+    noktus::convert::Report               report;
+    const noktus::convert::CompressSummary summary = noktus::convert::CompressPack(pack, report);
+    EXPECT_EQ(summary.pictures, 3u);
+    EXPECT_FALSE(std::filesystem::exists(pack / "textures/plates/dungeon_name.ktx2"));
+    const std::map<std::string, std::uint32_t> formats = {{"d02m01_img-efb6252437819f79_5", dcdata::ktx2::kBc7Unorm},
+                                                          {"d02m01_img-efb6252437819f79_5_n", dcdata::ktx2::kBc5Unorm},
+                                                          {"d02m01_img-efb6252437819f79_5_o", dcdata::ktx2::kBc7Unorm}};
+    for (const auto &[stem, want] : formats) {
+        std::ifstream                          stream(folder / (stem + ".ktx2"), std::ios::binary);
+        const std::vector<std::uint8_t>        file((std::istreambuf_iterator<char>(stream)), std::istreambuf_iterator<char>());
+        std::uint32_t                          width = 0;
+        std::uint32_t                          height = 0;
+        std::uint32_t                          format = 0;
+        std::vector<std::vector<std::uint8_t>> levels;
+        std::string                            why;
+        ASSERT_TRUE(dcdata::ktx2::DecodeBlockLevels(file, width, height, format, levels, &why)) << stem << ": " << why;
+        EXPECT_EQ(format, want) << stem;
+        EXPECT_EQ(levels.size(), 5u) << stem; // 16 down to 1
+        if (format == dcdata::ktx2::kBc5Unorm) {
+            std::uint8_t pairs[32] = {};
+            bcdec_bc5(levels[0].data(), pairs, 8);
+            EXPECT_NEAR(pairs[0], 150, 2);
+            EXPECT_NEAR(pairs[1], 90, 2) << "green as it was";
+        }
+    }
+    std::error_code ignored;
+    std::filesystem::remove_all(pack, ignored);
 }
 
 } // namespace dc::test

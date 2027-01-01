@@ -12,6 +12,9 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 - Mods: docs/MODEL_FRAMEWORK.md, "Compressed pictures: the format", says exactly what a tool writes to give a pack's models
   BC7 and BC5 pictures, a quarter of the memory; a pack's picture the game can't read as one says why in the log.
+- Mods: a pack's textures at the game's paths and their surface maps may be compressed for the GPU as its models' pictures are
+  (BC7, normal maps BC5), a quarter of the memory; a picture `copies.json` lists is found at its copies compressed too.
+  docs/MODEL_FRAMEWORK.md, "Compressed pictures: the format".
 - Mods: docs/MODDING.md, "Commands", lists the game's exports for mod and tool makers (its tables, monsters' spheres, text, script
   API and hooks) and how to run them on Windows, Linux and the Flatpak.
 - Mods: docs/MOONFACTORY.md says what stands here for each of Jeffie's MoonFactory operations: this game's call of the name or
@@ -233,6 +236,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Changed
 
+- High Detail Meshes: Wise Owl Forest's repainted bark and its surface maps are held compressed on the GPU as the pack's models'
+  pictures are, about 36 MB less video memory, drawn the same.
 - The bosses' names, as each fight begins, are lettered sharp at any screen size in the bosses' name font (Cinzel's weight 500), in
   place of the disc's pictures, in every language, over a soft shadow that fades out from the letters, its strength still Boss
   Name Shadow's.
@@ -246,6 +251,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Fixed
 
+- Mods: a picture compressed by `noktus-convert compress-pack` that was opaque no longer comes out a level short of whole in many of
+  its texels, which made a texture drawn from it see-through and cast no shadow.
 - Mods: when a weapon wears out and the starting weapon takes its place, `game.weapon.broken` is now heard before
   `game.weapon.equipped`, not after.
 - Houses in Norune, Matataki and Muska (and their sub maps) no longer keep the game's painted shade over their walls and at their foot,

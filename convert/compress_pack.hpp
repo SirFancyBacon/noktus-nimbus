@@ -6,10 +6,14 @@
 // y, the shader working out z). Each picture's whole chain of levels is made from it as the game makes them today (colour weighted by alpha,
 // as Noktus's mips.comp; maps and glows plain means, normals made unit again, as the host's HalveMap), then written as `<picture>.ktx2`
 // beside the picture the glTF names, which the game reads in its place. A normal map's KTX2 holds its green down the picture, as the game
-// draws normals, where glTF's points up it.
+// draws normals, where glTF's points up it. A picture standing at a game texture's path (a texture a pack repaints, or its surface maps,
+// docs/SURFACE_DETAIL.md) is compressed the same way, by its name: the colour as a colour, `_n` as a normal map already green down, `_o`
+// as occlusion.
 
 #include <cstddef>
 #include <filesystem>
+#include <optional>
+#include <string_view>
 #include <vector>
 
 #include "bytes.hpp"
@@ -24,6 +28,7 @@ enum class PictureKind : std::uint8_t {
     Glow,   /**< Light of its own (emissive): BC7, weighted for the eye, levels plain averages, as the game makes a glow map's. */
     Data,   /**< Occlusion, roughness and metal: BC7, every channel weighted alike, levels plain averages. */
     Normal, /**< A normal map: BC5, green turned down the picture, levels made unit again. */
+    NormalDown, /**< A game texture's normal map (`_n`), its green already down the picture: BC5 as it is, levels made unit again. */
 };
 
 /** A picture's levels, RGBA8, from `picture` (level 0) down to one texel, as the game makes them for its kind. */
@@ -41,7 +46,16 @@ struct CompressSummary {
     std::size_t kept = 0;     /**< Pictures left as they are: used two ways, held only as a KTX2, or unreadable (the report says which). */
 };
 
-/** Compresses the pictures of every glTF under `pack`, writing each one's KTX2 beside it. */
+/**
+ * Whether `relative` (a path in a pack, `/` between folders) stands at a game texture's picture, as export-png names them:
+ * `textures/.../<name>_img-<hex>_<n>.png`, or its surface maps with `_n` (normal) or `_o` (occlusion) after; the kind its name gives.
+ */
+std::optional<PictureKind> GameTextureKind(std::string_view relative);
+
+/**
+ * Compresses the pictures of every glTF under `pack`, and each picture at a game texture's path (GameTextureKind), writing each one's
+ * KTX2 beside it.
+ */
 CompressSummary CompressPack(const std::filesystem::path &pack, const Report &report);
 
 } // namespace noktus::convert

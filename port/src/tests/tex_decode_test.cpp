@@ -15,6 +15,7 @@
 #include <string>
 #include <string_view>
 
+#include "compress_pack.hpp"
 #include "data/data_read.hpp"
 #include "data_fixture.hpp"
 #include "dataread.hpp"
@@ -708,6 +709,98 @@ TEST_F(PackTextures, GameSizeBringsAPacksDetailDown) {
     EXPECT_EQ(decoded.levels[2], Filled(1, 1, {50, 50, 50, 255}));
 }
 
+namespace {
+
+// Each byte of `got` within `most` of `want`'s: a picture read back from BC7.
+bool Near(const std::vector<std::uint8_t> &got, const std::vector<std::uint8_t> &want, int most = 2) {
+    return got.size() == want.size() && std::ranges::equal(got, want, [&](std::uint8_t a, std::uint8_t b) { return std::abs(a - b) <= most; });
+}
+
+std::vector<std::uint8_t> Compressed(unsigned size, std::array<std::uint8_t, 4> colour, noktus::convert::PictureKind kind) {
+    return noktus::convert::CompressPicture({size, size, Filled(size, size, colour)}, kind);
+}
+
+} // namespace
+
+// A pack's picture compressed for the GPU (BC7) at a texture's first level is held as it is, every level its own, at the detail it gives;
+// painted on, it's unpacked at the game's size. Pack Textures at Game Size leaves out the levels above the game's size, still compressed.
+TEST_F(PackTextures, ACompressedPictureIsHeldAsItIs) {
+    Pack("hd", "textures/img/p_0.ktx2", Compressed(8, {200, 100, 50, 255}, noktus::convert::PictureKind::Colour));
+    Pack("hd", "textures/img/p_1.ktx2", dcdata::ktx2::Encode(4, 4, Filled(4, 4, {1, 2, 3, 4})));
+    Load(R"("hd")");
+    const PortDecodedTexture decoded = Decoded();
+    ASSERT_TRUE(decoded.blocks);
+    EXPECT_TRUE(decoded.levels.empty()) << "the pack's other levels passed over";
+    EXPECT_TRUE(decoded.from_pack);
+    EXPECT_EQ(decoded.width, 4U);
+    EXPECT_EQ(decoded.scale, 2U);
+    EXPECT_EQ(decoded.blocks->width, 8U);
+    EXPECT_EQ(decoded.blocks->levels.size(), 4U); // 8 down to 1
+
+    PortDecodedTexture painted = decoded;
+    PortFitToGameSize(painted);
+    EXPECT_FALSE(painted.blocks);
+    EXPECT_EQ(painted.scale, 1U);
+    ASSERT_EQ(painted.levels.size(), 3U);
+    EXPECT_TRUE(Near(painted.levels[0], Filled(4, 4, {200, 100, 50, 255})));
+    EXPECT_TRUE(Near(painted.levels[2], Filled(1, 1, {200, 100, 50, 255})));
+
+    platform::Config config = platform::ConfigGet();
+    const bool       before = config.pack_textures_game_size;
+    config.pack_textures_game_size = true;
+    ASSERT_TRUE(platform::ConfigChange(config, platform::Saving::Later));
+    const PortDecodedTexture fitted = Decoded();
+    config.pack_textures_game_size = before;
+    ASSERT_TRUE(platform::ConfigChange(config, platform::Saving::Later));
+    ASSERT_TRUE(fitted.blocks);
+    EXPECT_EQ(fitted.scale, 1U);
+    EXPECT_EQ(fitted.blocks->width, 4U);
+    EXPECT_EQ(fitted.blocks->levels.size(), 3U);
+    EXPECT_EQ(fitted.blocks->levels[0], decoded.blocks->levels[1]);
+}
+
+// A compressed picture at a lower level is unpacked as that level's picture; a BC5 one (a normal map's) is no texture's, and the game's own
+// stands in.
+TEST_F(PackTextures, ACompressedLowerLevelIsUnpackedAndBC5IsPassedOver) {
+    Pack("hd", "textures/img/p_2.ktx2", Compressed(1, {90, 60, 30, 255}, noktus::convert::PictureKind::Colour));
+    Load(R"("hd")");
+    PortDecodedTexture decoded = Decoded();
+    EXPECT_FALSE(decoded.blocks);
+    ASSERT_EQ(decoded.levels.size(), 3U);
+    EXPECT_EQ(decoded.levels[0], Filled(4, 4, kGame));
+    EXPECT_TRUE(Near(decoded.levels[2], Filled(1, 1, {90, 60, 30, 255})));
+
+    Pack("normal", "textures/img/p_0.ktx2", Compressed(4, {128, 128, 255, 255}, noktus::convert::PictureKind::Normal));
+    Load(R"("normal")");
+    decoded = Decoded();
+    EXPECT_FALSE(decoded.blocks);
+    ASSERT_EQ(decoded.levels.size(), 3U);
+    EXPECT_EQ(decoded.levels[0], Filled(4, 4, kGame));
+}
+
+// A compressed picture with too few levels to reach the game's size is unpacked and brought down as a picture is.
+TEST(Texture, FitToGameSizeUnpacksACompressedPictureWithOneLevel) {
+    std::uint32_t width = 0;
+    std::uint32_t height = 0;
+    std::uint32_t format = 0;
+    auto          blocks = std::make_shared<BlockPicture>();
+    const std::vector<std::uint8_t> file = Compressed(8, {40, 80, 120, 255}, noktus::convert::PictureKind::Colour);
+    ASSERT_TRUE(dcdata::ktx2::DecodeBlockLevels(file, width, height, format, blocks->levels));
+    blocks->width = width;
+    blocks->height = height;
+    blocks->levels.resize(1);
+    PortDecodedTexture texture;
+    texture.width = 2;
+    texture.height = 2;
+    texture.scale = 4;
+    texture.blocks = blocks;
+    PortFitToGameSize(texture);
+    EXPECT_FALSE(texture.blocks);
+    EXPECT_EQ(texture.scale, 1U);
+    ASSERT_EQ(texture.levels.size(), 1U);
+    EXPECT_TRUE(Near(texture.levels[0], Filled(2, 2, {40, 80, 120, 255})));
+}
+
 // Brought down from 8 times the detail in three halvings, each texel is the mean of the 64 pixels it covers, and every level is made again.
 TEST(Texture, FitToGameSizeFromEightTimesTheDetail) {
     PortDecodedTexture texture;
@@ -868,6 +961,45 @@ TEST(Texture, BakedDocumentPathMapMatchesRustDc1Plan) {
         }
     }
     EXPECT_EQ(mismatches, 0);
+}
+
+// A pack's picture held compressed is made RGBA the first time the game copies out of it (an animated texture, the icons' sheet), and the
+// copy carries its colour; it draws the same afterwards.
+TEST(TexDecode, ACompressedPictureIsUnpackedForTheGamesCopies) {
+    TexEnv env;
+    auto   blocks = std::make_shared<BlockPicture>();
+    std::uint32_t format = 0;
+    std::vector<std::uint8_t> red;
+    for (int i = 0; i < 64; i++) {
+        red.insert(red.end(), {200, 40, 40, 255});
+    }
+    const std::vector<std::uint8_t> red_file = noktus::convert::CompressPicture({8, 8, red}, noktus::convert::PictureKind::Colour);
+    ASSERT_TRUE(dcdata::ktx2::DecodeBlockLevels(red_file, blocks->width, blocks->height, format, blocks->levels));
+    PortDecodedTexture compressed;
+    compressed.width = 8;
+    compressed.height = 8;
+    compressed.blocks = blocks;
+    const unsigned source = PortCreateTexture(compressed, PortTextureOwner::Other, nullptr);
+    PortDecodedTexture plain;
+    plain.width = 8;
+    plain.height = 8;
+    plain.levels.push_back(std::vector<std::uint8_t>(8 * 8 * 4, 0));
+    plain.levels[0][3] = 255;
+    const unsigned target = PortCreateTexture(plain, PortTextureOwner::Other, nullptr);
+    ASSERT_NE(source, 0u);
+    ASSERT_NE(target, 0u);
+    EXPECT_TRUE(PortMoveImage(source, SCE_GS_PSMCT32, 0, 0, 8, 8, target, SCE_GS_PSMCT32, 0, 0));
+    const PortTextureRef copied = PortTextureFromTex0(SCE_GS_SET_TEX0(target, 1, 0, 3, 3, 0, 0, 0, 0, 0, 0, 0), 0);
+    const PortTextureRef unpacked = PortTextureFromTex0(SCE_GS_SET_TEX0(source, 1, 0, 3, 3, 0, 0, 0, 0, 0, 0, 0), 0);
+    ASSERT_TRUE(copied.valid && unpacked.valid);
+    env.gfx.Frame(kWhite, [&] {
+        env.Draw(copied, 0, 0, 100, 100, 0, 0, 8, 8);
+        env.Draw(unpacked, 100, 0, 100, 100, 0, 0, 8, 8);
+    });
+    EXPECT_TRUE(env.gfx.PixelNear(50, 50, 200, 40, 40, 3)) << "the copy holds the compressed picture's colour";
+    EXPECT_TRUE(env.gfx.PixelNear(150, 50, 200, 40, 40, 3)) << "and the picture draws as it did";
+    PortReleaseKey(source);
+    PortReleaseKey(target);
 }
 
 // The game copies item and weapon icons as index images (PSM T8), whatever the images are here; a

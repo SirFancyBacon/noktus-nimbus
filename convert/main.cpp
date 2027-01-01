@@ -41,7 +41,7 @@ int Usage() {
                "  pack  the data folder as one stored ZIP for the game, by default data.zip beside it\n"
                "  export-png  the textures as PNG, their documents naming those, with the models' glTF: the files to mod from\n"
                "  export-model  each model as a .glb of its own with its pictures, for Blender, and what the game knows of it beside it\n"
-               "  compress-pack  a pack's model pictures compressed for the GPU (BC7, normal maps BC5), each a KTX2 beside its PNG\n",
+               "  compress-pack  a pack's model and texture pictures compressed for the GPU (BC7, normal maps BC5), each a KTX2 beside its PNG\n",
                stderr);
     return 2;
 }
@@ -215,7 +215,7 @@ int main(int argc, char **argv) {
             Report     report;
             report.say = [](std::string_view line) { std::printf("%.*s\n", static_cast<int>(line.size()), line.data()); };
             const CompressSummary summary = CompressPack(Path(argv[2]), report);
-            std::printf("%zu pictures compressed, %zu left as they are, from %zu glTF files, in %.1f s\n", summary.pictures, summary.kept, summary.models,
+            std::printf("%zu pictures compressed, %zu left as they are, %zu glTF files read, in %.1f s\n", summary.pictures, summary.kept, summary.models,
                         std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count());
             return 0;
         }

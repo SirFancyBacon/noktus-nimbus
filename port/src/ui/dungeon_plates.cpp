@@ -110,7 +110,7 @@ bool Prepare(const char *name, render::PortDecodedTexture &texture) {
     int                         width = 0;
     int                         height = 0;
     std::vector<uint8_t>        plate;
-    if (path.empty() || texture.levels.empty() || texture.width < 0x200 || texture.height < 0x178 ||
+    if (path.empty() || (texture.levels.empty() && !texture.blocks) || texture.width < 0x200 || texture.height < 0x178 ||
         !platform::PngLoadRgba(path, width, height, plate)) {
         return false;
     }

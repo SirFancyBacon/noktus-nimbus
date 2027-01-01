@@ -200,7 +200,7 @@ std::vector<uint8_t> LocalizeResample(const uint8_t *rgba, int source_width, int
 }
 
 bool LocalizeTexture(const char *name, PortDecodedTexture &texture) {
-    if (name == nullptr || texture.width == 0 || texture.height == 0 || texture.levels.empty()) {
+    if (name == nullptr || texture.width == 0 || texture.height == 0 || (texture.levels.empty() && !texture.blocks)) {
         return false;
     }
     fs::path path = LocalizeTexturePath(name, texture.width, texture.height);

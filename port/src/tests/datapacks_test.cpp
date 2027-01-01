@@ -360,6 +360,29 @@ TEST_F(Datapacks, APacksCopiesFindOneFileAtOtherPaths) {
     EXPECT_TRUE(datapacks::Find("outside.png").empty());
 }
 
+// A listed picture's other form goes with its copies: the pack's KTX2 of a listed PNG (compressed for the GPU) is found at each copy's
+// path as KTX2 too, not where the pack's own file stands, and not over a copy listed itself.
+TEST_F(Datapacks, APicturesCopiesCarryItsOtherForm) {
+    Write("art", "textures/a/bark.png", "bark png");
+    Write("art", "textures/a/bark.ktx2", "bark ktx2");
+    Write("art", "textures/a/moss.ktx2", "moss ktx2");
+    Write("art", "textures/a/moss.png", "moss png");
+    Write("art", "textures/b/own.png", "own");
+    Write("art", "copies.json", R"({"schema_version": 1, "kind": "copies", "copies": {
+        "textures/a/bark.png": ["textures/b/bark.png", "textures/b/own.png", "textures/c/Bark.PNG"],
+        "textures/a/moss.png": ["textures/d/moss.png"],
+        "textures/a/moss.ktx2": ["textures/e/moss.ktx2"],
+        "textures/b/own.png": ["textures/d/moss.ktx2"]}})");
+    Config(R"({"schema_version": 1, "load_order": ["art"]})");
+    ASSERT_EQ(datapacks::Find("textures/b/bark.ktx2").size(), 1u);
+    EXPECT_EQ(Text(datapacks::Find("textures/b/bark.ktx2").front()), "bark ktx2");
+    EXPECT_EQ(Text(datapacks::Find("textures/b/bark.png").front()), "bark png");
+    EXPECT_EQ(Text(datapacks::Find("textures/c/bark.ktx2").front()), "bark ktx2") << "in the copy's spelling, ignoring case";
+    EXPECT_TRUE(datapacks::Find("textures/b/own.ktx2").empty()) << "the pack's own file there, in neither form a copy";
+    EXPECT_EQ(Text(datapacks::Find("textures/d/moss.ktx2").front()), "own") << "a copy listed itself wins over another's form";
+    EXPECT_EQ(Text(datapacks::Find("textures/e/moss.png").front()), "moss png") << "a listed KTX2's PNG goes with it too";
+}
+
 // A higher pack's file wins over a lower pack's copy at the same path, as over its file.
 TEST_F(Datapacks, AHigherPacksFileWinsOverALowerPacksCopy) {
     Write("low", "textures/a/bark.png", "low bark");

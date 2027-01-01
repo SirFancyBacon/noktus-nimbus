@@ -2162,17 +2162,22 @@ document's level `p_0.ktx2` beside `textures/img/p_img.json` is replaced by
 it takes. A pack's `copies.json` (`{"schema_version": 1, "kind": "copies", "copies": {"file": ["other path", ...]}}`)
 has one of its files also stand at other paths, the same picture's copies in other areas' folders say, so the pack holds it once
 (`datapacks::AddCopies`): a copy is found as the file itself unless the pack holds a file there of its own, and a higher pack's file
-there wins over it as over a file. A level is the same size as the game's, or for the first level 2, 4 or 8 times it along both
+there wins over it as over a file. A listed picture's other form goes with it: where the pack holds a listed PNG's KTX2 (or a
+listed KTX2's PNG), each copy has that too, as the game looks for a picture in either form. A level is the same size as the game's, or for the first level 2, 4 or 8 times it along both
 sides: the texture is then drawn at that detail, still addressed at the game's size, so the game's draws
 and copies take it as they are. The levels under a replaced one that the pack leaves out are made from
 it, each pixel the mean of the four above, at whatever detail the first gave. A picture of another size,
 or one that isn't a PNG or KTX2 the game reads, is reported once (`datapacks: <file>: ...; not used`):
 the game's own level is used in its place, or under a level a pack replaced, one made from that level.
+A pack's picture compressed for the GPU (BC7, every level: docs/MODEL_FRAMEWORK.md, "Compressed pictures: the format") at the first
+level's path is held as it is, a quarter of the memory, its levels its own (the pack's pictures at the lower levels' paths are then
+passed over); at a lower level's path it's unpacked as that level. The first time the game copies into or out of it (an animated
+texture, the item icons' sheet) it's unpacked and drawn as a picture from then on. The packs the game ships come compressed.
 Options, Display, Pack Textures (`video.pack_textures`) at Game Size brings a pack's higher detail down
 to the game's size as textures load, from the next area loaded, for less GPU memory: 8x takes 64 times
 a texture's memory. The log counts what packs have given as it doubles
 (`datapacks: N textures from packs so far, ...`). A few textures the game edits by their texels after
-loading are brought down to the game's size first: a language's translated picture, which wins over a
+loading are brought down to the game's size first, and a compressed one unpacked: a language's translated picture, which wins over a
 pack's, the area cards, the dungeon name plates and three dungeon grounds made to tile; the painted
 menu captions are measured on a copy and drawn at the pack's detail.
 

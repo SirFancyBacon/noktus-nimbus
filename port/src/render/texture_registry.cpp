@@ -186,6 +186,11 @@ struct Entry {
     std::array<float, 3>                       glow = {};
     std::unique_ptr<std::array<uint32_t, 256>> index_counts;
     std::string                                picture; // PortDecodedTexture::picture, as it was made
+    bool                                       compressed = false; // a pack's picture held as GPU blocks (PortDecodedTexture::blocks)
+    // A compressed picture's blocks, detail and maps, kept to unpack it when the game first copies into or out of it (Uncompress).
+    std::shared_ptr<const BlockPicture>    blocks;
+    unsigned                               scale = 1;
+    std::shared_ptr<const PortSurfaceMaps> surface_maps;
 };
 
 struct Registry {
@@ -388,6 +393,52 @@ struct Side {
     Entry             *palette = nullptr;
 };
 
+// A pack's compressed picture made again as RGBA, its levels unpacked, when the game first copies into or out of it (an animated texture,
+// the item icons' sheet): a copy between a compressed texture and the game's pictures can't be made on the GPU. Its maps and path go with
+// it; the draws find the new texture through the entry. False if it's no compressed picture or can't be made.
+bool Uncompress(Entry &entry) {
+    if (!entry.compressed || !entry.blocks || !RendererUp()) {
+        return false;
+    }
+    const BlockPicture &blocks = *entry.blocks;
+    gfx::TextureDesc    desc;
+    desc.width = blocks.width;
+    desc.height = blocks.height;
+    desc.format = gfx::TextureFormat::Rgba8;
+    desc.mip_levels = static_cast<uint32_t>(blocks.levels.size());
+    desc.has_alpha = entry.has_alpha;
+    desc.logical_width = entry.scale > 1 ? entry.width : 0;
+    desc.logical_height = entry.scale > 1 ? entry.height : 0;
+    const gfx::TextureHandle made = gfx::CreateTexture(desc);
+    if (made == gfx::kNullTexture) {
+        return false;
+    }
+    NoktusTexture(made, desc);
+    for (std::size_t level = 0; level < blocks.levels.size(); level++) {
+        const std::vector<std::uint8_t> rgba = BlockPictureRgba(blocks, level);
+        const uint32_t                  level_width = std::max(1u, desc.width >> level);
+        const uint32_t                  level_height = std::max(1u, desc.height >> level);
+        gfx::UpdateTexture(made, static_cast<uint32_t>(level), 0, 0, level_width, level_height, rgba.data());
+        NoktusTexturePixels(made, static_cast<uint32_t>(level), 0, 0, level_width, level_height, rgba.data());
+    }
+    if (entry.surface_maps) {
+        NoktusTextureSurfaceMaps(made, entry.surface_maps);
+    }
+    if (!entry.picture.empty() && render::IsPathPicture(entry.picture)) {
+        NoktusTexturePath(made, BlockPictureRgba(blocks), desc.width, desc.height);
+    }
+    if (entry.owns_texture && entry.texture != gfx::kNullTexture) {
+        NoktusDestroyTexture(entry.texture);
+        gfx::DestroyTexture(entry.texture);
+    }
+    entry.texture = made;
+    entry.owns_texture = true;
+    entry.compressed = false;
+    entry.blocks = nullptr;
+    entry.surface_maps = nullptr;
+    return true;
+}
+
 bool ResolveSide(unsigned tbp, unsigned psm, Side &side) {
     if (tbp == kMGPortFrameTbp0) {
         side.texture = gfx::kMainTarget;
@@ -410,15 +461,52 @@ bool ResolveSide(unsigned tbp, unsigned psm, Side &side) {
     if (!IndexPsm(psm) && entry->format == gfx::TextureFormat::Index8) {
         return false;
     }
+    if (entry->compressed && !Uncompress(*entry)) {
+        return false;
+    }
     side.texture = EntryTexture(*entry);
     side.format = entry->format;
     return side.texture != gfx::kNullTexture;
 }
 
+// A pack's picture compressed for the GPU as a texture's is (BC7, every level: docs/MODEL_FRAMEWORK.md, "Compressed pictures: the format"),
+// held as it is; none for any other picture, `why` said where it's a KTX2 of blocks that can't be read or isn't BC7.
+std::shared_ptr<const BlockPicture> PictureBlocks(std::span<const std::uint8_t> bytes, std::string &why) {
+    if (!dcdata::ktx2::IsKtx2(bytes) || bytes.size() < 16) {
+        return nullptr;
+    }
+    const std::uint32_t vk_format = dcdata::ktx2::detail::Get32(bytes, 12);
+    if (vk_format < 131 || vk_format > 146) { // not one of the BC formats: RGBA, or nothing the game reads
+        return nullptr;
+    }
+    auto picture = std::make_shared<BlockPicture>();
+    std::uint32_t format = 0;
+    if (!dcdata::ktx2::DecodeBlockLevels(bytes, picture->width, picture->height, format, picture->levels, &why)) {
+        return nullptr;
+    }
+    if (format != dcdata::ktx2::kBc7Unorm) {
+        why = "is compressed, but not as BC7 (UNORM), a texture's picture's format";
+        return nullptr;
+    }
+    picture->format = BlockPicture::Format::Bc7;
+    return picture;
+}
+
 // A picture's bytes as RGBA, KTX2 or PNG by what they are: the setup bakes KTX2, which unpacks about six times faster than a PNG decodes;
-// data baked before it, and a pack's picture, may be PNG.
+// data baked before it, and a pack's picture, may be PNG, or a KTX2 compressed for the GPU, its first level unpacked here.
 bool DecodePicture(std::span<const std::uint8_t> bytes, int &width, int &height, std::vector<std::uint8_t> &rgba, bool &cache_hit,
                    std::string &why) {
+    if (const std::uint32_t vk_format = dcdata::ktx2::IsKtx2(bytes) && bytes.size() >= 16 ? dcdata::ktx2::detail::Get32(bytes, 12) : 0;
+        vk_format >= 131 && vk_format <= 146) {
+        const std::shared_ptr<const BlockPicture> blocks = PictureBlocks(bytes, why);
+        if (!blocks) {
+            return false;
+        }
+        rgba = BlockPictureRgba(*blocks);
+        width = static_cast<int>(blocks->width);
+        height = static_cast<int>(blocks->height);
+        return true;
+    }
     if (dcdata::ktx2::IsKtx2(bytes)) {
         std::uint32_t ktx2_width = 0;
         std::uint32_t ktx2_height = 0;
@@ -487,6 +575,11 @@ void CountPackTexture(std::string_view document, std::string_view name, unsigned
     detailed += texture.scale > 1 ? 1 : 0;
     for (const std::vector<std::uint8_t> &level : texture.levels) {
         bytes += level.size();
+    }
+    if (texture.blocks) {
+        for (const std::vector<std::uint8_t> &level : texture.blocks->levels) {
+            bytes += level.size();
+        }
     }
     if (std::has_single_bit(seen.size())) {
         std::println(stderr, "datapacks: {} textures from packs so far, {} at higher detail, {} MB of pixels", seen.size(), detailed,
@@ -764,6 +857,27 @@ bool PortLoadBakedTexture(std::string_view document, std::string_view name, unsi
             }
             out.width = width == 0 ? static_cast<unsigned>(decoded_width) : width;
             out.height = height == 0 ? static_cast<unsigned>(decoded_height) : height;
+            // Compressed for the GPU: held as it is, every level its own, the game's and the pack's other levels passed over.
+            if (picture) {
+                std::vector<std::uint8_t> bytes;
+                std::string               why;
+                if (vfs::Read(picture, bytes)) {
+                    if (std::shared_ptr<const BlockPicture> blocks = PictureBlocks(bytes, why)) {
+                        for (const unsigned times : {1u, 2u, 4u, 8u}) {
+                            if (blocks->width == out.width * times && blocks->height == out.height * times) {
+                                out.scale = times;
+                                out.blocks = std::move(blocks);
+                                break;
+                            }
+                        }
+                    }
+                }
+                if (out.blocks) {
+                    replaced_above = true;
+                    out.from_pack = true;
+                    break;
+                }
+            }
             std::vector<std::uint8_t> pack_rgba;
             if (picture && pack_level(picture, out.width, out.height, true, out.scale, pack_rgba)) {
                 out.levels.push_back(std::move(pack_rgba));
@@ -807,7 +921,16 @@ bool PortLoadBakedTexture(std::string_view document, std::string_view name, unsi
         out.levels.push_back(std::move(rgba));
     }
     if (replaced_above) {
-        if (out.scale > 1 && ConfigGet().pack_textures_game_size) {
+        if (const unsigned above = static_cast<unsigned>(std::countr_zero(out.scale));
+            out.scale > 1 && ConfigGet().pack_textures_game_size && out.blocks && above < out.blocks->levels.size()) {
+            // Still compressed: the levels above the game's size left out.
+            auto fitted = std::make_shared<BlockPicture>(*out.blocks);
+            fitted->levels.erase(fitted->levels.begin(), fitted->levels.begin() + above);
+            fitted->width = std::max(1u, fitted->width >> above);
+            fitted->height = std::max(1u, fitted->height >> above);
+            out.blocks = std::move(fitted);
+            out.scale = 1;
+        } else if (out.scale > 1 && ConfigGet().pack_textures_game_size) {
             PortFitToGameSize(out);
         }
         CountPackTexture(document, name, picture_index, out);
@@ -819,6 +942,22 @@ bool PortLoadBakedTexture(std::string_view document, std::string_view name, unsi
 }
 
 void PortFitToGameSize(PortDecodedTexture &texture) {
+    if (texture.blocks) {
+        // Its pixels unpacked, for what paints them: its levels from the game's size down where it holds them, otherwise its first, brought
+        // down below as a picture's.
+        const std::shared_ptr<const BlockPicture> blocks = std::move(texture.blocks);
+        texture.blocks = nullptr;
+        texture.levels.clear();
+        const std::size_t at_game_size = static_cast<std::size_t>(std::countr_zero(std::max(texture.scale, 1u)));
+        if (at_game_size < blocks->levels.size()) {
+            for (std::size_t level = at_game_size; level < blocks->levels.size(); level++) {
+                texture.levels.push_back(BlockPictureRgba(*blocks, level));
+            }
+            texture.scale = 1;
+            return;
+        }
+        texture.levels.push_back(BlockPictureRgba(*blocks, 0));
+    }
     if (texture.scale <= 1 || texture.levels.empty()) {
         return;
     }
@@ -985,6 +1124,12 @@ unsigned PortCreateTexture(const PortDecodedTexture &decoded, PortTextureOwner o
     entry.format = decoded.format;
     entry.has_alpha = decoded.has_alpha;
     entry.picture = decoded.picture;
+    entry.compressed = decoded.blocks != nullptr;
+    if (entry.compressed) {
+        entry.blocks = decoded.blocks;
+        entry.scale = decoded.scale;
+        entry.surface_maps = decoded.surface_maps;
+    }
     NoteGlow(entry, decoded);
     if (RendererUp()) {
         // At its pixels, addressed at the game's size: a pack's picture at higher detail takes the game's draws and copies as they are.
@@ -1018,9 +1163,9 @@ unsigned PortCreateTexture(const PortDecodedTexture &decoded, PortTextureOwner o
             NoktusTextureSurfaceMaps(entry.texture, decoded.surface_maps);
         }
         // A path's ground (world::grass's document): its map worked out from its first level, for Noktus to draw it with depth and a soft edge.
-        if (entry.texture != gfx::kNullTexture && decoded.format == gfx::TextureFormat::Rgba8 && !decoded.levels.empty() && !decoded.picture.empty() &&
-            render::IsPathPicture(decoded.picture)) {
-            NoktusTexturePath(entry.texture, decoded.levels[0], desc.width, desc.height);
+        if (entry.texture != gfx::kNullTexture && decoded.format == gfx::TextureFormat::Rgba8 && (!decoded.levels.empty() || decoded.blocks) &&
+            !decoded.picture.empty() && render::IsPathPicture(decoded.picture)) {
+            NoktusTexturePath(entry.texture, decoded.blocks ? BlockPictureRgba(*decoded.blocks) : decoded.levels[0], desc.width, desc.height);
         }
     }
     if (decoded.format == gfx::TextureFormat::Index8) {

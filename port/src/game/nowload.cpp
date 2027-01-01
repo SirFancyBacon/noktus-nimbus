@@ -230,10 +230,11 @@ void Upload(CTexture *texture) {
         if (!area_card::Prepare(card_name, decoded)) {
             LocalizeTexture(card_name.c_str(), decoded);
             painted.levels.clear();
+            painted.blocks = nullptr;
         } else {
             LocalizeTexture(card_name.c_str(), painted);
         }
-        if (!painted.levels.empty()) {
+        if (!painted.levels.empty() || painted.blocks) {
             painted_tbp = PortCreateTexture(painted, PortTextureOwner::Loading, &painted_cbp);
         }
     }

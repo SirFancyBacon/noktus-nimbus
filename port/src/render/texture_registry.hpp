@@ -144,7 +144,8 @@ struct PortDecodedTexture {
     bool                              from_pack = false;
     /**
      * A pack's picture held compressed for the GPU (BC7), in place of `levels`: made as Noktus's texture as it is, every level, the gfx layer
-     * given only its handle (no pixels are held there).
+     * given only its handle (no pixels are held there). A game texture's is `scale` times its size; anything that paints texels unpacks it
+     * first (PortFitToGameSize), and the game's first copy into or out of it makes it RGBA (its blocks kept till then).
      */
     std::shared_ptr<const BlockPicture> blocks;
 };
@@ -182,7 +183,8 @@ bool PortDecodePicture(std::span<const std::uint8_t> bytes, int &width, int &hei
 
 /**
  * Brings a texture at higher detail down to the game's size, each texel the mean of the pixels it covers, its levels made again from the
- * first. Nothing for one already at it.
+ * first. Nothing for one already at it. A pack's picture held compressed (`blocks`) is unpacked to its pixels, at the game's size, for
+ * what paints them.
  */
 void PortFitToGameSize(PortDecodedTexture &texture);
 

@@ -1533,13 +1533,14 @@ void PreparePainted(const char *name, const PortDecodedTexture &texture) {
         return;
     }
     g_bounds.fill(std::nullopt);
-    if (texture.width == 0 || texture.height == 0 || texture.levels.empty() ||
+    if (texture.width == 0 || texture.height == 0 || (texture.levels.empty() && !texture.blocks) ||
         (texture.format != render::TextureFormat::Index8 && texture.format != render::TextureFormat::Rgba8)) {
         return;
     }
-    // Measured on the game's texels; a pack's picture at higher detail is measured on a copy brought down to them, and drawn as it is.
+    // Measured on the game's texels; a pack's picture at higher detail, or compressed, is measured on a copy brought down to them (and
+    // unpacked), and drawn as it is.
     render::PortDecodedTexture fitted;
-    if (texture.scale > 1) {
+    if (texture.scale > 1 || texture.blocks) {
         fitted = texture;
         render::PortFitToGameSize(fitted);
         PreparePainted(name, fitted);
