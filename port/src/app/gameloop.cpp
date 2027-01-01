@@ -1116,6 +1116,9 @@ int RunGame([[maybe_unused]] int argc, [[maybe_unused]] char **argv) {
     qol::Load();
     // After the items and fishing: a quest document names items, and counts catches.
     quest::LoadDocuments();
+    // The game scripts' calls ask, there from the start: before, it came with the first save loaded, game begun or talk, and a call asking
+    // about a monster (game.entities.*) on a floor reached without one (a developer's jump) found none and crashed.
+    quest::QuestHostSetup();
     // After the quests, whose show_scene steps name the scenes (a scene missing is said when a quest shows it).
     ui::node::LoadUiDocuments();
     combat::LoadActions();
