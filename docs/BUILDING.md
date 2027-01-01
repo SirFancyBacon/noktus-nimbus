@@ -136,7 +136,7 @@ packs' scripts, `cmake/Luau.cmake`), so it needs the network once.
 
 `noktus-convert` sets up the game's data on the command line, stage by stage, as the launcher does. `noktus-convert export-png` writes the
 textures back as PNG for modding, and `noktus-convert export-model` each model as a `.glb` for Blender (docs/MODEL_FRAMEWORK.md, "Exported
-for modders"). Its usage line lists them all.
+for modders"). Its usage line lists them all; docs/MODDING.md, "Commands", has the ones for mod makers with the game's own exports.
 
 ## Where to read next
 

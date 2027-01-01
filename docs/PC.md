@@ -116,7 +116,11 @@ a language the data lacks, and its English button reads as the disc's art does.
 | `--give ITEM,...` | test hook: items and weapons the party is given when a town or dungeon starts (see "Test hooks"); also `DC_GIVE` |
 | `--party N` | test hook: the party made up to N members when a town or dungeon starts (see "Test hooks"); also `DC_PARTY` |
 | `--monster-near D` | test hook: the nearest monster brought D in front of the player once a dungeon floor has one (see "Test hooks"); also `DC_MONSTER_NEAR` |
+| `--export-gameplay DIR` | write the game's tables to DIR as a pack's gameplay documents, and exit (docs/MODDING.md, "Commands") |
 | `--export-monster-combat FILE` | write every monster's combat spheres, as the data's scripts set them, to FILE as a monsters' document, and exit (docs/COMBAT_ACTIONS.md, "Monsters") |
+| `--export-text DIR` | write the game's messages to DIR as language JSON, and exit (docs/LOCALIZATION.md) |
+| `--dump-script-api FILE`, `--dump-hooks FILE` | write every script call and event, or every hook, to FILE as JSON, and exit (docs/SCRIPTING.md, docs/HOOKS.md) |
+| `--font FILE` | draw message text from this TrueType font rather than `lang/font.ttf` (docs/LOCALIZATION.md) |
 | `--show-fps` | draw the FPS counter when headless too (a headless run leaves `show_fps` off) |
 | `--screenshot-fps` | with `--screenshot`: fail if the FPS counter is off |
 

@@ -10,6 +10,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Added
 
+- Mods: docs/MODDING.md, "Commands", lists the game's exports for mod and tool makers (its tables, monsters' spheres, text, script
+  API and hooks) and how to run them on Windows, Linux and the Flatpak.
 - Mods: docs/MOONFACTORY.md says what stands here for each of Jeffie's MoonFactory operations: this game's call of the name or
   another, documents or hooks, or nothing in 1.0.
 - Mods: scripts ask whether the game offers a call, an event, a hook or an attached script's handler (`game.api.supports`) and

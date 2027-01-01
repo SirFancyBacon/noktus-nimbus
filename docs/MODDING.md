@@ -64,12 +64,40 @@ from then on: it shows the last run's, so start the game again after changing a 
 
 - **The game's art to start from:** the launcher's Mods page, **For mod makers**: Export textures (PNG) and Export
   models (one `.glb` each, for Blender, its textures in it).
+- **The game's tables, monsters, text and API as files:** the commands below.
 - **Checking a pack:** `tools/datapacks` holds a JSON Schema for every document and a validator:
   `python tools/datapacks/validate.py --check-ids <pack>`. Pointed at the schemas (its README), an editor completes and
   checks a pack's files as they're typed.
 - **What the game found:** `mod_report.json` in the save folder, written as the game starts and again as it closes:
   problems (a script's errors among them), packs not loaded, and conflicts with each pack's value (docs/DOCUMENTS.md, "What
   is reported").
+
+### Commands
+
+The game writes out what a pack starts from, and what a tool checks a pack against. Each command writes its files and
+exits, with no window; the two that need the game's data open the launcher instead if the game isn't set up, or was set
+up by an older version. The game finds its data as it does when it plays (`--data DIR` names other data), and a folder
+or file named without a path goes where the command runs:
+
+- **Windows:** in a Command Prompt or PowerShell in the game's folder, `.\darkcloud.exe --export-gameplay export`.
+- **Linux, the download:** in a terminal in the game's folder, `./darkcloud --export-gameplay export`.
+- **Flatpak:** the game writes only where it's allowed, so allow a folder: `mkdir -p ~/noktus-export`, then
+  `flatpak run --filesystem=~/noktus-export io.github.sirfancybacon.noktus-nimbus --export-gameplay ~/noktus-export`.
+  Written outside that folder and the game's own (`~/.var/app/io.github.sirfancybacon.noktus-nimbus/`), the files stay
+  in the sandbox and are lost, though the command doesn't fail.
+
+| Command | Writes | Needs the game's data | Read |
+|---|---|---|---|
+| `--export-gameplay DIR` | The game's tables as a pack holds them, under `DIR/gameplay/`: items, weapons, attachments, prices, bait, dungeon keys, fishing, dungeon rules and loot, shop stock, each floor's monsters and the species' numbers, the Quality of Life switches (all off), the Georama's parts and Atla | No, they're in the game | docs/ITEM_FRAMEWORK.md, docs/FISHING_FRAMEWORK.md, docs/DUNGEON.md, docs/SHOPS.md, docs/ENEMIES.md, docs/QOL.md, docs/GEORAMA.md |
+| `--export-monster-combat FILE` | Every monster's combat spheres as the disc's scripts set them, as a monsters' document (a pack holds it as `gameplay/combat/monsters.json`); FILE's folder must exist | Yes | docs/COMBAT_ACTIONS.md, "Monsters" |
+| `--export-text DIR` | The game's messages, one JSON file per language | Yes | docs/LOCALIZATION.md |
+| `--dump-script-api FILE` | Every call scripts make, every event they hear and every attached script's handler, with their Luau types (the source's `tools/datapacks/script_api.json`, which tests keep the same as the dump) | No | docs/SCRIPTING.md |
+| `--dump-hooks FILE` | Every hook: its inputs and outputs, and the fields a script's handler sees (the source's `tools/datapacks/hooks.json`, likewise) | No | docs/HOOKS.md |
+
+The launcher's two exports are also the converter's commands, `noktus-convert export-png <data folder or data.zip> <new
+folder>` and `noktus-convert export-model` with the same two folders. `noktus-convert compress-pack <pack folder>`
+compresses a pack's model pictures for the GPU (docs/MODEL_FRAMEWORK.md, section 6, "Pictures compressed for the GPU").
+The converter isn't in the downloads (2027-01-01): it's built with the game from the source (docs/BUILDING.md).
 
 ## What stays working
 
