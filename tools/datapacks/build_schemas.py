@@ -1,4 +1,4 @@
-"""Writes schema/*.schema.json, vanilla.json and vscode-settings.json from the game's source.
+"""Writes schema/*.schema.json, vanilla.json, vscode-settings.json and docs/DOCUMENT_KINDS.md from the game's source.
 
     python tools/datapacks/build_schemas.py [--check] [--local]
 
@@ -2608,6 +2608,179 @@ FILE_MATCH = {
 }
 
 
+# docs/DOCUMENT_KINDS.md, the index of every kind: its group there, how packs' copies of it combine (a HOW key), the doc that
+# describes it ("FILE.md" or "FILE.md#Section", the section a heading of that file) and a line on what it is. Written by hand;
+# outputs() checks it names every kind and that each doc and section is there.
+HOW = {
+    "whole": "The highest-priority pack's usable document, else the game's own; it replaces the one below it whole.",
+    "patch": "The data's, then every pack's, the lowest priority's first, each applied over what the documents before it left (docs/DOCUMENTS.md, \"Patches\").",
+    "by entry": "The game's own, then every pack's, the lowest priority's first; an entry (a species, a sequence, a key, a field) a later one names again replaces the earlier one's.",
+    "merged": "Every pack's file of one tag, the lowest priority's first, added together; `\"replace\": true` drops what came before (never on the game's `vanilla:` tags).",
+    "one a file": "Each file is a thing of its own, named for its ID; a later pack's file of the same name replaces an earlier's.",
+    "file": "Found as a file is: the highest-priority pack's, else the data's.",
+    "pack": "Each pack's own, about that pack.",
+    "outside": "Not read from packs.",
+}
+KIND_GROUPS = ["A pack's own files", "Items and weapons", "Shops", "Dungeons", "Enemies", "Combat", "Fishing", "Georama", "Quests",
+               "Quality of life", "Tags, hooks and scripts", "UI", "Visuals", "Sound and music", "Text", "Outside packs"]
+ITEM_DOC = "ITEM_FRAMEWORK.md#Documents"
+ITEM_PATCH_DOC = "ITEM_FRAMEWORK.md#Datapacks"
+KIND_INDEX = {
+    "modpack": ("A pack's own files", "pack", "DOCUMENTS.md#Packs", "Who the pack is, what it needs, its settings."),
+    "copies": ("A pack's own files", "pack", "PC.md#Game data", "Files of the pack that also stand at other paths."),
+    "item_common": ("Items and weapons", "whole", ITEM_DOC, "Every item's kind, icon, name and model."),
+    "items": ("Items and weapons", "whole", ITEM_DOC, "Bag items' properties."),
+    "attachments": ("Items and weapons", "whole", ITEM_DOC, "Attachments' stats."),
+    "weapons": ("Items and weapons", "whole", ITEM_DOC, "Weapons' base stats."),
+    "bait": ("Items and weapons", "whole", ITEM_DOC, "Each bait's radius."),
+    "prices": ("Items and weapons", "whole", ITEM_DOC, "Buy and sell prices."),
+    "item_common_patch": ("Items and weapons", "patch", ITEM_PATCH_DOC, "Changes some rows of item_common."),
+    "items_patch": ("Items and weapons", "patch", ITEM_PATCH_DOC, "Changes some rows of items."),
+    "attachments_patch": ("Items and weapons", "patch", ITEM_PATCH_DOC, "Changes some rows of attachments."),
+    "weapons_patch": ("Items and weapons", "patch", ITEM_PATCH_DOC, "Changes some rows of weapons."),
+    "bait_patch": ("Items and weapons", "patch", ITEM_PATCH_DOC, "Changes some rows of bait."),
+    "prices_patch": ("Items and weapons", "patch", ITEM_PATCH_DOC, "Changes some rows of prices."),
+    "item": ("Items and weapons", "one a file", "ITEM_FRAMEWORK.md#Custom items", "A bag item of the pack's own."),
+    "weapon": ("Items and weapons", "one a file", "ITEM_FRAMEWORK.md#Custom weapons", "A weapon of the pack's own."),
+    "attachment": ("Items and weapons", "one a file", "ITEM_FRAMEWORK.md#Custom attachments", "An attachment of the pack's own."),
+    "weapon_buildup_patch": ("Items and weapons", "patch", "ITEM_FRAMEWORK.md#Build-up", "Adds, changes and removes build-up links."),
+    "dungeon_keys": ("Items and weapons", "whole", ITEM_DOC, "The items each dungeon's doors and floors take."),
+    "shop_stock": ("Shops", "whole", "SHOPS.md#The game's shops", "What each of the game's shops sells."),
+    "shop_patch": ("Shops", "patch", "SHOPS.md#Changing them", "Changes what shops sell; adds a shop of the pack's own."),
+    "dungeon_loot": ("Dungeons", "whole", "DUNGEON.md#Loot", "What treasure boxes and the clown give in each dungeon."),
+    "dungeon_loot_patch": ("Dungeons", "patch", "DUNGEON.md#Loot", "Changes some dungeons' loot."),
+    "dungeon_rules": ("Dungeons", "whole", "DUNGEON.md#Rules document", "Switches for the dungeon's own changes."),
+    "enemy_floors": ("Enemies", "whole", "ENEMIES.md#Floors", "Each dungeon's floor lists of monsters."),
+    "enemy_floors_patch": ("Enemies", "patch", "ENEMIES.md#Floors", "Changes some floors' monsters."),
+    "enemy_species": ("Enemies", "whole", "ENEMIES.md#Stats", "Every monster species' stats."),
+    "enemy_species_patch": ("Enemies", "patch", "ENEMIES.md#Stats", "Changes some species' stats."),
+    "enemy": ("Enemies", "one a file", "ENEMIES.md#Custom species", "A monster species of the pack's own."),
+    "combat_actions": ("Combat", "whole", "COMBAT_ACTIONS.md#The document", "Each character's actions: attacks, shots, sounds, trails, moves."),
+    "combat_monsters": ("Combat", "by entry", "COMBAT_ACTIONS.md#Monsters", "The spheres monsters hit with, are hit on and block with."),
+    "combat_rules": ("Combat", "by entry", "COMBAT_FRAMEWORK.md#Poise", "What every enemy with poise shares, and the perfect guard."),
+    "fish": ("Fishing", "whole", "FISHING_FRAMEWORK.md#Documents", "The game's fish kinds."),
+    "fish_species": ("Fishing", "one a file", "FISHING_FRAMEWORK.md#Custom species", "A fish species of the pack's own."),
+    "fishing_places": ("Fishing", "whole", "FISHING_FRAMEWORK.md#Documents", "The five fishing spots and their stages."),
+    "fish_prizes": ("Fishing", "whole", "FISHING_FRAMEWORK.md#Documents", "The fish exchange's 35 prizes."),
+    "georama_parts": ("Georama", "whole", "GEORAMA.md#Parts", "Each town's parts and elements."),
+    "georama_atla": ("Georama", "whole", "GEORAMA.md#Atla", "Which Atla each dungeon hands out."),
+    "quest": ("Quests", "one a file", "QUEST_FRAMEWORK.md#Quest documents", "One quest."),
+    "tag": ("Tags, hooks and scripts", "merged", "DOCUMENTS.md#Tags", "A group of items, monster species or fish that lists can name."),
+    "hook_rule": ("Tags, hooks and scripts", "one a file", "HOOKS.md#Rules", "A fixed change to one of the game's decisions."),
+    "script_attach": ("Tags, hooks and scripts", "one a file", "SCRIPTING.md#Scripts attached to things", "Attaches one of the pack's scripts to things of one kind."),
+    "ui_scene": ("UI", "one a file", "UI_FRAMEWORK.md#Scenes from packs", "A screen of the pack's own: its controls, texts and actions. The game's own screens (`game:` IDs, files `game.*.json`) are read from the game alone; a pack's scene may stand in for one (`replaces`)."),
+    "ui_theme": ("UI", "one a file", "UI_FRAMEWORK.md#Scenes from packs", "Looks over the game's own, for scenes to name."),
+    "qol_features": ("Quality of life", "whole", "QOL.md#Documents", "The Quality of Life pack's switches."),
+    "wind": ("Visuals", "whole", "WIND.md#The document", "Each place's wind, for what moves only for show."),
+    "grass": ("Visuals", "whole", "GRASS.md#The document", "How tall ground grass grows in each place, and the paths over it."),
+    "legs": ("Visuals", "by entry", "MODEL_FRAMEWORK.md#Feet on the ground", "The legs a monster stands on, for feet on the ground."),
+    "vegetation": ("Visuals", "whole", "VEGETATION.md#The document", "Which cutout pictures are plants, and the models drawn in their place."),
+    "music": ("Sound and music", "by entry", "SOUNDTRACK.md#From packs", "Recordings the pack plays in place of the game's music."),
+    "sound_pack": ("Sound and music", "file", "AUDIO_FRAMEWORK.md#What is published", "A disc sound archive's (`.snd`, `.pak`) load lists."),
+    "bank": ("Sound and music", "file", "AUDIO_FRAMEWORK.md#What is published", "One sound bank: its programs and samples."),
+    "sequence": ("Sound and music", "file", "AUDIO_FRAMEWORK.md#What is published", "One sequence's songs."),
+    "sequence_volumes": ("Sound and music", "file", "AUDIO_FRAMEWORK.md#What is published", "Each sequence's default volume."),
+    "effect_volumes": ("Sound and music", "file", "AUDIO_FRAMEWORK.md#What is published", "Each sound effect's bank, program and volume."),
+    "lang": ("Text", "by entry", "LOCALIZATION.md#Where the files go", "Text by key in one language: the game's messages and the port's and packs' own strings. Read from `lang/` beside the game, then the packs, then the save folder's `lang/`, which wins; never from the data."),
+    "datapacks": ("Outside packs", "outside", "ITEM_FRAMEWORK.md#Datapacks", "The packs switched on, in order; until the player writes one, the game's own in `assets/datapacks/`."),
+    "config": ("Outside packs", "outside", "PC.md#Building and running", "The game's settings."),
+    "mod_report": ("Outside packs", "outside", "DOCUMENTS.md#What is reported", "What the game found in the packs; written by the game, for the launcher."),
+    "soundtrack": ("Outside packs", "outside", "SOUNDTRACK.md", "The player's own soundtrack."),
+    "controllers": ("Outside packs", "outside", "GLYPHS.md#Where they are drawn", "The Controller Layout screen's pads and where each button is."),
+    "lang_patches": ("Outside packs", "outside", "LOCALIZATION.md#Patches", "Changes to the disc's messages."),
+}
+# Where an outside kind's files are, said in place of its FILE_MATCH glob.
+OUTSIDE_PATHS = {
+    "datapacks": "`datapacks/datapacks.json` beside the data folder",
+    "config": "`config.json` in the save folder",
+    "mod_report": "`mod_report.json` in the save folder",
+    "soundtrack": "`soundtrack/soundtrack.json` beside the save folder",
+    "controllers": "`lang/textures/controllers/controllers.json` beside the game or in the save folder",
+    "lang_patches": "`lang/patches/*.json` beside the game or in the save folder",
+}
+DOCS = HERE.parents[1] / "docs"
+
+
+def heading_names(path):
+    """A doc's headings as names: the #s and a leading "3. " left off; lines in ``` fences aren't headings."""
+    names, fenced = set(), False
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.lstrip().startswith("```"):
+            fenced = not fenced
+        elif not fenced and re.match(r"#{1,4} ", line):
+            names.add(re.sub(r"^\d+\.\s+", "", line.lstrip("#").strip()))
+    return names
+
+
+def const_of(schema, kind, field):
+    """A field's fixed value or values as the index shows them: its const, or its enum joined with "or"; None when it has none."""
+    node = schema.get("properties", {}).get(field)
+    if node is None:
+        return None
+    if "$ref" in node:
+        node = schema["$defs"][node["$ref"].split("/")[-1]]
+    if "const" in node:
+        return str(node["const"])
+    assert "enum" in node, f"{kind}: {field} is neither a const nor an enum; say how the index shows it"
+    return " or ".join(str(value) for value in node["enum"])
+
+
+def kind_version(schema, kind):
+    # soundtrack.json alone calls its version "version" (ReadMapping).
+    return const_of(schema, kind, "version" if kind == "soundtrack" else "schema_version") or "none"
+
+
+def kinds_index(schemas):
+    """docs/DOCUMENT_KINDS.md's text."""
+    differ = set(schemas) ^ set(KIND_INDEX)
+    assert not differ, f"KIND_INDEX and the schemas differ: {differ}"
+    headings = {}
+    assert set(OUTSIDE_PATHS) == {kind for kind, row in KIND_INDEX.items() if row[1] == "outside"}, "OUTSIDE_PATHS and the outside kinds differ"
+    assert set(KIND_GROUPS) == {row[0] for row in KIND_INDEX.values()}, "a group of KIND_GROUPS has no kind, or a kind's group isn't listed"
+    for kind, (group, how, doc, what) in KIND_INDEX.items():
+        assert how in HOW, f"KIND_INDEX[{kind}]: how {how!r} isn't one of HOW"
+        assert "|" not in what, f"KIND_INDEX[{kind}]: no | in its text (it would break the table)"
+        file, _, section = doc.partition("#")
+        assert (DOCS / file).exists(), f"KIND_INDEX[{kind}]: docs/{file} isn't there"
+        if section:
+            names = headings.setdefault(file, heading_names(DOCS / file))
+            assert section in names, f"KIND_INDEX[{kind}]: docs/{file} has no heading {section!r}"
+    assert "Asset formats" in heading_names(DOCS / "ARCHITECTURE.md"), "the index's intro names docs/ARCHITECTURE.md, \"Asset formats\", which isn't there"
+    lines = [
+        "# Document kinds",
+        "",
+        "<!-- Written by tools/datapacks/build_schemas.py from its KIND_INDEX, FILE_MATCH and the schemas: change that, not this. -->",
+        "",
+        "Every kind of JSON document with a schema in `tools/datapacks/schema/`: those a pack holds, and those the game reads",
+        "outside the packs. Each row says where its files go, its `kind` and `schema_version` (`soundtrack.json`'s `version`), how",
+        "packs' copies of it combine and the doc that describes it; the kind links to its schema. The rules every gameplay document",
+        "follows (finding, versions, conditions, what is reported, patches) are docs/DOCUMENTS.md's. The converter's own documents",
+        "(models, motions, pictures) are docs/ARCHITECTURE.md's, \"Asset formats\".",
+        "",
+        "A path in the pack sections is inside the pack (or the data), `*` any name; a `*.sound` path may stand at any depth",
+        "(`sound/set/snd0.sound.json`). A kind whose files each hold one thing of the pack's own is named for its ID,",
+        "`mypack:frost_blade` as `mypack.frost_blade.json`. An \"Outside packs\" row says where its file is.",
+        "",
+        "How packs' copies combine:",
+        "",
+    ]
+    lines += [f"- **{how}**: {text}" for how, text in HOW.items()]
+    for group in KIND_GROUPS:
+        lines += ["", f"## {group}", "", "| Kind | Files | Version | Combines | What it is | Described in |", "|---|---|---|---|---|---|"]
+        for kind, (row_group, how, doc, what) in KIND_INDEX.items():
+            if row_group != group:
+                continue
+            schema = schemas[kind]
+            kind_field = const_of(schema, kind, "kind")
+            link = f"../tools/datapacks/schema/{kind}.schema.json"
+            name = f"[`{kind_field}`]({link})" if kind_field else f"[{kind}]({link}), no `kind`"
+            files = OUTSIDE_PATHS.get(kind) or ", ".join(f"`{pattern.removeprefix('**/')}`" for pattern in FILE_MATCH[kind])
+            file, _, section = doc.partition("#")
+            where = f"docs/{file}" + (f", \"{section}\"" if section else "")
+            lines.append(f"| {name} | {files} | {kind_version(schema, kind)} | {how} | {what} | {where} |")
+    return "\n".join(lines) + "\n"
+
+
 def outputs():
     """Every file this writes, by path, with its text."""
     files = {}
@@ -2619,6 +2792,7 @@ def outputs():
     differ = set(names) ^ set(FILE_MATCH)
     assert not differ, f"FILE_MATCH and the schemas differ: {differ}"
     files[HERE / "vscode-settings.json"] = vscode_settings(lambda name: f"{BASE}{name}.schema.json")
+    files[DOCS / "DOCUMENT_KINDS.md"] = kinds_index(dict(SCHEMAS))
     return files
 
 

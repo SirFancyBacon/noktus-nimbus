@@ -21,11 +21,11 @@ game's IDs and tables from this checkout), and CI fails where the files aren't w
 | `build_script_api.py` | Writes `noktus.d.luau` and docs/SCRIPT_API.md, the API's index, from `script_api.json` and `hooks.json`; `--check` fails where they're stale. |
 | `moonfactory_map.json` | What stands here for each of Jeffie's (MoonFactory's) operations for Dark Cloud: same, ours under another name, documents or hooks, or not in 1.0, with this game's nearest names. |
 | `build_moonfactory_map.py` | Writes docs/MOONFACTORY.md from `moonfactory_map.json`, checking its names against `script_api.json` and `hooks.json` and the docs its notes name; `--check` fails where it's stale or wrong, `--ops DIR` also checks it against Jeffie's operation files. |
-| `build_schemas.py` | Writes `schema/`, `vanilla.json` and `vscode-settings.json` from this checkout (`hooks.json` comes from `darkcloud --dump-hooks`). |
+| `build_schemas.py` | Writes `schema/`, `vanilla.json`, `vscode-settings.json` and docs/DOCUMENT_KINDS.md, the index of every kind, from this checkout (`hooks.json` comes from `darkcloud --dump-hooks`). |
 | `tests/examples/` | Hand-written documents, one or more of each kind the game doesn't ship. All must pass. |
 | `tests/cases.py` | The broken cases: a shipped document or an example, each with one mistake, and the text it must fail with. |
 
-`schema/`, `vanilla.json` and `vscode-settings.json` are written by `build_schemas.py`: change the script, not them.
+`schema/`, `vanilla.json`, `vscode-settings.json` and docs/DOCUMENT_KINDS.md are written by `build_schemas.py`: change the script, not them.
 
 ## Validating
 
@@ -298,6 +298,8 @@ python tools/datapacks/build_schemas.py
 python tools/datapacks/validate.py --self-test
 ```
 
-`python tools/datapacks/build_schemas.py --check` writes nothing and fails when `schema/`, `vanilla.json` or
-`vscode-settings.json` aren't what it would write, as `scripts/port/item_ids.py --check` does for the item IDs. It needs
-only Python. It also goes stale when `port/gameplay`'s tables or `itemdata.hpp` change.
+`python tools/datapacks/build_schemas.py --check` writes nothing and fails when `schema/`, `vanilla.json`,
+`vscode-settings.json` or docs/DOCUMENT_KINDS.md aren't what it would write, as `scripts/port/item_ids.py --check` does for the
+item IDs. It needs only Python. It also goes stale when `port/gameplay`'s tables or `itemdata.hpp` change. A new kind needs a row in
+`KIND_INDEX` as well as in `FILE_MATCH`, naming the doc and section that describe it; the script fails when a kind has none, or when
+the doc or the section isn't there.

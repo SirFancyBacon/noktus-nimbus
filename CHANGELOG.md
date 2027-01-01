@@ -10,6 +10,9 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Added
 
+- Mods: docs/DOCUMENT_KINDS.md lists every kind of JSON document the game reads, those a pack holds and those it reads outside the
+  packs: where its files go, its `kind` and version, how packs' copies of it combine and the doc that describes it, kept current with
+  the schemas.
 - Mods: a script's text for the player (notices, questions, boss cards, HUD bars, lines and values, actions' labels) may name a
   string of the pack's `lang/` files, shown in the player's language, with a fallback and up to nine values filled in
   (`{key, text, args}`). docs/SCRIPTING.md, "Text the player reads".

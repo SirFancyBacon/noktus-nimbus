@@ -69,6 +69,7 @@ author and description) still reads; a folder without one is a pack named after 
 can't check (IDs across files, build-up links, fixed fields): `python tools/datapacks/validate.py --check-ids <pack>`.
 Pointed at the schemas (its README), an editor completes and checks a pack's files as they are typed. The schemas are
 generated from the game's own documents and readers, and CI fails when they're stale or refuse a shipped document.
+docs/DOCUMENT_KINDS.md, written with them, lists every kind: its files, how packs' copies of it combine and its doc.
 
 ## Finding a document
 

@@ -34,6 +34,9 @@ from then on: it shows the last run's, so start the game again after changing a 
 
 ## What a pack can change
 
+docs/DOCUMENT_KINDS.md lists every kind of JSON document the game reads, those a pack holds and those it reads outside the packs,
+one row each: where its files go, its `kind`, how packs' copies of it combine and the doc that describes it.
+
 | To change | Read |
 |---|---|
 | How every document is found, versioned, patched and reported; IDs; tags (groups any pack adds to); conditions; settings the player chooses in Options, Mods | docs/DOCUMENTS.md |
