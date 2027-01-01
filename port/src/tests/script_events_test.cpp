@@ -528,6 +528,14 @@ TEST(ScriptGameEvents, APackWrittenForMoonFactoryHearsItsOwnMeanings) {
             for _, name in ipairs({"game.weapon.built_up", "game.weapon.synthesized", "game.shop.purchased", "game.weapon.upgraded"}) do
                 game.events.subscribe(name, function(e) print(name .. " " .. tostring(e.level or e.previous_level or e.price)) end)
             end
+            local asked = game.api.supports("game.shop.purchased")
+            print("supports game.shop.purchased " .. tostring(asked.supported) .. " " .. asked.reason)
+            local listed = "absent"
+            for _, entry in game.api.list() do
+                if entry.path == "game.shop.purchased" then listed = "listed" end
+                if entry.path == "game.weapon.built_up" then print("built_up means " .. entry.summary) end
+            end
+            print("game.shop.purchased " .. listed)
         )";
     }
     std::ofstream(dir / "datapacks/theirs/modpack.json") << R"({"schema_version": 2, "kind": "datapack", "id": "theirs", "compat": "moonfactory"})";
@@ -545,13 +553,19 @@ TEST(ScriptGameEvents, APackWrittenForMoonFactoryHearsItsOwnMeanings) {
     script::Deliver();
     std::ranges::sort(printed);
     EXPECT_EQ(printed, (std::vector<std::string>{
+                           "ours: built_up means A weapon was built up into its next form in the weapon menu.",
                            "ours: game.shop.purchased 30",
+                           "ours: game.shop.purchased listed",
                            "ours: game.weapon.built_up 4",
                            "ours: game.weapon.synthesized 7",
                            "ours: game.weapon.upgraded 3",
+                           "ours: supports game.shop.purchased true ",
+                           "theirs: built_up means A weapon was turned into a Synthesis Sphere.",
+                           "theirs: game.shop.purchased absent",
                            "theirs: game.weapon.built_up 7",
                            "theirs: game.weapon.synthesized 7",
                            "theirs: game.weapon.upgraded 3",
+                           "theirs: supports game.shop.purchased false not sent by this game yet (this pack's MoonFactory meaning)",
                        }));
 }
 

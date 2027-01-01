@@ -72,6 +72,11 @@ bool DumpCalls(const std::filesystem::path &file);
 /** The ID of the pack whose script is making a call on thread; empty with none running. */
 std::string_view CallingPack(lua_State *thread);
 
+/** The event a subscription to name by the pack whose script runs on thread reaches: the game's name for it (by its name, its alias,
+    or for a pack written for MoonFactory that pack's meaning); empty for one the game doesn't send. routed: the pack's meaning led
+    elsewhere (docs/SCRIPTING.md, "Packs written for MoonFactory"). */
+std::string_view SubscribedEvent(lua_State *thread, std::string_view name, bool &routed);
+
 /** Counts a call of a kind the pack whose script runs on thread makes this tick, and returns its count, 1 up (0 with none running). */
 int CountThisTick(lua_State *thread, std::string_view kind);
 

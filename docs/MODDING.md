@@ -79,6 +79,11 @@ From 1.0, a pack made for one version keeps working on the next:
   an older document up to it as it reads it (docs/DOCUMENTS.md, "Versions").
 - **IDs** stay: the game's are `vanilla:` and a name, and a pack's are its own.
 - **Pack files** at the game's paths (textures, models, sound, text) keep their paths and formats.
+- **Scripts and hooks:** a call, an event, a hook and an attached script's handler keep their names, the fields they take and
+  the fields they give; a later version may add them and fields, never take one away, and an event given a new name keeps
+  answering to its old one, as Jeffie's names for events do (docs/SCRIPTING.md, "Events"). A script asks
+  `game.api.supports(path)` before using a call, an event, a hook or a handler a later version added (it answers for names,
+  not the fields a call takes), and `game.api.list()` lists them all.
 - **The packs of the mod API's version 1** (`port/src/tests/packs_v1`) are frozen at 1.0: every later build must load
   them with nothing refused, and the schemas must take them.
 - A pack says the mod API it was made for (`api`); one made for a later version than the game's is said to be, and

@@ -20,6 +20,7 @@
 #include "dungeon/hooks.hpp"
 #include "dungeon/party.hpp"
 #include "enemies/floors.hpp"
+#include "hooks/hooks.hpp"
 #include "item/framework.hpp"
 #include "item/host.hpp"
 #include "itemdata.hpp"
@@ -29,6 +30,7 @@
 #include "quest/host.hpp"
 #include "savedata.hpp"
 #include "script/api.hpp"
+#include "script/attach.hpp"
 #include "script/host.hpp"
 #include "shop/stock.hpp"
 #include "snd.hpp"
@@ -1008,6 +1010,53 @@ TEST_F(ScriptCalls, ATransitionGoesToATownOrDungeonTheWorldMapOffers) {
     Run(R"(print(game.world.transition({id = "vanilla:norune"})))");
     ASSERT_EQ(printed.size(), 1u);
     EXPECT_TRUE(printed[0].ends_with("phase_violation")) << printed[0];
+}
+
+// What the game offers, by name: a call with or without game., an event by its name or Jeffie's alias, a hook by its ID, an attached
+// script's handler or decision; anything else isn't offered. The list holds every one, each as Jeffie's records begin.
+TEST_F(ScriptCalls, WhatTheGameOffersIsAskedByNameAndListed) {
+    Run(R"(
+        local function say(path)
+            local r = game.api.supports(path)
+            print(r.path, r.supported, r.status, r.kind, r.reason)
+        end
+        say("items.give")
+        say("game.items.give")
+        say("game.enemy_defeated")
+        say("runtime.started")
+        say("vanilla:combat.monster_damage")
+        say("on_used")
+        say("decide_price")
+        say("georama.river_set")
+        say("items.give\0x")
+        print(game.api.supports(3))
+        local counts = {call = 0, event = 0, hook = 0, handler = 0, decision = 0}
+        local give, started, damage
+        for _, entry in game.api.list() do
+            assert(entry.supported == true and entry.status == "supported" and entry.reason == "")
+            counts[entry.kind] += 1
+            if entry.path == "items.give" then give = entry end
+            if entry.path == "game.runtime.started" then started = entry end
+            if entry.path == "vanilla:combat.monster_damage" then damage = entry end
+        end
+        print(counts.call, counts.event, counts.hook, counts.handler, counts.decision)
+        print(give.domain, give.operation, give.phase, give.permission, started.alias, damage.scripts)
+    )");
+    ASSERT_EQ(printed.size(), 12u);
+    EXPECT_EQ(printed[0], "items.give\ttrue\tsupported\tcall\t");
+    EXPECT_EQ(printed[1], "game.items.give\ttrue\tsupported\tcall\t");
+    EXPECT_EQ(printed[2], "game.enemy_defeated\ttrue\tsupported\tevent\t");
+    EXPECT_EQ(printed[3], "runtime.started\ttrue\tsupported\tevent\t") << "Jeffie's alias";
+    EXPECT_EQ(printed[4], "vanilla:combat.monster_damage\ttrue\tsupported\thook\t");
+    EXPECT_EQ(printed[5], "on_used\ttrue\tsupported\thandler\t");
+    EXPECT_EQ(printed[6], "decide_price\ttrue\tsupported\tdecision\t");
+    EXPECT_EQ(printed[7], "georama.river_set\tfalse\tunsupported\tnil\tnot in this game");
+    EXPECT_TRUE(printed[8].starts_with("items.give")) << printed[8];
+    EXPECT_TRUE(printed[8].contains("false\tunsupported")) << "the whole string, not cut at its zero byte";
+    EXPECT_TRUE(printed[9].ends_with("invalid_argument")) << printed[9];
+    EXPECT_EQ(printed[10], std::format("{}\t{}\t{}\t{}\t{}", script::Calls().size(), script::Events().size(), hooks::All().size(),
+                                       script::AttachHandlers().size(), script::AttachDecisions().size()));
+    EXPECT_EQ(printed[11], "items\tgive\tfree\tgame.write\truntime.started\ttrue");
 }
 
 TEST_F(ScriptCalls, AGameSoundIsPlayedByItsTableNumber) {

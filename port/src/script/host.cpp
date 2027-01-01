@@ -1913,6 +1913,14 @@ std::string_view CallingPack(lua_State *thread) {
     return pack != nullptr ? std::string_view(pack->id) : std::string_view();
 }
 
+std::string_view SubscribedEvent(lua_State *thread, std::string_view name, bool &routed) {
+    const Host::Impl::Pack *pack = Host::Impl::Of(thread).running.pack;
+    const std::string_view  used = CompatName(pack != nullptr && pack->moonfactory, name);
+    routed = used != name;
+    const Event event = Catalogued(used);
+    return event != Event::Count ? kEvents[static_cast<std::size_t>(event)].name : std::string_view();
+}
+
 int CountThisTick(lua_State *thread, std::string_view kind) {
     Host::Impl       &impl = Host::Impl::Of(thread);
     Host::Impl::Pack *pack = impl.running.pack;

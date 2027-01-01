@@ -31,6 +31,7 @@
 #include "enemies/floors.hpp"
 #include "enemies/species.hpp"
 #include "gamepad.hpp"
+#include "hooks/hooks.hpp"
 #include "input/pack_actions.hpp"
 #include "item/framework.hpp"
 #include "item/host.hpp"
@@ -38,7 +39,9 @@
 #include "platform/input.hpp"
 #include "quest/framework.hpp"
 #include "script/api.hpp"
+#include "script/attach.hpp"
 #include "script/bridges.hpp"
+#include "script/host.hpp"
 #include "shop/stock.hpp"
 #include "text/caption_text.hpp"
 #include "ui/boss_caption.hpp"
@@ -179,6 +182,131 @@ int SessionGet(lua_State *thread) {
     const quest::IGame *game = quest::Game();
     lua_createtable(thread, 0, 1);
     SetString(thread, "kind", game != nullptr && game->InPlay() ? "story" : "title");
+    return 1;
+}
+
+// What this game offers scripts (Jeffie's api.supports and api.list): every call, event and hook, which a later 1.x never takes away
+// (docs/MODDING.md, "What stays working").
+constexpr std::string_view PhaseWord(Phase phase) {
+    return phase == Phase::Any ? "any" : phase == Phase::Play ? "play" : phase == Phase::Save ? "save" : "free";
+}
+
+const Call *CallNamed(std::string_view name) {
+    if (name.starts_with("game.")) {
+        name.remove_prefix(5);
+    }
+    for (const Call &call : Calls()) {
+        if (name.size() == call.domain.size() + 1 + call.name.size() && name.starts_with(call.domain) && name[call.domain.size()] == '.' &&
+            name.ends_with(call.name)) {
+            return &call;
+        }
+    }
+    return nullptr;
+}
+
+// A name as each kind answers to it: a call with or without game., an event as the calling pack subscribes to it, a hook by its ID, an
+// attached script's handler or decision by its method's name. routed: a MoonFactory pack's meaning of an event's name led elsewhere.
+std::string_view KindOf(lua_State *thread, std::string_view name, bool &routed) {
+    routed = false;
+    if (!SubscribedEvent(thread, name, routed).empty()) {
+        return "event";
+    }
+    if (routed) {
+        return {};
+    }
+    if (CallNamed(name) != nullptr) {
+        return "call";
+    }
+    if (hooks::Find(name) != nullptr) {
+        return "hook";
+    }
+    if (std::ranges::any_of(AttachHandlers(), [name](const AttachHandler &handler) { return handler.name == name; })) {
+        return "handler";
+    }
+    if (std::ranges::any_of(AttachDecisions(), [name](const AttachDecision &decision) { return decision.name == name; })) {
+        return "decision";
+    }
+    return {};
+}
+
+int ApiSupports(lua_State *thread) {
+    std::size_t length = 0;
+    const char *chars = lua_type(thread, 1) == LUA_TSTRING ? lua_tolstring(thread, 1, &length) : nullptr;
+    if (chars == nullptr) {
+        return Fail(thread, "game.api.supports: give a call's, an event's, a hook's or an attached script's handler's name, as \"items.give\", \"game.runtime.started\", \"vanilla:combat.monster_damage\" or \"on_used\"", "invalid_argument");
+    }
+    const std::string_view path(chars, length);
+    bool                   routed = false;
+    const std::string_view kind = KindOf(thread, path, routed);
+    lua_createtable(thread, 0, 5);
+    SetString(thread, "path", path);
+    SetBool(thread, "supported", !kind.empty());
+    SetString(thread, "status", kind.empty() ? "unsupported" : "supported");
+    SetString(thread, "reason", !kind.empty() ? "" : routed ? "not sent by this game yet (this pack's MoonFactory meaning)" : "not in this game");
+    if (!kind.empty()) {
+        SetString(thread, "kind", kind);
+    }
+    return 1;
+}
+
+// One entry of api.list, as Jeffie's records begin: every one offered, so supported.
+void ListEntry(lua_State *thread, int fields, std::string_view path, std::string_view kind, std::string_view summary) {
+    lua_createtable(thread, 0, fields + 6);
+    SetString(thread, "path", path);
+    SetString(thread, "kind", kind);
+    SetString(thread, "summary", summary);
+    SetBool(thread, "supported", true);
+    SetString(thread, "status", "supported");
+    SetString(thread, "reason", "");
+}
+
+int ApiList(lua_State *thread) {
+    const std::span<const Call>           calls = Calls();
+    const std::span<const EventInfo>      events = Events();
+    const std::vector<hooks::Hook *>     &all = hooks::All();
+    const std::span<const AttachHandler>  handlers = AttachHandlers();
+    const std::span<const AttachDecision> decisions = AttachDecisions();
+    lua_createtable(thread, static_cast<int>(calls.size() + events.size() + all.size() + handlers.size() + decisions.size()), 0);
+    int at = 1;
+    for (const Call &call : calls) {
+        ListEntry(thread, 4, std::string(call.domain) + "." + std::string(call.name), "call", call.summary);
+        SetString(thread, "domain", call.domain);
+        SetString(thread, "operation", call.name);
+        SetString(thread, "phase", PhaseWord(call.phase));
+        SetString(thread, "permission", call.permission == Permission::Read ? "game.read" : "game.write");
+        lua_rawseti(thread, -2, at++);
+    }
+    for (const EventInfo &event : events) {
+        // As the calling pack's subscription takes the name: a pack written for MoonFactory hears another event by it, or none.
+        bool                   routed = false;
+        const std::string_view heard = SubscribedEvent(thread, event.name, routed);
+        if (heard.empty()) {
+            continue;
+        }
+        const auto meant = std::ranges::find(events, heard, &EventInfo::name);
+        ListEntry(thread, 1, event.name, "event", meant != events.end() ? meant->summary : event.summary);
+        if (!event.alias.empty()) {
+            SetString(thread, "alias", event.alias);
+        }
+        lua_rawseti(thread, -2, at++);
+    }
+    for (const hooks::Hook *hook : all) {
+        ListEntry(thread, 1, hook->Declared().id, "hook", hook->Declared().summary);
+        SetBool(thread, "scripts", hook->TakesScripts());
+        lua_rawseti(thread, -2, at++);
+    }
+    for (const AttachHandler &handler : handlers) {
+        ListEntry(thread, 2, handler.name, "handler", std::format("an attached {} script's handler of {}", OfWord(handler.of), Events()[static_cast<std::size_t>(handler.event)].name));
+        SetString(thread, "of", OfWord(handler.of));
+        SetString(thread, "event", Events()[static_cast<std::size_t>(handler.event)].name);
+        lua_rawseti(thread, -2, at++);
+    }
+    for (const AttachDecision &decision : decisions) {
+        ListEntry(thread, 2, decision.name, "decision", std::format("an attached {} script's part in {}", OfWord(decision.of), decision.hook));
+        SetString(thread, "of", OfWord(decision.of));
+        SetString(thread, "hook", decision.hook);
+        lua_rawseti(thread, -2, at++);
+    }
     return 1;
 }
 
@@ -3050,6 +3178,8 @@ int PhysicsQuery(lua_State *thread) {
 
 const std::array kCalls = {
     Call{.domain = "session", .name = "get", .summary = "Whether a save is being played (story) or not (title).", .takes = "()", .returns = "{kind: \"title\" | \"story\"}", .phase = Phase::Any, .function = SessionGet},
+    Call{.domain = "api", .name = "supports", .summary = "Whether this game offers a call, an event, a hook or an attached script's handler by that name, and which it is.", .takes = "(path: string)", .returns = "{path: string, supported: boolean, status: \"supported\" | \"unsupported\", reason: string, kind: (\"call\" | \"event\" | \"hook\" | \"handler\" | \"decision\")?}", .phase = Phase::Any, .function = ApiSupports, .args = Args::Positional},
+    Call{.domain = "api", .name = "list", .summary = "Every call, event, hook and attached script's handler this game offers scripts, with what each does.", .takes = "()", .returns = "{{path: string, kind: \"call\" | \"event\" | \"hook\" | \"handler\" | \"decision\", summary: string, supported: true, status: \"supported\", reason: string, domain: string?, operation: string?, phase: string?, permission: string?, alias: string?, scripts: boolean?, of: string?, event: string?, hook: string?}}", .phase = Phase::Any, .function = ApiList},
     Call{.domain = "economy", .name = "get", .summary = "The money the party holds, and the most the wallet holds.", .takes = "()", .returns = "{currency: \"gilda\", amount: number, max_amount: number}", .function = EconomyGet},
     Call{.domain = "economy", .name = "add", .summary = "Gives the party 1 to 32,767 Gilda, up to the wallet's most.", .takes = "(request: {amount: number})", .returns = "{currency: \"gilda\", previous: number, amount: number, added: number}", .phase = Phase::Free, .permission = Permission::Write, .function = EconomyAdd, .args = Args::Table, .fields = "amount"},
     Call{.domain = "economy", .name = "spend", .summary = "Takes 1 to 32,767 Gilda from the party, only if it has them.", .takes = "(request: {amount: number})", .returns = "{currency: \"gilda\", previous: number, amount: number, spent: number}", .phase = Phase::Free, .permission = Permission::Write, .function = EconomySpend, .args = Args::Table, .fields = "amount"},

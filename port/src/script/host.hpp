@@ -199,6 +199,7 @@ private:
     friend std::span<const Call> RuntimeCalls(); // its calls are the host's own
     friend std::string_view      CallingPack(lua_State *thread);
     friend int                   CountThisTick(lua_State *thread, std::string_view kind);
+    friend std::string_view      SubscribedEvent(lua_State *thread, std::string_view name, bool &routed);
 };
 
 /**

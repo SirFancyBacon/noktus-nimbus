@@ -49,6 +49,22 @@
       "takes": "()"
     },
     {
+      "name": "api.supports",
+      "permission": "game.read",
+      "phase": "any",
+      "returns": "{path: string, supported: boolean, status: \"supported\" | \"unsupported\", reason: string, kind: (\"call\" | \"event\" | \"hook\" | \"handler\" | \"decision\")?}",
+      "summary": "Whether this game offers a call, an event, a hook or an attached script's handler by that name, and which it is.",
+      "takes": "(path: string)"
+    },
+    {
+      "name": "api.list",
+      "permission": "game.read",
+      "phase": "any",
+      "returns": "{{path: string, kind: \"call\" | \"event\" | \"hook\" | \"handler\" | \"decision\", summary: string, supported: true, status: \"supported\", reason: string, domain: string?, operation: string?, phase: string?, permission: string?, alias: string?, scripts: boolean?, of: string?, event: string?, hook: string?}}",
+      "summary": "Every call, event, hook and attached script's handler this game offers scripts, with what each does.",
+      "takes": "()"
+    },
+    {
       "name": "economy.get",
       "permission": "game.read",
       "phase": "play",

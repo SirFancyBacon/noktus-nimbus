@@ -10,6 +10,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Added
 
+- Mods: scripts ask whether the game offers a call, an event, a hook or an attached script's handler (`game.api.supports`) and
+  list all of them (`game.api.list`); docs/MODDING.md's promise of what stays working covers scripts and hooks. docs/SCRIPTING.md.
 - Mods: scripts send the player from a town to a town or dungeon the world map offers, as its Move menu does
   (`game.world.transition`). docs/SCRIPTING.md.
 - Mods: scripts play the game's own effects at a point in a dungeon: a bomb's blast, healing sparkles, a blow's or a guard's hit

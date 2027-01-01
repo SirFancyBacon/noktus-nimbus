@@ -24,6 +24,8 @@ An editor with luau-lsp checks scripts against the same declarations: tools/data
 | `hooks.remove` | `(token: number)` | `true` | `any` | Takes away a handler game.hooks.add added. |
 | `runtime.wait` | `(ticks: number)` | `()` | `any` | Suspends the handler or main script for 1 to 5,184,000 ticks. |
 | `session.get` | `()` | `{kind: "title" \| "story"}` | `any` | Whether a save is being played (story) or not (title). |
+| `api.supports` | `(path: string)` | `{path: string, supported: boolean, status: "supported" \| "unsupported", reason: string, kind: ("call" \| "event" \| "hook" \| "handler" \| "decision")?}` | `any` | Whether this game offers a call, an event, a hook or an attached script's handler by that name, and which it is. |
+| `api.list` | `()` | `{{path: string, kind: "call" \| "event" \| "hook" \| "handler" \| "decision", summary: string, supported: true, status: "supported", reason: string, domain: string?, operation: string?, phase: string?, permission: string?, alias: string?, scripts: boolean?, of: string?, event: string?, hook: string?}}` | `any` | Every call, event, hook and attached script's handler this game offers scripts, with what each does. |
 | `economy.get` | `()` | `{currency: "gilda", amount: number, max_amount: number}` | `play` | The money the party holds, and the most the wallet holds. |
 | `economy.add` | `(request: {amount: number})` | `{currency: "gilda", previous: number, amount: number, added: number}` | `free` | Gives the party 1 to 32,767 Gilda, up to the wallet's most. |
 | `economy.spend` | `(request: {amount: number})` | `{currency: "gilda", previous: number, amount: number, spent: number}` | `free` | Takes 1 to 32,767 Gilda from the party, only if it has them. |

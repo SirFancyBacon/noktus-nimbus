@@ -143,7 +143,7 @@ Calls are made as `game.<domain>.<name>(...)`, most with one table of named fiel
 named by their IDs, as documents name them: an item as `vanilla:bread` or a pack's own, a dungeon as
 `vanilla:divine_beast_cave`, a character as `toan` to `osmond`.
 
-Every call but `session.get`, `ui.notify`, `ui.hud_set`, `ui.choice_open`, `ui.choice_close`, the `render` and `input` calls, `weapons.get`, `characters.get`, `dungeons.get`, the `enemies` calls, `player.stamina_get` and `stamina_set`, `save.slot_id`, `save.get`, `save.version` and the runtime's needs a save being played, in a town or a dungeon: as
+Every call but `session.get`, the `api` calls, `ui.notify`, `ui.hud_set`, `ui.choice_open`, `ui.choice_close`, the `render` and `input` calls, `weapons.get`, `characters.get`, `dungeons.get`, the `enemies`, `entities`, `combat`, `physics` and `effects` calls, `player.stamina_get` and `stamina_set`, `save.slot_id`, `save.get`, `save.version` and the runtime's needs a save being played, in a town or a dungeon: as
 the game starts (a main script's first run) and on the title it returns `nil, message, "phase_violation"` (the store calls count
 a save from the moment it loads: "State in saves"). A call that changes the save needs more: the
 player walking freely, with no menu, talk, event, fishing or game over in progress, as the game's own code partway through one
@@ -153,6 +153,8 @@ try again. Calls change the save as a quest's steps do, through the same code (d
 | Call | Does |
 |---|---|
 | `session.get()` | `{kind}`: `"story"` while a save is being played, else `"title"` |
+| `api.supports(path)` | whether this game offers a call (`"items.give"`, with or without `game.`), an event (`"game.runtime.started"`, or Jeffie's alias for it, `"runtime.started"`), a hook (`"vanilla:combat.monster_damage"`) or an attached script's handler or decision (`"on_used"`, `"decide_price"`), by name only (not the fields a call takes): `{path, supported, status = "supported" \| "unsupported", reason, kind = "call" \| "event" \| "hook" \| "handler" \| "decision"}`, `reason` empty for one offered and `kind` only for one offered; an event's name is answered as the calling pack's subscription takes it (a pack written for MoonFactory: "Packs written for MoonFactory", so its `game.shop.purchased` isn't offered); a name that isn't text is refused (`invalid_argument`). A pack made for a later version asks it before using what that version added |
+| `api.list()` | every call, event, hook and attached script's handler and decision the game offers, in that order: `{{path, kind, summary, supported = true, status = "supported", reason = "", ...}, ...}`, a call's with its `domain`, `operation`, `phase` and `permission`, an event's with its `alias` where Jeffie's name differs, a hook's with `scripts` (whether scripts' handlers take part), a handler's with its `of` and `event`, a decision's with its `of` and `hook` (a handler's or a decision's name may be listed for more than one kind of thing, its `of` telling them apart); its events as the calling pack takes their names (a pack written for MoonFactory: a name it hears nothing by left out, `game.weapon.built_up` with its meaning there). Made anew each call: a script that reads it often keeps it |
 | `economy.get()` | `{currency = "gilda", amount, max_amount}` (65,535) |
 | `economy.add({amount})` | gives 1 to 32,767 Gilda up to the wallet's most: `{currency, previous, amount, added}` |
 | `economy.spend({amount})` | takes 1 to 32,767 Gilda, failing (`"failed"`) and taking nothing where the party has less: `{currency, previous, amount, spent}` |
@@ -367,6 +369,11 @@ The names and shapes are Jeffie's API's (its `tools/modapi`), with these differe
   status); no `haste`. `effects.burst` has no `smoke` (MoonMod's is a smoke its bomb effect gained; the game's bomb has none of its
   own), a `heal` plays round the character being played as retail's does, it plays only under the player's control, and a pack plays
   at most 4 a tick.
+- **`api.supports`** answers any name, `supported` false for one it doesn't offer (Jeffie's fails a name outside his catalogue),
+  names events, hooks and attached scripts' handlers too, and adds `kind`; `api.list` lists this game's calls, events, hooks and
+  handlers, not a catalogue of both games', its call records without Jeffie's `framework_api_major` and `domain_api_major`, the
+  others without `domain`, `operation`, `phase` and `permission` (his list holds only operations), and a runtime call's
+  `permission` is `game.read` (his empty); no `api.call` (every call is made by its own name).
 - **`world.transition`** goes only where the world map offers, from a town's ground, as its Move menu does: not from a dungeon
   (retail leaves one by its escape, its floor select or its way back), to a field, or to a floor a pack registered; its answer has
   no map numbers.
