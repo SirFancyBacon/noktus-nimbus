@@ -22,6 +22,7 @@
 #include <vector>
 
 #include "app/gameloop.hpp"
+#include "combat/control.hpp"
 #include "dialog/script_choice.hpp"
 #include "hooks/hooks.hpp"
 #include "input/pack_actions.hpp"
@@ -1289,6 +1290,7 @@ struct Host::Impl {
         input::pack_actions::RemovePack(pack.id);
         dialog::script_choice::RemovePack(pack.id);
         ui::boss_caption::RemovePack(pack.id);
+        combat::ForgetScalesOf(pack.id); // its monsters drawn at their own size again, as Jeffie's API gives a mod's back as it unloads
         for (const Subscription &subscription : pack.subscriptions) {
             Forget(subscription);
         }
@@ -1910,7 +1912,7 @@ struct Host::Impl {
 
 std::string_view CallingPack(lua_State *thread) {
     const Host::Impl::Pack *pack = Host::Impl::Of(thread).running.pack;
-    return pack != nullptr ? std::string_view(pack->id) : std::string_view();
+    return pack != nullptr ? std::string_view(pack->id) : std::string_view(""); // never a null pointer: Lua copies from it
 }
 
 std::string_view SubscribedEvent(lua_State *thread, std::string_view name, bool &routed) {

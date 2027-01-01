@@ -66,6 +66,12 @@ void MonsterControlKilled(CMonstorUnit &unit, int monster);
 /** Monster `monster` taken off the floor without a kill (its script's _STATUS_SET_DEAD): as killed, its hold told "removed". */
 void MonsterControlRemoved(CMonstorUnit &unit, int monster);
 
+/** The tint a script gave monster (game.entities.tint), drawn while it lasts: through its death motion too, until it's removed. */
+std::optional<combat::Tint> MonsterControlTint(int monster);
+
+/** Monster was drawn with its tint on a tick in play: one tick of it spent. */
+void MonsterControlTintDrawn(int monster);
+
 /** Whether monster `monster` is held: its tick plays MonsterControlStep in place of its script. */
 bool MonsterControlHeld(int monster);
 

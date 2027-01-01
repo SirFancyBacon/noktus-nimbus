@@ -550,8 +550,7 @@
   },
   {
    "name": "entities.scale_set",
-   "status": "not_in_1_0",
-   "note": "touches drawing"
+   "status": "same"
   },
   {
    "name": "entities.script_int_set",
@@ -576,8 +575,7 @@
   },
   {
    "name": "entities.tint",
-   "status": "not_in_1_0",
-   "note": "touches drawing"
+   "status": "same"
   },
   {
    "name": "entities.knockback",

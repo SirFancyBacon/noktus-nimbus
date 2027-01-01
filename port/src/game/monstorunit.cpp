@@ -9,6 +9,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <format>
+#include <optional>
 #include <functional>
 #include <print>
 #include <span>
@@ -1070,7 +1071,40 @@ void CMonstorUnit::DrawMonstor() {
             }
 
             chara[i][0].Step();
+
+            // Port: a script's tint (game.entities.tint) multiplies the lights this monster is drawn in; the scene's go back after it, as
+            // its ambient does below.
+            const std::optional<combat::Tint> tint = MonsterControlTint(i);
+            float                             scene_direction[4][4];
+            float                             scene_colour[4][4];
+            if (tint) {
+                sceVu0FVECTOR tinted;
+                sceVu0CopyVector(tinted, ambient);
+                tinted[0] *= tint->r;
+                tinted[1] *= tint->g;
+                tinted[2] *= tint->b;
+                MGSetAmbient(tinted);
+                MGGetPLight(scene_direction, scene_colour);
+                float tinted_colour[4][4];
+                sceVu0CopyMatrix(tinted_colour, scene_colour);
+                for (float *colour : tinted_colour) {
+                    colour[0] *= tint->r;
+                    colour[1] *= tint->g;
+                    colour[2] *= tint->b;
+                }
+                MGSetPLight(scene_direction, tinted_colour);
+            }
+
             character->Draw();
+
+            if (tint) {
+                MGSetPLight(scene_direction, scene_colour);
+                MGSetAmbient(ambient);
+                // Counted on the ticks it's drawn in play: a tint of n ticks is drawn n times.
+                if (paused == 0) {
+                    MonsterControlTintDrawn(i);
+                }
+            }
 
             for (int j = 0; j < monster[i].attachment_count; j++) {
                 if (chara[i][j + 1].frame != nullptr) {
@@ -1223,6 +1257,9 @@ void CMonstorUnit::DrawShadowMonstor() {
             .radius = render::kCharacterContactRadius * character.scale[0],
             .strength = render::kCharacterContactStrength
         });
+        // Port: the shadow takes the monster's own size, as CCharacter::DrawShadow does: a kind's monsters share one shadow frame, and one
+        // drawn at a script's size (game.entities.scale_set) mustn't leave the others' shadows at it.
+        character.shadow_frame->SetScale(character.scale[0], character.scale[1], character.scale[2]);
         character.shadow_frame->SetPosition(position);
         character.shadow_frame->SetRotation(0.0f, rotation[1], 0.0f);
         position[1] -= mon.shadow_length;

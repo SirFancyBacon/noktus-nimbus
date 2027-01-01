@@ -658,6 +658,24 @@
       "takes": "(request: {entity: number | {id: number}, direction: {x: number, z: number}, speed: number})"
     },
     {
+      "name": "entities.tint",
+      "permission": "game.write",
+      "phase": "any",
+      "returns": "{entity: number, color: {r: number, g: number, b: number}, frames: number}",
+      "since": "1.0.0",
+      "summary": "Draws a live monster in a colour for up to 3600 ticks, each channel (0 to 255) multiplying the lights it's drawn in; 0 ticks ends it.",
+      "takes": "(request: {entity: number | {id: number}, color: {r: number, g: number, b: number}, frames: number})"
+    },
+    {
+      "name": "entities.scale_set",
+      "permission": "game.write",
+      "phase": "any",
+      "returns": "{entity: number, changed: boolean, previous_factor: number, scale: number, owner: string}",
+      "since": "1.0.0",
+      "summary": "Draws a live monster at 0.5 to 3 times its own size, model and shadow, as the calling pack's until 1 gives it back.",
+      "takes": "(request: {entity: number | {id: number}, scale: number})"
+    },
+    {
       "name": "combat.damage",
       "permission": "game.write",
       "phase": "any",

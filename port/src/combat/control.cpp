@@ -26,6 +26,8 @@ struct Slot {
     std::optional<Request>  request;
     int                     damage = 0; // a script's (game.combat.damage), waiting for the monster's next tick
     int                     slow = 0;   // ticks left of a slow a script gave (game.combat.status_add), which retail never counts down
+    Tint                    tint;       // a script's colour (game.entities.tint), while its frames last
+    std::optional<Scale>    scale;      // a pack's script's size (game.entities.scale_set)
 };
 
 std::array<Slot, kMonsterSlots>          g_slots;
@@ -332,6 +334,48 @@ int ScriptSlow(int slot) {
 void SetScriptSlow(int slot, int ticks) {
     if (EnemyAt(slot) != nullptr) {
         At(slot).slow = std::max(ticks, 0);
+    }
+}
+
+bool SetTint(int slot, Tint tint) {
+    if (EnemyAt(slot) == nullptr) {
+        return false;
+    }
+    tint.frames = std::max(tint.frames, 0);
+    At(slot).tint = tint;
+    return true;
+}
+
+std::optional<Tint> TintOf(int slot) {
+    if (!InRange(slot) || At(slot).tint.frames <= 0) {
+        return std::nullopt;
+    }
+    return At(slot).tint;
+}
+
+void StepTint(int slot) {
+    if (InRange(slot) && At(slot).tint.frames > 0) {
+        At(slot).tint.frames--;
+    }
+}
+
+bool SetScale(int slot, std::optional<Scale> scale) {
+    if (EnemyAt(slot) == nullptr) {
+        return false;
+    }
+    At(slot).scale = std::move(scale);
+    return true;
+}
+
+const Scale *ScaleOf(int slot) {
+    return InRange(slot) && At(slot).scale ? &*At(slot).scale : nullptr;
+}
+
+void ForgetScalesOf(std::string_view owner) {
+    for (Slot &slot : g_slots) {
+        if (slot.scale && slot.scale->owner == owner) {
+            slot.scale.reset();
+        }
     }
 }
 

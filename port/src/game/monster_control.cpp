@@ -50,6 +50,40 @@ std::array<StandingSpan, 16> g_span{};
 std::array<int, 16>          g_landed{}; // the record that last landed on each monster, -1 none
 std::array<int, 16>          g_waited{}; // ticks each held monster's step has waited for its motion to be taken up
 std::array<combat::Outcome, 16> g_outcome{}; // what the hit judged this tick makes each monster do
+// Each monster's own size while a script's scale (game.entities.scale_set) is drawn on it, to put back: the game sets a character's size
+// only as its model is loaded, so a monster left scaled would pass its size on to the next monster in the place.
+std::array<std::optional<std::array<float, 3>>, 16> g_own_scale{};
+// A killed monster's tint, drawn through its death motion until it's removed (its combat slot goes at the killing blow).
+std::array<std::optional<combat::Tint>, 16> g_dying_tint{};
+
+// Slot's monster drawn at its own size again, where a script's scale changed it.
+void RestoreScale(CMonstorUnit &unit, int monster) {
+    std::optional<std::array<float, 3>> &own = g_own_scale[static_cast<std::size_t>(monster)];
+    if (own) {
+        unit.chara[monster][0].SetScale((*own)[0], (*own)[1], (*own)[2]);
+        own.reset();
+    }
+}
+
+// A script's scale on slot's monster, taken up on its tick: its own size times the factor (model and shadow, its attachments with them),
+// or its own size back once the scale is given up.
+void ApplyScale(CMonstorUnit &unit, int monster) {
+    const combat::Scale *scale = combat::ScaleOf(monster);
+    if (scale == nullptr) {
+        // Given back by its script; a killed monster (its slot gone) keeps its size through its death motion, restored as it's removed.
+        if (combat::EnemyAt(monster) != nullptr) {
+            RestoreScale(unit, monster);
+        }
+        return;
+    }
+    CCharacter                          &character = unit.chara[monster][0];
+    std::optional<std::array<float, 3>> &own = g_own_scale[static_cast<std::size_t>(monster)];
+    if (!own) {
+        own = std::array<float, 3>{character.scale[0], character.scale[1], character.scale[2]};
+    }
+    const auto factor = static_cast<float>(scale->factor);
+    character.SetScale((*own)[0] * factor, (*own)[1] * factor, (*own)[2] * factor);
+}
 
 // The most ticks a step waits for its motion to be taken up (a blend takes about 10).
 constexpr int kMostBlendTicks = 30;
@@ -186,7 +220,10 @@ void MonsterControlStarted(CMonstorUnit &unit, int monster, int species) {
     if (!InRange(monster)) {
         return;
     }
-    // A monster that held the place before can't leave its reaction behind.
+    // A monster that held the place before can't leave its reaction behind, nor its size or tint: the new one's character is a fresh copy
+    // of its kind's, so the size kept for the last is only forgotten.
+    g_own_scale[static_cast<std::size_t>(monster)].reset();
+    g_dying_tint[static_cast<std::size_t>(monster)].reset();
     combat::MonsterStarted(monster, species, ModelName(unit, monster));
     combat::ForgetPoise(monster);
     g_lock_on[static_cast<std::size_t>(monster)] = {};
@@ -203,6 +240,9 @@ void MonsterControlCleared() {
             script::PostEnemyRecovered(enemy->handle, monster, enemy->species, combat::StateName(held->state), held->name, "cleared");
         }
     }
+    // The floor's characters are gone with it (their frames the mode's): the sizes kept are only forgotten, each next monster a fresh copy.
+    g_own_scale.fill({});
+    g_dying_tint.fill({});
     combat::ReleaseAll();
     combat::ForgetAllPoise();
     g_lock_on.fill({});
@@ -212,7 +252,13 @@ void MonsterControlCleared() {
 }
 
 void MonsterControlRemoved(CMonstorUnit &unit, int monster) {
-    if (!InRange(monster) || combat::EnemyAt(monster) == nullptr) {
+    if (!InRange(monster)) {
+        return;
+    }
+    // A killed monster kept its size and tint through its death motion, its slot already gone: both end here.
+    RestoreScale(unit, monster);
+    g_dying_tint[static_cast<std::size_t>(monster)].reset();
+    if (combat::EnemyAt(monster) == nullptr) {
         return;
     }
     EndHeld(unit, monster, false, "removed");
@@ -222,11 +268,34 @@ void MonsterControlRemoved(CMonstorUnit &unit, int monster) {
     g_outcome[static_cast<std::size_t>(monster)] = combat::Outcome::Retail;
 }
 
+std::optional<combat::Tint> MonsterControlTint(int monster) {
+    if (!InRange(monster)) {
+        return std::nullopt;
+    }
+    if (std::optional<combat::Tint> tint = combat::TintOf(monster)) {
+        return tint;
+    }
+    const std::optional<combat::Tint> &dying = g_dying_tint[static_cast<std::size_t>(monster)];
+    return dying && dying->frames > 0 ? dying : std::nullopt;
+}
+
+void MonsterControlTintDrawn(int monster) {
+    if (!InRange(monster)) {
+        return;
+    }
+    if (combat::TintOf(monster)) {
+        combat::StepTint(monster);
+    } else if (std::optional<combat::Tint> &dying = g_dying_tint[static_cast<std::size_t>(monster)]; dying && --dying->frames <= 0) {
+        dying.reset();
+    }
+}
+
 void MonsterControlTakeRequest(CMonstorUnit &unit, int monster) {
     if (InRange(monster)) {
         g_landed[static_cast<std::size_t>(monster)] = -1; // a hit noted last tick that ran no hit handler is no hit of this one
         g_outcome[static_cast<std::size_t>(monster)] = combat::Outcome::Retail;
         combat::StepPoise(monster, combat::CurrentRules());
+        ApplyScale(unit, monster);
     }
     std::optional<combat::Request> request = combat::TakeRequest(monster);
     if (!request) {
@@ -407,6 +476,8 @@ void MonsterControlKilled(CMonstorUnit &unit, int monster) {
         return;
     }
     EndHeld(unit, monster, false, "killed");
+    // Its size stays as it was and its tint is kept, for its death motion, until it's removed.
+    g_dying_tint[static_cast<std::size_t>(monster)] = combat::TintOf(monster);
     combat::MonsterGone(monster);
     combat::ForgetPoise(monster);
     g_lock_on[static_cast<std::size_t>(monster)] = {};

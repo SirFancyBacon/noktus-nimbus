@@ -2842,6 +2842,10 @@ constexpr int kMostMonsterStat = 32767;
 // A shove's speed in game units a tick, clamped as Jeffie's is, and a query's reach.
 constexpr double kLeastKnock = 0.5;
 constexpr double kMostKnock = 40.0;
+// A tint's longest, a minute (Jeffie's), and a scale's bounds: a monster drawn at half to three times its own size.
+constexpr int    kMostTintFrames = 3600;
+constexpr double kLeastScale = 0.5;
+constexpr double kMostScale = 3.0;
 constexpr double kMostQueryRadius = 10000.0;
 constexpr double kMostCoordinate = 1000000.0;
 
@@ -3113,6 +3117,90 @@ int EntitiesKnockback(lua_State *thread) {
     lua_createtable(thread, 0, 2);
     SetNumber(thread, "entity", live->enemy.handle);
     SetNumber(thread, "speed", clamped);
+    return 1;
+}
+
+// A colour a live monster is drawn in for a while (Jeffie's entities.tint): each channel multiplies the lights it's drawn in, so white
+// leaves it as it is; a new tint replaces the last, 0 frames ends it, and it ends with the monster.
+int EntitiesTint(lua_State *thread) {
+    constexpr const char *kCall = "game.entities.tint";
+    std::string           message;
+    const char           *code = nullptr;
+    const std::optional<LiveEntity> live = EntityField(thread, kCall, message, code);
+    if (!live) {
+        return Fail(thread, message, code);
+    }
+    std::array<int, 3> channels{};
+    bool               colour = false;
+    lua_getfield(thread, 1, "color");
+    if (lua_istable(thread, -1)) {
+        colour = true;
+        for (std::size_t i = 0; i < channels.size(); ++i) {
+            lua_getfield(thread, -1, std::array{"r", "g", "b"}[i]);
+            const double value = lua_type(thread, -1) == LUA_TNUMBER ? lua_tonumber(thread, -1) : -1.0;
+            lua_pop(thread, 1);
+            if (!(value == std::floor(value) && value >= 0.0 && value <= 255.0)) {
+                colour = false;
+                break;
+            }
+            channels[i] = static_cast<int>(value);
+        }
+    }
+    lua_pop(thread, 1);
+    if (!colour) {
+        return Fail(thread, std::format("{}: color is {{r, g, b}}, each a whole number from 0 to 255", kCall), "invalid_argument");
+    }
+    const std::optional<int> frames = WholeField(thread, kCall, "frames", 0, kMostTintFrames, std::nullopt, message);
+    if (!frames) {
+        return Fail(thread, message, "invalid_argument");
+    }
+    const combat::Tint tint{.r = static_cast<float>(channels[0]) / 255.0f, .g = static_cast<float>(channels[1]) / 255.0f,
+                            .b = static_cast<float>(channels[2]) / 255.0f, .frames = *frames};
+    if (!combat::SetTint(live->enemy.slot, tint)) {
+        return Fail(thread, std::format("{}: entity {} is no live monster", kCall, live->enemy.handle), "failed");
+    }
+    lua_createtable(thread, 0, 3);
+    SetNumber(thread, "entity", live->enemy.handle);
+    lua_createtable(thread, 0, 3);
+    SetNumber(thread, "r", channels[0]);
+    SetNumber(thread, "g", channels[1]);
+    SetNumber(thread, "b", channels[2]);
+    lua_setfield(thread, -2, "color");
+    SetNumber(thread, "frames", *frames);
+    return 1;
+}
+
+// A live monster drawn at a size (Jeffie's entities.scale_set): its own size times scale, model and shadow; its spheres go where the
+// larger or smaller model's frames are, at their own radius. The scale is the calling pack's: another pack's script can't change it, 1
+// gives it back, and it's given back with the monster or as the pack's scripts are suspended.
+int EntitiesScaleSet(lua_State *thread) {
+    constexpr const char *kCall = "game.entities.scale_set";
+    std::string           message;
+    const char           *code = nullptr;
+    const std::optional<LiveEntity> live = EntityField(thread, kCall, message, code);
+    if (!live) {
+        return Fail(thread, message, code);
+    }
+    const std::optional<double> scale = FiniteField(thread, "scale");
+    if (!scale || *scale < kLeastScale || *scale > kMostScale) {
+        return Fail(thread, std::format("{}: scale is a number from {} to {}", kCall, kLeastScale, kMostScale), "invalid_argument");
+    }
+    const std::string_view pack = CallingPack(thread);
+    const combat::Scale   *held = combat::ScaleOf(live->enemy.slot);
+    if (held != nullptr && held->owner != pack) {
+        return Fail(thread, std::format("{}: entity {}'s scale is pack {}'s", kCall, live->enemy.handle, held->owner), "failed");
+    }
+    const double previous = held != nullptr ? held->factor : 1.0;
+    const double factor = *scale;
+    if (!combat::SetScale(live->enemy.slot, factor == 1.0 ? std::nullopt : std::optional{combat::Scale{.factor = factor, .owner = std::string(pack)}})) {
+        return Fail(thread, std::format("{}: entity {} is no live monster", kCall, live->enemy.handle), "failed");
+    }
+    lua_createtable(thread, 0, 5);
+    SetNumber(thread, "entity", live->enemy.handle);
+    SetBool(thread, "changed", previous != factor);
+    SetNumber(thread, "previous_factor", previous);
+    SetNumber(thread, "scale", factor);
+    SetString(thread, "owner", factor == 1.0 ? std::string_view("") : pack); // a literal: Lua copies from its pointer, never null
     return 1;
 }
 
@@ -3388,6 +3476,8 @@ const std::array kCalls = {
     Call{.domain = "entities", .name = "get", .summary = "A monster by its handle: alive, with its life, stats and position, or expired (defeated, or its floor left).", .takes = "(entity: number | {id: number})", .returns = DC_ENTITY_OR_GONE, .phase = Phase::Any, .function = EntitiesGet, .args = Args::Positional},
     Call{.domain = "entities", .name = "set_stats", .summary = "Sets a live monster's life (within its most), most life, defense, rewards or drop.", .takes = "(request: {entity: number | {id: number}, hp: number?, max_hp: number?, defense: number?, reward_exp: number?, reward_money: number?, drop_item: string?})", .returns = "{entity: number, changed: boolean, previous: " DC_ENTITY_STATS ", stats: " DC_ENTITY_STATS "}", .phase = Phase::Any, .permission = Permission::Write, .function = EntitiesSetStats, .args = Args::Table, .fields = "entity hp max_hp defense reward_exp reward_money drop_item"},
     Call{.domain = "entities", .name = "knockback", .summary = "Shoves a live monster along the ground at a speed (0.5 to 40 game units a tick) that slows to a stop, scaled by its species' knockback as a blow's.", .takes = "(request: {entity: number | {id: number}, direction: {x: number, z: number}, speed: number})", .returns = "{entity: number, speed: number}", .phase = Phase::Any, .permission = Permission::Write, .function = EntitiesKnockback, .args = Args::Table, .fields = "entity direction speed"},
+    Call{.domain = "entities", .name = "tint", .summary = "Draws a live monster in a colour for up to 3600 ticks, each channel (0 to 255) multiplying the lights it's drawn in; 0 ticks ends it.", .takes = "(request: {entity: number | {id: number}, color: {r: number, g: number, b: number}, frames: number})", .returns = "{entity: number, color: {r: number, g: number, b: number}, frames: number}", .phase = Phase::Any, .permission = Permission::Write, .function = EntitiesTint, .args = Args::Table, .fields = "entity color frames"},
+    Call{.domain = "entities", .name = "scale_set", .summary = "Draws a live monster at 0.5 to 3 times its own size, model and shadow, as the calling pack's until 1 gives it back.", .takes = "(request: {entity: number | {id: number}, scale: number})", .returns = "{entity: number, changed: boolean, previous_factor: number, scale: number, owner: string}", .phase = Phase::Any, .permission = Permission::Write, .function = EntitiesScaleSet, .args = Args::Table, .fields = "entity scale"},
     Call{.domain = "combat", .name = "damage", .summary = "Takes 1 to 1,000,000 life from a live monster as its next tick starts, a hit with no character: its number, flash and hit or death handlers as a blow's.", .takes = "(request: {entity: number | {id: number}, amount: number})", .returns = "{entity: number, amount: number, waiting: number, hp: number, queued: true}", .phase = Phase::Any, .permission = Permission::Write, .function = CombatDamage, .args = Args::Table, .fields = "entity amount"},
     Call{.domain = "combat", .name = "status_add", .summary = "Slows or stops a live monster for 1 to 32,767 ticks, as retail's statuses take, a timer only lengthened.", .takes = "(request: {entity: number | {id: number}, status: \"slow\" | \"stop\", duration_frames: number})", .returns = "{entity: number, status: \"slow\" | \"stop\", duration_frames: number, previous_frames: number, changed: boolean}", .phase = Phase::Any, .permission = Permission::Write, .function = CombatStatusAdd, .args = Args::Table, .fields = "entity status duration_frames"},
     Call{.domain = "effects", .name = "burst", .summary = "Plays one of the game's own effects once at a point on the dungeon floor, drawn only: a blast, healing sparkles, a blow's or a guard's hit marks or a bullet's hit.", .takes = "(request: {kind: \"explosion\" | \"heal\" | \"sparks\" | \"guard\" | \"impact\", position: {x: number, y: number, z: number}, scale: number?})", .returns = "{kind: string}", .phase = Phase::Any, .permission = Permission::Write, .function = EffectsBurst, .args = Args::Table, .fields = "kind position scale"},

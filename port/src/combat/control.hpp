@@ -186,4 +186,38 @@ int ScriptSlow(int slot);
 /** Sets the ticks left of a script's slow on slot's live monster; 0 for none. */
 void SetScriptSlow(int slot, int ticks);
 
+/** The colour a script draws a monster in (game.entities.tint): each channel, 0 to 1, multiplies the lights it's drawn in (1, 1, 1
+    leaves it as it is), for frames more ticks it's drawn. */
+struct Tint {
+    float r = 1.0f;
+    float g = 1.0f;
+    float b = 1.0f;
+    int   frames = 0;
+};
+
+/** Sets slot's live monster's tint, replacing any; frames 0 ends it. False where the slot has no monster. Dropped with the monster. */
+bool SetTint(int slot, Tint tint);
+
+/** Slot's tint while it lasts (frames above 0), else nothing. */
+std::optional<Tint> TintOf(int slot);
+
+/** One tick of slot's monster: its tint's frames counted down. */
+void StepTint(int slot);
+
+/** The size a pack's script draws a monster at (game.entities.scale_set): factor times its own size, model and shadow. */
+struct Scale {
+    double      factor = 1.0; /**< As the script gave it: the character is drawn at its float. */
+    std::string owner; /**< The pack whose it is: another pack's script can't change it. */
+};
+
+/** Sets slot's live monster's scale, or with nothing gives it back its own size. False where the slot has no monster. Dropped with the
+    monster; port/src/game/monster_control.cpp applies it on the monster's tick and puts its own size back. */
+bool SetScale(int slot, std::optional<Scale> scale);
+
+/** Slot's scale, or nullptr where none is asked. */
+const Scale *ScaleOf(int slot);
+
+/** A pack's scales given back (its scripts suspended): each monster it scaled drawn at its own size again. */
+void ForgetScalesOf(std::string_view owner);
+
 } // namespace dc::combat

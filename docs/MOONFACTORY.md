@@ -9,10 +9,10 @@ there, are in docs/SCRIPTING.md, "Events". A script asks `game.api.supports(path
 
 Of his 362 operations:
 
-- **ours by the same name**: 65
+- **ours by the same name**: 67
 - **ours under another name**: 19
 - **documents or hooks do it**: 40
-- **not in 1.0**: 238
+- **not in 1.0**: 236
 
 Documents are a pack's JSON files (docs/DOCUMENTS.md and each framework's own); hooks are the game's decisions that
 rules and scripts take part in (docs/HOOKS.md), as the game makes them: a hook doesn't make the game do something a
@@ -193,12 +193,12 @@ are MoonMod's own systems (co-op, gear, zones, skill trees, its manager).
 | `entities.query` | ours by the same name | `entities.query` |  |
 | `entities.get` | ours by the same name | `entities.get` |  |
 | `entities.set_stats` | ours by the same name | `entities.set_stats` |  |
-| `entities.scale_set` | not in 1.0 |  | touches drawing |
+| `entities.scale_set` | ours by the same name | `entities.scale_set` |  |
 | `entities.script_int_set` | not in 1.0 |  |  |
 | `entities.spawn` | not in 1.0 | `vanilla:enemy.spawn` | as characters.spawn |
 | `entities.despawn` | not in 1.0 |  |  |
 | `entities.set_active_limit` | not in 1.0 |  | past the game's own tables (rooms, slots, floors) |
-| `entities.tint` | not in 1.0 |  | touches drawing |
+| `entities.tint` | ours by the same name | `entities.tint` |  |
 | `entities.knockback` | ours by the same name | `entities.knockback` |  |
 
 ## events

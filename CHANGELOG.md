@@ -10,6 +10,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Added
 
+- Mods: scripts draw a live monster in a colour for a while (`game.entities.tint`) and at half to three times its size
+  (`game.entities.scale_set`, the calling pack's until it gives it back). docs/SCRIPTING.md.
 - Mods: every call, event, hook and attached script's handler and decision says the game's version it came in (`since`), in
   `game.api.list()` and the dumps; docs/SCRIPT_API.md marks one that came later than 1.0.0.
 - Mods: docs/MODDING.md, "What the dumps hold", gives every field of the script API and hooks dumps (`--dump-script-api`,

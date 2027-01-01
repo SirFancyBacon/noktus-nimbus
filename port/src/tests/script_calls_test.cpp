@@ -1109,6 +1109,90 @@ TEST(ScriptApi, EveryNameSaysTheVersionItCameIn) {
     }
 }
 
+// entities.tint and scale_set (docs/SCRIPTING.md): a tint replaces the last and counts down with the monster's ticks; a scale is the
+// calling pack's, another pack's script refused, 1 giving it back, and a pack's scales given back as its scripts are suspended.
+TEST_F(ScriptCalls, AMonstersTintCountsDownAndItsScaleIsTheCallingPacks) {
+    const struct Reset {
+        ~Reset() { combat::ReleaseAll(); }
+    } reset;
+    const int skeleton = enemies::SpeciesEntry("vanilla:skeleton_soldier");
+    combat::MonsterStarted(3, skeleton, "e03a");
+    combat::MonsterStarted(4, skeleton, "e03a");
+    const int first = combat::EnemyAt(3)->handle;
+    const int second = combat::EnemyAt(4)->handle;
+    game.monsters[3] = {.hp = 30, .max_hp = 40, .defense = 3, .reward_exp = 4, .reward_money = 6, .drop_item = -1, .x = 0.0f, .y = 0.0f, .z = 0.0f};
+    game.monsters[4] = game.monsters[3];
+    Run(std::format(R"(
+        local t = assert(game.entities.tint({{entity = {0}, color = {{r = 255, g = 51, b = 0}}, frames = 2}}))
+        print(t.entity == {0}, t.color.r, t.color.g, t.color.b, t.frames)
+        print(game.entities.tint({{entity = {0}, color = {{r = 256, g = 0, b = 0}}, frames = 2}}))
+        print(game.entities.tint({{entity = {0}, color = {{r = 1, g = 0}}, frames = 2}}))
+        print(game.entities.tint({{entity = {0}, color = {{r = 0, g = 0, b = 0}}, frames = 3601}}))
+        local s = assert(game.entities.scale_set({{entity = {0}, scale = 2}}))
+        print(s.changed, s.previous_factor, s.scale, s.owner)
+        print(game.entities.scale_set({{entity = {0}, scale = 3.5}}))
+    )", first), "sizer");
+    ASSERT_EQ(printed.size(), 6u);
+    EXPECT_EQ(printed[0], "true\t255\t51\t0\t2");
+    EXPECT_TRUE(printed[1].ends_with("invalid_argument")) << printed[1];
+    EXPECT_TRUE(printed[2].ends_with("invalid_argument")) << "a channel missing: " << printed[2];
+    EXPECT_TRUE(printed[3].ends_with("invalid_argument")) << printed[3];
+    EXPECT_EQ(printed[4], "true\t1\t2\tsizer");
+    EXPECT_TRUE(printed[5].ends_with("invalid_argument")) << printed[5];
+    const std::optional<combat::Tint> tint = combat::TintOf(3);
+    ASSERT_TRUE(tint.has_value());
+    EXPECT_FLOAT_EQ(tint->r, 1.0f);
+    EXPECT_FLOAT_EQ(tint->g, 0.2f);
+    EXPECT_FLOAT_EQ(tint->b, 0.0f);
+    combat::StepTint(3);
+    EXPECT_TRUE(combat::TintOf(3).has_value());
+    combat::StepTint(3);
+    EXPECT_FALSE(combat::TintOf(3).has_value()) << "its frames spent";
+    ASSERT_NE(combat::ScaleOf(3), nullptr);
+    EXPECT_DOUBLE_EQ(combat::ScaleOf(3)->factor, 2.0);
+
+    // Another pack's script can't change it; the owner gives a second monster's back with 1.
+    Run(std::format(R"(
+        print(game.entities.scale_set({{entity = {0}, scale = 1.5}}))
+        local s = assert(game.entities.scale_set({{entity = {1}, scale = 0.5}}))
+        local back = assert(game.entities.scale_set({{entity = {1}, scale = 1}}))
+        print(s.previous_factor, back.changed, back.previous_factor, back.scale)
+    )", first, second), "other");
+    ASSERT_EQ(printed.size(), 2u);
+    EXPECT_TRUE(printed[0].contains("is pack sizer's") && printed[0].ends_with("failed")) << printed[0];
+    EXPECT_EQ(printed[1], "1\ttrue\t0.5\t1");
+    EXPECT_EQ(combat::ScaleOf(4), nullptr) << "given back";
+
+    // A new tint replaces the last; 0 frames ends it.
+    Run(std::format(R"(
+        assert(game.entities.tint({{entity = {0}, color = {{r = 0, g = 0, b = 255}}, frames = 10}}))
+        assert(game.entities.tint({{entity = {0}, color = {{r = 0, g = 255, b = 0}}, frames = 5}}))
+        print(game.entities.scale_set({{entity = {0}, scale = 1}}).owner == "")
+    )", second), "painter");
+    ASSERT_EQ(printed.size(), 1u);
+    EXPECT_EQ(printed[0], "true") << "no owner once given back";
+    ASSERT_TRUE(combat::TintOf(4).has_value());
+    EXPECT_FLOAT_EQ(combat::TintOf(4)->g, 1.0f);
+    EXPECT_FLOAT_EQ(combat::TintOf(4)->b, 0.0f);
+    EXPECT_EQ(combat::TintOf(4)->frames, 5);
+    Run(std::format("assert(game.entities.tint({{entity = {0}, color = {{r = 0, g = 0, b = 0}}, frames = 0}}))", second), "ender");
+    EXPECT_FALSE(combat::TintOf(4).has_value()) << "0 frames ends it";
+    EXPECT_DOUBLE_EQ(combat::ScaleOf(3)->factor, 2.0) << "the other pack's call changed nothing";
+
+    // A pack's scales go as its scripts are suspended; a tint or scale on no live monster fails.
+    combat::ForgetScalesOf("sizer");
+    EXPECT_EQ(combat::ScaleOf(3), nullptr);
+    combat::MonsterGone(4);
+    Run(std::format(R"(
+        print(game.entities.tint({{entity = {0}, color = {{r = 0, g = 0, b = 0}}, frames = 1}}))
+        print(game.entities.scale_set({{entity = {0}, scale = 2}}))
+    )", second), "late");
+    ASSERT_EQ(printed.size(), 2u);
+    EXPECT_FALSE(printed[0].starts_with("table")) << printed[0];
+    EXPECT_TRUE(printed[0].starts_with("nil")) << printed[0];
+    EXPECT_TRUE(printed[1].starts_with("nil")) << printed[1];
+}
+
 TEST_F(ScriptCalls, AGameSoundIsPlayedByItsTableNumber) {
     game.free_play = false;
     game.silent = {3};
