@@ -43,20 +43,20 @@ DOOR_CUT, DOOR_LATCH = (17.2, 3.3), 9.45
 
 
 def barbell(a, iron):
-    """Macho's barbell on the ground behind the house: two six-sided weights on a bar."""
-    ends, z = (np.array([-14.25, 30.2]), np.array([0.1, 42.95])), GROUND + 4.3
+    """Macho's barbell on the ground behind the house: two round weights on a bar (the game's are six-sided)."""
+    ends, z = (np.array([-14.25, 30.2]), np.array([0.1, 42.95])), GROUND + 4.6          # round, they stand on the ground at their own radius
     along = (ends[1] - ends[0]) / np.linalg.norm(ends[1] - ends[0])
     across = np.array([along[1], -along[0]])
 
-    def six(middle, radius):
-        return [np.array([*(middle + across * radius * math.cos(math.radians(60 * k))), z + radius * math.sin(math.radians(60 * k))]) for k in range(6)]
+    def round_(middle, radius, sides=16):
+        return [np.array([*(middle + across * radius * math.cos(2 * math.pi * k / sides)), z + radius * math.sin(2 * math.pi * k / sides)]) for k in range(sides)]
 
     for end in ends:
         faces = (end - along * 1.5, end + along * 1.5)
-        tip = lambda middle: [np.array([*middle, z])] * 6
-        a.loft([tip(faces[0]), six(faces[0], 4.6), six(faces[0] + along * 0.3, 5.0), six(faces[1] - along * 0.3, 5.0), six(faces[1], 4.6), tip(faces[1])], iron,
+        tip = lambda middle: [np.array([*middle, z])] * 16
+        a.loft([tip(faces[0]), round_(faces[0], 4.25), round_(faces[0] + along * 0.3, 4.6), round_(faces[1] - along * 0.3, 4.6), round_(faces[1], 4.25), tip(faces[1])], iron,
                'vabel__N', relief=0.04, dark=0.8)
-    a.beam((*(ends[0] - along * 2.2), z), (*(ends[1] + along * 2.2), z), 1.0, 1.0, iron, 'vabel__N', side=(0, 0, 1), corner=0.3, corner_points=2, sway=0.0,
+    a.beam((*(ends[0] - along * 2.2), z), (*(ends[1] + along * 2.2), z), 1.0, 1.0, iron, 'vabel__N', side=(0, 0, 1), corner=0.42, corner_points=3, sway=0.0,
            relief=0.02)
 
 

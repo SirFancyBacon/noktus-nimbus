@@ -41,6 +41,11 @@ A place the game finds by name is a marker (`a.marker(name, place, frame)`): an 
 file only. The doors give one named `door_handle` at the middle of each handle's grip (`house_door` its lever, `double_door` a pull on
 each leaf).
 
+A frame the game moves or stretches itself (a windmill's fan, the ladder the game stretches from a unit one) is given where it
+stands, or its whole matrix (`split_frames`, `norune.make(stands=...)`): its mesh lies in the frame's own space, and for a
+stretched frame keeps the normals it has as it stands. `a.hide(name, under)` writes an empty node that stops the game drawing one
+of its own frames (a card the game cut a hub from, where the hub is now modelled).
+
 A sign is repainted whole as a painting of our own (`painted_face`: Norune's entrance sign, `scenery/signboard.py`), at its own size
 beside the baked maps. A window or a lamp's pane lit by night is a `painted_face` with `lit`: a small picture of its own, glowing, on the frame the game shows by night. A face that must keep one of the game's own pictures (the card of light the game lays under a fire) is a
 `game_face`: the file names the game's texture for it (`extras.game_texture`) and holds no pixel of it. With `smooth` such faces shade as one
@@ -96,11 +101,14 @@ sheet runs unbroken over their edge and their colour is even.
 | `scenery/roundhouse.py` | Norune's round huts on the shared materials: a plan (`Hut`, twelve-sided; `Box`, a rectangle), `wall` (shared rubble on a course of blocks, openings for windows and a door, its weather in its vertices' colour), `thatch` (a cone on an eight-sided eave with gables), `chimney`, `ladder`. |
 | `scenery/cottage.py` | Norune's cottages: `hipped_thatch` (a hipped roof with gables and a ridge roll, over a `Box`), `shed` (a lean-to of planks). |
 | `scenery/norune.py` | What Norune's houses share when made: their materials (`surfaces`), the shared sheets they take (`take_library`) and the stages from a described house to its file (`make`). |
+| `scenery/yard.py` | What stands in Norune's yards, each a frame the game shows or hides: `bench`, `barrel`, `wagon_wheel`, `crate`, `pot`, `toy_cart`, and their materials. What is round is modelled round. |
+| `scenery/labels.py` | Paintings of our own drawn after the game's: the prawn label on the crates, the bands round the pots. |
 | `scenery/fittings.py` | Fittings shared between buildings: Norune's wall lantern (`wall_lamp`), one model on each of its houses. |
 | `norune_gate.py` | Norune's entrance gate. |
 | `norune_library.py` | Norune's shared materials: its walls' rubble and plinth blocks, its timber, thatch and iron. |
 | `norune_macho_house.py` | Macho's house in Norune: two round huts, at the game's three levels. Needs `--library`. |
-| `norune_cottage.py` | Norune's cottages, two designs the game builds twice each: the plain one (`--house h03`, Laura's; `h10`, Paige's) and the one with a porch (`h04`, Claude's; `h11`, the Hag's). Needs `--library`. |
+| `norune_cottage.py` | Norune's cottages, two designs the game builds twice each: the plain one (`--house h03`, Laura's; `h10`, Paige's) and the one with a porch (`h04`, Claude's; `h11`, the Hag's). Each with what stands in its yard (a child's cart, a wagon wheel, crates and a bench, pots and a bench). Needs `--library`. |
+| `norune_windmill.py` | Norune's small windmill (the game places three): a timber trestle, a railed deck, a tank and gear house, the fan the game turns and the ladder it adds, on the frames the game moves. Needs `--library`. |
 | `norune_alnet_house.py` | Alnet's house in Norune: two storeys, an outside stair and balcony. Needs `--library`. |
 | `norune_toan_house.py` | Toan's house in Norune, at the game's three distance levels (`--level 0`, `1`, `2`; `--shape FILE` saves the models before the bake, to look at; `--markers FILE` gives a level 0 file baked earlier its markers, with no bake). |
 | `sources/` | The photographed surfaces, CC0. |

@@ -43,10 +43,11 @@ def take_library(a, s, library):
     return sheet
 
 
-def make(describe, levels, frames, place='gedit/e01'):
+def make(describe, levels, frames, place='gedit/e01', stands=None):
     """A house made from the command line: `describe(level, s, window_lit, lamp_lit, library)` gives its asset; `levels` are
     its distance levels, nearest first, each (the game's model, the triangles it may have, the size its own pictures are baked
-    at); `frames` the frames it names, its main one first.
+    at); `frames` the frames it names, its main one first; `stands(level)` gives where frames stand that are not at the
+    model's own place (`kit.split_frames`), by the name each has at the nearest level.
 
         -- --library DIR [--level 0|1|2] [--size N] [--out DIR] [--masters DIR] [--shape FILE]"""
     from norune_toan_house import lit_picture          # the lit panes' pictures, the same on every house
@@ -89,7 +90,8 @@ def make(describe, levels, frames, place='gedit/e01'):
         kit.finish_material(its_material, its_paths)
     for obj in high:
         kit.bpy.data.objects.remove(obj)
-    places = {asset.names.get(frame, frame): (0, 0, 0) for frame in frames}
+    given = stands(level) if stands else {}
+    places = {asset.names.get(frame, frame): given.get(frame, (0, 0, 0)) for frame in frames}
     objects = kit.split_frames(low, built, places)
     report, failures = kit.check(objects, budget)
     print('\n'.join('QA ' + line for line in report))

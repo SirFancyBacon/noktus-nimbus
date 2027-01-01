@@ -15,7 +15,7 @@ import time
 import bmesh
 import bpy
 import numpy as np
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 from . import heal
 
@@ -120,9 +120,10 @@ def wood(name='wood', mean_srgb=(80, 69, 46), tile=7.0, contrast=1.3):
     return Surface(name, linear_to_srgb(colour), material, normal, height - height.mean(), tile)
 
 
-def photo(name, folder, mean_srgb, tile, contrast=1.0, roughness=(0.7, 1.0)):
+def photo(name, folder, mean_srgb, tile, contrast=1.0, roughness=(0.7, 1.0), relief=1.0):
     """A photographed surface from `sources/<folder>` as it is, its colour scaled in linear light to a mean (the game's of that
-    material) and its light and dark told stronger by `contrast`; its roughness spread over a range."""
+    material) and its light and dark told stronger by `contrast`; its roughness spread over a range; its normal map's
+    slopes scaled by `relief` (under 1 for a smoother surface than the photograph's)."""
     folder = os.path.join(SOURCES, folder)
     read = lambda file, channels: read_picture(os.path.join(folder, file))[..., :channels]
     colour = srgb_to_linear(read('diff.png', 3))
@@ -131,7 +132,12 @@ def photo(name, folder, mean_srgb, tile, contrast=1.0, roughness=(0.7, 1.0)):
     arm = read('arm.png', 3)
     material = np.stack([arm[..., 0], roughness[0] + (roughness[1] - roughness[0]) * arm[..., 1], np.zeros_like(arm[..., 0])], axis=-1)
     height = shrink(read('disp.png', 1), 8)[..., 0]
-    return Surface(name, linear_to_srgb(colour), material, read('nor_gl.png', 3), height - height.mean(), tile)
+    normal = read('nor_gl.png', 3)
+    if relief != 1.0:
+        normal = normal * 2.0 - 1.0
+        normal[..., :2] *= relief
+        normal = normal / np.linalg.norm(normal, axis=2, keepdims=True) * 0.5 + 0.5
+    return Surface(name, linear_to_srgb(colour), material, normal, height - height.mean(), tile)
 
 
 def shared_pictures(surface, folder, name):
@@ -622,6 +628,11 @@ class Asset:
         if self.level == 0:
             same = sum(1 for given, _, _ in self.markers if given == name or given.rsplit('.', 1)[0] == name)
             self.markers.append((f'{name}.{same:03d}' if same else name, tuple(float(v) for v in place), self.names.get(frame, frame)))
+
+    def hide(self, name, under):
+        """One of the game's frames drawn no longer, at every level: an empty node of its name under the frame `under` (a card
+        the game cut a wheel's hub from, where the hub is now modelled)."""
+        self.markers.append((self.names.get(name, name), None, self.names.get(under, under)))
 
     def _lean(self, shape, frame, flat, surface=None, tone=None):
         if self.nearest is not None and self.level > self.nearest:
@@ -1131,10 +1142,16 @@ def finish_material(material, paths):
 
 def split_frames(low, frames, places):
     """The lean model as the game's frames: an object each, named as its frame and standing where the frame does (`places`, in
-    Blender's axes), the first of `places` the parent of the rest. Only a frame's place is given: one the
-    game turns would need its turn too (none of the gate's is; to verify for each new asset)."""
+    Blender's axes), the first of `places` the parent of the rest. A place is where the frame stands, or its whole matrix where
+    the game's frame is turned or scaled at rest (a ladder the game stretches from a unit one): a frame's mesh lies in the
+    frame's own space, so its points are taken back through that matrix."""
     scene = bpy.context.scene
     made = []
+
+    def stands(frame):
+        place = places.get(frame, (0, 0, 0))
+        return place.copy() if isinstance(place, Matrix) else Matrix.Translation(Vector(place))
+
     for number, frame in enumerate(frames):
         obj = low.copy()
         obj.data = low.data.copy()
@@ -1144,11 +1161,19 @@ def split_frames(low, frames, places):
         bm.from_mesh(obj.data)
         layer = bm.faces.layers.int['frame']
         bmesh.ops.delete(bm, geom=[f for f in bm.faces if f[layer] != number], context='FACES')
-        place = Vector(places.get(frame, (0, 0, 0)))
-        bmesh.ops.translate(bm, verts=bm.verts, vec=-place)
+        stretched = isinstance(places.get(frame), Matrix) and any(abs(scale - 1.0) > 1e-6 for scale in stands(frame).to_scale())
+        if not stretched:
+            bmesh.ops.transform(bm, matrix=stands(frame).inverted(), verts=bm.verts)
         bm.to_mesh(obj.data)
         bm.free()
-        obj.location = place
+        if stretched:
+            # The game turns a frame's normals by its axes at unit length, whatever its scale: the mesh keeps the normals it has
+            # as it stands, turned back only, not those its stretched shape would give.
+            back = stands(frame).to_quaternion().to_matrix().inverted()
+            normals = [tuple(back @ Vector(corner.vector)) for corner in obj.data.corner_normals]
+            obj.data.transform(stands(frame).inverted())
+            obj.data.normals_split_custom_set(normals)
+        obj.matrix_world = stands(frame)
         made.append(obj)
     bpy.data.objects.remove(low)
     root = next(obj for obj in made if obj.name == next(iter(places)))  # the first place named is the model's first frame
@@ -1156,7 +1181,7 @@ def split_frames(low, frames, places):
         if obj is not root:
             obj.parent = root
             obj.matrix_parent_inverse.identity()
-            obj.location = Vector(places.get(obj.name, (0, 0, 0))) - Vector(places.get(root.name, (0, 0, 0)))
+            obj.matrix_basis = stands(root.name).inverted() @ stands(obj.name)
     return [root] + [obj for obj in made if obj is not root]
 
 
@@ -1200,6 +1225,10 @@ def add_markers(gltf, markers):
         under = next((number for number, node in enumerate(nodes) if node.get('name') == frame), None)
         if under is None:
             raise ValueError(f'the marker {name} names the frame {frame}, which the file has not')
+        if place is None:               # a frame hidden: its node alone, at its parent's place
+            nodes.append({'name': name})
+            nodes[under].setdefault('children', []).append(len(nodes) - 1)
+            continue
         there = np.array([place[0], place[2], -place[1]])
         number = under
         while number is not None:

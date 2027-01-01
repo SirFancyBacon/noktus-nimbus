@@ -13,11 +13,12 @@ wheel, the crates, bench and pots) stay the game's own.
 """
 import os
 import sys
+import tempfile
 
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from scenery import kit  # noqa: E402
+from scenery import kit, yard  # noqa: E402
 from scenery.cottage import hipped_thatch, shed  # noqa: E402
 from scenery.fittings import wall_lamp  # noqa: E402
 from scenery.groundworks import norune_plot  # noqa: E402
@@ -34,7 +35,10 @@ HOUSES = {
     'h04': ('porch', (747008, 827536, 888672)),
     'h11': ('porch', (2695296, 2785440, 2856320)),
 }
-FURTHER_NAMES = {'win1__N': 'win1', 'win2__CFN': 'win2__CF', 'light1__N': 'light1', 'light2__CFN': 'light2__CF'}
+FURTHER_NAMES = {'win1__N': 'win1', 'win2__CFN': 'win2__CF', 'light1__N': 'light1', 'light2__CFN': 'light2__CF', 'chari__N': 'chari', 'syarin__N': 'syarin',
+                 'hako__N': 'hako', 'benchi__N': 'benchi', 'tubo__N': 'tubo'}
+# What stands in each house's yard, each a frame of its own the game shows or hides.
+YARD = {'h03': ('chari__N',), 'h10': ('syarin__N',), 'h04': ('hako__N', 'benchi__N'), 'h11': ('tubo__N', 'benchi__N')}
 GROUND = 10.0
 # The two designs' measures, the game's. Windows: where each opening is on the plan, its middle's height, its width and height.
 # The door: its middle on the plan and how far inside the wall's face its leaf stands. Gables: the way each one's side faces and
@@ -60,8 +64,9 @@ DESIGNS = {
 
 def house(name, level, s, window_lit, lamp_lit, library):
     d = DESIGNS[HOUSES[name][0]]
-    a = kit.Asset(f'norune_{name}', seed=131 + sorted(HOUSES).index(name), level=level, names=FURTHER_NAMES if level else None)
+    a = kit.Asset(f'norune_{name}', seed=131 + sorted(HOUSES).index(name), level=level, names=FURTHER_NAMES if level else None, sheets_to=0)
     take_library(a, s, library)
+    s.update(yard.surfaces())
     box = Box(d['box'][0], d['box'][1], GROUND, d['box'][2])
     front = box.low[1]
     openings = wall(a, box, s['stone'], name, library, 'norune_rubble_b', d['windows'], door=(d['door'][0], front, GROUND, None), grid=3, slide=d['slide'])
@@ -78,7 +83,29 @@ def house(name, level, s, window_lit, lamp_lit, library):
     low, high, back, top = d['shed']
     shed(a, low, high, GROUND - 0.5, back, top, s['panel_wood'], 'koya')
     norune_plot(a, s['step_stone'], s['tread_stone'], s['pole_wood'], s['panel_wood'], fence='saku')
+    props(a, name, s)
     return a
+
+
+def props(a, name, s):
+    """The yard's own things, where the game has them: Laura's child's cart, the wagon wheel leant on Paige's wall, Claude's
+    crates and bench, the Hag's pots and bench."""
+    with a.unique():
+        if name == 'h03':
+            yard.toy_cart(a, (26.2, -31.5), (35.7, -28.9), GROUND, s['cart_paint'], s['wheel_wood'], 'chari__N')
+        if name == 'h10':
+            yard.wagon_wheel(a, (59.1, 14.05, 22.3), (0.977, 0.0, 0.215), 12.5, s['wheel_wood'], s['forged'], 'syarin__N')
+        if name == 'h04':
+            label = yard.prawn_label(tempfile.mkdtemp(prefix='norune_label_'))
+            for corners, low in ((((59.3, -16.6), (66.4, -9.6), (59.4, -2.4), (52.3, -9.5)), 0.0), (((55.5, -2.9), (65.3, -0.7), (63.0, 9.1), (53.2, 6.8)), 0.0),
+                                 (((54.1, -7.0), (64.0, -8.9), (65.8, 0.9), (56.0, 2.8)), 10.0)):
+                yard.crate(a, corners, GROUND + low, GROUND + low + 10.0, s['crate_wood'], 'hako__N', label, stacked=low > 0)
+        if name in ('h04', 'h11'):
+            yard.bench(a, (21.2, -30.2), (42.2, -22.2), GROUND - 0.2, s['bench_wood'], 'benchi__N')
+    if name == 'h11':
+        with a.unique(), a.sheet('pots', 1024):         # their painted bands want more room than the house's sheet has for them
+            for (x, y), tall, belly, repeats in (((56.8, -3.1), 12.7, 5.05, 4), ((54.75, -12.1), 8.8, 4.05, 4), ((40.7, 34.3), 5.3, 3.35, 3)):
+                yard.pot(a, (x, y, GROUND - 0.2), tall, belly, s['clay'], 'tubo__N', repeats=repeats)
 
 
 if __name__ == '__main__':
@@ -87,4 +114,4 @@ if __name__ == '__main__':
     if which not in HOUSES:
         sys.exit('--house ' + ', '.join(sorted(HOUSES)))
     levels = [(f'scene.scn.offset_{offset}', budget, size) for offset, (budget, size) in zip(HOUSES[which][1], SIZES)]
-    make(lambda *more: house(which, *more), levels, (which, 'koya', 'saku', 'win1__N', 'win2__CFN', 'light1__N', 'light2__CFN', 'dodai'))
+    make(lambda *more: house(which, *more), levels, (which, 'koya', 'saku', 'win1__N', 'win2__CFN', 'light1__N', 'light2__CFN', 'dodai') + YARD[which])
