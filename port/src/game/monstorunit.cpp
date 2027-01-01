@@ -58,6 +58,7 @@
 #include "render/renderer_calls.hpp"
 #include "runscript_opcodes.hpp"
 #include "savedata.hpp"
+#include "combat/control.hpp"
 #include "script/bridges.hpp"
 #include "shot_effect_pack.hpp"
 #include "snd.hpp"
@@ -574,6 +575,100 @@ bool KeyCarrierLeft(const CMonstorUnit &unit) {
 bool KillCancellable(const CMonstorUnit &unit, int slot) {
     const auto &entry = unit.monster[slot];
     return entry.kind != MONSTER_KIND_NO_LOCK_ON && entry.event_flag2 == -1 && !IsCarriedKey(entry.drop_item);
+}
+
+// Port: the damage a script dealt the monster in slot (game.combat.damage), taken as its tick starts, a hit with no character: its life,
+// number and flash as a blow's, its hit or death handlers as one's (the caller runs them), its kill counted and asked of
+// vanilla:combat.monster_killed as a blow's (source script); no poise, knockback, status, drain or weapon experience. A monster its
+// own invincibility covers, or still in its chest, takes none of it.
+// covered: its invincibility as its tick began, before a reaction asked of it this frame (enemies.down) gave it its own.
+MonsterDamageResult ScriptDamage(CMonstorUnit &unit, int slot, bool covered) {
+    MONSTOR  &entry = unit.monster[slot];
+    const int amount = combat::TakeDamage(slot);
+    if (amount <= 0 || entry.hp <= 0) {
+        return MonsterDamageResult::None;
+    }
+    if (covered || entry.revealed != -1) {
+        if (combat::trace::On()) {
+            combat::trace::Say(std::format("a script's {} on monster {} blocked: {}", amount, slot, entry.revealed != -1 ? "in its chest" : "invincible"));
+        }
+        return MonsterDamageResult::None;
+    }
+    const int hp_before = entry.hp;
+    entry.hp -= amount;
+    journal::bestiary::NoteSeen(entry.base_model);
+    if (script::Listens(script::Event::EnemyHit)) {
+        script::PostEnemyHit(slot, MonsterCombatSpecies(slot), -2, -1, -1, amount, entry.hp, entry.max_hp, false, nullptr);
+    }
+    MonsterDamageResult result = MonsterDamageResult::Hit;
+    if (entry.hp <= 0) {
+        combat::MonsterKilled kill;
+        const bool            told = combat::MonsterKilledHook().Active();
+        if (told) {
+            kill = {.slot = slot,
+                    .script = true,
+                    .character = -2,
+                    .species = MonsterCombatSpecies(slot),
+                    .max_hp = entry.max_hp,
+                    .overkill = -entry.hp,
+                    .can_cancel = KillCancellable(unit, slot)};
+        }
+        if (told && !combat::MonsterKillGoesAhead(kill)) {
+            entry.hp = kill.hp;
+        } else {
+            // Nobody's kill: no character's weapon gains from it, no item kill's attachment roll, and nothing of the last blow's
+            // abilities (thirst's water, money up or down, ABS up).
+            entry.last_attacker = -2;
+            unit.effect[slot].hit_attributes = 0;
+            entry.hp = 0;
+            unit.alive_count--;
+            result = MonsterDamageResult::Killed;
+            static_cast<CDngStatusData *>(UserStatus)->AddKills();
+            journal::bestiary::NoteDefeated(entry.base_model);
+            if (entry.event_flag2 != -1) {
+                entry.event_flag2_pending = 1;
+            }
+            if (told) {
+                combat::MonsterWasKilled(kill);
+            }
+        }
+    }
+    if (combat::trace::On()) {
+        combat::trace::Say(std::format("a script's {} lands on monster {}: {} left of {}", amount, slot, std::max(entry.hp, 0), hp_before));
+    }
+    entry.palette_target[0] = 255;
+    entry.palette_target[1] = 0;
+    entry.palette_target[2] = 0;
+    entry.palette_cycles = 1;
+    entry.palette_step = 0.08f;
+    entry.palette_blend = 0;
+    sceVu0FVECTOR position;
+    unit.chara[slot][0].GetPosition(position);
+    position[1] += unit.chara[slot][0].body_height;
+    HitValueEntry(NowHitValue, position, std::min(amount, 99999), HIT_VALUE_MONSTER, nullptr); // the five places it draws
+    SndSePlay(SE_MONSTER_HIT, -1, 0);
+    return result;
+}
+
+// Port: a script's slow (game.combat.status_add) counted down, which retail never does: its own lasts until a stop, poison or anger
+// ends it. Ended so, the count goes too; run out, the slow ends. As retail's start and end of a slow, the speeds follow at the
+// monster's next motion and move, which its script sets (a motion replayed now would keep the speed it was set with).
+void ScriptSlowStep(MONSTOR &entry, int slot) {
+    const int left = combat::ScriptSlow(slot);
+    if (left <= 0) {
+        return;
+    }
+    if (entry.slow_timer <= 0) {
+        combat::SetScriptSlow(slot, 0);
+        return;
+    }
+    combat::SetScriptSlow(slot, left - 1);
+    if (left == 1) {
+        entry.slow_timer = 0;
+        if (combat::trace::On()) {
+            combat::trace::Say(std::format("monster {}'s slow, a script's, ends", slot));
+        }
+    }
 }
 
 } // namespace
@@ -2293,10 +2388,23 @@ void CMonstorUnit::Step(int pause) {
                     std::println("err {}", monster[current_monster].collision_poly_count);
                 }
 
+                // Port: a script's damage is judged by the invincibility the monster has as its tick starts (ScriptDamage).
+                const bool covered = monster[current_monster].invincible_timer > 0;
+                ScriptSlowStep(monster[current_monster], current_monster);
+
                 // What a script or pack asked of the monster, taken up as its tick starts (game/monster_control.hpp).
                 MonsterControlTakeRequest(*this, current_monster);
 
-                switch (CheckDmg()) {
+                MonsterDamageResult damaged = CheckDmg();
+
+                // Port: a script's damage, as a blow's that runs the hit handler, unless a blow has just killed the monster.
+                if (damaged != MonsterDamageResult::Killed) {
+                    if (const MonsterDamageResult scripted = ScriptDamage(*this, current_monster, covered); scripted != MonsterDamageResult::None) {
+                        damaged = scripted;
+                    }
+                }
+
+                switch (damaged) {
                     case MonsterDamageResult::None:
                         // A hit that runs no hit handler (Xiao's shots) can still break its poise.
                         MonsterControlNoHandler(*this, current_monster);
@@ -2581,7 +2689,7 @@ void CMonstorUnit::Step(int pause) {
                             const WEAPON_HAVE *credited_weapon = credited >= 0 && credited < 6 ? EquippedWeapon(credited) : nullptr;
                             combat::EnemyDrops drops{.slot = current_monster,
                                                      .species = MonsterCombatSpecies(current_monster),
-                                                     .character = credited >= 0 && credited < 6 ? credited : -1,
+                                                     .character = credited >= 0 && credited < 6 ? credited : credited == -2 ? -2 : -1,
                                                      .weapon = credited_weapon != nullptr ? credited_weapon->item_no : -1};
 
                             if (monster[current_monster].drop_item == -1 && monster[current_monster].rare_item != -1) {
@@ -2955,6 +3063,11 @@ int CMonstorUnit::SetupViewMonstor(int model_no, float *position, int event_flag
 
     for (int i = 0; i < 3; i++) {
         event_flags[current_monster][i] = 0;
+    }
+
+    // Port: a script's kill marks its monster nobody's (-2, ScriptDamage), which mustn't stay for the next monster in the place.
+    if (monster[current_monster].last_attacker == -2) {
+        monster[current_monster].last_attacker = -1;
     }
 
     // A new handle for scripts, any hold of the place's last monster dropped (game/monster_control.hpp).

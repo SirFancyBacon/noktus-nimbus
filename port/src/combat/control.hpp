@@ -169,4 +169,21 @@ bool Asked(int slot);
 /** What slot's monster was asked, taken: none where nothing was. */
 std::optional<Request> TakeRequest(int slot);
 
+/** The most damage scripts may have waiting for a monster at once (game.combat.damage's most, which a frame's calls add up to). */
+inline constexpr int kMostScriptDamage = 1000000;
+
+/** Damage a script dealt slot's live monster (game.combat.damage), taken as its next tick starts, added to any waiting (to
+    kMostScriptDamage): what waits now, 0 for a slot with none. Dropped with the monster. */
+int AskDamage(int slot, int amount);
+
+/** The damage waiting for slot's monster, taken: 0 where none. */
+int TakeDamage(int slot);
+
+/** Ticks left of the slow a script gave slot's monster (game.combat.status_add), 0 for none: retail's own slow lasts until a stop,
+    poison or anger ends it, so the port counts a script's down (CMonstorUnit's tick) and ends it. */
+int ScriptSlow(int slot);
+
+/** Sets the ticks left of a script's slow on slot's live monster; 0 for none. */
+void SetScriptSlow(int slot, int ticks);
+
 } // namespace dc::combat

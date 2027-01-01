@@ -561,6 +561,22 @@
       "takes": "(request: {entity: number | {id: number}, direction: {x: number, z: number}, speed: number})"
     },
     {
+      "name": "combat.damage",
+      "permission": "game.write",
+      "phase": "any",
+      "returns": "{entity: number, amount: number, waiting: number, hp: number, queued: true}",
+      "summary": "Takes 1 to 1,000,000 life from a live monster as its next tick starts, a hit with no character: its number, flash and hit or death handlers as a blow's.",
+      "takes": "(request: {entity: number | {id: number}, amount: number})"
+    },
+    {
+      "name": "combat.status_add",
+      "permission": "game.write",
+      "phase": "any",
+      "returns": "{entity: number, status: \"slow\" | \"stop\", duration_frames: number, previous_frames: number, changed: boolean}",
+      "summary": "Slows or stops a live monster for 1 to 32,767 ticks, as retail's statuses take, a timer only lengthened.",
+      "takes": "(request: {entity: number | {id: number}, status: \"slow\" | \"stop\", duration_frames: number})"
+    },
+    {
       "name": "physics.query",
       "permission": "game.read",
       "phase": "any",

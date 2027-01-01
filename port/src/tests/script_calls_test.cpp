@@ -572,6 +572,29 @@ TEST_F(ScriptCalls, LiveMonstersAreReadSetShovedAndFoundByHandle) {
     EXPECT_NEAR(std::get<1>(game.knocked[1]), 0.995f, 0.001f) << "a huge direction made of length 1, not infinities";
     EXPECT_NEAR(std::get<2>(game.knocked[1]), 0.0995f, 0.001f);
 
+    // A script's damage waits for the monster's tick, added up; a status lengthens its timer, a slow refused under a stop.
+    Run(std::format(R"(
+        local d = assert(game.combat.damage({{entity = {0}, amount = 12}}))
+        print(d.amount, d.waiting, d.hp, d.queued)
+        print(game.combat.damage({{entity = {0}, amount = 5}}).waiting)
+        print(game.combat.damage({{entity = {0}, amount = 0}}))
+        local st = assert(game.combat.status_add({{entity = {0}, status = "stop", duration_frames = 60}}))
+        print(st.status, st.duration_frames, st.previous_frames, st.changed)
+        print(game.combat.status_add({{entity = {0}, status = "stop", duration_frames = 30}}).duration_frames)
+        print(game.combat.status_add({{entity = {0}, status = "slow", duration_frames = 30}}))
+        print(game.combat.status_add({{entity = {0}, status = "haste", duration_frames = 30}}))
+    )", second));
+    ASSERT_EQ(printed.size(), 7u);
+    EXPECT_EQ(printed[0], "12\t12\t40\ttrue");
+    EXPECT_EQ(printed[1], "17") << "added to what waits";
+    EXPECT_TRUE(printed[2].ends_with("invalid_argument")) << printed[2];
+    EXPECT_EQ(printed[3], "stop\t60\t0\ttrue");
+    EXPECT_EQ(printed[4], "60") << "never shortened";
+    EXPECT_TRUE(printed[5].ends_with("failed")) << printed[5];
+    EXPECT_TRUE(printed[6].ends_with("invalid_argument")) << printed[6];
+    EXPECT_EQ(combat::TakeDamage(5), 17) << "what the monster's tick takes";
+    EXPECT_EQ(combat::TakeDamage(5), 0);
+
     // Its monster gone: get says expired, the others fail.
     combat::MonsterGone(2);
     game.monsters.erase(2);

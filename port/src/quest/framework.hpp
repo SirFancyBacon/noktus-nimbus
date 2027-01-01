@@ -161,6 +161,22 @@ struct MonsterState {
     float knockback = 1.0f; /**< Its species' scale on knockback: 0 for one no blow moves. */
 };
 
+/** A timed status a script gives a live monster (game.combat.status_add): retail's slowing and stop. */
+enum class MonsterStatus : std::uint8_t { Slow, Stop };
+
+/** What giving a monster a status did. */
+struct MonsterStatusResult {
+    enum class Refused : std::uint8_t {
+        No,
+        Immune,      /**< Its species takes no status (status_chance 0), as retail's statuses don't take on it. */
+        OtherStatus, /**< A slow under a stop, poison or anger, as a slowing hit isn't taken. */
+        Slowed,      /**< A slow on one the game slowed, which lasts until a stop, poison or anger ends it. */
+    };
+    Refused refused = Refused::No;
+    int     previous = 0; /**< Its timer before, in ticks. */
+    int     frames = 0;   /**< Its timer now. */
+};
+
 /**
  * Stats a script sets on a live monster: those given.
  */
@@ -385,6 +401,18 @@ public:
         (void)z;
         (void)speed;
         return false;
+    }
+
+    /**
+     * Gives slot's live monster a status for frames ticks, extending its timer, never shortening it: stop as retail's stop takes (as it
+     * begins, poison, slowing and anger end and the monster stands), slow as a slowing hit takes it (not under a stop, poison or anger),
+     * counted down by the port (combat::ScriptSlow); neither on a species that takes no status. None where Monster(slot) has none.
+     */
+    virtual std::optional<MonsterStatusResult> GiveMonsterStatus(int slot, MonsterStatus status, int frames) {
+        (void)slot;
+        (void)status;
+        (void)frames;
+        return std::nullopt;
     }
 
     /**

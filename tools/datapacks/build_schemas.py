@@ -2341,7 +2341,7 @@ HOOKS = json.loads((HERE / "hooks.json").read_text())["hooks"]
 # How a rule's if names each kind of input; numbers aren't matched on, but for ID-like ones, given as whole numbers
 # (hooks::FieldAccess::whole_number).
 HOOK_MATCH = {
-    "character": {"enum": ["toan", "xiao", "goro", "ruby", "ungaga", "osmond", "item"]},
+    "character": {"enum": ["toan", "xiao", "goro", "ruby", "ungaga", "osmond", "item", "none"]},
     # A party member alone, where no thrown item stands for one (item/hooks.cpp).
     "party_character": {"enum": ["toan", "xiao", "goro", "ruby", "ungaga", "osmond"]},
     "item": {"$ref": "#/$defs/item_or_tag"},

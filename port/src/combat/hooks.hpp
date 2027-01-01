@@ -105,7 +105,8 @@ float RunStaminaRegen(StaminaRegen regen);
  */
 struct MonsterKilled {
     int  slot = -1;      /**< The monster's place on the floor, 0 to 15. */
-    bool poison = false; /**< Its poison killed it; otherwise a hit. The declaration's source: poison or hit. */
+    bool poison = false; /**< Its poison killed it; otherwise a hit. The declaration's source: poison, script or hit. */
+    bool script = false; /**< A script's damage killed it (game.combat.damage): no character, weapon or element. */
     int  character = -1; /**< Who landed the blow: 0 Toan to 5 Osmond; -1 an item; -2 none (poison). The declaration's character:
                             toan to osmond, item, none. */
     int  weapon = -1;    /**< The character's weapon's item number; -1 for an item's hit or poison. */

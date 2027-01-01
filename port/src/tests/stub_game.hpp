@@ -83,6 +83,25 @@ public:
         return true;
     }
 
+    std::map<int, std::pair<int, int>> statuses; // GiveMonsterStatus's timers by slot: slow, stop
+
+    std::optional<quest::MonsterStatusResult> GiveMonsterStatus(int slot, quest::MonsterStatus status, int frames) override {
+        if (!monsters.contains(slot)) {
+            return std::nullopt;
+        }
+        auto &[slow, stop] = statuses[slot];
+        int  &timer = status == quest::MonsterStatus::Slow ? slow : stop;
+        if (status == quest::MonsterStatus::Slow && stop > 0) {
+            return quest::MonsterStatusResult{.refused = quest::MonsterStatusResult::Refused::OtherStatus};
+        }
+        if (status == quest::MonsterStatus::Stop && stop <= 0) {
+            slow = 0;
+        }
+        const int previous = timer;
+        timer = std::max(timer, frames);
+        return quest::MonsterStatusResult{.previous = previous, .frames = timer};
+    }
+
     bool KnockMonster(int slot, float x, float z, float speed) override {
         if (!monsters.contains(slot)) {
             return false;

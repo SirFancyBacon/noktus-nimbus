@@ -134,7 +134,7 @@ Payload Kill(const combat::MonsterKilled &kill) {
         {.name = "character", .value = Character(kill.character)},
         {.name = "weapon", .value = ItemId(kill.weapon)},
         {.name = "element", .value = Word(item::kWeaponElements, kill.element)},
-        {.name = "cause", .value = std::string(kill.poison ? "poison" : "hit")},
+        {.name = "cause", .value = std::string(kill.poison ? "poison" : kill.script ? "script" : "hit")},
         {.name = "max_hp", .value = std::int64_t{kill.max_hp}},
         {.name = "overkill", .value = std::int64_t{kill.overkill}},
     };

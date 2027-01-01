@@ -2808,6 +2808,74 @@ int EntitiesKnockback(lua_State *thread) {
     return 1;
 }
 
+// The most a status lasts, in ticks, as Jeffie's.
+constexpr int kMostStatusTicks = 32767;
+
+int CombatDamage(lua_State *thread) {
+    constexpr const char *kCall = "game.combat.damage";
+    std::string           message;
+    const char           *code = nullptr;
+    const std::optional<LiveEntity> live = EntityField(thread, kCall, message, code);
+    if (!live) {
+        return Fail(thread, message, code);
+    }
+    const std::optional<int> amount = WholeField(thread, kCall, "amount", 1, combat::kMostScriptDamage, std::nullopt, message);
+    if (!amount) {
+        return Fail(thread, message, "invalid_argument");
+    }
+    if (!live->state.revealed) {
+        return Fail(thread, std::format("{}: entity {} is a mimic still in its chest, which takes no damage", kCall, live->enemy.handle), "failed");
+    }
+    // Taken as the monster's next tick starts, a hit with no character (combat/control.hpp, CMonstorUnit's tick).
+    const int waiting = combat::AskDamage(live->enemy.slot, *amount);
+    lua_createtable(thread, 0, 5);
+    SetNumber(thread, "entity", live->enemy.handle);
+    SetNumber(thread, "amount", *amount);
+    SetNumber(thread, "waiting", waiting);
+    SetNumber(thread, "hp", live->state.hp);
+    SetBool(thread, "queued", true);
+    return 1;
+}
+
+int CombatStatusAdd(lua_State *thread) {
+    constexpr const char *kCall = "game.combat.status_add";
+    std::string           message;
+    const char           *code = nullptr;
+    const std::optional<LiveEntity> live = EntityField(thread, kCall, message, code);
+    if (!live) {
+        return Fail(thread, message, code);
+    }
+    lua_getfield(thread, 1, "status");
+    const std::string status = lua_type(thread, -1) == LUA_TSTRING ? lua_tostring(thread, -1) : "";
+    lua_pop(thread, 1);
+    if (status != "slow" && status != "stop") {
+        return Fail(thread, std::format("{}: status is \"slow\" or \"stop\"", kCall), "invalid_argument");
+    }
+    const std::optional<int> ticks = WholeField(thread, kCall, "duration_frames", 1, kMostStatusTicks, std::nullopt, message);
+    if (!ticks) {
+        return Fail(thread, message, "invalid_argument");
+    }
+    const std::optional<quest::MonsterStatusResult> result =
+        Game().GiveMonsterStatus(live->enemy.slot, status == "slow" ? quest::MonsterStatus::Slow : quest::MonsterStatus::Stop, *ticks);
+    if (!result) {
+        return Fail(thread, std::format("{}: entity {} is no live monster", kCall, live->enemy.handle), "not_found");
+    }
+    using Refused = quest::MonsterStatusResult::Refused;
+    if (result->refused != Refused::No) {
+        const std::string_view why = result->refused == Refused::Immune      ? "its species takes no status"
+                                     : result->refused == Refused::Slowed    ? "the game slowed it already, until a stop, poison or anger ends it"
+                                                                             : "another status holds it (a stop, poison or anger), as a slowing hit wouldn't take";
+        return Fail(thread, std::format("{}: entity {}: {}", kCall, live->enemy.handle, why), "failed");
+    }
+    lua_createtable(thread, 0, 5);
+    SetNumber(thread, "entity", live->enemy.handle);
+    SetString(thread, "status", status);
+    SetNumber(thread, "duration_frames", result->frames);
+    SetNumber(thread, "previous_frames", result->previous);
+    SetBool(thread, "changed", result->frames != result->previous);
+    return 1;
+}
+
 int PhysicsQuery(lua_State *thread) {
     constexpr const char *kCall = "game.physics.query";
     lua_getfield(thread, 1, "shape");
@@ -2951,6 +3019,8 @@ const std::array kCalls = {
     Call{.domain = "entities", .name = "get", .summary = "A monster by its handle: alive, with its life, stats and position, or expired (defeated, or its floor left).", .takes = "(entity: number | {id: number})", .returns = DC_ENTITY_OR_GONE, .phase = Phase::Any, .function = EntitiesGet, .args = Args::Positional},
     Call{.domain = "entities", .name = "set_stats", .summary = "Sets a live monster's life (within its most), most life, defense, rewards or drop.", .takes = "(request: {entity: number | {id: number}, hp: number?, max_hp: number?, defense: number?, reward_exp: number?, reward_money: number?, drop_item: string?})", .returns = "{entity: number, changed: boolean, previous: " DC_ENTITY_STATS ", stats: " DC_ENTITY_STATS "}", .phase = Phase::Any, .permission = Permission::Write, .function = EntitiesSetStats, .args = Args::Table, .fields = "entity hp max_hp defense reward_exp reward_money drop_item"},
     Call{.domain = "entities", .name = "knockback", .summary = "Shoves a live monster along the ground at a speed (0.5 to 40 game units a tick) that slows to a stop, scaled by its species' knockback as a blow's.", .takes = "(request: {entity: number | {id: number}, direction: {x: number, z: number}, speed: number})", .returns = "{entity: number, speed: number}", .phase = Phase::Any, .permission = Permission::Write, .function = EntitiesKnockback, .args = Args::Table, .fields = "entity direction speed"},
+    Call{.domain = "combat", .name = "damage", .summary = "Takes 1 to 1,000,000 life from a live monster as its next tick starts, a hit with no character: its number, flash and hit or death handlers as a blow's.", .takes = "(request: {entity: number | {id: number}, amount: number})", .returns = "{entity: number, amount: number, waiting: number, hp: number, queued: true}", .phase = Phase::Any, .permission = Permission::Write, .function = CombatDamage, .args = Args::Table, .fields = "entity amount"},
+    Call{.domain = "combat", .name = "status_add", .summary = "Slows or stops a live monster for 1 to 32,767 ticks, as retail's statuses take, a timer only lengthened.", .takes = "(request: {entity: number | {id: number}, status: \"slow\" | \"stop\", duration_frames: number})", .returns = "{entity: number, status: \"slow\" | \"stop\", duration_frames: number, previous_frames: number, changed: boolean}", .phase = Phase::Any, .permission = Permission::Write, .function = CombatStatusAdd, .args = Args::Table, .fields = "entity status duration_frames"},
     Call{.domain = "physics", .name = "query", .summary = "The live monsters whose position lies within a sphere, by place, with their handles and distances.", .takes = "(request: {shape: \"sphere\", center: {x: number, y: number, z: number}, radius: number})", .returns = "{shape: \"sphere\", center: {x: number, y: number, z: number}, radius: number, count: number, matches: {{entity: number, type: \"monster\", slot: number, position: {x: number, y: number, z: number}, distance: number}}}", .phase = Phase::Any, .function = PhysicsQuery, .args = Args::Table, .fields = "shape center radius"},
 };
 

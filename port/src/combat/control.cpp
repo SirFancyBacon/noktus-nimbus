@@ -24,6 +24,8 @@ struct Slot {
     int                     ticks = 0; // ticks the step has played
     std::optional<Enemy>    enemy;
     std::optional<Request>  request;
+    int                     damage = 0; // a script's (game.combat.damage), waiting for the monster's next tick
+    int                     slow = 0;   // ticks left of a slow a script gave (game.combat.status_add), which retail never counts down
 };
 
 std::array<Slot, kMonsterSlots>          g_slots;
@@ -308,6 +310,28 @@ std::optional<Request> TakeRequest(int slot) {
         return std::nullopt;
     }
     return std::exchange(At(slot).request, std::nullopt);
+}
+
+int AskDamage(int slot, int amount) {
+    if (EnemyAt(slot) == nullptr || amount <= 0) {
+        return 0;
+    }
+    At(slot).damage = std::min(At(slot).damage + amount, kMostScriptDamage);
+    return At(slot).damage;
+}
+
+int TakeDamage(int slot) {
+    return InRange(slot) ? std::exchange(At(slot).damage, 0) : 0;
+}
+
+int ScriptSlow(int slot) {
+    return InRange(slot) ? At(slot).slow : 0;
+}
+
+void SetScriptSlow(int slot, int ticks) {
+    if (EnemyAt(slot) != nullptr) {
+        At(slot).slow = std::max(ticks, 0);
+    }
 }
 
 } // namespace dc::combat

@@ -128,6 +128,8 @@ game.events.subscribe("game.runtime.started", function()
     assert(call("entities.set_stats", {entity = enemy, max_hp = 40}).stats.hp == 40, "a most alone keeps its share of life")
     assert(call("entities.knockback", {entity = {id = enemy}, direction = {x = 1, z = 0}, speed = 8}).speed == 8)
     assert(call("physics.query", {shape = "sphere", center = {x = 40, y = 0, z = 60}, radius = 1}).count == 1)
+    assert(call("combat.damage", {entity = enemy, amount = 3}).queued)
+    assert(call("combat.status_add", {entity = enemy, status = "slow", duration_frames = 30}).duration_frames == 30)
     assert(call("enemies.down", {enemy = enemy}).state == "downed")
     assert(call("enemies.stagger", {enemy = enemy}).state == "staggered")
     local steps: {{motion: string, loop_ticks: number?, speed: number?, end_frame: number?}} =

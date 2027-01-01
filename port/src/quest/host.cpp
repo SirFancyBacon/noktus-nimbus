@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "btactstatus.hpp"
+#include "combat/control.hpp"
 #include "dialog/framework.hpp"
 #include "dialog/npc.hpp"
 #include "dngstatusdata.hpp"
@@ -530,6 +531,41 @@ public:
         monster->knockback[0] = speed * monster->knockback[2];
         monster->knockback[1] = speed / 10.0f * monster->knockback[2];
         return true;
+    }
+
+    std::optional<MonsterStatusResult> GiveMonsterStatus(int slot, MonsterStatus status, int frames) override {
+        MONSTOR *monster = LiveMonster(slot);
+        if (monster == nullptr) {
+            return std::nullopt;
+        }
+        using Refused = MonsterStatusResult::Refused;
+        if (monster->status_chance == 0) {
+            return MonsterStatusResult{.refused = Refused::Immune};
+        }
+        if (status == MonsterStatus::Stop) {
+            const int previous = std::max(monster->stop_timer, 0);
+            // As CheckDmg's stop: starting, it ends the others and stands the monster still.
+            if (monster->stop_timer <= 0) {
+                monster->poison_timer = 0;
+                monster->slow_timer = 0;
+                monster->anger_timer = 0;
+                monster->movement_speed = 0.0f;
+            }
+            monster->stop_timer = std::max(monster->stop_timer, frames);
+            combat::SetScriptSlow(slot, 0);
+            return MonsterStatusResult{.previous = previous, .frames = monster->stop_timer};
+        }
+        if (monster->stop_timer > 0 || monster->poison_timer > 0 || monster->anger_timer > 0) {
+            return MonsterStatusResult{.refused = Refused::OtherStatus};
+        }
+        const int previous = combat::ScriptSlow(slot);
+        // The game's own slow, from a slowing hit, has no end of its own: a script's count would cut it short.
+        if (monster->slow_timer > 0 && previous == 0) {
+            return MonsterStatusResult{.refused = Refused::Slowed};
+        }
+        monster->slow_timer = 180; // a slowing hit's
+        combat::SetScriptSlow(slot, std::max(previous, frames));
+        return MonsterStatusResult{.previous = previous, .frames = combat::ScriptSlow(slot)};
     }
 
     bool PlaySound(int effect, int volume) override {

@@ -50,12 +50,16 @@ template <class Context>
 hooks::FieldAccess<Context> CharacterField(int Context::*member) {
     std::vector<std::string_view> characters(kCharacters.begin(), kCharacters.end());
     characters.emplace_back("item");
+    characters.emplace_back("none");
     hooks::FieldAccess<Context> access{
         .field = {.name = "character", .type = "character"}
     };
+    // -1 an item's hit; -2 nobody's (a script's damage, game.combat.damage).
     access.text = [member](const Context &context) {
         const int character = context.*member;
-        return character >= 0 && character < static_cast<int>(kCharacters.size()) ? std::string(kCharacters[static_cast<std::size_t>(character)]) : std::string("item");
+        return character >= 0 && character < static_cast<int>(kCharacters.size()) ? std::string(kCharacters[static_cast<std::size_t>(character)])
+               : character == -2                                                   ? std::string("none")
+                                                                                   : std::string("item");
     };
     access.fits = hooks::OneOf(characters);
     return access;
@@ -209,7 +213,7 @@ hooks::Declaration MonsterKilledDeclared() {
                   {.name = "can_cancel", .type = "flag"}},
         .output = {{.name = "hp", .type = "number"}},
         .cancellable = true,
-        .summary = "A monster's HP has come to 0, by a hit or its poison, before the game counts the kill. Cancelled, it lives on with hp "
+        .summary = "A monster's HP has come to 0, by a hit, its poison or a script's damage, before the game counts the kill. Cancelled, it lives on with hp "
                    "(at least 1), where can_cancel says the cancel stands (not a boss, a monster whose death runs a program, nor a key "
                    "carrier); after handlers hear the kill once it's counted.",
     };
@@ -227,7 +231,7 @@ std::vector<hooks::FieldAccess<MonsterKilled>> MonsterKilledFields() {
     hooks::FieldAccess<MonsterKilled> hp = hooks::NumberField("hp", &MonsterKilled::hp);
     hp.set = [](MonsterKilled &kill, double value) { kill.hp = static_cast<int>(std::lround(std::clamp(value, 0.0, static_cast<double>(std::max(kill.max_hp, 1))))); };
     return {hooks::NumberField("slot", &MonsterKilled::slot),
-            words("source", "kill_source", [](const MonsterKilled &kill) { return std::string(kill.poison ? "poison" : "hit"); }),
+            words("source", "kill_source", [](const MonsterKilled &kill) { return std::string(kill.poison ? "poison" : kill.script ? "script" : "hit"); }),
             words("character", "character",
                   [](const MonsterKilled &kill) {
                       return kill.character >= 0 && kill.character < static_cast<int>(kCharacters.size()) ? std::string(kCharacters[static_cast<std::size_t>(kill.character)])

@@ -232,6 +232,10 @@ declare game: {
         set_stats: (request: {entity: number | {id: number}, hp: number?, max_hp: number?, defense: number?, reward_exp: number?, reward_money: number?, drop_item: string?}) -> ({entity: number, changed: boolean, previous: {hp: number, max_hp: number, defense: number, reward_exp: number, reward_money: number, drop_item: string}, stats: {hp: number, max_hp: number, defense: number, reward_exp: number, reward_money: number, drop_item: string}}?, string?, ErrorCode?),
         knockback: (request: {entity: number | {id: number}, direction: {x: number, z: number}, speed: number}) -> ({entity: number, speed: number}?, string?, ErrorCode?),
     },
+    combat: {
+        damage: (request: {entity: number | {id: number}, amount: number}) -> ({entity: number, amount: number, waiting: number, hp: number, queued: true}?, string?, ErrorCode?),
+        status_add: (request: {entity: number | {id: number}, status: "slow" | "stop", duration_frames: number}) -> ({entity: number, status: "slow" | "stop", duration_frames: number, previous_frames: number, changed: boolean}?, string?, ErrorCode?),
+    },
     physics: {
         query: (request: {shape: "sphere", center: {x: number, y: number, z: number}, radius: number}) -> ({shape: "sphere", center: {x: number, y: number, z: number}, radius: number, count: number, matches: {{entity: number, type: "monster", slot: number, position: {x: number, y: number, z: number}, distance: number}}}?, string?, ErrorCode?),
     },

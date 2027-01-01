@@ -10,6 +10,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Added
 
+- Mods: scripts deal a monster damage as a hit with no character (`game.combat.damage`), its hit or death handlers running as a blow's,
+  and slow or stop it (`game.combat.status_add`). docs/SCRIPTING.md.
 - Mods: scripts read the floor's live monsters by handle with their life, stats and position (`game.entities.query`, `get`), set
   their stats, shove them (`set_stats`, `knockback`) and find those within a sphere (`game.physics.query`). docs/SCRIPTING.md.
 - Mods: Toan's and Ungaga's first swing of a combo can cost stamina and need it too: `vanilla:player.stamina_cost` is asked as it
