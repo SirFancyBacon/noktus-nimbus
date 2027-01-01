@@ -339,6 +339,9 @@ TEST(CombatActions, TheGamesDocumentIsRetails) {
                         (mine.knockback->speed == theirs.knockback->first && mine.knockback->decay == theirs.knockback->second));
             case Type::EndChargeGlow:
                 return true;
+            case Type::Armor:
+            case Type::Invincible:
+                return false; // the port's own (docs/COMBAT_FRAMEWORK.md, "Armour"): retail's tracks hold none
         }
         return false;
     };

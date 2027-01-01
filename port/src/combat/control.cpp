@@ -92,7 +92,8 @@ const std::vector<MotionKey> &MotionKeys(const std::string &model) {
     }
     std::vector<MotionKey>    keys;
     std::vector<std::uint8_t> bytes;
-    if (!model.empty() && data::DataReadReadFile(std::format("dun/monstor/{}.game.json", model), bytes)) {
+    // A model's table is the data's: none without it (a test with no game data).
+    if (!model.empty() && data::DataReadIndexed() && data::DataReadReadFile(std::format("dun/monstor/{}.game.json", model), bytes)) {
         const Json document = Json::parse(bytes.begin(), bytes.end(), nullptr, false);
         // The profile the game reads (SetupBaseModel: info.cfg).
         const Json *commands = nullptr;

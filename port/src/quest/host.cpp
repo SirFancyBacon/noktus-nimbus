@@ -585,7 +585,8 @@ public:
         float at[4] = {x, y, z, 1.0f};
         switch (kind) {
             case Burst::Explosion: {
-                if (TexManager.GetTexture("bomb_ex", -1) == nullptr) {
+                char blast[] = "bomb_ex"; // the game's lookup takes a char *
+                if (TexManager.GetTexture(blast, -1) == nullptr) {
                     return false;
                 }
                 // As SetBombEffect's blast, without its strike or its sound; a bomb takes its place back.

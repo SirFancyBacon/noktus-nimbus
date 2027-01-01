@@ -27,11 +27,14 @@ std::string Lower(std::string_view text) {
     return out;
 }
 
-// Where a published file is found: each active datapack's, highest priority first, then the data's.
+// Where a published file is found: each active datapack's, highest priority first, then the data's, where the game has its data (a
+// test without it finds the packs' alone).
 std::vector<vfs::Ref> Candidates(std::string_view path) {
     std::vector<vfs::Ref> found = platform::datapacks::Find(path);
-    if (vfs::Ref own = vfs::Find(data::DataMount(), path)) {
-        found.push_back(std::move(own));
+    if (data::DataReadIndexed()) {
+        if (vfs::Ref own = vfs::Find(data::DataMount(), path)) {
+            found.push_back(std::move(own));
+        }
     }
     return found;
 }
