@@ -185,17 +185,17 @@ source, `noktus-convert compress-pack <pack folder>` does.
 `--dump-script-api` and `--dump-hooks` write one JSON document each, for tools that complete, check or generate scripts and
 hook rules. Each has a `kind` and a `schema_version`, and a schema in `tools/datapacks/schema/` (`script_api.schema.json`,
 `hook_points.schema.json`) that the source's copies (`tools/datapacks/script_api.json`, `hooks.json`) are checked against. Every
-entry holds every field. A call's `takes` and `returns`, an event's `payload` and a hook's `script` types are written in Luau,
-as `tools/datapacks/noktus.d.luau` declares them.
+entry holds every field, among them `since`, the game's version it came in (`1.0.0`). A call's `takes` and `returns`, an
+event's `payload` and a hook's `script` types are written in Luau, as `tools/datapacks/noktus.d.luau` declares them.
 
 **`--dump-script-api`**, kind `script_api`, version 1, holds four lists:
 
 | List | Each entry's fields |
 |---|---|
-| `calls`: every call, the runtime's (events, hooks, waiting, session, api) first | `name` (`items.give`, made as `game.items.give`), `summary`, `takes` (its parameters as a Luau list, most one table of named fields: `(request: {id: string, count: number?})`), `returns` (its Luau type when it succeeds; a failure returns nil, a message and a code: docs/SCRIPTING.md, "Failures"), `phase` (when it may be made: `any`; `play`, while a save is played; `save`, a save's store calls, from the moment it loads; `free`, while the player walks freely, as the calls that change the save need; at another time it fails as `phase_violation`), `permission` (`game.read` leaves the game as it is, though it may subscribe, add a handler or wait; `game.write` changes the game or what it shows, and a hook's handler can't make it) |
-| `events`: every event | `name` (what scripts subscribe to: `game.enemy_spawned`), `alias` (MoonFactory's name for it where that differs, which subscribes to it too, else `""`), `summary`, `payload` (its fields as a Luau table type, every field always there) |
-| `handlers`: every `on_` handler an attached script may have | `of` (the kind of thing: `item`, `species`, `dungeon`, `town`, `fish`, `villager`), `name` (`on_picked_up`), `event` (the event it hears), `routed_by` (the event's field naming the thing), `also_by` (a second, number field for a thing named by two, a villager's number after their town, else `""`) |
-| `decisions`: every `decide_` handler | `of`, `name` (`decide_pickup`), `hook` (the hook it takes part in), `routed_by` and `also_by` (the hook's fields, as a handler's) |
+| `calls`: every call, the runtime's (events, hooks, waiting, session, api) first | `name` (`items.give`, made as `game.items.give`), `summary`, `takes` (its parameters as a Luau list, most one table of named fields: `(request: {id: string, count: number?})`), `returns` (its Luau type when it succeeds; a failure returns nil, a message and a code: docs/SCRIPTING.md, "Failures"), `phase` (when it may be made: `any`; `play`, while a save is played; `save`, a save's store calls, from the moment it loads; `free`, while the player walks freely, as the calls that change the save need; at another time it fails as `phase_violation`), `permission` (`game.read` leaves the game as it is, though it may subscribe, add a handler or wait; `game.write` changes the game or what it shows, and a hook's handler can't make it), `since` |
+| `events`: every event | `name` (what scripts subscribe to: `game.enemy_spawned`), `alias` (MoonFactory's name for it where that differs, which subscribes to it too, else `""`), `summary`, `payload` (its fields as a Luau table type, every field always there), `since` |
+| `handlers`: every `on_` handler an attached script may have | `of` (the kind of thing: `item`, `species`, `dungeon`, `town`, `fish`, `villager`), `name` (`on_picked_up`), `event` (the event it hears), `routed_by` (the event's field naming the thing), `also_by` (a second, number field for a thing named by two, a villager's number after their town, else `""`), `since` |
+| `decisions`: every `decide_` handler | `of`, `name` (`decide_pickup`), `hook` (the hook it takes part in), `routed_by` and `also_by` (the hook's fields, as a handler's), `since` |
 
 docs/SCRIPTING.md describes each call, event and handler; docs/SCRIPT_API.md is the index made from this file.
 
@@ -211,7 +211,7 @@ docs/SCRIPTING.md describes each call, event and handler; docs/SCRIPT_API.md is 
 | `cancellable` | whether a before handler may stop it |
 | `rules` | whether `hook_rule` documents may change it |
 | `script` | what a script's handler sees, in order: each field's `name` and Luau `type`, `cancelled` last where it may cancel; `null` for a hook scripts don't take (a notice, or a value hook a script can't see whole) |
-| `since` | the game's version it came in |
+| `since` | the game's version it came in, as every entry's |
 | `summary` | one line: what it decides |
 
 ## What stays working
@@ -226,7 +226,7 @@ From 1.0, a pack made for one version keeps working on the next:
   the fields they give; a later version may add them and fields, never take one away, and an event given a new name keeps
   answering to its old one, as Jeffie's names for events do (docs/SCRIPTING.md, "Events"). A script asks
   `game.api.supports(path)` before using a call, an event, a hook or a handler a later version added (it answers for names,
-  not the fields a call takes), and `game.api.list()` lists them all.
+  not the fields a call takes), and `game.api.list()` lists them all, each with `since`, the version it came in.
 - **The packs of the mod API's version 1** (`port/src/tests/packs_v1`) are frozen at 1.0: every later build must load
   them with nothing refused, and the schemas must take them.
 - A pack says the mod API it was made for (`api`); one made for a later version than the game's is said to be, and

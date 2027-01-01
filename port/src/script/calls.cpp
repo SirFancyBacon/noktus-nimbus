@@ -250,12 +250,13 @@ int ApiSupports(lua_State *thread) {
     return 1;
 }
 
-// One entry of api.list, as Jeffie's records begin: every one offered, so supported.
-void ListEntry(lua_State *thread, int fields, std::string_view path, std::string_view kind, std::string_view summary) {
-    lua_createtable(thread, 0, fields + 6);
+// One entry of api.list, as Jeffie's records begin (every one offered, so supported), and the game's version it came in.
+void ListEntry(lua_State *thread, int fields, std::string_view path, std::string_view kind, std::string_view summary, std::string_view since) {
+    lua_createtable(thread, 0, fields + 7);
     SetString(thread, "path", path);
     SetString(thread, "kind", kind);
     SetString(thread, "summary", summary);
+    SetString(thread, "since", since);
     SetBool(thread, "supported", true);
     SetString(thread, "status", "supported");
     SetString(thread, "reason", "");
@@ -270,7 +271,7 @@ int ApiList(lua_State *thread) {
     lua_createtable(thread, static_cast<int>(calls.size() + events.size() + all.size() + handlers.size() + decisions.size()), 0);
     int at = 1;
     for (const Call &call : calls) {
-        ListEntry(thread, 4, std::string(call.domain) + "." + std::string(call.name), "call", call.summary);
+        ListEntry(thread, 4, std::string(call.domain) + "." + std::string(call.name), "call", call.summary, call.since);
         SetString(thread, "domain", call.domain);
         SetString(thread, "operation", call.name);
         SetString(thread, "phase", PhaseWord(call.phase));
@@ -285,25 +286,25 @@ int ApiList(lua_State *thread) {
             continue;
         }
         const auto meant = std::ranges::find(events, heard, &EventInfo::name);
-        ListEntry(thread, 1, event.name, "event", meant != events.end() ? meant->summary : event.summary);
+        ListEntry(thread, 1, event.name, "event", meant != events.end() ? meant->summary : event.summary, meant != events.end() ? meant->since : event.since);
         if (!event.alias.empty()) {
             SetString(thread, "alias", event.alias);
         }
         lua_rawseti(thread, -2, at++);
     }
     for (const hooks::Hook *hook : all) {
-        ListEntry(thread, 1, hook->Declared().id, "hook", hook->Declared().summary);
+        ListEntry(thread, 1, hook->Declared().id, "hook", hook->Declared().summary, hook->Declared().since);
         SetBool(thread, "scripts", hook->TakesScripts());
         lua_rawseti(thread, -2, at++);
     }
     for (const AttachHandler &handler : handlers) {
-        ListEntry(thread, 2, handler.name, "handler", std::format("an attached {} script's handler of {}", OfWord(handler.of), Events()[static_cast<std::size_t>(handler.event)].name));
+        ListEntry(thread, 2, handler.name, "handler", std::format("an attached {} script's handler of {}", OfWord(handler.of), Events()[static_cast<std::size_t>(handler.event)].name), handler.since);
         SetString(thread, "of", OfWord(handler.of));
         SetString(thread, "event", Events()[static_cast<std::size_t>(handler.event)].name);
         lua_rawseti(thread, -2, at++);
     }
     for (const AttachDecision &decision : decisions) {
-        ListEntry(thread, 2, decision.name, "decision", std::format("an attached {} script's part in {}", OfWord(decision.of), decision.hook));
+        ListEntry(thread, 2, decision.name, "decision", std::format("an attached {} script's part in {}", OfWord(decision.of), decision.hook), decision.since);
         SetString(thread, "of", OfWord(decision.of));
         SetString(thread, "hook", decision.hook);
         lua_rawseti(thread, -2, at++);
@@ -3315,7 +3316,7 @@ int PhysicsQuery(lua_State *thread) {
 const std::array kCalls = {
     Call{.domain = "session", .name = "get", .summary = "Whether a save is being played (story) or not (title).", .takes = "()", .returns = "{kind: \"title\" | \"story\"}", .phase = Phase::Any, .function = SessionGet},
     Call{.domain = "api", .name = "supports", .summary = "Whether this game offers a call, an event, a hook or an attached script's handler by that name, and which it is.", .takes = "(path: string)", .returns = "{path: string, supported: boolean, status: \"supported\" | \"unsupported\", reason: string, kind: (\"call\" | \"event\" | \"hook\" | \"handler\" | \"decision\")?}", .phase = Phase::Any, .function = ApiSupports, .args = Args::Positional},
-    Call{.domain = "api", .name = "list", .summary = "Every call, event, hook and attached script's handler this game offers scripts, with what each does.", .takes = "()", .returns = "{{path: string, kind: \"call\" | \"event\" | \"hook\" | \"handler\" | \"decision\", summary: string, supported: true, status: \"supported\", reason: string, domain: string?, operation: string?, phase: string?, permission: string?, alias: string?, scripts: boolean?, of: string?, event: string?, hook: string?}}", .phase = Phase::Any, .function = ApiList},
+    Call{.domain = "api", .name = "list", .summary = "Every call, event, hook and attached script's handler this game offers scripts, with what each does.", .takes = "()", .returns = "{{path: string, kind: \"call\" | \"event\" | \"hook\" | \"handler\" | \"decision\", summary: string, since: string, supported: true, status: \"supported\", reason: string, domain: string?, operation: string?, phase: string?, permission: string?, alias: string?, scripts: boolean?, of: string?, event: string?, hook: string?}}", .phase = Phase::Any, .function = ApiList},
     Call{.domain = "economy", .name = "get", .summary = "The money the party holds, and the most the wallet holds.", .takes = "()", .returns = "{currency: \"gilda\", amount: number, max_amount: number}", .function = EconomyGet},
     Call{.domain = "economy", .name = "add", .summary = "Gives the party 1 to 32,767 Gilda, up to the wallet's most.", .takes = "(request: {amount: number})", .returns = "{currency: \"gilda\", previous: number, amount: number, added: number}", .phase = Phase::Free, .permission = Permission::Write, .function = EconomyAdd, .args = Args::Table, .fields = "amount"},
     Call{.domain = "economy", .name = "spend", .summary = "Takes 1 to 32,767 Gilda from the party, only if it has them.", .takes = "(request: {amount: number})", .returns = "{currency: \"gilda\", previous: number, amount: number, spent: number}", .phase = Phase::Free, .permission = Permission::Write, .function = EconomySpend, .args = Args::Table, .fields = "amount"},

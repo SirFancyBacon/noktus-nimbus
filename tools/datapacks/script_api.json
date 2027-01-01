@@ -5,6 +5,7 @@
       "permission": "game.read",
       "phase": "any",
       "returns": "number",
+      "since": "1.0.0",
       "summary": "Calls a function with an event's payload each time the event is sent; returns a token.",
       "takes": "(event: string, callback: (payload: {[string]: any}) -> ())"
     },
@@ -13,6 +14,7 @@
       "permission": "game.read",
       "phase": "any",
       "returns": "true",
+      "since": "1.0.0",
       "summary": "Stops a subscription game.events.subscribe made.",
       "takes": "(token: number)"
     },
@@ -21,6 +23,7 @@
       "permission": "game.read",
       "phase": "any",
       "returns": "number",
+      "since": "1.0.0",
       "summary": "Takes part in a hook's decision: calls a function with the hook's fields as the game decides, keeping the outputs it changes; returns a token.",
       "takes": "(hook: string, handler: (fields: {[string]: any}) -> (), options: {priority: number?}?)"
     },
@@ -29,6 +32,7 @@
       "permission": "game.read",
       "phase": "any",
       "returns": "true",
+      "since": "1.0.0",
       "summary": "Takes away a handler game.hooks.add added.",
       "takes": "(token: number)"
     },
@@ -37,6 +41,7 @@
       "permission": "game.read",
       "phase": "any",
       "returns": "()",
+      "since": "1.0.0",
       "summary": "Suspends the handler or main script for 1 to 5,184,000 ticks.",
       "takes": "(ticks: number)"
     },
@@ -45,6 +50,7 @@
       "permission": "game.read",
       "phase": "any",
       "returns": "{kind: \"title\" | \"story\"}",
+      "since": "1.0.0",
       "summary": "Whether a save is being played (story) or not (title).",
       "takes": "()"
     },
@@ -53,6 +59,7 @@
       "permission": "game.read",
       "phase": "any",
       "returns": "{path: string, supported: boolean, status: \"supported\" | \"unsupported\", reason: string, kind: (\"call\" | \"event\" | \"hook\" | \"handler\" | \"decision\")?}",
+      "since": "1.0.0",
       "summary": "Whether this game offers a call, an event, a hook or an attached script's handler by that name, and which it is.",
       "takes": "(path: string)"
     },
@@ -60,7 +67,8 @@
       "name": "api.list",
       "permission": "game.read",
       "phase": "any",
-      "returns": "{{path: string, kind: \"call\" | \"event\" | \"hook\" | \"handler\" | \"decision\", summary: string, supported: true, status: \"supported\", reason: string, domain: string?, operation: string?, phase: string?, permission: string?, alias: string?, scripts: boolean?, of: string?, event: string?, hook: string?}}",
+      "returns": "{{path: string, kind: \"call\" | \"event\" | \"hook\" | \"handler\" | \"decision\", summary: string, since: string, supported: true, status: \"supported\", reason: string, domain: string?, operation: string?, phase: string?, permission: string?, alias: string?, scripts: boolean?, of: string?, event: string?, hook: string?}}",
+      "since": "1.0.0",
       "summary": "Every call, event, hook and attached script's handler this game offers scripts, with what each does.",
       "takes": "()"
     },
@@ -69,6 +77,7 @@
       "permission": "game.read",
       "phase": "play",
       "returns": "{currency: \"gilda\", amount: number, max_amount: number}",
+      "since": "1.0.0",
       "summary": "The money the party holds, and the most the wallet holds.",
       "takes": "()"
     },
@@ -77,6 +86,7 @@
       "permission": "game.write",
       "phase": "free",
       "returns": "{currency: \"gilda\", previous: number, amount: number, added: number}",
+      "since": "1.0.0",
       "summary": "Gives the party 1 to 32,767 Gilda, up to the wallet's most.",
       "takes": "(request: {amount: number})"
     },
@@ -85,6 +95,7 @@
       "permission": "game.write",
       "phase": "free",
       "returns": "{currency: \"gilda\", previous: number, amount: number, spent: number}",
+      "since": "1.0.0",
       "summary": "Takes 1 to 32,767 Gilda from the party, only if it has them.",
       "takes": "(request: {amount: number})"
     },
@@ -93,6 +104,7 @@
       "permission": "game.read",
       "phase": "play",
       "returns": "{id: string, count: number}",
+      "since": "1.0.0",
       "summary": "How many of a bag item the player carries.",
       "takes": "(request: {id: string})"
     },
@@ -101,6 +113,7 @@
       "permission": "game.write",
       "phase": "free",
       "returns": "{id: string, requested: number, added: number}",
+      "since": "1.0.0",
       "summary": "Gives 1 to 999 of a bag item, one at a time as a pickup does, while there's room.",
       "takes": "(request: {id: string, count: number?})"
     },
@@ -109,6 +122,7 @@
       "permission": "game.write",
       "phase": "free",
       "returns": "{id: string, requested: number, removed: number, remaining: number}",
+      "since": "1.0.0",
       "summary": "Takes up to 1 to 999 of a bag item the player carries.",
       "takes": "(request: {id: string, count: number?})"
     },
@@ -117,6 +131,7 @@
       "permission": "game.read",
       "phase": "play",
       "returns": "{{id: string, character_id: number, active: boolean}}",
+      "since": "1.0.0",
       "summary": "Who has joined the party, in the game's order, and who is being played.",
       "takes": "()"
     },
@@ -125,6 +140,7 @@
       "permission": "game.read",
       "phase": "play",
       "returns": "{id: string, character_id: number, active: true}",
+      "since": "1.0.0",
       "summary": "The character being played.",
       "takes": "()"
     },
@@ -133,6 +149,7 @@
       "permission": "game.read",
       "phase": "play",
       "returns": "{character: string, character_id: number, hp: number, max_hp: number, water: number, max_water: number, ailments: {(\"freeze\" | \"stamina\" | \"poison\" | \"curse\" | \"goo\")}}",
+      "since": "1.0.0",
       "summary": "A character's life and water: the one being played, or one named.",
       "takes": "(request: {character: string?}?)"
     },
@@ -141,6 +158,7 @@
       "permission": "game.write",
       "phase": "free",
       "returns": "{previous: string, active: string, changed: boolean}",
+      "since": "1.0.0",
       "summary": "Changes the character being played, in a dungeon, where the game's own change would let the player.",
       "takes": "(request: {id: string})"
     },
@@ -149,6 +167,7 @@
       "permission": "game.write",
       "phase": "free",
       "returns": "{status: (\"freeze\" | \"stamina\" | \"poison\" | \"curse\" | \"goo\"), character: string, character_id: number, removed: boolean, active: false, ailments: {(\"freeze\" | \"stamina\" | \"poison\" | \"curse\" | \"goo\")}}",
+      "since": "1.0.0",
       "summary": "Cures one of a character's ailments, as a cure item does.",
       "takes": "(request: {status: (\"freeze\" | \"stamina\" | \"poison\" | \"curse\" | \"goo\"), character: string?})"
     },
@@ -157,6 +176,7 @@
       "permission": "game.write",
       "phase": "free",
       "returns": "{character: string, character_id: number, previous_water: number, water: number, max_water: number, drained_out: boolean, dried_out: boolean, changed: boolean}",
+      "since": "1.0.0",
       "summary": "Sets a character's water (water) or adds to it (restore; less with a negative amount), 0 to its most.",
       "takes": "(request: {water: number?, restore: number?, character: string?})"
     },
@@ -165,6 +185,7 @@
       "permission": "game.read",
       "phase": "any",
       "returns": "{id: string, kind: \"playable\", character_id: number, in_party: boolean?, active: boolean?, hp: number?, max_hp: number?, water: number?, max_water: number?, ailments: {(\"freeze\" | \"stamina\" | \"poison\" | \"curse\" | \"goo\")}?}",
+      "since": "1.0.0",
       "summary": "A playable character by ID; with a save being played, whether they've joined, their life, water and ailments.",
       "takes": "(request: {id: string})"
     },
@@ -173,6 +194,7 @@
       "permission": "game.write",
       "phase": "free",
       "returns": "{character: string, character_id: number, hp: number, max_hp: number, water: number, max_water: number, healed: number}",
+      "since": "1.0.0",
       "summary": "Heals a character who isn't knocked out by 1 to 32,767, up to their most.",
       "takes": "(request: {amount: number, character: string?})"
     },
@@ -181,6 +203,7 @@
       "permission": "game.write",
       "phase": "free",
       "returns": "{character: string, character_id: number, hp: number, max_hp: number, water: number, max_water: number, previous_hp: number, previous_water: number, changed: boolean}",
+      "since": "1.0.0",
       "summary": "Sets one of a character's life (1 to its most) or water (0 to its most), at once.",
       "takes": "(request: {hp: number?, water: number?, character: string?})"
     },
@@ -189,6 +212,7 @@
       "permission": "game.read",
       "phase": "any",
       "returns": "{stamina: number, max_stamina: number}",
+      "since": "1.0.0",
       "summary": "The action gauge, the active character's stamina, in a dungeon.",
       "takes": "()"
     },
@@ -197,6 +221,7 @@
       "permission": "game.write",
       "phase": "any",
       "returns": "{previous: number, stamina: number, max_stamina: number}",
+      "since": "1.0.0",
       "summary": "Sets the action gauge (stamina, 0 to 100) or adds to it (add; less with a negative number), in a dungeon.",
       "takes": "(request: {stamina: number?, add: number?})"
     },
@@ -205,6 +230,7 @@
       "permission": "game.read",
       "phase": "play",
       "returns": "{context: \"town\" | \"dungeon\", dungeon: string?, floor: number?}",
+      "since": "1.0.0",
       "summary": "Where the player is: a town, or a dungeon (by its ID) and floor.",
       "takes": "()"
     },
@@ -213,6 +239,7 @@
       "permission": "game.write",
       "phase": "free",
       "returns": "{id: string, context: \"town\" | \"dungeon\", queued: boolean, changed: boolean}",
+      "since": "1.0.0",
       "summary": "Goes to a town or a dungeon the world map offers now, from a town as its Move menu does, at the town's next frame of walking.",
       "takes": "(target: {id: string})"
     },
@@ -221,6 +248,7 @@
       "permission": "game.read",
       "phase": "play",
       "returns": "{id: number, value: boolean}",
+      "since": "1.0.0",
       "summary": "One of the save's story flags, 0 to 8,191, as the towns' scripts read it.",
       "takes": "(query: {id: number})"
     },
@@ -229,6 +257,7 @@
       "permission": "game.write",
       "phase": "free",
       "returns": "{id: number, previous: boolean, value: boolean, changed: boolean}",
+      "since": "1.0.0",
       "summary": "Sets or clears a story flag: only one whose meaning is known.",
       "takes": "(request: {id: number, value: boolean})"
     },
@@ -237,6 +266,7 @@
       "permission": "game.read",
       "phase": "play",
       "returns": "{map_id: number, flag_id: number, value: boolean}",
+      "since": "1.0.0",
       "summary": "One of a map's flags (maps 0 to 79, flags 1 to 511), as the towns' scripts read it.",
       "takes": "(query: {map_id: number, flag_id: number})"
     },
@@ -245,6 +275,7 @@
       "permission": "game.write",
       "phase": "free",
       "returns": "{map_id: number, flag_id: number, previous: boolean, value: boolean, changed: boolean}",
+      "since": "1.0.0",
       "summary": "Sets or clears a map's flag.",
       "takes": "(request: {map_id: number, flag_id: number, value: boolean})"
     },
@@ -253,6 +284,7 @@
       "permission": "game.read",
       "phase": "play",
       "returns": "{slot: number, value: number}",
+      "since": "1.0.0",
       "summary": "One of the save's 32 game numbers, as the towns' scripts read it.",
       "takes": "(query: {slot: number})"
     },
@@ -261,6 +293,7 @@
       "permission": "game.write",
       "phase": "free",
       "returns": "{slot: number, previous: number, value: number, changed: boolean}",
+      "since": "1.0.0",
       "summary": "Sets one of the save's game numbers.",
       "takes": "(request: {slot: number, value: number})"
     },
@@ -269,6 +302,7 @@
       "permission": "game.read",
       "phase": "play",
       "returns": "{id: string, shop_no: number, keeper: string, currency: \"gilda\", item_count: number, items: {{slot: number, id: string, buy_price: number, sell_price: number}}}",
+      "since": "1.0.0",
       "summary": "A shop's goods as its documents leave them now, by ID or number, with what each costs and fetches.",
       "takes": "(query: {id: string?, shop_no: number?})"
     },
@@ -277,6 +311,7 @@
       "permission": "game.read",
       "phase": "any",
       "returns": "{id: string, native_id: number, floor_count: number, deepest_floor_reached: number?, started: boolean?}",
+      "since": "1.0.0",
       "summary": "A dungeon by ID: its number and floors, and with a save being played the deepest floor reached.",
       "takes": "(query: {id: string})"
     },
@@ -285,6 +320,7 @@
       "permission": "game.write",
       "phase": "play",
       "returns": "{seed: number | \"random\", previous: number | \"random\"}",
+      "since": "1.0.0",
       "summary": "Builds the next random floor built from a seed you kept, once; {} drops a seed not yet used.",
       "takes": "(request: {seed: number?})"
     },
@@ -293,6 +329,7 @@
       "permission": "game.read",
       "phase": "any",
       "returns": "{slot_id: number?, character: number?}",
+      "since": "1.0.0",
       "summary": "The numbered save being played, 1 up (nil for a new game, or the autosave until saved to a numbered save), and the character it's of, 1 up (nil until a new game's first save).",
       "takes": "()"
     },
@@ -301,6 +338,7 @@
       "permission": "game.read",
       "phase": "play",
       "returns": "{id: string, stage: string, status: \"registered\" | \"active\" | \"completed\", stages: {string}, vars: {[string]: number}} | {quests: {{id: string, stage: string, status: \"registered\" | \"active\" | \"completed\", stages: {string}, vars: {[string]: number}}}}",
+      "since": "1.0.0",
       "summary": "A quest by ID, or this pack's own: its stage, stages, status and numbers.",
       "takes": "(query: {id: string}?)"
     },
@@ -309,6 +347,7 @@
       "permission": "game.write",
       "phase": "free",
       "returns": "{id: string, stage: string, status: \"registered\" | \"active\" | \"completed\", idempotent: boolean}",
+      "since": "1.0.0",
       "summary": "Moves this pack's quest on from its first stage, to its second or the stage given.",
       "takes": "(request: {id: string, stage: string?})"
     },
@@ -317,6 +356,7 @@
       "permission": "game.write",
       "phase": "free",
       "returns": "{id: string, objective: string, progress: number, advanced: number, stage: string, status: \"registered\" | \"active\" | \"completed\"}",
+      "since": "1.0.0",
       "summary": "Adds 1 to 1,000,000,000 (1 if left out) to one of this pack's quest's numbers, then its rules apply.",
       "takes": "(request: {id: string, objective: string, amount: number?})"
     },
@@ -325,6 +365,7 @@
       "permission": "game.write",
       "phase": "play",
       "returns": "{se: number}",
+      "since": "1.0.0",
       "summary": "Plays one of the game's sound effects by its table number, 0 to 2,799, at its own volume or one of 0 to 127.",
       "takes": "(request: {se: number, volume: number?})"
     },
@@ -333,6 +374,7 @@
       "permission": "game.write",
       "phase": "any",
       "returns": "{queued: true, duration_frames: number}",
+      "since": "1.0.0",
       "summary": "Shows the player a notice in the game's message window: a dungeon's at the bottom right, a town's at the bottom.",
       "takes": "(request: {message: (string | {key: string?, text: string?, args: {string | number}?}), duration_frames: number?})"
     },
@@ -341,6 +383,7 @@
       "permission": "game.write",
       "phase": "any",
       "returns": "{id: string}",
+      "since": "1.0.0",
       "summary": "Asks the player a question in the game's window, play held: the answer is game.ui.choice_made.",
       "takes": "(request: {id: string, title: (string | {key: string?, text: string?, args: {string | number}?}), subtitle: (string | {key: string?, text: string?, args: {string | number}?})?, options: {{title: (string | {key: string?, text: string?, args: {string | number}?}), subtitle: (string | {key: string?, text: string?, args: {string | number}?})?, lines: {string | {key: string?, text: string?, args: {string | number}?, tone: (\"good\" | \"bad\" | \"dim\" | \"gold\")?}}?}}, cancel: boolean?, cursor: number?, town: boolean?})"
     },
@@ -349,6 +392,7 @@
       "permission": "game.write",
       "phase": "any",
       "returns": "{closed: true}",
+      "since": "1.0.0",
       "summary": "Takes back this pack's question, waiting or open, with no game.ui.choice_made.",
       "takes": "()"
     },
@@ -357,6 +401,7 @@
       "permission": "game.write",
       "phase": "play",
       "returns": "{frames: number}",
+      "since": "1.0.0",
       "summary": "Shows a boss's card in a dungeon, as the game's boss captions are lettered: the kicker, the name and an epithet under it, play held while it shows.",
       "takes": "(request: {name: (string | {key: string?, text: string?, args: {string | number}?}), kicker: (string | {key: string?, text: string?, args: {string | number}?})?, epithet: (string | {key: string?, text: string?, args: {string | number}?})?, frames: number?})"
     },
@@ -365,6 +410,7 @@
       "permission": "game.write",
       "phase": "any",
       "returns": "{set: number}",
+      "since": "1.0.0",
       "summary": "Sets this pack's named values, which its HUD scenes show ({\"script_value\": \"pack:name\"}).",
       "takes": "(request: {values: {[string]: number | boolean | string | {key: string?, text: string?, args: {string | number}?}}})"
     },
@@ -373,6 +419,7 @@
       "permission": "game.write",
       "phase": "any",
       "returns": "{id: string, keys: {string}, context: string, player_chosen: boolean}",
+      "since": "1.0.0",
       "summary": "Binds one of this pack's actions to 1 to 8 keys, mouse buttons or gamepad buttons, which the player may rebind on the Mods page.",
       "takes": "(request: {id: string, keys: {string}, context: string?, label: (string | {key: string?, text: string?, args: {string | number}?})?})"
     },
@@ -381,6 +428,7 @@
       "permission": "game.write",
       "phase": "any",
       "returns": "{id: string, removed: true}",
+      "since": "1.0.0",
       "summary": "Removes one of this pack's actions.",
       "takes": "(request: {id: string})"
     },
@@ -389,6 +437,7 @@
       "permission": "game.read",
       "phase": "any",
       "returns": "{id: string, context: string, active: boolean, down: boolean}",
+      "since": "1.0.0",
       "summary": "Whether one of this pack's actions is held, in free play with its context active.",
       "takes": "(request: {id: string})"
     },
@@ -397,6 +446,7 @@
       "permission": "game.write",
       "phase": "any",
       "returns": "{id: string, context: string, active: boolean, pressed: boolean}",
+      "since": "1.0.0",
       "summary": "Takes one press of one of this pack's actions.",
       "takes": "(request: {id: string})"
     },
@@ -405,6 +455,7 @@
       "permission": "game.read",
       "phase": "any",
       "returns": "{axis: string, pad: number, connected: boolean, value: number}",
+      "since": "1.0.0",
       "summary": "Reads a stick or trigger of a pad as the game sees it.",
       "takes": "(request: {axis: \"left_x\" | \"left_y\" | \"right_x\" | \"right_y\" | \"left_trigger\" | \"right_trigger\", pad: number?})"
     },
@@ -413,6 +464,7 @@
       "permission": "game.write",
       "phase": "any",
       "returns": "{id: string, token: string, active: string, depth: number}",
+      "since": "1.0.0",
       "summary": "Pushes one of this pack's input contexts, making it the active one: only actions in it count.",
       "takes": "(request: {id: string})"
     },
@@ -421,6 +473,7 @@
       "permission": "game.write",
       "phase": "any",
       "returns": "{id: string, active: string, depth: number}",
+      "since": "1.0.0",
       "summary": "Pops one of this pack's input contexts by its token.",
       "takes": "(request: {token: string})"
     },
@@ -429,6 +482,7 @@
       "permission": "game.read",
       "phase": "any",
       "returns": "{active: string, depth: number, stack: {{id: string, token: string, owner: string}}}",
+      "since": "1.0.0",
       "summary": "Reads the active input context and the stack, oldest first.",
       "takes": "()"
     },
@@ -437,6 +491,7 @@
       "permission": "game.write",
       "phase": "any",
       "returns": "{id: string, label: string, current: number, max: number, percent: number, status: \"registered\"}",
+      "since": "1.0.0",
       "summary": "Shows or changes one of this pack's bars on the HUD: under the status at the top left, or a boss bar at the bottom.",
       "takes": "(request: {id: string, label: (string | {key: string?, text: string?, args: {string | number}?}), current: number, max: number, boss: boolean?, color: {number}?, where: (\"town\" | \"dungeon\" | \"both\")?})"
     },
@@ -445,6 +500,7 @@
       "permission": "game.write",
       "phase": "any",
       "returns": "{id: string, removed: true}",
+      "since": "1.0.0",
       "summary": "Takes one of this pack's bars off the HUD.",
       "takes": "(request: {id: string})"
     },
@@ -453,6 +509,7 @@
       "permission": "game.write",
       "phase": "any",
       "returns": "{id: string, text: string, status: \"registered\"}",
+      "since": "1.0.0",
       "summary": "Shows or changes one of this pack's lines of text on the HUD, under its bars at the top left.",
       "takes": "(request: {id: string, text: (string | {key: string?, text: string?, args: {string | number}?}), where: (\"town\" | \"dungeon\" | \"both\")?})"
     },
@@ -461,6 +518,7 @@
       "permission": "game.write",
       "phase": "any",
       "returns": "{id: string, removed: true}",
+      "since": "1.0.0",
       "summary": "Takes one of this pack's lines off the HUD.",
       "takes": "(request: {id: string})"
     },
@@ -469,6 +527,7 @@
       "permission": "game.read",
       "phase": "any",
       "returns": "{id: string, owner: string, attack: number, endurance: number, speed: number, magic: number, durability: number, attack_max: number, magic_max: number, sockets: number, poise_scale: number, stamina_scale: number, guard_cost_scale: number, broken: boolean, elements: {fire: number, ice: number, thunder: number, wind: number, holy: number}, families: {dragon: number, undead: number, marine: number, rock: number, plant: number, beast: number, sky: number, metal: number, mimic: number, mage: number}, owned_count: number, instances: {{character: string, slot: number, equipped: boolean, level: number, attack: number, endurance: number, speed: number, magic: number, durability: number, max_durability: number, abs: number, abs_max: number, synthesis: number, elements: {fire: number, ice: number, thunder: number, wind: number, holy: number}, families: {dragon: number, undead: number, marine: number, rock: number, plant: number, beast: number, sky: number, metal: number, mimic: number, mage: number}}}}",
+      "since": "1.0.0",
       "summary": "A weapon's starting stats, and every copy of it the party holds.",
       "takes": "(request: {id: string})"
     },
@@ -477,6 +536,7 @@
       "permission": "game.write",
       "phase": "free",
       "returns": "{id: string, character: string, slot: number, added: true}",
+      "since": "1.0.0",
       "summary": "Gives a weapon to its owner, into their first empty slot, as a treasure box does, while they hold fewer than ten.",
       "takes": "(request: {id: string, character: string?})"
     },
@@ -485,6 +545,7 @@
       "permission": "game.write",
       "phase": "free",
       "returns": "{id: string, character: string, slot: number, previous: number, durability: number, max_durability: number}",
+      "since": "1.0.0",
       "summary": "Sets a held weapon's durability, 1 to its most, fractions and all.",
       "takes": "(request: {id: string, durability: number, character: string?, slot: number?})"
     },
@@ -493,6 +554,7 @@
       "permission": "game.write",
       "phase": "free",
       "returns": "{id: string, character: string, slot: number, level: number, previous_abs: number, abs: number, abs_max: number, added: number, ready: boolean}",
+      "since": "1.0.0",
       "summary": "Adds ABS to a held weapon (or takes it, with a negative amount), 0 to what its next level takes; it doesn't level up by itself.",
       "takes": "(request: {id: string, amount: number, character: string?, slot: number?})"
     },
@@ -501,6 +563,7 @@
       "permission": "game.write",
       "phase": "free",
       "returns": "{id: string, previous: {character: string, slot: number, equipped: boolean, level: number, attack: number, endurance: number, speed: number, magic: number, durability: number, max_durability: number, abs: number, abs_max: number, synthesis: number, elements: {fire: number, ice: number, thunder: number, wind: number, holy: number}, families: {dragon: number, undead: number, marine: number, rock: number, plant: number, beast: number, sky: number, metal: number, mimic: number, mage: number}}, weapon: {character: string, slot: number, equipped: boolean, level: number, attack: number, endurance: number, speed: number, magic: number, durability: number, max_durability: number, abs: number, abs_max: number, synthesis: number, elements: {fire: number, ice: number, thunder: number, wind: number, holy: number}, families: {dragon: number, undead: number, marine: number, rock: number, plant: number, beast: number, sky: number, metal: number, mimic: number, mage: number}}}",
+      "since": "1.0.0",
       "summary": "Sets a held weapon's stats, most durability, elements and families, within retail's caps.",
       "takes": "(request: {id: string, character: string?, slot: number?, attack: number?, endurance: number?, speed: number?, magic: number?, durability: number?, elements: {[string]: number}?, families: {[string]: number}?})"
     },
@@ -509,6 +572,7 @@
       "permission": "game.read",
       "phase": "any",
       "returns": "{{enemy: number, slot: number, species: string, state: \"standing\" | \"downed\" | \"staggered\", reaction: string?, poise: number?, max_poise: number?}}",
+      "since": "1.0.0",
       "summary": "The floor's live monsters, each with its handle, place, species and state, and the reaction holding it.",
       "takes": "()"
     },
@@ -517,6 +581,7 @@
       "permission": "game.read",
       "phase": "any",
       "returns": "{enemy: number, slot: number, species: string, state: \"standing\" | \"downed\" | \"staggered\", reaction: string?, poise: number?, max_poise: number?}",
+      "since": "1.0.0",
       "summary": "A live monster by its handle (an enemy event's enemy).",
       "takes": "(query: {enemy: number})"
     },
@@ -525,6 +590,7 @@
       "permission": "game.write",
       "phase": "any",
       "returns": "{enemy: number, state: \"downed\" | \"staggered\", reaction: string, queued: true}",
+      "since": "1.0.0",
       "summary": "Knocks a live monster down with its own fall and get-up, as its next tick starts; one that can't fall staggers.",
       "takes": "(request: {enemy: number})"
     },
@@ -533,6 +599,7 @@
       "permission": "game.write",
       "phase": "any",
       "returns": "{enemy: number, state: \"staggered\", reaction: \"stagger\", queued: true}",
+      "since": "1.0.0",
       "summary": "Staggers a live monster with its own hit reaction and a moment standing, as its next tick starts.",
       "takes": "(request: {enemy: number})"
     },
@@ -541,6 +608,7 @@
       "permission": "game.write",
       "phase": "any",
       "returns": "{enemy: number, state: \"downed\" | \"staggered\", reaction: string, queued: true}",
+      "since": "1.0.0",
       "summary": "Downs or staggers a live monster with its own motions by name, in order, then gives it back to its script.",
       "takes": "(request: {enemy: number, name: string, steps: {{motion: string, loop_ticks: number?, speed: number?, end_frame: number?}}, state: (\"downed\" | \"staggered\")?, lock_on: string?})"
     },
@@ -549,6 +617,7 @@
       "permission": "game.write",
       "phase": "any",
       "returns": "{enemy: number, queued: boolean}",
+      "since": "1.0.0",
       "summary": "Ends a held monster's reaction as its next tick starts, giving it back to its script; calls off one asked for and not yet begun.",
       "takes": "(request: {enemy: number})"
     },
@@ -557,6 +626,7 @@
       "permission": "game.read",
       "phase": "any",
       "returns": "{type: \"monster\", count: number, entities: {{id: number, type: \"monster\", status: \"alive\", slot: number, species: string, state: \"standing\" | \"downed\" | \"staggered\", reaction: string?, poise: number?, max_poise: number?, health: {current: number, maximum: number}, combat: {defense: number, reward_exp: number, reward_money: number}, drop_item: string, revealed: boolean, in_play: boolean, position: {x: number, y: number, z: number}}}}",
+      "since": "1.0.0",
       "summary": "The floor's live monsters, by place: each one's handle (id), species, state, life, stats, drop and position.",
       "takes": "(filter: {type: \"monster\"?}?)"
     },
@@ -565,6 +635,7 @@
       "permission": "game.read",
       "phase": "any",
       "returns": "{id: number, type: \"monster\", status: \"alive\", slot: number, species: string, state: \"standing\" | \"downed\" | \"staggered\", reaction: string?, poise: number?, max_poise: number?, health: {current: number, maximum: number}, combat: {defense: number, reward_exp: number, reward_money: number}, drop_item: string, revealed: boolean, in_play: boolean, position: {x: number, y: number, z: number}} | {id: number, type: \"monster\", status: \"expired\"}",
+      "since": "1.0.0",
       "summary": "A monster by its handle: alive, with its life, stats and position, or expired (defeated, or its floor left).",
       "takes": "(entity: number | {id: number})"
     },
@@ -573,6 +644,7 @@
       "permission": "game.write",
       "phase": "any",
       "returns": "{entity: number, changed: boolean, previous: {hp: number, max_hp: number, defense: number, reward_exp: number, reward_money: number, drop_item: string}, stats: {hp: number, max_hp: number, defense: number, reward_exp: number, reward_money: number, drop_item: string}}",
+      "since": "1.0.0",
       "summary": "Sets a live monster's life (within its most), most life, defense, rewards or drop.",
       "takes": "(request: {entity: number | {id: number}, hp: number?, max_hp: number?, defense: number?, reward_exp: number?, reward_money: number?, drop_item: string?})"
     },
@@ -581,6 +653,7 @@
       "permission": "game.write",
       "phase": "any",
       "returns": "{entity: number, speed: number}",
+      "since": "1.0.0",
       "summary": "Shoves a live monster along the ground at a speed (0.5 to 40 game units a tick) that slows to a stop, scaled by its species' knockback as a blow's.",
       "takes": "(request: {entity: number | {id: number}, direction: {x: number, z: number}, speed: number})"
     },
@@ -589,6 +662,7 @@
       "permission": "game.write",
       "phase": "any",
       "returns": "{entity: number, amount: number, waiting: number, hp: number, queued: true}",
+      "since": "1.0.0",
       "summary": "Takes 1 to 1,000,000 life from a live monster as its next tick starts, a hit with no character: its number, flash and hit or death handlers as a blow's.",
       "takes": "(request: {entity: number | {id: number}, amount: number})"
     },
@@ -597,6 +671,7 @@
       "permission": "game.write",
       "phase": "any",
       "returns": "{entity: number, status: \"slow\" | \"stop\", duration_frames: number, previous_frames: number, changed: boolean}",
+      "since": "1.0.0",
       "summary": "Slows or stops a live monster for 1 to 32,767 ticks, as retail's statuses take, a timer only lengthened.",
       "takes": "(request: {entity: number | {id: number}, status: \"slow\" | \"stop\", duration_frames: number})"
     },
@@ -605,6 +680,7 @@
       "permission": "game.write",
       "phase": "any",
       "returns": "{kind: string}",
+      "since": "1.0.0",
       "summary": "Plays one of the game's own effects once at a point on the dungeon floor, drawn only: a blast, healing sparkles, a blow's or a guard's hit marks or a bullet's hit.",
       "takes": "(request: {kind: \"explosion\" | \"heal\" | \"sparks\" | \"guard\" | \"impact\", position: {x: number, y: number, z: number}, scale: number?})"
     },
@@ -613,6 +689,7 @@
       "permission": "game.read",
       "phase": "any",
       "returns": "{shape: \"sphere\", center: {x: number, y: number, z: number}, radius: number, count: number, matches: {{entity: number, type: \"monster\", slot: number, position: {x: number, y: number, z: number}, distance: number}}}",
+      "since": "1.0.0",
       "summary": "The live monsters whose position lies within a sphere, by place, with their handles and distances.",
       "takes": "(request: {shape: \"sphere\", center: {x: number, y: number, z: number}, radius: number})"
     },
@@ -621,6 +698,7 @@
       "permission": "game.read",
       "phase": "any",
       "returns": "any",
+      "since": "1.0.0",
       "summary": "A value the pack kept in the save under a key, or nil.",
       "takes": "(key: string)"
     },
@@ -629,6 +707,7 @@
       "permission": "game.write",
       "phase": "save",
       "returns": "true",
+      "since": "1.0.0",
       "summary": "Keeps a value (nil, true or false, a number, a string, a table) under a key, in the save; nil takes it away.",
       "takes": "(key: string, value: any)"
     },
@@ -637,6 +716,7 @@
       "permission": "game.read",
       "phase": "any",
       "returns": "number",
+      "since": "1.0.0",
       "summary": "The pack's store's version, which game.save.migrate moves on; 0 at first.",
       "takes": "()"
     },
@@ -645,6 +725,7 @@
       "permission": "game.read",
       "phase": "any",
       "returns": "any",
+      "since": "1.0.0",
       "summary": "A value the pack kept for the player, across saves, under a key, or nil.",
       "takes": "(key: string)"
     },
@@ -653,6 +734,7 @@
       "permission": "game.write",
       "phase": "any",
       "returns": "true",
+      "since": "1.0.0",
       "summary": "Keeps a value for the player, across saves, under a key (as game.save.set's values); nil takes it away. Written as the game builds a save and as it closes.",
       "takes": "(key: string, value: any)"
     },
@@ -661,6 +743,7 @@
       "permission": "game.write",
       "phase": "save",
       "returns": "{migrated: boolean, version: number}",
+      "since": "1.0.0",
       "summary": "Moves the store one version on: keys taken away, then set, all or none.",
       "takes": "(request: {from_version: number, to_version: number, set: {[string]: any}?, delete: {string}?})"
     }
@@ -671,147 +754,168 @@
       "hook": "vanilla:item.pickup",
       "name": "decide_pickup",
       "of": "item",
-      "routed_by": "item"
+      "routed_by": "item",
+      "since": "1.0.0"
     },
     {
       "also_by": "",
       "hook": "vanilla:item.use",
       "name": "decide_use",
       "of": "item",
-      "routed_by": "item"
+      "routed_by": "item",
+      "since": "1.0.0"
     },
     {
       "also_by": "",
       "hook": "vanilla:item.use_amount",
       "name": "decide_use_amount",
       "of": "item",
-      "routed_by": "item"
+      "routed_by": "item",
+      "since": "1.0.0"
     },
     {
       "also_by": "",
       "hook": "vanilla:shop.price",
       "name": "decide_price",
       "of": "item",
-      "routed_by": "item"
+      "routed_by": "item",
+      "since": "1.0.0"
     },
     {
       "also_by": "",
       "hook": "vanilla:enemy.spawn",
       "name": "decide_spawn",
       "of": "species",
-      "routed_by": "species"
+      "routed_by": "species",
+      "since": "1.0.0"
     },
     {
       "also_by": "",
       "hook": "vanilla:combat.monster_damage",
       "name": "decide_monster_damage",
       "of": "species",
-      "routed_by": "species"
+      "routed_by": "species",
+      "since": "1.0.0"
     },
     {
       "also_by": "",
       "hook": "vanilla:combat.player_damage",
       "name": "decide_player_damage",
       "of": "species",
-      "routed_by": "species"
+      "routed_by": "species",
+      "since": "1.0.0"
     },
     {
       "also_by": "",
       "hook": "vanilla:combat.monster_killed",
       "name": "decide_monster_killed",
       "of": "species",
-      "routed_by": "species"
+      "routed_by": "species",
+      "since": "1.0.0"
     },
     {
       "also_by": "",
       "hook": "vanilla:enemy.drops",
       "name": "decide_drops",
       "of": "species",
-      "routed_by": "species"
+      "routed_by": "species",
+      "since": "1.0.0"
     },
     {
       "also_by": "",
       "hook": "vanilla:dungeon.floor_generating",
       "name": "decide_floor_generating",
       "of": "dungeon",
-      "routed_by": "dungeon"
+      "routed_by": "dungeon",
+      "since": "1.0.0"
     },
     {
       "also_by": "",
       "hook": "vanilla:dungeon.chest_fill",
       "name": "decide_chest_fill",
       "of": "dungeon",
-      "routed_by": "dungeon"
+      "routed_by": "dungeon",
+      "since": "1.0.0"
     },
     {
       "also_by": "",
       "hook": "vanilla:dungeon.floor_limit",
       "name": "decide_floor_limit",
       "of": "dungeon",
-      "routed_by": "dungeon"
+      "routed_by": "dungeon",
+      "since": "1.0.0"
     },
     {
       "also_by": "",
       "hook": "vanilla:dialog.talk",
       "name": "decide_talk",
       "of": "town",
-      "routed_by": "town"
+      "routed_by": "town",
+      "since": "1.0.0"
     },
     {
       "also_by": "",
       "hook": "vanilla:dialog.talk_line",
       "name": "decide_talk_line",
       "of": "town",
-      "routed_by": "town"
+      "routed_by": "town",
+      "since": "1.0.0"
     },
     {
       "also_by": "",
       "hook": "vanilla:town.event_start",
       "name": "decide_event_start",
       "of": "town",
-      "routed_by": "town"
+      "routed_by": "town",
+      "since": "1.0.0"
     },
     {
       "also_by": "",
       "hook": "vanilla:georama.place",
       "name": "decide_place",
       "of": "town",
-      "routed_by": "town"
+      "routed_by": "town",
+      "since": "1.0.0"
     },
     {
       "also_by": "",
       "hook": "vanilla:georama.part_allowed",
       "name": "decide_part_allowed",
       "of": "town",
-      "routed_by": "town"
+      "routed_by": "town",
+      "since": "1.0.0"
     },
     {
       "also_by": "",
       "hook": "vanilla:fishing.catch",
       "name": "decide_catch",
       "of": "fish",
-      "routed_by": "species"
+      "routed_by": "species",
+      "since": "1.0.0"
     },
     {
       "also_by": "villager",
       "hook": "vanilla:dialog.talk",
       "name": "decide_talk",
       "of": "villager",
-      "routed_by": "town"
+      "routed_by": "town",
+      "since": "1.0.0"
     },
     {
       "also_by": "villager",
       "hook": "vanilla:dialog.talk_line",
       "name": "decide_talk_line",
       "of": "villager",
-      "routed_by": "town"
+      "routed_by": "town",
+      "since": "1.0.0"
     },
     {
       "also_by": "villager",
       "hook": "vanilla:town.event_start",
       "name": "decide_event_start",
       "of": "villager",
-      "routed_by": "town"
+      "routed_by": "town",
+      "since": "1.0.0"
     }
   ],
   "events": [
@@ -819,408 +923,476 @@
       "alias": "runtime.started",
       "name": "game.runtime.started",
       "payload": "{game: string, api_major: number}",
+      "since": "1.0.0",
       "summary": "Every pack's main script has run: on the first tick after start-up."
     },
     {
       "alias": "runtime.stopping",
       "name": "game.runtime.stopping",
       "payload": "{game: string, frame: number}",
+      "since": "1.0.0",
       "summary": "The game is closing: the last thing scripts hear."
     },
     {
       "alias": "",
       "name": "game.enemy_defeated",
       "payload": "{enemy: number, slot: number, species: string, character: string, weapon: string, element: string, cause: string, max_hp: number, overkill: number, frame: number}",
+      "since": "1.0.0",
       "summary": "A monster was killed."
     },
     {
       "alias": "",
       "name": "game.enemy_spawned",
       "payload": "{enemy: number, slot: number, species: string, source: string, dungeon: string, floor: number, side: string, x: number, y: number, z: number, max_hp: number, defense: number, reward_exp: number, reward_money: number, story: boolean, frame: number}",
+      "since": "1.0.0",
       "summary": "A monster was placed on a dungeon floor."
     },
     {
       "alias": "",
       "name": "game.item_picked_up",
       "payload": "{item: string, count: number, source: string, dungeon: string, floor: number, side: string, size: string, character: string, frame: number}",
+      "since": "1.0.0",
       "summary": "An item came into the bag from the world: a floor, a monster stolen from, a treasure box, a town's box."
     },
     {
       "alias": "",
       "name": "game.chest.opened",
       "payload": "{item: string, count: number, source: string, dungeon: string, floor: number, side: string, size: string, character: string, frame: number}",
+      "since": "1.0.0",
       "summary": "A dungeon's treasure box was opened and its item taken."
     },
     {
       "alias": "",
       "name": "game.item_used",
       "payload": "{item: string, source: string, action: string, character: string, target: string, weapon: string, place: string, stamina_cost: number, frame: number}",
+      "since": "1.0.0",
       "summary": "An item was used: eaten, drunk, thrown, a powder on a weapon."
     },
     {
       "alias": "",
       "name": "game.npc.talk",
       "payload": "{town: string, villager: number, interior: boolean, reason: string, frame: number}",
+      "since": "1.0.0",
       "summary": "A villager's talk began."
     },
     {
       "alias": "",
       "name": "game.town.event_started",
       "payload": "{map: number, town: string, interior: string, reason: string, program: number, villager: number, item: string, outcome: string, frame: number}",
+      "since": "1.0.0",
       "summary": "A town's or an interior's event program started."
     },
     {
       "alias": "",
       "name": "game.dungeon.generated",
       "payload": "{dungeon: string, floor: number, side: string, seed: number, rooms: number, boxes: number, atla: number, gate_key: string, frame: number}",
+      "since": "1.0.0",
       "summary": "A random dungeon floor was built."
     },
     {
       "alias": "",
       "name": "game.fishing.caught",
       "payload": "{species: string, size: number, points: number, place: string, bait: string, rod: string, time: string, kept: boolean, frame: number}",
+      "since": "1.0.0",
       "summary": "A fish was landed and given."
     },
     {
       "alias": "",
       "name": "game.fishing.lost",
       "payload": "{species: string, place: string, bait: string, cause: string, bait_lost: boolean, frame: number}",
+      "since": "1.0.0",
       "summary": "A fish got away."
     },
     {
       "alias": "",
       "name": "game.scene.left",
       "payload": "{from: number, to: number, event: number, reason: string, frame: number}",
+      "since": "1.0.0",
       "summary": "The game moved to another map: the old area is gone, the new one not yet loaded."
     },
     {
       "alias": "",
       "name": "game.georama.piece_placed",
       "payload": "{town: string, part: number, x: number, z: number, rotation: number, placed: number, stock: number, moved: boolean, frame: number}",
+      "since": "1.0.0",
       "summary": "The player set a part down in the Georama."
     },
     {
       "alias": "",
       "name": "game.scene.entered",
       "payload": "{map: number, context: string, town: string, dungeon: string, frame: number}",
+      "since": "1.0.0",
       "summary": "A town or a dungeon was loaded and handed to the player."
     },
     {
       "alias": "",
       "name": "game.dungeon.floor_entered",
       "payload": "{dungeon: string, floor: number, frame: number}",
+      "since": "1.0.0",
       "summary": "A dungeon floor was begun."
     },
     {
       "alias": "",
       "name": "game.time.day_passed",
       "payload": "{day: number, frame: number}",
+      "since": "1.0.0",
       "summary": "The save's day counted on."
     },
     {
       "alias": "",
       "name": "game.time.period_changed",
       "payload": "{map: number, town: string, previous: string, period: string, frame: number}",
+      "since": "1.0.0",
       "summary": "A town's time of day turned: morning, day, evening or night."
     },
     {
       "alias": "",
       "name": "game.save.loaded",
       "payload": "{slot: number, autosave: boolean, character: number, frame: number}",
+      "since": "1.0.0",
       "summary": "A save was read."
     },
     {
       "alias": "",
       "name": "game.session.new_game",
       "payload": "{frame: number}",
+      "since": "1.0.0",
       "summary": "A new game was begun."
     },
     {
       "alias": "",
       "name": "game.quest.stage_changed",
       "payload": "{id: string, stage: string, previous: string, frame: number}",
+      "since": "1.0.0",
       "summary": "A quest document's stage was set."
     },
     {
       "alias": "quests.started",
       "name": "game.quest.started",
       "payload": "{id: string, stage: string, previous: string, frame: number}",
+      "since": "1.0.0",
       "summary": "A quest left its first stage."
     },
     {
       "alias": "",
       "name": "game.enemy_hit",
       "payload": "{enemy: number, slot: number, species: string, character: string, weapon: string, element: string, damage: number, hp: number, max_hp: number, critical: boolean, move: string, step: number, action: number, point: string, poise: number, stamina: number, frame: number}",
+      "since": "1.0.0",
       "summary": "A monster was hit for damage."
     },
     {
       "alias": "",
       "name": "game.party.active_changed",
       "payload": "{previous: string, active: string, source: string, pack: string, frame: number}",
+      "since": "1.0.0",
       "summary": "The character being played changed: the player's change, the one a knock-out makes, a script's."
     },
     {
       "alias": "ui.choice_made",
       "name": "game.ui.choice_made",
       "payload": "{id: string, choice: number, cancelled: boolean, pack: string, frame: number}",
+      "since": "1.0.0",
       "summary": "A pack's question (ui.choice_open) was answered, or backed out of."
     },
     {
       "alias": "",
       "name": "game.save.written",
       "payload": "{slot: number, autosave: boolean, character: number, frame: number}",
+      "since": "1.0.0",
       "summary": "A save was written: a numbered one, or the autosave."
     },
     {
       "alias": "",
       "name": "game.party.joined",
       "payload": "{character: string, party_size: number, frame: number}",
+      "since": "1.0.0",
       "summary": "A character joined the party."
     },
     {
       "alias": "",
       "name": "game.georama.part_obtained",
       "payload": "{town: string, part: number, stock: number, frame: number}",
+      "since": "1.0.0",
       "summary": "A Georama part's copies were gained: from an Atla, or a town's program."
     },
     {
       "alias": "",
       "name": "game.dungeon.floor_reached",
       "payload": "{dungeon: string, floor: number, frame: number}",
+      "since": "1.0.0",
       "summary": "A dungeon floor deeper than any before was reached."
     },
     {
       "alias": "",
       "name": "game.player.knocked_out",
       "payload": "{character: string, dungeon: string, floor: number, frame: number}",
+      "since": "1.0.0",
       "summary": "The character being played was knocked out in a dungeon."
     },
     {
       "alias": "",
       "name": "game.world.interior_entered",
       "payload": "{town: string, interior: string, entrance: number, frame: number}",
+      "since": "1.0.0",
       "summary": "The player went into a building in a town."
     },
     {
       "alias": "",
       "name": "game.world.interior_left",
       "payload": "{town: string, interior: string, reason: string, frame: number}",
+      "since": "1.0.0",
       "summary": "The player left a building: outside to the town, or on to another map."
     },
     {
       "alias": "",
       "name": "game.player.revived",
       "payload": "{character: string, item: string, source: string, frame: number}",
+      "since": "1.0.0",
       "summary": "A knocked-out character was brought back by a Revival Powder: from a quick slot as they fell, or the item menu."
     },
     {
       "alias": "",
       "name": "game.weapon.broken",
       "payload": "{weapon: string, character: string, cause: string, frame: number}",
+      "since": "1.0.0",
       "summary": "A weapon was lost: its durability run out, or turned into a Synthesis Sphere."
     },
     {
       "alias": "",
       "name": "game.story_flag_changed",
       "payload": "{id: number, previous: boolean, value: boolean, frame: number}",
+      "since": "1.0.0",
       "summary": "A story flag (the game's) was set or cleared."
     },
     {
       "alias": "",
       "name": "game.story_value_changed",
       "payload": "{slot: number, previous: number, value: number, frame: number}",
+      "since": "1.0.0",
       "summary": "One of the game's 32 numbers changed."
     },
     {
       "alias": "",
       "name": "game.map_flag_changed",
       "payload": "{map_id: number, flag_id: number, previous: boolean, value: boolean, frame: number}",
+      "since": "1.0.0",
       "summary": "A map's flag was set or cleared."
     },
     {
       "alias": "",
       "name": "game.item_given",
       "payload": "{item: string, count: number, source: string, frame: number}",
+      "since": "1.0.0",
       "summary": "Items were given: by a town's program, a quest's step or a script."
     },
     {
       "alias": "",
       "name": "game.item_removed",
       "payload": "{item: string, count: number, source: string, frame: number}",
+      "since": "1.0.0",
       "summary": "Items were taken: by a town's program, a quest's step or a script, sold to a shop, or thrown away."
     },
     {
       "alias": "",
       "name": "game.shop.closed",
       "payload": "{shop: string, keeper: string, frame: number}",
+      "since": "1.0.0",
       "summary": "The player left a shop."
     },
     {
       "alias": "",
       "name": "game.player.thirst_changed",
       "payload": "{character: string, water: number, max_water: number, state: string, frame: number}",
+      "since": "1.0.0",
       "summary": "The character's water ran low, or ran out."
     },
     {
       "alias": "",
       "name": "game.dungeon.defeated",
       "payload": "{dungeon: string, floor: number, money: number, money_left: number, frame: number}",
+      "since": "1.0.0",
       "summary": "Every character was down: the party goes back to town, half its money lost (less any change by vanilla:economy.spend)."
     },
     {
       "alias": "",
       "name": "game.dungeon.event_ended",
       "payload": "{program: number, dungeon: string, floor: number, frame: number}",
+      "since": "1.0.0",
       "summary": "A dungeon's program ended: a floor's start, a clear, a boss's scene."
     },
     {
       "alias": "",
       "name": "game.weapon.upgraded",
       "payload": "{weapon: string, character: string, previous_level: number, level: number, how: string, frame: number}",
+      "since": "1.0.0",
       "summary": "A weapon levelled up: in the weapon menu, or by Powerup Powder from the item menu."
     },
     {
       "alias": "",
       "name": "game.weapon.synthesized",
       "payload": "{weapon: string, character: string, level: number, frame: number}",
+      "since": "1.0.0",
       "summary": "A weapon was turned into a Synthesis Sphere."
     },
     {
       "alias": "",
       "name": "game.town.event_ended",
       "payload": "{map: number, town: string, interior: string, program: number, result: string, frame: number}",
+      "since": "1.0.0",
       "summary": "A town's or an interior's event program ended, and what it led to."
     },
     {
       "alias": "",
       "name": "game.dungeon.back_floor",
       "payload": "{dungeon: string, floor: number, entered: boolean, frame: number}",
+      "since": "1.0.0",
       "summary": "The party went through a floor's gate down to its back side, or back up."
     },
     {
       "alias": "",
       "name": "game.scene.will_enter",
       "payload": "{map: number, mode: string, frame: number}",
+      "since": "1.0.0",
       "summary": "The game started a mode (a town, a dungeon, the title, a movie), posted before it loaded; heard before its game.scene.entered."
     },
     {
       "alias": "",
       "name": "game.dungeon.floor_cleared",
       "payload": "{dungeon: string, floor: number, program: number, frame: number}",
+      "since": "1.0.0",
       "summary": "The last monster left a floor whose clear program then starts (boss and story floors)."
     },
     {
       "alias": "",
       "name": "game.georama.part_completed",
       "payload": "{town: string, part: number, frame: number}",
+      "since": "1.0.0",
       "summary": "An Atla part's last piece was set on its board: the part is complete."
     },
     {
       "alias": "",
       "name": "game.fishing.exchanged",
       "payload": "{item: string, points: number, left: number, frame: number}",
+      "since": "1.0.0",
       "summary": "A prize was taken for fishing points at the exchange."
     },
     {
       "alias": "",
       "name": "game.weapon.abs_gained",
       "payload": "{weapon: string, character: string, previous_abs: number, abs: number, abs_max: number, added: number, source: string, frame: number}",
+      "since": "1.0.0",
       "summary": "A weapon gained ABS: from a kill by its owner, or filled by a dungeon circle."
     },
     {
       "alias": "",
       "name": "game.shop.sold",
       "payload": "{shop: string, keeper: string, item: string, price: number, how: string, frame: number}",
+      "since": "1.0.0",
       "summary": "The player sold an item to a shop, alone or in a deal."
     },
     {
       "alias": "",
       "name": "game.weapon.equipped",
       "payload": "{character: string, weapon: string, previous: string, slot: number, source: string, frame: number}",
+      "since": "1.0.0",
       "summary": "A character's equipped weapon changed: chosen on the weapon menu, put back to the starting weapon, or the starting weapon taking the place of one broken, synthesized or thrown away."
     },
     {
       "alias": "",
       "name": "game.world.location_changed",
       "payload": "{context: string, map: number, town: string, dungeon: string, interior: string, floor: number, side: string, previous_context: string, previous_map: number, previous_town: string, previous_dungeon: string, previous_interior: string, previous_floor: number, previous_side: string, frame: number}",
+      "since": "1.0.0",
       "summary": "The party's place changed: a town, a building in it, a dungeon floor or its back side. Each field also as it was, as previous_*."
     },
     {
       "alias": "",
       "name": "game.money.changed",
       "payload": "{previous: number, money: number, change: number, source: string, frame: number}",
+      "since": "1.0.0",
       "summary": "The party's money changed, by any of the game's ways: shops, pick-ups, a thief's hit, the dungeon circles, the escape fee, quests."
     },
     {
       "alias": "",
       "name": "game.georama.piece_removed",
       "payload": "{town: string, part: number, x: number, z: number, rotation: number, moved: boolean, frame: number}",
+      "since": "1.0.0",
       "summary": "The player put a part away in the Georama, or picked it up to move (moved true)."
     },
     {
       "alias": "",
       "name": "game.georama.element_changed",
       "payload": "{town: string, part: number, slot: number, element: number, enabled: boolean, frame: number}",
+      "since": "1.0.0",
       "summary": "An element was set on a part's Atla board (enabled true), or taken off it."
     },
     {
       "alias": "",
       "name": "game.georama.atla_collected",
       "payload": "{town: string, dungeon: string, floor: number, kind: string, part: number, element: number, frame: number}",
+      "since": "1.0.0",
       "summary": "An Atla was collected in a dungeon: a part or an element for a town's Georama."
     },
     {
       "alias": "",
       "name": "game.player.hit",
       "payload": "{character: string, slot: number, species: string, source: string, hit_kind: string, guard: string, guard_timing: string, damage: number, hp: number, move: string, step: number, action: number, point: string, poise: number, stamina: number, frame: number}",
+      "since": "1.0.0",
       "summary": "A hit landed on the active character in a dungeon and its damage was taken (a guarded one's chip too)."
     },
     {
       "alias": "",
       "name": "game.georama.request_changed",
       "payload": "{town: string, part: number, met: boolean, frame: number}",
+      "since": "1.0.0",
       "summary": "A villager's request for a part of a town's Georama was met by what stands there, or no longer is."
     },
     {
       "alias": "",
       "name": "game.shop.purchased",
       "payload": "{shop: string, keeper: string, item: string, price: number, how: string, frame: number}",
+      "since": "1.0.0",
       "summary": "The player bought an item from a shop, alone or in a deal."
     },
     {
       "alias": "",
       "name": "game.weapon.built_up",
       "payload": "{weapon: string, previous: string, previous_level: number, character: string, slot: number, frame: number}",
+      "since": "1.0.0",
       "summary": "A weapon was built up into its next form in the weapon menu."
     },
     {
       "alias": "",
       "name": "game.dungeon.door_opened",
       "payload": "{dungeon: string, floor: number, door: string, key: string, frame: number}",
+      "since": "1.0.0",
       "summary": "A locked room door was opened with its key: chosen in the door's item window, or used as Cross opens it (the auto-open switch)."
     },
     {
       "alias": "",
       "name": "game.dungeon.door_locked",
       "payload": "{dungeon: string, floor: number, door: string, item: string, frame: number}",
+      "since": "1.0.0",
       "summary": "A locked room door was tried and left shut: its item window closed without one of the dungeon's door keys, or Cross pressed there without one."
     },
     {
       "alias": "",
       "name": "game.enemy_downed",
       "payload": "{enemy: number, slot: number, species: string, reaction: string, frame: number}",
+      "since": "1.0.0",
       "summary": "A monster was knocked down: taken from its script to lie on the ground, a down or a pack's own reaction."
     },
     {
       "alias": "",
       "name": "game.enemy_staggered",
       "payload": "{enemy: number, slot: number, species: string, reaction: string, frame: number}",
+      "since": "1.0.0",
       "summary": "A monster was staggered: taken from its script to reel, a stagger or a pack's own reaction."
     },
     {
       "alias": "",
       "name": "game.enemy_recovered",
       "payload": "{enemy: number, slot: number, species: string, state: string, reaction: string, how: string, frame: number}",
+      "since": "1.0.0",
       "summary": "A downed or staggered monster's state ended: played out (back to its script), released, replaced by another, the monster killed or taken off the floor, or its floor left."
     }
   ],
@@ -1230,105 +1402,120 @@
       "event": "game.item_picked_up",
       "name": "on_picked_up",
       "of": "item",
-      "routed_by": "item"
+      "routed_by": "item",
+      "since": "1.0.0"
     },
     {
       "also_by": "",
       "event": "game.item_used",
       "name": "on_used",
       "of": "item",
-      "routed_by": "item"
+      "routed_by": "item",
+      "since": "1.0.0"
     },
     {
       "also_by": "",
       "event": "game.enemy_spawned",
       "name": "on_spawned",
       "of": "species",
-      "routed_by": "species"
+      "routed_by": "species",
+      "since": "1.0.0"
     },
     {
       "also_by": "",
       "event": "game.enemy_hit",
       "name": "on_hit",
       "of": "species",
-      "routed_by": "species"
+      "routed_by": "species",
+      "since": "1.0.0"
     },
     {
       "also_by": "",
       "event": "game.enemy_defeated",
       "name": "on_defeated",
       "of": "species",
-      "routed_by": "species"
+      "routed_by": "species",
+      "since": "1.0.0"
     },
     {
       "also_by": "",
       "event": "game.scene.entered",
       "name": "on_entered",
       "of": "dungeon",
-      "routed_by": "dungeon"
+      "routed_by": "dungeon",
+      "since": "1.0.0"
     },
     {
       "also_by": "",
       "event": "game.dungeon.generated",
       "name": "on_generated",
       "of": "dungeon",
-      "routed_by": "dungeon"
+      "routed_by": "dungeon",
+      "since": "1.0.0"
     },
     {
       "also_by": "",
       "event": "game.dungeon.floor_entered",
       "name": "on_floor_entered",
       "of": "dungeon",
-      "routed_by": "dungeon"
+      "routed_by": "dungeon",
+      "since": "1.0.0"
     },
     {
       "also_by": "",
       "event": "game.scene.entered",
       "name": "on_entered",
       "of": "town",
-      "routed_by": "town"
+      "routed_by": "town",
+      "since": "1.0.0"
     },
     {
       "also_by": "",
       "event": "game.npc.talk",
       "name": "on_talk",
       "of": "town",
-      "routed_by": "town"
+      "routed_by": "town",
+      "since": "1.0.0"
     },
     {
       "also_by": "",
       "event": "game.town.event_started",
       "name": "on_event_started",
       "of": "town",
-      "routed_by": "town"
+      "routed_by": "town",
+      "since": "1.0.0"
     },
     {
       "also_by": "",
       "event": "game.fishing.caught",
       "name": "on_caught",
       "of": "fish",
-      "routed_by": "species"
+      "routed_by": "species",
+      "since": "1.0.0"
     },
     {
       "also_by": "",
       "event": "game.fishing.lost",
       "name": "on_lost",
       "of": "fish",
-      "routed_by": "species"
+      "routed_by": "species",
+      "since": "1.0.0"
     },
     {
       "also_by": "villager",
       "event": "game.npc.talk",
       "name": "on_talk",
       "of": "villager",
-      "routed_by": "town"
+      "routed_by": "town",
+      "since": "1.0.0"
     },
     {
       "also_by": "villager",
       "event": "game.town.event_started",
       "name": "on_event_started",
       "of": "villager",
-      "routed_by": "town"
+      "routed_by": "town",
+      "since": "1.0.0"
     }
   ],
   "kind": "script_api",

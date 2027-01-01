@@ -40,6 +40,7 @@ bool DumpCalls(const std::filesystem::path &file) {
                                                      : call.phase == Phase::Save   ? "save"
                                                                                    : "free"},
             {"permission", call.permission == Permission::Read ? "game.read" : "game.write"                     },
+            {"since",      call.since                                                                           },
         });
     }
     nlohmann::json events = nlohmann::json::array();
@@ -49,6 +50,7 @@ bool DumpCalls(const std::filesystem::path &file) {
             {"alias",   event.alias  },
             {"summary", event.summary},
             {"payload", event.payload},
+            {"since",   event.since  },
         });
     }
     nlohmann::json handlers = nlohmann::json::array();
@@ -59,6 +61,7 @@ bool DumpCalls(const std::filesystem::path &file) {
             {"event",     Events()[static_cast<std::size_t>(handler.event)].name},
             {"routed_by", handler.routed_by                                     },
             {"also_by",   handler.also_by                                       },
+            {"since",     handler.since                                         },
         });
     }
     nlohmann::json decisions = nlohmann::json::array();
@@ -69,6 +72,7 @@ bool DumpCalls(const std::filesystem::path &file) {
             {"hook",      decision.hook      },
             {"routed_by", decision.routed_by },
             {"also_by",   decision.also_by   },
+            {"since",     decision.since     },
         });
     }
     const nlohmann::json dump = {

@@ -52,9 +52,10 @@ struct Call {
     int (*function)(lua_State *thread) = nullptr;
     Args             args = Args::None;
     std::string_view fields; /**< A table's field names, space-separated: any other is refused, so a misspelt one doesn't pass unseen. */
+    std::string_view since = "1.0.0"; /**< The game's version it came in (X.Y.Z): docs/MODDING.md, "What stays working". */
 };
 
-/** The runtime's own calls (events, waiting), which script/host.cpp makes. */
+/** The runtime's own calls (events, hooks, waiting), which script/host.cpp makes. */
 std::span<const Call> RuntimeCalls();
 
 /** The frameworks' calls (script/calls.cpp). */

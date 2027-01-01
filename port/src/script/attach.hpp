@@ -48,6 +48,7 @@ struct AttachHandler {
     Event            event;
     std::string_view routed_by; /**< The payload's field naming the thing: item. */
     std::string_view also_by;   /**< A number field after it, for a thing named by two (a villager: town, then villager); empty for none. */
+    std::string_view since = "1.0.0"; /**< The game's version it came in (X.Y.Z), as Call's. */
 };
 
 /** Every handler, by kind. */
@@ -63,6 +64,7 @@ struct AttachDecision {
     std::string_view hook;      /**< The hook's ID: vanilla:shop.price. */
     std::string_view routed_by; /**< The hook's field naming the thing: item. */
     std::string_view also_by;   /**< A number field after it, as AttachHandler's. */
+    std::string_view since = "1.0.0"; /**< The game's version it came in (X.Y.Z), as Call's. */
 };
 
 /** Every decision, by kind. */

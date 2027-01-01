@@ -53,6 +53,12 @@
               "game.read",
               "game.write"
             ]
+          },
+          "since": {
+            "description": "The game's version it came in (1.0.0): a later version adds names and never takes one away (docs/MODDING.md, \"What stays working\").",
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+            "patternErrorMessage": "Should be the game's version it came in (1.0.0): a later version adds names and never takes one away (docs/MODDING.md, \"What stays working\")."
           }
         },
         "required": [
@@ -61,7 +67,8 @@
           "takes",
           "returns",
           "phase",
-          "permission"
+          "permission",
+          "since"
         ],
         "additionalProperties": false
       }
@@ -91,13 +98,20 @@
             "type": "string",
             "pattern": "^\\{",
             "patternErrorMessage": "Should be a Luau type, as the declarations (tools/datapacks/noktus.d.luau) write it: the payload's fields as a table type, every field always there (\"none\" where a word or an ID has none)."
+          },
+          "since": {
+            "description": "The game's version it came in (1.0.0): a later version adds names and never takes one away (docs/MODDING.md, \"What stays working\").",
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+            "patternErrorMessage": "Should be the game's version it came in (1.0.0): a later version adds names and never takes one away (docs/MODDING.md, \"What stays working\")."
           }
         },
         "required": [
           "name",
           "alias",
           "summary",
-          "payload"
+          "payload",
+          "since"
         ],
         "additionalProperties": false
       }
@@ -142,6 +156,12 @@
             "type": "string",
             "pattern": "^([a-z][a-z0-9_]*)?$",
             "patternErrorMessage": "Should be the number field after routed_by, for a thing named by two (villager: their number in the town); \"\" for none."
+          },
+          "since": {
+            "description": "The game's version it came in (1.0.0): a later version adds names and never takes one away (docs/MODDING.md, \"What stays working\").",
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+            "patternErrorMessage": "Should be the game's version it came in (1.0.0): a later version adds names and never takes one away (docs/MODDING.md, \"What stays working\")."
           }
         },
         "required": [
@@ -149,7 +169,8 @@
           "name",
           "event",
           "routed_by",
-          "also_by"
+          "also_by",
+          "since"
         ],
         "additionalProperties": false
       }
@@ -194,6 +215,12 @@
             "type": "string",
             "pattern": "^([a-z][a-z0-9_]*)?$",
             "patternErrorMessage": "Should be the number field after routed_by, for a thing named by two (villager: their number in the town); \"\" for none."
+          },
+          "since": {
+            "description": "The game's version it came in (1.0.0): a later version adds names and never takes one away (docs/MODDING.md, \"What stays working\").",
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+            "patternErrorMessage": "Should be the game's version it came in (1.0.0): a later version adds names and never takes one away (docs/MODDING.md, \"What stays working\")."
           }
         },
         "required": [
@@ -201,7 +228,8 @@
           "name",
           "hook",
           "routed_by",
-          "also_by"
+          "also_by",
+          "since"
         ],
         "additionalProperties": false
       }

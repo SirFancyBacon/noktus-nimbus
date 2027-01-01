@@ -10,6 +10,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Added
 
+- Mods: every call, event, hook and attached script's handler and decision says the game's version it came in (`since`), in
+  `game.api.list()` and the dumps; docs/SCRIPT_API.md marks one that came later than 1.0.0.
 - Mods: docs/MODDING.md, "What the dumps hold", gives every field of the script API and hooks dumps (`--dump-script-api`,
   `--dump-hooks`) for tool makers, each with a schema the source's copies are checked against.
 - Mods: docs/MODDING.md, "A pack's folders", shows what goes where in a pack: its manifest, documents, strings, scripts, files in

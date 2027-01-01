@@ -106,6 +106,7 @@ struct EventInfo {
     /** The payload's fields as a Luau table type, every field always there ("none" where a word or an ID has none): the declarations and
      * the API's index are generated from it (tools/datapacks/script_api.json), and a test holds every payload posted to it. */
     std::string_view payload;
+    std::string_view since = "1.0.0"; /**< The game's version it came in (X.Y.Z), as Call's. */
 };
 
 /** Every event the game sends, in Event's order. */

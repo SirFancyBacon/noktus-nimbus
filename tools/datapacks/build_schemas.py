@@ -2095,6 +2095,7 @@ LUAU = "A Luau type, as the declarations (tools/datapacks/noktus.d.luau) write i
 WORD = {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"}
 OF = {"description": "The kind of thing its scripts are attached to (script_attach's of; species stands for monster too).", "enum": ["item", "species", "dungeon", "town", "fish", "villager"]}
 ROUTED_BY = {"description": "The field naming the thing whose attached scripts hear it: item, species, dungeon or town (a villager's, their town).", **WORD}
+SINCE = {"description": "The game's version it came in (1.0.0): a later version adds names and never takes one away (docs/MODDING.md, \"What stays working\").", "type": "string", "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"}
 HOOK_ID = "^vanilla:[a-z0-9_]+\\.[a-z0-9_.]+$"
 ALSO_BY = {"description": "The number field after routed_by, for a thing named by two (villager: their number in the town); \"\" for none.", "type": "string", "pattern": "^([a-z][a-z0-9_]*)?$"}
 add(document("script_api", "Noktus script API dump",
@@ -2111,12 +2112,14 @@ add(document("script_api", "Noktus script API dump",
                 "returns": {"description": LUAU + ": what it returns when it succeeds. On a failure every call returns nil, a message and a code (docs/SCRIPTING.md, \"Failures\").", "type": "string"},
                 "phase": {"description": "When it may be made (script::Phase): any, whenever a script runs; play, while a save is being played (not on the title, nor as the game starts); save, a save's store calls, from the moment it loads; free, while the player walks freely, with no menu, talk, event, fishing or game over in progress (the calls that change the save). Made at another time it returns the code phase_violation.", "enum": ["any", "play", "save", "free"]},
                 "permission": {"description": "game.read leaves the game as it is (it may still subscribe, add a handler or wait); game.write changes the game or what it shows, and a hook's handler can't make it (phase_violation).", "enum": ["game.read", "game.write"]},
+                "since": SINCE,
             }),
             "events": entries("Every event, in the order the game declares them.", {
                 "name": {"description": "What scripts subscribe to: game.<area>.<event>, or game.<event>.", "type": "string", "pattern": "^game\\.[a-z][a-z0-9_.]*$"},
                 "alias": {"description": "The name MoonFactory's API gives it where that differs, which subscribes to it too (docs/SCRIPTING.md, \"Packs written for MoonFactory\"); \"\" for none.", "type": "string"},
                 "summary": {"description": "One line: when it's sent.", "type": "string"},
                 "payload": {"description": LUAU + ": the payload's fields as a table type, every field always there (\"none\" where a word or an ID has none).", "type": "string", "pattern": "^\\{"},
+                "since": SINCE,
             }),
             "handlers": entries("Every on_ handler an attached script may have: the event it hears for its thing (docs/SCRIPTING.md, \"Scripts attached to things\").", {
                 "of": OF,
@@ -2124,6 +2127,7 @@ add(document("script_api", "Noktus script API dump",
                 "event": {"description": "The event it hears, as events' name.", "type": "string", "pattern": "^game\\."},
                 "routed_by": ROUTED_BY,
                 "also_by": ALSO_BY,
+                "since": SINCE,
             }),
             "decisions": entries("Every decide_ handler an attached script may have: the hook it takes part in for its thing (docs/SCRIPTING.md, \"Scripts attached to things\").", {
                 "of": OF,
@@ -2131,6 +2135,7 @@ add(document("script_api", "Noktus script API dump",
                 "hook": {"description": "The hook, as hooks.json's id (vanilla:item.pickup).", "type": "string", "pattern": HOOK_ID},
                 "routed_by": ROUTED_BY,
                 "also_by": ALSO_BY,
+                "since": SINCE,
             }),
         },
         "required": ["schema_version", "kind", "calls", "events", "handlers", "decisions"],
@@ -2155,7 +2160,7 @@ add(document("hook_points", "Noktus hooks dump",
                 "rules": {"description": "Whether hook_rule documents may change it (a value hook with a number or an ID to change).", "type": "boolean"},
                 "script": {"description": "What a script's handler of it sees, in order: each field's name and Luau type (number, string, boolean, or a list's table type), cancelled last where it may cancel; null for a hook scripts don't take (a notice, or a value hook a script can't see whole).",
                            "anyOf": [{"type": "null"}, {"type": "array", "items": {"type": "object", "properties": {"name": WORD, "type": {"type": "string", "minLength": 1}}, "required": ["name", "type"], "additionalProperties": False}}]},
-                "since": {"description": "The game's version it came in (1.0.0).", "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+                "since": SINCE,
                 "summary": {"description": "One line: what it decides.", "type": "string"},
             }),
         },

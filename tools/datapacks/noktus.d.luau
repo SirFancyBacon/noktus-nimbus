@@ -130,7 +130,7 @@ declare game: {
     },
     api: {
         supports: (path: string) -> ({path: string, supported: boolean, status: "supported" | "unsupported", reason: string, kind: ("call" | "event" | "hook" | "handler" | "decision")?}?, string?, ErrorCode?),
-        list: () -> ({{path: string, kind: "call" | "event" | "hook" | "handler" | "decision", summary: string, supported: true, status: "supported", reason: string, domain: string?, operation: string?, phase: string?, permission: string?, alias: string?, scripts: boolean?, of: string?, event: string?, hook: string?}}?, string?, ErrorCode?),
+        list: () -> ({{path: string, kind: "call" | "event" | "hook" | "handler" | "decision", summary: string, since: string, supported: true, status: "supported", reason: string, domain: string?, operation: string?, phase: string?, permission: string?, alias: string?, scripts: boolean?, of: string?, event: string?, hook: string?}}?, string?, ErrorCode?),
     },
     economy: {
         get: () -> ({currency: "gilda", amount: number, max_amount: number}?, string?, ErrorCode?),

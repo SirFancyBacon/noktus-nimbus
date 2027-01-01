@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "app/version.hpp"
 #include "btactstatus.hpp"
 #include "combat/control.hpp"
 #include "enemies/species.hpp"
@@ -27,6 +28,7 @@
 #include "data_fixture.hpp"
 #include "localize/localize.hpp"
 #include "main.hpp"
+#include "noktus/pack_manifest.hpp"
 #include "mainselect.hpp"
 #include "platform/mod_report.hpp"
 #include "quest/framework.hpp"
@@ -1034,18 +1036,21 @@ TEST_F(ScriptCalls, WhatTheGameOffersIsAskedByNameAndListed) {
         say("items.give\0x")
         print(game.api.supports(3))
         local counts = {call = 0, event = 0, hook = 0, handler = 0, decision = 0}
-        local give, started, damage
+        local give, started, damage, used, price
         for _, entry in game.api.list() do
             assert(entry.supported == true and entry.status == "supported" and entry.reason == "")
             counts[entry.kind] += 1
             if entry.path == "items.give" then give = entry end
             if entry.path == "game.runtime.started" then started = entry end
             if entry.path == "vanilla:combat.monster_damage" then damage = entry end
+            if entry.path == "on_used" then used = entry end
+            if entry.path == "decide_price" then price = entry end
         end
         print(counts.call, counts.event, counts.hook, counts.handler, counts.decision)
         print(give.domain, give.operation, give.phase, give.permission, started.alias, damage.scripts)
+        print(give.since, started.since, damage.since, used.since, price.since)
     )");
-    ASSERT_EQ(printed.size(), 12u);
+    ASSERT_EQ(printed.size(), 13u);
     EXPECT_EQ(printed[0], "items.give\ttrue\tsupported\tcall\t");
     EXPECT_EQ(printed[1], "game.items.give\ttrue\tsupported\tcall\t");
     EXPECT_EQ(printed[2], "game.enemy_defeated\ttrue\tsupported\tevent\t");
@@ -1060,6 +1065,48 @@ TEST_F(ScriptCalls, WhatTheGameOffersIsAskedByNameAndListed) {
     EXPECT_EQ(printed[10], std::format("{}\t{}\t{}\t{}\t{}", script::Calls().size(), script::Events().size(), hooks::All().size(),
                                        script::AttachHandlers().size(), script::AttachDecisions().size()));
     EXPECT_EQ(printed[11], "items\tgive\tfree\tgame.write\truntime.started\ttrue");
+    EXPECT_EQ(printed[12], "1.0.0\t1.0.0\t1.0.0\t1.0.0\t1.0.0") << "each entry's version it came in";
+}
+
+// Every name offered says the game's version it came in, a release's number (X.Y.Z, no part with a leading zero): 1.0.0 or later, and,
+// in a test build given a release's version (NOKTUS_RELEASE_VERSION, which CI's builds leave empty), not after that release (a release
+// candidate's names are its release's).
+TEST(ScriptApi, EveryNameSaysTheVersionItCameIn) {
+    const auto check = [](std::string_view what, std::string_view name, std::string_view since) {
+        int parts = 0;
+        for (std::string_view rest = since; parts < 4;) {
+            const std::size_t dot = rest.find('.');
+            const std::string_view part = rest.substr(0, dot);
+            EXPECT_TRUE(!part.empty() && (part.size() == 1 || part[0] != '0') && std::ranges::all_of(part, [](char c) { return c >= '0' && c <= '9'; }))
+                << what << " " << name << ": " << since;
+            ++parts;
+            if (dot == std::string_view::npos) {
+                break;
+            }
+            rest.remove_prefix(dot + 1);
+        }
+        EXPECT_EQ(parts, 3) << what << " " << name << ": " << since;
+        EXPECT_GE(noktus::packs::CompareVersions(since, "1.0.0"), 0) << what << " " << name << ": " << since;
+        const std::string_view release = app::ReleaseVersion();
+        if (!release.empty()) {
+            EXPECT_LE(noktus::packs::CompareVersions(since, release.substr(0, release.find('-'))), 0) << what << " " << name << ": " << since;
+        }
+    };
+    for (const script::Call &call : script::Calls()) {
+        check("call", std::format("{}.{}", call.domain, call.name), call.since);
+    }
+    for (const script::EventInfo &event : script::Events()) {
+        check("event", event.name, event.since);
+    }
+    for (const script::AttachHandler &handler : script::AttachHandlers()) {
+        check("handler", handler.name, handler.since);
+    }
+    for (const script::AttachDecision &decision : script::AttachDecisions()) {
+        check("decision", decision.name, decision.since);
+    }
+    for (const hooks::Hook *hook : hooks::All()) {
+        check("hook", hook->Declared().id, hook->Declared().since);
+    }
 }
 
 TEST_F(ScriptCalls, AGameSoundIsPlayedByItsTableNumber) {

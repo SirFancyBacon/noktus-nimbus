@@ -116,6 +116,14 @@ def cell(text):
     return text.replace("|", "\\|")
 
 
+FIRST = "1.0.0"  # the version the API came in: a name of a later one says so in the index
+
+
+def named(name, entry):
+    """A name's cell: the name, and the version it came in where that's later than the first."""
+    return f"`{name}`" + (f" (since {entry['since']})" if entry["since"] != FIRST else "")
+
+
 def index(api, hooks):
     out = [
         "# The script API: an index",
@@ -126,6 +134,10 @@ def index(api, hooks):
         "the rules they keep (budgets, phases, failures, the sandbox) are in docs/SCRIPTING.md; hooks' rules and fields in docs/HOOKS.md.",
         "An editor with luau-lsp checks scripts against the same declarations: tools/datapacks/noktus.d.luau (docs/SCRIPTING.md,",
         '"Checking scripts in an editor").',
+        "",
+        f"Every name here came in {FIRST}, unless its row says which version (\"since\"); `game.api.list()` and the dumps give each one's",
+        "`since` (docs/MODDING.md, \"What the dumps hold\"). A later version adds names and never takes one away (docs/MODDING.md,",
+        '"What stays working").',
         "",
         "## Calls",
         "",
@@ -140,7 +152,7 @@ def index(api, hooks):
     out.append("| Call | Takes | Returns | When | Does |")
     out.append("|---|---|---|---|---|")
     for call in api["calls"]:
-        out.append(f"| `{call['name']}` | `{cell(call['takes'])}` | `{cell(call['returns'])}` | `{call['phase']}` | {cell(call['summary'])} |")
+        out.append(f"| {named(call['name'], call)} | `{cell(call['takes'])}` | `{cell(call['returns'])}` | `{call['phase']}` | {cell(call['summary'])} |")
     out.append("")
     out.append("## Events")
     out.append("")
@@ -150,7 +162,7 @@ def index(api, hooks):
     out.append("|---|---|---|---|")
     for event in api["events"]:
         also = f"`{event['alias']}`" if event["alias"] else ""
-        out.append(f"| `{event['name']}` | {also} | `{cell(event['payload'])}` | {cell(event['summary'])} |")
+        out.append(f"| {named(event['name'], event)} | {also} | `{cell(event['payload'])}` | {cell(event['summary'])} |")
     out.append("")
     out.append("## Attached scripts' handlers")
     out.append("")
@@ -160,7 +172,7 @@ def index(api, hooks):
     out.append("| Attached to | Handler | Event | Routed by |")
     out.append("|---|---|---|---|")
     for handler in api["handlers"]:
-        out.append(f"| {handler['of']} | `{handler['name']}` | `{handler['event']}` | {routed(handler)} |")
+        out.append(f"| {handler['of']} | {named(handler['name'], handler)} | `{handler['event']}` | {routed(handler)} |")
     out.append("")
     out.append("Its decide_ handlers take part in the game's decisions about that thing as a `game.hooks.add` handler does, and by its rules:")
     out.append("`function Script:<handler>(fields)`, the hook's fields (below), for decisions about that thing only.")
@@ -168,7 +180,7 @@ def index(api, hooks):
     out.append("| Attached to | Handler | Hook | Routed by |")
     out.append("|---|---|---|---|")
     for decision in api["decisions"]:
-        out.append(f"| {decision['of']} | `{decision['name']}` | `{decision['hook']}` | {routed(decision)} |")
+        out.append(f"| {decision['of']} | {named(decision['name'], decision)} | `{decision['hook']}` | {routed(decision)} |")
     out.append("")
     out.append("## Hooks")
     out.append("")
@@ -182,7 +194,7 @@ def index(api, hooks):
         if hook.get("cancellable") and hook.get("script"):
             outputs.append("cancelled")
         seen = f"`{cell(fields_type(hook['script']))}`" if hook.get("script") else ""
-        out.append(f"| `{hook['id']}` | {hook['kind']} | {'yes' if hook.get('script') else 'no'} | {seen} | {', '.join(f'`{name}`' for name in outputs)} |")
+        out.append(f"| {named(hook['id'], hook)} | {hook['kind']} | {'yes' if hook.get('script') else 'no'} | {seen} | {', '.join(f'`{name}`' for name in outputs)} |")
     return "\n".join(out) + "\n"
 
 
