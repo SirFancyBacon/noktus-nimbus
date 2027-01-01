@@ -334,7 +334,7 @@
       "phase": "any",
       "returns": "{queued: true, duration_frames: number}",
       "summary": "Shows the player a notice in the game's message window: a dungeon's at the bottom right, a town's at the bottom.",
-      "takes": "(request: {message: string, duration_frames: number?})"
+      "takes": "(request: {message: (string | {key: string?, text: string?, args: {string | number}?}), duration_frames: number?})"
     },
     {
       "name": "ui.choice_open",
@@ -342,7 +342,7 @@
       "phase": "any",
       "returns": "{id: string}",
       "summary": "Asks the player a question in the game's window, play held: the answer is game.ui.choice_made.",
-      "takes": "(request: {id: string, title: string, subtitle: string?, options: {{title: string, subtitle: string?, lines: {string | {text: string, tone: (\"good\" | \"bad\" | \"dim\" | \"gold\")?}}?}}, cancel: boolean?, cursor: number?, town: boolean?})"
+      "takes": "(request: {id: string, title: (string | {key: string?, text: string?, args: {string | number}?}), subtitle: (string | {key: string?, text: string?, args: {string | number}?})?, options: {{title: (string | {key: string?, text: string?, args: {string | number}?}), subtitle: (string | {key: string?, text: string?, args: {string | number}?})?, lines: {string | {key: string?, text: string?, args: {string | number}?, tone: (\"good\" | \"bad\" | \"dim\" | \"gold\")?}}?}}, cancel: boolean?, cursor: number?, town: boolean?})"
     },
     {
       "name": "ui.choice_close",
@@ -358,7 +358,7 @@
       "phase": "play",
       "returns": "{frames: number}",
       "summary": "Shows a boss's card in a dungeon, as the game's boss captions are lettered: the kicker, the name and an epithet under it, play held while it shows.",
-      "takes": "(request: {name: string, kicker: string?, epithet: string?, frames: number?})"
+      "takes": "(request: {name: (string | {key: string?, text: string?, args: {string | number}?}), kicker: (string | {key: string?, text: string?, args: {string | number}?})?, epithet: (string | {key: string?, text: string?, args: {string | number}?})?, frames: number?})"
     },
     {
       "name": "ui.hud_set",
@@ -366,7 +366,7 @@
       "phase": "any",
       "returns": "{set: number}",
       "summary": "Sets this pack's named values, which its HUD scenes show ({\"script_value\": \"pack:name\"}).",
-      "takes": "(request: {values: {[string]: number | boolean | string}})"
+      "takes": "(request: {values: {[string]: number | boolean | string | {key: string?, text: string?, args: {string | number}?}}})"
     },
     {
       "name": "input.bind",
@@ -374,7 +374,7 @@
       "phase": "any",
       "returns": "{id: string, keys: {string}, context: string, player_chosen: boolean}",
       "summary": "Binds one of this pack's actions to 1 to 8 keys, mouse buttons or gamepad buttons, which the player may rebind on the Mods page.",
-      "takes": "(request: {id: string, keys: {string}, context: string?, label: string?})"
+      "takes": "(request: {id: string, keys: {string}, context: string?, label: (string | {key: string?, text: string?, args: {string | number}?})?})"
     },
     {
       "name": "input.unbind",
@@ -438,7 +438,7 @@
       "phase": "any",
       "returns": "{id: string, label: string, current: number, max: number, percent: number, status: \"registered\"}",
       "summary": "Shows or changes one of this pack's bars on the HUD: under the status at the top left, or a boss bar at the bottom.",
-      "takes": "(request: {id: string, label: string, current: number, max: number, boss: boolean?, color: {number}?, where: (\"town\" | \"dungeon\" | \"both\")?})"
+      "takes": "(request: {id: string, label: (string | {key: string?, text: string?, args: {string | number}?}), current: number, max: number, boss: boolean?, color: {number}?, where: (\"town\" | \"dungeon\" | \"both\")?})"
     },
     {
       "name": "render.bar_remove",
@@ -454,7 +454,7 @@
       "phase": "any",
       "returns": "{id: string, text: string, status: \"registered\"}",
       "summary": "Shows or changes one of this pack's lines of text on the HUD, under its bars at the top left.",
-      "takes": "(request: {id: string, text: string, where: (\"town\" | \"dungeon\" | \"both\")?})"
+      "takes": "(request: {id: string, text: (string | {key: string?, text: string?, args: {string | number}?}), where: (\"town\" | \"dungeon\" | \"both\")?})"
     },
     {
       "name": "render.layer_remove",

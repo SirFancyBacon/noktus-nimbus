@@ -10,6 +10,9 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Added
 
+- Mods: a script's text for the player (notices, questions, boss cards, HUD bars, lines and values, actions' labels) may name a
+  string of the pack's `lang/` files, shown in the player's language, with a fallback and up to nine values filled in
+  (`{key, text, args}`). docs/SCRIPTING.md, "Text the player reads".
 - Mods: docs/MODEL_FRAMEWORK.md, "Compressed pictures: the format", says exactly what a tool writes to give a pack's models
   BC7 and BC5 pictures, a quarter of the memory; a pack's picture the game can't read as one says why in the log.
 - Mods: a pack's textures at the game's paths and their surface maps may be compressed for the GPU as its models' pictures are

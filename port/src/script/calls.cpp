@@ -35,6 +35,7 @@
 #include "input/pack_actions.hpp"
 #include "item/framework.hpp"
 #include "item/host.hpp"
+#include "localize/localize.hpp"
 #include "itemdata.hpp"
 #include "platform/input.hpp"
 #include "quest/framework.hpp"
@@ -1618,16 +1619,157 @@ bool PlainText(std::string_view text) {
     return true;
 }
 
-// How many characters (code points) UTF-8 text holds.
-std::size_t HudCharacters(std::string_view text) {
-    return static_cast<std::size_t>(std::ranges::count_if(text, [](char c) { return (static_cast<unsigned char>(c) & 0xC0) != 0x80; }));
+bool PlainList(lua_State *thread); // below
+
+// How a text's length is counted: bytes, or characters (code points), as the HUD's texts are.
+enum class Counted : std::uint8_t {
+    Bytes,
+    Characters
+};
+
+std::size_t TextLength(std::string_view text, Counted how) {
+    return how == Counted::Bytes ? text.size()
+                                 : static_cast<std::size_t>(std::ranges::count_if(text, [](char c) { return (static_cast<unsigned char>(c) & 0xC0) != 0x80; }));
+}
+
+// UTF-8 text cut to at most `most` bytes or characters, at the last whole character within it.
+std::string CutText(std::string text, std::size_t most, Counted how) {
+    std::size_t kept = 0;
+    std::size_t characters = 0;
+    for (std::size_t at = 0; at < text.size();) {
+        std::size_t next = at + 1;
+        while (next < text.size() && (static_cast<unsigned char>(text[next]) & 0xC0) == 0x80) {
+            next++;
+        }
+        if ((how == Counted::Bytes ? next : characters + 1) > most) {
+            break;
+        }
+        kept = next;
+        characters++;
+        at = next;
+    }
+    text.resize(kept);
+    return text;
+}
+
+// A lang key as scripts name one: 1 to 128 of ASCII letters, digits, '.', '_' and '-' (bakery.fresh_bread).
+bool LangKey(std::string_view key) {
+    return !key.empty() && key.size() <= 128 &&
+           std::ranges::all_of(key, [](char c) { return std::isalnum(static_cast<unsigned char>(c)) != 0 || c == '.' || c == '_' || c == '-'; });
+}
+
+// Text a script shows the player, the value at `at` (docs/SCRIPTING.md, "Text the player reads"): a string as it is, or a table {key, text,
+// args} (and the fields in also): the player's language's text for key from the lang files (the packs' and the game's, LocalizeText), else
+// text, else the key itself, each %1 to %9 in it replaced by the arg of that place (a string, or a number, a whole one without a point). A
+// string, or a table's text, must be plain text (PlainText) from least to most long; a translation, or an arg, that makes it longer is cut at
+// the last whole character within most, and a translation that isn't plain text isn't used (text, else the key, is). Nothing for anything else.
+std::optional<std::string> ShownText(lua_State *thread, int at, std::size_t least, std::size_t most, Counted how = Counted::Bytes,
+                                     std::initializer_list<std::string_view> also = {}) {
+    const auto fits = [&](const std::string &text) { return TextLength(text, how) >= least && TextLength(text, how) <= most && PlainText(text); };
+    if (lua_type(thread, at) == LUA_TSTRING) {
+        std::size_t size = 0;
+        const char *bytes = lua_tolstring(thread, at, &size);
+        std::string text(bytes, size);
+        return fits(text) ? std::optional<std::string>(std::move(text)) : std::nullopt;
+    }
+    if (!lua_istable(thread, at)) {
+        return std::nullopt;
+    }
+    const int table = lua_absindex(thread, at);
+    bool      good = true;
+    lua_pushnil(thread);
+    while (lua_next(thread, table) != 0) {
+        lua_pop(thread, 1);
+        const std::string_view name = lua_type(thread, -1) == LUA_TSTRING ? std::string_view(lua_tostring(thread, -1)) : std::string_view();
+        if (name != "key" && name != "text" && name != "args" && std::ranges::find(also, name) == also.end()) {
+            good = false;
+        }
+    }
+    std::optional<std::string> key;
+    std::optional<std::string> fallback;
+    lua_getfield(thread, table, "key");
+    if (lua_type(thread, -1) == LUA_TSTRING) {
+        std::size_t size = 0;
+        const char *bytes = lua_tolstring(thread, -1, &size);
+        key.emplace(bytes, size);
+        good = good && LangKey(*key);
+    } else {
+        good = good && lua_isnil(thread, -1);
+    }
+    lua_pop(thread, 1);
+    lua_getfield(thread, table, "text");
+    if (lua_type(thread, -1) == LUA_TSTRING) {
+        std::size_t size = 0;
+        const char *bytes = lua_tolstring(thread, -1, &size);
+        fallback.emplace(bytes, size);
+        good = good && fits(*fallback);
+    } else {
+        good = good && lua_isnil(thread, -1);
+    }
+    lua_pop(thread, 1);
+    std::vector<std::string> args;
+    lua_getfield(thread, table, "args");
+    if (lua_istable(thread, -1)) {
+        const int count = static_cast<int>(lua_objlen(thread, -1));
+        good = good && count <= 9 && PlainList(thread);
+        for (int i = 1; i <= count && good; i++) {
+            lua_rawgeti(thread, -1, i);
+            if (lua_type(thread, -1) == LUA_TSTRING) {
+                std::size_t size = 0;
+                const char *bytes = lua_tolstring(thread, -1, &size);
+                args.emplace_back(bytes, size);
+                good = PlainText(args.back()) && size <= 4096; // longer is refused; the text it fills is cut to the field's limit
+            } else if (lua_type(thread, -1) == LUA_TNUMBER && std::isfinite(lua_tonumber(thread, -1))) {
+                const double number = lua_tonumber(thread, -1);
+                args.push_back(number == std::floor(number) && std::abs(number) < 1e15 ? std::format("{}", static_cast<long long>(number)) : std::format("{}", number));
+            } else {
+                good = false;
+            }
+            lua_pop(thread, 1);
+        }
+    } else {
+        good = good && lua_isnil(thread, -1);
+    }
+    lua_pop(thread, 1);
+    if (!good || (!key && !fallback)) {
+        return std::nullopt;
+    }
+    std::string text = fallback ? *fallback : *key;
+    if (key) {
+        std::string translated = localize::LocalizeText(*key, text);
+        if (!translated.empty() && PlainText(translated)) {
+            text = std::move(translated);
+        }
+    }
+    std::string filled;
+    for (std::size_t i = 0; i < text.size(); i++) {
+        if (text[i] == '%' && i + 1 < text.size() && text[i + 1] >= '1' && text[i + 1] <= '9' && static_cast<std::size_t>(text[i + 1] - '1') < args.size()) {
+            filled += args[static_cast<std::size_t>(text[i + 1] - '1')];
+            i++;
+        } else {
+            filled += text[i];
+        }
+    }
+    filled = CutText(std::move(filled), most, how);
+    return TextLength(filled, how) >= least ? std::optional<std::string>(std::move(filled)) : std::nullopt;
+}
+
+// A text field of the request (ShownText), or nothing where it's missing or can't be shown.
+std::optional<std::string> ShownField(lua_State *thread, const char *field, std::size_t least, std::size_t most, Counted how = Counted::Bytes) {
+    if (!lua_istable(thread, 1)) {
+        return std::nullopt;
+    }
+    lua_getfield(thread, 1, field);
+    std::optional<std::string> text = ShownText(thread, -1, least, most, how);
+    lua_pop(thread, 1);
+    return text;
 }
 
 int UiNotify(lua_State *thread) {
     std::string                      message;
-    const std::optional<std::string> text = StringField(thread, "message");
-    if (!text || text->empty() || text->size() > ui::notices::kMostBytes || !PlainText(*text)) {
-        return Fail(thread, std::format("game.ui.notify: message is 1 to {} bytes of text, without control characters or braces", ui::notices::kMostBytes),
+    const std::optional<std::string> text = ShownField(thread, "message", 1, ui::notices::kMostBytes);
+    if (!text) {
+        return Fail(thread, std::format("game.ui.notify: message is 1 to {} bytes of text, without control characters or braces (or {{key, text, args}}: docs/SCRIPTING.md, \"Text the player reads\")", ui::notices::kMostBytes),
                     "invalid_argument");
     }
     const std::optional<int> frames = WholeField(thread, "game.ui.notify", "duration_frames", 1, ui::notices::kMostFrames, ui::notices::kDefaultFrames, message);
@@ -1646,13 +1788,9 @@ int UiNotify(lua_State *thread) {
     return 1;
 }
 
-// A text of a HUD entry or value: 1 to most characters (code points) of plain text (PlainText), or nothing.
+// A text of a HUD entry or an input's label, a string or {key, text, args} (ShownText): 1 to most characters (code points), or nothing.
 std::optional<std::string> HudText(lua_State *thread, const char *field, std::size_t most) {
-    std::optional<std::string> text = StringField(thread, field);
-    if (!text || text->empty() || !PlainText(*text) || HudCharacters(*text) > most) {
-        return std::nullopt;
-    }
-    return text;
+    return ShownField(thread, field, 1, most, Counted::Characters);
 }
 
 // One of a pack's own names: a local one (1 to 32 of a-z, 0-9 and _) or one qualified with the pack's ID; the qualified name, pack:name, or
@@ -1750,7 +1888,7 @@ int RenderBarRegister(lua_State *thread) {
     ui::script_hud::Bar              bar;
     const std::optional<std::string> label = HudText(thread, "label", ui::script_hud::kMostLabel);
     if (!label) {
-        return Fail(thread, std::format("{}: label is 1 to {} characters of text, without control characters or braces", kCall, ui::script_hud::kMostLabel),
+        return Fail(thread, std::format("{}: label is 1 to {} characters of text, without control characters or braces (or {{key, text, args}}: docs/SCRIPTING.md, \"Text the player reads\")", kCall, ui::script_hud::kMostLabel),
                     "invalid_argument");
     }
     bar.label = *label;
@@ -1830,7 +1968,7 @@ int RenderLayerRegister(lua_State *thread) {
     }
     const std::optional<std::string> text = HudText(thread, "text", ui::script_hud::kMostText);
     if (!text) {
-        return Fail(thread, std::format("{}: text is 1 to {} characters of text, without control characters or braces", kCall, ui::script_hud::kMostText),
+        return Fail(thread, std::format("{}: text is 1 to {} characters of text, without control characters or braces (or {{key, text, args}}: docs/SCRIPTING.md, \"Text the player reads\")", kCall, ui::script_hud::kMostText),
                     "invalid_argument");
     }
     const std::optional<ui::script_hud::Where> where = HudWhere(thread, kCall, message);
@@ -1875,7 +2013,7 @@ int UiHudSet(lua_State *thread) {
     constexpr const char                                      *kCall = "game.ui.hud_set";
     const std::string_view                                     pack = CallingPack(thread);
     const std::string                                          wrong = std::format("{}: values is a table of 1 to {} of this pack's names (1 to {} of a-z, 0-9 and _), each a finite number, "
-                                                                                   "true or false, or 1 to {} characters of text without control characters or braces",
+                                                                                   "true or false, or 1 to {} characters of text without control characters or braces (or {{key, text, args}}: docs/SCRIPTING.md, \"Text the player reads\")",
                                                                                    kCall, ui::script_hud::kMostValues, ui::script_hud::kMostName, ui::script_hud::kMostValueText);
     std::vector<std::pair<std::string, ui::script_hud::Value>> given;
     lua_getfield(thread, 1, "values");
@@ -1894,12 +2032,9 @@ int UiHudSet(lua_State *thread) {
                 value = lua_tonumber(thread, -1);
             } else if (lua_isboolean(thread, -1)) {
                 value = lua_toboolean(thread, -1) != 0;
-            } else if (lua_type(thread, -1) == LUA_TSTRING) {
-                std::size_t       size = 0;
-                const char       *bytes = lua_tolstring(thread, -1, &size);
-                const std::string text(bytes, size);
-                if (!text.empty() && PlainText(text) && HudCharacters(text) <= ui::script_hud::kMostValueText) {
-                    value = text;
+            } else if (lua_type(thread, -1) == LUA_TSTRING || lua_istable(thread, -1)) {
+                if (std::optional<std::string> text = ShownText(thread, -1, 1, ui::script_hud::kMostValueText, Counted::Characters)) {
+                    value = std::move(*text);
                 }
             }
             lua_pop(thread, 1);
@@ -2005,7 +2140,7 @@ int InputBind(lua_State *thread) {
         const std::optional<std::string> given = HudText(thread, "label", input::pack_actions::kMostLabel);
         if (!given) {
             return Fail(thread,
-                        std::format("{}: label is 1 to {} characters of text, without control characters or braces", kCall, input::pack_actions::kMostLabel),
+                        std::format("{}: label is 1 to {} characters of text, without control characters or braces (or {{key, text, args}}: docs/SCRIPTING.md, \"Text the player reads\")", kCall, input::pack_actions::kMostLabel),
                         "invalid_argument");
         }
         label = *given;
@@ -2221,6 +2356,19 @@ int InputContextGet(lua_State *thread) {
     return 1;
 }
 
+// A text field the player reads of the table on the stack's top (ShownText); absent where least is 0.
+bool ChoiceShown(lua_State *thread, const char *field, std::size_t least, std::size_t most, std::string &out) {
+    lua_getfield(thread, -1, field);
+    bool good = lua_isnil(thread, -1) && least == 0;
+    if (!lua_isnil(thread, -1)) {
+        std::optional<std::string> text = ShownText(thread, -1, least, most);
+        good = text.has_value();
+        out = text.value_or(std::string());
+    }
+    lua_pop(thread, 1);
+    return good;
+}
+
 // A string field of the table on the stack's top: its bytes where it's a string of plain text (PlainText) and 1 (0 where it may be empty)
 // to most bytes; nothing where it's absent and may be; refused (false) otherwise.
 bool ChoiceText(lua_State *thread, const char *field, std::size_t least, std::size_t most, std::string &out) {
@@ -2251,14 +2399,6 @@ bool OnlyFields(lua_State *thread, std::initializer_list<std::string_view> known
     return good;
 }
 
-// Whether the table on the stack's top has a text field, a string (empty or not).
-bool HasText(lua_State *thread) {
-    lua_getfield(thread, -1, "text");
-    const bool has = lua_type(thread, -1) == LUA_TSTRING;
-    lua_pop(thread, 1);
-    return has;
-}
-
 // Whether the table on the stack's top is a plain list: only the keys 1 to its length, as lua_objlen reads it.
 bool PlainList(lua_State *thread) {
     const auto length = static_cast<int>(lua_objlen(thread, -1));
@@ -2278,7 +2418,7 @@ std::optional<dialog::script_choice::Option> ChoiceOption(lua_State *thread) {
         return std::nullopt;
     }
     choice::Option option;
-    if (!ChoiceText(thread, "title", 1, choice::kMostOptionTitle, option.title) || !ChoiceText(thread, "subtitle", 0, choice::kMostOptionSubtitle, option.subtitle)) {
+    if (!ChoiceShown(thread, "title", 1, choice::kMostOptionTitle, option.title) || !ChoiceShown(thread, "subtitle", 0, choice::kMostOptionSubtitle, option.subtitle)) {
         return std::nullopt;
     }
     lua_getfield(thread, -1, "lines");
@@ -2290,12 +2430,12 @@ std::optional<dialog::script_choice::Option> ChoiceOption(lua_State *thread) {
             lua_rawgeti(thread, -1, i);
             choice::Line line;
             if (lua_type(thread, -1) == LUA_TSTRING) {
-                std::size_t size = 0;
-                const char *text = lua_tolstring(thread, -1, &size);
-                line.text.assign(text, size);
-                good = size <= choice::kMostLine && PlainText(line.text);
-            } else if (lua_istable(thread, -1) && OnlyFields(thread, {"text", "tone"}) && HasText(thread) &&
-                       ChoiceText(thread, "text", 0, choice::kMostLine, line.text)) {
+                const std::optional<std::string> text = ShownText(thread, -1, 0, choice::kMostLine);
+                line.text = text.value_or(std::string());
+                good = text.has_value();
+            } else if (const std::optional<std::string> text = lua_istable(thread, -1) ? ShownText(thread, -1, 0, choice::kMostLine, Counted::Bytes, {"tone"})
+                                                                                      : std::nullopt) {
+                line.text = *text;
                 std::string tone;
                 if (ChoiceText(thread, "tone", 0, 8, tone)) {
                     constexpr std::array<std::pair<std::string_view, choice::Tone>, 5> kTones = {
@@ -2334,12 +2474,12 @@ int UiChoiceOpen(lua_State *thread) {
     choice::Request       request;
     request.pack = std::string(CallingPack(thread));
     lua_pushvalue(thread, 1);
-    const bool texts = ChoiceText(thread, "id", 1, choice::kMostId, request.id) && ChoiceText(thread, "title", 1, choice::kMostTitle, request.title) &&
-                       ChoiceText(thread, "subtitle", 0, choice::kMostSubtitle, request.subtitle);
+    const bool texts = ChoiceText(thread, "id", 1, choice::kMostId, request.id) && ChoiceShown(thread, "title", 1, choice::kMostTitle, request.title) &&
+                       ChoiceShown(thread, "subtitle", 0, choice::kMostSubtitle, request.subtitle);
     lua_pop(thread, 1);
     if (!texts) {
         return Fail(thread,
-                    std::format("{}: id is 1 to {} bytes and title 1 to {}, subtitle up to {}, of text without control characters or braces", kCall,
+                    std::format("{}: id is 1 to {} bytes and title 1 to {}, subtitle up to {}, of text without control characters or braces (or {{key, text, args}}: docs/SCRIPTING.md, \"Text the player reads\")", kCall,
                                 choice::kMostId, choice::kMostTitle, choice::kMostSubtitle),
                     "invalid_argument");
     }
@@ -2413,21 +2553,17 @@ int UiBossCard(lua_State *thread) {
     constexpr const char *kCall = "game.ui.boss_card";
     // A line of the card: plain text of at most most bytes; empty or absent where it may be.
     const auto line = [thread](const char *field, std::size_t most, bool needed) -> std::optional<std::string> {
-        std::optional<std::string> text = StringField(thread, field);
-        if (!text && !needed && !HasField(thread, field)) {
+        if (!needed && !HasField(thread, field)) {
             return std::string();
         }
-        if (!text || (needed && text->empty()) || text->size() > most || !PlainText(*text)) {
-            return std::nullopt;
-        }
-        return text;
+        return ShownField(thread, field, needed ? 1 : 0, most);
     };
     const std::optional<std::string> name = line("name", ui::boss_caption::kMostName, true);
     const std::optional<std::string> kicker = line("kicker", ui::boss_caption::kMostKicker, false);
     const std::optional<std::string> epithet = line("epithet", ui::boss_caption::kMostEpithet, false);
     if (!name || !kicker || !epithet) {
         return Fail(thread,
-                    std::format("{}: name is 1 to {} bytes of text, kicker up to {} and epithet up to {}, without control characters or braces", kCall,
+                    std::format("{}: name is 1 to {} bytes of text, kicker up to {} and epithet up to {}, without control characters or braces (or {{key, text, args}}: docs/SCRIPTING.md, \"Text the player reads\")", kCall,
                                 ui::boss_caption::kMostName, ui::boss_caption::kMostKicker, ui::boss_caption::kMostEpithet),
                     "invalid_argument");
     }
@@ -3219,12 +3355,12 @@ const std::array kCalls = {
     Call{.domain = "quests", .name = "start", .summary = "Moves this pack's quest on from its first stage, to its second or the stage given.", .takes = "(request: {id: string, stage: string?})", .returns = "{id: string, stage: string, status: \"registered\" | \"active\" | \"completed\", idempotent: boolean}", .phase = Phase::Free, .permission = Permission::Write, .function = QuestsStart, .args = Args::Table, .fields = "id stage"},
     Call{.domain = "quests", .name = "advance", .summary = "Adds 1 to 1,000,000,000 (1 if left out) to one of this pack's quest's numbers, then its rules apply.", .takes = "(request: {id: string, objective: string, amount: number?})", .returns = "{id: string, objective: string, progress: number, advanced: number, stage: string, status: \"registered\" | \"active\" | \"completed\"}", .phase = Phase::Free, .permission = Permission::Write, .function = QuestsAdvance, .args = Args::Table, .fields = "id objective amount"},
     Call{.domain = "audio", .name = "se_play", .summary = "Plays one of the game's sound effects by its table number, 0 to 2,799, at its own volume or one of 0 to 127.", .takes = "(request: {se: number, volume: number?})", .returns = "{se: number}", .permission = Permission::Write, .function = AudioSePlay, .args = Args::Table, .fields = "se volume"},
-    Call{.domain = "ui", .name = "notify", .summary = "Shows the player a notice in the game's message window: a dungeon's at the bottom right, a town's at the bottom.", .takes = "(request: {message: string, duration_frames: number?})", .returns = "{queued: true, duration_frames: number}", .phase = Phase::Any, .permission = Permission::Write, .function = UiNotify, .args = Args::Table, .fields = "message duration_frames"},
-    Call{.domain = "ui", .name = "choice_open", .summary = "Asks the player a question in the game's window, play held: the answer is game.ui.choice_made.", .takes = "(request: {id: string, title: string, subtitle: string?, options: {{title: string, subtitle: string?, lines: {string | {text: string, tone: (\"good\" | \"bad\" | \"dim\" | \"gold\")?}}?}}, cancel: boolean?, cursor: number?, town: boolean?})", .returns = "{id: string}", .phase = Phase::Any, .permission = Permission::Write, .function = UiChoiceOpen, .args = Args::Table, .fields = "id title subtitle options cancel cursor town"},
+    Call{.domain = "ui", .name = "notify", .summary = "Shows the player a notice in the game's message window: a dungeon's at the bottom right, a town's at the bottom.", .takes = "(request: {message: (string | {key: string?, text: string?, args: {string | number}?}), duration_frames: number?})", .returns = "{queued: true, duration_frames: number}", .phase = Phase::Any, .permission = Permission::Write, .function = UiNotify, .args = Args::Table, .fields = "message duration_frames"},
+    Call{.domain = "ui", .name = "choice_open", .summary = "Asks the player a question in the game's window, play held: the answer is game.ui.choice_made.", .takes = "(request: {id: string, title: (string | {key: string?, text: string?, args: {string | number}?}), subtitle: (string | {key: string?, text: string?, args: {string | number}?})?, options: {{title: (string | {key: string?, text: string?, args: {string | number}?}), subtitle: (string | {key: string?, text: string?, args: {string | number}?})?, lines: {string | {key: string?, text: string?, args: {string | number}?, tone: (\"good\" | \"bad\" | \"dim\" | \"gold\")?}}?}}, cancel: boolean?, cursor: number?, town: boolean?})", .returns = "{id: string}", .phase = Phase::Any, .permission = Permission::Write, .function = UiChoiceOpen, .args = Args::Table, .fields = "id title subtitle options cancel cursor town"},
     Call{.domain = "ui", .name = "choice_close", .summary = "Takes back this pack's question, waiting or open, with no game.ui.choice_made.", .takes = "()", .returns = "{closed: true}", .phase = Phase::Any, .permission = Permission::Write, .function = UiChoiceClose, .args = Args::None},
-    Call{.domain = "ui", .name = "boss_card", .summary = "Shows a boss's card in a dungeon, as the game's boss captions are lettered: the kicker, the name and an epithet under it, play held while it shows.", .takes = "(request: {name: string, kicker: string?, epithet: string?, frames: number?})", .returns = "{frames: number}", .phase = Phase::Play, .permission = Permission::Write, .function = UiBossCard, .args = Args::Table, .fields = "name kicker epithet frames"},
-    Call{.domain = "ui", .name = "hud_set", .summary = "Sets this pack's named values, which its HUD scenes show ({\"script_value\": \"pack:name\"}).", .takes = "(request: {values: {[string]: number | boolean | string}})", .returns = "{set: number}", .phase = Phase::Any, .permission = Permission::Write, .function = UiHudSet, .args = Args::Table, .fields = "values"},
-    Call{.domain = "input", .name = "bind", .summary = "Binds one of this pack's actions to 1 to 8 keys, mouse buttons or gamepad buttons, which the player may rebind on the Mods page.", .takes = "(request: {id: string, keys: {string}, context: string?, label: string?})", .returns = "{id: string, keys: {string}, context: string, player_chosen: boolean}", .phase = Phase::Any, .permission = Permission::Write, .function = InputBind, .args = Args::Table, .fields = "id keys context label"},
+    Call{.domain = "ui", .name = "boss_card", .summary = "Shows a boss's card in a dungeon, as the game's boss captions are lettered: the kicker, the name and an epithet under it, play held while it shows.", .takes = "(request: {name: (string | {key: string?, text: string?, args: {string | number}?}), kicker: (string | {key: string?, text: string?, args: {string | number}?})?, epithet: (string | {key: string?, text: string?, args: {string | number}?})?, frames: number?})", .returns = "{frames: number}", .phase = Phase::Play, .permission = Permission::Write, .function = UiBossCard, .args = Args::Table, .fields = "name kicker epithet frames"},
+    Call{.domain = "ui", .name = "hud_set", .summary = "Sets this pack's named values, which its HUD scenes show ({\"script_value\": \"pack:name\"}).", .takes = "(request: {values: {[string]: number | boolean | string | {key: string?, text: string?, args: {string | number}?}}})", .returns = "{set: number}", .phase = Phase::Any, .permission = Permission::Write, .function = UiHudSet, .args = Args::Table, .fields = "values"},
+    Call{.domain = "input", .name = "bind", .summary = "Binds one of this pack's actions to 1 to 8 keys, mouse buttons or gamepad buttons, which the player may rebind on the Mods page.", .takes = "(request: {id: string, keys: {string}, context: string?, label: (string | {key: string?, text: string?, args: {string | number}?})?})", .returns = "{id: string, keys: {string}, context: string, player_chosen: boolean}", .phase = Phase::Any, .permission = Permission::Write, .function = InputBind, .args = Args::Table, .fields = "id keys context label"},
     Call{.domain = "input", .name = "unbind", .summary = "Removes one of this pack's actions.", .takes = "(request: {id: string})", .returns = "{id: string, removed: true}", .phase = Phase::Any, .permission = Permission::Write, .function = InputUnbind, .args = Args::Table, .fields = "id"},
     Call{.domain = "input", .name = "state", .summary = "Whether one of this pack's actions is held, in free play with its context active.", .takes = "(request: {id: string})", .returns = "{id: string, context: string, active: boolean, down: boolean}", .phase = Phase::Any, .permission = Permission::Read, .function = InputState, .args = Args::Table, .fields = "id"},
     Call{.domain = "input", .name = "consume", .summary = "Takes one press of one of this pack's actions.", .takes = "(request: {id: string})", .returns = "{id: string, context: string, active: boolean, pressed: boolean}", .phase = Phase::Any, .permission = Permission::Write, .function = InputConsume, .args = Args::Table, .fields = "id"},
@@ -3232,9 +3368,9 @@ const std::array kCalls = {
     Call{.domain = "input", .name = "context_push", .summary = "Pushes one of this pack's input contexts, making it the active one: only actions in it count.", .takes = "(request: {id: string})", .returns = "{id: string, token: string, active: string, depth: number}", .phase = Phase::Any, .permission = Permission::Write, .function = InputContextPush, .args = Args::Table, .fields = "id"},
     Call{.domain = "input", .name = "context_pop", .summary = "Pops one of this pack's input contexts by its token.", .takes = "(request: {token: string})", .returns = "{id: string, active: string, depth: number}", .phase = Phase::Any, .permission = Permission::Write, .function = InputContextPop, .args = Args::Table, .fields = "token"},
     Call{.domain = "input", .name = "context_get", .summary = "Reads the active input context and the stack, oldest first.", .takes = "()", .returns = "{active: string, depth: number, stack: {{id: string, token: string, owner: string}}}", .phase = Phase::Any, .permission = Permission::Read, .function = InputContextGet, .args = Args::None},
-    Call{.domain = "render", .name = "bar_register", .summary = "Shows or changes one of this pack's bars on the HUD: under the status at the top left, or a boss bar at the bottom.", .takes = "(request: {id: string, label: string, current: number, max: number, boss: boolean?, color: {number}?, where: (\"town\" | \"dungeon\" | \"both\")?})", .returns = "{id: string, label: string, current: number, max: number, percent: number, status: \"registered\"}", .phase = Phase::Any, .permission = Permission::Write, .function = RenderBarRegister, .args = Args::Table, .fields = "id label current max boss color where"},
+    Call{.domain = "render", .name = "bar_register", .summary = "Shows or changes one of this pack's bars on the HUD: under the status at the top left, or a boss bar at the bottom.", .takes = "(request: {id: string, label: (string | {key: string?, text: string?, args: {string | number}?}), current: number, max: number, boss: boolean?, color: {number}?, where: (\"town\" | \"dungeon\" | \"both\")?})", .returns = "{id: string, label: string, current: number, max: number, percent: number, status: \"registered\"}", .phase = Phase::Any, .permission = Permission::Write, .function = RenderBarRegister, .args = Args::Table, .fields = "id label current max boss color where"},
     Call{.domain = "render", .name = "bar_remove", .summary = "Takes one of this pack's bars off the HUD.", .takes = "(request: {id: string})", .returns = "{id: string, removed: true}", .phase = Phase::Any, .permission = Permission::Write, .function = RenderBarRemove, .args = Args::Table, .fields = "id"},
-    Call{.domain = "render", .name = "layer_register", .summary = "Shows or changes one of this pack's lines of text on the HUD, under its bars at the top left.", .takes = "(request: {id: string, text: string, where: (\"town\" | \"dungeon\" | \"both\")?})", .returns = "{id: string, text: string, status: \"registered\"}", .phase = Phase::Any, .permission = Permission::Write, .function = RenderLayerRegister, .args = Args::Table, .fields = "id text where"},
+    Call{.domain = "render", .name = "layer_register", .summary = "Shows or changes one of this pack's lines of text on the HUD, under its bars at the top left.", .takes = "(request: {id: string, text: (string | {key: string?, text: string?, args: {string | number}?}), where: (\"town\" | \"dungeon\" | \"both\")?})", .returns = "{id: string, text: string, status: \"registered\"}", .phase = Phase::Any, .permission = Permission::Write, .function = RenderLayerRegister, .args = Args::Table, .fields = "id text where"},
     Call{.domain = "render", .name = "layer_remove", .summary = "Takes one of this pack's lines off the HUD.", .takes = "(request: {id: string})", .returns = "{id: string, removed: true}", .phase = Phase::Any, .permission = Permission::Write, .function = RenderLayerRemove, .args = Args::Table, .fields = "id"},
     Call{.domain = "weapons", .name = "get", .summary = "A weapon's starting stats, and every copy of it the party holds.", .takes = "(request: {id: string})", .returns = kWeapon, .phase = Phase::Any, .function = WeaponsGet, .args = Args::Table, .fields = "id"},
     Call{.domain = "weapons", .name = "give", .summary = "Gives a weapon to its owner, into their first empty slot, as a treasure box does, while they hold fewer than ten.", .takes = "(request: {id: string, character: string?})", .returns = "{id: string, character: string, slot: number, added: true}", .phase = Phase::Free, .permission = Permission::Write, .function = WeaponsGive, .args = Args::Table, .fields = "id character"},

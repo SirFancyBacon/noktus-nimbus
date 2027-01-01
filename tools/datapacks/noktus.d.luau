@@ -194,14 +194,14 @@ declare game: {
         se_play: (request: {se: number, volume: number?}) -> ({se: number}?, string?, ErrorCode?),
     },
     ui: {
-        notify: (request: {message: string, duration_frames: number?}) -> ({queued: true, duration_frames: number}?, string?, ErrorCode?),
-        choice_open: (request: {id: string, title: string, subtitle: string?, options: {{title: string, subtitle: string?, lines: {string | {text: string, tone: ("good" | "bad" | "dim" | "gold")?}}?}}, cancel: boolean?, cursor: number?, town: boolean?}) -> ({id: string}?, string?, ErrorCode?),
+        notify: (request: {message: (string | {key: string?, text: string?, args: {string | number}?}), duration_frames: number?}) -> ({queued: true, duration_frames: number}?, string?, ErrorCode?),
+        choice_open: (request: {id: string, title: (string | {key: string?, text: string?, args: {string | number}?}), subtitle: (string | {key: string?, text: string?, args: {string | number}?})?, options: {{title: (string | {key: string?, text: string?, args: {string | number}?}), subtitle: (string | {key: string?, text: string?, args: {string | number}?})?, lines: {string | {key: string?, text: string?, args: {string | number}?, tone: ("good" | "bad" | "dim" | "gold")?}}?}}, cancel: boolean?, cursor: number?, town: boolean?}) -> ({id: string}?, string?, ErrorCode?),
         choice_close: () -> ({closed: true}?, string?, ErrorCode?),
-        boss_card: (request: {name: string, kicker: string?, epithet: string?, frames: number?}) -> ({frames: number}?, string?, ErrorCode?),
-        hud_set: (request: {values: {[string]: number | boolean | string}}) -> ({set: number}?, string?, ErrorCode?),
+        boss_card: (request: {name: (string | {key: string?, text: string?, args: {string | number}?}), kicker: (string | {key: string?, text: string?, args: {string | number}?})?, epithet: (string | {key: string?, text: string?, args: {string | number}?})?, frames: number?}) -> ({frames: number}?, string?, ErrorCode?),
+        hud_set: (request: {values: {[string]: number | boolean | string | {key: string?, text: string?, args: {string | number}?}}}) -> ({set: number}?, string?, ErrorCode?),
     },
     input: {
-        bind: (request: {id: string, keys: {string}, context: string?, label: string?}) -> ({id: string, keys: {string}, context: string, player_chosen: boolean}?, string?, ErrorCode?),
+        bind: (request: {id: string, keys: {string}, context: string?, label: (string | {key: string?, text: string?, args: {string | number}?})?}) -> ({id: string, keys: {string}, context: string, player_chosen: boolean}?, string?, ErrorCode?),
         unbind: (request: {id: string}) -> ({id: string, removed: true}?, string?, ErrorCode?),
         state: (request: {id: string}) -> ({id: string, context: string, active: boolean, down: boolean}?, string?, ErrorCode?),
         consume: (request: {id: string}) -> ({id: string, context: string, active: boolean, pressed: boolean}?, string?, ErrorCode?),
@@ -211,9 +211,9 @@ declare game: {
         context_get: () -> ({active: string, depth: number, stack: {{id: string, token: string, owner: string}}}?, string?, ErrorCode?),
     },
     render: {
-        bar_register: (request: {id: string, label: string, current: number, max: number, boss: boolean?, color: {number}?, where: ("town" | "dungeon" | "both")?}) -> ({id: string, label: string, current: number, max: number, percent: number, status: "registered"}?, string?, ErrorCode?),
+        bar_register: (request: {id: string, label: (string | {key: string?, text: string?, args: {string | number}?}), current: number, max: number, boss: boolean?, color: {number}?, where: ("town" | "dungeon" | "both")?}) -> ({id: string, label: string, current: number, max: number, percent: number, status: "registered"}?, string?, ErrorCode?),
         bar_remove: (request: {id: string}) -> ({id: string, removed: true}?, string?, ErrorCode?),
-        layer_register: (request: {id: string, text: string, where: ("town" | "dungeon" | "both")?}) -> ({id: string, text: string, status: "registered"}?, string?, ErrorCode?),
+        layer_register: (request: {id: string, text: (string | {key: string?, text: string?, args: {string | number}?}), where: ("town" | "dungeon" | "both")?}) -> ({id: string, text: string, status: "registered"}?, string?, ErrorCode?),
         layer_remove: (request: {id: string}) -> ({id: string, removed: true}?, string?, ErrorCode?),
     },
     weapons: {

@@ -24,7 +24,10 @@
 #include "item/framework.hpp"
 #include "item/host.hpp"
 #include "itemdata.hpp"
+#include "data_fixture.hpp"
+#include "localize/localize.hpp"
 #include "main.hpp"
+#include "mainselect.hpp"
 #include "platform/mod_report.hpp"
 #include "quest/framework.hpp"
 #include "quest/host.hpp"
@@ -1096,6 +1099,112 @@ TEST(ScriptCallsSound, OnlyANumberNamingASoundHereIsPlayed) {
     EXPECT_FALSE(game::SndSePlayable(2800));
 }
 
+// Text the player reads may be a lang key (docs/SCRIPTING.md, "Text the player reads"): the player's language's text from the lang files,
+// else the text given, else the key, its %1... filled by args; a translation too long is cut, one that isn't plain text isn't used.
+TEST_F(ScriptCalls, TextThePlayerReadsMayBeALangKey) {
+    ui::notices::Notices().Clear();
+    ui::script_hud::Clear();
+    const std::filesystem::path dir = datafix::TempDir("script_lang");
+    std::filesystem::create_directories(dir);
+    std::ofstream(dir / "fr_fr.json") << R"({"pack.test.ready": "Prêt, %1 pains", "pack.test.brace": "{rouge}", "pack.test.long": ")"
+                                      << std::string(250, 'e') << R"("})";
+    localize::LocalizeReset();
+    localize::LocalizeSetDirectories({dir});
+    const int language = game::LanguageCode;
+    game::LanguageCode = 3;
+    const struct Forget {
+        std::filesystem::path dir;
+        int                   language;
+        ~Forget() {
+            ui::notices::Notices().Clear();
+            ui::script_hud::Clear();
+            dialog::script_choice::Clear();
+            input::pack_actions::Clear();
+            ui::boss_caption::ClearScript();
+            localize::LocalizeReset();
+            localize::LocalizeSetDirectories({});
+            game::LanguageCode = language;
+            std::error_code error;
+            std::filesystem::remove_all(dir, error);
+        }
+    } forget{dir, language};
+
+    game.in_play = false;
+    Run(R"(
+        print(game.ui.notify({message = {key = "pack.test.ready", text = "Ready, %1 loaves", args = {2}}}).queued)
+        print(game.ui.notify({message = {key = "pack.test.missing", text = "Fallback"}}).queued)
+        print(game.ui.notify({message = {key = "pack.test.brace", text = "Plain"}}).queued)
+        print(game.ui.notify({message = {key = "pack.test.long"}}).queued)
+        print(game.ui.notify({message = {key = "bad key!"}}))
+        print(game.ui.notify({message = {key = "pack.test.ready", colour = "red"}}))
+        print(game.ui.notify({message = {}}))
+        print(game.ui.notify({message = {text = "{no}"}}))
+        print(game.ui.notify({message = {key = "pack.test.ready", args = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10}}}))
+        print(game.render.layer_register({id = "line", text = {key = "pack.test.missing"}}).text)
+        print(game.render.layer_register({id = "line2", text = {text = "%1 rats", args = {2.5}}}).text)
+        print(game.render.bar_register({id = "bar", label = {text = "%1", args = {"ヘルスポイントとスタミナ"}}, current = 1, max = 2}).label)
+        print(game.render.bar_register({id = "bar", label = {text = "%1!", args = {string.rep("ス", 30)}}, current = 1, max = 2}).label)
+        print(game.render.layer_register({id = "line3", text = {text = "%1", args = {"ok\0{x}"}}}))
+    )");
+    ASSERT_EQ(printed.size(), 14u);
+    const auto &held = ui::notices::Notices().Held();
+    ASSERT_EQ(held.size(), 4u);
+    EXPECT_EQ(held[0].text, "Prêt, 2 pains") << "the player's language, %1 its first arg";
+    EXPECT_EQ(held[1].text, "Fallback") << "a key no lang file has: the text given";
+    EXPECT_EQ(held[2].text, "Plain") << "a translation that isn't plain text isn't used";
+    EXPECT_EQ(held[3].text, std::string(200, 'e')) << "a translation past the limit is cut to it";
+    for (std::size_t i = 4; i < 9; i++) {
+        EXPECT_TRUE(printed[i].starts_with("nil\tgame.ui.notify: message is")) << i << ": " << printed[i];
+    }
+    EXPECT_EQ(printed[9], "pack.test.missing") << "no text given: the key itself";
+    EXPECT_EQ(printed[10], "2.5 rats");
+    EXPECT_EQ(printed[11], "ヘルスポイントとスタミナ") << "an arg is held to the limit as the text is, in characters here";
+    std::string cut;
+    for (int i = 0; i < 24; i++) {
+        cut += "ス";
+    }
+    EXPECT_EQ(printed[12], cut) << "a text an arg makes too long is cut at a whole character";
+    EXPECT_TRUE(printed[13].starts_with("nil\tgame.render.layer_register: text is")) << "an arg's NUL, read whole, isn't plain text";
+
+    // A question's title, subtitle, options and lines (a line's tone beside its key), a HUD value, an action's label and a boss's card
+    // take it too.
+    ASSERT_TRUE(text::capfont::Load(std::filesystem::path(__FILE__).parent_path().parent_path().parent_path().parent_path() / "tools/font/ChronicleSharp-Bold.ttf"));
+    dialog::script_choice::Clear();
+    input::pack_actions::Clear();
+    ui::boss_caption::ClearScript();
+    printed.clear();
+    game.in_play = true; // a boss's card needs a save being played
+    game.dungeon = 0;
+    Run(R"(
+        print(game.ui.choice_open({id = "x", title = "x", options = {{title = "x", lines = {{key = "pack.test.ready", colour = "red"}}}}}))
+        print(game.ui.choice_open({id = "ask", title = {key = "pack.test.ready", text = "x", args = {3}}, subtitle = {text = "Sub %1", args = {"a"}},
+            options = {{title = {key = "pack.test.missing", text = "Go"}, lines = {{key = "pack.test.ready", args = {4}, tone = "gold"}, {text = "plain"}, "string"}}}}).id)
+        print(game.ui.hud_set({values = {title = {key = "pack.test.ready", args = {5}}}}).set)
+        print(game.input.bind({id = "map", keys = {"F6"}, label = {key = "pack.test.missing", text = "Carte"}}).id)
+        print(game.ui.boss_card({name = {key = "pack.test.ready", args = {6}}, kicker = {text = "K"}}).frames)
+    )",
+        "texts");
+    ASSERT_EQ(printed.size(), 5u);
+    EXPECT_TRUE(printed[0].starts_with("nil\tgame.ui.choice_open: options is a list")) << "a line's table takes tone, nothing else";
+    EXPECT_EQ(printed[1], "ask");
+    const dialog::script_choice::Request *asked = dialog::script_choice::Current();
+    ASSERT_NE(asked, nullptr);
+    EXPECT_EQ(asked->title, "Prêt, 3 pains");
+    EXPECT_EQ(asked->subtitle, "Sub a");
+    ASSERT_EQ(asked->options.size(), 1u);
+    EXPECT_EQ(asked->options[0].title, "Go");
+    ASSERT_EQ(asked->options[0].lines.size(), 3u);
+    EXPECT_EQ(asked->options[0].lines[0].text, "Prêt, 4 pains");
+    EXPECT_EQ(asked->options[0].lines[0].tone, dialog::script_choice::Tone::Gold);
+    EXPECT_EQ(asked->options[0].lines[1].text, "plain");
+    EXPECT_EQ(asked->options[0].lines[2].text, "string");
+    EXPECT_EQ(printed[2], "1");
+    EXPECT_EQ(ui::script_hud::ValueText(ui::script_hud::FindValue("texts:title")), "Prêt, 5 pains");
+    ASSERT_NE(input::pack_actions::Find("texts:map"), nullptr);
+    EXPECT_EQ(input::pack_actions::Find("texts:map")->label, "Carte");
+    EXPECT_EQ(printed[4], "180") << "a boss's card, its name a key";
+}
+
 TEST_F(ScriptCalls, ANoticeIsQueuedForTheGamesMessageWindow) {
     ui::notices::Notices().Clear();
 
@@ -1127,7 +1236,7 @@ TEST_F(ScriptCalls, ANoticeIsQueuedForTheGamesMessageWindow) {
     EXPECT_EQ(printed[3], "300") << "the same text replaces the earlier";
     EXPECT_EQ(printed[4], "true");
     EXPECT_EQ(printed[5], "nil\tgame.ui.notify: 4 notices are waiting already; try again once one has been shown\tfailed");
-    const std::string bad = "nil\tgame.ui.notify: message is 1 to 200 bytes of text, without control characters or braces\tinvalid_argument";
+    const std::string bad = "nil\tgame.ui.notify: message is 1 to 200 bytes of text, without control characters or braces (or {key, text, args}: docs/SCRIPTING.md, \"Text the player reads\")\tinvalid_argument";
     EXPECT_EQ(printed[6], bad);
     EXPECT_EQ(printed[7], bad);
     EXPECT_EQ(printed[8], bad);
@@ -1188,7 +1297,7 @@ TEST_F(ScriptCalls, APacksBarsAndLinesGoOnTheHudUnderItsOwnNames) {
     const std::string id = "nil\tgame.render.bar_register: id is one of this pack's names: 1 to 32 of a-z, 0-9 and _, or hud:<name>\tinvalid_argument";
     EXPECT_EQ(printed[7], id) << "another pack's";
     EXPECT_EQ(printed[8], id);
-    const std::string label = "nil\tgame.render.bar_register: label is 1 to 24 characters of text, without control characters or braces\tinvalid_argument";
+    const std::string label = "nil\tgame.render.bar_register: label is 1 to 24 characters of text, without control characters or braces (or {key, text, args}: docs/SCRIPTING.md, \"Text the player reads\")\tinvalid_argument";
     EXPECT_EQ(printed[9], label);
     EXPECT_EQ(printed[10], label);
     EXPECT_EQ(printed[11], "0") << "characters, not bytes";
@@ -1199,7 +1308,7 @@ TEST_F(ScriptCalls, APacksBarsAndLinesGoOnTheHudUnderItsOwnNames) {
     EXPECT_EQ(printed[15], color);
     EXPECT_EQ(printed[16], color);
     EXPECT_EQ(printed[17], "nil\tgame.render.bar_register: where is \"town\", \"dungeon\" or \"both\"\tinvalid_argument");
-    const std::string text = "nil\tgame.render.layer_register: text is 1 to 48 characters of text, without control characters or braces\tinvalid_argument";
+    const std::string text = "nil\tgame.render.layer_register: text is 1 to 48 characters of text, without control characters or braces (or {key, text, args}: docs/SCRIPTING.md, \"Text the player reads\")\tinvalid_argument";
     EXPECT_EQ(printed[18], text);
     EXPECT_EQ(printed[19], text);
     EXPECT_EQ(printed[20], "nil\tgame.render.bar_remove: this pack has no bar called hud:nothing\tinvalid_argument");
@@ -1279,7 +1388,7 @@ TEST_F(ScriptCalls, APacksHudValuesAreItsOwnSetAllOrNone) {
     EXPECT_EQ(printed[1], "1") << "its qualified name";
     const std::string wrong =
         "nil\tgame.ui.hud_set: values is a table of 1 to 32 of this pack's names (1 to 32 of a-z, 0-9 and _), each a finite number, true or false, "
-        "or 1 to 48 characters of text without control characters or braces\tinvalid_argument";
+        "or 1 to 48 characters of text without control characters or braces (or {key, text, args}: docs/SCRIPTING.md, \"Text the player reads\")\tinvalid_argument";
     for (int i = 2; i <= 8; i++) {
         EXPECT_EQ(printed[static_cast<std::size_t>(i)], wrong) << i;
     }
@@ -1407,7 +1516,7 @@ TEST_F(ScriptCalls, AQuestionWaitsForFreePlayOneAtATime) {
     EXPECT_EQ(printed[1], "nil\tgame.ui.choice_open: a question is waiting or open already; one at a time\tfailed");
     EXPECT_EQ(printed[2], "true");
     const std::string texts =
-        "nil\tgame.ui.choice_open: id is 1 to 48 bytes and title 1 to 64, subtitle up to 96, of text without control characters or braces\tinvalid_argument";
+        "nil\tgame.ui.choice_open: id is 1 to 48 bytes and title 1 to 64, subtitle up to 96, of text without control characters or braces (or {key, text, args}: docs/SCRIPTING.md, \"Text the player reads\")\tinvalid_argument";
     EXPECT_EQ(printed[3], texts);
     EXPECT_EQ(printed[4], texts);
     for (int i = 5; i <= 8; i++) {
