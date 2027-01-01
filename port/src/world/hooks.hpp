@@ -25,6 +25,7 @@ enum class JumpReason {
     Title,        /**< title: the title, the attract movie, the opening, a new game, quitting to the title. */
     Reload,       /**< reload: the same map again, for a language change. */
     Developer,    /**< developer: the developer menu, its chords, --jump, the dungeon loader. */
+    Script,       /**< script: a pack's script (game.world.transition), made as the Move menu makes a jump. */
     Other,        /**< other: a jump taken that no request was heard for. */
 };
 
@@ -66,7 +67,7 @@ struct JumpRules {
 };
 
 /**
- * Only the world map (both its paths) may be cancelled; only the world map and a dungeon gate may change their map. Every other
+ * Only the world map (both its paths) and a script's transition may be cancelled; only those and a dungeon gate may change their map. Every other
  * reason's before handlers are told, their cancel and change ignored. A town edge's cancel is retail's stay (StayAfterCancel).
  */
 JumpRules MapJumpRules(JumpReason reason);

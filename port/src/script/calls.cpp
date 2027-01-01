@@ -600,6 +600,49 @@ int WorldGet(lua_State *thread) {
     return 1;
 }
 
+// A script's transition: to a town or a dungeon the world map offers, asked from a town's ground as the player walks freely, made at the
+// town's next frame of walking as the Move menu makes one (quest::IGame::AskTransition).
+int WorldTransition(lua_State *thread) {
+    constexpr const char *kCall = "game.world.transition";
+    lua_getfield(thread, 1, "id");
+    std::string id = lua_type(thread, -1) == LUA_TSTRING ? lua_tostring(thread, -1) : "";
+    lua_pop(thread, 1);
+    if (id.empty()) {
+        return Fail(thread, std::format("{}: id is a town's or a dungeon's ID, as \"vanilla:matataki\"", kCall), "invalid_argument");
+    }
+    // A bare name is the game's own, as documents take it.
+    if (!id.contains(':')) {
+        id = "vanilla:" + id;
+    }
+    std::optional<std::pair<quest::TransitionTo, int>> place;
+    for (int town = 0; town < world::kTowns && !place; town++) {
+        if (world::TownId(town) == id) {
+            place = {quest::TransitionTo::Town, town};
+        }
+    }
+    for (int dungeon = 0; dungeon < world::kDungeons && !place; dungeon++) {
+        if (world::DungeonId(dungeon) == id) {
+            place = {quest::TransitionTo::Dungeon, dungeon};
+        }
+    }
+    if (!place) {
+        return Fail(thread, std::format("{}: {} is no town or dungeon", kCall, id), "invalid_argument");
+    }
+    const quest::Transition answer = Game().AskTransition(place->first, place->second);
+    if (answer == quest::Transition::NotInTown) {
+        return Fail(thread, std::format("{}: only from a town's ground, as its Move menu (not a dungeon or a building)", kCall), "failed");
+    }
+    if (answer == quest::Transition::NotOffered) {
+        return Fail(thread, std::format("{}: the world map doesn't offer {} now", kCall, id), "failed");
+    }
+    lua_createtable(thread, 0, 4);
+    SetString(thread, "id", id);
+    SetString(thread, "context", place->first == quest::TransitionTo::Town ? "town" : "dungeon");
+    SetBool(thread, "queued", answer == quest::Transition::Asked);
+    SetBool(thread, "changed", answer == quest::Transition::Asked);
+    return 1;
+}
+
 int StoryFlagGet(lua_State *thread) {
     std::string              message;
     const std::optional<int> id = WholeField(thread, "game.world.story_flag_get", "id", 0, quest::kGameFlags - 1, std::nullopt, message);
@@ -3031,6 +3074,7 @@ const std::array kCalls = {
     Call{.domain = "player", .name = "stamina_get", .summary = "The action gauge, the active character's stamina, in a dungeon.", .takes = "()", .returns = "{stamina: number, max_stamina: number}", .phase = Phase::Any, .function = PlayerStaminaGet},
     Call{.domain = "player", .name = "stamina_set", .summary = "Sets the action gauge (stamina, 0 to 100) or adds to it (add; less with a negative number), in a dungeon.", .takes = "(request: {stamina: number?, add: number?})", .returns = "{previous: number, stamina: number, max_stamina: number}", .phase = Phase::Any, .permission = Permission::Write, .function = PlayerStaminaSet, .args = Args::Table, .fields = "stamina add"},
     Call{.domain = "world", .name = "get", .summary = "Where the player is: a town, or a dungeon (by its ID) and floor.", .takes = "()", .returns = "{context: \"town\" | \"dungeon\", dungeon: string?, floor: number?}", .function = WorldGet},
+    Call{.domain = "world", .name = "transition", .summary = "Goes to a town or a dungeon the world map offers now, from a town as its Move menu does, at the town's next frame of walking.", .takes = "(target: {id: string})", .returns = "{id: string, context: \"town\" | \"dungeon\", queued: boolean, changed: boolean}", .phase = Phase::Free, .permission = Permission::Write, .function = WorldTransition, .args = Args::Table, .fields = "id"},
     Call{.domain = "world", .name = "story_flag_get", .summary = "One of the save's story flags, 0 to 8,191, as the towns' scripts read it.", .takes = "(query: {id: number})", .returns = "{id: number, value: boolean}", .function = StoryFlagGet, .args = Args::Table, .fields = "id"},
     Call{.domain = "world", .name = "story_flag_set", .summary = "Sets or clears a story flag: only one whose meaning is known.", .takes = "(request: {id: number, value: boolean})", .returns = "{id: number, previous: boolean, value: boolean, changed: boolean}", .phase = Phase::Free, .permission = Permission::Write, .function = StoryFlagSet, .args = Args::Table, .fields = "id value"},
     Call{.domain = "world", .name = "map_flag_get", .summary = "One of a map's flags (maps 0 to 79, flags 1 to 511), as the towns' scripts read it.", .takes = "(query: {map_id: number, flag_id: number})", .returns = "{map_id: number, flag_id: number, value: boolean}", .function = MapFlagGet, .args = Args::Table, .fields = "map_id flag_id"},

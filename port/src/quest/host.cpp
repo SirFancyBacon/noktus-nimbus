@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 
+#include "battlemenu.hpp"
 #include "btactstatus.hpp"
 #include "combat/control.hpp"
 #include "dialog/framework.hpp"
@@ -58,6 +59,8 @@
 #include "snd.hpp"
 #include "stockitem.hpp"
 #include "text/gametext.hpp"
+#include "world/hooks.hpp"
+#include "world/transition.hpp"
 
 namespace dc::quest {
 
@@ -614,6 +617,24 @@ public:
             }
         }
         return false;
+    }
+
+    Transition AskTransition(TransitionTo kind, int number) override {
+        if (mode != GAME_MODE_EDIT || EdInteriorFlag != 0) {
+            return Transition::NotInTown;
+        }
+        // Each ask replaces the one before, one for where the player is calling it off; one refused changes nothing.
+        const int map = world::TransitionMap(kind == TransitionTo::Dungeon, number);
+        if (map >= 0 && map == MapNo) {
+            world::ForgetTransition();
+            return Transition::Here;
+        }
+        const int place = map >= 0 ? world::WorldPlace(map) : -1;
+        if (place < 0 || !WorldMapOffers(place)) {
+            return Transition::NotOffered;
+        }
+        world::AskTransition(map);
+        return Transition::Asked;
     }
 
     bool PlaySound(int effect, int volume) override {

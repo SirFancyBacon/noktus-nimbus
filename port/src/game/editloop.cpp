@@ -110,6 +110,7 @@
 #include "weaponlevelup.hpp"
 #include "wind.hpp"
 #include "world/hooks.hpp"
+#include "world/transition.hpp"
 
 namespace dc::game {
 
@@ -2177,7 +2178,23 @@ int EditLoop() {
         }
     }
 
-    if (GameMode == ED_MODE_WALK && (EdPadDown(0x10, 1) != 0 || goto_menu != 0 || (SystemMesCheck() == 0 && EdCheckItemOver() != 0))) {
+    // Port: a script's transition (game.world.transition, world/transition.hpp), made as the Move menu makes its jump, while the player
+    // walks freely: nothing on the way out of the town already, and no ladder, spot or talk this frame's walk started nor the hour's
+    // program due (their programs start below, a ladder's reading the argument the jump would take); one asked as the player doesn't
+    // is dropped.
+    bool transition_made = false;
+    if (const std::optional<int> asked = world::TakeAskedTransition();
+        asked && GameMode == ED_MODE_WALK && EdInteriorFlag == 0 && key_lock == 0 && EdMoveCharaInfo.fishing == 0 && goto_dungeon == 0 &&
+        goto_cmp_event == 0 && start_event_no <= 0 && start_system_event <= 0 && change_time_event == 0) {
+        if (world::RequestMapJump(*asked, -1, world::JumpReason::Script)) {
+            app::GameLoadTraceRequest(NextMapNo);
+            EdEventInfo.integer_arguments[0] = NextMapNo;
+            RunSystemEvent(2, NowCamera, town::EventReason::MapJump);
+            transition_made = true;
+        }
+    }
+
+    if (!transition_made && GameMode == ED_MODE_WALK && (EdPadDown(0x10, 1) != 0 || goto_menu != 0 || (SystemMesCheck() == 0 && EdCheckItemOver() != 0))) {
         int menu_no = ED_MENU_BATTLE;
 
         if (goto_menu != 0) {

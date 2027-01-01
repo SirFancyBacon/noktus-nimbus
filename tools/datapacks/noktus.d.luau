@@ -157,6 +157,7 @@ declare game: {
     },
     world: {
         get: () -> ({context: "town" | "dungeon", dungeon: string?, floor: number?}?, string?, ErrorCode?),
+        transition: (target: {id: string}) -> ({id: string, context: "town" | "dungeon", queued: boolean, changed: boolean}?, string?, ErrorCode?),
         story_flag_get: (query: {id: number}) -> ({id: number, value: boolean}?, string?, ErrorCode?),
         story_flag_set: (request: {id: number, value: boolean}) -> ({id: number, previous: boolean, value: boolean, changed: boolean}?, string?, ErrorCode?),
         map_flag_get: (query: {map_id: number, flag_id: number}) -> ({map_id: number, flag_id: number, value: boolean}?, string?, ErrorCode?),

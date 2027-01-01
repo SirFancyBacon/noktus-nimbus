@@ -171,6 +171,7 @@ try again. Calls change the save as a quest's steps do, through the same code (d
 | `player.stamina_get()` | the action gauge, the active character's stamina, in a dungeon: `{stamina, max_stamina = 100}`; `"failed"` elsewhere (docs/COMBAT_FRAMEWORK.md, "Stamina") |
 | `player.stamina_set({stamina or add})` | sets the gauge (`stamina`, 0 to 100) or adds to it (`add`, less with a negative number), held to 0 to 100, in a dungeon: `{previous, stamina, max_stamina}` |
 | `world.get()` | `{context = "town" or "dungeon", dungeon, floor}` (the last two in a dungeon) |
+| `world.transition({id})` | goes to a town or a dungeon the world map offers now (its ID, as `"vanilla:matataki"`, or the bare name; the world map's fields have none, and Dark Heaven Castle, which isn't on it, is refused), asked from a town's ground as the player walks freely: made at the town's next frame, where the player still walks freely, as choosing it on the Move menu's world map makes it (the fade, `vanilla:world.map_jump` with `reason` `script`, whose before handlers may cancel it or change its map as the world map's; a dungeon's floor select). Asked again before then, the last ask goes, and one for where the player is calls off one before; a call that fails changes nothing. Where the player is asks nothing (`queued` and `changed` false); the Demon Shaft is offered once the world map opened would offer it. Fails (`"failed"`) from a dungeon or a building, and for a place the world map doesn't offer now (before it's held, one not visited): `{id, context = "town" \| "dungeon", queued, changed}`; `game.scene.left` says when it's made |
 | `enemies.list()` | the floor's live monsters: `{{enemy, slot, species, state, reaction, poise, max_poise}, ...}`, `state` `standing`, `downed` or `staggered`, `reaction` the one holding it, `poise` and `max_poise` its meter where its species has poise (docs/COMBAT_FRAMEWORK.md, "Poise") |
 | `enemies.get({enemy})` | a live monster by its handle: `{enemy, slot, species, state, reaction, poise, max_poise}`; `"not_found"` where its monster is gone |
 | `enemies.down({enemy})` | knocks the monster down with its own fall and get-up (docs/COMBAT_FRAMEWORK.md, "Enemy control"; fitted to the rules' `down_seconds` by its species' down frames, where it has them), or staggers one that can't fall, as its next tick starts: `{enemy, state, reaction, queued = true}` (`downed`, or `staggered` for one that can't fall); `"failed"` for a model with neither |
@@ -366,6 +367,9 @@ The names and shapes are Jeffie's API's (its `tools/modapi`), with these differe
   status); no `haste`. `effects.burst` has no `smoke` (MoonMod's is a smoke its bomb effect gained; the game's bomb has none of its
   own), a `heal` plays round the character being played as retail's does, it plays only under the player's control, and a pack plays
   at most 4 a tick.
+- **`world.transition`** goes only where the world map offers, from a town's ground, as its Move menu does: not from a dungeon
+  (retail leaves one by its escape, its floor select or its way back), to a field, or to a floor a pack registered; its answer has
+  no map numbers.
 - **One ID scheme:** items only by ID, never by number (`item_no`); `world.get`'s `dungeon` as its ID, its `context` `"town"`
   (Jeffie's `"georama"`), and no area or map numbers yet.
 - **The bag's items only** in `items.*` for now: weapons and attachments are refused (`invalid_argument`), where Jeffie's take

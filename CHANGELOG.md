@@ -10,6 +10,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Added
 
+- Mods: scripts send the player from a town to a town or dungeon the world map offers, as its Move menu does
+  (`game.world.transition`). docs/SCRIPTING.md.
 - Mods: scripts play the game's own effects at a point in a dungeon: a bomb's blast, healing sparkles, a blow's or a guard's hit
   marks, a bullet's hit (`game.effects.burst`). docs/SCRIPTING.md.
 - Mods: scripts deal a monster damage as a hit with no character (`game.combat.damage`), its hit or death handlers running as a blow's,

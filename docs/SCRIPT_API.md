@@ -42,6 +42,7 @@ An editor with luau-lsp checks scripts against the same declarations: tools/data
 | `player.stamina_get` | `()` | `{stamina: number, max_stamina: number}` | `any` | The action gauge, the active character's stamina, in a dungeon. |
 | `player.stamina_set` | `(request: {stamina: number?, add: number?})` | `{previous: number, stamina: number, max_stamina: number}` | `any` | Sets the action gauge (stamina, 0 to 100) or adds to it (add; less with a negative number), in a dungeon. |
 | `world.get` | `()` | `{context: "town" \| "dungeon", dungeon: string?, floor: number?}` | `play` | Where the player is: a town, or a dungeon (by its ID) and floor. |
+| `world.transition` | `(target: {id: string})` | `{id: string, context: "town" \| "dungeon", queued: boolean, changed: boolean}` | `free` | Goes to a town or a dungeon the world map offers now, from a town as its Move menu does, at the town's next frame of walking. |
 | `world.story_flag_get` | `(query: {id: number})` | `{id: number, value: boolean}` | `play` | One of the save's story flags, 0 to 8,191, as the towns' scripts read it. |
 | `world.story_flag_set` | `(request: {id: number, value: boolean})` | `{id: number, previous: boolean, value: boolean, changed: boolean}` | `free` | Sets or clears a story flag: only one whose meaning is known. |
 | `world.map_flag_get` | `(query: {map_id: number, flag_id: number})` | `{map_id: number, flag_id: number, value: boolean}` | `play` | One of a map's flags (maps 0 to 79, flags 1 to 511), as the towns' scripts read it. |

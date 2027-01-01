@@ -193,6 +193,14 @@
       "takes": "()"
     },
     {
+      "name": "world.transition",
+      "permission": "game.write",
+      "phase": "free",
+      "returns": "{id: string, context: \"town\" | \"dungeon\", queued: boolean, changed: boolean}",
+      "summary": "Goes to a town or a dungeon the world map offers now, from a town as its Move menu does, at the town's next frame of walking.",
+      "takes": "(target: {id: string})"
+    },
+    {
       "name": "world.story_flag_get",
       "permission": "game.read",
       "phase": "play",

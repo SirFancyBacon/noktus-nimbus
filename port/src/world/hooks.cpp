@@ -11,13 +11,14 @@
 #include "gamemode.hpp"
 #include "main.hpp"
 #include "platform/mod_report.hpp"
+#include "world/transition.hpp"
 
 namespace dc::world {
 
 namespace {
 
-constexpr std::array<std::string_view, 11> kReasons = {"world_map", "dungeon_gate", "event", "escape", "leave_dungeon", "game_over",
-                                                       "load", "title", "reload", "developer", "other"};
+constexpr std::array<std::string_view, 12> kReasons = {"world_map", "dungeon_gate", "event",     "escape", "leave_dungeon", "game_over",
+                                                       "load",      "title",        "reload",    "developer", "script",   "other"};
 
 hooks::Declaration MapJumpDeclared() {
     return {
@@ -32,8 +33,8 @@ hooks::Declaration MapJumpDeclared() {
         .output = {{.name = "to", .type = "map"}},
         .cancellable = true,
         .summary = "The game moving to another map (a town, a field, a dungeon, the opening, the title), as retail numbers them. Before "
-                   "handlers hear it where it's asked for, while the old area runs; only the world map may be cancelled, and only the "
-                   "world map and a dungeon gate may change the map, to a place the world map offers now. After handlers hear it once "
+                   "handlers hear it where it's asked for, while the old area runs; only the world map and a script's transition may be "
+                   "cancelled, and only those and a dungeon gate may change the map, to a place the world map offers now. After handlers hear it once "
                    "taken, the old area gone and the new one not yet loaded.",
     };
 }
@@ -123,6 +124,9 @@ JumpRules MapJumpRules(JumpReason reason) {
         case JumpReason::WorldMap:
             // A cancel leaves the player walking where the Move menu was asked (nothing faded or spent yet); at a town edge, whose
             // program has walked the player and faded out, it's retail's own stay: the town the player is in, loaded again.
+            return {.cancel = true, .change = true};
+        case JumpReason::Script:
+            // As the Move menu's: asked while the player walks, before anything has faded.
             return {.cancel = true, .change = true};
         case JumpReason::DungeonGate:
             // The gate's cancel waits for the gate's own program to be asked about (its fade isn't undone here).
@@ -235,6 +239,8 @@ void NoteMapJump(int from, int to, JumpReason reason) {
 }
 
 void MapJumpTaken(int from, int to, int event) {
+    // A script's transition asked and not taken doesn't follow the player to the next map.
+    ForgetTransition();
     std::optional<Pending> pending = std::exchange(g_pending, std::nullopt);
     if (!g_map_jump.Active() || g_running != Half::None) {
         return;

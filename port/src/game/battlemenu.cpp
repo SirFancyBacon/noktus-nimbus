@@ -7904,7 +7904,13 @@ bool WorldMapOffers(int place) {
     BtlMenuSaveDataPt = SaveData;
     BtlMenuStatusPt = SaveData->GetDngStatus();
     // Before the world map is held (only the first dungeon's question, or travel locked) and in an interior, it offers no place.
-    const bool offered = NowGetGameFlagForBtlMenu(MENU_MOVE_WORLD_MAP) == MENU_MOVE_WORLD_MAP && GetVisitInfo(place, MENU_MOVE_WORLD_MAP) > 0;
+    // Opening it marks the Demon Shaft visited once the game is cleared and field s30 visited (InitMenuMove, whose test of map 0,
+    // Norune, always holds by then), so it's offered as the world map opened now would offer it.
+    const s32 *config = static_cast<s32 *>(SaveData->GetConfigData());
+    const bool shaft_opens = place == WORLD_PLACE_DEMON_SHAFT && config[14] != 0 && SaveData->VisitMap(MenuGrobalMapNoTbl[WORLD_PLACE_FIELD_S30], 0) > 0 &&
+                             SaveData->VisitMap(0, 0) != 0;
+    const bool offered =
+        NowGetGameFlagForBtlMenu(MENU_MOVE_WORLD_MAP) == MENU_MOVE_WORLD_MAP && (GetVisitInfo(place, MENU_MOVE_WORLD_MAP) > 0 || shaft_opens);
     BtlMenuSaveDataPt = save;
     BtlMenuStatusPt = status;
     return offered;

@@ -35,7 +35,7 @@ enum class EventReason {
     TownComplete,    /**< Every request of the town met: 0x83. */
     StoryRequest,    /**< Matataki's story request: 0xB. */
     Chain,           /**< The program an event's end fades out to. */
-    MapJump,         /**< The town menu's jump on the world map: the system script's program 2, the jump already asked. */
+    MapJump,         /**< The town menu's jump on the world map, or a script's transition: the system script's program 2, the jump already asked. */
     Fishing,         /**< A fishing menu (the fishing framework's Circle and Square: 0x85, 0x86). */
     Debug,           /**< The debug menu, the second pad's Square, or --town-event. */
 };

@@ -1629,7 +1629,7 @@
         }
       ],
       "since": "1.0.0",
-      "summary": "The game moving to another map (a town, a field, a dungeon, the opening, the title), as retail numbers them. Before handlers hear it where it's asked for, while the old area runs; only the world map may be cancelled, and only the world map and a dungeon gate may change the map, to a place the world map offers now. After handlers hear it once taken, the old area gone and the new one not yet loaded."
+      "summary": "The game moving to another map (a town, a field, a dungeon, the opening, the title), as retail numbers them. Before handlers hear it where it's asked for, while the old area runs; only the world map and a script's transition may be cancelled, and only those and a dungeon gate may change the map, to a place the world map offers now. After handlers hear it once taken, the old area gone and the new one not yet loaded."
     }
   ],
   "kind": "hook_points",

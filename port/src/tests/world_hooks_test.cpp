@@ -16,6 +16,7 @@
 #include "platform/mod_report.hpp"
 #include "savedata.hpp"
 #include "world/hooks.hpp"
+#include "world/transition.hpp"
 
 namespace dc::test {
 
@@ -81,9 +82,13 @@ protected:
 
 } // namespace
 
-TEST(MapJumpHook, OnlyTheWorldMapCancelsAndOnlyItAndTheGateChange) {
+TEST(MapJumpHook, OnlyTheWorldMapAndScriptsCancelAndOnlyTheyAndTheGateChange) {
     EXPECT_TRUE(world::MapJumpRules(JumpReason::WorldMap).cancel);
     EXPECT_TRUE(world::MapJumpRules(JumpReason::WorldMap).change);
+    EXPECT_TRUE(world::MapJumpRules(JumpReason::Script).cancel) << "a script's transition, as the Move menu's";
+    EXPECT_TRUE(world::MapJumpRules(JumpReason::Script).change);
+    EXPECT_EQ(world::JumpReasonName(JumpReason::Script), "script");
+    EXPECT_EQ(world::JumpReasonName(JumpReason::Other), "other");
     EXPECT_FALSE(world::MapJumpRules(JumpReason::DungeonGate).cancel);
     EXPECT_TRUE(world::MapJumpRules(JumpReason::DungeonGate).change);
     for (const JumpReason reason : {JumpReason::Event, JumpReason::Escape, JumpReason::LeaveDungeon, JumpReason::GameOver, JumpReason::Load, JumpReason::Title,
@@ -472,6 +477,25 @@ TEST_F(MapJumpTest, LoadsAndTheReloadAreToldAsTaken) {
     EXPECT_EQ(NextMapNo, 2);
     GameFollowMapJump();
     EXPECT_EQ(heard, (std::vector<std::string>{"after reload 2->2 event -1"}));
+}
+
+// A script's transition goes to the world map's own map for a place: the towns' numbers, the dungeons' from 200, the Demon Shaft's its
+// field; Dark Heaven Castle isn't on it.
+TEST(MapJumpHook, ATransitionGoesToTheWorldMapsMapForAPlace) {
+    EXPECT_EQ(world::TransitionMap(false, 0), 0);
+    EXPECT_EQ(world::TransitionMap(false, 4), 4);
+    EXPECT_EQ(world::TransitionMap(false, 5), -1) << "Dark Heaven Castle";
+    EXPECT_EQ(world::TransitionMap(true, 0), 200);
+    EXPECT_EQ(world::TransitionMap(true, 5), 205);
+    EXPECT_EQ(world::TransitionMap(true, 6), 60);
+    EXPECT_EQ(world::TransitionMap(true, 7), -1);
+    EXPECT_EQ(world::TransitionMap(false, -1), -1);
+    for (int town = 0; town < 5; town++) {
+        EXPECT_GE(world::WorldPlace(world::TransitionMap(false, town)), 0) << town;
+    }
+    for (int dungeon = 0; dungeon < 7; dungeon++) {
+        EXPECT_GE(world::WorldPlace(world::TransitionMap(true, dungeon)), 0) << dungeon;
+    }
 }
 
 } // namespace dc::test

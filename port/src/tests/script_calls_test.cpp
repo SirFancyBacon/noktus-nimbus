@@ -976,6 +976,40 @@ TEST_F(ScriptCalls, ABurstPlaysAtAPointFourAPackATick) {
     EXPECT_EQ(printed[0], "nil\tgame.effects.burst: no dungeon floor is under the player's control\tfailed");
 }
 
+// A transition names a town or a dungeon by ID (or the game's bare name), asked while the player walks freely; where the player is asks
+// nothing, and a place the world map doesn't offer, or a call from outside a town's ground, fails.
+TEST_F(ScriptCalls, ATransitionGoesToATownOrDungeonTheWorldMapOffers) {
+    Run(R"(
+        local t = assert(game.world.transition({id = "vanilla:queens"}))
+        print(t.id, t.context, t.queued, t.changed)
+        print(game.world.transition({id = "wise_owl_forest"}).context)
+        print(game.world.transition({id = "vanilla:brownboo"}))
+        print(game.world.transition({id = 3}))
+    )");
+    ASSERT_EQ(printed.size(), 4u);
+    EXPECT_EQ(printed[0], "vanilla:queens\ttown\ttrue\ttrue");
+    EXPECT_EQ(printed[1], "dungeon");
+    EXPECT_EQ(printed[2], "nil\tgame.world.transition: vanilla:brownboo is no town or dungeon\tinvalid_argument");
+    EXPECT_TRUE(printed[3].ends_with("invalid_argument")) << printed[3];
+    EXPECT_EQ(game.transitions, (std::vector<std::pair<quest::TransitionTo, int>>{{quest::TransitionTo::Town, 2}, {quest::TransitionTo::Dungeon, 1}}));
+
+    game.transition_answer = quest::Transition::Here;
+    Run(R"(local t = game.world.transition({id = "vanilla:norune"}) print(t.queued, t.changed))");
+    EXPECT_EQ(printed, (std::vector<std::string>{"false\tfalse"}));
+    game.transition_answer = quest::Transition::NotOffered;
+    Run(R"(print(game.world.transition({id = "vanilla:demon_shaft"})))");
+    EXPECT_EQ(printed, (std::vector<std::string>{"nil\tgame.world.transition: the world map doesn't offer vanilla:demon_shaft now\tfailed"}));
+    game.transition_answer = quest::Transition::NotInTown;
+    Run(R"(print(game.world.transition({id = "vanilla:norune"})))");
+    ASSERT_EQ(printed.size(), 1u);
+    EXPECT_TRUE(printed[0].ends_with("failed")) << printed[0];
+
+    game.free_play = false;
+    Run(R"(print(game.world.transition({id = "vanilla:norune"})))");
+    ASSERT_EQ(printed.size(), 1u);
+    EXPECT_TRUE(printed[0].ends_with("phase_violation")) << printed[0];
+}
+
 TEST_F(ScriptCalls, AGameSoundIsPlayedByItsTableNumber) {
     game.free_play = false;
     game.silent = {3};

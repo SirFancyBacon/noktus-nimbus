@@ -177,6 +177,17 @@ struct MonsterStatusResult {
     int     frames = 0;   /**< Its timer now. */
 };
 
+/** What a script's transition (game.world.transition) goes to: a town or a dungeon, by number (world/ids.hpp). */
+enum class TransitionTo : std::uint8_t { Town, Dungeon };
+
+/** What asking for a transition did. */
+enum class Transition : std::uint8_t {
+    Asked,      /**< Queued: made at the town's next frame of walking, as the Move menu makes a jump. */
+    Here,       /**< The place the player is in: nothing asked. */
+    NotOffered, /**< A place the world map doesn't offer now (not held yet, not visited, not one of its places). */
+    NotInTown,  /**< Not asked from a town's ground (a dungeon, an interior). */
+};
+
 /** One of the game's own effects a script plays at a point (game.effects.burst). */
 enum class Burst : std::uint8_t { Explosion, Heal, Sparks, Guard, Impact };
 
@@ -434,6 +445,17 @@ public:
         (void)z;
         (void)scale;
         return false;
+    }
+
+    /**
+     * Asks for a jump to a town or a dungeon the world map offers now, from a town's ground while the player walks freely (the caller's
+     * phase): made at the town's next frame of walking as the Move menu makes one (vanilla:world.map_jump's reason script), dropped
+     * where the player no longer walks freely then.
+     */
+    virtual Transition AskTransition(TransitionTo kind, int number) {
+        (void)kind;
+        (void)number;
+        return Transition::NotInTown;
     }
 
     /**

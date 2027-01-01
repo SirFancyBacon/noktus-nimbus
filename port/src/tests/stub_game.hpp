@@ -125,6 +125,16 @@ public:
         return true;
     }
 
+    std::vector<std::pair<quest::TransitionTo, int>> transitions;                 // AskTransition's asked, in order
+    quest::Transition                                transition_answer = quest::Transition::Asked;
+
+    quest::Transition AskTransition(quest::TransitionTo kind, int number) override {
+        if (transition_answer == quest::Transition::Asked) {
+            transitions.emplace_back(kind, number);
+        }
+        return transition_answer;
+    }
+
     bool PlaySound(int effect, int volume) override {
         if (silent.contains(effect)) {
             return false;
