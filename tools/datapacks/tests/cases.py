@@ -249,6 +249,7 @@ CASES = [
     ("dungeon_loot_patch-floor-key", "dungeon_loot_patch", f"{EX}/gameplay/dungeon/loot.patch.json", "loot.patch.json", setin(["dungeons", 2, "back_floor_chests", "255"], ["vanilla:carrot"]), "does not match"),
     ("modpack-both", "modpack", "port:datapacks/qol/modpack.json", "modpack.json", setin(["dependencies"], [{"id": "lures", "optional": True, "incompatible": True}]), "should not be valid under"),
     ("modpack-id", "modpack", "port:datapacks/qol/modpack.json", "modpack.json", setin(["id"], "Quality Of Life"), "does not match"),
+    ("modpack-reserved", "modpack", "port:datapacks/qol/modpack.json", "modpack.json", setin(["id"], "vanilla"), "should not be valid under"),
     ("mod_report-kind", "mod_report", f"{EX}/save/mod_report.json", "mod_report.json", setin(["entries", 0, "kind"], "warning"), "is not one of"),
     ("dungeon_loot_patch-edit", "dungeon_loot_patch", f"{EX}/gameplay/dungeon/loot.patch.json", "loot.patch.json", setin(["dungeons", 2, "back_floor_chests", "lower"], {"append": ["vanilla:carrot"]}), "'append' is not a field here"),
     ("dungeon_loot_patch-dungeon", "dungeon_loot_patch", f"{EX}/gameplay/dungeon/loot.patch.json", "loot.patch.json", setin(["dungeons", 1, "dungeon"], "vanilla:shipwrek"), "is not valid here"),

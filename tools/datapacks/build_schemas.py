@@ -1996,7 +1996,7 @@ add(document("modpack", "Noktus datapack manifest",
         "properties": {
             "schema_version": {"description": "2; 1 still reads (without the fields from id on).", "enum": [1, 2]},
             "kind": {"const": "datapack"},
-            "id": {**PACK_ID, "description": "The pack's ID: lower-case letters, digits and underscores; its folder's name when left out. Its items' IDs are best in the same namespace."},
+            "id": {**PACK_ID, "not": {"enum": ["vanilla", "game"]}, "description": "The pack's ID: lower-case letters, digits and underscores; its folder's name when left out. Its items' IDs are best in the same namespace. Not vanilla or game, the game's own namespaces: a pack of either isn't loaded (noktus::packs::ReservedPackId)."},
             "name": {"type": "string", "minLength": 1, "description": "Shown on the launcher's Mods page; the folder's name when left out."},
             "description": {"type": "string"},
             "version": VERSION,

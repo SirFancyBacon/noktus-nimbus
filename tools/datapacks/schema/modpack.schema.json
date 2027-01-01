@@ -16,10 +16,16 @@
       "const": "datapack"
     },
     "id": {
-      "description": "The pack's ID: lower-case letters, digits and underscores; its folder's name when left out. Its items' IDs are best in the same namespace.",
+      "description": "The pack's ID: lower-case letters, digits and underscores; its folder's name when left out. Its items' IDs are best in the same namespace. Not vanilla or game, the game's own namespaces: a pack of either isn't loaded (noktus::packs::ReservedPackId).",
       "type": "string",
       "pattern": "^[a-z0-9_]+$",
-      "patternErrorMessage": "Should be the pack's ID: lower-case letters, digits and underscores; its folder's name when left out. Its items' IDs are best in the same namespace."
+      "not": {
+        "enum": [
+          "vanilla",
+          "game"
+        ]
+      },
+      "patternErrorMessage": "Should be the pack's ID: lower-case letters, digits and underscores; its folder's name when left out. Its items' IDs are best in the same namespace. Not vanilla or game, the game's own namespaces: a pack of either isn't loaded (noktus::packs::ReservedPackId)."
     },
     "name": {
       "type": "string",

@@ -164,6 +164,21 @@ TEST(PackManifest, APackWhoseDependenciesFailIsntLoaded) {
     EXPECT_TRUE(CheckPacks({lures, fixed}).refused.empty());
 }
 
+// The game's own namespaces, vanilla and game, are no pack's: one taking either, by its id or its folder's name, isn't loaded, and
+// nor is a pack that needs it.
+TEST(PackManifest, APackOfTheGamesOwnIdIsntLoaded) {
+    const Manifest             named = Read("my_items", R"({"schema_version": 2, "kind": "datapack", "id": "vanilla"})");
+    const Manifest             folder = Read("game", R"({"schema_version": 2, "kind": "datapack", "name": "Game Tweaks"})");
+    const Manifest             needs = Read("extra", R"({"schema_version": 2, "kind": "datapack", "id": "extra", "dependencies": [{"id": "vanilla"}]})");
+    const Manifest             fine = Read("vanilla_plus", R"({"schema_version": 2, "kind": "datapack", "id": "vanilla_plus"})");
+    const noktus::packs::Check check = CheckPacks({named, folder, needs, fine});
+    EXPECT_EQ(check.refused, (std::set<std::string>{"my_items", "game", "extra"}));
+    EXPECT_TRUE(Has(Messages(check, "my_items"), "not loaded: its ID vanilla is the game's own"));
+    EXPECT_TRUE(Has(Messages(check, "game"), "not loaded: its ID game is the game's own"));
+    EXPECT_TRUE(Has(Messages(check, "extra"), "not loaded: it needs vanilla, which isn't loaded"));
+    EXPECT_TRUE(Messages(check, "vanilla_plus").empty());
+}
+
 // Of two packs that can't run together, the earlier in the load order isn't loaded, the later winning; one that can't
 // run with a pack that isn't loaded itself loads.
 TEST(PackManifest, OfTwoIncompatiblePacksTheLaterLoads) {

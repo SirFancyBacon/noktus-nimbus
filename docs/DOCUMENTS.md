@@ -35,7 +35,8 @@ copies one into the folder. Its `modpack.json` says who it is and what it needs:
 ```
 
 - **`id`**: lower-case letters, digits and underscores; the folder's name when left out. Its items' IDs are best in the
-  same namespace (`bakery:rye_loaf`).
+  same namespace (`bakery:rye_loaf`). Not `vanilla` or `game`, the namespaces of the game's own things: a pack of either ID isn't
+  loaded, and the launcher and the log say so.
 - **`api`**: the mod API the pack was made for. This version serves 1 (`noktus::packs::kModApi`,
   `include/noktus/pack_manifest.hpp`); a pack made for a later one is said to be, and loads all the same.
 - **`compat`**: `"moonfactory"` for a pack whose scripts were written for MoonFactory, whose events of three names mean

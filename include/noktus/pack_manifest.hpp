@@ -149,6 +149,12 @@ inline bool ValidPackId(std::string_view id) {
     return !id.empty() && std::ranges::all_of(id, [](char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_'; });
 }
 
+/**
+ * Whether an ID is the game's own namespace, which no pack may take: `vanilla` (the game's items, species, dungeons...) and `game` (its
+ * screens' scenes). A pack of either ID isn't loaded (CheckPacks).
+ */
+inline bool ReservedPackId(std::string_view id) { return id == "vanilla" || id == "game"; }
+
 namespace detail {
 
 // The next part of a version, up to a dot, taken from text.
@@ -587,7 +593,7 @@ struct Check {
 
 /**
  * Checks the packs switched on, in datapacks.json's order (a later pack wins over an earlier one), against each other.
- * A pack is refused when a dependency isn't on (or is refused itself), is outside the version range it asks, or is one
+ * A pack is refused when its ID is the game's own (ReservedPackId), when a dependency isn't on (or is refused itself), is outside the version range it asks, or is one
  * it can't run with. Said, the pack still loading: a dependency or a load_after pack that comes after it, an optional
  * one outside its range, a manifest problem, a later mod API, a game version outside its range (game_version empty:
  * not checked), and two packs with one ID.
@@ -601,6 +607,12 @@ inline Check CheckPacks(const std::vector<Manifest> &on, std::string_view game_v
         check.refused.insert(pack.folder);
         check.findings.push_back({.folder = pack.folder, .message = "not loaded: " + std::move(why), .refused = true});
     };
+    // A pack taking the game's own namespace would pass its things off as the game's.
+    for (const Manifest &pack : on) {
+        if (ReservedPackId(pack.id)) {
+            refuse(pack, std::format("its ID {} is the game's own; give modpack.json an id of the pack's own", pack.id));
+        }
+    }
     // Packs whose required dependencies fail, and then those needing them, until no more; then, of two packs that can't run
     // together, both still loading, the earlier in the load order (the later wins, as it does everywhere); and again, as
     // that may leave a pack without one it needs. Packs are only ever added to the refused, so it ends.
