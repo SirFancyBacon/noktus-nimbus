@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/SirFancyBacon/noktus-nimbus/main/tools/datapacks/schema/legs.schema.json",
   "title": "Noktus legs",
-  "description": "gameplay/visuals/legs.json: the legs a monster's model stands on, by its frames, for foot IK (Physics: Enhanced), where the rig's names don't say (Dran's three-bone hind legs), or none to keep its pose (world::legs::Load). Every pack's is read, the lowest priority's first, a species named again replacing it. docs/MODEL_FRAMEWORK.md, \"Feet on the ground\".",
+  "description": "gameplay/visuals/legs.json: the legs a monster's model stands on, by its frames, for foot IK (Physics: Enhanced), where the rig's names don't say (Dran's three-bone hind legs), or none to keep its pose (world::legs::Load). Every pack's is read, the lowest priority's first, a species a later pack gives otherwise replacing it, said as a conflict. docs/MODEL_FRAMEWORK.md, \"Feet on the ground\".",
   "type": "object",
   "properties": {
     "schema_version": {

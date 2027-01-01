@@ -180,8 +180,9 @@ carry them:
 ```
 
 - **Species** by their IDs (docs/ENEMIES.md). Every pack's document is read, the lowest priority's first; a species named again replaces
-  it. Each list a species gives replaces what its script sets for it, its AI's calls too, for the monster's life, and one left out keeps
-  the script's. The document's spheres go where the script's calls would have put them, each in the monster's first free slot (an earlier
+  it, said as a conflict where another pack gave it otherwise (docs/DOCUMENTS.md, "What is reported"). Each list a species gives
+  replaces what its script sets for it, its AI's calls too, for the monster's life, and one left out keeps the script's. The
+  document's spheres go where the script's calls would have put them, each in the monster's first free slot (an earlier
   monster's guard windows stay in its slots, as they do for a script). A list with entries none of which places on the model (each
   point or action missing) keeps the script's instead, and the log says so: a typo can't leave a monster that can't be hit. Points and
   actions are looked for on the model as it's loaded, before its script starts it.

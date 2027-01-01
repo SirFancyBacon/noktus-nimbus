@@ -11,11 +11,14 @@
 #include <string_view>
 #include <vector>
 
+#include "combat/monsters.hpp"
 #include "dcdata.hpp"
+#include "enemies/species.hpp"
 #include "platform/datapacks.hpp"
 #include "platform/mod_report.hpp"
 #include "platform/native_config.hpp"
 #include "tests/platform_fixture.hpp"
+#include "world/legs.hpp"
 
 namespace dc::test {
 
@@ -546,9 +549,81 @@ TEST_F(Datapacks, UnreadFieldsAreReportedWithThePacksFile) {
     EXPECT_TRUE(native_config::Current().empty());
 }
 
-// A file two packs hold, which the game reads from the later alone, is a conflict in the mod report; patches and strings,
-// which it reads from every pack, aren't. A pack not loaded for a dependency is reported as refused, and the report's order
-// is the packs switched on and found.
+// Monsters' spheres and legs are read from every pack, species by species: a species two packs give otherwise is a conflict, the
+// later pack's kept, and a species one pack alone names is none.
+TEST_F(Datapacks, ASpeciesTwoPacksSpheresOrLegsNameIsAConflict) {
+    // The readers are put back to no packs' whatever happens here, for the tests after.
+    struct Reload {
+        ~Reload() {
+            datapacks::Clear();
+            mod_report::Clear();
+            combat::monsters::LoadMonsters();
+            world::legs::Load();
+        }
+    } reload;
+    const std::string first = enemies::SpeciesId(0);
+    const std::string second = enemies::SpeciesId(1);
+    const std::string own = enemies::SpeciesId(2);
+    ASSERT_FALSE(first.empty() || second.empty() || own.empty());
+    // Each species' spheres of a radius, or its legs as none or as two.
+    const auto monsters = [](const std::vector<std::pair<std::string, int>> &species) {
+        nlohmann::json document = {{"schema_version", 2}, {"kind", "combat_monsters"}, {"monsters", nlohmann::json::object()}};
+        for (const auto &[id, radius] : species) {
+            document["monsters"][id] = {{"body", {{{"point", "bcol0"}, {"radius", radius}}}}};
+        }
+        return document.dump();
+    };
+    const auto legs = [](const std::vector<std::pair<std::string, bool>> &species) {
+        nlohmann::json document = {{"schema_version", 2}, {"kind", "legs"}, {"monsters", nlohmann::json::object()}};
+        for (const auto &[id, two] : species) {
+            document["monsters"][id] = two ? nlohmann::json::parse(R"([{"hip": "l_leg1", "knee": "l_leg2", "ankle": "l_leg3"},
+                                                                          {"hip": "r_leg1", "knee": "r_leg2", "ankle": "r_leg3"}])")
+                                           : nlohmann::json::array();
+        }
+        return document.dump();
+    };
+    Write("early", "gameplay/combat/monsters.json", monsters({{first, 5}, {own, 5}}));
+    Write("late", "gameplay/combat/monsters.json", monsters({{first, 6}, {second, 5}}));
+    Write("early", "gameplay/visuals/legs.json", legs({{first, false}, {own, true}}));
+    Write("late", "gameplay/visuals/legs.json", legs({{first, true}, {second, false}}));
+    mod_report::Clear();
+    Config(R"({"schema_version":1,"load_order":["early","late"]})");
+    const auto conflicts = [] {
+        std::vector<mod_report::Entry> found;
+        for (const mod_report::Entry &entry : mod_report::Entries()) {
+            if (entry.kind == mod_report::Kind::Conflict) {
+                found.push_back(entry);
+            }
+        }
+        return found;
+    };
+    EXPECT_TRUE(conflicts().empty()) << "the files themselves are no conflict";
+    for (const auto &[load, part] : {std::pair{+[] { combat::monsters::LoadMonsters(); }, first + " spheres"},
+                                     std::pair{+[] { world::legs::Load(); }, first + " legs"}}) {
+        mod_report::Clear();
+        load();
+        const std::vector<mod_report::Entry> found = conflicts();
+        ASSERT_EQ(found.size(), 1u);
+        EXPECT_EQ(found[0].part, part);
+        ASSERT_EQ(found[0].values.size(), 2u);
+        EXPECT_TRUE(found[0].values[0].source.contains("early")) << found[0].values[0].source;
+        EXPECT_TRUE(found[0].values[1].source.contains("late")) << found[0].values[1].source;
+    }
+    // Both packs' species are read, the later pack's kept where both give one.
+    const combat::monsters::Species *kept = combat::monsters::Find(0);
+    ASSERT_TRUE(kept != nullptr && kept->body && !kept->body->empty());
+    EXPECT_EQ(kept->body->front().radius, 6.0f);
+    EXPECT_NE(combat::monsters::Find(1), nullptr);
+    EXPECT_NE(combat::monsters::Find(2), nullptr) << "the earlier pack's own species";
+    ASSERT_NE(world::legs::ForMonster(0), nullptr);
+    EXPECT_EQ(world::legs::ForMonster(0)->size(), 2u);
+    ASSERT_NE(world::legs::ForMonster(2), nullptr);
+    EXPECT_EQ(world::legs::ForMonster(2)->size(), 2u) << "the earlier pack's own species";
+}
+
+// A file two packs hold, which the game reads from the later alone, is a conflict in the mod report; patches, strings and the
+// documents read by species or field from every pack aren't, nor a pack's scripts, which it reads from that pack alone. A pack
+// not loaded for a dependency is reported as refused, and the report's order is the packs switched on and found.
 TEST_F(Datapacks, TheModReportHoldsSharedFilesAndRefusedPacks) {
     Write("first", "icons/blade.png", "a");
     Write("first", "gameplay/items/items.patch.json", "{}");
@@ -556,6 +631,12 @@ TEST_F(Datapacks, TheModReportHoldsSharedFilesAndRefusedPacks) {
     Write("second", "icons/blade.png", "b");
     Write("second", "gameplay/items/items.patch.json", "{}");
     Write("second", "lang/en_US.json", "{}");
+    for (const char *pack : {"first", "second"}) {
+        Write(pack, "scripts/main.luau", "-- each pack's own");
+        Write(pack, "gameplay/combat/rules.json", "{}");
+        Write(pack, "gameplay/combat/monsters.json", "{}");
+        Write(pack, "gameplay/visuals/legs.json", "{}");
+    }
     Write("needy", "modpack.json", R"({"schema_version": 2, "kind": "datapack", "dependencies": [{"id": "stoves"}]})");
     Write("needy", "icons/blade.png", "c");
     // A pack's own files at its root, and notes, which the game never reads.

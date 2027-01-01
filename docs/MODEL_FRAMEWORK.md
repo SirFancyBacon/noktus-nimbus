@@ -928,8 +928,9 @@ the two bones turn at and the end set on the ground), its `foot` (kept facing as
 left out), a `toe` keyed beside the foot rather than under it, and up to three frames `carried` with the shin between the knee and the
 ankle, a leg of more bones held in its shape; a frame named twice in a leg is refused. Two legs, or four (the hind pair first, then the
 front, each left then right), or none, an empty list, to keep a species' pose. Every pack's is read, the lowest priority's first, a species
-named again replacing it; a document's leg named by a frame its model hasn't leaves the model as posed, and the log says which frame. The
-game's own names Dran's: its hind legs' hips, knees and feet (`l_leg1`, `l_leg2`, `l_leg4`), each hock (`l_leg3`) carried, and its forelegs
+named again replacing it (a conflict where another pack gave it otherwise, docs/DOCUMENTS.md, "What is reported"); a document's
+leg named by a frame its model hasn't leaves the model as posed, and the log says which frame. The game's own names Dran's: its
+hind legs' hips, knees and feet (`l_leg1`, `l_leg2`, `l_leg4`), each hock (`l_leg3`) carried, and its forelegs
 (`l_arm1` to `l_arm3`).
 
 ```json

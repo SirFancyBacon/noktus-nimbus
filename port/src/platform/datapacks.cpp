@@ -72,12 +72,14 @@ void Diagnostic(const std::filesystem::path &path, std::string_view message, mod
 }
 
 // Whether two packs holding a file is no conflict: one the game reads from every pack that has it, each adding to the last
-// (patches, strings, tags and music: their own reports say what one pack changes of another's), rather than from the
-// highest-priority one alone; or one it never reads, a pack's own files at its root (its manifest, a README, a licence, a preview)
-// and notes anywhere.
+// (patches, strings, tags, music, the combat rules, monsters' spheres and legs: their own reports say what one pack changes of
+// another's), rather than from the highest-priority one alone; one each pack's own code reads from that pack alone (its
+// scripts); or one it never reads, a pack's own files at its root (its manifest, a README, a licence, a preview) and notes anywhere.
 bool NoConflict(std::string_view folded) {
     return folded.ends_with(".patch.json") || folded.starts_with("lang/") || folded.starts_with("gameplay/tags/") ||
-           folded == "gameplay/audio/music.json" || !folded.contains('/') || folded.ends_with(".md") || folded.ends_with(".txt");
+           folded == "gameplay/audio/music.json" || folded == "gameplay/combat/rules.json" || folded == "gameplay/combat/monsters.json" ||
+           folded == "gameplay/visuals/legs.json" || folded.starts_with("scripts/") || !folded.contains('/') || folded.ends_with(".md") ||
+           folded.ends_with(".txt");
 }
 
 // A pack the player switched on, where it was found.

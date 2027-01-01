@@ -224,10 +224,16 @@ std::map<int, Species> Parse(const Json &document) {
 
 void LoadMonsters() {
     g_species.clear();
-    native_config::ReadEach(kPath, kKind, [](const Json &document) {
+    // A species a later pack names again replaces the earlier pack's: a conflict, said (docs/DOCUMENTS.md, "What is reported").
+    native_config::Changes changes;
+    native_config::ReadEach(kPath, kKind, [&changes](const Json &document) {
         for (auto &[entry, species] : Parse(document)) {
             g_species[entry] = std::move(species);
         }
+        for (const auto &[id, entry] : document.at("monsters").items()) {
+            changes.Set(std::format("{} spheres", id), entry); // the ID as the species has it: Parse found it
+        }
+        changes.Commit();
     });
 }
 

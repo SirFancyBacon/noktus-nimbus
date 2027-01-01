@@ -924,7 +924,7 @@ MONSTER_DEFS = {
 }
 add(gameplay(
     "combat_monsters", "Noktus monsters' combat spheres",
-    "gameplay/combat/monsters.json: the spheres species hit with, are hit on, block with and keep the player out with, in place of their scripts' (combat::monsters::LoadMonsters). Every pack's is read, the lowest priority's first, a species named again replacing it. darkcloud --export-monster-combat FILE writes the game's own from the disc's scripts.",
+    "gameplay/combat/monsters.json: the spheres species hit with, are hit on, block with and keep the player out with, in place of their scripts' (combat::monsters::LoadMonsters). Every pack's is read, the lowest priority's first, a species a later pack gives otherwise replacing it, said as a conflict. darkcloud --export-monster-combat FILE writes the game's own from the disc's scripts.",
     {"monsters": {"description": "Species by their IDs.", "type": "object", "propertyNames": {"$ref": "#/$defs/species_id"},
                   "additionalProperties": {"$ref": "#/$defs/monster_spheres"}}},
     ["monsters"], defs=MONSTER_DEFS,
@@ -1672,7 +1672,7 @@ add(gameplay(
 LEG_FRAME = {"type": "string", "minLength": 1}
 add(gameplay(
     "legs", "Noktus legs",
-    "gameplay/visuals/legs.json: the legs a monster's model stands on, by its frames, for foot IK (Physics: Enhanced), where the rig's names don't say (Dran's three-bone hind legs), or none to keep its pose (world::legs::Load). Every pack's is read, the lowest priority's first, a species named again replacing it. docs/MODEL_FRAMEWORK.md, \"Feet on the ground\".",
+    "gameplay/visuals/legs.json: the legs a monster's model stands on, by its frames, for foot IK (Physics: Enhanced), where the rig's names don't say (Dran's three-bone hind legs), or none to keep its pose (world::legs::Load). Every pack's is read, the lowest priority's first, a species a later pack gives otherwise replacing it, said as a conflict. docs/MODEL_FRAMEWORK.md, \"Feet on the ground\".",
     {"monsters": {"description": "Species by their IDs, each its legs: two, or four (the hind pair first, then the front, each left then right), or none (an empty list) to keep its pose.",
                   "type": "object", "propertyNames": {"$ref": "#/$defs/species_id"},
                   "additionalProperties": {"type": "array", "maxItems": 4, "not": {"anyOf": [{"minItems": 1, "maxItems": 1}, {"minItems": 3, "maxItems": 3}]},

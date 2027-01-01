@@ -107,10 +107,16 @@ std::map<int, std::vector<LegNames>> Parse(const Json &document) {
 
 void Load() {
     g_monsters.clear();
-    native_config::ReadEach(kPath, kKind, [](const Json &document) {
+    // A species a later pack names again replaces the earlier pack's: a conflict, said (docs/DOCUMENTS.md, "What is reported").
+    native_config::Changes changes;
+    native_config::ReadEach(kPath, kKind, [&changes](const Json &document) {
         for (auto &[entry, legs] : Parse(document)) {
             g_monsters[entry] = std::move(legs);
         }
+        for (const auto &[id, legs] : document.at("monsters").items()) {
+            changes.Set(std::format("{} legs", id), legs); // the ID as the species has it: Parse found it
+        }
+        changes.Commit();
     });
 }
 

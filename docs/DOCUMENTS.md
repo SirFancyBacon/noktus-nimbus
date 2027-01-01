@@ -253,11 +253,13 @@ the data's path).
   misspelt or renamed field is said rather than ignored without a word.
 - **An ID no loaded pack defines** is said and left out of its list, the rest kept.
 - **A conflict**, two packs setting one thing, is said; the later pack wins as always. That is a file two packs hold,
-  which the game reads from the later alone (not a patch, a `lang/` file, a tag or `music.json`, read from every pack, nor a file the game
-  never reads: one at a pack's root, as its manifest, README or licence, or a `.md` or `.txt` note); a field of an item
-  table two packs' patches set otherwise; a list, or a dungeon's chance, one pack's patch replaces after another pack's
-  changed it (adding to or taking from it builds on it instead); a build-up link another pack set; a sequence two packs'
-  `music.json` give recordings for (docs/SOUNDTRACK.md, "From packs"); and a region of a
+  which the game reads from the later alone (not a patch, a `lang/` file, a tag, `music.json`, the combat rules, the monsters'
+  spheres or the legs document, read from every pack, nor a pack's scripts, read from that pack alone, nor a file the game never
+  reads: one at a pack's root, as its manifest, README or licence, or a `.md` or `.txt` note); a field of an item table two
+  packs' patches set otherwise; a combat rule two packs set otherwise (docs/COMBAT_FRAMEWORK.md, "Poise"); a list, or a dungeon's
+  chance, one pack's patch replaces after another pack's changed it (adding to or taking from it builds on it instead); a build-up
+  link another pack set; a sequence two packs' `music.json` give recordings for (docs/SOUNDTRACK.md, "From packs"); a species two
+  packs' monsters' spheres or legs give otherwise (docs/COMBAT_ACTIONS.md, "Monsters"; docs/MODEL_FRAMEWORK.md, "Feet on the ground"); and a region of a
   picture two packs' documents stand models in for (docs/MODEL_FRAMEWORK.md, "Stand-ins"), where the later pack's keeps it. A
   pack changing the game's own data, or its own (one of its custom weapons' links, say), isn't a conflict.
 
@@ -314,6 +316,6 @@ A patch names only what it changes; everything it doesn't name stays as the docu
 The combat rules (`combat_rules`, docs/COMBAT_FRAMEWORK.md, "Poise") are each pack's fields over the defaults, as a patch's are. The
 other kinds have no patch: a pack replaces their document whole (fishing's tables, Georama's, the dungeon rules
 and keys, QoL, the characters' combat actions, the wind, the grass, the vegetation), or names what it changes by an ID the way
-combat's monsters and the legs document do (each pack's species replacing an earlier's), or adds documents of its own, one a file
-(custom items, weapons and attachments, custom species, fish species, quests, hook rules, script attachments, UI scenes and
-themes).
+combat's monsters and the legs document do (each pack's species replacing an earlier's, a conflict where it differs), or adds
+documents of its own, one a file (custom items, weapons and attachments, custom species, fish species, quests, hook rules, script
+attachments, UI scenes and themes).

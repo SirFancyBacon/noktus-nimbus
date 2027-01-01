@@ -266,6 +266,9 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Fixed
 
+- Mods: the mod report no longer says one pack's scripts, combat rules, monsters' spheres or legs are used instead of another's:
+  the game reads every pack's (each pack's scripts from that pack); a monster species two packs' spheres or legs give otherwise is
+  reported as a conflict.
 - Mods: a picture compressed by `noktus-convert compress-pack` that was opaque no longer comes out a level short of whole in many of
   its texels, which made a texture drawn from it see-through and cast no shadow.
 - Mods: when a weapon wears out and the starting weapon takes its place, `game.weapon.broken` is now heard before
