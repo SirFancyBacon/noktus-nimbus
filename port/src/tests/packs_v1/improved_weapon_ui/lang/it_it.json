@@ -1,0 +1,12 @@
+{
+    "pack.improved_weapon_ui.setting.enabled": "Tavola dell'arma",
+    "pack.improved_weapon_ui.setting.enabled.help": "\"Tavola dell'arma\"\nPersonalizza mostra\ninsieme valori, elementi\ne mostri dell'arma.",
+    "ui.improved_weapon_ui.weapon_board.elements": "ELEMENTI",
+    "ui.improved_weapon_ui.weapon_board.monsters": "CONTRO MOSTRI",
+    "ui.improved_weapon_ui.weapon_board.whp": "PDA",
+    "ui.improved_weapon_ui.weapon_board.abs": "Ass.",
+    "ui.improved_weapon_ui.weapon_board.at": "At",
+    "ui.improved_weapon_ui.weapon_board.ed": "Res",
+    "ui.improved_weapon_ui.weapon_board.sp": "Ag",
+    "ui.improved_weapon_ui.weapon_board.mp": "Fm"
+}

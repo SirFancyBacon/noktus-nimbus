@@ -1,0 +1,8 @@
+{
+  "schema_version": 2,
+  "kind": "hook_rule",
+  "id": "chronicle:thirsty_forest",
+  "hook": "vanilla:dungeon.floor_limit",
+  "if": { "dungeon": "vanilla:wise_owl_forest", "floor": [5, 6, 7, 8], "source": "rolled", "limit": "none" },
+  "set": { "limit": "thirst" }
+}

@@ -16,5 +16,25 @@
   ],
   "load_after": [
     "legacy"
-  ]
+  ],
+  "compat": "moonfactory",
+  "settings": [
+    {
+      "id": "lamp_price",
+      "type": "number",
+      "default": 60,
+      "least": 10,
+      "most": 100,
+      "step": 10,
+      "sets": [
+        {
+          "document": "gameplay/items/custom/forms.lamp.json",
+          "field": "/buy_price"
+        }
+      ]
+    }
+  ],
+  "holds": {
+    "packs.qol.party_pool": false
+  }
 }

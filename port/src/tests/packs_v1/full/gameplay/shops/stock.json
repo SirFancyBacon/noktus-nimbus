@@ -1,0 +1,349 @@
+{
+  "kind": "shop_stock",
+  "schema_version": 2,
+  "shops": [
+    {
+      "items": [
+        "vanilla:bread",
+        "vanilla:regular_water",
+        "vanilla:repair_powder",
+        "vanilla:auto_repair_powder",
+        "vanilla:escape_powder",
+        "vanilla:stand_in_powder",
+        "vanilla:revival_powder",
+        "vanilla:antidote_drink",
+        "vanilla:soap",
+        "vanilla:bomb",
+        "vanilla:dran_s_feather",
+        "vanilla:attach_attack",
+        "vanilla:attach_endurance",
+        "vanilla:attach_fire",
+        "vanilla:attach_ice",
+        "vanilla:attach_thunder",
+        "vanilla:attach_wind",
+        "vanilla:attach_holy",
+        "vanilla:attach_dinoslayer",
+        "vanilla:gold_bullion"
+      ],
+      "keeper": "vanilla:keeper/gaffer",
+      "shop": "vanilla:gaffer",
+      "shop_no": 0
+    },
+    {
+      "items": [
+        "vanilla:bread",
+        "vanilla:cheese",
+        "vanilla:tasty_water",
+        "vanilla:revival_powder",
+        "vanilla:repair_powder",
+        "vanilla:auto_repair_powder",
+        "vanilla:stand_in_powder",
+        "vanilla:escape_powder",
+        "vanilla:attach_plant_buster",
+        "vanilla:antidote_drink",
+        "vanilla:soap",
+        "vanilla:dran_s_feather",
+        "vanilla:gold_bullion",
+        "vanilla:weapon_wise_owl_sword",
+        "vanilla:mimi",
+        "vanilla:prickly"
+      ],
+      "keeper": "vanilla:keeper/mustache",
+      "shop": "vanilla:mustache",
+      "shop_no": 1
+    },
+    {
+      "items": [
+        "vanilla:flapping_fish",
+        "vanilla:flapping_fish",
+        "vanilla:flapping_fish",
+        "vanilla:evy",
+        "vanilla:evy",
+        "vanilla:petite_fish",
+        "vanilla:petite_fish",
+        "vanilla:ice_block",
+        "vanilla:ice_block",
+        "vanilla:ice_block",
+        "vanilla:regular_water",
+        "vanilla:tasty_water",
+        "vanilla:premium_water",
+        "vanilla:stand_in_powder"
+      ],
+      "keeper": "vanilla:keeper/ruty",
+      "shop": "vanilla:ruty",
+      "shop_no": 2
+    },
+    {
+      "items": [
+        "vanilla:regular_water",
+        "vanilla:tasty_water",
+        "vanilla:premium_water",
+        "vanilla:stamina_drink",
+        "vanilla:antidote_drink",
+        "vanilla:holy_water"
+      ],
+      "keeper": "vanilla:keeper/suzy",
+      "shop": "vanilla:suzy_1",
+      "shop_no": 3
+    },
+    {
+      "items": [
+        "vanilla:regular_water",
+        "vanilla:tasty_water",
+        "vanilla:premium_water",
+        "vanilla:bread",
+        "vanilla:stamina_drink",
+        "vanilla:attach_attack",
+        "vanilla:attach_endurance",
+        "vanilla:attach_speed",
+        "vanilla:attach_magical_power"
+      ],
+      "keeper": "vanilla:keeper/suzy",
+      "shop": "vanilla:suzy_2",
+      "shop_no": 4
+    },
+    {
+      "items": [
+        "vanilla:regular_water",
+        "vanilla:tasty_water",
+        "vanilla:premium_water",
+        "vanilla:stamina_drink",
+        "vanilla:cheese",
+        "vanilla:attach_fire",
+        "vanilla:attach_ice",
+        "vanilla:attach_thunder",
+        "vanilla:attach_wind",
+        "vanilla:attach_holy"
+      ],
+      "keeper": "vanilla:keeper/suzy",
+      "shop": "vanilla:suzy_3",
+      "shop_no": 5
+    },
+    {
+      "items": [
+        "vanilla:regular_water",
+        "vanilla:tasty_water",
+        "vanilla:premium_water",
+        "vanilla:stamina_drink",
+        "vanilla:premium_chicken",
+        "vanilla:bomb",
+        "vanilla:attach_sea_killer",
+        "vanilla:attach_mage_slayer",
+        "vanilla:attach_undead_buster"
+      ],
+      "keeper": "vanilla:keeper/suzy",
+      "shop": "vanilla:suzy_4",
+      "shop_no": 6
+    },
+    {
+      "items": [
+        "vanilla:throbbing_cherry",
+        "vanilla:gooey_peach",
+        "vanilla:bomb_nuts",
+        "vanilla:poisonous_apple",
+        "vanilla:mellow_banana",
+        "vanilla:repair_powder",
+        "vanilla:revival_powder",
+        "vanilla:stand_in_powder"
+      ],
+      "keeper": "vanilla:keeper/lana",
+      "shop": "vanilla:lana",
+      "shop_no": 7
+    },
+    {
+      "items": [
+        "vanilla:weapon_kitchen_knife",
+        "vanilla:weapon_gladius",
+        "vanilla:weapon_bone_slingshot",
+        "vanilla:weapon_big_bucks_hammer",
+        "vanilla:weapon_platinum_ring",
+        "vanilla:repair_powder",
+        "vanilla:auto_repair_powder",
+        "vanilla:stand_in_powder",
+        "vanilla:revival_powder",
+        "vanilla:escape_powder",
+        "vanilla:dran_s_feather",
+        "vanilla:gold_bullion"
+      ],
+      "keeper": "vanilla:keeper/jack",
+      "shop": "vanilla:jack",
+      "shop_no": 8
+    },
+    {
+      "items": [
+        "vanilla:premium_water",
+        "vanilla:cheese",
+        "vanilla:premium_chicken",
+        "vanilla:mighty_healing",
+        "vanilla:bomb",
+        "vanilla:repair_powder",
+        "vanilla:auto_repair_powder",
+        "vanilla:stand_in_powder",
+        "vanilla:revival_powder",
+        "vanilla:escape_powder",
+        "vanilla:attach_wind",
+        "vanilla:attach_stone_breaker",
+        "vanilla:attach_sky_hunter",
+        "vanilla:dran_s_feather",
+        "vanilla:gold_bullion",
+        "vanilla:potato_cake"
+      ],
+      "keeper": "vanilla:keeper/brooke",
+      "shop": "vanilla:brooke",
+      "shop_no": 9
+    },
+    {
+      "items": [
+        "vanilla:regular_water",
+        "vanilla:tasty_water",
+        "vanilla:premium_water",
+        "vanilla:premium_chicken",
+        "vanilla:bomb",
+        "vanilla:attach_beast_buster",
+        "vanilla:stand_in_powder",
+        "vanilla:revival_powder",
+        "vanilla:escape_powder",
+        "vanilla:repair_powder",
+        "vanilla:auto_repair_powder",
+        "vanilla:dran_s_feather",
+        "vanilla:weapon_jackal",
+        "vanilla:weapon_snail",
+        "vanilla:gold_bullion"
+      ],
+      "keeper": "vanilla:keeper/ledan",
+      "shop": "vanilla:ledan",
+      "shop_no": 10
+    },
+    {
+      "items": [
+        "vanilla:premium_water",
+        "vanilla:premium_chicken",
+        "vanilla:mighty_healing",
+        "vanilla:stand_in_powder",
+        "vanilla:revival_powder",
+        "vanilla:escape_powder",
+        "vanilla:repair_powder",
+        "vanilla:auto_repair_powder",
+        "vanilla:dran_s_feather",
+        "vanilla:gold_bullion"
+      ],
+      "keeper": "vanilla:keeper/fairy_king",
+      "shop": "vanilla:fairy_king",
+      "shop_no": 11
+    },
+    {
+      "items": [
+        "vanilla:fire_gem",
+        "vanilla:ice_gem",
+        "vanilla:thunder_gem",
+        "vanilla:wind_gem",
+        "vanilla:holy_gem",
+        "vanilla:attach_fire",
+        "vanilla:attach_ice",
+        "vanilla:attach_thunder",
+        "vanilla:attach_wind",
+        "vanilla:attach_holy",
+        "vanilla:attach_sea_killer",
+        "vanilla:attach_mage_slayer",
+        "vanilla:gold_bullion"
+      ],
+      "keeper": "vanilla:keeper/joker",
+      "shop": "vanilla:joker",
+      "shop_no": 12
+    },
+    {
+      "items": [
+        "vanilla:bread",
+        "vanilla:regular_water",
+        "vanilla:repair_powder",
+        "vanilla:auto_repair_powder",
+        "vanilla:revival_powder",
+        "vanilla:stand_in_powder",
+        "vanilla:escape_powder",
+        "vanilla:antidote_drink",
+        "vanilla:gold_bullion"
+      ],
+      "keeper": "vanilla:keeper/gaffer",
+      "shop": "vanilla:gaffer_early",
+      "shop_no": 13
+    },
+    {
+      "items": [
+        "vanilla:bread",
+        "vanilla:cheese",
+        "vanilla:tasty_water",
+        "vanilla:revival_powder",
+        "vanilla:repair_powder",
+        "vanilla:auto_repair_powder",
+        "vanilla:stand_in_powder",
+        "vanilla:escape_powder",
+        "vanilla:attach_plant_buster",
+        "vanilla:antidote_drink",
+        "vanilla:soap",
+        "vanilla:dran_s_feather",
+        "vanilla:gold_bullion"
+      ],
+      "keeper": "vanilla:keeper/mustache",
+      "shop": "vanilla:mustache_early",
+      "shop_no": 14
+    },
+    {
+      "items": [
+        "vanilla:premium_water",
+        "vanilla:cheese",
+        "vanilla:holy_water",
+        "vanilla:soap",
+        "vanilla:mighty_healing",
+        "vanilla:bomb",
+        "vanilla:stand_in_powder",
+        "vanilla:revival_powder",
+        "vanilla:escape_powder",
+        "vanilla:repair_powder",
+        "vanilla:auto_repair_powder",
+        "vanilla:dran_s_feather",
+        "vanilla:gold_bullion"
+      ],
+      "keeper": "vanilla:keeper/queens_harbour",
+      "shop": "vanilla:queens_harbour",
+      "shop_no": 15
+    },
+    {
+      "items": [
+        "vanilla:attach_garnet",
+        "vanilla:attach_amethyst",
+        "vanilla:attach_aquamarine",
+        "vanilla:attach_diamond",
+        "vanilla:attach_emerald",
+        "vanilla:attach_pearl",
+        "vanilla:attach_ruby",
+        "vanilla:attach_peridot",
+        "vanilla:attach_sapphire",
+        "vanilla:attach_opal",
+        "vanilla:attach_topaz",
+        "vanilla:attach_turquoise"
+      ],
+      "keeper": "vanilla:keeper/fairy_king",
+      "shop": "vanilla:fairy_king_gems",
+      "shop_no": 16
+    },
+    {
+      "items": [
+        "vanilla:attach_attack",
+        "vanilla:attach_endurance",
+        "vanilla:attach_speed",
+        "vanilla:attach_magical_power",
+        "vanilla:attach_dinoslayer",
+        "vanilla:attach_undead_buster",
+        "vanilla:attach_sea_killer",
+        "vanilla:attach_stone_breaker",
+        "vanilla:attach_plant_buster",
+        "vanilla:attach_beast_buster",
+        "vanilla:attach_sky_hunter",
+        "vanilla:attach_mage_slayer"
+      ],
+      "keeper": "vanilla:keeper/fairy_king",
+      "shop": "vanilla:fairy_king_attachments",
+      "shop_no": 17
+    }
+  ]
+}

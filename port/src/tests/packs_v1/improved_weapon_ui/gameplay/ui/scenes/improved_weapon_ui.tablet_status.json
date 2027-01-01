@@ -1,0 +1,1619 @@
+{
+ "schema_version": 2,
+ "kind": "ui_scene",
+ "id": "improved_weapon_ui:tablet_status",
+ "text": {
+  "whp": {
+   "key": "ui.improved_weapon_ui.weapon_board.whp",
+   "text": "WHp."
+  },
+  "abs": {
+   "key": "ui.improved_weapon_ui.weapon_board.abs",
+   "text": "Abs."
+  },
+  "at": {
+   "key": "ui.improved_weapon_ui.weapon_board.at",
+   "text": "At"
+  },
+  "ed": {
+   "key": "ui.improved_weapon_ui.weapon_board.ed",
+   "text": "Ed"
+  },
+  "sp": {
+   "key": "ui.improved_weapon_ui.weapon_board.sp",
+   "text": "Sp"
+  },
+  "mp": {
+   "key": "ui.improved_weapon_ui.weapon_board.mp",
+   "text": "Mp"
+  }
+ },
+ "root": {
+  "type": "control",
+  "name": "weapon_page_status",
+  "position": [
+   0,
+   0
+  ],
+  "children": [
+   {
+    "type": "control",
+    "name": "durability",
+    "position": [
+     0,
+     0
+    ],
+    "children": [
+     {
+      "type": "label",
+      "name": "label",
+      "text": "whp",
+      "align": "left",
+      "grow": {
+       "h": "end"
+      },
+      "position": [
+       -54,
+       260
+      ],
+      "bind": {
+       "alpha": "alpha"
+      },
+      "looks": {
+       "fonts": {
+        "font": "status"
+       },
+       "font_sizes": {
+        "font_size": 0.9
+       },
+       "colors": {
+        "font_color": [
+         230,
+         165,
+         95
+        ],
+        "font_outline_color": [
+         6,
+         54,
+         56
+        ]
+       },
+       "constants": {
+        "outline_size": 1.5
+       }
+      }
+     },
+     {
+      "type": "progress_bar",
+      "name": "bar",
+      "position": [
+       10,
+       277
+      ],
+      "size": [
+       67,
+       11
+      ],
+      "max": 1,
+      "looks": {
+       "styles": {
+        "background": {
+         "carved": "groove",
+         "margins": [
+          1,
+          2,
+          1,
+          1
+         ]
+        },
+        "fill": {
+         "shade": [
+          [
+           255,
+           128,
+           0
+          ],
+          [
+           255,
+           32,
+           0
+          ],
+          [
+           128,
+           64,
+           0
+          ],
+          [
+           128,
+           16,
+           0
+          ]
+         ]
+        }
+       }
+      },
+      "bind": {
+       "value": "durability.share",
+       "alpha": "alpha"
+      }
+     },
+     {
+      "type": "control",
+      "name": "numbers",
+      "position": [
+       76,
+       263
+      ],
+      "children": [
+       {
+        "type": "control",
+        "name": "depth",
+        "position": [
+         1,
+         1
+        ],
+        "bind": {
+         "alpha": "alpha"
+        },
+        "children": [
+         {
+          "type": "sprite_number",
+          "name": "most",
+          "digits": [
+           212,
+           500,
+           12,
+           13
+          ],
+          "overlap": 1,
+          "position": [
+           0,
+           0
+          ],
+          "bind": {
+           "picture": "sheet",
+           "number": "durability.most"
+          },
+          "modulate": [
+           0,
+           0,
+           0,
+           150
+          ]
+         },
+         {
+          "type": "control",
+          "name": "before",
+          "position": [
+           0,
+           0
+          ],
+          "bind": {
+           "position": "durability.before"
+          },
+          "children": [
+           {
+            "type": "texture_rect",
+            "name": "stroke",
+            "region": [
+             332,
+             500,
+             12,
+             12
+            ],
+            "expand": true,
+            "position": [
+             -11,
+             0
+            ],
+            "size": [
+             12,
+             11
+            ],
+            "bind": {
+             "picture": "sheet"
+            }
+           },
+           {
+            "type": "sprite_number",
+            "name": "gained",
+            "digits": [
+             212,
+             500,
+             12,
+             13
+            ],
+            "overlap": 1,
+            "position": [
+             -11,
+             0
+            ],
+            "bind": {
+             "picture": "sheet",
+             "number": "durability.left"
+            }
+           }
+          ],
+          "modulate": [
+           0,
+           0,
+           0,
+           150
+          ]
+         }
+        ]
+       },
+       {
+        "type": "sprite_number",
+        "name": "most",
+        "digits": [
+         212,
+         500,
+         12,
+         13
+        ],
+        "overlap": 1,
+        "position": [
+         0,
+         0
+        ],
+        "bind": {
+         "picture": "sheet",
+         "number": "durability.most",
+         "alpha": "alpha"
+        }
+       },
+       {
+        "type": "control",
+        "name": "before",
+        "position": [
+         0,
+         0
+        ],
+        "bind": {
+         "position": "durability.before"
+        },
+        "children": [
+         {
+          "type": "texture_rect",
+          "name": "stroke",
+          "region": [
+           332,
+           500,
+           12,
+           12
+          ],
+          "expand": true,
+          "position": [
+           -11,
+           0
+          ],
+          "size": [
+           12,
+           11
+          ],
+          "bind": {
+           "picture": "sheet",
+           "alpha": "alpha"
+          }
+         },
+         {
+          "type": "sprite_number",
+          "name": "gained",
+          "digits": [
+           212,
+           500,
+           12,
+           13
+          ],
+          "overlap": 1,
+          "position": [
+           -11,
+           0
+          ],
+          "bind": {
+           "picture": "sheet",
+           "number": "durability.left",
+           "alpha": "alpha"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "control",
+    "name": "experience",
+    "position": [
+     0,
+     0
+    ],
+    "children": [
+     {
+      "type": "label",
+      "name": "label",
+      "text": "abs",
+      "align": "left",
+      "grow": {
+       "h": "end"
+      },
+      "position": [
+       85,
+       260
+      ],
+      "bind": {
+       "alpha": "alpha"
+      },
+      "looks": {
+       "fonts": {
+        "font": "status"
+       },
+       "font_sizes": {
+        "font_size": 0.9
+       },
+       "colors": {
+        "font_color": [
+         110,
+         150,
+         245
+        ],
+        "font_outline_color": [
+         6,
+         54,
+         56
+        ]
+       },
+       "constants": {
+        "outline_size": 1.5
+       }
+      }
+     },
+     {
+      "type": "progress_bar",
+      "name": "bar",
+      "position": [
+       149,
+       277
+      ],
+      "size": [
+       67,
+       11
+      ],
+      "max": 1,
+      "looks": {
+       "styles": {
+        "background": {
+         "carved": "groove",
+         "margins": [
+          1,
+          2,
+          1,
+          1
+         ]
+        },
+        "fill": {
+         "shade": [
+          [
+           60,
+           142,
+           242
+          ],
+          [
+           134,
+           181,
+           247
+          ],
+          [
+           30,
+           71,
+           121
+          ],
+          [
+           67,
+           90,
+           124
+          ]
+         ]
+        }
+       }
+      },
+      "bind": {
+       "value": "experience.share",
+       "alpha": "alpha"
+      }
+     },
+     {
+      "type": "control",
+      "name": "numbers",
+      "position": [
+       215,
+       263
+      ],
+      "children": [
+       {
+        "type": "control",
+        "name": "depth",
+        "position": [
+         1,
+         1
+        ],
+        "bind": {
+         "alpha": "alpha"
+        },
+        "children": [
+         {
+          "type": "sprite_number",
+          "name": "most",
+          "digits": [
+           212,
+           500,
+           12,
+           13
+          ],
+          "overlap": 1,
+          "position": [
+           0,
+           0
+          ],
+          "bind": {
+           "picture": "sheet",
+           "number": "experience.most"
+          },
+          "modulate": [
+           0,
+           0,
+           0,
+           150
+          ]
+         },
+         {
+          "type": "control",
+          "name": "before",
+          "position": [
+           0,
+           0
+          ],
+          "bind": {
+           "position": "experience.before"
+          },
+          "children": [
+           {
+            "type": "texture_rect",
+            "name": "stroke",
+            "region": [
+             332,
+             500,
+             12,
+             12
+            ],
+            "expand": true,
+            "position": [
+             -11,
+             0
+            ],
+            "size": [
+             12,
+             11
+            ],
+            "bind": {
+             "picture": "sheet"
+            }
+           },
+           {
+            "type": "sprite_number",
+            "name": "gained",
+            "digits": [
+             212,
+             500,
+             12,
+             13
+            ],
+            "overlap": 1,
+            "position": [
+             -11,
+             0
+            ],
+            "bind": {
+             "picture": "sheet",
+             "number": "experience.gained"
+            }
+           }
+          ],
+          "modulate": [
+           0,
+           0,
+           0,
+           150
+          ]
+         }
+        ]
+       },
+       {
+        "type": "sprite_number",
+        "name": "most",
+        "digits": [
+         212,
+         500,
+         12,
+         13
+        ],
+        "overlap": 1,
+        "position": [
+         0,
+         0
+        ],
+        "bind": {
+         "picture": "sheet",
+         "number": "experience.most",
+         "alpha": "alpha"
+        }
+       },
+       {
+        "type": "control",
+        "name": "before",
+        "position": [
+         0,
+         0
+        ],
+        "bind": {
+         "position": "experience.before"
+        },
+        "children": [
+         {
+          "type": "texture_rect",
+          "name": "stroke",
+          "region": [
+           332,
+           500,
+           12,
+           12
+          ],
+          "expand": true,
+          "position": [
+           -11,
+           0
+          ],
+          "size": [
+           12,
+           11
+          ],
+          "bind": {
+           "picture": "sheet",
+           "alpha": "alpha"
+          }
+         },
+         {
+          "type": "sprite_number",
+          "name": "gained",
+          "digits": [
+           212,
+           500,
+           12,
+           13
+          ],
+          "overlap": 1,
+          "position": [
+           -11,
+           0
+          ],
+          "bind": {
+           "picture": "sheet",
+           "number": "experience.gained",
+           "alpha": "alpha"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "control",
+    "name": "attack",
+    "position": [
+     0,
+     0
+    ],
+    "children": [
+     {
+      "type": "label",
+      "name": "label",
+      "text": "at",
+      "align": "left",
+      "grow": {
+       "h": "end"
+      },
+      "position": [
+       -54,
+       284
+      ],
+      "bind": {
+       "alpha": "alpha"
+      },
+      "looks": {
+       "fonts": {
+        "font": "status"
+       },
+       "font_sizes": {
+        "font_size": 0.9
+       },
+       "colors": {
+        "font_color": [
+         110,
+         240,
+         170
+        ],
+        "font_outline_color": [
+         6,
+         54,
+         56
+        ]
+       },
+       "constants": {
+        "outline_size": 1.5
+       }
+      }
+     },
+     {
+      "type": "progress_bar",
+      "name": "bar",
+      "position": [
+       10,
+       292
+      ],
+      "size": [
+       67,
+       11
+      ],
+      "max": 1,
+      "looks": {
+       "styles": {
+        "background": {
+         "carved": "groove",
+         "margins": [
+          1,
+          2,
+          1,
+          1
+         ]
+        },
+        "fill": {
+         "shade": [
+          [
+           29,
+           247,
+           161
+          ],
+          [
+           97,
+           186,
+           157
+          ],
+          [
+           10,
+           123,
+           10
+          ],
+          [
+           16,
+           68,
+           47
+          ]
+         ]
+        }
+       }
+      },
+      "bind": {
+       "value": "attack.share",
+       "alpha": "alpha"
+      }
+     },
+     {
+      "type": "control",
+      "name": "depth",
+      "position": [
+       1,
+       1
+      ],
+      "bind": {
+       "alpha": "alpha"
+      },
+      "children": [
+       {
+        "type": "sprite_number",
+        "name": "number",
+        "digits": [
+         212,
+         500,
+         12,
+         13
+        ],
+        "overlap": 2,
+        "position": [
+         5,
+         292
+        ],
+        "bind": {
+         "picture": "sheet",
+         "number": "attack.value"
+        },
+        "modulate": [
+         0,
+         0,
+         0,
+         150
+        ]
+       }
+      ]
+     },
+     {
+      "type": "sprite_number",
+      "name": "number",
+      "digits": [
+       212,
+       500,
+       12,
+       13
+      ],
+      "overlap": 2,
+      "position": [
+       5,
+       292
+      ],
+      "bind": {
+       "picture": "sheet",
+       "number": "attack.value",
+       "alpha": "alpha",
+       "visible": "attack.kept"
+      }
+     },
+     {
+      "type": "sprite_number",
+      "name": "number_raised",
+      "digits": [
+       212,
+       500,
+       12,
+       13
+      ],
+      "overlap": 2,
+      "call": "menu_coloured",
+      "modulate": [
+       438.28125,
+       0,
+       0
+      ],
+      "position": [
+       5,
+       292
+      ],
+      "bind": {
+       "picture": "sheet",
+       "number": "attack.value",
+       "alpha": "alpha",
+       "visible": "attack.raised"
+      }
+     },
+     {
+      "type": "texture_rect",
+      "name": "limit",
+      "region": [
+       248,
+       344,
+       30,
+       10
+      ],
+      "expand": true,
+      "position": [
+       45,
+       293
+      ],
+      "size": [
+       30,
+       10
+      ],
+      "bind": {
+       "picture": "sheet",
+       "alpha": "alpha",
+       "visible": "attack.full"
+      }
+     }
+    ]
+   },
+   {
+    "type": "control",
+    "name": "endurance",
+    "position": [
+     0,
+     0
+    ],
+    "children": [
+     {
+      "type": "label",
+      "name": "label",
+      "text": "ed",
+      "align": "left",
+      "grow": {
+       "h": "end"
+      },
+      "position": [
+       85,
+       284
+      ],
+      "bind": {
+       "alpha": "alpha"
+      },
+      "looks": {
+       "fonts": {
+        "font": "status"
+       },
+       "font_sizes": {
+        "font_size": 0.9
+       },
+       "colors": {
+        "font_color": [
+         245,
+         200,
+         50
+        ],
+        "font_outline_color": [
+         6,
+         54,
+         56
+        ]
+       },
+       "constants": {
+        "outline_size": 1.5
+       }
+      }
+     },
+     {
+      "type": "progress_bar",
+      "name": "bar",
+      "position": [
+       149,
+       292
+      ],
+      "size": [
+       67,
+       11
+      ],
+      "max": 1,
+      "looks": {
+       "styles": {
+        "background": {
+         "carved": "groove",
+         "margins": [
+          1,
+          2,
+          1,
+          1
+         ]
+        },
+        "fill": {
+         "shade": [
+          [
+           254,
+           196,
+           0
+          ],
+          [
+           153,
+           169,
+           99
+          ],
+          [
+           85,
+           98,
+           0
+          ],
+          [
+           34,
+           60,
+           22
+          ]
+         ]
+        }
+       }
+      },
+      "bind": {
+       "value": "endurance.share",
+       "alpha": "alpha"
+      }
+     },
+     {
+      "type": "control",
+      "name": "depth",
+      "position": [
+       1,
+       1
+      ],
+      "bind": {
+       "alpha": "alpha"
+      },
+      "children": [
+       {
+        "type": "sprite_number",
+        "name": "number",
+        "digits": [
+         212,
+         500,
+         12,
+         13
+        ],
+        "overlap": 2,
+        "position": [
+         144,
+         292
+        ],
+        "bind": {
+         "picture": "sheet",
+         "number": "endurance.value"
+        },
+        "modulate": [
+         0,
+         0,
+         0,
+         150
+        ]
+       }
+      ]
+     },
+     {
+      "type": "sprite_number",
+      "name": "number",
+      "digits": [
+       212,
+       500,
+       12,
+       13
+      ],
+      "overlap": 2,
+      "position": [
+       144,
+       292
+      ],
+      "bind": {
+       "picture": "sheet",
+       "number": "endurance.value",
+       "alpha": "alpha",
+       "visible": "endurance.kept"
+      }
+     },
+     {
+      "type": "sprite_number",
+      "name": "number_raised",
+      "digits": [
+       212,
+       500,
+       12,
+       13
+      ],
+      "overlap": 2,
+      "call": "menu_coloured",
+      "modulate": [
+       438.28125,
+       0,
+       0
+      ],
+      "position": [
+       144,
+       292
+      ],
+      "bind": {
+       "picture": "sheet",
+       "number": "endurance.value",
+       "alpha": "alpha",
+       "visible": "endurance.raised"
+      }
+     },
+     {
+      "type": "texture_rect",
+      "name": "limit",
+      "region": [
+       248,
+       344,
+       30,
+       10
+      ],
+      "expand": true,
+      "position": [
+       184,
+       293
+      ],
+      "size": [
+       30,
+       10
+      ],
+      "bind": {
+       "picture": "sheet",
+       "alpha": "alpha",
+       "visible": "endurance.full"
+      }
+     }
+    ]
+   },
+   {
+    "type": "control",
+    "name": "speed",
+    "position": [
+     0,
+     0
+    ],
+    "children": [
+     {
+      "type": "label",
+      "name": "label",
+      "text": "sp",
+      "align": "left",
+      "grow": {
+       "h": "end"
+      },
+      "position": [
+       -54,
+       301
+      ],
+      "bind": {
+       "alpha": "alpha"
+      },
+      "looks": {
+       "fonts": {
+        "font": "status"
+       },
+       "font_sizes": {
+        "font_size": 0.9
+       },
+       "colors": {
+        "font_color": [
+         125,
+         215,
+         210
+        ],
+        "font_outline_color": [
+         6,
+         54,
+         56
+        ]
+       },
+       "constants": {
+        "outline_size": 1.5
+       }
+      }
+     },
+     {
+      "type": "progress_bar",
+      "name": "bar",
+      "position": [
+       10,
+       309
+      ],
+      "size": [
+       67,
+       11
+      ],
+      "max": 1,
+      "looks": {
+       "styles": {
+        "background": {
+         "carved": "groove",
+         "margins": [
+          1,
+          2,
+          1,
+          1
+         ]
+        },
+        "fill": {
+         "shade": [
+          [
+           33,
+           191,
+           253
+          ],
+          [
+           64,
+           186,
+           180
+          ],
+          [
+           11,
+           95,
+           110
+          ],
+          [
+           5,
+           68,
+           56
+          ]
+         ]
+        }
+       }
+      },
+      "bind": {
+       "value": "speed.share",
+       "alpha": "alpha"
+      }
+     },
+     {
+      "type": "control",
+      "name": "depth",
+      "position": [
+       1,
+       1
+      ],
+      "bind": {
+       "alpha": "alpha"
+      },
+      "children": [
+       {
+        "type": "sprite_number",
+        "name": "number",
+        "digits": [
+         212,
+         500,
+         12,
+         13
+        ],
+        "overlap": 2,
+        "position": [
+         5,
+         309
+        ],
+        "bind": {
+         "picture": "sheet",
+         "number": "speed.value"
+        },
+        "modulate": [
+         0,
+         0,
+         0,
+         150
+        ]
+       }
+      ]
+     },
+     {
+      "type": "sprite_number",
+      "name": "number",
+      "digits": [
+       212,
+       500,
+       12,
+       13
+      ],
+      "overlap": 2,
+      "position": [
+       5,
+       309
+      ],
+      "bind": {
+       "picture": "sheet",
+       "number": "speed.value",
+       "alpha": "alpha",
+       "visible": "speed.kept"
+      }
+     },
+     {
+      "type": "sprite_number",
+      "name": "number_raised",
+      "digits": [
+       212,
+       500,
+       12,
+       13
+      ],
+      "overlap": 2,
+      "call": "menu_coloured",
+      "modulate": [
+       438.28125,
+       0,
+       0
+      ],
+      "position": [
+       5,
+       309
+      ],
+      "bind": {
+       "picture": "sheet",
+       "number": "speed.value",
+       "alpha": "alpha",
+       "visible": "speed.raised"
+      }
+     },
+     {
+      "type": "texture_rect",
+      "name": "limit",
+      "region": [
+       248,
+       344,
+       30,
+       10
+      ],
+      "expand": true,
+      "position": [
+       45,
+       310
+      ],
+      "size": [
+       30,
+       10
+      ],
+      "bind": {
+       "picture": "sheet",
+       "alpha": "alpha",
+       "visible": "speed.full"
+      }
+     }
+    ]
+   },
+   {
+    "type": "control",
+    "name": "magic",
+    "position": [
+     0,
+     0
+    ],
+    "children": [
+     {
+      "type": "label",
+      "name": "label",
+      "text": "mp",
+      "align": "left",
+      "grow": {
+       "h": "end"
+      },
+      "position": [
+       85,
+       301
+      ],
+      "bind": {
+       "alpha": "alpha"
+      },
+      "looks": {
+       "fonts": {
+        "font": "status"
+       },
+       "font_sizes": {
+        "font_size": 0.9
+       },
+       "colors": {
+        "font_color": [
+         230,
+         160,
+         210
+        ],
+        "font_outline_color": [
+         6,
+         54,
+         56
+        ]
+       },
+       "constants": {
+        "outline_size": 1.5
+       }
+      }
+     },
+     {
+      "type": "progress_bar",
+      "name": "bar",
+      "position": [
+       149,
+       309
+      ],
+      "size": [
+       67,
+       11
+      ],
+      "max": 1,
+      "looks": {
+       "styles": {
+        "background": {
+         "carved": "groove",
+         "margins": [
+          1,
+          2,
+          1,
+          1
+         ]
+        },
+        "fill": {
+         "shade": [
+          [
+           221,
+           150,
+           253
+          ],
+          [
+           145,
+           149,
+           177
+          ],
+          [
+           70,
+           75,
+           110
+          ],
+          [
+           31,
+           50,
+           55
+          ]
+         ]
+        }
+       }
+      },
+      "bind": {
+       "value": "magic.share",
+       "alpha": "alpha"
+      }
+     },
+     {
+      "type": "control",
+      "name": "depth",
+      "position": [
+       1,
+       1
+      ],
+      "bind": {
+       "alpha": "alpha"
+      },
+      "children": [
+       {
+        "type": "sprite_number",
+        "name": "number",
+        "digits": [
+         212,
+         500,
+         12,
+         13
+        ],
+        "overlap": 2,
+        "position": [
+         144,
+         309
+        ],
+        "bind": {
+         "picture": "sheet",
+         "number": "magic.value"
+        },
+        "modulate": [
+         0,
+         0,
+         0,
+         150
+        ]
+       }
+      ]
+     },
+     {
+      "type": "sprite_number",
+      "name": "number",
+      "digits": [
+       212,
+       500,
+       12,
+       13
+      ],
+      "overlap": 2,
+      "position": [
+       144,
+       309
+      ],
+      "bind": {
+       "picture": "sheet",
+       "number": "magic.value",
+       "alpha": "alpha",
+       "visible": "magic.kept"
+      }
+     },
+     {
+      "type": "sprite_number",
+      "name": "number_raised",
+      "digits": [
+       212,
+       500,
+       12,
+       13
+      ],
+      "overlap": 2,
+      "call": "menu_coloured",
+      "modulate": [
+       438.28125,
+       0,
+       0
+      ],
+      "position": [
+       144,
+       309
+      ],
+      "bind": {
+       "picture": "sheet",
+       "number": "magic.value",
+       "alpha": "alpha",
+       "visible": "magic.raised"
+      }
+     },
+     {
+      "type": "texture_rect",
+      "name": "limit",
+      "region": [
+       248,
+       344,
+       30,
+       10
+      ],
+      "expand": true,
+      "position": [
+       184,
+       310
+      ],
+      "size": [
+       30,
+       10
+      ],
+      "bind": {
+       "picture": "sheet",
+       "alpha": "alpha",
+       "visible": "magic.full"
+      }
+     }
+    ]
+   },
+   {
+    "type": "control",
+    "name": "gauge_cursors",
+    "position": [
+     0,
+     0
+    ],
+    "children": [
+     {
+      "type": "control",
+      "name": "0",
+      "position": [
+       0,
+       0
+      ],
+      "children": [
+       {
+        "type": "control",
+        "name": "cursor",
+        "position": [
+         -56,
+         262
+        ],
+        "size": [
+         139,
+         24
+        ]
+       }
+      ]
+     },
+     {
+      "type": "control",
+      "name": "1",
+      "position": [
+       0,
+       0
+      ],
+      "children": [
+       {
+        "type": "control",
+        "name": "cursor",
+        "position": [
+         83,
+         262
+        ],
+        "size": [
+         140,
+         24
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "control",
+    "name": "value_cursors",
+    "position": [
+     0,
+     0
+    ],
+    "children": [
+     {
+      "type": "control",
+      "name": "0",
+      "position": [
+       0,
+       0
+      ],
+      "children": [
+       {
+        "type": "control",
+        "name": "cursor",
+        "position": [
+         -56,
+         285
+        ],
+        "size": [
+         139,
+         18
+        ]
+       }
+      ]
+     },
+     {
+      "type": "control",
+      "name": "1",
+      "position": [
+       0,
+       0
+      ],
+      "children": [
+       {
+        "type": "control",
+        "name": "cursor",
+        "position": [
+         83,
+         285
+        ],
+        "size": [
+         140,
+         18
+        ]
+       }
+      ]
+     },
+     {
+      "type": "control",
+      "name": "2",
+      "position": [
+       0,
+       0
+      ],
+      "children": [
+       {
+        "type": "control",
+        "name": "cursor",
+        "position": [
+         -56,
+         302
+        ],
+        "size": [
+         139,
+         18
+        ]
+       }
+      ]
+     },
+     {
+      "type": "control",
+      "name": "3",
+      "position": [
+       0,
+       0
+      ],
+      "children": [
+       {
+        "type": "control",
+        "name": "cursor",
+        "position": [
+         83,
+         302
+        ],
+        "size": [
+         140,
+         18
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

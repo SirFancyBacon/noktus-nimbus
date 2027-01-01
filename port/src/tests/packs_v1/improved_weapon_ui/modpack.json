@@ -1,0 +1,18 @@
+{
+  "schema_version": 2,
+  "kind": "datapack",
+  "id": "improved_weapon_ui",
+  "name": "Improved Weapon UI",
+  "description": "The weapon's Customize screen as one stone tablet: its slots, stats, elements and strength against monsters on it together.",
+  "version": "0.1.0",
+  "api": 1,
+  "settings": [
+    {
+      "id": "enabled",
+      "type": "switch",
+      "default": false,
+      "live": true,
+      "character": true
+    }
+  ]
+}

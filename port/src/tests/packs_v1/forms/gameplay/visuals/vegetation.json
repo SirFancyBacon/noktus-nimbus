@@ -1,0 +1,16 @@
+{
+  "schema_version": 2,
+  "kind": "vegetation",
+  "crowns": [
+    {
+      "picture": "textures/dun/mpd_pack/d07m01_img-3ff701eda6278d22_0",
+      "region": [
+        0.0,
+        0.5,
+        1.0,
+        1.0
+      ],
+      "model": "props/stub/model.gltf"
+    }
+  ]
+}

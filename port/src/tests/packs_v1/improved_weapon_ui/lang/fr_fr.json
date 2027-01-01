@@ -1,0 +1,12 @@
+{
+    "pack.improved_weapon_ui.setting.enabled": "Tablette d'arme",
+    "pack.improved_weapon_ui.setting.enabled.help": "\"Tablette d'arme\"\nPersonnaliser montre\nensemble les stats, les\néléments et les monstres.",
+    "ui.improved_weapon_ui.weapon_board.elements": "ÉLÉMENTS",
+    "ui.improved_weapon_ui.weapon_board.monsters": "CONTRE MONSTRES",
+    "ui.improved_weapon_ui.weapon_board.whp": "PFp",
+    "ui.improved_weapon_ui.weapon_board.abs": "PA",
+    "ui.improved_weapon_ui.weapon_board.at": "At",
+    "ui.improved_weapon_ui.weapon_board.ed": "En",
+    "ui.improved_weapon_ui.weapon_board.sp": "Ag",
+    "ui.improved_weapon_ui.weapon_board.mp": "Pm"
+}

@@ -1,0 +1,12 @@
+{
+    "pack.qol.setting.party_pool": "Party Healing",
+    "pack.qol.setting.party_pool.help": "\"Party Healing\"\nHealing water refills\nevery member's HP and\nwater.",
+    "pack.qol.setting.bag_auto_repair": "Bag Auto Repair",
+    "pack.qol.setting.bag_auto_repair.help": "\"Bag Auto Repair\"\nAuto Repair Powder\nworks from the bag too.",
+    "pack.qol.setting.favourite_food": "Steady Favourite Food",
+    "pack.qol.setting.favourite_food.help": "\"Steady Favourite Food\"\nA favourite food always\nraises defense the same.",
+    "pack.qol.setting.repair_powder_slot": "Repair Powder Slot",
+    "pack.qol.setting.repair_powder_slot.help": "\"Repair Powder Slot\"\nRepair Powder can go in\na quick slot.",
+    "pack.qol.setting.repair_powder_slot.choice.on": "On",
+    "pack.qol.setting.repair_powder_slot.choice.off": "Off"
+}

@@ -94,7 +94,7 @@ if(DC_SCRIPT_TYPES_CHECK)
             set_target_properties(${luau_target} PROPERTIES COMPILE_WARNING_AS_ERROR OFF)
         endif()
     endforeach()
-    file(GLOB script_types_scripts CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/packs_v1/scripted/scripts/*.luau
+    file(GLOB script_types_scripts CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/packs_v1/*/scripts/*.luau
         ${CMAKE_SOURCE_DIR}/tools/harness/packs/script_stress/scripts/*.luau)
     foreach(solver old new)
         add_test(NAME ScriptTypes.${solver}

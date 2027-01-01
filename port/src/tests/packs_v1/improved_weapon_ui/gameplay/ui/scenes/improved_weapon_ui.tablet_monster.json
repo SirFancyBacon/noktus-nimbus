@@ -1,0 +1,2765 @@
+{
+ "schema_version": 2,
+ "kind": "ui_scene",
+ "id": "improved_weapon_ui:tablet_monster",
+ "root": {
+  "type": "control",
+  "name": "weapon_page_monster",
+  "position": [
+   0,
+   0
+  ],
+  "children": [
+   {
+    "type": "control",
+    "name": "dinosaur",
+    "position": [
+     0,
+     0
+    ],
+    "children": [
+     {
+      "type": "panel",
+      "name": "socket",
+      "position": [
+       43,
+       347
+      ],
+      "size": [
+       19,
+       19
+      ],
+      "looks": {
+       "styles": {
+        "panel": {
+         "carved": "shallow"
+        }
+       }
+      },
+      "bind": {
+       "alpha": "alpha"
+      }
+     },
+     {
+      "type": "control",
+      "name": "attachment",
+      "position": [
+       0,
+       0
+      ],
+      "bind": {
+       "visible": "dinosaur.has_icon"
+      },
+      "children": [
+       {
+        "type": "texture_rect",
+        "name": "shadow",
+        "call": "plain",
+        "modulate": [
+         0,
+         0,
+         0
+        ],
+        "expand": true,
+        "position": [
+         45,
+         349
+        ],
+        "size": [
+         17,
+         17
+        ],
+        "bind": {
+         "picture": "dinosaur.icon.picture",
+         "region": "dinosaur.icon.cell",
+         "alpha": "dinosaur.icon.shadow_alpha"
+        }
+       },
+       {
+        "type": "texture_rect",
+        "name": "icon",
+        "expand": true,
+        "position": [
+         44,
+         348
+        ],
+        "size": [
+         17,
+         17
+        ],
+        "bind": {
+         "picture": "dinosaur.icon.picture",
+         "region": "dinosaur.icon.cell",
+         "alpha": "dinosaur.icon.alpha"
+        }
+       }
+      ]
+     },
+     {
+      "type": "control",
+      "name": "depth",
+      "position": [
+       1,
+       1
+      ],
+      "bind": {
+       "alpha": "alpha"
+      },
+      "children": [
+       {
+        "type": "sprite_number",
+        "name": "number",
+        "digits": [
+         212,
+         500,
+         12,
+         13
+        ],
+        "overlap": 2,
+        "position": [
+         85,
+         349
+        ],
+        "bind": {
+         "picture": "sheet",
+         "number": "dinosaur.value"
+        },
+        "modulate": [
+         0,
+         0,
+         0,
+         150
+        ]
+       }
+      ]
+     },
+     {
+      "type": "sprite_number",
+      "name": "number",
+      "digits": [
+       212,
+       500,
+       12,
+       13
+      ],
+      "overlap": 2,
+      "position": [
+       85,
+       349
+      ],
+      "bind": {
+       "picture": "sheet",
+       "number": "dinosaur.value",
+       "alpha": "alpha",
+       "visible": "dinosaur.kept"
+      }
+     },
+     {
+      "type": "sprite_number",
+      "name": "number_raised",
+      "digits": [
+       212,
+       500,
+       12,
+       13
+      ],
+      "overlap": 2,
+      "call": "menu_coloured",
+      "modulate": [
+       438.28125,
+       0,
+       0
+      ],
+      "position": [
+       85,
+       349
+      ],
+      "bind": {
+       "picture": "sheet",
+       "number": "dinosaur.value",
+       "alpha": "alpha",
+       "visible": "dinosaur.raised"
+      }
+     },
+     {
+      "type": "progress_bar",
+      "name": "bar",
+      "position": [
+       90,
+       350
+      ],
+      "size": [
+       40,
+       11
+      ],
+      "max": 1,
+      "looks": {
+       "styles": {
+        "background": {
+         "carved": "groove",
+         "margins": [
+          1,
+          2,
+          1,
+          1
+         ]
+        },
+        "fill": {
+         "shade": [
+          [
+           56,
+           195,
+           11
+          ],
+          [
+           89,
+           196,
+           109
+          ],
+          [
+           21,
+           102,
+           0
+          ],
+          [
+           27,
+           85,
+           42
+          ]
+         ]
+        }
+       }
+      },
+      "bind": {
+       "value": "dinosaur.share",
+       "alpha": "alpha"
+      }
+     },
+     {
+      "type": "texture_rect",
+      "name": "limit",
+      "region": [
+       248,
+       344,
+       30,
+       10
+      ],
+      "expand": true,
+      "position": [
+       96,
+       351
+      ],
+      "size": [
+       30,
+       10
+      ],
+      "bind": {
+       "picture": "sheet",
+       "alpha": "alpha",
+       "visible": "dinosaur.full"
+      }
+     }
+    ]
+   },
+   {
+    "type": "control",
+    "name": "undead",
+    "position": [
+     0,
+     0
+    ],
+    "children": [
+     {
+      "type": "panel",
+      "name": "socket",
+      "position": [
+       43,
+       365
+      ],
+      "size": [
+       19,
+       19
+      ],
+      "looks": {
+       "styles": {
+        "panel": {
+         "carved": "shallow"
+        }
+       }
+      },
+      "bind": {
+       "alpha": "alpha"
+      }
+     },
+     {
+      "type": "control",
+      "name": "attachment",
+      "position": [
+       0,
+       0
+      ],
+      "bind": {
+       "visible": "undead.has_icon"
+      },
+      "children": [
+       {
+        "type": "texture_rect",
+        "name": "shadow",
+        "call": "plain",
+        "modulate": [
+         0,
+         0,
+         0
+        ],
+        "expand": true,
+        "position": [
+         45,
+         367
+        ],
+        "size": [
+         17,
+         17
+        ],
+        "bind": {
+         "picture": "undead.icon.picture",
+         "region": "undead.icon.cell",
+         "alpha": "undead.icon.shadow_alpha"
+        }
+       },
+       {
+        "type": "texture_rect",
+        "name": "icon",
+        "expand": true,
+        "position": [
+         44,
+         366
+        ],
+        "size": [
+         17,
+         17
+        ],
+        "bind": {
+         "picture": "undead.icon.picture",
+         "region": "undead.icon.cell",
+         "alpha": "undead.icon.alpha"
+        }
+       }
+      ]
+     },
+     {
+      "type": "control",
+      "name": "depth",
+      "position": [
+       1,
+       1
+      ],
+      "bind": {
+       "alpha": "alpha"
+      },
+      "children": [
+       {
+        "type": "sprite_number",
+        "name": "number",
+        "digits": [
+         212,
+         500,
+         12,
+         13
+        ],
+        "overlap": 2,
+        "position": [
+         85,
+         367
+        ],
+        "bind": {
+         "picture": "sheet",
+         "number": "undead.value"
+        },
+        "modulate": [
+         0,
+         0,
+         0,
+         150
+        ]
+       }
+      ]
+     },
+     {
+      "type": "sprite_number",
+      "name": "number",
+      "digits": [
+       212,
+       500,
+       12,
+       13
+      ],
+      "overlap": 2,
+      "position": [
+       85,
+       367
+      ],
+      "bind": {
+       "picture": "sheet",
+       "number": "undead.value",
+       "alpha": "alpha",
+       "visible": "undead.kept"
+      }
+     },
+     {
+      "type": "sprite_number",
+      "name": "number_raised",
+      "digits": [
+       212,
+       500,
+       12,
+       13
+      ],
+      "overlap": 2,
+      "call": "menu_coloured",
+      "modulate": [
+       438.28125,
+       0,
+       0
+      ],
+      "position": [
+       85,
+       367
+      ],
+      "bind": {
+       "picture": "sheet",
+       "number": "undead.value",
+       "alpha": "alpha",
+       "visible": "undead.raised"
+      }
+     },
+     {
+      "type": "progress_bar",
+      "name": "bar",
+      "position": [
+       90,
+       368
+      ],
+      "size": [
+       40,
+       11
+      ],
+      "max": 1,
+      "looks": {
+       "styles": {
+        "background": {
+         "carved": "groove",
+         "margins": [
+          1,
+          2,
+          1,
+          1
+         ]
+        },
+        "fill": {
+         "shade": [
+          [
+           119,
+           86,
+           229
+          ],
+          [
+           111,
+           148,
+           161
+          ],
+          [
+           44,
+           43,
+           110
+          ],
+          [
+           34,
+           61,
+           62
+          ]
+         ]
+        }
+       }
+      },
+      "bind": {
+       "value": "undead.share",
+       "alpha": "alpha"
+      }
+     },
+     {
+      "type": "texture_rect",
+      "name": "limit",
+      "region": [
+       248,
+       344,
+       30,
+       10
+      ],
+      "expand": true,
+      "position": [
+       96,
+       369
+      ],
+      "size": [
+       30,
+       10
+      ],
+      "bind": {
+       "picture": "sheet",
+       "alpha": "alpha",
+       "visible": "undead.full"
+      }
+     }
+    ]
+   },
+   {
+    "type": "control",
+    "name": "marine",
+    "position": [
+     0,
+     0
+    ],
+    "children": [
+     {
+      "type": "panel",
+      "name": "socket",
+      "position": [
+       43,
+       383
+      ],
+      "size": [
+       19,
+       19
+      ],
+      "looks": {
+       "styles": {
+        "panel": {
+         "carved": "shallow"
+        }
+       }
+      },
+      "bind": {
+       "alpha": "alpha"
+      }
+     },
+     {
+      "type": "control",
+      "name": "attachment",
+      "position": [
+       0,
+       0
+      ],
+      "bind": {
+       "visible": "marine.has_icon"
+      },
+      "children": [
+       {
+        "type": "texture_rect",
+        "name": "shadow",
+        "call": "plain",
+        "modulate": [
+         0,
+         0,
+         0
+        ],
+        "expand": true,
+        "position": [
+         45,
+         385
+        ],
+        "size": [
+         17,
+         17
+        ],
+        "bind": {
+         "picture": "marine.icon.picture",
+         "region": "marine.icon.cell",
+         "alpha": "marine.icon.shadow_alpha"
+        }
+       },
+       {
+        "type": "texture_rect",
+        "name": "icon",
+        "expand": true,
+        "position": [
+         44,
+         384
+        ],
+        "size": [
+         17,
+         17
+        ],
+        "bind": {
+         "picture": "marine.icon.picture",
+         "region": "marine.icon.cell",
+         "alpha": "marine.icon.alpha"
+        }
+       }
+      ]
+     },
+     {
+      "type": "control",
+      "name": "depth",
+      "position": [
+       1,
+       1
+      ],
+      "bind": {
+       "alpha": "alpha"
+      },
+      "children": [
+       {
+        "type": "sprite_number",
+        "name": "number",
+        "digits": [
+         212,
+         500,
+         12,
+         13
+        ],
+        "overlap": 2,
+        "position": [
+         85,
+         385
+        ],
+        "bind": {
+         "picture": "sheet",
+         "number": "marine.value"
+        },
+        "modulate": [
+         0,
+         0,
+         0,
+         150
+        ]
+       }
+      ]
+     },
+     {
+      "type": "sprite_number",
+      "name": "number",
+      "digits": [
+       212,
+       500,
+       12,
+       13
+      ],
+      "overlap": 2,
+      "position": [
+       85,
+       385
+      ],
+      "bind": {
+       "picture": "sheet",
+       "number": "marine.value",
+       "alpha": "alpha",
+       "visible": "marine.kept"
+      }
+     },
+     {
+      "type": "sprite_number",
+      "name": "number_raised",
+      "digits": [
+       212,
+       500,
+       12,
+       13
+      ],
+      "overlap": 2,
+      "call": "menu_coloured",
+      "modulate": [
+       438.28125,
+       0,
+       0
+      ],
+      "position": [
+       85,
+       385
+      ],
+      "bind": {
+       "picture": "sheet",
+       "number": "marine.value",
+       "alpha": "alpha",
+       "visible": "marine.raised"
+      }
+     },
+     {
+      "type": "progress_bar",
+      "name": "bar",
+      "position": [
+       90,
+       386
+      ],
+      "size": [
+       40,
+       11
+      ],
+      "max": 1,
+      "looks": {
+       "styles": {
+        "background": {
+         "carved": "groove",
+         "margins": [
+          1,
+          2,
+          1,
+          1
+         ]
+        },
+        "fill": {
+         "shade": [
+          [
+           82,
+           194,
+           237
+          ],
+          [
+           98,
+           195,
+           167
+          ],
+          [
+           31,
+           102,
+           113
+          ],
+          [
+           30,
+           85,
+           64
+          ]
+         ]
+        }
+       }
+      },
+      "bind": {
+       "value": "marine.share",
+       "alpha": "alpha"
+      }
+     },
+     {
+      "type": "texture_rect",
+      "name": "limit",
+      "region": [
+       248,
+       344,
+       30,
+       10
+      ],
+      "expand": true,
+      "position": [
+       96,
+       387
+      ],
+      "size": [
+       30,
+       10
+      ],
+      "bind": {
+       "picture": "sheet",
+       "alpha": "alpha",
+       "visible": "marine.full"
+      }
+     }
+    ]
+   },
+   {
+    "type": "control",
+    "name": "rock",
+    "position": [
+     0,
+     0
+    ],
+    "children": [
+     {
+      "type": "panel",
+      "name": "socket",
+      "position": [
+       43,
+       401
+      ],
+      "size": [
+       19,
+       19
+      ],
+      "looks": {
+       "styles": {
+        "panel": {
+         "carved": "shallow"
+        }
+       }
+      },
+      "bind": {
+       "alpha": "alpha"
+      }
+     },
+     {
+      "type": "control",
+      "name": "attachment",
+      "position": [
+       0,
+       0
+      ],
+      "bind": {
+       "visible": "rock.has_icon"
+      },
+      "children": [
+       {
+        "type": "texture_rect",
+        "name": "shadow",
+        "call": "plain",
+        "modulate": [
+         0,
+         0,
+         0
+        ],
+        "expand": true,
+        "position": [
+         45,
+         403
+        ],
+        "size": [
+         17,
+         17
+        ],
+        "bind": {
+         "picture": "rock.icon.picture",
+         "region": "rock.icon.cell",
+         "alpha": "rock.icon.shadow_alpha"
+        }
+       },
+       {
+        "type": "texture_rect",
+        "name": "icon",
+        "expand": true,
+        "position": [
+         44,
+         402
+        ],
+        "size": [
+         17,
+         17
+        ],
+        "bind": {
+         "picture": "rock.icon.picture",
+         "region": "rock.icon.cell",
+         "alpha": "rock.icon.alpha"
+        }
+       }
+      ]
+     },
+     {
+      "type": "control",
+      "name": "depth",
+      "position": [
+       1,
+       1
+      ],
+      "bind": {
+       "alpha": "alpha"
+      },
+      "children": [
+       {
+        "type": "sprite_number",
+        "name": "number",
+        "digits": [
+         212,
+         500,
+         12,
+         13
+        ],
+        "overlap": 2,
+        "position": [
+         85,
+         403
+        ],
+        "bind": {
+         "picture": "sheet",
+         "number": "rock.value"
+        },
+        "modulate": [
+         0,
+         0,
+         0,
+         150
+        ]
+       }
+      ]
+     },
+     {
+      "type": "sprite_number",
+      "name": "number",
+      "digits": [
+       212,
+       500,
+       12,
+       13
+      ],
+      "overlap": 2,
+      "position": [
+       85,
+       403
+      ],
+      "bind": {
+       "picture": "sheet",
+       "number": "rock.value",
+       "alpha": "alpha",
+       "visible": "rock.kept"
+      }
+     },
+     {
+      "type": "sprite_number",
+      "name": "number_raised",
+      "digits": [
+       212,
+       500,
+       12,
+       13
+      ],
+      "overlap": 2,
+      "call": "menu_coloured",
+      "modulate": [
+       438.28125,
+       0,
+       0
+      ],
+      "position": [
+       85,
+       403
+      ],
+      "bind": {
+       "picture": "sheet",
+       "number": "rock.value",
+       "alpha": "alpha",
+       "visible": "rock.raised"
+      }
+     },
+     {
+      "type": "progress_bar",
+      "name": "bar",
+      "position": [
+       90,
+       404
+      ],
+      "size": [
+       40,
+       11
+      ],
+      "max": 1,
+      "looks": {
+       "styles": {
+        "background": {
+         "carved": "groove",
+         "margins": [
+          1,
+          2,
+          1,
+          1
+         ]
+        },
+        "fill": {
+         "shade": [
+          [
+           176,
+           125,
+           12
+          ],
+          [
+           130,
+           151,
+           106
+          ],
+          [
+           65,
+           65,
+           2
+          ],
+          [
+           41,
+           62,
+           36
+          ]
+         ]
+        }
+       }
+      },
+      "bind": {
+       "value": "rock.share",
+       "alpha": "alpha"
+      }
+     },
+     {
+      "type": "texture_rect",
+      "name": "limit",
+      "region": [
+       248,
+       344,
+       30,
+       10
+      ],
+      "expand": true,
+      "position": [
+       96,
+       405
+      ],
+      "size": [
+       30,
+       10
+      ],
+      "bind": {
+       "picture": "sheet",
+       "alpha": "alpha",
+       "visible": "rock.full"
+      }
+     }
+    ]
+   },
+   {
+    "type": "control",
+    "name": "plant",
+    "position": [
+     0,
+     0
+    ],
+    "children": [
+     {
+      "type": "panel",
+      "name": "socket",
+      "position": [
+       43,
+       419
+      ],
+      "size": [
+       19,
+       19
+      ],
+      "looks": {
+       "styles": {
+        "panel": {
+         "carved": "shallow"
+        }
+       }
+      },
+      "bind": {
+       "alpha": "alpha"
+      }
+     },
+     {
+      "type": "control",
+      "name": "attachment",
+      "position": [
+       0,
+       0
+      ],
+      "bind": {
+       "visible": "plant.has_icon"
+      },
+      "children": [
+       {
+        "type": "texture_rect",
+        "name": "shadow",
+        "call": "plain",
+        "modulate": [
+         0,
+         0,
+         0
+        ],
+        "expand": true,
+        "position": [
+         45,
+         421
+        ],
+        "size": [
+         17,
+         17
+        ],
+        "bind": {
+         "picture": "plant.icon.picture",
+         "region": "plant.icon.cell",
+         "alpha": "plant.icon.shadow_alpha"
+        }
+       },
+       {
+        "type": "texture_rect",
+        "name": "icon",
+        "expand": true,
+        "position": [
+         44,
+         420
+        ],
+        "size": [
+         17,
+         17
+        ],
+        "bind": {
+         "picture": "plant.icon.picture",
+         "region": "plant.icon.cell",
+         "alpha": "plant.icon.alpha"
+        }
+       }
+      ]
+     },
+     {
+      "type": "control",
+      "name": "depth",
+      "position": [
+       1,
+       1
+      ],
+      "bind": {
+       "alpha": "alpha"
+      },
+      "children": [
+       {
+        "type": "sprite_number",
+        "name": "number",
+        "digits": [
+         212,
+         500,
+         12,
+         13
+        ],
+        "overlap": 2,
+        "position": [
+         85,
+         421
+        ],
+        "bind": {
+         "picture": "sheet",
+         "number": "plant.value"
+        },
+        "modulate": [
+         0,
+         0,
+         0,
+         150
+        ]
+       }
+      ]
+     },
+     {
+      "type": "sprite_number",
+      "name": "number",
+      "digits": [
+       212,
+       500,
+       12,
+       13
+      ],
+      "overlap": 2,
+      "position": [
+       85,
+       421
+      ],
+      "bind": {
+       "picture": "sheet",
+       "number": "plant.value",
+       "alpha": "alpha",
+       "visible": "plant.kept"
+      }
+     },
+     {
+      "type": "sprite_number",
+      "name": "number_raised",
+      "digits": [
+       212,
+       500,
+       12,
+       13
+      ],
+      "overlap": 2,
+      "call": "menu_coloured",
+      "modulate": [
+       438.28125,
+       0,
+       0
+      ],
+      "position": [
+       85,
+       421
+      ],
+      "bind": {
+       "picture": "sheet",
+       "number": "plant.value",
+       "alpha": "alpha",
+       "visible": "plant.raised"
+      }
+     },
+     {
+      "type": "progress_bar",
+      "name": "bar",
+      "position": [
+       90,
+       422
+      ],
+      "size": [
+       40,
+       11
+      ],
+      "max": 1,
+      "looks": {
+       "styles": {
+        "background": {
+         "carved": "groove",
+         "margins": [
+          1,
+          2,
+          1,
+          1
+         ]
+        },
+        "fill": {
+         "shade": [
+          [
+           140,
+           238,
+           8
+          ],
+          [
+           118,
+           168,
+           105
+          ],
+          [
+           52,
+           133,
+           0
+          ],
+          [
+           37,
+           71,
+           36
+          ]
+         ]
+        }
+       }
+      },
+      "bind": {
+       "value": "plant.share",
+       "alpha": "alpha"
+      }
+     },
+     {
+      "type": "texture_rect",
+      "name": "limit",
+      "region": [
+       248,
+       344,
+       30,
+       10
+      ],
+      "expand": true,
+      "position": [
+       96,
+       423
+      ],
+      "size": [
+       30,
+       10
+      ],
+      "bind": {
+       "picture": "sheet",
+       "alpha": "alpha",
+       "visible": "plant.full"
+      }
+     }
+    ]
+   },
+   {
+    "type": "control",
+    "name": "beast",
+    "position": [
+     0,
+     0
+    ],
+    "children": [
+     {
+      "type": "panel",
+      "name": "socket",
+      "position": [
+       132,
+       347
+      ],
+      "size": [
+       19,
+       19
+      ],
+      "looks": {
+       "styles": {
+        "panel": {
+         "carved": "shallow"
+        }
+       }
+      },
+      "bind": {
+       "alpha": "alpha"
+      }
+     },
+     {
+      "type": "control",
+      "name": "attachment",
+      "position": [
+       0,
+       0
+      ],
+      "bind": {
+       "visible": "beast.has_icon"
+      },
+      "children": [
+       {
+        "type": "texture_rect",
+        "name": "shadow",
+        "call": "plain",
+        "modulate": [
+         0,
+         0,
+         0
+        ],
+        "expand": true,
+        "position": [
+         134,
+         349
+        ],
+        "size": [
+         17,
+         17
+        ],
+        "bind": {
+         "picture": "beast.icon.picture",
+         "region": "beast.icon.cell",
+         "alpha": "beast.icon.shadow_alpha"
+        }
+       },
+       {
+        "type": "texture_rect",
+        "name": "icon",
+        "expand": true,
+        "position": [
+         133,
+         348
+        ],
+        "size": [
+         17,
+         17
+        ],
+        "bind": {
+         "picture": "beast.icon.picture",
+         "region": "beast.icon.cell",
+         "alpha": "beast.icon.alpha"
+        }
+       }
+      ]
+     },
+     {
+      "type": "control",
+      "name": "depth",
+      "position": [
+       1,
+       1
+      ],
+      "bind": {
+       "alpha": "alpha"
+      },
+      "children": [
+       {
+        "type": "sprite_number",
+        "name": "number",
+        "digits": [
+         212,
+         500,
+         12,
+         13
+        ],
+        "overlap": 2,
+        "position": [
+         174,
+         349
+        ],
+        "bind": {
+         "picture": "sheet",
+         "number": "beast.value"
+        },
+        "modulate": [
+         0,
+         0,
+         0,
+         150
+        ]
+       }
+      ]
+     },
+     {
+      "type": "sprite_number",
+      "name": "number",
+      "digits": [
+       212,
+       500,
+       12,
+       13
+      ],
+      "overlap": 2,
+      "position": [
+       174,
+       349
+      ],
+      "bind": {
+       "picture": "sheet",
+       "number": "beast.value",
+       "alpha": "alpha",
+       "visible": "beast.kept"
+      }
+     },
+     {
+      "type": "sprite_number",
+      "name": "number_raised",
+      "digits": [
+       212,
+       500,
+       12,
+       13
+      ],
+      "overlap": 2,
+      "call": "menu_coloured",
+      "modulate": [
+       438.28125,
+       0,
+       0
+      ],
+      "position": [
+       174,
+       349
+      ],
+      "bind": {
+       "picture": "sheet",
+       "number": "beast.value",
+       "alpha": "alpha",
+       "visible": "beast.raised"
+      }
+     },
+     {
+      "type": "progress_bar",
+      "name": "bar",
+      "position": [
+       179,
+       350
+      ],
+      "size": [
+       40,
+       11
+      ],
+      "max": 1,
+      "looks": {
+       "styles": {
+        "background": {
+         "carved": "groove",
+         "margins": [
+          1,
+          2,
+          1,
+          1
+         ]
+        },
+        "fill": {
+         "shade": [
+          [
+           204,
+           128,
+           7
+          ],
+          [
+           140,
+           162,
+           99
+          ],
+          [
+           76,
+           66,
+           0
+          ],
+          [
+           45,
+           67,
+           33
+          ]
+         ]
+        }
+       }
+      },
+      "bind": {
+       "value": "beast.share",
+       "alpha": "alpha"
+      }
+     },
+     {
+      "type": "texture_rect",
+      "name": "limit",
+      "region": [
+       248,
+       344,
+       30,
+       10
+      ],
+      "expand": true,
+      "position": [
+       185,
+       351
+      ],
+      "size": [
+       30,
+       10
+      ],
+      "bind": {
+       "picture": "sheet",
+       "alpha": "alpha",
+       "visible": "beast.full"
+      }
+     }
+    ]
+   },
+   {
+    "type": "control",
+    "name": "sky",
+    "position": [
+     0,
+     0
+    ],
+    "children": [
+     {
+      "type": "panel",
+      "name": "socket",
+      "position": [
+       132,
+       365
+      ],
+      "size": [
+       19,
+       19
+      ],
+      "looks": {
+       "styles": {
+        "panel": {
+         "carved": "shallow"
+        }
+       }
+      },
+      "bind": {
+       "alpha": "alpha"
+      }
+     },
+     {
+      "type": "control",
+      "name": "attachment",
+      "position": [
+       0,
+       0
+      ],
+      "bind": {
+       "visible": "sky.has_icon"
+      },
+      "children": [
+       {
+        "type": "texture_rect",
+        "name": "shadow",
+        "call": "plain",
+        "modulate": [
+         0,
+         0,
+         0
+        ],
+        "expand": true,
+        "position": [
+         134,
+         367
+        ],
+        "size": [
+         17,
+         17
+        ],
+        "bind": {
+         "picture": "sky.icon.picture",
+         "region": "sky.icon.cell",
+         "alpha": "sky.icon.shadow_alpha"
+        }
+       },
+       {
+        "type": "texture_rect",
+        "name": "icon",
+        "expand": true,
+        "position": [
+         133,
+         366
+        ],
+        "size": [
+         17,
+         17
+        ],
+        "bind": {
+         "picture": "sky.icon.picture",
+         "region": "sky.icon.cell",
+         "alpha": "sky.icon.alpha"
+        }
+       }
+      ]
+     },
+     {
+      "type": "control",
+      "name": "depth",
+      "position": [
+       1,
+       1
+      ],
+      "bind": {
+       "alpha": "alpha"
+      },
+      "children": [
+       {
+        "type": "sprite_number",
+        "name": "number",
+        "digits": [
+         212,
+         500,
+         12,
+         13
+        ],
+        "overlap": 2,
+        "position": [
+         174,
+         367
+        ],
+        "bind": {
+         "picture": "sheet",
+         "number": "sky.value"
+        },
+        "modulate": [
+         0,
+         0,
+         0,
+         150
+        ]
+       }
+      ]
+     },
+     {
+      "type": "sprite_number",
+      "name": "number",
+      "digits": [
+       212,
+       500,
+       12,
+       13
+      ],
+      "overlap": 2,
+      "position": [
+       174,
+       367
+      ],
+      "bind": {
+       "picture": "sheet",
+       "number": "sky.value",
+       "alpha": "alpha",
+       "visible": "sky.kept"
+      }
+     },
+     {
+      "type": "sprite_number",
+      "name": "number_raised",
+      "digits": [
+       212,
+       500,
+       12,
+       13
+      ],
+      "overlap": 2,
+      "call": "menu_coloured",
+      "modulate": [
+       438.28125,
+       0,
+       0
+      ],
+      "position": [
+       174,
+       367
+      ],
+      "bind": {
+       "picture": "sheet",
+       "number": "sky.value",
+       "alpha": "alpha",
+       "visible": "sky.raised"
+      }
+     },
+     {
+      "type": "progress_bar",
+      "name": "bar",
+      "position": [
+       179,
+       368
+      ],
+      "size": [
+       40,
+       11
+      ],
+      "max": 1,
+      "looks": {
+       "styles": {
+        "background": {
+         "carved": "groove",
+         "margins": [
+          1,
+          2,
+          1,
+          1
+         ]
+        },
+        "fill": {
+         "shade": [
+          [
+           36,
+           212,
+           243
+          ],
+          [
+           82,
+           156,
+           179
+          ],
+          [
+           13,
+           118,
+           115
+          ],
+          [
+           24,
+           64,
+           69
+          ]
+         ]
+        }
+       }
+      },
+      "bind": {
+       "value": "sky.share",
+       "alpha": "alpha"
+      }
+     },
+     {
+      "type": "texture_rect",
+      "name": "limit",
+      "region": [
+       248,
+       344,
+       30,
+       10
+      ],
+      "expand": true,
+      "position": [
+       185,
+       369
+      ],
+      "size": [
+       30,
+       10
+      ],
+      "bind": {
+       "picture": "sheet",
+       "alpha": "alpha",
+       "visible": "sky.full"
+      }
+     }
+    ]
+   },
+   {
+    "type": "control",
+    "name": "metal",
+    "position": [
+     0,
+     0
+    ],
+    "children": [
+     {
+      "type": "panel",
+      "name": "socket",
+      "position": [
+       132,
+       383
+      ],
+      "size": [
+       19,
+       19
+      ],
+      "looks": {
+       "styles": {
+        "panel": {
+         "carved": "shallow"
+        }
+       }
+      },
+      "bind": {
+       "alpha": "alpha"
+      }
+     },
+     {
+      "type": "control",
+      "name": "attachment",
+      "position": [
+       0,
+       0
+      ],
+      "bind": {
+       "visible": "metal.has_icon"
+      },
+      "children": [
+       {
+        "type": "texture_rect",
+        "name": "shadow",
+        "call": "plain",
+        "modulate": [
+         0,
+         0,
+         0
+        ],
+        "expand": true,
+        "position": [
+         134,
+         385
+        ],
+        "size": [
+         17,
+         17
+        ],
+        "bind": {
+         "picture": "metal.icon.picture",
+         "region": "metal.icon.cell",
+         "alpha": "metal.icon.shadow_alpha"
+        }
+       },
+       {
+        "type": "texture_rect",
+        "name": "icon",
+        "expand": true,
+        "position": [
+         133,
+         384
+        ],
+        "size": [
+         17,
+         17
+        ],
+        "bind": {
+         "picture": "metal.icon.picture",
+         "region": "metal.icon.cell",
+         "alpha": "metal.icon.alpha"
+        }
+       }
+      ]
+     },
+     {
+      "type": "control",
+      "name": "depth",
+      "position": [
+       1,
+       1
+      ],
+      "bind": {
+       "alpha": "alpha"
+      },
+      "children": [
+       {
+        "type": "sprite_number",
+        "name": "number",
+        "digits": [
+         212,
+         500,
+         12,
+         13
+        ],
+        "overlap": 2,
+        "position": [
+         174,
+         385
+        ],
+        "bind": {
+         "picture": "sheet",
+         "number": "metal.value"
+        },
+        "modulate": [
+         0,
+         0,
+         0,
+         150
+        ]
+       }
+      ]
+     },
+     {
+      "type": "sprite_number",
+      "name": "number",
+      "digits": [
+       212,
+       500,
+       12,
+       13
+      ],
+      "overlap": 2,
+      "position": [
+       174,
+       385
+      ],
+      "bind": {
+       "picture": "sheet",
+       "number": "metal.value",
+       "alpha": "alpha",
+       "visible": "metal.kept"
+      }
+     },
+     {
+      "type": "sprite_number",
+      "name": "number_raised",
+      "digits": [
+       212,
+       500,
+       12,
+       13
+      ],
+      "overlap": 2,
+      "call": "menu_coloured",
+      "modulate": [
+       438.28125,
+       0,
+       0
+      ],
+      "position": [
+       174,
+       385
+      ],
+      "bind": {
+       "picture": "sheet",
+       "number": "metal.value",
+       "alpha": "alpha",
+       "visible": "metal.raised"
+      }
+     },
+     {
+      "type": "progress_bar",
+      "name": "bar",
+      "position": [
+       179,
+       386
+      ],
+      "size": [
+       40,
+       11
+      ],
+      "max": 1,
+      "looks": {
+       "styles": {
+        "background": {
+         "carved": "groove",
+         "margins": [
+          1,
+          2,
+          1,
+          1
+         ]
+        },
+        "fill": {
+         "shade": [
+          [
+           192,
+           188,
+           188
+          ],
+          [
+           135,
+           195,
+           161
+          ],
+          [
+           71,
+           98,
+           89
+          ],
+          [
+           43,
+           85,
+           26
+          ]
+         ]
+        }
+       }
+      },
+      "bind": {
+       "value": "metal.share",
+       "alpha": "alpha"
+      }
+     },
+     {
+      "type": "texture_rect",
+      "name": "limit",
+      "region": [
+       248,
+       344,
+       30,
+       10
+      ],
+      "expand": true,
+      "position": [
+       185,
+       387
+      ],
+      "size": [
+       30,
+       10
+      ],
+      "bind": {
+       "picture": "sheet",
+       "alpha": "alpha",
+       "visible": "metal.full"
+      }
+     }
+    ]
+   },
+   {
+    "type": "control",
+    "name": "mimic",
+    "position": [
+     0,
+     0
+    ],
+    "children": [
+     {
+      "type": "panel",
+      "name": "socket",
+      "position": [
+       132,
+       401
+      ],
+      "size": [
+       19,
+       19
+      ],
+      "looks": {
+       "styles": {
+        "panel": {
+         "carved": "shallow"
+        }
+       }
+      },
+      "bind": {
+       "alpha": "alpha"
+      }
+     },
+     {
+      "type": "control",
+      "name": "attachment",
+      "position": [
+       0,
+       0
+      ],
+      "bind": {
+       "visible": "mimic.has_icon"
+      },
+      "children": [
+       {
+        "type": "texture_rect",
+        "name": "shadow",
+        "call": "plain",
+        "modulate": [
+         0,
+         0,
+         0
+        ],
+        "expand": true,
+        "position": [
+         134,
+         403
+        ],
+        "size": [
+         17,
+         17
+        ],
+        "bind": {
+         "picture": "mimic.icon.picture",
+         "region": "mimic.icon.cell",
+         "alpha": "mimic.icon.shadow_alpha"
+        }
+       },
+       {
+        "type": "texture_rect",
+        "name": "icon",
+        "expand": true,
+        "position": [
+         133,
+         402
+        ],
+        "size": [
+         17,
+         17
+        ],
+        "bind": {
+         "picture": "mimic.icon.picture",
+         "region": "mimic.icon.cell",
+         "alpha": "mimic.icon.alpha"
+        }
+       }
+      ]
+     },
+     {
+      "type": "control",
+      "name": "depth",
+      "position": [
+       1,
+       1
+      ],
+      "bind": {
+       "alpha": "alpha"
+      },
+      "children": [
+       {
+        "type": "sprite_number",
+        "name": "number",
+        "digits": [
+         212,
+         500,
+         12,
+         13
+        ],
+        "overlap": 2,
+        "position": [
+         174,
+         403
+        ],
+        "bind": {
+         "picture": "sheet",
+         "number": "mimic.value"
+        },
+        "modulate": [
+         0,
+         0,
+         0,
+         150
+        ]
+       }
+      ]
+     },
+     {
+      "type": "sprite_number",
+      "name": "number",
+      "digits": [
+       212,
+       500,
+       12,
+       13
+      ],
+      "overlap": 2,
+      "position": [
+       174,
+       403
+      ],
+      "bind": {
+       "picture": "sheet",
+       "number": "mimic.value",
+       "alpha": "alpha",
+       "visible": "mimic.kept"
+      }
+     },
+     {
+      "type": "sprite_number",
+      "name": "number_raised",
+      "digits": [
+       212,
+       500,
+       12,
+       13
+      ],
+      "overlap": 2,
+      "call": "menu_coloured",
+      "modulate": [
+       438.28125,
+       0,
+       0
+      ],
+      "position": [
+       174,
+       403
+      ],
+      "bind": {
+       "picture": "sheet",
+       "number": "mimic.value",
+       "alpha": "alpha",
+       "visible": "mimic.raised"
+      }
+     },
+     {
+      "type": "progress_bar",
+      "name": "bar",
+      "position": [
+       179,
+       404
+      ],
+      "size": [
+       40,
+       11
+      ],
+      "max": 1,
+      "looks": {
+       "styles": {
+        "background": {
+         "carved": "groove",
+         "margins": [
+          1,
+          2,
+          1,
+          1
+         ]
+        },
+        "fill": {
+         "shade": [
+          [
+           204,
+           177,
+           4
+          ],
+          [
+           140,
+           195,
+           84
+          ],
+          [
+           76,
+           92,
+           0
+          ],
+          [
+           44,
+           85,
+           26
+          ]
+         ]
+        }
+       }
+      },
+      "bind": {
+       "value": "mimic.share",
+       "alpha": "alpha"
+      }
+     },
+     {
+      "type": "texture_rect",
+      "name": "limit",
+      "region": [
+       248,
+       344,
+       30,
+       10
+      ],
+      "expand": true,
+      "position": [
+       185,
+       405
+      ],
+      "size": [
+       30,
+       10
+      ],
+      "bind": {
+       "picture": "sheet",
+       "alpha": "alpha",
+       "visible": "mimic.full"
+      }
+     }
+    ]
+   },
+   {
+    "type": "control",
+    "name": "mage",
+    "position": [
+     0,
+     0
+    ],
+    "children": [
+     {
+      "type": "panel",
+      "name": "socket",
+      "position": [
+       132,
+       419
+      ],
+      "size": [
+       19,
+       19
+      ],
+      "looks": {
+       "styles": {
+        "panel": {
+         "carved": "shallow"
+        }
+       }
+      },
+      "bind": {
+       "alpha": "alpha"
+      }
+     },
+     {
+      "type": "control",
+      "name": "attachment",
+      "position": [
+       0,
+       0
+      ],
+      "bind": {
+       "visible": "mage.has_icon"
+      },
+      "children": [
+       {
+        "type": "texture_rect",
+        "name": "shadow",
+        "call": "plain",
+        "modulate": [
+         0,
+         0,
+         0
+        ],
+        "expand": true,
+        "position": [
+         134,
+         421
+        ],
+        "size": [
+         17,
+         17
+        ],
+        "bind": {
+         "picture": "mage.icon.picture",
+         "region": "mage.icon.cell",
+         "alpha": "mage.icon.shadow_alpha"
+        }
+       },
+       {
+        "type": "texture_rect",
+        "name": "icon",
+        "expand": true,
+        "position": [
+         133,
+         420
+        ],
+        "size": [
+         17,
+         17
+        ],
+        "bind": {
+         "picture": "mage.icon.picture",
+         "region": "mage.icon.cell",
+         "alpha": "mage.icon.alpha"
+        }
+       }
+      ]
+     },
+     {
+      "type": "control",
+      "name": "depth",
+      "position": [
+       1,
+       1
+      ],
+      "bind": {
+       "alpha": "alpha"
+      },
+      "children": [
+       {
+        "type": "sprite_number",
+        "name": "number",
+        "digits": [
+         212,
+         500,
+         12,
+         13
+        ],
+        "overlap": 2,
+        "position": [
+         174,
+         421
+        ],
+        "bind": {
+         "picture": "sheet",
+         "number": "mage.value"
+        },
+        "modulate": [
+         0,
+         0,
+         0,
+         150
+        ]
+       }
+      ]
+     },
+     {
+      "type": "sprite_number",
+      "name": "number",
+      "digits": [
+       212,
+       500,
+       12,
+       13
+      ],
+      "overlap": 2,
+      "position": [
+       174,
+       421
+      ],
+      "bind": {
+       "picture": "sheet",
+       "number": "mage.value",
+       "alpha": "alpha",
+       "visible": "mage.kept"
+      }
+     },
+     {
+      "type": "sprite_number",
+      "name": "number_raised",
+      "digits": [
+       212,
+       500,
+       12,
+       13
+      ],
+      "overlap": 2,
+      "call": "menu_coloured",
+      "modulate": [
+       438.28125,
+       0,
+       0
+      ],
+      "position": [
+       174,
+       421
+      ],
+      "bind": {
+       "picture": "sheet",
+       "number": "mage.value",
+       "alpha": "alpha",
+       "visible": "mage.raised"
+      }
+     },
+     {
+      "type": "progress_bar",
+      "name": "bar",
+      "position": [
+       179,
+       422
+      ],
+      "size": [
+       40,
+       11
+      ],
+      "max": 1,
+      "looks": {
+       "styles": {
+        "background": {
+         "carved": "groove",
+         "margins": [
+          1,
+          2,
+          1,
+          1
+         ]
+        },
+        "fill": {
+         "shade": [
+          [
+           212,
+           56,
+           204
+          ],
+          [
+           142,
+           134,
+           162
+          ],
+          [
+           79,
+           26,
+           97
+          ],
+          [
+           45,
+           54,
+           62
+          ]
+         ]
+        }
+       }
+      },
+      "bind": {
+       "value": "mage.share",
+       "alpha": "alpha"
+      }
+     },
+     {
+      "type": "texture_rect",
+      "name": "limit",
+      "region": [
+       248,
+       344,
+       30,
+       10
+      ],
+      "expand": true,
+      "position": [
+       185,
+       423
+      ],
+      "size": [
+       30,
+       10
+      ],
+      "bind": {
+       "picture": "sheet",
+       "alpha": "alpha",
+       "visible": "mage.full"
+      }
+     }
+    ]
+   },
+   {
+    "type": "control",
+    "name": "left_cursors",
+    "position": [
+     0,
+     0
+    ],
+    "children": [
+     {
+      "type": "control",
+      "name": "0",
+      "position": [
+       0,
+       0
+      ],
+      "children": [
+       {
+        "type": "control",
+        "name": "cursor",
+        "position": [
+         42,
+         345
+        ],
+        "size": [
+         87,
+         20
+        ]
+       }
+      ]
+     },
+     {
+      "type": "control",
+      "name": "1",
+      "position": [
+       0,
+       0
+      ],
+      "children": [
+       {
+        "type": "control",
+        "name": "cursor",
+        "position": [
+         42,
+         363
+        ],
+        "size": [
+         87,
+         20
+        ]
+       }
+      ]
+     },
+     {
+      "type": "control",
+      "name": "2",
+      "position": [
+       0,
+       0
+      ],
+      "children": [
+       {
+        "type": "control",
+        "name": "cursor",
+        "position": [
+         42,
+         381
+        ],
+        "size": [
+         87,
+         20
+        ]
+       }
+      ]
+     },
+     {
+      "type": "control",
+      "name": "3",
+      "position": [
+       0,
+       0
+      ],
+      "children": [
+       {
+        "type": "control",
+        "name": "cursor",
+        "position": [
+         42,
+         399
+        ],
+        "size": [
+         87,
+         20
+        ]
+       }
+      ]
+     },
+     {
+      "type": "control",
+      "name": "4",
+      "position": [
+       0,
+       0
+      ],
+      "children": [
+       {
+        "type": "control",
+        "name": "cursor",
+        "position": [
+         42,
+         417
+        ],
+        "size": [
+         87,
+         20
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "control",
+    "name": "right_cursors",
+    "position": [
+     0,
+     0
+    ],
+    "children": [
+     {
+      "type": "control",
+      "name": "0",
+      "position": [
+       0,
+       0
+      ],
+      "children": [
+       {
+        "type": "control",
+        "name": "cursor",
+        "position": [
+         131,
+         345
+        ],
+        "size": [
+         90,
+         20
+        ]
+       }
+      ]
+     },
+     {
+      "type": "control",
+      "name": "1",
+      "position": [
+       0,
+       0
+      ],
+      "children": [
+       {
+        "type": "control",
+        "name": "cursor",
+        "position": [
+         131,
+         363
+        ],
+        "size": [
+         90,
+         20
+        ]
+       }
+      ]
+     },
+     {
+      "type": "control",
+      "name": "2",
+      "position": [
+       0,
+       0
+      ],
+      "children": [
+       {
+        "type": "control",
+        "name": "cursor",
+        "position": [
+         131,
+         381
+        ],
+        "size": [
+         90,
+         20
+        ]
+       }
+      ]
+     },
+     {
+      "type": "control",
+      "name": "3",
+      "position": [
+       0,
+       0
+      ],
+      "children": [
+       {
+        "type": "control",
+        "name": "cursor",
+        "position": [
+         131,
+         399
+        ],
+        "size": [
+         90,
+         20
+        ]
+       }
+      ]
+     },
+     {
+      "type": "control",
+      "name": "4",
+      "position": [
+       0,
+       0
+      ],
+      "children": [
+       {
+        "type": "control",
+        "name": "cursor",
+        "position": [
+         131,
+         417
+        ],
+        "size": [
+         90,
+         20
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

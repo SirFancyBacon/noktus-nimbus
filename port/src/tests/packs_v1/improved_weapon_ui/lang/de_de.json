@@ -1,0 +1,12 @@
+{
+    "pack.improved_weapon_ui.setting.enabled": "Waffentafel",
+    "pack.improved_weapon_ui.setting.enabled.help": "\"Waffentafel\"\nAnpassen zeigt Werte,\nElemente und Monster\nder Waffe zusammen.",
+    "ui.improved_weapon_ui.weapon_board.elements": "ELEMENTE",
+    "ui.improved_weapon_ui.weapon_board.monsters": "GEGEN MONSTER",
+    "ui.improved_weapon_ui.weapon_board.whp": "WP",
+    "ui.improved_weapon_ui.weapon_board.abs": "Aufn.",
+    "ui.improved_weapon_ui.weapon_board.at": "Ag",
+    "ui.improved_weapon_ui.weapon_board.ed": "Hk",
+    "ui.improved_weapon_ui.weapon_board.sp": "Gk",
+    "ui.improved_weapon_ui.weapon_board.mp": "Zk"
+}

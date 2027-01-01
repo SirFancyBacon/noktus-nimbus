@@ -1,0 +1,271 @@
+{
+ "schema_version": 2,
+ "kind": "ui_scene",
+ "id": "improved_weapon_ui:tablet",
+ "text": {
+  "elements": {
+   "key": "ui.improved_weapon_ui.weapon_board.elements",
+   "text": "ELEMENTS"
+  },
+  "monsters": {
+   "key": "ui.improved_weapon_ui.weapon_board.monsters",
+   "text": "VS MONSTER"
+  }
+ },
+ "root": {
+  "type": "control",
+  "name": "weapon_board",
+  "position": [
+   0,
+   0
+  ],
+  "children": [
+   {
+    "type": "panel",
+    "name": "stone",
+    "position": [
+     -69,
+     163
+    ],
+    "size": [
+     305,
+     295
+    ],
+    "looks": {
+     "styles": {
+      "panel": {
+       "retail_window": "blue_stone",
+       "bevel": 10,
+       "chiselled": true
+      }
+     }
+    },
+    "bind": {
+     "alpha": "status.alpha"
+    }
+   },
+   {
+    "type": "panel",
+    "name": "sockets_well",
+    "position": [
+     -52,
+     176
+    ],
+    "size": [
+     271,
+     60
+    ],
+    "looks": {
+     "styles": {
+      "panel": {
+       "carved": "shallow"
+      }
+     }
+    },
+    "bind": {
+     "alpha": "status.alpha"
+    }
+   },
+   {
+    "type": "panel",
+    "name": "band",
+    "position": [
+     -54,
+     240
+    ],
+    "size": [
+     275,
+     16
+    ],
+    "looks": {
+     "styles": {
+      "panel": {
+       "carved": "band"
+      }
+     }
+    },
+    "bind": {
+     "alpha": "status.alpha"
+    }
+   },
+   {
+    "type": "scene",
+    "name": "status",
+    "scene": "improved_weapon_ui:tablet_status",
+    "values": "status"
+   },
+   {
+    "type": "scene",
+    "name": "element",
+    "scene": "improved_weapon_ui:tablet_element",
+    "values": "element"
+   },
+   {
+    "type": "scene",
+    "name": "monster",
+    "scene": "improved_weapon_ui:tablet_monster",
+    "values": "monster"
+   },
+   {
+    "type": "panel",
+    "name": "elements_header",
+    "position": [
+     -54,
+     324
+    ],
+    "size": [
+     92,
+     18
+    ],
+    "bind": {
+     "alpha": "status.alpha"
+    },
+    "looks": {
+     "styles": {
+      "panel": {
+       "carved": "raised"
+      }
+     }
+    },
+    "children": [
+     {
+      "type": "label",
+      "name": "title",
+      "text": "elements",
+      "align": "center",
+      "grow": {
+       "h": "both"
+      },
+      "position": [
+       46.0,
+       -3.1
+      ],
+      "looks": {
+       "font_sizes": {
+        "font_size": 0.62
+       }
+      }
+     }
+    ]
+   },
+   {
+    "type": "panel",
+    "name": "monsters_header",
+    "position": [
+     42,
+     324
+    ],
+    "size": [
+     179,
+     18
+    ],
+    "bind": {
+     "alpha": "status.alpha"
+    },
+    "looks": {
+     "styles": {
+      "panel": {
+       "carved": "raised"
+      }
+     }
+    },
+    "children": [
+     {
+      "type": "label",
+      "name": "title",
+      "text": "monsters",
+      "align": "center",
+      "grow": {
+       "h": "both"
+      },
+      "position": [
+       89.5,
+       -3.1
+      ],
+      "looks": {
+       "font_sizes": {
+        "font_size": 0.62
+       }
+      }
+     }
+    ]
+   },
+   {
+    "type": "control",
+    "name": "tab_areas",
+    "position": [
+     0,
+     0
+    ],
+    "children": [
+     {
+      "type": "control",
+      "name": "0",
+      "position": [
+       0,
+       0
+      ],
+      "children": [
+       {
+        "type": "control",
+        "name": "area",
+        "position": [
+         -56,
+         258
+        ],
+        "size": [
+         279,
+         62
+        ]
+       }
+      ]
+     },
+     {
+      "type": "control",
+      "name": "1",
+      "position": [
+       0,
+       0
+      ],
+      "children": [
+       {
+        "type": "control",
+        "name": "area",
+        "position": [
+         -56,
+         344
+        ],
+        "size": [
+         96,
+         96
+        ]
+       }
+      ]
+     },
+     {
+      "type": "control",
+      "name": "2",
+      "position": [
+       0,
+       0
+      ],
+      "children": [
+       {
+        "type": "control",
+        "name": "area",
+        "position": [
+         40,
+         344
+        ],
+        "size": [
+         183,
+         96
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

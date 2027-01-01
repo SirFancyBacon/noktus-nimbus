@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "kind": "copies",
+  "copies": {
+    "textures/dun/mpd_pack/d02m01_img-efb6252437819f79_1.png": [
+      "textures/dun/mpd_pack/d02b01_img-742cadcf4bb73150_0.png"
+    ],
+    "textures/dun/mpd_pack/d02m01_img-efb6252437819f79_1_n.png": [
+      "textures/dun/mpd_pack/d02b01_img-742cadcf4bb73150_0_n.png"
+    ]
+  }
+}

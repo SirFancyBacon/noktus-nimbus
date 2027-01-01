@@ -1,0 +1,12 @@
+{
+    "pack.qol.setting.party_pool": "Soins du groupe",
+    "pack.qol.setting.party_pool.help": "\"Soins du groupe\"\nL'eau de soin rend PV et\neau à tout le groupe.",
+    "pack.qol.setting.bag_auto_repair": "Réparation du sac",
+    "pack.qol.setting.bag_auto_repair.help": "\"Réparation du sac\"\nLa poudre de réparation\nauto marche aussi depuis\nle sac.",
+    "pack.qol.setting.favourite_food": "Plat préféré stable",
+    "pack.qol.setting.favourite_food.help": "\"Plat préféré stable\"\nUn plat préféré augmente\ntoujours autant la\ndéfense.",
+    "pack.qol.setting.repair_powder_slot": "Poudre en accès rapide",
+    "pack.qol.setting.repair_powder_slot.help": "\"Poudre en accès rapide\"\nLa poudre de réparation\nva dans un accès rapide.",
+    "pack.qol.setting.repair_powder_slot.choice.on": "Activé",
+    "pack.qol.setting.repair_powder_slot.choice.off": "Désactivé"
+}

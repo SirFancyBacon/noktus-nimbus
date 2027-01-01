@@ -33,16 +33,27 @@
 #include "itemdata.hpp"
 #include "monstorunit.hpp"
 #include "platform/datapacks.hpp"
+#include "data/pack_models.hpp"
+#include "localize/localize.hpp"
+#include "platform/config.hpp"
 #include "platform/mod_report.hpp"
+#include "platform/pack_settings.hpp"
 #include "qol/features.hpp"
 #include "quest/documents.hpp"
 #include "quest/framework.hpp"
 #include "shop.hpp"
 #include "shop/hooks.hpp"
+#include "save/character_settings.hpp"
 #include "shop/stock.hpp"
+#include "sound/published.hpp"
 #include "sound/soundtrack.hpp"
 #include "tags/tags.hpp"
 #include "tests/platform_fixture.hpp"
+#include "ui/node/scene_document.hpp"
+#include "world/grass.hpp"
+#include "world/legs.hpp"
+#include "world/vegetation.hpp"
+#include "world/wind.hpp"
 
 namespace dc::test {
 
@@ -66,18 +77,21 @@ protected:
         fs::create_directories(data);
         fs::copy(fs::path(__FILE__).parent_path() / "packs_v1", directory / "datapacks", fs::copy_options::recursive);
         std::ofstream(directory / "datapacks/datapacks.json")
-            << R"({"schema_version": 1, "load_order": ["full", "qol", "enhanced_fishing", "legacy", "forms", "bare", "examples"]})";
+            << R"({"schema_version": 1, "load_order": ["full", "qol", "enhanced_fishing", "improved_weapon_ui", "legacy", "forms", "bare", "examples"]})";
     }
 
     void TearDown() override {
         datapacks::Clear();
         LoadAll();
+        ConfigSetCharacterHook(nullptr); // as CharacterSettingsStart left them
+        ConfigSetCharacterKeys({});
         quest::Clear();
         fs::remove_all(directory);
     }
 
     // Every framework's documents, in the order the game reads them as it starts (app/gameloop.cpp).
     static void LoadAll() {
+        localize::LocalizeReloadLanguage(); // the packs' strings join the game's own
         item::Load();
         fishing::Load();
         enemies::LoadCustomSpecies();
@@ -88,13 +102,19 @@ protected:
         enemies::LoadFloors();
         enemies::LoadSpeciesStats();
         combat::LoadRules();
+        world::wind::Load();
+        world::grass::Load();
+        world::legs::Load();
+        world::vegetation::Load();
+        sound::LoadPackMusic();
         georama::Load();
         qol::Load();
-        sound::LoadPackMusic();
         quest::LoadDocuments();
+        ui::node::LoadUiDocuments();
         combat::LoadActions();
         combat::monsters::LoadMonsters();
         hooks::LoadRules();
+        save::CharacterSettingsStart(); // the settings the packs hold, checked
     }
 };
 
@@ -317,6 +337,63 @@ TEST_F(PacksV1, EveryVersionOneDocumentLoadsWithNothingRefusedOrReported) {
     for (const char *quest : {"quest.chronicle:bait_shop", "quest.rutys_rods", "quest.forms:watcher", "quest.carls_slingshot"}) {
         EXPECT_TRUE(quests.contains(quest)) << quest;
     }
+
+    // Tags of monster species, as `species` and as `monster`: one kind.
+    for (const char *tag : {"chronicle:undead", "forms:undead"}) {
+        const std::vector<std::string> *undead = tags::Members(tag, tags::Of::Monster);
+        ASSERT_NE(undead, nullptr) << tag;
+        EXPECT_EQ(*undead, std::vector<std::string>{"vanilla:skeleton_soldier"}) << tag;
+    }
+    // The shops: the game's stock, a patch adding to a keeper's and making a pack's own shop.
+    const shop::Stock *stall = shop::Find("chronicle:stall");
+    ASSERT_NE(stall, nullptr) << "a pack's shop, made by a patch";
+    const std::vector<shop::Good> stall_goods = shop::OnSale(*stall);
+    ASSERT_EQ(stall_goods.size(), 2u);
+    EXPECT_EQ(stall_goods[0].item, ITEM_ANTIDOTE_DRINK);
+    EXPECT_EQ(stall_goods[1].item, ITEM_HOLY_WATER);
+    // The visuals: grass, wind and legs as the game's own documents give them.
+    EXPECT_FLOAT_EQ(world::grass::TownHeight(1), 0.3f) << "Matataki's grass";
+    EXPECT_FLOAT_EQ(world::wind::Town(2).strength, 1.3f) << "Queens' wind";
+    const std::vector<game::foot_ik::LegNames> *dran_legs = world::legs::ForMonster(enemies::SpeciesEntry("vanilla:dran"));
+    ASSERT_NE(dran_legs, nullptr);
+    EXPECT_EQ(dran_legs->size(), 4u);
+    // UI scenes and a theme from packs: the Improved Weapon UI's, the examples' board in its theme.
+    EXPECT_NE(ui::node::FindScene("improved_weapon_ui:weapon_card"), nullptr);
+    EXPECT_NE(ui::node::FindScene("example:board"), nullptr);
+    // A pack's setting, written at its field before the reader sees the document (a number: the lamp's price, its default 60 over
+    // the document's 40), a setting it holds, and the mod API its scripts' names are in.
+    const item::Def *lamp = item::Find("forms:lamp");
+    ASSERT_NE(lamp, nullptr);
+    ASSERT_TRUE(shop::ItemPrices(lamp->number).has_value());
+    EXPECT_EQ(shop::ItemPrices(lamp->number)->buy, 60);
+    EXPECT_EQ(localize::LocalizeText("pack.forms.setting.lamp_price", ""), "Lamp Price") << "its text, from the pack's lang/";
+    save::ApplyCharacterSettings("{}"); // a character in play, over whom holds are laid
+    const nlohmann::json in_play = nlohmann::json::parse(ConfigCharacterValuesInPlay());
+    EXPECT_EQ(in_play.value("packs.qol.party_pool", true), false) << "qol's switch, held off by forms over its default";
+    EXPECT_EQ(ConfigHeldBy("packs.qol.party_pool"), "Mod API 1: pictures, models and more forms");
+    save::ClearCharacterSettings();
+    EXPECT_EQ(datapacks::CompatOf("forms"), "moonfactory") << "read (only scripts' names take it)";
+    // Files at the game's paths: a texture's picture and its normal map, each with its KTX2 compressed for the GPU, found at a
+    // copy's path in both forms.
+    for (const char *path : {"textures/dun/mpd_pack/d02b01_img-742cadcf4bb73150_0.png", "textures/dun/mpd_pack/d02b01_img-742cadcf4bb73150_0.ktx2",
+                             "textures/dun/mpd_pack/d02b01_img-742cadcf4bb73150_0_n.ktx2"}) {
+        EXPECT_EQ(datapacks::Find(path).size(), 1u) << path;
+    }
+    // A vegetation rule's model, read as the crowns read it: a level "lod0" to draw.
+    data::pack_models::Identity stub;
+    stub.file = "props/stub/model.gltf";
+    const std::shared_ptr<const data::pack_models::Model> stub_model = data::pack_models::Find(stub, {});
+    ASSERT_NE(stub_model, nullptr);
+    EXPECT_TRUE(std::ranges::any_of(stub_model->nodes, [](const auto &node) { return node.name == "lod0"; }));
+    // Sound's tables at the game's paths: the effects' and the sequences' volumes.
+    const std::optional<std::vector<sound::EffectVolume>> effects = sound::EffectVolumes("sound/tbl/setbl.txt");
+    ASSERT_TRUE(effects.has_value());
+    ASSERT_EQ(effects->size(), 2u);
+    EXPECT_EQ((*effects)[0].volume, 100);
+    const std::optional<std::vector<sound::SequenceVolume>> sequences = sound::SequenceVolumes("sound/tbl/sqtbl.txt");
+    ASSERT_TRUE(sequences.has_value());
+    ASSERT_EQ(sequences->size(), 2u);
+    EXPECT_EQ((*sequences)[1].volume, 127);
 }
 
 } // namespace

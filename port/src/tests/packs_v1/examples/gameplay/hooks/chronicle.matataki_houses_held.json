@@ -1,0 +1,9 @@
+{
+  "schema_version": 2,
+  "kind": "hook_rule",
+  "id": "chronicle:matataki_houses_held",
+  "hook": "vanilla:georama.part_allowed",
+  "if": { "town": "vanilla:matataki", "part": [2, 3], "kind": "building" },
+  "condition": { "game_flag": 120 },
+  "set": { "allowed": 0 }
+}

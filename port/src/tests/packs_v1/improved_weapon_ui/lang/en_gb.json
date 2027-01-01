@@ -1,0 +1,12 @@
+{
+    "pack.improved_weapon_ui.setting.enabled": "Weapon Tablet",
+    "pack.improved_weapon_ui.setting.enabled.help": "\"Weapon Tablet\"\nCustomize shows the\nweapon's stats, elements\nand monsters together.",
+    "ui.improved_weapon_ui.weapon_board.elements": "ELEMENTS",
+    "ui.improved_weapon_ui.weapon_board.monsters": "VS MONSTER",
+    "ui.improved_weapon_ui.weapon_board.whp": "WHp.",
+    "ui.improved_weapon_ui.weapon_board.abs": "Abs.",
+    "ui.improved_weapon_ui.weapon_board.at": "At",
+    "ui.improved_weapon_ui.weapon_board.ed": "Ed",
+    "ui.improved_weapon_ui.weapon_board.sp": "Sp",
+    "ui.improved_weapon_ui.weapon_board.mp": "Mp"
+}
