@@ -10,6 +10,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Added
 
+- Mods: docs/MOONFACTORY.md says what stands here for each of Jeffie's MoonFactory operations: this game's call of the name or
+  another, documents or hooks, or nothing in 1.0.
 - Mods: scripts ask whether the game offers a call, an event, a hook or an attached script's handler (`game.api.supports`) and
   list all of them (`game.api.list`); docs/MODDING.md's promise of what stays working covers scripts and hooks. docs/SCRIPTING.md.
 - Mods: scripts send the player from a town to a town or dungeon the world map offers, as its Move menu does

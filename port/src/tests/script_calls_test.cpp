@@ -1050,7 +1050,7 @@ TEST_F(ScriptCalls, WhatTheGameOffersIsAskedByNameAndListed) {
     EXPECT_EQ(printed[4], "vanilla:combat.monster_damage\ttrue\tsupported\thook\t");
     EXPECT_EQ(printed[5], "on_used\ttrue\tsupported\thandler\t");
     EXPECT_EQ(printed[6], "decide_price\ttrue\tsupported\tdecision\t");
-    EXPECT_EQ(printed[7], "georama.river_set\tfalse\tunsupported\tnil\tnot in this game");
+    EXPECT_EQ(printed[7], "georama.river_set\tfalse\tunsupported\tnil\tnot in this game (docs/MOONFACTORY.md: what stands for each of Jeffie's operations)");
     EXPECT_TRUE(printed[8].starts_with("items.give")) << printed[8];
     EXPECT_TRUE(printed[8].contains("false\tunsupported")) << "the whole string, not cut at its zero byte";
     EXPECT_TRUE(printed[9].ends_with("invalid_argument")) << printed[9];

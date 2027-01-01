@@ -307,7 +307,8 @@ says when the change is made, and the player's own changes send it too; a dungeo
 doesn't. A change asked and not yet made is called off by asking
 for the character being played, and is dropped where the dungeon is left first or the game would refuse it by then.
 
-The names and shapes are Jeffie's API's (its `tools/modapi`), with these differences:
+The names and shapes are Jeffie's API's (its `tools/modapi`), with these differences (what stands for each of his operations this
+game has no call of the name for, docs/MOONFACTORY.md):
 
 - **Ours alone:** `items.count`, `world.number_get` and `world.number_set`; `player.get` taking a `character`, and its
   `ailments`.

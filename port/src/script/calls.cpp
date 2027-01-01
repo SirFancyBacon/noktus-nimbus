@@ -242,7 +242,7 @@ int ApiSupports(lua_State *thread) {
     SetString(thread, "path", path);
     SetBool(thread, "supported", !kind.empty());
     SetString(thread, "status", kind.empty() ? "unsupported" : "supported");
-    SetString(thread, "reason", !kind.empty() ? "" : routed ? "not sent by this game yet (this pack's MoonFactory meaning)" : "not in this game");
+    SetString(thread, "reason", !kind.empty() ? "" : routed ? "not sent by this game yet (this pack's MoonFactory meaning)" : "not in this game (docs/MOONFACTORY.md: what stands for each of Jeffie's operations)");
     if (!kind.empty()) {
         SetString(thread, "kind", kind);
     }

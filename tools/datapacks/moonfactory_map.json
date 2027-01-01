@@ -1,0 +1,1760 @@
+{
+ "schema_version": 1,
+ "kind": "moonfactory_map",
+ "source": "Jeffie's API for Dark Cloud: the pr16 branch's tools/modapi/ops/*.json, each operation whose games include dc1",
+ "operations": [
+  {
+   "name": "animations.register",
+   "status": "not_in_1_0",
+   "note": "a pack edits the motions a model already has (docs/STANDARD_MOTIONS.md, section 6); new ones come later"
+  },
+  {
+   "name": "animations.play",
+   "status": "ours",
+   "ours": [
+    "enemies.play"
+   ],
+   "note": "a monster's own motions by name, under the combat framework's hold"
+  },
+  {
+   "name": "animations.stop",
+   "status": "ours",
+   "ours": [
+    "enemies.release"
+   ]
+  },
+  {
+   "name": "animations.player_register",
+   "status": "not_in_1_0",
+   "note": "a pack edits the motions a character's model already has (docs/STANDARD_MOTIONS.md, section 6); new ones come later"
+  },
+  {
+   "name": "animations.player_unregister",
+   "status": "not_in_1_0",
+   "note": "as animations.player_register"
+  },
+  {
+   "name": "animations.player_list",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "animations.monster_register",
+   "status": "not_in_1_0",
+   "note": "a pack edits the motions a monster's model already has (docs/STANDARD_MOTIONS.md, section 6); new ones come later"
+  },
+  {
+   "name": "animations.monster_unregister",
+   "status": "not_in_1_0",
+   "note": "as animations.monster_register"
+  },
+  {
+   "name": "animations.monster_list",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "api.list",
+   "status": "same"
+  },
+  {
+   "name": "api.supports",
+   "status": "same"
+  },
+  {
+   "name": "api.call",
+   "status": "not_in_1_0",
+   "note": "every call is made by its own name"
+  },
+  {
+   "name": "audio.register",
+   "status": "not_in_1_0",
+   "note": "a pack replaces the game's sounds at their paths (docs/AUDIO_FRAMEWORK.md), adding none"
+  },
+  {
+   "name": "audio.play",
+   "status": "ours",
+   "ours": [
+    "audio.se_play"
+   ],
+   "note": "the game's sound effects by table number"
+  },
+  {
+   "name": "audio.stop",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "audio.se_play",
+   "status": "same"
+  },
+  {
+   "name": "audio.bgm_play",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "audio.bgm_stop",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "audio.music_set",
+   "status": "instead",
+   "note": "soundtrack documents play a pack's recordings in place of the game's music (docs/SOUNDTRACK.md, \"From packs\")"
+  },
+  {
+   "name": "audio.music_clear",
+   "status": "instead",
+   "note": "as audio.music_set"
+  },
+  {
+   "name": "characters.list",
+   "status": "not_in_1_0",
+   "ours": [
+    "characters.get"
+   ],
+   "note": "a playable character by ID, one at a time"
+  },
+  {
+   "name": "characters.get",
+   "status": "same"
+  },
+  {
+   "name": "characters.register",
+   "status": "instead",
+   "note": "custom monster species documents (docs/ENEMIES.md, \"Custom species\"); villagers aren't added"
+  },
+  {
+   "name": "characters.villager_chat",
+   "status": "not_in_1_0",
+   "ours": [
+    "vanilla:dialog.talk"
+   ],
+   "note": "the talk hook takes part as the player talks to a villager"
+  },
+  {
+   "name": "characters.register_playable",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "characters.spawn",
+   "status": "not_in_1_0",
+   "ours": [
+    "vanilla:enemy.spawn"
+   ],
+   "note": "enemy floor documents choose a floor's species (docs/ENEMIES.md); the spawn hook takes part as the game places a monster"
+  },
+  {
+   "name": "combat.get",
+   "status": "ours",
+   "ours": [
+    "entities.query"
+   ],
+   "note": "the floor's live monsters with their life and stats"
+  },
+  {
+   "name": "combat.damage",
+   "status": "same"
+  },
+  {
+   "name": "combat.status_add",
+   "status": "same"
+  },
+  {
+   "name": "combat.feel_set",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "combat.feel_clear",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "combat.strike_player",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "combat.heal",
+   "status": "ours",
+   "ours": [
+    "entities.set_stats"
+   ],
+   "note": "set its hp"
+  },
+  {
+   "name": "combat.register_player_formula",
+   "status": "instead",
+   "ours": [
+    "vanilla:combat.player_damage"
+   ],
+   "note": "hook rules or handlers (docs/HOOKS.md)"
+  },
+  {
+   "name": "combat.register_formula",
+   "status": "instead",
+   "ours": [
+    "vanilla:combat.monster_damage"
+   ],
+   "note": "hook rules or handlers (docs/HOOKS.md)"
+  },
+  {
+   "name": "commands.register",
+   "status": "not_in_1_0",
+   "note": "MoonFactory's own manager; a pack's settings show on the Mod Settings tab (docs/DOCUMENTS.md, \"Pack settings\")"
+  },
+  {
+   "name": "commands.execute",
+   "status": "not_in_1_0",
+   "note": "MoonFactory's own manager; a pack's settings show on the Mod Settings tab (docs/DOCUMENTS.md, \"Pack settings\")"
+  },
+  {
+   "name": "commands.unregister",
+   "status": "not_in_1_0",
+   "note": "MoonFactory's own manager; a pack's settings show on the Mod Settings tab (docs/DOCUMENTS.md, \"Pack settings\")"
+  },
+  {
+   "name": "compat.list",
+   "status": "ours",
+   "ours": [
+    "api.list"
+   ]
+  },
+  {
+   "name": "compat.supports",
+   "status": "ours",
+   "ours": [
+    "api.supports"
+   ]
+  },
+  {
+   "name": "content.list",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "content.register",
+   "status": "instead",
+   "note": "documents: custom items and weapons (docs/ITEM_FRAMEWORK.md), species (docs/ENEMIES.md, \"Custom species\")"
+  },
+  {
+   "name": "content.unregister",
+   "status": "instead",
+   "note": "a pack switched off takes its documents with it"
+  },
+  {
+   "name": "debug.inspect",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "debug.profile",
+   "status": "not_in_1_0",
+   "note": "DC_PERF_SCRIPTS=1 prints the scripts' time a tick (docs/SCRIPTING.md, \"Time and memory\")"
+  },
+  {
+   "name": "debug.overlay_register",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "dungeons.list",
+   "status": "not_in_1_0",
+   "ours": [
+    "dungeons.get"
+   ],
+   "note": "a dungeon by ID, one at a time; the IDs are in docs/DOCUMENTS.md, \"IDs\""
+  },
+  {
+   "name": "dungeons.get",
+   "status": "same"
+  },
+  {
+   "name": "dungeons.register",
+   "status": "not_in_1_0",
+   "note": "past the game's own tables (rooms, slots, floors)"
+  },
+  {
+   "name": "dungeons.selection",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "dungeons.set_badges",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "dungeons.set_modifiers",
+   "status": "not_in_1_0",
+   "note": "past the game's own tables (rooms, slots, floors)"
+  },
+  {
+   "name": "dungeons.set_population",
+   "status": "not_in_1_0",
+   "ours": [
+    "vanilla:enemy.spawn"
+   ],
+   "note": "enemy floor documents choose a floor's species, not how many (docs/ENEMIES.md, \"Floors\"); the spawn hook may cancel one"
+  },
+  {
+   "name": "dungeons.set_enemy_survival",
+   "status": "instead",
+   "ours": [
+    "vanilla:combat.monster_killed"
+   ],
+   "note": "a handler cancels the kill, leaving it life (not for a boss, the floor key's carrier or one whose death runs a program: docs/HOOKS.md)"
+  },
+  {
+   "name": "dungeons.set_layout",
+   "status": "not_in_1_0",
+   "note": "past the game's own tables (rooms, slots, floors)"
+  },
+  {
+   "name": "dungeons.set_seed",
+   "status": "same"
+  },
+  {
+   "name": "dungeons.chests_get",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "dungeons.set_opened_chests",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "dungeons.set_exit_room",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "dungeons.floor_rules_get",
+   "status": "not_in_1_0",
+   "ours": [
+    "vanilla:dungeon.floor_limit"
+   ],
+   "note": "the limit hook hears each floor's limit as it starts"
+  },
+  {
+   "name": "dungeons.floor_rules_set",
+   "status": "instead",
+   "ours": [
+    "vanilla:dungeon.floor_limit"
+   ],
+   "note": "handlers or rules on the limit hook set a floor's limit as it starts, to none, no weapon change or thirst, not a character (docs/HOOKS.md); the game's own limits are in docs/DUNGEON.md, \"Floor select\""
+  },
+  {
+   "name": "dungeons.shared_events_get",
+   "status": "not_in_1_0",
+   "note": "co-op, not in this game"
+  },
+  {
+   "name": "dungeons.shared_event_run",
+   "status": "not_in_1_0",
+   "note": "co-op, not in this game"
+  },
+  {
+   "name": "dungeons.map_snapshot",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "dungeons.set_seen",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "dungeons.set_waypoint",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "dungeons.set_character_blocks",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "dungeons.set_zones",
+   "status": "not_in_1_0",
+   "note": "past the game's own tables (rooms, slots, floors)"
+  },
+  {
+   "name": "dungeons.set_exits",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "dungeons.warp",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "dungeons.drop_token",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "dungeons.drop_gilda",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "dungeons.enter_floor",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "dungeons.set_arrival",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "dungeons.zones_get",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "dungeons.set_warden_room",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "dungeons.warden_room_get",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "dungeons.room_seal",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "dungeons.room_release",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "dungeons.zone_gate_open",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "dungeons.warden_room_release",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "dungeons.set_rest_room",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "dungeons.rest_room_get",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "dungeons.set_npc_marks",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "dungeons.set_npc_models",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "dungeons.play_event",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "dungeons.set_quick_passage",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "dungeons.set_floor_select",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "dungeons.set_story_exits",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "dungeons.set_backrooms",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "dungeons.set_weapon_drops",
+   "status": "instead",
+   "ours": [
+    "vanilla:dungeon.chest_fill"
+   ],
+   "note": "dungeon loot documents (docs/DUNGEON.md) and the chest hook"
+  },
+  {
+   "name": "dungeons.chest_weapons_add",
+   "status": "instead",
+   "ours": [
+    "vanilla:dungeon.chest_fill"
+   ],
+   "note": "dungeon loot documents name a pack's weapons too (docs/DUNGEON.md)"
+  },
+  {
+   "name": "dungeons.chest_weapons_clear",
+   "status": "instead",
+   "note": "a pack switched off takes its loot documents with it"
+  },
+  {
+   "name": "dungeons.set_shortcuts",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "dungeons.shortcuts_get",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "dungeons.floor_redirect",
+   "status": "not_in_1_0",
+   "note": "past the game's own tables (rooms, slots, floors)"
+  },
+  {
+   "name": "dungeons.loot_get",
+   "status": "not_in_1_0",
+   "ours": [
+    "vanilla:enemy.drops"
+   ],
+   "note": "species documents hold a species' drops (docs/ENEMIES.md); the drops hook hears each as the game rolls it"
+  },
+  {
+   "name": "dungeons.loot_override",
+   "status": "instead",
+   "ours": [
+    "vanilla:enemy.drops",
+    "entities.set_stats"
+   ],
+   "note": "species documents, the drops hook, or one live monster's drop_item"
+  },
+  {
+   "name": "dungeons.back_floor_get",
+   "status": "not_in_1_0",
+   "note": "game.dungeon.back_floor says when the party goes to it"
+  },
+  {
+   "name": "dungeons.back_floor_enter",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "dungeons.lighting_get",
+   "status": "not_in_1_0",
+   "note": "touches drawing"
+  },
+  {
+   "name": "dungeons.lighting_set",
+   "status": "not_in_1_0",
+   "note": "touches drawing"
+  },
+  {
+   "name": "economy.get",
+   "status": "same"
+  },
+  {
+   "name": "economy.add",
+   "status": "same"
+  },
+  {
+   "name": "economy.spend",
+   "status": "same"
+  },
+  {
+   "name": "effects.burst",
+   "status": "same"
+  },
+  {
+   "name": "entities.query",
+   "status": "same"
+  },
+  {
+   "name": "entities.get",
+   "status": "same"
+  },
+  {
+   "name": "entities.set_stats",
+   "status": "same"
+  },
+  {
+   "name": "entities.scale_set",
+   "status": "not_in_1_0",
+   "note": "touches drawing"
+  },
+  {
+   "name": "entities.script_int_set",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "entities.spawn",
+   "status": "not_in_1_0",
+   "ours": [
+    "vanilla:enemy.spawn"
+   ],
+   "note": "as characters.spawn"
+  },
+  {
+   "name": "entities.despawn",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "entities.set_active_limit",
+   "status": "not_in_1_0",
+   "note": "past the game's own tables (rooms, slots, floors)"
+  },
+  {
+   "name": "entities.tint",
+   "status": "not_in_1_0",
+   "note": "touches drawing"
+  },
+  {
+   "name": "entities.knockback",
+   "status": "same"
+  },
+  {
+   "name": "events.list",
+   "status": "ours",
+   "ours": [
+    "api.list"
+   ],
+   "note": "its events"
+  },
+  {
+   "name": "events.subscribe",
+   "status": "same"
+  },
+  {
+   "name": "events.unsubscribe",
+   "status": "same"
+  },
+  {
+   "name": "events.natives",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "events.call",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "georama.town_export",
+   "status": "not_in_1_0",
+   "note": "co-op, not in this game"
+  },
+  {
+   "name": "georama.town_import",
+   "status": "not_in_1_0",
+   "note": "co-op, not in this game"
+  },
+  {
+   "name": "georama.get",
+   "status": "not_in_1_0",
+   "note": "the game.georama events say what changes"
+  },
+  {
+   "name": "georama.element_set",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "georama.request_set",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "georama.register",
+   "status": "not_in_1_0",
+   "note": "Georama parts documents retune a town's 24 parts (docs/GEORAMA.md), adding none"
+  },
+  {
+   "name": "georama.place",
+   "status": "not_in_1_0",
+   "ours": [
+    "vanilla:georama.place"
+   ],
+   "note": "the place hook takes part as the player sets a part down"
+  },
+  {
+   "name": "georama.remove",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "georama.atla_list",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "georama.atla_spawn",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "georama.atla_collect",
+   "status": "not_in_1_0",
+   "note": "Atla documents say where each Atla lies (docs/GEORAMA.md); game.georama.atla_collected when the player takes one"
+  },
+  {
+   "name": "georama.satisfaction_get",
+   "status": "not_in_1_0",
+   "note": "game.georama.request_changed says when a request is met"
+  },
+  {
+   "name": "info.get",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "input.bind",
+   "status": "same"
+  },
+  {
+   "name": "input.unbind",
+   "status": "same"
+  },
+  {
+   "name": "input.state",
+   "status": "same"
+  },
+  {
+   "name": "input.consume",
+   "status": "same"
+  },
+  {
+   "name": "input.axis",
+   "status": "same"
+  },
+  {
+   "name": "input.wheel_mode_set",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "input.block_native",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "input.context_push",
+   "status": "same"
+  },
+  {
+   "name": "input.context_pop",
+   "status": "same"
+  },
+  {
+   "name": "input.context_get",
+   "status": "same"
+  },
+  {
+   "name": "items.icon_set",
+   "status": "not_in_1_0",
+   "note": "the icon sheet is a texture a pack replaces (docs/PC.md, \"Game data\"); a custom item takes its own picture (docs/ITEM_FRAMEWORK.md, \"Icon pictures\")"
+  },
+  {
+   "name": "items.list",
+   "status": "not_in_1_0",
+   "note": "the item tables' documents list them (darkcloud --export-gameplay writes the game's)"
+  },
+  {
+   "name": "items.get",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "items.register",
+   "status": "instead",
+   "note": "custom item documents (docs/ITEM_FRAMEWORK.md)"
+  },
+  {
+   "name": "items.give",
+   "status": "same"
+  },
+  {
+   "name": "items.remove",
+   "status": "same"
+  },
+  {
+   "name": "items.use",
+   "status": "not_in_1_0",
+   "ours": [
+    "vanilla:item.use"
+   ],
+   "note": "the use hook takes part as the player uses an item"
+  },
+  {
+   "name": "items.owned",
+   "status": "not_in_1_0",
+   "ours": [
+    "items.count"
+   ],
+   "note": "how many of an item, by ID"
+  },
+  {
+   "name": "items.quick_slots",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "items.charm_slots",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "items.charm_slots_set",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "items.gear",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "items.gear_give",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "items.gear_page_set",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "items.gear_stock_set",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "items.gear_equip",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "items.gear_unequip",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "items.gear_remove",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "items.quick_slot_select",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "items.quick_slot_use",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "localization.register",
+   "status": "instead",
+   "note": "a pack's strings in every language (docs/LOCALIZATION.md)"
+  },
+  {
+   "name": "localization.get",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "locations.list",
+   "status": "not_in_1_0",
+   "note": "the towns' and dungeons' IDs are in docs/DOCUMENTS.md, \"IDs\""
+  },
+  {
+   "name": "locations.get",
+   "status": "not_in_1_0",
+   "ours": [
+    "world.get"
+   ],
+   "note": "where the player is"
+  },
+  {
+   "name": "locations.register",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "messages.post",
+   "status": "not_in_1_0",
+   "note": "online, not in this game"
+  },
+  {
+   "name": "messages.list",
+   "status": "not_in_1_0",
+   "note": "online, not in this game"
+  },
+  {
+   "name": "messages.rate",
+   "status": "not_in_1_0",
+   "note": "online, not in this game"
+  },
+  {
+   "name": "messages.remove",
+   "status": "not_in_1_0",
+   "note": "online, not in this game"
+  },
+  {
+   "name": "models.register",
+   "status": "instead",
+   "note": "a custom species names its model (docs/ENEMIES.md, \"Custom species\"); a pack's model stands at the path export-model writes (docs/MODEL_FRAMEWORK.md, section 6)"
+  },
+  {
+   "name": "models.unregister",
+   "status": "instead",
+   "note": "a pack switched off takes its models with it"
+  },
+  {
+   "name": "models.replace",
+   "status": "instead",
+   "note": "as models.register"
+  },
+  {
+   "name": "models.resolve",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "models.remove",
+   "status": "instead",
+   "note": "as models.unregister"
+  },
+  {
+   "name": "mods.list",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "mods.settings_get",
+   "status": "not_in_1_0",
+   "note": "documents' conditions read a pack's settings (docs/DOCUMENTS.md, \"Pack settings\")"
+  },
+  {
+   "name": "mods.settings_overlay",
+   "status": "not_in_1_0",
+   "note": "co-op, not in this game"
+  },
+  {
+   "name": "mods.settings_overlay_clear",
+   "status": "not_in_1_0",
+   "note": "co-op, not in this game"
+  },
+  {
+   "name": "monsters.mirror_get",
+   "status": "not_in_1_0",
+   "note": "co-op, not in this game"
+  },
+  {
+   "name": "monsters.puppet_set",
+   "status": "not_in_1_0",
+   "note": "co-op, not in this game"
+  },
+  {
+   "name": "monsters.puppet_clear",
+   "status": "not_in_1_0",
+   "note": "co-op, not in this game"
+  },
+  {
+   "name": "monsters.mirror_hit",
+   "status": "not_in_1_0",
+   "note": "co-op, not in this game"
+  },
+  {
+   "name": "monsters.natives",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "monsters.call",
+   "status": "instead",
+   "ours": [
+    "enemies.down",
+    "enemies.stagger",
+    "enemies.play"
+   ],
+   "note": "the combat framework holds a monster and plays its motions (docs/COMBAT_FRAMEWORK.md, \"Enemy control\"); retail's AI commands aren't run"
+  },
+  {
+   "name": "net.host",
+   "status": "not_in_1_0",
+   "note": "co-op, not in this game"
+  },
+  {
+   "name": "net.join",
+   "status": "not_in_1_0",
+   "note": "co-op, not in this game"
+  },
+  {
+   "name": "net.leave",
+   "status": "not_in_1_0",
+   "note": "co-op, not in this game"
+  },
+  {
+   "name": "net.status",
+   "status": "not_in_1_0",
+   "note": "co-op, not in this game"
+  },
+  {
+   "name": "net.send",
+   "status": "not_in_1_0",
+   "note": "co-op, not in this game"
+  },
+  {
+   "name": "net.receive",
+   "status": "not_in_1_0",
+   "note": "co-op, not in this game"
+  },
+  {
+   "name": "party.list",
+   "status": "same"
+  },
+  {
+   "name": "party.active",
+   "status": "same"
+  },
+  {
+   "name": "party.set_active",
+   "status": "same"
+  },
+  {
+   "name": "party.join",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "party.leave",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "party.town_active",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "party.town_set_active",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "party.recruit",
+   "status": "not_in_1_0",
+   "note": "Dark Chronicle's"
+  },
+  {
+   "name": "party.companion_set",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "party.companion_get",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "physics.query",
+   "status": "same"
+  },
+  {
+   "name": "physics.velocity_get",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "physics.velocity_set",
+   "status": "ours",
+   "ours": [
+    "entities.knockback"
+   ],
+   "note": "a shove along the ground that slows to a stop"
+  },
+  {
+   "name": "player.get",
+   "status": "same"
+  },
+  {
+   "name": "player.set",
+   "status": "same"
+  },
+  {
+   "name": "player.heal",
+   "status": "same"
+  },
+  {
+   "name": "player.damage",
+   "status": "ours",
+   "ours": [
+    "player.set"
+   ],
+   "note": "set its life, from 1"
+  },
+  {
+   "name": "player.status_add",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "player.status_remove",
+   "status": "same"
+  },
+  {
+   "name": "player.thirst_get",
+   "status": "ours",
+   "ours": [
+    "player.get",
+    "vanilla:player.thirst_drain"
+   ],
+   "note": "water and its most; the drain hook sets how fast"
+  },
+  {
+   "name": "player.thirst_set",
+   "status": "same"
+  },
+  {
+   "name": "player.tuning_set",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "player.tuning_clear",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "player.moves_set",
+   "status": "not_in_1_0",
+   "note": "combat action documents change the attacks characters have (docs/COMBAT_ACTIONS.md)"
+  },
+  {
+   "name": "player.moves_clear",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "player.form_set",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "player.move_play",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "player.critical_set",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "player.critical_clear",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "player.form_clear",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "player.invincible",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "player.fatal_guard",
+   "status": "instead",
+   "ours": [
+    "vanilla:combat.player_damage"
+   ],
+   "note": "a handler (not a rule) lowers the damage to leave the character life"
+  },
+  {
+   "name": "player.guard_rules_set",
+   "status": "instead",
+   "ours": [
+    "vanilla:combat.player_damage"
+   ],
+   "note": "combat rules documents hold the perfect guard; the player damage hook what a guarded hit costs, which breaks the guard past the gauge (docs/COMBAT_FRAMEWORK.md, \"Guard\")"
+  },
+  {
+   "name": "player.guard_rules_clear",
+   "status": "instead",
+   "note": "as player.guard_rules_set"
+  },
+  {
+   "name": "player.gauge_rules_set",
+   "status": "instead",
+   "ours": [
+    "vanilla:player.stamina_cost",
+    "vanilla:player.stamina_regen"
+   ],
+   "note": "the stamina hooks (docs/COMBAT_FRAMEWORK.md, \"Stamina\")"
+  },
+  {
+   "name": "player.gauge_rules_clear",
+   "status": "instead",
+   "note": "as player.gauge_rules_set"
+  },
+  {
+   "name": "player.gauge_get",
+   "status": "ours",
+   "ours": [
+    "player.stamina_get"
+   ]
+  },
+  {
+   "name": "player.gauge_set",
+   "status": "ours",
+   "ours": [
+    "player.stamina_set"
+   ]
+  },
+  {
+   "name": "player.down_rule_set",
+   "status": "not_in_1_0",
+   "note": "co-op, not in this game"
+  },
+  {
+   "name": "player.revive",
+   "status": "not_in_1_0",
+   "note": "co-op, not in this game"
+  },
+  {
+   "name": "player.give_up",
+   "status": "not_in_1_0",
+   "note": "co-op, not in this game"
+  },
+  {
+   "name": "player.state",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "quests.get",
+   "status": "same"
+  },
+  {
+   "name": "quests.register",
+   "status": "instead",
+   "note": "quest documents (docs/QUEST_FRAMEWORK.md)"
+  },
+  {
+   "name": "quests.start",
+   "status": "same"
+  },
+  {
+   "name": "quests.advance",
+   "status": "same"
+  },
+  {
+   "name": "render.layer_register",
+   "status": "same"
+  },
+  {
+   "name": "render.layer_remove",
+   "status": "same"
+  },
+  {
+   "name": "render.target_bar_set",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "render.target_meter_set",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "render.bar_register",
+   "status": "same"
+  },
+  {
+   "name": "render.bar_remove",
+   "status": "same"
+  },
+  {
+   "name": "render.hud_icon_set",
+   "status": "instead",
+   "ours": [
+    "quests.advance"
+   ],
+   "note": "a HUD scene with the picture, shown while a quest stage holds (docs/UI_FRAMEWORK.md, \"Scenes from packs\"); quests.advance moves the quest by its rules (its numbers only rise, so each show or hide takes a rule of its own)"
+  },
+  {
+   "name": "render.hud_icon_remove",
+   "status": "instead",
+   "ours": [
+    "quests.start"
+   ],
+   "note": "as render.hud_icon_set"
+  },
+  {
+   "name": "render.floor_label_set",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "render.floor_label_clear",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "render.camera_get",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "render.camera_set",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "render.town_camera_set",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "render.first_person_toggle",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "resources.load",
+   "status": "not_in_1_0",
+   "note": "documents name a pack's files"
+  },
+  {
+   "name": "resources.release",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "resources.resolve",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "resources.override",
+   "status": "instead",
+   "note": "a pack's files at the game's paths (docs/DOCUMENTS.md, \"Packs\")"
+  },
+  {
+   "name": "resources.unoverride",
+   "status": "instead",
+   "note": "a pack switched off takes its files with it"
+  },
+  {
+   "name": "save.get",
+   "status": "same"
+  },
+  {
+   "name": "save.set",
+   "status": "same"
+  },
+  {
+   "name": "save.slot_id",
+   "status": "same"
+  },
+  {
+   "name": "save.world_export",
+   "status": "not_in_1_0",
+   "note": "co-op, not in this game"
+  },
+  {
+   "name": "save.world_import",
+   "status": "not_in_1_0",
+   "note": "co-op, not in this game"
+  },
+  {
+   "name": "save.player_export",
+   "status": "not_in_1_0",
+   "note": "co-op, not in this game"
+  },
+  {
+   "name": "save.player_import",
+   "status": "not_in_1_0",
+   "note": "co-op, not in this game"
+  },
+  {
+   "name": "save.player_extra_get",
+   "status": "ours",
+   "ours": [
+    "save.get"
+   ],
+   "note": "the pack's own values kept with the save"
+  },
+  {
+   "name": "save.player_extra_set",
+   "status": "ours",
+   "ours": [
+    "save.set"
+   ],
+   "note": "as save.player_extra_get"
+  },
+  {
+   "name": "save.account_get",
+   "status": "not_in_1_0",
+   "note": "co-op, not in this game"
+  },
+  {
+   "name": "save.account_set",
+   "status": "not_in_1_0",
+   "note": "co-op, not in this game"
+  },
+  {
+   "name": "save.account_list",
+   "status": "not_in_1_0",
+   "note": "co-op, not in this game"
+  },
+  {
+   "name": "save.account_remove",
+   "status": "not_in_1_0",
+   "note": "co-op, not in this game"
+  },
+  {
+   "name": "save.migrate",
+   "status": "same"
+  },
+  {
+   "name": "save.autosave_set",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "scripts.register_function",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "scripts.list_functions",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "scripts.call_function",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "scripts.unregister_function",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "scripts.list_hooks",
+   "status": "ours",
+   "ours": [
+    "api.list"
+   ],
+   "note": "its hooks"
+  },
+  {
+   "name": "scripts.call",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "scripts.override",
+   "status": "instead",
+   "ours": [
+    "vanilla:town.event_start",
+    "vanilla:dialog.talk"
+   ],
+   "note": "his native.event.run: the event start hook cancels a town's program (for a door, gives another door's), the talk hook a villager's talk; his native.monster.run has nothing here"
+  },
+  {
+   "name": "session.get",
+   "status": "same"
+  },
+  {
+   "name": "session.start",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "session.finish",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "shops.list",
+   "status": "not_in_1_0",
+   "ours": [
+    "shops.get"
+   ],
+   "note": "a shop by ID, one at a time"
+  },
+  {
+   "name": "shops.get",
+   "status": "same"
+  },
+  {
+   "name": "shops.register_item",
+   "status": "instead",
+   "ours": [
+    "vanilla:shop.stock"
+   ],
+   "note": "shop stock documents and patches (docs/SHOPS.md), and the stock hook"
+  },
+  {
+   "name": "shops.remove_item",
+   "status": "instead",
+   "ours": [
+    "vanilla:shop.stock"
+   ],
+   "note": "as shops.register_item"
+  },
+  {
+   "name": "shops.set_items",
+   "status": "instead",
+   "ours": [
+    "vanilla:shop.stock"
+   ],
+   "note": "as shops.register_item"
+  },
+  {
+   "name": "shops.set_price",
+   "status": "instead",
+   "ours": [
+    "vanilla:shop.price"
+   ],
+   "note": "price patches (docs/ITEM_FRAMEWORK.md) and the price hook"
+  },
+  {
+   "name": "skills.list",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "skills.get",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "skills.register",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "skills.unlock",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "skills.set_rank",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "text.get",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "text.set",
+   "status": "instead",
+   "note": "language patches change the game's messages (docs/LOCALIZATION.md)"
+  },
+  {
+   "name": "text.clear",
+   "status": "instead",
+   "note": "as text.set"
+  },
+  {
+   "name": "title.mode_register",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "title.mode_set",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "title.mode_remove",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "ui.register",
+   "status": "not_in_1_0",
+   "note": "MoonFactory's own manager; a pack's settings show on the Mod Settings tab (docs/DOCUMENTS.md, \"Pack settings\")"
+  },
+  {
+   "name": "ui.remove",
+   "status": "not_in_1_0",
+   "note": "MoonFactory's own manager; a pack's settings show on the Mod Settings tab (docs/DOCUMENTS.md, \"Pack settings\")"
+  },
+  {
+   "name": "ui.navigate",
+   "status": "not_in_1_0",
+   "note": "MoonFactory's own manager; a pack's settings show on the Mod Settings tab (docs/DOCUMENTS.md, \"Pack settings\")"
+  },
+  {
+   "name": "ui.open_skills",
+   "status": "not_in_1_0",
+   "note": "MoonFactory's own manager; a pack's settings show on the Mod Settings tab (docs/DOCUMENTS.md, \"Pack settings\")"
+  },
+  {
+   "name": "ui.notify",
+   "status": "same"
+  },
+  {
+   "name": "ui.sheet_set",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "ui.sheet_clear",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "ui.sheet_open",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "ui.run_menu_set",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "ui.run_menu_clear",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "ui.run_menu_open",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "ui.run_menu_close",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "ui.boss_card",
+   "status": "same"
+  },
+  {
+   "name": "ui.choice_open",
+   "status": "same"
+  },
+  {
+   "name": "ui.choice_close",
+   "status": "same"
+  },
+  {
+   "name": "ui.map_open",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "ui.map_close",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "ui.sky_open",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "ui.sky_close",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "weapons.style_set",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "weapons.style_clear",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "weapons.list",
+   "status": "not_in_1_0",
+   "ours": [
+    "weapons.get"
+   ],
+   "note": "a weapon by ID, one at a time"
+  },
+  {
+   "name": "weapons.get",
+   "status": "same"
+  },
+  {
+   "name": "weapons.menu_note_set",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "weapons.menu_actions_set",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "weapons.stat_label_set",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "weapons.definition_set",
+   "status": "instead",
+   "note": "weapons documents and patches (docs/ITEM_FRAMEWORK.md)"
+  },
+  {
+   "name": "weapons.register",
+   "status": "instead",
+   "note": "custom weapon documents (docs/ITEM_FRAMEWORK.md, \"Custom weapons\")"
+  },
+  {
+   "name": "weapons.give",
+   "status": "same"
+  },
+  {
+   "name": "weapons.equip",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "weapons.remove",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "weapons.upgrade",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "weapons.stats_set",
+   "status": "same"
+  },
+  {
+   "name": "weapons.durability_set",
+   "status": "same"
+  },
+  {
+   "name": "weapons.abs_get",
+   "status": "ours",
+   "ours": [
+    "weapons.get"
+   ],
+   "note": "each copy's abs and abs_max"
+  },
+  {
+   "name": "weapons.abs_add",
+   "status": "same"
+  },
+  {
+   "name": "weapons.attachments_get",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "weapons.attachment_insert",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "weapons.attachment_remove",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "weapons.build_up_list",
+   "status": "not_in_1_0",
+   "ours": [
+    "vanilla:weapon.can_build_up"
+   ],
+   "note": "build-up documents hold the links (docs/ITEM_FRAMEWORK.md, \"Build-up\"); the build-up hook hears each as the game asks"
+  },
+  {
+   "name": "weapons.build_up_register",
+   "status": "instead",
+   "note": "build-up patches (docs/ITEM_FRAMEWORK.md, \"Build-up\")"
+  },
+  {
+   "name": "weapons.synthesize",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "weapons.spectrumize",
+   "status": "not_in_1_0",
+   "note": "Dark Chronicle's"
+  },
+  {
+   "name": "world.get",
+   "status": "same"
+  },
+  {
+   "name": "world.transition",
+   "status": "same"
+  },
+  {
+   "name": "world.register_dungeon",
+   "status": "not_in_1_0",
+   "note": "past the game's own tables (rooms, slots, floors)"
+  },
+  {
+   "name": "world.set_time",
+   "status": "not_in_1_0",
+   "note": "game.time events say when it turns"
+  },
+  {
+   "name": "world.story_flag_get",
+   "status": "same"
+  },
+  {
+   "name": "world.story_flag_set",
+   "status": "same"
+  },
+  {
+   "name": "world.story_value_get",
+   "status": "ours",
+   "ours": [
+    "world.number_get"
+   ],
+   "note": "the save's game numbers"
+  },
+  {
+   "name": "world.story_value_set",
+   "status": "ours",
+   "ours": [
+    "world.number_set"
+   ],
+   "note": "as world.story_value_get"
+  },
+  {
+   "name": "world.map_flag_get",
+   "status": "same"
+  },
+  {
+   "name": "world.map_flag_set",
+   "status": "same"
+  },
+  {
+   "name": "world.dungeon_npc_set",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "world.ghost_get",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "world.ghost_play",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "world.avatar_set",
+   "status": "not_in_1_0",
+   "note": "co-op, not in this game"
+  },
+  {
+   "name": "world.enter_map",
+   "status": "not_in_1_0",
+   "note": "world.transition goes to a town or dungeon the world map offers"
+  },
+  {
+   "name": "world.avatar_clear",
+   "status": "not_in_1_0",
+   "note": "co-op, not in this game"
+  },
+  {
+   "name": "world.dungeon_npc_clear",
+   "status": "not_in_1_0"
+  },
+  {
+   "name": "world.set_roads",
+   "status": "not_in_1_0"
+  }
+ ]
+}

@@ -21,6 +21,8 @@ and take from, dungeon and town IDs, item rows by `id`, the pack manifest's vers
 | `vscode-settings.json` | A `json.schemas` block for VS Code. |
 | `noktus.d.luau` | The scripts' declarations for luau-lsp (docs/SCRIPTING.md, "Checking scripts in an editor"), written by `build_script_api.py`. |
 | `build_script_api.py` | Writes `noktus.d.luau` and docs/SCRIPT_API.md, the API's index, from `script_api.json` and `hooks.json`; `--check` fails where they're stale. |
+| `moonfactory_map.json` | What stands here for each of Jeffie's (MoonFactory's) operations for Dark Cloud: same, ours under another name, documents or hooks, or not in 1.0, with this game's nearest names. |
+| `build_moonfactory_map.py` | Writes docs/MOONFACTORY.md from `moonfactory_map.json`, checking its names against `script_api.json` and `hooks.json` and the docs its notes name; `--check` fails where it's stale or wrong, `--ops DIR` also checks it against Jeffie's operation files. |
 | `build_schemas.py` | Writes `schema/`, `vanilla.json` and `vscode-settings.json` from this checkout (`hooks.json` comes from `darkcloud --dump-hooks`). |
 | `tests/examples/` | Hand-written documents, one or more of each kind the game doesn't ship. All must pass. |
 | `tests/cases.py` | The broken cases: a shipped document or an example, each with one mistake, and the text it must fail with. |

@@ -62,6 +62,8 @@ jobs:
           python3 tools/datapacks/build_schemas.py --check
           # The scripts' declarations and the API's index, from the dumps tests keep the build's.
           python3 tools/datapacks/build_script_api.py --check
+          # What stands for each of Jeffie's operations, its names checked against the dumps.
+          python3 tools/datapacks/build_moonfactory_map.py --check
           /tmp/schemas/bin/python tools/datapacks/validate.py --self-test --quiet
 
       # lavapipe takes seconds to start each renderer, and some of Kazarov's GfxGpu cases start several. Warnings stay at zero: any
