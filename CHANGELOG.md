@@ -10,6 +10,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Added
 
+- Mods: docs/MODDING.md, "A pack's folders", shows what goes where in a pack: its manifest, documents, strings, scripts, files in
+  place of the game's and its own, and what a pack can't hold.
 - Mods: docs/DOCUMENT_KINDS.md lists every kind of JSON document the game reads, those a pack holds and those it reads outside the
   packs: where its files go, its `kind` and version, how packs' copies of it combine and the doc that describes it, kept current with
   the schemas.

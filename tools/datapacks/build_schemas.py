@@ -1,4 +1,5 @@
-"""Writes schema/*.schema.json, vanilla.json, vscode-settings.json and docs/DOCUMENT_KINDS.md from the game's source.
+"""Writes schema/*.schema.json, vanilla.json, vscode-settings.json, docs/DOCUMENT_KINDS.md and docs/MODDING.md's list of gameplay/
+folders from the game's source.
 
     python tools/datapacks/build_schemas.py [--check] [--local]
 
@@ -19,6 +20,7 @@ import copy
 import json
 import re
 import sys
+import textwrap
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -2781,6 +2783,30 @@ def kinds_index(schemas):
     return "\n".join(lines) + "\n"
 
 
+GAMEPLAY_START = "<!-- gameplay folders: written by tools/datapacks/build_schemas.py from its FILE_MATCH -->\n"
+GAMEPLAY_END = "<!-- end of gameplay folders -->\n"
+
+
+def gameplay_folders(modding):
+    """docs/MODDING.md with the list of gameplay/'s folders and files between its markers written again from FILE_MATCH."""
+    folders = {}
+    for patterns in FILE_MATCH.values():
+        for pattern in patterns:
+            if pattern.startswith(G):
+                folder, _, name = pattern.removeprefix(G).rpartition("/")
+                if not folder:
+                    raise SystemExit(f"build_schemas.py: {pattern} lies in gameplay/ itself; give gameplay_folders() a row for it")
+                folders.setdefault(folder, set()).add(name)
+    width = max(len(folder) for folder in folders) + 2
+    rows = [textwrap.fill(", ".join(sorted(names)), 120, initial_indent=f"  {(folder + '/').ljust(width)}", subsequent_indent=" " * (2 + width), break_on_hyphens=False)
+            for folder, names in sorted(folders.items())]
+    block = "```\ngameplay/\n" + "\n".join(rows) + "\n```\n"
+    start, end = modding.find(GAMEPLAY_START), modding.find(GAMEPLAY_END)
+    if not (0 <= start < end and modding.count(GAMEPLAY_START) == 1 and modding.count(GAMEPLAY_END) == 1):
+        raise SystemExit("build_schemas.py: docs/MODDING.md must hold the gameplay folders' two markers, once each and in order")
+    return modding[:start + len(GAMEPLAY_START)] + block + modding[end:]
+
+
 def outputs():
     """Every file this writes, by path, with its text."""
     files = {}
@@ -2793,6 +2819,7 @@ def outputs():
     assert not differ, f"FILE_MATCH and the schemas differ: {differ}"
     files[HERE / "vscode-settings.json"] = vscode_settings(lambda name: f"{BASE}{name}.schema.json")
     files[DOCS / "DOCUMENT_KINDS.md"] = kinds_index(dict(SCHEMAS))
+    files[DOCS / "MODDING.md"] = gameplay_folders((DOCS / "MODDING.md").read_text(encoding="utf-8"))
     return files
 
 

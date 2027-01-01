@@ -32,6 +32,73 @@ A pack you add starts off: switch it on on the launcher's Mods page, save, and s
 be used, the game says so as it starts, in `mod_report.json` in the save folder, and the launcher's Mods page shows it
 from then on: it shows the last run's, so start the game again after changing a pack.
 
+## A pack's folders
+
+A pack holds its files at the paths the game reads them from; a file the game doesn't ask for is never read. Paths use `/`
+between folders and match with letter case aside (A to Z only). A pack kept as a ZIP holds the same, at the archive's root or
+under one folder (docs/DOCUMENTS.md, "Packs").
+
+```
+mypack/                     the folder's name is the pack's ID where modpack.json gives none
+  modpack.json              who the pack is, what it needs, its settings (docs/DOCUMENTS.md, "Packs")
+  copies.json               files of the pack that also stand at other paths (docs/PC.md, "Game data")
+  README.md, LICENSE, ...   not read, unless a document names it: any other file at the root, and any .md or .txt note
+  gameplay/                 the documents: the game's tables and changes to them, the pack's own things (below)
+  lang/<language>.json      the pack's strings and changed messages, a file a language (en_gb.json, fr_fr.json...)
+  scripts/main.luau         the main script, run as the game starts; the pack's other scripts, attached to things, in scripts/ too
+  textures/...              pictures in place of the game's, at its texture paths (export-png writes them there)
+  chara/, dun/, gedit/...   models, and their actions, in place of the game's, at the paths export-model writes them to
+  sound/..., *.sound.json   the game's sound as published: each archive's beside it (sound/set/snd0.sound.json, its sequences
+                            in sound/set/snd0.sound/), sound/banks/, sound/tbl/ (docs/AUDIO_FRAMEWORK.md, "What is published")
+  any other folder          the pack's own files its documents name: icons, models, pictures, recordings
+```
+
+`gameplay/` holds these, each in the folder shown; a `*` file holds one thing and is named for its ID, `mypack:frost_blade` as
+`mypack.frost_blade.json`, and a tag's file adds to that tag, the game's or another pack's included. docs/DOCUMENT_KINDS.md says
+what each is, how packs' copies of it combine and which doc describes it.
+
+<!-- gameplay folders: written by tools/datapacks/build_schemas.py from its FILE_MATCH -->
+```
+gameplay/
+  audio/             music.json
+  combat/            actions.json, monsters.json, rules.json
+  dungeon/           loot.json, loot.patch.json, rules.json
+  enemies/           floors.json, floors.patch.json, species.json, species.patch.json
+  enemies/custom/    *.json
+  fishing/           fish.json, places.json, prizes.json
+  fishing/species/   *.json
+  georama/           atla.json, parts.json
+  hooks/             *.json
+  items/             attachments.json, attachments.patch.json, bait.json, bait.patch.json, buildup.patch.json,
+                     dungeon_keys.json, item_common.json, item_common.patch.json, items.json, items.patch.json,
+                     prices.json, prices.patch.json, weapons.json, weapons.patch.json
+  items/attachments/ *.json
+  items/custom/      *.json
+  items/weapons/     *.json
+  qol/               features.json
+  quests/            *.json
+  scripts/           *.json
+  shops/             shops.patch.json, stock.json
+  tags/              *.json
+  ui/scenes/         *.json
+  ui/themes/         *.json
+  visuals/           grass.json, legs.json, vegetation.json, wind.json
+```
+<!-- end of gameplay folders -->
+
+- **The pack's own files** go at any path its documents name, as long as the game has no file of its own there, which the pack's
+  would replace: the docs' examples use `icons/frost_dagger.png` (an item's icon), `models/frost_dagger.glb` (a weapon's or a
+  species' model), `music/norune.ogg` (a recording `music.json` plays) and `ui/board.png` (a scene's picture). The High Detail
+  Meshes pack keeps its stand-in models under `props/` and `vegetation/`.
+- **Files at the game's paths** (the documents, textures, models and sound above) replace the game's own, or add to it where
+  docs/DOCUMENT_KINDS.md says they combine by entry: start from the game's exports (Tools, below), whose textures, models and
+  tables come out at the paths a pack holds them, and keep the path. The disc's own files (a `.pak`, a `.chr`) are never read
+  from a pack.
+- **Not in a pack:** the player's files, `datapacks/datapacks.json` (the packs switched on), `config.json`, `soundtrack.json`,
+  `lang/patches/` and the Controller Layout pictures, are read outside the packs, where docs/DOCUMENT_KINDS.md, "Outside
+  packs", says. Nor are the game's own screens, `gameplay/ui/scenes/game.*.json`: a pack's scene stands in for one
+  instead (docs/UI_FRAMEWORK.md, "Scenes from packs").
+
 ## What a pack can change
 
 docs/DOCUMENT_KINDS.md lists every kind of JSON document the game reads, those a pack holds and those it reads outside the packs,
