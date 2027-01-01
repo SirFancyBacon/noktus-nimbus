@@ -2,7 +2,7 @@
 
 A pack can run its own code: Luau scripts (Luau 0.740, `port/src/script/`), on the game's tick, sandboxed, each pack within a
 budget of time and memory. Scripts subscribe to events, are attached to things (an item, a monster species, a dungeon, a town,
-a fish) whose events they hear on the thing's own instance, wait some ticks, and read and change the save through calls
+a villager, a fish) whose events they hear on the thing's own instance, wait some ticks, and read and change the save through calls
 (`game.<domain>.<name>`), keep state in the save, and take part in the game's decisions through hooks, more events and calls
 to come.
 
@@ -143,12 +143,17 @@ Calls are made as `game.<domain>.<name>(...)`, most with one table of named fiel
 named by their IDs, as documents name them: an item as `vanilla:bread` or a pack's own, a dungeon as
 `vanilla:divine_beast_cave`, a character as `toan` to `osmond`.
 
-Every call but `session.get`, the `api` calls, `ui.notify`, `ui.hud_set`, `ui.choice_open`, `ui.choice_close`, the `render` and `input` calls, `weapons.get`, `characters.get`, `dungeons.get`, the `enemies`, `entities`, `combat`, `physics` and `effects` calls, `player.stamina_get` and `stamina_set`, `save.slot_id`, `save.get`, `save.version` and the runtime's needs a save being played, in a town or a dungeon: as
+Every call but `session.get`, the `api` calls, `ui.notify`, `ui.hud_set`, `ui.choice_open`, `ui.choice_close`, the `render` and `input` calls, `weapons.get`, `characters.get`, `dungeons.get`, the `enemies`, `entities`, `combat`, `physics` and `effects` calls, `player.stamina_get` and `stamina_set`, `save.slot_id`, `save.get`, `save.version`, `save.profile_get` and `save.profile_set` and the runtime's needs a save being played, in a town or a dungeon: as
 the game starts (a main script's first run) and on the title it returns `nil, message, "phase_violation"` (the store calls count
 a save from the moment it loads: "State in saves"). A call that changes the save needs more: the
 player walking freely, with no menu, talk, event, fishing or game over in progress, as the game's own code partway through one
 doesn't expect the bag or the money to change under it; otherwise `"phase_violation"` again, and a script may wait a tick and
-try again. Calls change the save as a quest's steps do, through the same code (docs/QUEST_FRAMEWORK.md).
+try again. Calls change the save as a quest's steps do, through the same code (docs/QUEST_FRAMEWORK.md). Each call's
+`permission` (in `game.api.list` and `tools/datapacks/script_api.json`) says which it is: `game.read` only reads, `game.write`
+changes the game's state (the save, the screen, sounds, input, the world), and a hook's handler, which changes nothing, gets
+`"phase_violation"` for one ("Hooks"): `ui.notify` among them. A pack declares no permissions of its own.
+
+No call opens a pack's scene: a quest's `show_scene` step does (docs/UI_FRAMEWORK.md, "Scenes from packs").
 
 | Call | Does |
 |---|---|
@@ -663,7 +668,7 @@ it at the file (VS Code: `"luau-lsp.types.definitionFiles": {"@noktus": "path/to
 each event's as its name in Pascal case with `Event` (`game.enemy_defeated`: `EnemyDefeatedEvent`), each hook's with `Fields`
 (`vanilla:combat.monster_damage`: `CombatMonsterDamageFields`). The declarations don't know which fields the game takes back: a
 payload is read-only (setting a field raises an error as the script runs), and of a hook's fields only its outputs (docs/SCRIPT_API.md)
-are kept. An attached script's table is an `ItemScript`, `SpeciesScript`, `DungeonScript`, `TownScript` or `FishScript`, its handlers
+are kept. An attached script's table is an `ItemScript`, `SpeciesScript`, `DungeonScript`, `TownScript`, `VillagerScript` or `FishScript`, its handlers
 taking an `AttachedSelf` and the event's payload: `local Bread: ItemScript = {}` checks the handlers' names, and a script with
 functions or fields of its own beside them says so as it returns instead, `return Bread :: ItemScript`:
 

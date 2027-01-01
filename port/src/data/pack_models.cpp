@@ -14,6 +14,7 @@
 #include <vector>
 
 #include <algorithm>
+#include <array>
 #include <charconv>
 #include <cmath>
 #include <filesystem>
@@ -622,8 +623,9 @@ std::shared_ptr<const Model> Read(std::span<const std::uint8_t> file, std::strin
         std::vector<std::vector<std::uint8_t>> block_levels;
         std::uint32_t                          block_width = 0;
         std::uint32_t                          block_height = 0;
+        std::string                            block_why;
         if (found && dcdata::ktx2::IsKtx2(bytes) &&
-            dcdata::ktx2::DecodeBlockLevels(bytes, block_width, block_height, block_format, block_levels) &&
+            dcdata::ktx2::DecodeBlockLevels(bytes, block_width, block_height, block_format, block_levels, &block_why) &&
             (block_format == dcdata::ktx2::kBc7Unorm || block_format == dcdata::ktx2::kBc5Unorm)) {
             // Compressed for the GPU (noktus-convert compress-pack): held as it is, every level.
             auto held = std::make_shared<render::BlockPicture>();
@@ -634,6 +636,18 @@ std::shared_ptr<const Model> Read(std::span<const std::uint8_t> file, std::strin
             picture.blocks = std::move(held);
             width = static_cast<int>(block_width);
             height = static_cast<int>(block_height);
+        } else if (const std::uint32_t format = found && dcdata::ktx2::IsKtx2(bytes) && bytes.size() >= 16 ? dcdata::ktx2::detail::Get32(bytes, 12) : 0;
+                   format >= 131 && format <= 146) { // VK_FORMAT_BC1_RGB_UNORM_BLOCK to VK_FORMAT_BC7_SRGB_BLOCK
+            // Blocks a model's picture can't be, or BC7 or BC5 the blocks' reader refused: said so, not as the RGBA8 reader would (docs/
+            // MODEL_FRAMEWORK.md, "Compressed pictures: the format").
+            if (format == dcdata::ktx2::kBc7Unorm || format == dcdata::ktx2::kBc5Unorm) {
+                why = std::format("its picture {} can't be read: {}", i, block_why);
+            } else {
+                constexpr std::array<std::string_view, 16> kNames = {"BC1",  "BC1 sRGB", "BC1",       "BC1 sRGB", "BC2",  "BC2 sRGB", "BC3",       "BC3 sRGB",
+                                                                     "BC4",  "BC4 SNORM", "BC5",       "BC5 SNORM", "BC6H", "BC6H",     "BC7", "BC7 sRGB"};
+                why = std::format("its picture {} is a KTX2 of {} blocks (a model's picture is BC7 or BC5, UNORM)", i, kNames[format - 131]);
+            }
+            return nullptr;
         } else if (found && dcdata::ktx2::IsKtx2(bytes)) {
             std::uint32_t ktx2_width = 0;
             std::uint32_t ktx2_height = 0;

@@ -721,8 +721,8 @@ once as it's read, so one that can't be is reported in the mod report then, nami
   (`port/datapacks/improved_weapon_ui`) is one: the Customize screen's board as one stone tablet, retail's grooves and icons on it.
 - **Actions,** a button's `on_pressed` and a list row's `on_activated`, one or a list run in order: `"close"`,
   `{"open_scene": id}`, `{"quest_stage": {"quest", "stage"}}`, `{"set_flag": n}`, `{"clear_flag": n}`,
-  `{"play_sound": name}`. They are fixed until Luau, which connects to the same signals (`pressed`,
-  `item_activated`).
+  `{"play_sound": name}` (a theme's sound by its name: `menu_cursor`, `menu_confirm`, `menu_refuse`). They are the only actions: no script call opens a scene or hears its buttons, so a pack's scene is
+  shown by a quest (below) or stands in for a game screen (2027-01-01).
 
 A quest shows a scene with its `show_scene` step (docs/QUEST_FRAMEWORK.md), in the conversation's place: the NPC
 host runs it with the pad and the mouse until it closes, then the quest's `then` steps run and the conversation

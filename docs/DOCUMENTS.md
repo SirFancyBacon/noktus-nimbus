@@ -45,7 +45,7 @@ copies one into the folder. Its `modpack.json` says who it is and what it needs:
 - **`dependencies`**: packs it needs, each with a version range (`version`, left out for any). `optional` marks one it
   uses when it's on and is fine without; `incompatible` one it can't run with. **`load_after`**: packs it goes after
   when they're on, without needing them.
-- **`settings`**: kept for the pack settings to come; read without a word, for now unused.
+- **`settings`**: choices the player makes for the pack in Options, **Mods** (below, "Pack settings").
 
 A range is comparisons separated by spaces (`>=`, `>`, `<=`, `<`, `=`, then a version), all of which must hold; a
 version alone means that version or later. Versions compare as semantic versions: `0.10.0` is after `0.9.0`, and a
@@ -80,11 +80,16 @@ document, so a later pack's change wins where two change the same thing.
 ## Versions
 
 Every kind has a schema version of its own, 2 for each today (`platform/native_config.hpp`, `native_config::Kind`).
+For gameplay documents 1.0 starts at 2: one of version 1, from before the IDs (2026-12-06), is refused, saying so. (A pack's
+`modpack.json` reads at 1 and 2; `datapacks.json` and `copies.json` are 1.) A document's `schema_version` is its form, and the
+game refuses a later one it can't read; a pack's `api` (above) is the mod API it was made for, and one made for a later API
+loads all the same, said: only what this version has works.
 When a kind's version is raised, its reader gains an upgrade from the version before, and a document of an older
 version is brought up to the current one as it is read, so a pack made for an earlier version keeps working. One
 made for a later version of the game is refused, saying so. The packs of the mod API's version 1 (`port/src/tests/packs_v1`: every kind,
-in every form version 1 promises) are frozen at 1.0, and every later build must load them with nothing refused or
-reported, and the schemas take them.
+in every form version 1 promises) are frozen at 1.0, and every later build must load them with nothing refused, nothing
+reported but the conflicts they make on purpose (a later pack's full document over an earlier one's), and the schemas take
+them.
 
 ## IDs
 
@@ -98,6 +103,10 @@ Documents name things by ID, `vanilla:` and a name for the game's own, a pack's 
 | Fish, fishing places | `vanilla:fish_5`, `vanilla:norune` (docs/FISHING_FRAMEWORK.md) | the fishing tables |
 | Dungeons | `vanilla:divine_beast_cave`, `vanilla:wise_owl_forest`, `vanilla:shipwreck`, `vanilla:sun_and_moon_temple`, `vanilla:moon_sea`, `vanilla:gallery_of_time`, `vanilla:demon_shaft` | loot, enemy floors, dungeon keys, Georama's Atla (the first six), quests |
 | Towns | `vanilla:norune`, `vanilla:matataki`, `vanilla:queens`, `vanilla:muska_lacka`, `vanilla:yellow_drops`, `vanilla:dark_heaven_castle` | Georama's parts, quests (the first five) |
+| Shops and their keepers | `vanilla:gaffer_early`; a keeper `vanilla:keeper/gaffer` (docs/SHOPS.md) | shop stock and its patches, quests |
+| Hooks | `vanilla:combat.monster_damage` (docs/HOOKS.md) | hook rules, scripts' hook handlers |
+| UI scenes and themes | the game's screens `game:floor_select` and the like (docs/UI_FRAMEWORK.md); a pack's in its namespace | scenes that open others, stand in for the game's, quests' `show_scene` |
+| A pack's tags, hook rules and script attachments | in the pack's namespace, `mypack:snacks` | each other, by ID |
 | Quests | a pack's own (docs/QUEST_FRAMEWORK.md) | quests |
 
 A dungeon or town may also be given by its bare name (`"norune"`) or the game's number (0 for the first), as
@@ -277,7 +286,7 @@ list).
 
 A patch names only what it changes; everything it doesn't name stays as the documents before it left it.
 
-- **Rows** are known by their key (an item's `item_no`, a dungeon's `dungeon`, a build-up link's two weapons). A row
+- **Rows** are known by their key (an item's `id` or `item_no`, or both when they agree, a dungeon's `dungeon`, a build-up link's two weapons). A row
   changes only the fields it names.
 - **A list** given as a list replaces the one before. Given as an object instead, it changes it:
 
@@ -293,7 +302,7 @@ A patch names only what it changes; everything it doesn't name stays as the docu
 
 | Patch kind | Of | Rows by | What a row may change |
 |---|---|---|---|
-| `items_patch`, `item_common_patch`, `attachments_patch`, `weapons_patch`, `bait_patch`, `prices_patch` | the item tables (docs/ITEM_FRAMEWORK.md) | `item_no` | any field; a field of several values is replaced whole |
+| `items_patch`, `item_common_patch`, `attachments_patch`, `weapons_patch`, `bait_patch`, `prices_patch` | the item tables (docs/ITEM_FRAMEWORK.md) | `id` or `item_no` (both when they agree) | any field; a field of several values is replaced whole |
 | `weapon_buildup_patch` | the build-up chart (docs/ITEM_FRAMEWORK.md, "Build-up") | a link's `from` and `into` | its needs, or `remove` |
 | `dungeon_loot_patch` | the dungeons' loot (docs/DUNGEON.md, "Loot") | `dungeon` | `chests` and `back_floor_chests` (all lists, or by floor), `clown` and `back_floor_clown` (the halves named, each offer a list), `turned_down` (the items named) |
 | `enemy_floors_patch` | the floor lists (docs/ENEMIES.md) | `dungeon` | `floors` and `back_floors`, by floor number |
@@ -302,6 +311,7 @@ A patch names only what it changes; everything it doesn't name stays as the docu
 
 The combat rules (`combat_rules`, docs/COMBAT_FRAMEWORK.md, "Poise") are each pack's fields over the defaults, as a patch's are. The
 other kinds have no patch: a pack replaces their document whole (fishing's tables, Georama's, the dungeon rules
-and keys, QoL, the wind, the grass, the vegetation), or names what it changes by an ID the way combat's monsters and the legs
-document do (each pack's species replacing an earlier's), or adds documents of its own, one a file (custom items, weapons and attachments, fish species,
-quests).
+and keys, QoL, the characters' combat actions, the wind, the grass, the vegetation), or names what it changes by an ID the way
+combat's monsters and the legs document do (each pack's species replacing an earlier's), or adds documents of its own, one a file
+(custom items, weapons and attachments, custom species, fish species, quests, hook rules, script attachments, UI scenes and
+themes).

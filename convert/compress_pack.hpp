@@ -1,7 +1,7 @@
 #pragma once
 
 // noktus-convert compress-pack: a datapack's model pictures compressed for the GPU ahead of time, so the game holds and draws them in about a
-// quarter of the memory (docs/MODEL_FRAMEWORK.md, "Pictures compressed for the GPU"). Each glTF in the pack is read for the pictures its
+// quarter of the memory (docs/MODEL_FRAMEWORK.md, "Compressed pictures: the format"). Each glTF in the pack is read for the pictures its
 // materials use and what for: colour and light of its own as BC7 (alpha kept), occlusion-roughness-metal as BC7, normal maps as BC5 (x and
 // y, the shader working out z). Each picture's whole chain of levels is made from it as the game makes them today (colour weighted by alpha,
 // as Noktus's mips.comp; maps and glows plain means, normals made unit again, as the host's HalveMap), then written as `<picture>.ktx2`

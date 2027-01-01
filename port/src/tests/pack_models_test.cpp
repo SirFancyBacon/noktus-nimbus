@@ -15,6 +15,7 @@
 #include <string>
 #include <vector>
 
+#include "compress_pack.hpp" // the converter's KTX2 writer, for compressed pictures
 #include "data/pack_models.hpp"
 #include "game/pack_model_draw.hpp"
 #include "gfx/gfx.hpp"
@@ -184,6 +185,7 @@ TEST(PackModels, APictureMayBeHeldAsItsKtx2) {
     std::filesystem::remove(png_file);
     const std::vector<std::uint8_t> ktx2 = dcdata::ktx2::Encode(1, 1, red);
     ASSERT_FALSE(ktx2.empty());
+    std::vector<std::uint8_t> base_ktx2 = ktx2; // thing_base.ktx2, changed below
 
     std::vector<std::uint8_t>          bin(72 + 6);
     const std::array<float, 9>         positions = {0, 0, 0, 1, 0, 0, 1, 1, 0};
@@ -217,7 +219,7 @@ TEST(PackModels, APictureMayBeHeldAsItsKtx2) {
             return true;
         }
         if (path == "items/thing_base.ktx2") {
-            bytes = ktx2;
+            bytes = base_ktx2;
             return true;
         }
         if (path == "items/thing_glow.png" || path == "items/both.png") {
@@ -251,6 +253,35 @@ TEST(PackModels, APictureMayBeHeldAsItsKtx2) {
     EXPECT_EQ(read("thing_base.png", "thing_none.png", why), nullptr) << "a picture there in neither form";
     EXPECT_NE(why.find("picture 1"), std::string::npos) << why;
     EXPECT_EQ(read("thing_base.jpg", "thing_glow.png", why), nullptr) << "only a PNG's or a KTX2's name is held as the other";
+
+    // Compressed for the GPU: held as its blocks. One broken, or of blocks a model's picture can't be, says so as the blocks' reader
+    // finds it (docs/MODEL_FRAMEWORK.md, "Compressed pictures: the format"), not as the RGBA8 reader would.
+    const std::vector<noktus::convert::Bytes> one_block = {noktus::convert::Bytes(16, 0x20)};
+    base_ktx2 = noktus::convert::Ktx2BlockLevels(1, 1, noktus::convert::BlockFormat::Bc7, one_block, 9);
+    const auto compressed = read("thing_base.png", "thing_glow.png", why);
+    ASSERT_NE(compressed, nullptr) << why;
+    ASSERT_NE(compressed->pictures[0].blocks, nullptr);
+    EXPECT_EQ(compressed->pictures[0].blocks->format, dc::render::BlockPicture::Format::Bc7);
+    base_ktx2.resize(base_ktx2.size() - 1);
+    EXPECT_EQ(read("thing_base.png", "thing_glow.png", why), nullptr) << "its last level cut short";
+    EXPECT_NE(why.find("picture 0 can't be read: KTX2 level lies past the file's end"), std::string::npos) << why;
+    const std::vector<noktus::convert::Bytes> one_bc4 = {noktus::convert::Bytes(8, 0x20)};
+    base_ktx2 = noktus::convert::Ktx2BlockLevels(1, 1, noktus::convert::BlockFormat::Bc4, one_bc4, 9);
+    EXPECT_EQ(read("thing_base.png", "thing_glow.png", why), nullptr) << "BC4";
+    EXPECT_NE(why.find("KTX2 of BC4 blocks"), std::string::npos) << why;
+    base_ktx2 = noktus::convert::Ktx2BlockLevels(1, 1, noktus::convert::BlockFormat::Bc7, one_block, 9);
+    base_ktx2[12] = 146; // VK_FORMAT_BC7_SRGB_BLOCK, as many tools write a base colour
+    EXPECT_EQ(read("thing_base.png", "thing_glow.png", why), nullptr) << "BC7 sRGB";
+    EXPECT_NE(why.find("KTX2 of BC7 sRGB blocks (a model's picture is BC7 or BC5, UNORM)"), std::string::npos) << why;
+    const std::vector<noktus::convert::Bytes> one_bc5 = {noktus::convert::Bytes(16, 0x20)};
+    base_ktx2 = noktus::convert::Ktx2BlockLevels(1, 1, noktus::convert::BlockFormat::Bc5, one_bc5, 9);
+    const auto bc5 = read("thing_base.png", "thing_glow.png", why);
+    ASSERT_NE(bc5, nullptr) << why;
+    ASSERT_NE(bc5->pictures[0].blocks, nullptr);
+    EXPECT_EQ(bc5->pictures[0].blocks->format, dc::render::BlockPicture::Format::Bc5);
+    base_ktx2[40] = 5; // five levels for a picture of one texel
+    EXPECT_EQ(read("thing_base.png", "thing_glow.png", why), nullptr) << "BC5, more levels than it halves to";
+    EXPECT_NE(why.find("picture 0 can't be read: KTX2 file has more levels than its size halves to"), std::string::npos) << why;
 }
 
 // A material's light of its own moving (MapMotion): its map where KHR_texture_transform puts it, and an animation moving that and its strength

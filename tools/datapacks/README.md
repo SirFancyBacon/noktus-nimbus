@@ -4,10 +4,8 @@ JSON Schemas for every JSON document the game reads from a datapack, the data or
 the checks a schema can't make. Point an editor at the schemas and a pack's files get completion, hover text and errors
 as they're typed; run the validator before shipping a pack.
 
-Each field's description names the reader it was taken from. Written against `a3ff3eae` (2026-12-06), weapon framework
-step 6b included, and brought up to the modding contract's phase A (2026-12-06): a version per kind, lists patches add to
-and take from, dungeon and town IDs, item rows by `id`, the pack manifest's version 2 and the mod report
-(docs/DOCUMENTS.md).
+Each field's description names the reader it was taken from, read off it by hand. `build_schemas.py` writes them (the
+game's IDs and tables from this checkout), and CI fails where the files aren't what it writes (`--check`).
 
 ## Files
 
@@ -104,7 +102,8 @@ pack you use in one run, so a pack can see what another adds.
 - A `quest.<id>.<name>` key in a lang file that the quest given has no text for.
 - A pack in `datapacks.json` with no folder beside the file.
 
-**`--self-test`** checks `port/gameplay`, `port/datapacks`, `port/lang` and `tests/examples` with `--check-ids`: every
+**`--self-test`** checks `port/gameplay`, `port/datapacks`, `port/lang`, `tests/examples` and the mod API's version 1 packs
+(`port/src/tests/packs_v1`) with `--check-ids`: every
 file must pass. Then it writes each case in `tests/cases.py` to a temporary folder and runs it, beside the examples when
 it checks IDs: each must fail with its expected text. Every schema must have a case. Paths after `--self-test` are
 checked as files that must pass too, such as a game export.
@@ -112,8 +111,7 @@ checked as files that must pass too, such as a game export.
 ## VS Code
 
 Copy the `json.schemas` array from `vscode-settings.json` into your user settings, or into a pack's
-`.vscode/settings.json`. Its URLs are the schemas on this repository's main branch (**To verify**: they resolve only
-once this folder is on main). To use the schemas from a checkout instead, with no network:
+`.vscode/settings.json`. Its URLs are the schemas on this repository's main branch. To use the schemas from a checkout instead, with no network:
 
 ```
 python tools/datapacks/build_schemas.py --local
@@ -180,7 +178,7 @@ The packs' own files and the player's:
 | --- | --- | --- |
 | `datapacks` | `datapacks/datapacks.json` beside the data, or the game's `assets/datapacks/datapacks.json` | `datapacks::ReadConfig` |
 | `modpack` | `<pack>/modpack.json` | `noktus::packs::ReadManifest`, `CheckPacks` (`include/noktus/pack_manifest.hpp`), the game and the launcher alike |
-| `mod_report` | `<save>/mod_report.json`, which the game writes as it starts, for the launcher and tools | `platform/mod_report.cpp` (written, not read) |
+| `mod_report` | `<save>/mod_report.json`, which the game writes as it starts and again as it closes, for the launcher and tools | `platform/mod_report.cpp` (written, not read) |
 | `lang` | `lang/<language>.json` in a pack, beside the game or in the save folder | `LocalizeParse` (`port/src/localize/localize.cpp`) |
 | `lang_patches` | `lang/patches/*.json` beside the game or in the save folder | `LocalizeParsePatches` |
 | `config` | `<save>/config.json` | `ConfigParse`, `Apply` (`port/src/platform/config.cpp`) |

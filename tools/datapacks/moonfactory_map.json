@@ -195,17 +195,17 @@
   {
    "name": "commands.register",
    "status": "not_in_1_0",
-   "note": "MoonFactory's own manager; a pack's settings show on the Mod Settings tab (docs/DOCUMENTS.md, \"Pack settings\")"
+   "note": "MoonFactory's own manager; a pack's settings show on the Options screen's Mods page (docs/DOCUMENTS.md, \"Pack settings\")"
   },
   {
    "name": "commands.execute",
    "status": "not_in_1_0",
-   "note": "MoonFactory's own manager; a pack's settings show on the Mod Settings tab (docs/DOCUMENTS.md, \"Pack settings\")"
+   "note": "MoonFactory's own manager; a pack's settings show on the Options screen's Mods page (docs/DOCUMENTS.md, \"Pack settings\")"
   },
   {
    "name": "commands.unregister",
    "status": "not_in_1_0",
-   "note": "MoonFactory's own manager; a pack's settings show on the Mod Settings tab (docs/DOCUMENTS.md, \"Pack settings\")"
+   "note": "MoonFactory's own manager; a pack's settings show on the Options screen's Mods page (docs/DOCUMENTS.md, \"Pack settings\")"
   },
   {
    "name": "compat.list",
@@ -1482,22 +1482,22 @@
   {
    "name": "ui.register",
    "status": "not_in_1_0",
-   "note": "MoonFactory's own manager; a pack's settings show on the Mod Settings tab (docs/DOCUMENTS.md, \"Pack settings\")"
+   "note": "MoonFactory's own manager; a pack's settings show on the Options screen's Mods page (docs/DOCUMENTS.md, \"Pack settings\")"
   },
   {
    "name": "ui.remove",
    "status": "not_in_1_0",
-   "note": "MoonFactory's own manager; a pack's settings show on the Mod Settings tab (docs/DOCUMENTS.md, \"Pack settings\")"
+   "note": "MoonFactory's own manager; a pack's settings show on the Options screen's Mods page (docs/DOCUMENTS.md, \"Pack settings\")"
   },
   {
    "name": "ui.navigate",
    "status": "not_in_1_0",
-   "note": "MoonFactory's own manager; a pack's settings show on the Mod Settings tab (docs/DOCUMENTS.md, \"Pack settings\")"
+   "note": "MoonFactory's own manager; a pack's settings show on the Options screen's Mods page (docs/DOCUMENTS.md, \"Pack settings\")"
   },
   {
    "name": "ui.open_skills",
    "status": "not_in_1_0",
-   "note": "MoonFactory's own manager; a pack's settings show on the Mod Settings tab (docs/DOCUMENTS.md, \"Pack settings\")"
+   "note": "MoonFactory's own manager; a pack's settings show on the Options screen's Mods page (docs/DOCUMENTS.md, \"Pack settings\")"
   },
   {
    "name": "ui.notify",

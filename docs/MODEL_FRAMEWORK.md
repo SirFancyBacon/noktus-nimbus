@@ -520,21 +520,14 @@ shadow models stay the game's; the pack's model is drawn on them.
   game's mesh beside the pack's and the first frame loses its own. Where the game's model has two frames of one name, a file with one
   node of it names the outer alone. A custom item's model (docs/ITEM_FRAMEWORK.md, "Custom models") is still the whole of the model
   it's drawn in place of: its base's other parts don't show through it.
-- **Pictures compressed for the GPU** (rc.8; `noktus-convert compress-pack <pack folder>`, `convert/compress_pack.hpp`). A pack's model
-  pictures held as RGBA take four bytes a texel on the GPU, a 4096 picture's levels about 85 MB; compressed, a quarter of that, the look
-  kept. The command reads each `.gltf` in the pack for the pictures its materials use and what for, and writes each one's whole chain of
-  levels as `<picture>.ktx2` beside the picture the glTF names, which the game reads in its place: base colour and light of its own as BC7
-  (alpha kept), occlusion-roughness-metal as BC7, normal maps as BC5 (x and y, green turned down the picture as the game draws it, where
-  glTF's points up: the game takes every BC5 picture that way, so one from another tool must hold its green down too); a cutout's alpha kept
-  exactly clear and whole, as the game classes its draws by it. Its levels are made as the game makes them from a whole picture (colour
-  weighted by alpha, as Noktus's `mips.comp`; maps and light of its own plain means, normals made unit again), so drawing it looks as the
-  PNG does. A `.glb`'s pictures, within it, a picture used two ways, and one held only as a KTX2 (it would be written over) stay as they
-  are; the game draws a picture's KTX2 in place of its PNG, so after changing a PNG run the command again or delete its KTX2. The game holds
-  such a picture as its blocks (`render::BlockPicture`), never unpacked but where it must work on its pixels (occlusion and roughness given
-  as two pictures, put together into one; a colour factor other than white, multiplied in), and makes Noktus's texture from them, unpacked
-  to RGBA on a GPU without BC formats; the gfx layer holds only its handle. The packs the game ships are compressed so as they're built
-  (port/CMakeLists.txt, `dc_pack_pictures`: a copy of each under the build folder, made again when its files change), the repository keeping
-  only their PNGs. Toan's remade house's 4096 sheet: 256 MB of the GPU's memory as RGBA, 67 MB compressed.
+- **Pictures compressed for the GPU** (rc.8; `render::BlockPicture`). A pack's model pictures may be KTX2 files of BC7 or BC5 blocks
+  beside their PNGs, which the game reads in their place at a quarter of the memory ("Compressed pictures: the format", below, is what
+  a tool writes). The game holds such a picture as its blocks, never unpacked but where it must work on its pixels (occlusion and
+  roughness given as two pictures, put together into one; a colour factor other than white, multiplied in), and makes Noktus's texture
+  from them, unpacked to RGBA on a GPU without BC formats; the gfx layer holds only its handle. The packs the game ships are compressed
+  so as they're built (port/CMakeLists.txt, `dc_pack_pictures`: a copy of each under the build folder, made again when its files
+  change), the repository keeping only their PNGs. Toan's remade house's 4096 sheet: 256 MB of the GPU's memory as RGBA, 67 MB
+  compressed.
 - **Markers** (`game/model_markers.hpp`). An empty node that names no frame of the game's model draws nothing and replaces nothing: it marks
   a place on the model for the game to read, under its nearest ancestor that names one of the game's frames (found in the model by that
   name), where that frame stands as the model is drawn. Its name is the marker's own, or with Blender's `.001` or a `_1` after it (any other
@@ -709,6 +702,63 @@ taken as the documents load at start-up.
 
 The models are drawn by the plants' engine for now (`game::crowns`, docs/VEGETATION.md), which takes each rule with the plants' own
 fields. **To verify** when the second kind is built: whether it joins that engine or the engine moves to the model framework.
+
+### Compressed pictures: the format
+
+For tool makers: a tool such as MoonMod compresses a mod's pictures to this (the game's downloads don't carry the converter,
+2027-01-01); the packs the game ships are compressed as it's built (port/CMakeLists.txt). A pack that brings models of its own should ship their pictures compressed for the GPU: a picture held as a PNG takes
+four bytes a texel there, a 4096 picture with its levels about 85 MB, and compressed a quarter of that, drawn near enough the same. A
+pack without them works, at four times the memory, which on a 6 GB card (the GTX 1060 the game is held to) a pack of many large
+sheets spends fast.
+`noktus-convert compress-pack <pack folder>` (from a build of the source, docs/BUILDING.md) writes them as below, and
+`convert/compress_pack.cpp` and `convert/ktx2.cpp` are the reference.
+
+- **Which pictures.** Each PNG a `.gltf` in the pack names by its `uri` in a material's `baseColorTexture`,
+  `emissiveTexture`, `metallicRoughnessTexture`, `occlusionTexture` or `normalTexture`. Occlusion and metallic-roughness count as one
+  use (glTF's packed occlusion-roughness-metal picture is one picture), and an emissive picture that is the same image as its
+  material's base colour counts as the base colour (the game draws that light from the colour picture). A picture used in two
+  different ways anywhere in the pack (a base colour in one file, a normal map in another) stays a PNG, and a KTX2 of it written
+  before must be deleted. Pictures within a `.glb`, a `data:` URI or a `bufferView`, and files outside the pack's folder, are left
+  as they are.
+- **Where.** Beside the picture, the same name with a lower-case `.ktx2` in place of its extension (`Wood.PNG`, `Wood.ktx2`); the glTF
+  still names the PNG. The game uses a `.ktx2` of that name whenever there is one, good or not, so a tool writes it again (or deletes
+  it) whenever the PNG changes. The PNG may stay in the pack for editing. A picture with no PNG beside it is left as it is:
+  never write over its `.ktx2`, which may be the pack's only copy (as may one the glTF names itself).
+- **The file.** KTX2: the 12-byte identifier `AB 4B 54 58 20 32 30 BB 0D 0A 1A 0A`, one 2D picture (`pixelDepth` 0, `layerCount` 0,
+  `faceCount` 1), at most 4096 a side. `vkFormat` 145, `VK_FORMAT_BC7_UNORM_BLOCK`, or 141, `VK_FORMAT_BC5_UNORM_BLOCK`; not the `_SRGB`
+  forms, BC1 to BC4, BC6H or Basis Universal. `typeSize` 1, `sgdByteOffset` and `sgdByteLength` 0. `levelCount` the number of levels
+  held (0 is read as 1): every level from the whole picture down to 1 by 1, each side halved and rounded down (at least 1). The game
+  takes fewer, but draws it with no smaller levels, and it shimmers at a distance. The level index's first entry is the whole picture,
+  as KTX2 orders it, the levels' data after it smallest first.
+- **Each level** is its blocks of four by four texels in rows, the top row first (write no `KTXorientation`, or `rd`: the game takes
+  every picture top row first), the last column and row of a level whose side isn't a multiple of four filled with its edge texels
+  taken again. With `supercompressionScheme` 2, each level is **one Zstandard frame that records its content size** (as
+  `ZSTD_compress` writes it; a streaming writer must be told the size first), and its `uncompressedByteLength` is the level's block
+  bytes. With scheme 0, stored as they are, each level at an offset that is a multiple of 16. The data format descriptor isn't read;
+  write the standard one for the format (BT.709, linear transfer, straight alpha), as `convert/ktx2.cpp` does.
+- **Which format for which picture.**
+  - Base colour and emissive: BC7 with alpha, the PNG's values as they are (UNORM: the game treats them as it treats the PNG's, so
+    convert nothing to or from sRGB). Perceptual weights suit them.
+  - Occlusion and metallic-roughness: BC7, the values as they are, linear weights.
+  - Normal maps: **BC5**, the PNG's red and green, **green turned over** (`255 - g`) in every level. glTF's green points up the picture,
+    and the game reads every BC5 picture with green pointing down it: a normal map written without turning it over is lit from the
+    wrong side, and one written as BC7 is read with glTF's green, not this.
+- **Alpha.** The game sorts a material's draws (cut out or blended) by its whole picture's alphas. Where the PNG's alphas are only 0
+  and 255, the blocks must give exactly 0 and 255 too: BC7 modes whose alpha shares the colour's indices leave an edge's texels in
+  between. `compress-pack` encodes each block holding a 0 and no alpha between in BC7 mode 5, whose alpha has endpoints and indices of
+  its own.
+- **The smaller levels,** made from the whole picture as the game makes its own, so the picture looks as the PNG does at every
+  distance. Each texel of a level is the two by two texels above it: level `n + 1`'s texel `(x, y)` takes `(2x, 2y)`, `(2x + 1, 2y)`,
+  `(2x, 2y + 1)`, `(2x + 1, 2y + 1)` of level `n`, each coordinate held to the level's last texel (so an odd side's last row or column
+  is left out, and a side already 1 takes its one texel twice). The sums are of the 0 to 255 values as stored, with no sRGB
+  linearising:
+  - base colour: red, green and blue weighted by alpha (their plain mean where all four are clear, so a clear texel's colour doesn't
+    darken a cutout's edge), alpha the plain mean;
+  - emissive, occlusion and metallic-roughness: each channel's plain mean, alpha too;
+  - normal maps: the mean of the four as vectors (`v = value / 127.5 - 1`), made unit length again, alpha 255; then green turned over
+    as above.
+- **When one can't be read,** the game draws its own model in place of the pack's, and its log says which of the glTF's images
+  (`its picture 3 can't be read: ...`, counted from 0) and why (above, "Checks").
 
 ---
 

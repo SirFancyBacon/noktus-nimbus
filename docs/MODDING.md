@@ -46,13 +46,15 @@ from then on: it shows the last run's, so start the game again after changing a 
 | The game's decisions (a hit's damage...): rules that adjust them | docs/HOOKS.md |
 | Code of the pack's own: Luau scripts on the game's events | docs/SCRIPTING.md; every call, event and hook in docs/SCRIPT_API.md; what stands for each of Jeffie's (MoonFactory's) operations in docs/MOONFACTORY.md |
 | Dungeons: loot, the clown, rules | docs/DUNGEON.md |
-| The monsters on each floor | docs/ENEMIES.md |
+| The monsters on each floor, each species' stats, new species and elites | docs/ENEMIES.md |
 | The Georama: towns' parts, Atla | docs/GEORAMA.md |
 | Quality of Life switches | docs/QOL.md |
-| Textures (any size, up to eight times the detail) | docs/PC.md, "Game data" (a datapack replaces a texture's picture) |
+| Textures (the game's size, or 2, 4 or 8 times its detail); one picture standing at several paths (`copies.json`) | docs/PC.md, "Game data" (a datapack replaces a texture's picture) |
 | Models (standard glTF) | docs/MODEL_FRAMEWORK.md, section 6 |
 | Models drawn in place of the game's flat cut-out cards (trees, vines, fences) | docs/MODEL_FRAMEWORK.md, "Stand-ins"; docs/VEGETATION.md |
 | Animations: a model's actions edited in its export | docs/STANDARD_MOTIONS.md, section 6 |
+| Where monsters' feet are, for feet on the ground (`legs`) | docs/MODEL_FRAMEWORK.md, "Feet on the ground" |
+| Grass and the wind | docs/GRASS.md, "The document"; docs/WIND.md, "The document" |
 | Characters' attacks: the frames their hits are live, the spheres' size, their shots, sounds, trails, lunges, shakes and wear | docs/COMBAT_ACTIONS.md |
 | Monsters' spheres: what they hit with, are hit on, block with (an export of the game's own to start from) | docs/COMBAT_ACTIONS.md, "Monsters" |
 | What made each hit (its move and step, a monster's attack by its action and point), the poise and stamina damage attacks deal | docs/COMBAT_FRAMEWORK.md, "Hits" |
@@ -94,10 +96,19 @@ or file named without a path goes where the command runs:
 | `--dump-script-api FILE` | Every call scripts make, every event they hear and every attached script's handler, with their Luau types (the source's `tools/datapacks/script_api.json`, which tests keep the same as the dump) | No | docs/SCRIPTING.md |
 | `--dump-hooks FILE` | Every hook: its inputs and outputs, and the fields a script's handler sees (the source's `tools/datapacks/hooks.json`, likewise) | No | docs/HOOKS.md |
 
+The game's own documents also ship as files, in `assets/gameplay/` in the game's folder (the Flatpak's under the folder
+`flatpak info --show-location io.github.sirfancybacon.noktus-nimbus` names, in `files/bin/assets/gameplay/`). Some are found
+only there, as `--export-gameplay` doesn't write them: the characters' combat actions (`combat/`), the game's UI scenes
+(`ui/scenes/`, docs/UI_FRAMEWORK.md), and the monsters' legs, the grass and the wind (`visuals/`). Copy one to start from.
+
 The launcher's two exports are also the converter's commands, `noktus-convert export-png <data folder or data.zip> <new
-folder>` and `noktus-convert export-model` with the same two folders. `noktus-convert compress-pack <pack folder>`
-compresses a pack's model pictures for the GPU (docs/MODEL_FRAMEWORK.md, section 6, "Pictures compressed for the GPU").
-The converter isn't in the downloads (2027-01-01): it's built with the game from the source (docs/BUILDING.md).
+folder>` and `noktus-convert export-model` with the same two folders. The converter isn't in the downloads (2027-01-01): it's
+built with the game from the source (docs/BUILDING.md).
+
+**A pack with models of its own should compress their pictures for the GPU:** a quarter of the memory, drawn near enough the
+same. The packs the game ships come compressed, done as the game is built; a mod's own are its tool's to do: a tool (such as
+MoonMod) writes them to the format in docs/MODEL_FRAMEWORK.md, "Compressed pictures: the format"; from the
+source, `noktus-convert compress-pack <pack folder>` does.
 
 ## What stays working
 

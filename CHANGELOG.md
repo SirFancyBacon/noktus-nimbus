@@ -10,6 +10,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Added
 
+- Mods: docs/MODEL_FRAMEWORK.md, "Compressed pictures: the format", says exactly what a tool writes to give a pack's models
+  BC7 and BC5 pictures, a quarter of the memory; a pack's picture the game can't read as one says why in the log.
 - Mods: docs/MODDING.md, "Commands", lists the game's exports for mod and tool makers (its tables, monsters' spheres, text, script
   API and hooks) and how to run them on Windows, Linux and the Flatpak.
 - Mods: docs/MOONFACTORY.md says what stands here for each of Jeffie's MoonFactory operations: this game's call of the name or

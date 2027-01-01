@@ -84,9 +84,9 @@ are MoonMod's own systems (co-op, gear, zones, skill trees, its manager).
 
 | His | Here | Nearest here | Note |
 |---|---|---|---|
-| `commands.register` | not in 1.0 |  | MoonFactory's own manager; a pack's settings show on the Mod Settings tab (docs/DOCUMENTS.md, "Pack settings") |
-| `commands.execute` | not in 1.0 |  | MoonFactory's own manager; a pack's settings show on the Mod Settings tab (docs/DOCUMENTS.md, "Pack settings") |
-| `commands.unregister` | not in 1.0 |  | MoonFactory's own manager; a pack's settings show on the Mod Settings tab (docs/DOCUMENTS.md, "Pack settings") |
+| `commands.register` | not in 1.0 |  | MoonFactory's own manager; a pack's settings show on the Options screen's Mods page (docs/DOCUMENTS.md, "Pack settings") |
+| `commands.execute` | not in 1.0 |  | MoonFactory's own manager; a pack's settings show on the Options screen's Mods page (docs/DOCUMENTS.md, "Pack settings") |
+| `commands.unregister` | not in 1.0 |  | MoonFactory's own manager; a pack's settings show on the Options screen's Mods page (docs/DOCUMENTS.md, "Pack settings") |
 
 ## compat
 
@@ -515,10 +515,10 @@ are MoonMod's own systems (co-op, gear, zones, skill trees, its manager).
 
 | His | Here | Nearest here | Note |
 |---|---|---|---|
-| `ui.register` | not in 1.0 |  | MoonFactory's own manager; a pack's settings show on the Mod Settings tab (docs/DOCUMENTS.md, "Pack settings") |
-| `ui.remove` | not in 1.0 |  | MoonFactory's own manager; a pack's settings show on the Mod Settings tab (docs/DOCUMENTS.md, "Pack settings") |
-| `ui.navigate` | not in 1.0 |  | MoonFactory's own manager; a pack's settings show on the Mod Settings tab (docs/DOCUMENTS.md, "Pack settings") |
-| `ui.open_skills` | not in 1.0 |  | MoonFactory's own manager; a pack's settings show on the Mod Settings tab (docs/DOCUMENTS.md, "Pack settings") |
+| `ui.register` | not in 1.0 |  | MoonFactory's own manager; a pack's settings show on the Options screen's Mods page (docs/DOCUMENTS.md, "Pack settings") |
+| `ui.remove` | not in 1.0 |  | MoonFactory's own manager; a pack's settings show on the Options screen's Mods page (docs/DOCUMENTS.md, "Pack settings") |
+| `ui.navigate` | not in 1.0 |  | MoonFactory's own manager; a pack's settings show on the Options screen's Mods page (docs/DOCUMENTS.md, "Pack settings") |
+| `ui.open_skills` | not in 1.0 |  | MoonFactory's own manager; a pack's settings show on the Options screen's Mods page (docs/DOCUMENTS.md, "Pack settings") |
 | `ui.notify` | ours by the same name | `ui.notify` |  |
 | `ui.sheet_set` | not in 1.0 |  |  |
 | `ui.sheet_clear` | not in 1.0 |  |  |
