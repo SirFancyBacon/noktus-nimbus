@@ -63,7 +63,8 @@ an ID (a shop's list of goods): packs change that with their documents.
 ## The hooks
 
 `darkcloud --dump-hooks FILE` writes every hook's declaration (kind `hook_points`): its ID, kind, inputs, outputs, whether rules take it and the version
-it came in. `tools/datapacks/hooks.json` is that file, kept in step by a test; the validator's schema is built from it.
+it came in; docs/MODDING.md, "What the dumps hold", gives its fields. `tools/datapacks/hooks.json` is that file, kept in step by a test; the
+validator's schema for hook rules is built from it.
 
 | Hook | Kind | Where | Inputs | Outputs |
 |---|---|---|---|---|

@@ -2,15 +2,16 @@
 
 <!-- Written by tools/datapacks/build_schemas.py from its KIND_INDEX, FILE_MATCH and the schemas: change that, not this. -->
 
-Every kind of JSON document with a schema in `tools/datapacks/schema/`: those a pack holds, and those the game reads
-outside the packs. Each row says where its files go, its `kind` and `schema_version` (`soundtrack.json`'s `version`), how
-packs' copies of it combine and the doc that describes it; the kind links to its schema. The rules every gameplay document
+Every kind of JSON document with a schema in `tools/datapacks/schema/`: those a pack holds, those the game reads outside
+the packs, and those it writes for the launcher and tools. Each row says where its files go, its `kind` and
+`schema_version` (`soundtrack.json`'s `version`), how packs' copies of it combine and the doc that describes it; the kind
+links to its schema. The rules every gameplay document
 follows (finding, versions, conditions, what is reported, patches) are docs/DOCUMENTS.md's. The converter's own documents
 (models, motions, pictures) are docs/ARCHITECTURE.md's, "Asset formats".
 
 A path in the pack sections is inside the pack (or the data), `*` any name; a `*.sound` path may stand at any depth
 (`sound/set/snd0.sound.json`). A kind whose files each hold one thing of the pack's own is named for its ID,
-`mypack:frost_blade` as `mypack.frost_blade.json`. An "Outside packs" row says where its file is.
+`mypack:frost_blade` as `mypack.frost_blade.json`. An "Outside packs" or "Written by the game" row says where its file is.
 
 How packs' copies combine:
 
@@ -22,6 +23,7 @@ How packs' copies combine:
 - **file**: Found as a file is: the highest-priority pack's, else the data's.
 - **pack**: Each pack's own, about that pack.
 - **outside**: Not read from packs.
+- **written**: Written by the game, for the launcher and tools; never read from a pack.
 
 ## A pack's own files
 
@@ -160,7 +162,14 @@ How packs' copies combine:
 |---|---|---|---|---|---|
 | [datapacks](../tools/datapacks/schema/datapacks.schema.json), no `kind` | `datapacks/datapacks.json` beside the data folder | 1 | outside | The packs switched on, in order; until the player writes one, the game's own in `assets/datapacks/`. | docs/ITEM_FRAMEWORK.md, "Datapacks" |
 | [config](../tools/datapacks/schema/config.schema.json), no `kind` | `config.json` in the save folder | none | outside | The game's settings. | docs/PC.md, "Building and running" |
-| [`mod_report`](../tools/datapacks/schema/mod_report.schema.json) | `mod_report.json` in the save folder | 1 | outside | What the game found in the packs; written by the game, for the launcher. | docs/DOCUMENTS.md, "What is reported" |
 | [soundtrack](../tools/datapacks/schema/soundtrack.schema.json), no `kind` | `soundtrack/soundtrack.json` beside the save folder | 1 | outside | The player's own soundtrack. | docs/SOUNDTRACK.md |
 | [`controllers`](../tools/datapacks/schema/controllers.schema.json) | `lang/textures/controllers/controllers.json` beside the game or in the save folder | 1 | outside | The Controller Layout screen's pads and where each button is. | docs/GLYPHS.md, "Where they are drawn" |
 | [lang_patches](../tools/datapacks/schema/lang_patches.schema.json), no `kind` | `lang/patches/*.json` beside the game or in the save folder | none | outside | Changes to the disc's messages. | docs/LOCALIZATION.md, "Patches" |
+
+## Written by the game
+
+| Kind | Files | Version | Combines | What it is | Described in |
+|---|---|---|---|---|---|
+| [`mod_report`](../tools/datapacks/schema/mod_report.schema.json) | `mod_report.json` in the save folder | 1 | written | What the game found in the packs, as it starts and closes; the launcher shows it. | docs/DOCUMENTS.md, "What is reported" |
+| [`script_api`](../tools/datapacks/schema/script_api.schema.json) | the file `--dump-script-api` names; `tools/datapacks/script_api.json` in the source | 1 | written | Every call, event and attached script's handler and decision (`--dump-script-api`). | docs/MODDING.md, "What the dumps hold" |
+| [`hook_points`](../tools/datapacks/schema/hook_points.schema.json) | the file `--dump-hooks` names; `tools/datapacks/hooks.json` in the source | 2 | written | Every hook: its inputs, outputs and what scripts see (`--dump-hooks`). | docs/MODDING.md, "What the dumps hold" |

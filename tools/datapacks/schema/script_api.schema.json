@@ -1,0 +1,219 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/SirFancyBacon/noktus-nimbus/main/tools/datapacks/schema/script_api.schema.json",
+  "title": "Noktus script API dump",
+  "description": "What darkcloud --dump-script-api FILE writes (script::DumpCalls, port/src/script/api.cpp): every call scripts make, event they hear, and attached script's handler and decision, for tools. tools/datapacks/script_api.json is that file, kept the same by a test. docs/SCRIPTING.md describes each; docs/SCRIPT_API.md is its index. Not read by the game.",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "description": "The dump's form, 1.",
+      "const": 1
+    },
+    "kind": {
+      "const": "script_api"
+    },
+    "calls": {
+      "description": "Every call, the runtime's first (events, hooks, waiting, session, api), then the game's, then the save's store.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "description": "Its name after game.: its domain, a dot and its own name (items.give, made as game.items.give).",
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*$",
+            "patternErrorMessage": "Should be its name after game.: its domain, a dot and its own name (items.give, made as game.items.give)."
+          },
+          "summary": {
+            "description": "One line: what it does.",
+            "type": "string"
+          },
+          "takes": {
+            "description": "A Luau type, as the declarations (tools/datapacks/noktus.d.luau) write it: its parameter list, most a table of named fields, (request: {id: string, count: number?}); () for none.",
+            "type": "string",
+            "pattern": "^\\(",
+            "patternErrorMessage": "Should be a Luau type, as the declarations (tools/datapacks/noktus.d.luau) write it: its parameter list, most a table of named fields, (request: {id: string, count: number?}); () for none."
+          },
+          "returns": {
+            "description": "A Luau type, as the declarations (tools/datapacks/noktus.d.luau) write it: what it returns when it succeeds. On a failure every call returns nil, a message and a code (docs/SCRIPTING.md, \"Failures\").",
+            "type": "string"
+          },
+          "phase": {
+            "description": "When it may be made (script::Phase): any, whenever a script runs; play, while a save is being played (not on the title, nor as the game starts); save, a save's store calls, from the moment it loads; free, while the player walks freely, with no menu, talk, event, fishing or game over in progress (the calls that change the save). Made at another time it returns the code phase_violation.",
+            "enum": [
+              "any",
+              "play",
+              "save",
+              "free"
+            ]
+          },
+          "permission": {
+            "description": "game.read leaves the game as it is (it may still subscribe, add a handler or wait); game.write changes the game or what it shows, and a hook's handler can't make it (phase_violation).",
+            "enum": [
+              "game.read",
+              "game.write"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "summary",
+          "takes",
+          "returns",
+          "phase",
+          "permission"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "events": {
+      "description": "Every event, in the order the game declares them.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "description": "What scripts subscribe to: game.<area>.<event>, or game.<event>.",
+            "type": "string",
+            "pattern": "^game\\.[a-z][a-z0-9_.]*$",
+            "patternErrorMessage": "Should be what scripts subscribe to: game.<area>.<event>, or game.<event>."
+          },
+          "alias": {
+            "description": "The name MoonFactory's API gives it where that differs, which subscribes to it too (docs/SCRIPTING.md, \"Packs written for MoonFactory\"); \"\" for none.",
+            "type": "string"
+          },
+          "summary": {
+            "description": "One line: when it's sent.",
+            "type": "string"
+          },
+          "payload": {
+            "description": "A Luau type, as the declarations (tools/datapacks/noktus.d.luau) write it: the payload's fields as a table type, every field always there (\"none\" where a word or an ID has none).",
+            "type": "string",
+            "pattern": "^\\{",
+            "patternErrorMessage": "Should be a Luau type, as the declarations (tools/datapacks/noktus.d.luau) write it: the payload's fields as a table type, every field always there (\"none\" where a word or an ID has none)."
+          }
+        },
+        "required": [
+          "name",
+          "alias",
+          "summary",
+          "payload"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "handlers": {
+      "description": "Every on_ handler an attached script may have: the event it hears for its thing (docs/SCRIPTING.md, \"Scripts attached to things\").",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "of": {
+            "description": "The kind of thing its scripts are attached to (script_attach's of; species stands for monster too).",
+            "enum": [
+              "item",
+              "species",
+              "dungeon",
+              "town",
+              "fish",
+              "villager"
+            ]
+          },
+          "name": {
+            "description": "The handler's name, on_ and a word.",
+            "type": "string",
+            "pattern": "^on_[a-z0-9_]+$",
+            "patternErrorMessage": "Should be the handler's name, on_ and a word."
+          },
+          "event": {
+            "description": "The event it hears, as events' name.",
+            "type": "string",
+            "pattern": "^game\\.",
+            "patternErrorMessage": "Should be the event it hears, as events' name."
+          },
+          "routed_by": {
+            "description": "The field naming the thing whose attached scripts hear it: item, species, dungeon or town (a villager's, their town).",
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "patternErrorMessage": "Should be the field naming the thing whose attached scripts hear it: item, species, dungeon or town (a villager's, their town)."
+          },
+          "also_by": {
+            "description": "The number field after routed_by, for a thing named by two (villager: their number in the town); \"\" for none.",
+            "type": "string",
+            "pattern": "^([a-z][a-z0-9_]*)?$",
+            "patternErrorMessage": "Should be the number field after routed_by, for a thing named by two (villager: their number in the town); \"\" for none."
+          }
+        },
+        "required": [
+          "of",
+          "name",
+          "event",
+          "routed_by",
+          "also_by"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "decisions": {
+      "description": "Every decide_ handler an attached script may have: the hook it takes part in for its thing (docs/SCRIPTING.md, \"Scripts attached to things\").",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "of": {
+            "description": "The kind of thing its scripts are attached to (script_attach's of; species stands for monster too).",
+            "enum": [
+              "item",
+              "species",
+              "dungeon",
+              "town",
+              "fish",
+              "villager"
+            ]
+          },
+          "name": {
+            "description": "The handler's name, decide_ and the hook's own name.",
+            "type": "string",
+            "pattern": "^decide_[a-z0-9_]+$",
+            "patternErrorMessage": "Should be the handler's name, decide_ and the hook's own name."
+          },
+          "hook": {
+            "description": "The hook, as hooks.json's id (vanilla:item.pickup).",
+            "type": "string",
+            "pattern": "^vanilla:[a-z0-9_]+\\.[a-z0-9_.]+$",
+            "patternErrorMessage": "Should be the hook, as hooks.json's id (vanilla:item.pickup)."
+          },
+          "routed_by": {
+            "description": "The field naming the thing whose attached scripts hear it: item, species, dungeon or town (a villager's, their town).",
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "patternErrorMessage": "Should be the field naming the thing whose attached scripts hear it: item, species, dungeon or town (a villager's, their town)."
+          },
+          "also_by": {
+            "description": "The number field after routed_by, for a thing named by two (villager: their number in the town); \"\" for none.",
+            "type": "string",
+            "pattern": "^([a-z][a-z0-9_]*)?$",
+            "patternErrorMessage": "Should be the number field after routed_by, for a thing named by two (villager: their number in the town); \"\" for none."
+          }
+        },
+        "required": [
+          "of",
+          "name",
+          "hook",
+          "routed_by",
+          "also_by"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "kind",
+    "calls",
+    "events",
+    "handlers",
+    "decisions"
+  ],
+  "additionalProperties": false
+}

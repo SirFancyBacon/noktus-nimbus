@@ -320,6 +320,18 @@
     },
     {
       "fileMatch": [
+        "**/tools/datapacks/script_api.json"
+      ],
+      "url": "https://raw.githubusercontent.com/SirFancyBacon/noktus-nimbus/main/tools/datapacks/schema/script_api.schema.json"
+    },
+    {
+      "fileMatch": [
+        "**/tools/datapacks/hooks.json"
+      ],
+      "url": "https://raw.githubusercontent.com/SirFancyBacon/noktus-nimbus/main/tools/datapacks/schema/hook_points.schema.json"
+    },
+    {
+      "fileMatch": [
         "**/lang/*.json"
       ],
       "url": "https://raw.githubusercontent.com/SirFancyBacon/noktus-nimbus/main/tools/datapacks/schema/lang.schema.json"

@@ -11,6 +11,8 @@ GAME = "port:gameplay"
 EF = "port:datapacks/enhanced_fishing"
 EX = "examples"
 BANK = f"{EX}/sound/sound/banks/example-0000000000000000.sound/bank.json"
+# tools/datapacks itself, beside tests/: the game's dumps as the source keeps them.
+DUMPS = ".."
 
 
 def rows(key):
@@ -250,6 +252,8 @@ CASES = [
     ("modpack-both", "modpack", "port:datapacks/qol/modpack.json", "modpack.json", setin(["dependencies"], [{"id": "lures", "optional": True, "incompatible": True}]), "should not be valid under"),
     ("modpack-id", "modpack", "port:datapacks/qol/modpack.json", "modpack.json", setin(["id"], "Quality Of Life"), "does not match"),
     ("modpack-reserved", "modpack", "port:datapacks/qol/modpack.json", "modpack.json", setin(["id"], "vanilla"), "should not be valid under"),
+    ("script_api-phase", "script_api", f"{DUMPS}/script_api.json", "script_api.json", setin(["calls", 0, "phase"], "title"), "is not one of"),
+    ("hook_points-script", "hook_points", f"{DUMPS}/hooks.json", "hooks.json", lambda d: next(hook for hook in d["hooks"] if hook["script"])["script"][0].update(kind="string"), "'kind' is not a field here"),
     ("mod_report-kind", "mod_report", f"{EX}/save/mod_report.json", "mod_report.json", setin(["entries", 0, "kind"], "warning"), "is not one of"),
     ("dungeon_loot_patch-edit", "dungeon_loot_patch", f"{EX}/gameplay/dungeon/loot.patch.json", "loot.patch.json", setin(["dungeons", 2, "back_floor_chests", "lower"], {"append": ["vanilla:carrot"]}), "'append' is not a field here"),
     ("dungeon_loot_patch-dungeon", "dungeon_loot_patch", f"{EX}/gameplay/dungeon/loot.patch.json", "loot.patch.json", setin(["dungeons", 1, "dungeon"], "vanilla:shipwrek"), "is not valid here"),

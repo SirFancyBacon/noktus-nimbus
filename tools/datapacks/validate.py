@@ -30,7 +30,9 @@ PORT = HERE.parents[1] / "port"
 # What the game ships that the self-test checks: the compiled tables' documents, the shipped packs and the languages.
 SHIPPED = [PORT / "gameplay", PORT / "datapacks", PORT / "lang",
            # The mod API's version 1 packs (port/src/tests/packs_v1): the schemas must go on taking them, as the game must.
-           PORT / "src/tests/packs_v1"]
+           PORT / "src/tests/packs_v1",
+           # The game's dumps for tool makers, as the tests keep them: their schemas must take them.
+           HERE / "script_api.json", HERE / "hooks.json"]
 SCHEMAS = HERE / "schema"
 VANILLA = json.loads((HERE / "vanilla.json").read_text(encoding="utf-8"))
 # The hooks a rule may name, and each one's inputs (darkcloud --dump-hooks, docs/HOOKS.md).

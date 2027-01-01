@@ -13,8 +13,8 @@ game's IDs and tables from this checkout), and CI fails where the files aren't w
 | --- | --- |
 | `schema/<kind>.schema.json` | One schema per document kind, JSON Schema draft 2020-12. Each stands alone: the shared pieces are copied into its own `$defs`. |
 | `validate.py` | The validator. |
-| `hooks.json` | The game's hook points (`darkcloud --dump-hooks`, docs/HOOKS.md): each one's inputs and outputs, which `hook_rule`'s schema and checks are built from, and the fields a script's handler sees with their Luau types (`script`, null where it takes none). A test keeps it the build's. |
-| `script_api.json` | The calls scripts make, the events they hear and attached scripts' handlers (`darkcloud --dump-script-api`, docs/SCRIPTING.md): each call's arguments and result as Luau types, its phase and permission, each event's payload. A test keeps it the build's. |
+| `hooks.json` | The game's hook points (`darkcloud --dump-hooks`, docs/HOOKS.md): each one's inputs and outputs, which `hook_rule`'s schema and checks are built from, and the fields a script's handler sees with their Luau types (`script`, null where it takes none). A test keeps it the build's; `schema/hook_points.schema.json` describes its fields (docs/MODDING.md, "What the dumps hold"). |
+| `script_api.json` | The calls scripts make, the events they hear and attached scripts' handlers (`darkcloud --dump-script-api`, docs/SCRIPTING.md): each call's arguments and result as Luau types, its phase and permission, each event's payload. A test keeps it the build's; `schema/script_api.schema.json` describes its fields (docs/MODDING.md, "What the dumps hold"). |
 | `vanilla.json` | What the validator needs from the game: retail's item IDs, table rows, fixed fields, weapon holes, weapons' characters and places, attachments, baits, fish species, places, monster IDs and each dungeon's floor count. |
 | `vscode-settings.json` | A `json.schemas` block for VS Code. |
 | `noktus.d.luau` | The scripts' declarations for luau-lsp (docs/SCRIPTING.md, "Checking scripts in an editor"), written by `build_script_api.py`. |
@@ -103,8 +103,8 @@ pack you use in one run, so a pack can see what another adds.
 - A `quest.<id>.<name>` key in a lang file that the quest given has no text for.
 - A pack in `datapacks.json` with no folder beside the file.
 
-**`--self-test`** checks `port/gameplay`, `port/datapacks`, `port/lang`, `tests/examples` and the mod API's version 1 packs
-(`port/src/tests/packs_v1`) with `--check-ids`: every
+**`--self-test`** checks `port/gameplay`, `port/datapacks`, `port/lang`, `tests/examples`, the mod API's version 1 packs
+(`port/src/tests/packs_v1`) and the game's two dumps (`script_api.json`, `hooks.json`) with `--check-ids`: every
 file must pass. Then it writes each case in `tests/cases.py` to a temporary folder and runs it, beside the examples when
 it checks IDs: each must fail with its expected text. Every schema must have a case. Paths after `--self-test` are
 checked as files that must pass too, such as a game export.

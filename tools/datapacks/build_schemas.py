@@ -2083,6 +2083,86 @@ add(document("mod_report", "Noktus mod report",
         "additionalProperties": False,
     }))
 
+
+# ---- the game's dumps for tool makers (docs/MODDING.md, "What the dumps hold") ----
+
+def entries(description, properties):
+    """A list of objects, each with every field given (the dumps write them all)."""
+    return {"description": description, "type": "array", "items": {"type": "object", "properties": properties, "required": list(properties), "additionalProperties": False}}
+
+
+LUAU = "A Luau type, as the declarations (tools/datapacks/noktus.d.luau) write it"
+WORD = {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"}
+OF = {"description": "The kind of thing its scripts are attached to (script_attach's of; species stands for monster too).", "enum": ["item", "species", "dungeon", "town", "fish", "villager"]}
+ROUTED_BY = {"description": "The field naming the thing whose attached scripts hear it: item, species, dungeon or town (a villager's, their town).", **WORD}
+HOOK_ID = "^vanilla:[a-z0-9_]+\\.[a-z0-9_.]+$"
+ALSO_BY = {"description": "The number field after routed_by, for a thing named by two (villager: their number in the town); \"\" for none.", "type": "string", "pattern": "^([a-z][a-z0-9_]*)?$"}
+add(document("script_api", "Noktus script API dump",
+    "What darkcloud --dump-script-api FILE writes (script::DumpCalls, port/src/script/api.cpp): every call scripts make, event they hear, and attached script's handler and decision, for tools. tools/datapacks/script_api.json is that file, kept the same by a test. docs/SCRIPTING.md describes each; docs/SCRIPT_API.md is its index. Not read by the game.",
+    {
+        "type": "object",
+        "properties": {
+            "schema_version": {"description": "The dump's form, 1.", "const": 1},
+            "kind": {"const": "script_api"},
+            "calls": entries("Every call, the runtime's first (events, hooks, waiting, session, api), then the game's, then the save's store.", {
+                "name": {"description": "Its name after game.: its domain, a dot and its own name (items.give, made as game.items.give).", "type": "string", "pattern": "^[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*$"},
+                "summary": {"description": "One line: what it does.", "type": "string"},
+                "takes": {"description": LUAU + ": its parameter list, most a table of named fields, (request: {id: string, count: number?}); () for none.", "type": "string", "pattern": "^\\("},
+                "returns": {"description": LUAU + ": what it returns when it succeeds. On a failure every call returns nil, a message and a code (docs/SCRIPTING.md, \"Failures\").", "type": "string"},
+                "phase": {"description": "When it may be made (script::Phase): any, whenever a script runs; play, while a save is being played (not on the title, nor as the game starts); save, a save's store calls, from the moment it loads; free, while the player walks freely, with no menu, talk, event, fishing or game over in progress (the calls that change the save). Made at another time it returns the code phase_violation.", "enum": ["any", "play", "save", "free"]},
+                "permission": {"description": "game.read leaves the game as it is (it may still subscribe, add a handler or wait); game.write changes the game or what it shows, and a hook's handler can't make it (phase_violation).", "enum": ["game.read", "game.write"]},
+            }),
+            "events": entries("Every event, in the order the game declares them.", {
+                "name": {"description": "What scripts subscribe to: game.<area>.<event>, or game.<event>.", "type": "string", "pattern": "^game\\.[a-z][a-z0-9_.]*$"},
+                "alias": {"description": "The name MoonFactory's API gives it where that differs, which subscribes to it too (docs/SCRIPTING.md, \"Packs written for MoonFactory\"); \"\" for none.", "type": "string"},
+                "summary": {"description": "One line: when it's sent.", "type": "string"},
+                "payload": {"description": LUAU + ": the payload's fields as a table type, every field always there (\"none\" where a word or an ID has none).", "type": "string", "pattern": "^\\{"},
+            }),
+            "handlers": entries("Every on_ handler an attached script may have: the event it hears for its thing (docs/SCRIPTING.md, \"Scripts attached to things\").", {
+                "of": OF,
+                "name": {"description": "The handler's name, on_ and a word.", "type": "string", "pattern": "^on_[a-z0-9_]+$"},
+                "event": {"description": "The event it hears, as events' name.", "type": "string", "pattern": "^game\\."},
+                "routed_by": ROUTED_BY,
+                "also_by": ALSO_BY,
+            }),
+            "decisions": entries("Every decide_ handler an attached script may have: the hook it takes part in for its thing (docs/SCRIPTING.md, \"Scripts attached to things\").", {
+                "of": OF,
+                "name": {"description": "The handler's name, decide_ and the hook's own name.", "type": "string", "pattern": "^decide_[a-z0-9_]+$"},
+                "hook": {"description": "The hook, as hooks.json's id (vanilla:item.pickup).", "type": "string", "pattern": HOOK_ID},
+                "routed_by": ROUTED_BY,
+                "also_by": ALSO_BY,
+            }),
+        },
+        "required": ["schema_version", "kind", "calls", "events", "handlers", "decisions"],
+        "additionalProperties": False,
+    }))
+HOOK_FIELDS = {"description": "Each field by name, and the kind of value it holds: number, or a word naming a kind of value (item, item_or_none, species, character, flag...); docs/HOOKS.md's row for the hook says what each holds.",
+               "type": "object", "additionalProperties": WORD}
+add(document("hook_points", "Noktus hooks dump",
+    "What darkcloud --dump-hooks FILE writes (hooks::Dump, port/src/hooks/hooks.cpp): every hook, the game's decisions packs take part in (docs/HOOKS.md), for tools. tools/datapacks/hooks.json is that file, kept the same by a test; hook_rule's schema is built from it. Not read by the game.",
+    {
+        "type": "object",
+        "properties": {
+            "schema_version": {"description": "The dump's form: 2, the version of the game's documents (native_config::kBaseVersion), which it takes.", "const": 2},
+            "kind": {"const": "hook_points"},
+            "hooks": entries("Every hook, by ID.", {
+                "id": {"description": "The hook's ID: vanilla: and its area and name (vanilla:combat.monster_damage).", "type": "string", "pattern": HOOK_ID},
+                "kind": {"description": "value, a value the game is about to use, which handlers change; event, a happening: before handlers may change its outputs and, where cancellable, cancel it; then after handlers hear what happened, or cancelled handlers what didn't. An event with no outputs and no cancel is a notice, of something that has happened: only after handlers hear it.", "enum": ["value", "event"]},
+                "phase": {"description": "The phase it's declared in, as MoonFactory's API names them: simulation for every hook now.", **WORD},
+                "input": HOOK_FIELDS | {"description": "What a handler sees. " + HOOK_FIELDS["description"]},
+                "output": HOOK_FIELDS | {"description": "What a handler may change. " + HOOK_FIELDS["description"]},
+                "cancellable": {"description": "Whether a before handler may stop it (an event's cancelled).", "type": "boolean"},
+                "rules": {"description": "Whether hook_rule documents may change it (a value hook with a number or an ID to change).", "type": "boolean"},
+                "script": {"description": "What a script's handler of it sees, in order: each field's name and Luau type (number, string, boolean, or a list's table type), cancelled last where it may cancel; null for a hook scripts don't take (a notice, or a value hook a script can't see whole).",
+                           "anyOf": [{"type": "null"}, {"type": "array", "items": {"type": "object", "properties": {"name": WORD, "type": {"type": "string", "minLength": 1}}, "required": ["name", "type"], "additionalProperties": False}}]},
+                "since": {"description": "The game's version it came in (1.0.0).", "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+                "summary": {"description": "One line: what it decides.", "type": "string"},
+            }),
+        },
+        "required": ["schema_version", "kind", "hooks"],
+        "additionalProperties": False,
+    }))
+
 S16_PATTERN = "-?0*(?:[0-9]{1,4}|[12][0-9]{4}|3[01][0-9]{3}|32[0-6][0-9]{2}|327[0-5][0-9]|3276[0-7])|-0*32768"
 add(document("lang", "Noktus language file",
     "lang/<language>.json in a pack, beside the game or in the save folder: text by key (LocalizeParse, port/src/localize/localize.cpp). A key ending in a number is a message: the message file's key, a dot and an s16 id. Any other key is one of the port's own strings (options.*, quest.<id>.<name>...). A file that cannot be read is left out whole.",
@@ -2598,6 +2678,9 @@ FILE_MATCH = {
     "controllers": ["**/textures/controllers/controllers.json"],
     "modpack": ["**/modpack.json"],
     "mod_report": ["**/mod_report.json"],
+    # The source's copies alone: a dump saved elsewhere is found by its kind (validate.py), and hooks.json is a common name.
+    "script_api": ["**/tools/datapacks/script_api.json"],
+    "hook_points": ["**/tools/datapacks/hooks.json"],
     "lang": ["**/lang/*.json"],
     "lang_patches": ["**/lang/patches/*.json"],
     "config": ["**/save/config.json"],
@@ -2622,9 +2705,11 @@ HOW = {
     "file": "Found as a file is: the highest-priority pack's, else the data's.",
     "pack": "Each pack's own, about that pack.",
     "outside": "Not read from packs.",
+    "written": "Written by the game, for the launcher and tools; never read from a pack.",
 }
 KIND_GROUPS = ["A pack's own files", "Items and weapons", "Shops", "Dungeons", "Enemies", "Combat", "Fishing", "Georama", "Quests",
-               "Quality of life", "Tags, hooks and scripts", "UI", "Visuals", "Sound and music", "Text", "Outside packs"]
+               "Quality of life", "Tags, hooks and scripts", "UI", "Visuals", "Sound and music", "Text", "Outside packs",
+               "Written by the game"]
 ITEM_DOC = "ITEM_FRAMEWORK.md#Documents"
 ITEM_PATCH_DOC = "ITEM_FRAMEWORK.md#Datapacks"
 KIND_INDEX = {
@@ -2686,19 +2771,23 @@ KIND_INDEX = {
     "lang": ("Text", "by entry", "LOCALIZATION.md#Where the files go", "Text by key in one language: the game's messages and the port's and packs' own strings. Read from `lang/` beside the game, then the packs, then the save folder's `lang/`, which wins; never from the data."),
     "datapacks": ("Outside packs", "outside", "ITEM_FRAMEWORK.md#Datapacks", "The packs switched on, in order; until the player writes one, the game's own in `assets/datapacks/`."),
     "config": ("Outside packs", "outside", "PC.md#Building and running", "The game's settings."),
-    "mod_report": ("Outside packs", "outside", "DOCUMENTS.md#What is reported", "What the game found in the packs; written by the game, for the launcher."),
+    "mod_report": ("Written by the game", "written", "DOCUMENTS.md#What is reported", "What the game found in the packs, as it starts and closes; the launcher shows it."),
+    "script_api": ("Written by the game", "written", "MODDING.md#What the dumps hold", "Every call, event and attached script's handler and decision (`--dump-script-api`)."),
+    "hook_points": ("Written by the game", "written", "MODDING.md#What the dumps hold", "Every hook: its inputs, outputs and what scripts see (`--dump-hooks`)."),
     "soundtrack": ("Outside packs", "outside", "SOUNDTRACK.md", "The player's own soundtrack."),
     "controllers": ("Outside packs", "outside", "GLYPHS.md#Where they are drawn", "The Controller Layout screen's pads and where each button is."),
     "lang_patches": ("Outside packs", "outside", "LOCALIZATION.md#Patches", "Changes to the disc's messages."),
 }
-# Where an outside kind's files are, said in place of its FILE_MATCH glob.
+# Where an outside or written kind's files are, said in place of its FILE_MATCH glob.
 OUTSIDE_PATHS = {
     "datapacks": "`datapacks/datapacks.json` beside the data folder",
     "config": "`config.json` in the save folder",
-    "mod_report": "`mod_report.json` in the save folder",
     "soundtrack": "`soundtrack/soundtrack.json` beside the save folder",
     "controllers": "`lang/textures/controllers/controllers.json` beside the game or in the save folder",
     "lang_patches": "`lang/patches/*.json` beside the game or in the save folder",
+    "mod_report": "`mod_report.json` in the save folder",
+    "script_api": "the file `--dump-script-api` names; `tools/datapacks/script_api.json` in the source",
+    "hook_points": "the file `--dump-hooks` names; `tools/datapacks/hooks.json` in the source",
 }
 DOCS = HERE.parents[1] / "docs"
 
@@ -2737,7 +2826,7 @@ def kinds_index(schemas):
     differ = set(schemas) ^ set(KIND_INDEX)
     assert not differ, f"KIND_INDEX and the schemas differ: {differ}"
     headings = {}
-    assert set(OUTSIDE_PATHS) == {kind for kind, row in KIND_INDEX.items() if row[1] == "outside"}, "OUTSIDE_PATHS and the outside kinds differ"
+    assert set(OUTSIDE_PATHS) == {kind for kind, row in KIND_INDEX.items() if row[1] in ("outside", "written")}, "OUTSIDE_PATHS and the outside and written kinds differ"
     assert set(KIND_GROUPS) == {row[0] for row in KIND_INDEX.values()}, "a group of KIND_GROUPS has no kind, or a kind's group isn't listed"
     for kind, (group, how, doc, what) in KIND_INDEX.items():
         assert how in HOW, f"KIND_INDEX[{kind}]: how {how!r} isn't one of HOW"
@@ -2753,15 +2842,16 @@ def kinds_index(schemas):
         "",
         "<!-- Written by tools/datapacks/build_schemas.py from its KIND_INDEX, FILE_MATCH and the schemas: change that, not this. -->",
         "",
-        "Every kind of JSON document with a schema in `tools/datapacks/schema/`: those a pack holds, and those the game reads",
-        "outside the packs. Each row says where its files go, its `kind` and `schema_version` (`soundtrack.json`'s `version`), how",
-        "packs' copies of it combine and the doc that describes it; the kind links to its schema. The rules every gameplay document",
+        "Every kind of JSON document with a schema in `tools/datapacks/schema/`: those a pack holds, those the game reads outside",
+        "the packs, and those it writes for the launcher and tools. Each row says where its files go, its `kind` and",
+        "`schema_version` (`soundtrack.json`'s `version`), how packs' copies of it combine and the doc that describes it; the kind",
+        "links to its schema. The rules every gameplay document",
         "follows (finding, versions, conditions, what is reported, patches) are docs/DOCUMENTS.md's. The converter's own documents",
         "(models, motions, pictures) are docs/ARCHITECTURE.md's, \"Asset formats\".",
         "",
         "A path in the pack sections is inside the pack (or the data), `*` any name; a `*.sound` path may stand at any depth",
         "(`sound/set/snd0.sound.json`). A kind whose files each hold one thing of the pack's own is named for its ID,",
-        "`mypack:frost_blade` as `mypack.frost_blade.json`. An \"Outside packs\" row says where its file is.",
+        "`mypack:frost_blade` as `mypack.frost_blade.json`. An \"Outside packs\" or \"Written by the game\" row says where its file is.",
         "",
         "How packs' copies combine:",
         "",

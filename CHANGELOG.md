@@ -10,6 +10,8 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Added
 
+- Mods: docs/MODDING.md, "What the dumps hold", gives every field of the script API and hooks dumps (`--dump-script-api`,
+  `--dump-hooks`) for tool makers, each with a schema the source's copies are checked against.
 - Mods: docs/MODDING.md, "A pack's folders", shows what goes where in a pack: its manifest, documents, strings, scripts, files in
   place of the game's and its own, and what a pack can't hold.
 - Mods: docs/DOCUMENT_KINDS.md lists every kind of JSON document the game reads, those a pack holds and those it reads outside the

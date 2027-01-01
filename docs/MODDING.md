@@ -163,8 +163,8 @@ or file named without a path goes where the command runs:
 | `--export-gameplay DIR` | The game's tables as a pack holds them, under `DIR/gameplay/`: items, weapons, attachments, prices, bait, dungeon keys, fishing, dungeon rules and loot, shop stock, each floor's monsters and the species' numbers, the Quality of Life switches (all off), the Georama's parts and Atla | No, they're in the game | docs/ITEM_FRAMEWORK.md, docs/FISHING_FRAMEWORK.md, docs/DUNGEON.md, docs/SHOPS.md, docs/ENEMIES.md, docs/QOL.md, docs/GEORAMA.md |
 | `--export-monster-combat FILE` | Every monster's combat spheres as the disc's scripts set them, as a monsters' document (a pack holds it as `gameplay/combat/monsters.json`); FILE's folder must exist | Yes | docs/COMBAT_ACTIONS.md, "Monsters" |
 | `--export-text DIR` | The game's messages, one JSON file per language | Yes | docs/LOCALIZATION.md |
-| `--dump-script-api FILE` | Every call scripts make, every event they hear and every attached script's handler, with their Luau types (the source's `tools/datapacks/script_api.json`, which tests keep the same as the dump) | No | docs/SCRIPTING.md |
-| `--dump-hooks FILE` | Every hook: its inputs and outputs, and the fields a script's handler sees (the source's `tools/datapacks/hooks.json`, likewise) | No | docs/HOOKS.md |
+| `--dump-script-api FILE` | Every call scripts make, every event they hear and every attached script's handler, with their Luau types (the source's `tools/datapacks/script_api.json`, which tests keep the same as the dump) | No | docs/SCRIPTING.md; its fields: "What the dumps hold", below |
+| `--dump-hooks FILE` | Every hook: its inputs and outputs, and the fields a script's handler sees (the source's `tools/datapacks/hooks.json`, likewise) | No | docs/HOOKS.md; its fields: "What the dumps hold", below |
 
 The game's own documents also ship as files, in `assets/gameplay/` in the game's folder (the Flatpak's under the folder
 `flatpak info --show-location io.github.sirfancybacon.noktus-nimbus` names, in `files/bin/assets/gameplay/`). Some are found
@@ -179,6 +179,40 @@ built with the game from the source (docs/BUILDING.md).
 same. The packs the game ships come compressed, done as the game is built; a mod's own are its tool's to do: a tool (such as
 MoonMod) writes them to the format in docs/MODEL_FRAMEWORK.md, "Compressed pictures: the format"; from the
 source, `noktus-convert compress-pack <pack folder>` does.
+
+### What the dumps hold
+
+`--dump-script-api` and `--dump-hooks` write one JSON document each, for tools that complete, check or generate scripts and
+hook rules. Each has a `kind` and a `schema_version`, and a schema in `tools/datapacks/schema/` (`script_api.schema.json`,
+`hook_points.schema.json`) that the source's copies (`tools/datapacks/script_api.json`, `hooks.json`) are checked against. Every
+entry holds every field. A call's `takes` and `returns`, an event's `payload` and a hook's `script` types are written in Luau,
+as `tools/datapacks/noktus.d.luau` declares them.
+
+**`--dump-script-api`**, kind `script_api`, version 1, holds four lists:
+
+| List | Each entry's fields |
+|---|---|
+| `calls`: every call, the runtime's (events, hooks, waiting, session, api) first | `name` (`items.give`, made as `game.items.give`), `summary`, `takes` (its parameters as a Luau list, most one table of named fields: `(request: {id: string, count: number?})`), `returns` (its Luau type when it succeeds; a failure returns nil, a message and a code: docs/SCRIPTING.md, "Failures"), `phase` (when it may be made: `any`; `play`, while a save is played; `save`, a save's store calls, from the moment it loads; `free`, while the player walks freely, as the calls that change the save need; at another time it fails as `phase_violation`), `permission` (`game.read` leaves the game as it is, though it may subscribe, add a handler or wait; `game.write` changes the game or what it shows, and a hook's handler can't make it) |
+| `events`: every event | `name` (what scripts subscribe to: `game.enemy_spawned`), `alias` (MoonFactory's name for it where that differs, which subscribes to it too, else `""`), `summary`, `payload` (its fields as a Luau table type, every field always there) |
+| `handlers`: every `on_` handler an attached script may have | `of` (the kind of thing: `item`, `species`, `dungeon`, `town`, `fish`, `villager`), `name` (`on_picked_up`), `event` (the event it hears), `routed_by` (the event's field naming the thing), `also_by` (a second, number field for a thing named by two, a villager's number after their town, else `""`) |
+| `decisions`: every `decide_` handler | `of`, `name` (`decide_pickup`), `hook` (the hook it takes part in), `routed_by` and `also_by` (the hook's fields, as a handler's) |
+
+docs/SCRIPTING.md describes each call, event and handler; docs/SCRIPT_API.md is the index made from this file.
+
+**`--dump-hooks`**, kind `hook_points`, version 2, holds `hooks`, one entry a hook, by ID:
+
+| Field | Holds |
+|---|---|
+| `id` | `vanilla:combat.monster_damage` |
+| `kind` | `value` (a value the game is about to use, which handlers change) or `event` (a happening: before handlers may change its outputs and, where it's cancellable, cancel it; then after handlers hear what happened, or cancelled handlers what didn't; an event with no outputs and no cancel is a notice, of something that has happened, which only after handlers hear) |
+| `phase` | the phase it's declared in, as MoonFactory's API names them: `simulation` for every hook now |
+| `input` | what a handler sees: each field's name, and the kind of value it holds, `number` or a word (`item`, `item_or_none`, `species`, `character`, `flag`...); docs/HOOKS.md's row for the hook says what each holds |
+| `output` | what a handler may change, the same way |
+| `cancellable` | whether a before handler may stop it |
+| `rules` | whether `hook_rule` documents may change it |
+| `script` | what a script's handler sees, in order: each field's `name` and Luau `type`, `cancelled` last where it may cancel; `null` for a hook scripts don't take (a notice, or a value hook a script can't see whole) |
+| `since` | the game's version it came in |
+| `summary` | one line: what it decides |
 
 ## What stays working
 

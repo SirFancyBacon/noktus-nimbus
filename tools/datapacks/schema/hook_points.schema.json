@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/SirFancyBacon/noktus-nimbus/main/tools/datapacks/schema/hook_points.schema.json",
+  "title": "Noktus hooks dump",
+  "description": "What darkcloud --dump-hooks FILE writes (hooks::Dump, port/src/hooks/hooks.cpp): every hook, the game's decisions packs take part in (docs/HOOKS.md), for tools. tools/datapacks/hooks.json is that file, kept the same by a test; hook_rule's schema is built from it. Not read by the game.",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "description": "The dump's form: 2, the version of the game's documents (native_config::kBaseVersion), which it takes.",
+      "const": 2
+    },
+    "kind": {
+      "const": "hook_points"
+    },
+    "hooks": {
+      "description": "Every hook, by ID.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "description": "The hook's ID: vanilla: and its area and name (vanilla:combat.monster_damage).",
+            "type": "string",
+            "pattern": "^vanilla:[a-z0-9_]+\\.[a-z0-9_.]+$",
+            "patternErrorMessage": "Should be the hook's ID: vanilla: and its area and name (vanilla:combat.monster_damage)."
+          },
+          "kind": {
+            "description": "value, a value the game is about to use, which handlers change; event, a happening: before handlers may change its outputs and, where cancellable, cancel it; then after handlers hear what happened, or cancelled handlers what didn't. An event with no outputs and no cancel is a notice, of something that has happened: only after handlers hear it.",
+            "enum": [
+              "value",
+              "event"
+            ]
+          },
+          "phase": {
+            "description": "The phase it's declared in, as MoonFactory's API names them: simulation for every hook now.",
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "patternErrorMessage": "Should be the phase it's declared in, as MoonFactory's API names them: simulation for every hook now."
+          },
+          "input": {
+            "description": "What a handler sees. Each field by name, and the kind of value it holds: number, or a word naming a kind of value (item, item_or_none, species, character, flag...); docs/HOOKS.md's row for the hook says what each holds.",
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            }
+          },
+          "output": {
+            "description": "What a handler may change. Each field by name, and the kind of value it holds: number, or a word naming a kind of value (item, item_or_none, species, character, flag...); docs/HOOKS.md's row for the hook says what each holds.",
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            }
+          },
+          "cancellable": {
+            "description": "Whether a before handler may stop it (an event's cancelled).",
+            "type": "boolean"
+          },
+          "rules": {
+            "description": "Whether hook_rule documents may change it (a value hook with a number or an ID to change).",
+            "type": "boolean"
+          },
+          "script": {
+            "description": "What a script's handler of it sees, in order: each field's name and Luau type (number, string, boolean, or a list's table type), cancelled last where it may cancel; null for a hook scripts don't take (a notice, or a value hook a script can't see whole).",
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_]*$"
+                    },
+                    "type": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "type"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            ]
+          },
+          "since": {
+            "description": "The game's version it came in (1.0.0).",
+            "type": "string",
+            "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+            "patternErrorMessage": "Should be the game's version it came in (1.0.0)."
+          },
+          "summary": {
+            "description": "One line: what it decides.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "phase",
+          "input",
+          "output",
+          "cancellable",
+          "rules",
+          "script",
+          "since",
+          "summary"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "kind",
+    "hooks"
+  ],
+  "additionalProperties": false
+}
