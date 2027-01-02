@@ -37,6 +37,7 @@
 #include "dranmapfield.hpp"
 #include "dun/gameloop.hpp"
 #include "dungeon/doors.hpp"
+#include "dungeon/layout.hpp"
 #include "dungeon/party.hpp"
 #include "dungeoneventman.hpp"
 #include "dungeonmap.hpp"
@@ -2021,7 +2022,7 @@ void DunMoveChara() {
                 unit_now->CleanViewMonstor(ura);
                 BtSetEventExtendTable();
                 BtLoadMonstor(1);
-                NowMonstorUnit->ArrangementPos(&UraDungeonMap, 8, -1, 0, enemies::SpawnSource::BackFloor);
+                NowMonstorUnit->ArrangementPos(&UraDungeonMap, dungeon::MonstersForFloor(8), -1, 0, enemies::SpawnSource::BackFloor);
                 NowDngMap->DrawMapCalc(NowDngMap->map_type);
                 lightingMode = 1;
             } else {
@@ -2046,7 +2047,7 @@ void DunMoveChara() {
                 MainMonstorUnit.CleanViewMonstor(ura);
                 BtSetEventExtendTable();
                 BtLoadMonstor(0);
-                MainMonstorUnit.ArrangementPos(&MainDungeonMap, 0xF, -1, 0, enemies::SpawnSource::FloorReturn);
+                MainMonstorUnit.ArrangementPos(&MainDungeonMap, dungeon::MonstersForFloor(0xF), -1, 0, enemies::SpawnSource::FloorReturn);
                 NowDngMap->DrawMapCalc(NowDngMap->map_type);
                 lightingMode = 0;
             }

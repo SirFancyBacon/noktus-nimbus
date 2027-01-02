@@ -275,8 +275,8 @@
   },
   {
    "name": "dungeons.set_modifiers",
-   "status": "not_in_1_0",
-   "note": "past the game's own tables (rooms, slots, floors)"
+   "status": "same",
+   "note": "within the game's own tables: its 20 by 20 grid, 16 rooms, 24 box slots, 15 monsters"
   },
   {
    "name": "dungeons.set_population",
@@ -296,8 +296,8 @@
   },
   {
    "name": "dungeons.set_layout",
-   "status": "not_in_1_0",
-   "note": "past the game's own tables (rooms, slots, floors)"
+   "status": "same",
+   "note": "within the game's own tables: its 20 by 20 grid, 16 rooms, 24 box slots, 15 monsters"
   },
   {
    "name": "dungeons.set_seed",

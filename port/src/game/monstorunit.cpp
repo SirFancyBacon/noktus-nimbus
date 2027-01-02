@@ -770,6 +770,19 @@ int CMonstorUnit::CheckEventFlag2() {
     return -1;
 }
 
+namespace {
+
+// Draws of a mimic in a row, where the floor has no box slot for one, before a monster is given up: only a floor whose every kind is a
+// mimic reaches it.
+constexpr int kMostMimicRedraws = 200;
+
+// Whether a floor has a free treasure box slot, which a mimic takes (CDungeonMap::SetMimicEvent).
+bool FreeBoxSlot(const CDungeonMap &map) {
+    return std::ranges::any_of(map.boxes, [](const auto &box) { return box.used == 0; });
+}
+
+} // namespace
+
 void CMonstorUnit::ArrangementPos(CDungeonMap *map, int count, int model_no, int /*unused*/, enemies::SpawnSource source) {
     sceVu0FVECTOR        position;
     std::array<bool, 10> used{};
@@ -777,11 +790,12 @@ void CMonstorUnit::ArrangementPos(CDungeonMap *map, int count, int model_no, int
     for (int n = 0; n < count; n++) {
         bool placed = false;
         int  attempts = 0;
+        int  mimics_redrawn = 0; // Port: draws of a mimic with no box slot for it, in a row
 
         while (!placed) {
             attempts++;
 
-            if (attempts >= 65000) {
+            if (attempts >= 65000 || mimics_redrawn >= kMostMimicRedraws) {
                 placed = true;
             }
 
@@ -794,6 +808,15 @@ void CMonstorUnit::ArrangementPos(CDungeonMap *map, int count, int model_no, int
                     if (model_no == -1) {
                         // Port: drawn among the floor's own kinds, not the elites loaded after them (docs/ENEMIES.md, "Elites").
                         selected = static_cast<int>(static_cast<float>(MonsterCombatDrawnKinds(model_count)) * static_cast<float>(rand()) / 2147483648.0f);
+
+                        // Port: a mimic needs a box slot (SetMimicEvent), and a pack's modifiers can fill them with boxes
+                        // (game.dungeons.set_modifiers): then another kind is drawn, never a mimic left hidden. The game's own
+                        // boxes always leave slots for its mimics, so its floors draw as they did.
+                        if ((model[selected].kind == MONSTER_KIND_MIMIC_SMALL || model[selected].kind == MONSTER_KIND_MIMIC_LARGE) && !FreeBoxSlot(*map)) {
+                            mimics_redrawn++; // a floor whose every kind is a mimic gives up on the monster soon, not after 65,000 tries
+                            continue;
+                        }
+                        mimics_redrawn = 0;
 
                         if (model[selected].kind != MONSTER_KIND_NORMAL && model[selected].kind != MONSTER_KIND_MIMIC_SMALL) {
                             if (used[selected]) {
@@ -820,7 +843,9 @@ void CMonstorUnit::ArrangementPos(CDungeonMap *map, int count, int model_no, int
                     enemies::EnemySpawn spawn;
                     const SpawnAsked    answer = enemies::EnemySpawnHook().Active() ? AskSpawn(source, map, selected, position, true, -1, count - n - 1, spawn) : SpawnAsked::NotAsked;
 
-                    if (answer != SpawnAsked::Cancelled) {
+                    // Port: a spawn handler may make it a mimic, which needs a box slot as above: without one it isn't placed.
+                    const bool mimic = model[selected].kind == MONSTER_KIND_MIMIC_SMALL || model[selected].kind == MONSTER_KIND_MIMIC_LARGE;
+                    if (answer != SpawnAsked::Cancelled && (!mimic || FreeBoxSlot(*map))) {
                         SetupViewMonstor(selected, position, -1, answer == SpawnAsked::GoesAhead ? &spawn : nullptr);
                     }
 

@@ -27,6 +27,7 @@
 #include "dialog/script_choice.hpp"
 #include "dun/gameloop.hpp"
 #include "dungeon/hooks.hpp"
+#include "dungeon/layout.hpp"
 #include "economy/wallet.hpp"
 #include "enemies/floors.hpp"
 #include "enemies/species.hpp"
@@ -1407,6 +1408,76 @@ int DungeonsSetSeed(lua_State *thread) {
     dungeon::SetKeptSeed(seed);
     SetSeed(thread, "seed", seed);
     SetSeed(thread, "previous", previous);
+    return 1;
+}
+
+// More rooms, monsters and treasure boxes on the random floors built from now on (Jeffie's dungeons.set_modifiers), within the game's
+// tables: every pack's added together, a pack's replaced by its next call, {} taking it away, not saved (dungeon/layout.hpp).
+int DungeonsSetModifiers(lua_State *thread) {
+    constexpr const char *kCall = "game.dungeons.set_modifiers";
+    std::string           message;
+    const std::optional<int> rooms = WholeField(thread, kCall, "rooms", 0, 300, 0, message);
+    const std::optional<int> monsters = rooms ? WholeField(thread, kCall, "monsters", 0, 300, 0, message) : std::nullopt;
+    const std::optional<int> chests = monsters ? WholeField(thread, kCall, "chests", -100, 300, 0, message) : std::nullopt;
+    if (!chests) {
+        return Fail(thread, message, "invalid_argument");
+    }
+    if (HasField(thread, "chest_value")) {
+        const std::optional<int> value = WholeField(thread, kCall, "chest_value", 0, 300, 0, message);
+        if (!value || *value != 0) {
+            return Fail(thread, std::format("{}: chest_value can only be 0: the game's treasure boxes hold items, never Gilda", kCall), "invalid_argument");
+        }
+    }
+    lua_createtable(thread, 0, 4); // before anything changes: a script out of memory fails here, with nothing changed
+    dungeon::SetModifiers(std::string(CallingPack(thread)), {.rooms = *rooms, .monsters = *monsters, .boxes = *chests});
+    const dungeon::Modifiers total = dungeon::TotalModifiers();
+    SetNumber(thread, "rooms", total.rooms);
+    SetNumber(thread, "monsters", total.monsters);
+    SetNumber(thread, "chests", total.boxes);
+    SetNumber(thread, "chest_value", 0);
+    return 1;
+}
+
+// How many rooms the random floors built from now on have, the square they're placed in and their sizes (Jeffie's dungeons.set_layout),
+// within the game's 20 by 20 grid and 16 rooms: the latest pack's layout wins, {} takes the calling pack's away, not saved.
+int DungeonsSetLayout(lua_State *thread) {
+    constexpr const char *kCall = "game.dungeons.set_layout";
+    std::string           message;
+    const bool            any = HasField(thread, "rooms") || HasField(thread, "area") || HasField(thread, "room_min") || HasField(thread, "room_max");
+    std::optional<dungeon::Layout> layout;
+    if (any) {
+        if (!HasField(thread, "rooms")) {
+            return Fail(thread, std::format("{}: rooms is needed, unless the table is empty for the game's own layout", kCall), "invalid_argument");
+        }
+        const std::optional<int> rooms = WholeField(thread, kCall, "rooms", dungeon::kLeastRooms, dungeon::kMostRooms, std::nullopt, message);
+        const std::optional<int> area = rooms ? WholeField(thread, kCall, "area", dungeon::kLeastArea, dungeon::kMostArea, dungeon::kGameArea, message) : std::nullopt;
+        const std::optional<int> least = area ? WholeField(thread, kCall, "room_min", dungeon::kLeastSide, dungeon::kMostSide, dungeon::kGameLeastSide, message) : std::nullopt;
+        const std::optional<int> most = least ? WholeField(thread, kCall, "room_max", dungeon::kLeastSide, dungeon::kMostSide, std::max(dungeon::kGameMostSide, *least), message)
+                                              : std::nullopt;
+        if (!most) {
+            return Fail(thread, message, "invalid_argument");
+        }
+        layout = dungeon::Layout{.rooms = *rooms, .area = *area, .least_side = *least, .most_side = std::max(*most, *least)};
+        // Two rooms must fit the square: the builder keeps a square clear before a room and two after it.
+        if (layout->area < 2 * layout->least_side + 2) {
+            return Fail(thread, std::format("{}: area {} must hold two rooms of its smallest, at least {} squares", kCall, layout->area, 2 * layout->least_side + 2),
+                        "invalid_argument");
+        }
+    }
+    lua_createtable(thread, 0, 6); // before anything changes: a script out of memory fails here, with nothing changed
+    dungeon::SetLayout(std::string(CallingPack(thread)), layout);
+    const std::optional<dungeon::Layout> now = dungeon::CurrentLayout();
+    if (now) {
+        SetNumber(thread, "rooms", now->rooms);
+    } else {
+        SetString(thread, "rooms", "native");
+    }
+    const dungeon::Layout shown = now.value_or(dungeon::Layout{});
+    SetNumber(thread, "area", shown.area);
+    SetNumber(thread, "room_min", shown.least_side);
+    SetNumber(thread, "room_max", shown.most_side);
+    SetNumber(thread, "grid", dungeon::kGrid);
+    SetNumber(thread, "room_limit", dungeon::kMostRooms);
     return 1;
 }
 
@@ -3439,6 +3510,8 @@ const std::array kCalls = {
     Call{.domain = "shops", .name = "get", .summary = "A shop's goods as its documents leave them now, by ID or number, with what each costs and fetches.", .takes = "(query: {id: string?, shop_no: number?})", .returns = kShop, .function = ShopsGet, .args = Args::Table, .fields = "id shop_no"},
     Call{.domain = "dungeons", .name = "get", .summary = "A dungeon by ID: its number and floors, and with a save being played the deepest floor reached.", .takes = "(query: {id: string})", .returns = "{id: string, native_id: number, floor_count: number, deepest_floor_reached: number?, started: boolean?}", .phase = Phase::Any, .function = DungeonsGet, .args = Args::Table, .fields = "id"},
     Call{.domain = "dungeons", .name = "set_seed", .summary = "Builds the next random floor built from a seed you kept, once; {} drops a seed not yet used.", .takes = "(request: {seed: number?})", .returns = "{seed: number | \"random\", previous: number | \"random\"}", .phase = Phase::Play, .permission = Permission::Write, .function = DungeonsSetSeed, .args = Args::Table, .fields = "seed"},
+    Call{.domain = "dungeons", .name = "set_modifiers", .summary = "Asks for more rooms, monsters and treasure boxes, in percent, on the random floors built from now on, within the game's tables; every pack's added together.", .takes = "(request: {rooms: number?, monsters: number?, chests: number?, chest_value: number?})", .returns = "{rooms: number, monsters: number, chests: number, chest_value: number}", .phase = Phase::Play, .permission = Permission::Write, .function = DungeonsSetModifiers, .args = Args::Table, .fields = "rooms monsters chests chest_value"},
+    Call{.domain = "dungeons", .name = "set_layout", .summary = "Sets how many rooms the random floors built from now on have (2 to 16), the square they're placed in and their sizes; {} for the game's own.", .takes = "(request: {rooms: number?, area: number?, room_min: number?, room_max: number?})", .returns = "{rooms: number | \"native\", area: number, room_min: number, room_max: number, grid: number, room_limit: number}", .phase = Phase::Play, .permission = Permission::Write, .function = DungeonsSetLayout, .args = Args::Table, .fields = "rooms area room_min room_max"},
     Call{.domain = "save", .name = "slot_id", .summary = "The numbered save being played, 1 up (nil for a new game, or the autosave until saved to a numbered save), and the character it's of, 1 up (nil until a new game's first save).", .takes = "()", .returns = "{slot_id: number?, character: number?}", .phase = Phase::Any, .function = SaveSlotId},
     Call{.domain = "quests", .name = "get", .summary = "A quest by ID, or this pack's own: its stage, stages, status and numbers.", .takes = "(query: {id: string}?)", .returns = kQuestsGet, .phase = Phase::Play, .function = QuestsGet, .args = Args::OptionalTable, .fields = "id"},
     Call{.domain = "quests", .name = "start", .summary = "Moves this pack's quest on from its first stage, to its second or the stage given.", .takes = "(request: {id: string, stage: string?})", .returns = "{id: string, stage: string, status: \"registered\" | \"active\" | \"completed\", idempotent: boolean}", .phase = Phase::Free, .permission = Permission::Write, .function = QuestsStart, .args = Args::Table, .fields = "id stage"},

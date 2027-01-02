@@ -11,6 +11,8 @@
 
 #include <array>
 
+#include "dungeon/layout.hpp"
+
 #include "character.hpp"
 #include "collision.hpp"
 #include "dataalloc_fwd.hpp"
@@ -514,7 +516,10 @@ int RandomFloorsBuilt();
  * the back floor's entrance and, on a first build, the dividing walls and the stairs, then the map parts. Returns the grid row by row,
  * and leaves the rooms in the builder's room list.
  */
-std::array<BuiltCell, 400> BuildFloorGrid(int room_max, int first_build);
+std::array<BuiltCell, 400> BuildFloorGrid(int room_max, int first_build, const dungeon::FloorShape &shape = {});
+
+/** Whether the floor BuildFloorGrid last built is whole: two rooms at least, its stairs (a front floor's) and its back floor's entrance placed. */
+bool FloorBuiltWhole();
 
 STATIC_ASSERT(sizeof(MAP_CELL) == 0x10);
 STATIC_ASSERT(sizeof(ROOM_INFO) == 0x10);

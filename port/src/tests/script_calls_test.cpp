@@ -19,6 +19,7 @@
 #include "dngstatusdata.hpp"
 #include "dun/gameloop.hpp"
 #include "dungeon/hooks.hpp"
+#include "dungeon/layout.hpp"
 #include "dungeon/party.hpp"
 #include "enemies/floors.hpp"
 #include "hooks/hooks.hpp"
@@ -1191,6 +1192,49 @@ TEST_F(ScriptCalls, AMonstersTintCountsDownAndItsScaleIsTheCallingPacks) {
     EXPECT_FALSE(printed[0].starts_with("table")) << printed[0];
     EXPECT_TRUE(printed[0].starts_with("nil")) << printed[0];
     EXPECT_TRUE(printed[1].starts_with("nil")) << printed[1];
+}
+
+// dungeons.set_modifiers and set_layout (docs/SCRIPTING.md): checked against the game's tables, each pack's kept apart, {} taking it away.
+TEST_F(ScriptCalls, FloorsModifiersAndLayoutsAreAskedWithinTheGamesTables) {
+    const struct Reset {
+        ~Reset() { dungeon::ForgetAllRequests(); }
+    } reset;
+    Run(R"(
+        local m = assert(game.dungeons.set_modifiers({rooms = 50, chests = -20}))
+        print(m.rooms, m.monsters, m.chests, m.chest_value)
+        print(game.dungeons.set_modifiers({monsters = 301}))
+        print(game.dungeons.set_modifiers({chest_value = 10}))
+        print(game.dungeons.set_modifiers({chest_value = 0}).rooms)
+        local l = assert(game.dungeons.set_layout({rooms = 10, area = 12, room_min = 3, room_max = 5}))
+        print(l.rooms, l.area, l.room_min, l.room_max, l.grid, l.room_limit)
+        print(game.dungeons.set_layout({rooms = 17}))
+        print(game.dungeons.set_layout({area = 10}))
+        print(game.dungeons.set_layout({rooms = 4, area = 14, room_min = 6, room_max = 6}).room_max)
+        print(game.dungeons.set_layout({rooms = 4, area = 6}))
+        print(game.dungeons.set_layout({rooms = 4, area = 8, room_min = 4}))
+    )", "builder");
+    ASSERT_EQ(printed.size(), 10u);
+    EXPECT_EQ(printed[0], "50\t0\t-20\t0");
+    EXPECT_TRUE(printed[1].ends_with("invalid_argument")) << printed[1];
+    EXPECT_TRUE(printed[2].contains("never Gilda")) << printed[2];
+    EXPECT_EQ(printed[3], "0") << "{chest_value = 0} alone takes the pack's modifiers away";
+    EXPECT_EQ(printed[4], "10\t12\t3\t5\t20\t16");
+    EXPECT_TRUE(printed[5].ends_with("invalid_argument")) << printed[5];
+    EXPECT_TRUE(printed[6].contains("rooms is needed")) << printed[6];
+    EXPECT_EQ(printed[7], "6");
+    EXPECT_TRUE(printed[8].ends_with("invalid_argument")) << printed[8];
+    EXPECT_TRUE(printed[9].contains("hold two rooms of its smallest")) << "two rooms of 4 need 10 squares: " << printed[9];
+    EXPECT_EQ(dungeon::ShapeForFloor(6).rooms, 4) << "the last layout asked";
+    Run(R"(
+        print(game.dungeons.set_layout({}).rooms)
+    )", "other");
+    EXPECT_EQ(printed[0], "4") << "another pack's {} takes its own away, not the first's";
+    Run(R"(
+        print(game.dungeons.set_layout({}).rooms)
+    )", "builder2");
+    EXPECT_EQ(printed[0], "4") << "a pack whose name begins with another's takes only its own away";
+    dungeon::ForgetRequestsOf("builder");
+    EXPECT_FALSE(dungeon::CurrentLayout().has_value());
 }
 
 TEST_F(ScriptCalls, AGameSoundIsPlayedByItsTableNumber) {

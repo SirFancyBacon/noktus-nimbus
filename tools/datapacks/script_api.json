@@ -325,6 +325,24 @@
       "takes": "(request: {seed: number?})"
     },
     {
+      "name": "dungeons.set_modifiers",
+      "permission": "game.write",
+      "phase": "play",
+      "returns": "{rooms: number, monsters: number, chests: number, chest_value: number}",
+      "since": "1.0.0",
+      "summary": "Asks for more rooms, monsters and treasure boxes, in percent, on the random floors built from now on, within the game's tables; every pack's added together.",
+      "takes": "(request: {rooms: number?, monsters: number?, chests: number?, chest_value: number?})"
+    },
+    {
+      "name": "dungeons.set_layout",
+      "permission": "game.write",
+      "phase": "play",
+      "returns": "{rooms: number | \"native\", area: number, room_min: number, room_max: number, grid: number, room_limit: number}",
+      "since": "1.0.0",
+      "summary": "Sets how many rooms the random floors built from now on have (2 to 16), the square they're placed in and their sizes; {} for the game's own.",
+      "takes": "(request: {rooms: number?, area: number?, room_min: number?, room_max: number?})"
+    },
+    {
       "name": "save.slot_id",
       "permission": "game.read",
       "phase": "any",

@@ -53,6 +53,7 @@
 #include "dranmapfield.hpp"
 #include "dungeon/doors.hpp"
 #include "dungeon/hooks.hpp"
+#include "dungeon/layout.hpp"
 #include "dungeon/party.hpp"
 #include "dungeoneventman.hpp"
 #include "dungeonmap.hpp"
@@ -3480,7 +3481,8 @@ void BtCleatFreeMap() {
 
 void BtArrengeMonstor() {
     NowMonstorUnit->CleanViewMonstor(BtUraDongeon);
-    NowMonstorUnit->ArrangementPos(&MainDungeonMap, 15, -1, 0, enemies::SpawnSource::Floor);
+    // Port: as many more as a pack's modifiers ask (game.dungeons.set_modifiers), to 15, one of the floor's 16 places left free.
+    NowMonstorUnit->ArrangementPos(&MainDungeonMap, dungeon::MonstersForFloor(15), -1, 0, enemies::SpawnSource::Floor);
 }
 
 void BtLoadMonstor(int ura) {

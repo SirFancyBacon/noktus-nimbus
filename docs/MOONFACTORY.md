@@ -9,10 +9,10 @@ there, are in docs/SCRIPTING.md, "Events". A script asks `game.api.supports(path
 
 Of his 362 operations:
 
-- **ours by the same name**: 67
+- **ours by the same name**: 69
 - **ours under another name**: 19
 - **documents or hooks do it**: 40
-- **not in 1.0**: 236
+- **not in 1.0**: 234
 
 Documents are a pack's JSON files (docs/DOCUMENTS.md and each framework's own); hooks are the game's decisions that
 rules and scripts take part in (docs/HOOKS.md), as the game makes them: a hook doesn't make the game do something a
@@ -120,10 +120,10 @@ are MoonMod's own systems (co-op, gear, zones, skill trees, its manager).
 | `dungeons.register` | not in 1.0 |  | past the game's own tables (rooms, slots, floors) |
 | `dungeons.selection` | not in 1.0 |  |  |
 | `dungeons.set_badges` | not in 1.0 |  |  |
-| `dungeons.set_modifiers` | not in 1.0 |  | past the game's own tables (rooms, slots, floors) |
+| `dungeons.set_modifiers` | ours by the same name | `dungeons.set_modifiers` | within the game's own tables: its 20 by 20 grid, 16 rooms, 24 box slots, 15 monsters |
 | `dungeons.set_population` | not in 1.0 | `vanilla:enemy.spawn` | enemy floor documents choose a floor's species, not how many (docs/ENEMIES.md, "Floors"); the spawn hook may cancel one |
 | `dungeons.set_enemy_survival` | documents or hooks do it | `vanilla:combat.monster_killed` | a handler cancels the kill, leaving it life (not for a boss, the floor key's carrier or one whose death runs a program: docs/HOOKS.md) |
-| `dungeons.set_layout` | not in 1.0 |  | past the game's own tables (rooms, slots, floors) |
+| `dungeons.set_layout` | ours by the same name | `dungeons.set_layout` | within the game's own tables: its 20 by 20 grid, 16 rooms, 24 box slots, 15 monsters |
 | `dungeons.set_seed` | ours by the same name | `dungeons.set_seed` |  |
 | `dungeons.chests_get` | not in 1.0 |  |  |
 | `dungeons.set_opened_chests` | not in 1.0 |  |  |

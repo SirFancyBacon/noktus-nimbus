@@ -175,6 +175,8 @@ declare game: {
     dungeons: {
         get: (query: {id: string}) -> ({id: string, native_id: number, floor_count: number, deepest_floor_reached: number?, started: boolean?}?, string?, ErrorCode?),
         set_seed: (request: {seed: number?}) -> ({seed: number | "random", previous: number | "random"}?, string?, ErrorCode?),
+        set_modifiers: (request: {rooms: number?, monsters: number?, chests: number?, chest_value: number?}) -> ({rooms: number, monsters: number, chests: number, chest_value: number}?, string?, ErrorCode?),
+        set_layout: (request: {rooms: number?, area: number?, room_min: number?, room_max: number?}) -> ({rooms: number | "native", area: number, room_min: number, room_max: number, grid: number, room_limit: number}?, string?, ErrorCode?),
     },
     save: {
         slot_id: () -> ({slot_id: number?, character: number?}?, string?, ErrorCode?),

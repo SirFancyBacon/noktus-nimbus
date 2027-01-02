@@ -109,6 +109,17 @@ neither.
 Once a floor is built (`_SET_RANDOM_MAP`), the floor's program places its monsters (`_LOAD_MONSTOR`), and each monster it places
 reaches `vanilla:enemy.spawn`.
 
+Packs' scripts may ask for other floors from now on (docs/SCRIPTING.md): a layout (`game.dungeons.set_layout`: how many rooms, the
+square they're placed in and their sizes) and modifiers (`game.dungeons.set_modifiers`: percentages more rooms, monsters and treasure
+boxes), lasting the session until the pack's scripts are suspended. They keep to the game's tables: its 20 by 20 grid, whose 16-square
+corner holds the rooms (about six of the game's sizes on average, a few more at best), 16 rooms, 15 monsters (one of the 16 places left
+free, as the game leaves it) and 24 box slots less the key's, a mimic taking one too: where boxes fill them, no mimic is placed. Every
+front floor keeps its Map and Magical Crystal. A layout the builder can't make a whole floor of in 8 tries (two rooms, the stairs and the
+back floor's entrance placed) is built to the game's shape instead, its draws going on, said in the log. The game gathers the places it
+puts boxes, Atla and monsters, and the stairs' and the entrance's candidates, from the grid's top rows down, to a number: on a floor of
+many rooms they gather in the upper ones. With nothing asked, every
+number is the game's, and the floors are retail's to the draw (`DungeonFloorBuild.BuildsTheSameFloorsAsBefore`).
+
 ## Events
 
 Changes to how a dungeon's events play, each off unless `gameplay/dungeon/rules.json` turns it on, so

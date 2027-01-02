@@ -2035,6 +2035,16 @@ void setRoomDivid() {
     }
 }
 
+namespace {
+
+// Port: the builder found no place for a stair or for the back floor's entrance on the floor it last built (a pack's layout can pack it so:
+// dungeon/layout.hpp), and whether it's trying a pack's shape, whose tries say nothing of each pick.
+bool g_stair_failed = false;
+bool g_entrance_failed = false;
+bool g_quiet = false;
+
+} // namespace
+
 void setUnderDungeonStart() {
     int safe[120];
     int safe_num;
@@ -2066,10 +2076,13 @@ void setUnderDungeonStart() {
     // door-free room cell on both sides.
     searching = 1;
     tries = 0;
+    bool placed = false; // Port: whether the entrance was placed (FloorBuiltWhole)
 
     while (searching) {
         pick = static_cast<int>((static_cast<float>(safe_num) * static_cast<float>(rand())) / 2147483648.0f);
-        std::println("[s]{}", pick);
+        if (!g_quiet) {
+            std::println("[s]{}", pick);
+        }
         x = safe[pick * 2];
         y = safe[pick * 2 + 1];
 
@@ -2080,6 +2093,7 @@ void setUnderDungeonStart() {
                     buildMapDat[x + y * 20].kind = MAP_PARTS_ROOM_GATE_NORTH;
                     buildMapDat[x + y * 20].direction = 0;
                     searching = 0;
+                    placed = true;
                 }
             }
         }
@@ -2091,10 +2105,13 @@ void setUnderDungeonStart() {
         }
     }
 
-    if (searching == 0) {
+    g_entrance_failed = !placed;
+
+    if (searching == 0 && !g_quiet) {
         std::println("safeNum = {}, escapeCnt = {}", safe_num, tries);
     }
 }
+
 
 void setStair() {
     int safe[120];
@@ -2127,6 +2144,7 @@ void setStair() {
 
     if (safe_num <= 0) {
         std::println("ERR: DownStair!!");
+        g_stair_failed = true;
         y = 1;
         x = 1;
     } else {
@@ -2162,6 +2180,7 @@ void setStair() {
 
     if (safe_num <= 0) {
         std::println("ERR: UpStair!!");
+        g_stair_failed = true;
         y = 1;
         x = 1;
     } else {
@@ -2408,6 +2427,15 @@ void FillChest(int floor_no, int place_atla, int index, float size_roll, int &it
     }
 }
 
+namespace {
+
+// Tries at placing a floor's boxes where a pack asks for more than the game's: a crowded floor stops with what fits.
+constexpr int kMostBoxTries = 4000;
+// Tries at building a floor of a pack's layout before the game's own is built instead.
+constexpr int kMostShapeTries = 8;
+
+} // namespace
+
 void CDungeonMap::buildEventData(int floor_no, int enabled, int place_atla) {
     float box_pos[4];
     float object_pos[4];
@@ -2433,7 +2461,13 @@ void CDungeonMap::buildEventData(int floor_no, int enabled, int place_atla) {
     object_count = 0;
     target_count = static_cast<int>((4.0f * static_cast<float>(rand())) / 2147483648.0f) + 1;
 
-    while (object_count < target_count + 3) {
+    // Port: the boxes a pack's modifiers ask for (game.dungeons.set_modifiers), the game's own where none does. More than the game's may
+    // not all fit a floor, so only then are the tries to place them counted and stopped.
+    const int boxes = dungeon::BoxesForFloor(target_count + 3, place_atla != 0, dungeon::kMostBoxes - this->box_num);
+    const bool asked = boxes != target_count + 3;
+    int        tries = 0;
+
+    while (object_count < boxes && (!asked || tries++ < kMostBoxTries)) {
         SearchiDoPutArea(this->cells, 0, 0, 20, 20, box_pos);
         valid = 1;
 
@@ -3276,7 +3310,12 @@ int CDungeonMap::SetCharaDoor(int chara_no) {
     }
 }
 
-std::array<BuiltCell, 400> BuildFloorGrid(int room_max, int first_build) {
+bool FloorBuiltWhole() {
+    // A back floor (first_build 0) has no stairs: whole with two rooms and its entrance.
+    return roomStackCnt >= 2 && !g_stair_failed && !g_entrance_failed;
+}
+
+std::array<BuiltCell, 400> BuildFloorGrid(int room_max, int first_build, const dungeon::FloorShape &shape) {
     int w;
     int h;
     int j;
@@ -3303,6 +3342,9 @@ std::array<BuiltCell, 400> BuildFloorGrid(int room_max, int first_build) {
         }
     }
 
+    g_stair_failed = false;
+    g_entrance_failed = false;
+
     // Two rooms have to stand before any other can join to one.
     roomStackCnt = 0;
     retry = 0;
@@ -3312,10 +3354,12 @@ std::array<BuiltCell, 400> BuildFloorGrid(int room_max, int first_build) {
         retry = 0;
 
         while (done == 0) {
-            w = static_cast<int>((2.0f * static_cast<float>(rand())) / 2147483648.0f) + 3;
-            h = static_cast<int>((2.0f * static_cast<float>(rand())) / 2147483648.0f) + 3;
-            x = static_cast<int>((static_cast<float>(16 - w) * static_cast<float>(rand())) / 2147483648.0f);
-            y = static_cast<int>((static_cast<float>(16 - h) * static_cast<float>(rand())) / 2147483648.0f);
+            // Port: a room's sides and the square it's placed in are a pack's layout's (dungeon/layout.hpp), the game's 3 or 4 and 16 unless
+            // one asks, drawn with the same numbers.
+            w = static_cast<int>((static_cast<float>(shape.side_span) * static_cast<float>(rand())) / 2147483648.0f) + shape.least_side;
+            h = static_cast<int>((static_cast<float>(shape.side_span) * static_cast<float>(rand())) / 2147483648.0f) + shape.least_side;
+            x = static_cast<int>((static_cast<float>(shape.area - w) * static_cast<float>(rand())) / 2147483648.0f);
+            y = static_cast<int>((static_cast<float>(shape.area - h) * static_cast<float>(rand())) / 2147483648.0f);
 
             if (buildRoom(x, y, w, h, roomStackCnt) == 1) {
                 roomStack[roomStackCnt].x = x;
@@ -3334,7 +3378,11 @@ std::array<BuiltCell, 400> BuildFloorGrid(int room_max, int first_build) {
         }
     }
 
-    joinRoom(0, 1);
+    // Port: only two rooms are joined: a pack's layout can leave the first phase with one (dungeon/layout.hpp), and the second's place is
+    // then the last floor's; the game always places two.
+    if (roomStackCnt >= 2) {
+        joinRoom(0, 1);
+    }
 
     // Every further room joins to whichever room its middle is nearest to.
     while (roomStackCnt <= room_max - 1 && retry < 0x200) {
@@ -3342,10 +3390,12 @@ std::array<BuiltCell, 400> BuildFloorGrid(int room_max, int first_build) {
         retry = 0;
 
         while (done == 0) {
-            w = static_cast<int>((2.0f * static_cast<float>(rand())) / 2147483648.0f) + 3;
-            h = static_cast<int>((2.0f * static_cast<float>(rand())) / 2147483648.0f) + 3;
-            x = static_cast<int>((static_cast<float>(16 - w) * static_cast<float>(rand())) / 2147483648.0f);
-            y = static_cast<int>((static_cast<float>(16 - h) * static_cast<float>(rand())) / 2147483648.0f);
+            // Port: a room's sides and the square it's placed in are a pack's layout's (dungeon/layout.hpp), the game's 3 or 4 and 16 unless
+            // one asks, drawn with the same numbers.
+            w = static_cast<int>((static_cast<float>(shape.side_span) * static_cast<float>(rand())) / 2147483648.0f) + shape.least_side;
+            h = static_cast<int>((static_cast<float>(shape.side_span) * static_cast<float>(rand())) / 2147483648.0f) + shape.least_side;
+            x = static_cast<int>((static_cast<float>(shape.area - w) * static_cast<float>(rand())) / 2147483648.0f);
+            y = static_cast<int>((static_cast<float>(shape.area - h) * static_cast<float>(rand())) / 2147483648.0f);
 
             if (buildRoom(x, y, w, h, roomStackCnt) == 1) {
                 roomStack[roomStackCnt].x = x;
@@ -3466,7 +3516,24 @@ void CDungeonMap::buildRandomMap(int room_max, int first_build) {
         this->room_link[i].used = 0;
     }
 
-    const std::array<BuiltCell, 400> grid = BuildFloorGrid(room_max, first_build);
+    // Port: the rooms a pack's layout or modifiers ask for (game.dungeons.set_layout, set_modifiers), the game's own where none does. A
+    // shape the builder can't make a whole floor of (FloorBuiltWhole) is tried again, the draws going on, then built to the game's shape,
+    // said.
+    const dungeon::FloorShape  shape = dungeon::ShapeForFloor(room_max);
+    std::array<BuiltCell, 400> grid = BuildFloorGrid(shape.rooms, first_build, shape);
+    if (shape.rooms != room_max || shape.area != dungeon::kGameArea || shape.least_side != dungeon::kGameLeastSide ||
+        shape.side_span != dungeon::kGameMostSide - dungeon::kGameLeastSide + 1) {
+        g_quiet = true;
+        for (int tries = 1; !FloorBuiltWhole() && tries < kMostShapeTries; tries++) {
+            grid = BuildFloorGrid(shape.rooms, first_build, shape);
+        }
+        g_quiet = false;
+        if (!FloorBuiltWhole()) {
+            std::println("floor: the rooms asked ({} in {} squares, sides {} to {}) built no whole floor in {} tries; the game's shape instead", shape.rooms,
+                         shape.area, shape.least_side, shape.least_side + shape.side_span - 1, kMostShapeTries);
+            grid = BuildFloorGrid(room_max, first_build);
+        }
+    }
     this->room_num = roomStackCnt;
     std::ranges::copy(roomStack, this->rooms);
 

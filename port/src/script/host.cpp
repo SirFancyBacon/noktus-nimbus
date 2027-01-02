@@ -23,6 +23,7 @@
 
 #include "app/gameloop.hpp"
 #include "combat/control.hpp"
+#include "dungeon/layout.hpp"
 #include "dialog/script_choice.hpp"
 #include "hooks/hooks.hpp"
 #include "input/pack_actions.hpp"
@@ -1291,6 +1292,7 @@ struct Host::Impl {
         dialog::script_choice::RemovePack(pack.id);
         ui::boss_caption::RemovePack(pack.id);
         combat::ForgetScalesOf(pack.id); // its monsters drawn at their own size again, as Jeffie's API gives a mod's back as it unloads
+        dungeon::ForgetRequestsOf(pack.id); // and the floors built from now on its layout and modifiers no more
         for (const Subscription &subscription : pack.subscriptions) {
             Forget(subscription);
         }

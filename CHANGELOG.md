@@ -10,6 +10,9 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
 
 ### Added
 
+- Mods: scripts lay out the random floors built from now on (`game.dungeons.set_layout`: rooms, the square they're placed in, their
+  sizes) and ask for more rooms, monsters and treasure boxes (`game.dungeons.set_modifiers`), within the game's own tables.
+  docs/DUNGEON.md, "Random floors".
 - Mods: scripts draw a live monster in a colour for a while (`game.entities.tint`) and at half to three times its size
   (`game.entities.scale_set`, the calling pack's until it gives it back). docs/SCRIPTING.md.
 - Mods: every call, event, hook and attached script's handler and decision says the game's version it came in (`since`), in
