@@ -1,0 +1,39 @@
+{
+  "schema_version": 2,
+  "kind": "ui_scene",
+  "id": "game:character_card",
+  "theme": "retail_once",
+  "root": { "type": "control", "name": "character_card", "position": [0, 0], "bind": { "position": "position", "alpha": "card_alpha" }, "children": [
+    { "type": "panel", "name": "card", "position": [0, 0], "size": [384, 135],
+      "looks": { "styles": { "panel": { "card": { "top": [44, 50, 68, 236], "bottom": [16, 18, 28, 236], "border_color": [178, 150, 96], "rim": [110, 118, 146, 150],
+                                                  "border": 2, "radius": 10 } } } } },
+    { "type": "label", "name": "missing", "position": [6, 8], "size": [12, 26],
+      "looks": { "fonts": { "font": "title" }, "font_sizes": { "font_size": 1.15 },
+                 "colors": { "font_color": [255, 120, 96], "font_outline_color": [40, 10, 6] }, "constants": { "outline_size": 1.4 } },
+      "bind": { "text": "missing", "visible": "is_missing" } },
+    { "type": "label", "name": "title", "position": [18, 8], "size": [180, 26],
+      "looks": { "fonts": { "font": "title" }, "font_sizes": { "font_size": 1.15 },
+                 "colors": { "font_color": [236, 218, 170], "font_outline_color": [30, 22, 10] }, "constants": { "outline_size": 1.4 } },
+      "bind": { "text": "card_title" } },
+    { "type": "control", "name": "name", "position": [8, 40], "children": [
+      { "type": "control", "name": "letter", "repeat": { "over": "letters", "max": 12 }, "position": [0, 0], "bind": { "position": "place" }, "children": [
+        { "type": "texture_rect", "name": "shadow", "region": [0, 0, 22, 23], "expand": true, "modulate": [19.921875, 19.921875, 19.921875], "position": [2, 2],
+          "size": [22, 21], "bind": { "picture": "sheet", "region": "cell" } },
+        { "type": "texture_rect", "name": "letter", "region": [0, 0, 22, 23], "expand": true, "position": [0, 0], "size": [22, 21],
+          "bind": { "picture": "sheet", "region": "cell" } }
+      ] }
+    ] },
+    { "type": "texture_rect", "name": "town", "picture": "retail:save", "region": [0, 184, 136, 20], "expand": true, "position": [30, 76], "size": [136, 21],
+      "bind": { "visible": "has_town", "region": "town_cell" } },
+    { "type": "label", "name": "time", "position": [30, 102], "size": [150, 22],
+      "looks": { "fonts": { "font": "status" }, "font_sizes": { "font_size": 1.05 },
+                 "colors": { "font_color": [196, 206, 228], "font_outline_color": [12, 16, 30] }, "constants": { "outline_size": 1.2 } },
+      "bind": { "text": "card_time" } },
+    { "type": "control", "name": "party", "position": [207, 18], "children": [
+      { "type": "texture_rect", "name": "face", "picture": "retail:save", "region": [0, 136, 48, 48], "expand": true, "frame_step": [48, 0],
+        "repeat": { "over": "upper", "max": 3, "step": [56, 0] }, "position": [0, 0], "size": [48, 49], "bind": { "frame": "member" } },
+      { "type": "texture_rect", "name": "face", "picture": "retail:save", "region": [0, 136, 48, 48], "expand": true, "frame_step": [48, 0],
+        "repeat": { "over": "lower", "max": 3, "step": [56, 0] }, "position": [0, 52], "size": [48, 49], "bind": { "frame": "member" } }
+    ] }
+  ] }
+}

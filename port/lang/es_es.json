@@ -1,4 +1,5 @@
 {
+    "save.character_card": "Personaje %1",
     "options.shortcuts": "{square} Predeterm.\n{triangle} Deshacer\n{circle} Cerrar",
     "options.help.save_failed": "No se pudo guardar.\nLos cambios se aplican.\nCierra para reintentar\nescribir config.json.",
     "options.help.display_kept": "La pantalla no pudo\ncambiar y mantiene\nsu modo. Prueba con\notro modo o tamaño.",

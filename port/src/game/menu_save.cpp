@@ -679,6 +679,13 @@ void SetSaveBoard(ui::node::ScreenValues &values, const std::string &under, cons
         values.Set(std::format("{}{}", under, part), static_cast<double>(value % 10));
     }
     values.Set(under + "time", fade(0x36, 0x12));
+    // A character's card (game:character_card) in the port's own lettering: its title, its play time, how far its plate shows.
+    if (SaveSlotsAreCharacters) {
+        values.Set(under + "card_title", LocalizeFormat(LocalizeText(kCharacterCardKey, kCharacterCardText), {std::to_string(info.file_no)}));
+        values.Set(under + "card_time", std::format("{}:{:02}:{:02}", hours, minutes, frames % 60));
+        // The whole card fades as one, as much as the plate's middle row would (the pieces of a board fade each by its own rows).
+        values.Set(under + "card_alpha", static_cast<double>(fade(0x44, 0).x));
+    }
 
     SetSaveDigits(values, under + "quests", info.quest_total, y + 0x52, fade(0x52, 0x12));
 

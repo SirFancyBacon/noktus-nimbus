@@ -701,7 +701,7 @@ once as it's read, so one that can't be is reported in the mod report then, nami
   `stretch`, and `"filter": "linear"`.
 - **Looks** (`looks` on a control, or a theme's `types`) are by theme type: `colors` (a text colour's name or
   [r, g, b(, a)] from 0 to 255), `constants`, `font_sizes`, `fonts` (`thin`, `normal`, `bold`, `status`, `title`, `boss`),
-  `sounds`, and `styles`: `flat` (a colour and a border), `shade` (colours shaded over it, as a color_rect's: a bar's fill), `retail_window` (`blue_stone`, `paper`, `dark`,
+  `sounds`, and `styles`: `flat` (a colour and a border), `shade` (colours shaded over it, as a color_rect's: a bar's fill), `card` (`StyleBoxCard`: rounded corners, `radius` 0 to 64 logical pixels, 8 if left out; its fill shaded from `top` to `bottom`, `top` alone for both; a `border` ring of `border_color`, 0 to 8 wide, 2 if left out; and a `rim`, a ring 1 wide of another colour just inside the border, none if left out; the rings drawn round the fill, never under it, each ring and the fill one draw; the load screen's character cards, `game:character_card`), `retail_window` (`blue_stone`, `paper`, `dark`,
   `recessed`; a stone or paper one's `bevel`, its edge's width, 4 to 16, the game's 12, and `chiselled`, cut by hand in its own colours:
   its outline chipped, its bevel in two flat facets, cracks and pits in its stone), `carved` (carved in the stone: `dark` or `light` a groove cut into it, `groove` a gauge's (rounded ends, its fill two rows below its top), `shallow` a broad well or an icon's
   socket, `round` a round socket filling its rectangle, its middle clear (a panel before an icon with clear edges, or after one whose own
@@ -820,7 +820,8 @@ So are the fishing exchange and records (`game:fish_exchange`, `game:fish_record
 exchange's help, points and question, and the hand, with the rows and the question's plates the mouse finds.
 
 The save and load screens are one scene (`game:save_menu`): the list of slots, each a board of its save (`game:save_board`) or
-an empty one (`game:save_new`), whose pieces fade by their rows as they near the screen's ends; the hand; and the load screen's
+an empty one (`game:save_new`), whose pieces fade by their rows as they near the screen's ends, or on the load screen's list of
+characters a card for each (`game:character_card`, where `is_card`), which fades as one, as its plate's middle row would; the hand; and the load screen's
 title. Its list stands where the chosen board settles, and the mouse finds a board by the list's `area`.
 
 The Register Name screen is one scene (`game:name_entry`): the face and title, the name with the frame round its next letter

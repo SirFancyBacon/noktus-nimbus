@@ -137,7 +137,9 @@ TEST(UiSceneDocument, ADocumentThatCannotBeUsedSaysWhere) {
     EXPECT_EQ(refused(R"({"id": "t:f", "root": {"type": "control", "children": [{"type": "button", "on_pressed": {"set_flag": 9000}}]}})"),
               "root.children[0].on_pressed[0]: names no game flag (0 to 8191)");
     EXPECT_EQ(refused(R"({"id": "t:g", "root": {"type": "panel", "looks": {"styles": {"panel": {"flat": {}, "retail_window": "paper"}}}}})"),
-              "root.looks.styles.panel: is more than one kind of style (flat, shade, carved, retail_window, picture or empty)");
+              "root.looks.styles.panel: is more than one kind of style (flat, shade, card, carved, retail_window, picture or empty)");
+    EXPECT_EQ(refused(R"({"id": "t:g2", "root": {"type": "panel", "looks": {"styles": {"panel": {"card": {"radius": 99}}}}}})"),
+              "root.looks.styles.panel.card.radius: is not from 0 to 64");
     EXPECT_EQ(refused(R"({"id": "t:h", "root": {"type": "grid", "columns": 0}})"), "root.columns: is not from 1 to 64");
     EXPECT_EQ(refused(R"({"id": "T:Board", "root": {"type": "control"}})"), "id: T:Board is not lower-case letters, digits, _ and :");
 }

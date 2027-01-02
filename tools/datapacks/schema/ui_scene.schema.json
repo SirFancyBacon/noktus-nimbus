@@ -1182,6 +1182,37 @@
         "shade": {
           "description": "Colours shaded over its rectangle, as a color_rect's shade: [left, right], {top, bottom}, four corners or {corners, diagonal}. A bar's fill."
         },
+        "card": {
+          "description": "A card (StyleBoxCard): rounded corners, a fill shaded from top to bottom, a border of its own colour and width, and a rim, a line of another colour just inside the border.",
+          "type": "object",
+          "properties": {
+            "top": {
+              "$ref": "#/$defs/ui_color"
+            },
+            "bottom": {
+              "$ref": "#/$defs/ui_color"
+            },
+            "border_color": {
+              "$ref": "#/$defs/ui_color"
+            },
+            "rim": {
+              "$ref": "#/$defs/ui_color"
+            },
+            "border": {
+              "description": "The border's width in logical pixels, 0 for none (2 if left out).",
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 8
+            },
+            "radius": {
+              "description": "The corners' rounding in logical pixels (8 if left out).",
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 64
+            }
+          },
+          "additionalProperties": false
+        },
         "retail_window": {
           "enum": [
             "blue_stone",
@@ -1247,6 +1278,11 @@
         {
           "required": [
             "shade"
+          ]
+        },
+        {
+          "required": [
+            "card"
           ]
         },
         {

@@ -84,6 +84,10 @@ extern bool SaveSlotNew;
  */
 extern bool SaveSlotsAreCharacters;
 
+/** A character's card's title on that list (game:character_card): its key in the port's strings, and the English, %1 the number. */
+inline constexpr const char *kCharacterCardKey = "save.character_card";
+inline constexpr const char *kCharacterCardText = "Character %1";
+
 /**
  * Returns the screens' board count: one per readable save and, on the save screen, a last one for a
  * new save.

@@ -1,6 +1,7 @@
 #include "ui/node/render_canvas.hpp"
 
 #include <algorithm>
+#include <vector>
 #include <array>
 #include <cmath>
 #include <filesystem>
@@ -295,6 +296,31 @@ void RenderCanvas::DrawRectShaded(const Rect2 &rect, const Corners &colours) {
         vertex(rect.Right(), rect.Bottom(), colours.bottom_right),
     };
     draw2d::DrawUntextured(render::Primitive::TriangleStrip, strip, draw2d::SpriteState());
+    draw2d::RestoreTestZbuf();
+}
+
+void RenderCanvas::DrawRectsShaded(std::span<const ShadedRect> rects) {
+    // As DrawRectShaded's, all of them in one draw: each a quad, top left, top right, bottom right, bottom left.
+    const auto vertex = [](float x, float y, const Color &colour) {
+        const auto alpha = static_cast<u_char>(std::clamp(std::lround(colour.a * 128.0f), 0L, 255L));
+        return draw2d::Vertex(x, y, 0.0f, 0.0f, 0.0f, Byte(colour.r), Byte(colour.g), Byte(colour.b), alpha);
+    };
+    std::vector<render::Vertex2D> quads;
+    quads.reserve(rects.size() * 4);
+    for (const ShadedRect &each : rects) {
+        const Rect2 &rect = each.rect;
+        if (rect.w <= 0.0f || rect.h <= 0.0f) {
+            continue;
+        }
+        quads.push_back(vertex(rect.x, rect.y, each.colours.top_left));
+        quads.push_back(vertex(rect.Right(), rect.y, each.colours.top_right));
+        quads.push_back(vertex(rect.Right(), rect.Bottom(), each.colours.bottom_right));
+        quads.push_back(vertex(rect.x, rect.Bottom(), each.colours.bottom_left));
+    }
+    if (quads.empty()) {
+        return;
+    }
+    draw2d::DrawUntextured(render::Primitive::Quads, quads, draw2d::SpriteState());
     draw2d::RestoreTestZbuf();
 }
 

@@ -1,4 +1,5 @@
 {
+    "save.character_card": "Charakter %1",
     "options.shortcuts": "{square} Standard\n{triangle} Verwerfen\n{circle} Verlassen",
     "options.help.save_failed": "Speichern misslang.\nÄnderungen gelten.\nVerlassen: erneut\nconfig.json schreiben.",
     "options.help.display_kept": "Die Anzeige konnte\nnicht wechseln und\nbleibt im alten Modus.\nAnderen Modus wählen.",

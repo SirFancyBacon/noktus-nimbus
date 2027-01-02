@@ -94,8 +94,9 @@ release, `tools/release/changelog.py release CHANGELOG.md <version> --date <YYYY
   Quality of Life switches and the Weapon Tablet. They belong to that game, and Options changes them for the game you're playing.
   A mod can hold one of them at the value it needs while it's on: the row shows greyed with the mod's name, and switching the mod off
   gives your choice back (`"holds"`, docs/DOCUMENTS.md).
-- Character saves: each game you begin at New Game keeps its saves together. Load opens at your characters, each shown by its newest
-  save, and choosing one opens its saves; each character has its own autosave. Your saves so far become your first character.
+- Character saves: each game you begin at New Game keeps its saves together. Load opens at your characters, each a card with its
+  number and its newest save's name, town, play time and party, and choosing one opens its saves; each character has its own
+  autosave. Your saves so far become your first character.
 - Improved Weapon UI, a built-in pack: the Customize screen's weapon board as one chiselled stone tablet, the weapon's slots, WHp, Abs and
   stats, elements and strength against each monster on it together, in sharp lettering in every language, the bars cut into the stone and
   each row's attachment set in a socket. Off until you switch it on in Options, Mods, Improved Weapon UI, which takes effect at once. Packs

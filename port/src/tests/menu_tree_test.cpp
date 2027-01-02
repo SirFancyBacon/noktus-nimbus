@@ -8903,7 +8903,7 @@ TEST(MenuTree, TheAutosavesBoardHasNoPaintedWordUnderItsOwn) {
 // The save and load screen as shipped: its parts and places where its code had them, and the board the mouse finds where the board is drawn.
 TEST(MenuTree, TheShippedSaveScreenPlacesItsPartsWhereRetailDrewThem) {
     ReadShipped("game.menu_icon.json");
-    for (const char *name : {"game.save_board.json", "game.save_new.json", "game.save_menu.json"}) {
+    for (const char *name : {"game.save_board.json", "game.save_new.json", "game.character_card.json", "game.save_menu.json"}) {
         ReadShipped(name);
     }
     GameScreen screen("game:save_menu");

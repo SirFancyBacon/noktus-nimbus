@@ -13,7 +13,9 @@
               { "type": "scene", "name": "saved", "scene": "game:save_board", "values": "saved", "position": [0, 0], "size": [384, 136],
                 "bind": { "visible": "is_saved" } },
               { "type": "scene", "name": "new", "scene": "game:save_new", "values": "new", "position": [0, 0], "size": [384, 136],
-                "bind": { "visible": "is_new" } }
+                "bind": { "visible": "is_new" } },
+              { "type": "scene", "name": "card", "scene": "game:character_card", "values": "saved", "position": [0, 0], "size": [384, 136],
+                "bind": { "visible": "is_card" } }
             ] },
           { "type": "control", "name": "area", "position": [0, 0], "size": [360, 126] }
         ] },

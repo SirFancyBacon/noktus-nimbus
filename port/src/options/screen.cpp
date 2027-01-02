@@ -34,6 +34,7 @@
 #include "snd.hpp"
 #include "sound.hpp"
 #include "texture.hpp"
+#include "save/save_slots.hpp"
 #include "title/title_menu.hpp"
 #include "ui/area_card.hpp"
 #include "ui/boss_caption.hpp"
@@ -1138,6 +1139,7 @@ std::vector<std::pair<std::string, std::string>> OptionStrings() {
         {"options.calibrate.next",             kNextText           },
         {"options.calibrate.done",             kDoneText           },
         {"options.calibrate.back",             kBackText           },
+        {save::kCharacterCardKey,              save::kCharacterCardText},
     };
     for (auto &entry : RowStrings()) {
         out.push_back(std::move(entry));

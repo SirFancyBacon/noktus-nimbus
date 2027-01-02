@@ -2677,6 +2677,10 @@ void ListCharacters() {
             continue; // A character with no save it can be loaded from isn't listed.
         }
         SAVEDATA_INFO board = *newest;
+        // A newest save naming items no loaded pack provides marks its character's card ("!"), as a save's board is marked.
+        if (std::ranges::contains(SaveSlots.missing, newest->file_no)) {
+            boards.missing.push_back(character);
+        }
         board.file_no = character;
         boards.saves.push_back(board);
         boards.files.push_back(character - 1);
@@ -3211,7 +3215,9 @@ void DrawMenuSave(char * /*frame_name*/) {
             at += at % 2 != 0 ? 1 : 0; // An empty slot's stands on even rows.
             SetNewFileBoard(values, board + "new.", at);
         }
-        values.Set(board + "is_saved", saved);
+        // A character's on the load screen's list is its card (game:character_card), a save's its board.
+        values.Set(board + "is_saved", saved && !SaveSlotsAreCharacters);
+        values.Set(board + "is_card", saved && SaveSlotsAreCharacters);
         values.Set(board + "is_new", !saved);
         values.Set(board + "place", ui::node::Vec2{0.0f, static_cast<float>(at) - list.y});
     }

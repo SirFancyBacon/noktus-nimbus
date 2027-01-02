@@ -173,6 +173,19 @@ public:
     /** A rectangle filled with a colour at each corner shading between them (retail's gradient bars, DrawMenuColorGradation). */
     virtual void DrawRectShaded(const Rect2 &rect, const Corners &colours) = 0;
 
+    /** One of many shaded rectangles (DrawRectsShaded). */
+    struct ShadedRect {
+        Rect2   rect;
+        Corners colours;
+    };
+
+    /** Many shaded rectangles, in order, as one draw where the canvas can (a card's rows, StyleBoxCard). */
+    virtual void DrawRectsShaded(std::span<const ShadedRect> rects) {
+        for (const ShadedRect &each : rects) {
+            DrawRectShaded(each.rect, each.colours);
+        }
+    }
+
     /**
      * A rectangle filled as retail's fill box fills it (MGFillBox, the allies page's gauges): in whole field rows, with the 3D state's
      * blending rather than the sprites'. A fill's colour is the colour drawn.

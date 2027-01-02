@@ -1270,9 +1270,11 @@ settings) beside them (`save/characters.hpp`):
 ```
 
 `saves/characters/state.json` holds `last_character`, the character last
-loaded or saved. The load screen begins at the characters, a board for each,
-its newest save's (by when it was written), its tab showing the character's
-number; Cross opens that character's saves, and Circle there goes back to
+loaded or saved. The load screen begins at the characters, a card for each
+(`game:character_card`, the UI framework's `card` style): its title, "Character"
+and its number in the port's lettering, and its newest save's (by when it was
+written) name, town, play time and party, the party's faces the game's own;
+Cross opens that character's saves, and Circle there goes back to
 the characters. The save screen saves the character in play's. A character
 begun at New Game gets its folder, the first free number, at its first save
 or autosave. Saves from before characters (numbered folders, `autosave/` and

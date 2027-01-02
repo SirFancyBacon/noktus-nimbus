@@ -919,3 +919,53 @@ TEST(UiNode, ATurnedPictureDrawsTurned) {
     EXPECT_EQ(canvas.ops[0].kind, "turned");
     EXPECT_EQ(canvas.ops[0].rect, (Rect2{564.0f, 54.0f, 22.0f, 40.0f}));
 }
+
+namespace {
+
+// A rounded rectangle's area: its box less what its four rounded corners leave out.
+float RoundedArea(float w, float h, float r) {
+    return w * h - (4.0f - 3.14159265f) * r * r;
+}
+
+} // namespace
+
+// A card (StyleBoxCard): its border and rim as rings and its fill inside them, the rows covering the rounded rectangle exactly, nothing
+// drawn twice (so a fill that lets the screen through shows no border under it), each piece inside the card.
+TEST(UiNode, ACardsRingsAndFillCoverItsRoundedRectangleOnce) {
+    StyleBoxCard card;
+    card.top = {0.2f, 0.2f, 0.3f, 0.5f};
+    card.bottom = card.top;
+    card.border_color = {1.0f, 0.8f, 0.4f, 1.0f};
+    card.rim = {0.5f, 0.5f, 0.6f, 1.0f};
+    card.border = 2.0f;
+    card.radius = 10.0f;
+    RecordingCanvas canvas;
+    const Rect2     rect{10.0f, 20.0f, 100.0f, 60.0f};
+    card.Draw(canvas, rect, Color{1.0f, 1.0f, 1.0f, 1.0f});
+    float border = 0.0f;
+    float rim = 0.0f;
+    float fill = 0.0f;
+    for (const RecordingCanvas::Op &op : canvas.ops) {
+        ASSERT_EQ(op.kind, "rect_shaded");
+        EXPECT_GE(op.rect.x, rect.x - 0.001f);
+        EXPECT_LE(op.rect.Right(), rect.Right() + 0.001f);
+        EXPECT_GE(op.rect.y, rect.y - 0.001f);
+        EXPECT_LE(op.rect.Bottom(), rect.Bottom() + 0.001f);
+        const float area = op.rect.w * op.rect.h;
+        if (op.color.r == 1.0f) {
+            border += area;
+        } else if (op.color.r == 0.5f) {
+            rim += area;
+        } else {
+            fill += area;
+            EXPECT_GE(op.rect.x, rect.x + 3.0f - 0.001f) << "the fill only inside the border and the rim";
+        }
+    }
+    const float outer = RoundedArea(100.0f, 60.0f, 10.0f);
+    const float inside_border = RoundedArea(96.0f, 56.0f, 8.0f);
+    const float inside_rim = RoundedArea(94.0f, 54.0f, 7.0f);
+    EXPECT_NEAR(border + rim + fill, outer, outer * 0.004f) << "covered once";
+    EXPECT_NEAR(border, outer - inside_border, 6.0f);
+    EXPECT_NEAR(rim, inside_border - inside_rim, 4.0f);
+    EXPECT_NEAR(fill, inside_rim, inside_rim * 0.004f);
+}

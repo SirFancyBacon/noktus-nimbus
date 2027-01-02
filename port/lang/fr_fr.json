@@ -1,4 +1,5 @@
 {
+    "save.character_card": "Personnage %1",
     "options.shortcuts": "{square} Défauts\n{triangle} Annuler\n{circle} Fermer",
     "options.help.save_failed": "Sauvegarde impossible.\nChangements actifs.\nFermez pour réessayer\nd'écrire config.json.",
     "options.help.display_kept": "L'écran n'a pas pu\nchanger et garde son\nancien mode. Essayez\nun autre mode.",

@@ -43,6 +43,23 @@ public:
     Margins border{};
 };
 
+/**
+ * A card: a rectangle with rounded corners (`radius`, in logical pixels), its fill shaded from `top` to `bottom`, inside a border of its own
+ * colour and width, with an optional `rim`, a line of another colour just inside the border (a lit edge). Drawn in thin rows, each as wide
+ * as the rounding leaves it, so it needs no picture.
+ */
+class StyleBoxCard final : public StyleBox {
+public:
+    void Draw(Canvas &canvas, const Rect2 &rect, const Color &modulate) const override;
+
+    Color top{0.16f, 0.18f, 0.24f, 0.94f};
+    Color bottom{0.08f, 0.09f, 0.13f, 0.94f};
+    Color border_color{0.72f, 0.62f, 0.40f, 1.0f};
+    Color rim{0.0f, 0.0f, 0.0f, 0.0f};
+    float border = 2.0f;
+    float radius = 8.0f;
+};
+
 /** Colours shaded over its rectangle (a color_rect's `shade`): a bar's fill, its gradient across what's filled. */
 class StyleBoxShaded final : public StyleBox {
 public:

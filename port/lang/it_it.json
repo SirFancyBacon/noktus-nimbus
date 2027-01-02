@@ -1,4 +1,5 @@
 {
+    "save.character_card": "Personaggio %1",
     "options.shortcuts": "{square} Predefiniti\n{triangle} Annulla\n{circle} Chiudi",
     "options.help.save_failed": "Salvataggio fallito.\nLe modifiche valgono.\nChiudi per riprovare a\nscrivere config.json.",
     "options.help.display_kept": "Lo schermo non ha\npotuto cambiare e ha\nmantenuto la modalità.\nProva un'altra.",

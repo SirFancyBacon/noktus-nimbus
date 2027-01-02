@@ -292,11 +292,11 @@ Corners ShadeOf(const Json &value, const std::string &where) {
 
 std::shared_ptr<const StyleBox> StyleAt(const Json &value, const std::string &where) {
     if (!value.is_object() || value.size() < 1) {
-        Fail(where, "is not a style (flat, shade, carved, retail_window, picture or empty)");
+        Fail(where, "is not a style (flat, shade, card, carved, retail_window, picture or empty)");
     }
-    native_config::NoteUnknown(value, {"flat", "shade", "carved", "retail_window", "bevel", "chiselled", "picture", "region", "patch", "tint", "empty", "margins"}, where + ".");
-    if (std::ranges::count_if(std::array{"flat", "shade", "carved", "retail_window", "picture", "empty"}, [&](const char *kind) { return value.contains(kind); }) > 1) {
-        Fail(where, "is more than one kind of style (flat, shade, carved, retail_window, picture or empty)");
+    native_config::NoteUnknown(value, {"flat", "shade", "card", "carved", "retail_window", "bevel", "chiselled", "picture", "region", "patch", "tint", "empty", "margins"}, where + ".");
+    if (std::ranges::count_if(std::array{"flat", "shade", "card", "carved", "retail_window", "picture", "empty"}, [&](const char *kind) { return value.contains(kind); }) > 1) {
+        Fail(where, "is more than one kind of style (flat, shade, card, carved, retail_window, picture or empty)");
     }
     for (const char *own : {"bevel", "chiselled"}) {
         if (value.contains(own) && !value.contains("retail_window")) {
@@ -321,6 +321,37 @@ std::shared_ptr<const StyleBox> StyleAt(const Json &value, const std::string &wh
         }
         if (const Json *border = Optional(*flat, "border")) {
             box->border = MarginsAt(*border, where + ".flat.border");
+        }
+        return with_margins(box);
+    }
+    if (const Json *card = Optional(value, "card")) {
+        // A card: rounded corners, a fill shaded top to bottom, a border and a rim.
+        auto box = std::make_shared<StyleBoxCard>();
+        native_config::NoteUnknown(*card, {"top", "bottom", "border_color", "border", "radius", "rim"}, where + ".card.");
+        if (const Json *top = Optional(*card, "top")) {
+            box->top = ColorAt(*top, where + ".card.top");
+            box->bottom = box->top;
+        }
+        if (const Json *bottom = Optional(*card, "bottom")) {
+            box->bottom = ColorAt(*bottom, where + ".card.bottom");
+        }
+        if (const Json *border_color = Optional(*card, "border_color")) {
+            box->border_color = ColorAt(*border_color, where + ".card.border_color");
+        }
+        if (const Json *rim = Optional(*card, "rim")) {
+            box->rim = ColorAt(*rim, where + ".card.rim");
+        }
+        if (const Json *border = Optional(*card, "border")) {
+            box->border = static_cast<float>(Whole(*border, where + ".card.border"));
+            if (box->border < 0.0f || box->border > 8.0f) {
+                Fail(where + ".card.border", "is not from 0 to 8");
+            }
+        }
+        if (const Json *radius = Optional(*card, "radius")) {
+            box->radius = static_cast<float>(Whole(*radius, where + ".card.radius"));
+            if (box->radius < 0.0f || box->radius > 64.0f) {
+                Fail(where + ".card.radius", "is not from 0 to 64");
+            }
         }
         return with_margins(box);
     }
@@ -373,7 +404,7 @@ std::shared_ptr<const StyleBox> StyleAt(const Json &value, const std::string &wh
     if (Optional(value, "empty") != nullptr) {
         return with_margins(std::make_shared<StyleBoxEmpty>());
     }
-    Fail(where, "is not a style (flat, shade, carved, retail_window, picture or empty)");
+    Fail(where, "is not a style (flat, shade, card, carved, retail_window, picture or empty)");
 }
 
 // Looks under one theme type: colours, constants, font sizes, fonts, sounds and styles by name.

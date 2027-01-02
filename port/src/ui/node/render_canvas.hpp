@@ -73,6 +73,7 @@ public:
 
     void DrawRect(const Rect2 &rect, const Color &color) override;
     void DrawRectShaded(const Rect2 &rect, const Corners &colours) override;
+    void DrawRectsShaded(std::span<const ShadedRect> rects) override;
     void DrawRectBox(const Rect2 &rect, const Color &color) override;
     void DrawTexture(const TextureRef &texture, const Rect2 &dest, const Rect2 &source, const Color &color) override;
     void DrawTextureAs(const TextureRef &texture, const Rect2 &dest, const Rect2 &source, const Color &color, SpriteCall call) override;
